@@ -165,6 +165,10 @@ const NOTE_KEYS = Object.freeze({
     pick_failed: "Ask.connector_pick_failed",
     nothing_read: "Ask.connector_nothing_read",
     not_allowed: "Ask.connector_not_allowed",
+    no_tools: "Ask.connector_no_tools",
+    unreachable: "Ask.connector_unreachable",
+    not_member: "Ask.connector_not_member",
+    tool_blocked: "Ask.connector_tool_blocked",
     failed: "Ask.connector_failed"
 });
 

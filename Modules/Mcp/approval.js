@@ -15,7 +15,7 @@ const dashboards = require('../Agents/dashboardRequests');
 const planWork = require('../Agents/planWork');
 const timesheetWeek = require('../Agents/timesheetWeek');
 const connectorWrites = require('../Connectors/writes');
-const { WRITE_SCOPE: CONNECTOR_WRITE_SCOPE } = require('./connectorTools');
+const { WRITE_SCOPE: CONNECTOR_WRITE_SCOPE, READ_SCOPE: CONNECTOR_READ_SCOPE } = require('./connectorTools');
 
 // An approved MCP proposal runs as the token's person, not as the approver, so
 // approval re-asks everything the original call was asked and adds the
@@ -88,8 +88,12 @@ const tokenFiler = async (companyId, p, changes) => {
 const grantFiler = async (companyId, p, changes) => {
     const held = await require('./oauthAuth').standingOfGrant({ companyId, grantId: p.oauthGrantId, clientId: p.oauthClientId, userId: p.requestedBy });
     if (!held) return refused('The connection that filed this proposal has been revoked, has expired, or its app is no longer approved in this workspace.');
-    const grantOf = (action) => manageTools.grantOfAction(action) || workTools.filedUnder(action) || (connectorWrites.isWrite(action) ? CONNECTOR_WRITE_SCOPE : '');
-    const covered = changes.flatMap(actionsOf).every((action) => { const grant = grantOf(action); return Boolean(grant) && held.includes(grant); });
+    const connectorGrant = (action, change) => {
+        if (connectorWrites.isWrite(action)) return CONNECTOR_WRITE_SCOPE;
+        return connectorWrites.isApprovedRead(action, change) ? CONNECTOR_READ_SCOPE : '';
+    };
+    const grantOf = (action, change) => manageTools.grantOfAction(action) || workTools.filedUnder(action) || connectorGrant(action, change);
+    const covered = changes.every((change) => actionsOf(change).every((action) => { const grant = grantOf(action, change); return Boolean(grant) && held.includes(grant); }));
     if (!covered) return refused('The connection that filed this proposal no longer holds the grant this change needs.');
     return { tokenLists: [] };
 };
@@ -112,7 +116,7 @@ const approverRefusal = async (companyId, userId, proposal, change) => {
     const own = await holderMayInEach(companyId, { kind: 'human', userId: String(userId) }, change.action, params);
     if (!own.allowed) return { error: `The approver may not make this change: ${own.reason}`, lacks: LACKS.RIGHT };
     // A connector write reaches the owner's own account at another app, nothing in this workspace.
-    if (connectorWrites.isWrite(change.action)) return null;
+    if (connectorWrites.isGated(change)) return null;
     if (!(await reachable(companyId, { userId: String(userId), projectIds: [] }, targetOf(params, change.action)))) {
         return { error: 'The approver cannot open what this change touches.', lacks: LACKS.SIGHT };
     }
@@ -135,7 +139,7 @@ const refusalFor = async (companyId, p, { decider, isPrivileged, edited, changes
         // eslint-disable-next-line no-await-in-loop
         const notApprovers = await approverRefusal(companyId, decider.userId, p, c);
         if (notApprovers) return refused(notApprovers.error);
-        if (connectorWrites.isWrite(c.action)) continue;
+        if (connectorWrites.isGated(c)) continue;
         const target = targetOf(c.params, c.action);
         // eslint-disable-next-line no-await-in-loop
         if (!(await reachable(companyId, { userId: p.requestedBy, projectIds: [] }, target))) return refused('The person behind the token (the requester) can no longer open what this change touches.');

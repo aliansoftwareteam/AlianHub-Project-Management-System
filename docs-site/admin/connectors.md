@@ -73,11 +73,9 @@ On an instance hosted by AlianHub Cloud (`HOSTING_MODE=managed`), members connec
 
 AlianHub refuses private and local addresses, and every tool of a custom app stays off until someone in the workspace checks it and turns it on. Each member connects their own account to it.
 
-## Tools that change
+## Tools and how AI may use them
 
-AlianHub offers an app's tool only once it has been reviewed: a hash of the tool's name, description and input is pinned in the connector catalog. If an app later changes a tool, AlianHub stops using it, tells owners and admins in the Inbox, and lists it under **Tools to review** until one of them approves it again or keeps it off.
-
-Tools that have not been pinned yet stay off. Maintainers pin them with `scripts/connector-tool-shapes.js` against a test account; `CONNECTOR_REVIEW_TOKEN` is only for that script and never belongs on a running server.
+An app that runs an MCP server lists its tools to each member's own connection, so new tools appear without an update. Each member sets, for every tool of their connection, one of **Always allow**, **Allow for this chat**, **Needs approval** or **Blocked**. Reads start at Always allow and writes at Needs approval. A tool the app changed is marked until its member looks at it again, and agents skip it until then. An app that does not answer shows as unreachable.
 
 ## Limits
 

@@ -86,7 +86,7 @@
                                 <p v-if="turn.status === 'stopped'" class="ah-small" data-test="ask-stopped">{{ $t('Ask.stopped') }}</p>
                                 <p v-else-if="turn.status === 'error'" class="ah-field__error" data-test="ask-turn-error">{{ turn.error }}</p>
                                 <p v-else-if="turn.status === 'empty' || turn.status === 'unconfigured'" class="ah-empty">{{ turn.error }}</p>
-                                <AskConnectorNotes v-if="turn.connectors" :connectors="turn.connectors" />
+                                <AskConnectorNotes v-if="turn.connectors" :connectors="turn.connectors" :thread-id="threadId" @retry="askAgain(turn)" />
                             </li>
                         </ol>
 
@@ -377,6 +377,7 @@ import { MENU_ID, useAskComposer } from "./useAskComposer";
 import { MENTION_KIND_LOOK, mentionIcon } from "./askMentionLook";
 import AskComposerMenu from "./AskComposerMenu.vue";
 import AskConnectorNotes from "./AskConnectorNotes.vue";
+import { contextPayload } from "./askComposer";
 import { providerLabel } from "@/views/Integrations/connectorLabels";
 import AskStarters from "./AskStarters.vue";
 import AskPlanCard from "./AskPlanCard.vue";
@@ -545,6 +546,9 @@ const submit = async () => {
     if (mode.value === "plan") await plan({ sentence: asked, projectId: projectId.value });
     else await send({ question: asked, mode: mode.value, projectId: projectId.value, mentions, ...explicit });
 };
+
+// A level chosen for a Blocked tool asks the same question again in the same chat, so the tool runs under it.
+const askAgain = (turn) => send({ question: turn.question, mode: turn.mode || mode.value, projectId: projectId.value, mentions: turn.mentions || [], context: contextPayload(turn.mentions || []) });
 
 const onEnter = (event) => {
     if (event.isComposing) return;

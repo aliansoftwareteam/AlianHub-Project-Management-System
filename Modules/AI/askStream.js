@@ -23,7 +23,9 @@ const FOLLOW_UP = `
 const EMPTY = 'Nothing in the projects you can open matches that. Try naming the project or the task.';
 const EMPTY_APPS = Object.freeze({
     connector_unread: 'Nothing could be read to answer that.',
-    connector_waiting: 'Nothing was read to answer from. What you asked to change waits for your approval in the Inbox.',
+    connector_waiting: 'Nothing was read to answer from. What you asked for waits for your approval in the Inbox.',
+    connector_sent: 'Nothing was read to answer from. What you asked to change was sent.',
+    connector_blocked: 'Nothing was read to answer from. The tool this needs is Blocked; change its level below to use it.',
 });
 
 const piecesOf = (text) => {
@@ -92,13 +94,25 @@ const answerStream = async (req, res) => {
         }
 
         const apps = await askConnectors.readStep({
-            companyId, userId: uid, question: asked, previous, apps: askConnectors.appsAsked(context), ip: requestAddress(req), viaToken: Boolean(req.apiToken),
+            companyId, userId: uid, question: asked, previous, apps: askConnectors.appsAsked(context), ip: requestAddress(req), viaToken: Boolean(req.apiToken), threadId: threadIdOut,
         });
+        // A card filed, or a Blocked tool shown, in a new chat needs that chat to exist, so its approval or the level chosen there can allow the tool in it.
+        const keepThread = async (savedId) => {
+            const waiting = askConnectors.waiting(apps);
+            if (!waiting.length || !savedId || thread) return;
+            await require('../Agents/proposals').tagAskThread(companyId, waiting.map((p) => p.proposalId), savedId, uid);
+        };
         const sources = [...apps.sources, ...gathered.sources];
         const told = askConnectors.hasAny(apps) ? { connectors: askConnectors.forClient(apps) } : {};
         if (!sources.length) {
-            const emptyCode = (apps.proposals.length && 'connector_waiting') || (askConnectors.hasAny(apps) && 'connector_unread') || 'no_match';
-            return res.send({ status: true, data: { configured: true, answer: '', sources: [], mode: modeName, empty: EMPTY_APPS[emptyCode] || EMPTY, emptyCode, scope, threadId: threadIdOut, ...found, ...told } });
+            const emptyCode = (askConnectors.waiting(apps).length && 'connector_waiting') || (apps.proposals.length && 'connector_sent') || (askConnectors.blockedIn(apps).length && 'connector_blocked') || (askConnectors.hasAny(apps) && 'connector_unread') || 'no_match';
+            let savedId = threadIdOut;
+            if (askConnectors.waiting(apps).length || askConnectors.blockedIn(apps).length) {
+                const turn = { turnId: new mongoose.Types.ObjectId().toString(), question: asked, answer: EMPTY_APPS[emptyCode], mode: modeName, model: '', cited: [], createdAt: new Date() };
+                savedId = await threads.appendTurn(companyId, uid, thread, turn);
+                await keepThread(savedId);
+            }
+            return res.send({ status: true, data: { configured: true, answer: '', sources: [], mode: modeName, empty: EMPTY_APPS[emptyCode] || EMPTY, emptyCode, scope, threadId: savedId, ...found, ...told } });
         }
 
         const about = await aboutOf(req, companyId, uid);
@@ -131,6 +145,7 @@ const answerStream = async (req, res) => {
                 createdAt: new Date(),
             };
             const savedId = answer ? await threads.appendTurn(companyId, uid, thread, turn) : threadIdOut;
+            await keepThread(savedId);
             // What was read from the asker's own apps is theirs alone, so an answer built on it is never offered for posting.
             const shareToken = apps.sources.length ? '' : askAnswerToken({ companyId, uid, question: asked, answer, cited, sources });
             stream.send({

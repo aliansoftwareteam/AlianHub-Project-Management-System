@@ -112,6 +112,11 @@ export function useAskConversation({ t }) {
         const data = payload.data || {};
         live.sources = data.sources || [];
         live.connectors = data.connectors || null;
+        // A chat saved for a waiting card or a Blocked tool is kept, so the next question stays in it.
+        if (data.threadId && data.threadId !== threadId.value) {
+            threadId.value = data.threadId;
+            loadThreads();
+        }
         if (data.configured === false) {
             live.status = "unconfigured";
             live.error = t("AiLanding.no_model_note");

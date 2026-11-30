@@ -145,7 +145,6 @@
             :name="name(detailRow.provider)"
             :privileged="privileged"
             @close="detailProvider = ''"
-            @changed="onChanged"
             @disconnected="onDisconnected"
             @reconnect="reconnect"
         />
@@ -254,11 +253,6 @@ const onTokenConnected = async () => {
     signingIn.value = null;
     notice.value = t("Connectors.conn.return_ok", { provider: name(provider) });
     await load();
-};
-
-const onChanged = (view) => {
-    if (!view || !view.provider) return;
-    rows.value = { ...rows.value, mine: rows.value.mine.map((row) => (row.provider === view.provider ? { ...row, connection: view } : row)) };
 };
 
 const onDisconnected = async (provider) => {

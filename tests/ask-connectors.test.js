@@ -115,7 +115,16 @@ beforeEach(() => {
     model();
 });
 
-afterAll(() => Object.entries(before).forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; }));
+/* The rule names GitHub's MCP tool, github.pull_request_read. A catalog key needs three parts, so the REST fixture that
+ * stands in for that server is github.pull_request.read, and the rule is pointed at it here. */
+const pullRule = askConnectors.RULES.find((rule) => rule.provider === 'github');
+const ruleTools = pullRule.tools;
+beforeAll(() => { pullRule.tools = ['github.pull_request.read']; });
+
+afterAll(() => {
+    pullRule.tools = ruleTools;
+    Object.entries(before).forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+});
 
 describe('which apps a question names', () => {
     it('keeps each connector chip of a provider once, and drops anything else without a word', () => {
@@ -223,6 +232,34 @@ describe('the model\'s pick', () => {
     });
 });
 
+describe('a tool its owner blocked', () => {
+    const blocking = (key) => resolveConnection.mockImplementation(async ({ provider }) => ({
+        connectionId: `conn-${provider}`, scopes: SCOPES[provider], getAccessToken: async () => `${provider}-token`, toolPermissions: [{ key, permission: 'blocked' }],
+    }));
+
+    it('is offered to the model marked blocked, and a pick of it is said, never run or filed', async () => {
+        blocking('fake.notes.create');
+        const chat = model({ pick: { calls: [{ tool: 'fake.notes.create', arguments: { title: 'Minutes', body: 'Ship it.' } }] } });
+        const out = await step('save a note called Minutes: Ship it.', ['fake']);
+        const offered = JSON.parse(/TOOLS: (\[.*\])/.exec(picks(chat)[0][0].messages[0].content)[1]);
+        expect(offered.map((t) => [t.name, Boolean(t.blocked)])).toEqual([['fake.notes.list', false], ['fake.notes.create', true]]);
+        expect(out.blocked).toEqual([{ provider: 'fake', app: 'Fake', tool: 'fake.notes.create', label: 'Connectors.tool.fakeNotesCreate', kind: 'write', connectionId: 'conn-fake' }]);
+        expect(out.notes).toEqual([]);
+        expect(proposalRows()).toEqual([]);
+        expect(safeFetch).not.toHaveBeenCalled();
+        expect(askConnectors.promptBlock(out)).toContain('Blocked by the asker');
+    });
+
+    it('keeps its chat and says so when the blocked tool is all the question needed', async () => {
+        blocking('fake.notes.list');
+        model({ pick: { calls: [{ tool: 'fake.notes.list', arguments: { limit: 2 } }] } });
+        const res = await ask({ question: 'what are my latest notes?', context: [{ kind: 'connector', id: 'fake' }] });
+        expect(res.body.data).toMatchObject({ emptyCode: 'connector_blocked', connectors: { blocked: [expect.objectContaining({ tool: 'fake.notes.list', connectionId: 'conn-fake' })] } });
+        expect(res.body.data.threadId).toMatch(/^[a-f0-9]{24}$/);
+        expect(safeFetch).not.toHaveBeenCalled();
+    });
+});
+
 describe('a change asked for in the chat', () => {
     const note = { title: 'Minutes', body: 'Approved the budget for Q4.' };
 
@@ -322,7 +359,7 @@ describe('the streamed answer with a connector chip', () => {
         const done = doneOf(res);
         expect(done.cited).toEqual([expect.objectContaining({ kind: 'connector', ref: 'github:1' })]);
         expect(done.shareToken).toBeUndefined();
-        expect(done.connectors).toEqual({ notes: [], proposals: [] });
+        expect(done.connectors).toEqual({ notes: [], proposals: [], blocked: [] });
         expect(fetchedAfter).toBe('connector_read');
         const [answering] = chat.mock.calls.map(([opts]) => opts).filter((opts) => !opts.jsonMode);
         expect(answering.messages[answering.messages.length - 1].content).toContain('[github:1] connector · GitHub');

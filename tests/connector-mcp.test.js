@@ -52,7 +52,6 @@ beforeEach(() => {
     Object.assign(process.env, ENV);
     Object.keys(mockDb.store).forEach((k) => { mockDb.store[k].length = 0; });
     jest.clearAllMocks();
-    mcpClient.forget();
     server = fakeMcpServer.create();
     safeFetch.mockImplementation((url, opts) => server.handle(url, opts));
     connected();
@@ -137,10 +136,10 @@ describe('a read through the app\'s MCP server', () => {
         expect((await read()).text).toContain('Found 2 notes');
     });
 
-    it('lists the server\'s tools once per provider for a while, not on every call', async () => {
+    it('lists the server\'s tools again on every call, so nothing is kept between them', async () => {
         await read();
         await read({ query: 'board' });
-        expect(rpcs().filter((r) => r === 'tools/list')).toHaveLength(1);
+        expect(rpcs().filter((r) => r === 'tools/list')).toHaveLength(2);
         expect(server.calls).toHaveLength(2);
     });
 

@@ -186,4 +186,47 @@ describe('what the answer says about the apps', () => {
         expect(notes[1].find('a').exists()).toBe(false);
         expect(connectorNoteKey('constructor')).toBe('');
     });
+
+    describe('a tool its owner blocked', () => {
+        const BLOCKED = { provider: 'notion', app: 'Notion', tool: 'notion.notion-fetch', label: 'notion-fetch', kind: 'read', connectionId: 'conn-1' };
+        const mountBlocked = (threadId = 'thread-1') => mount(AskConnectorNotes, {
+            props: { connectors: { notes: [], proposals: [], blocked: [BLOCKED] }, threadId },
+            global: { stubs: { RouterLink: LinkStub } }
+        });
+        const select = (wrapper) => wrapper.find('[data-test="ask-app-blocked-level-notion.notion-fetch"]');
+
+        beforeEach(() => apiRequest.mockReset());
+
+        it('says it is blocked, with its four levels set to Blocked, and keeping Blocked saves nothing', async () => {
+            const wrapper = mountBlocked();
+            expect(wrapper.find('[data-test="ask-app-blocked-notion.notion-fetch"]').text()).toContain('Ask.connector_blocked');
+            expect(select(wrapper).findAll('option').map((o) => o.attributes('value'))).toEqual(['allow', 'chat', 'approval', 'blocked']);
+            expect(select(wrapper).element.value).toBe('blocked');
+            await select(wrapper).setValue('blocked');
+            expect(apiRequest).not.toHaveBeenCalled();
+            expect(wrapper.emitted('retry')).toBeUndefined();
+        });
+
+        it('saves a level that lets it run and asks again; Allow for this chat names this chat', async () => {
+            apiRequest.mockResolvedValue({ data: { status: true, data: { permission: 'allow' } } });
+            const wrapper = mountBlocked();
+            await select(wrapper).setValue('allow');
+            await flushPromises();
+            expect(apiRequest).toHaveBeenLastCalledWith('put', `${env.CONNECTORS}/connections/conn-1/tools/notion.notion-fetch`, { permission: 'allow' });
+            await select(wrapper).setValue('chat');
+            await flushPromises();
+            expect(apiRequest).toHaveBeenLastCalledWith('put', `${env.CONNECTORS}/connections/conn-1/tools/notion.notion-fetch`, { permission: 'chat', threadId: 'thread-1' });
+            expect(wrapper.emitted('retry')).toHaveLength(2);
+        });
+
+        it('says so and stays Blocked when the level could not be saved', async () => {
+            apiRequest.mockResolvedValue({ data: { status: false, statusText: 'There is no such chat.' } });
+            const wrapper = mountBlocked();
+            await select(wrapper).setValue('approval');
+            await flushPromises();
+            expect(wrapper.find('[role="alert"]').text()).toBe('There is no such chat.');
+            expect(select(wrapper).element.value).toBe('blocked');
+            expect(wrapper.emitted('retry')).toBeUndefined();
+        });
+    });
 });

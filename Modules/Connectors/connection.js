@@ -151,7 +151,7 @@ const view = (provider, row) => {
         signIn: connected ? row.signIn || SIGN_IN.REGISTERED_APP : null,
         products: connected ? [...(row.products || [])] : [],
         scopes: connected ? [...(row.scopes || [])] : [],
-        toolsOff: connected ? [...(row.toolsOff || [])] : [],
+        toolPermissions: connected ? (row.toolPermissions || []).map(({ key, permission }) => ({ key: String(key), permission: String(permission) })) : [],
         connectedAt: connected ? row.connectedAt || null : null,
         lastUsedAt: connected ? row.lastUsedAt || null : null,
         brokenReason: broken ? row.lastError || '' : '',
@@ -580,13 +580,16 @@ const saveToken = async ({ companyId, userId, sessionId, provider, token, actor 
     return view(provider, saved);
 };
 
-/* The caller has checked that `toolsOff` names only tools of the row's provider and that the row is the person's own. */
-const setToolsOff = async ({ companyId, row, toolsOff, actor }) => {
+/* A REST app's tool permission. The caller has checked the key is a tool of the row's provider and the row is the
+ * person's own. Only a choice that differs from the default is kept, so a default changed later reaches everyone else. */
+const setToolPermission = async ({ companyId, row, key, permission, isDefault, actor }) => {
     if (!holdsToken(row)) throw new ConnectionError(404, 'There is no such connection.', 'not_connected');
-    const saved = await update(companyId, row, { $set: { toolsOff: [...toolsOff], updatedBy: String(actorOf(actor).id || '') } });
-    audit(companyId, actor, 'connector.tools_changed', row.provider, { userId: String(row.userId), connectionId: String(row._id), toolsOff: [...toolsOff] });
+    const kept = (row.toolPermissions || []).filter((entry) => entry && entry.key !== key);
+    const next = isDefault ? kept : [...kept, { key: String(key), permission: String(permission) }];
+    const saved = await update(companyId, row, { $set: { toolPermissions: next, updatedBy: String(actorOf(actor).id || '') } });
+    audit(companyId, actor, 'connector.tool_permission_changed', row.provider, { userId: String(row.userId), connectionId: String(row._id), tool: String(key), permission: String(permission) });
     announce(companyId, row.userId, row.provider, 'tools_changed');
-    return view(row.provider, saved);
+    return saved;
 };
 
 const markBroken = async (companyId, row, reason) => {
@@ -771,6 +774,6 @@ const sweepCompany = async (companyId) => {
 module.exports = {
     STATUS, BY, SIGN_IN, STATE_TTL_SECONDS, SECRET_KIND, ConnectionError,
     isOffered, definitionFor, fallbackOrigin, redirectUri, callbackPath, byId,
-    describe, list, membersWithConnections, start, setProducts, setToolsOff, returnFor, complete, disconnect, endOne, saveToken,
+    describe, list, membersWithConnections, start, setProducts, setToolPermission, announce, returnFor, complete, disconnect, endOne, saveToken,
     findUsable, accessTokenFor, markBrokenById, markBackoff, recordHealth, endForMember, sweepCompany, MAX_REVOKE_ATTEMPTS,
 };

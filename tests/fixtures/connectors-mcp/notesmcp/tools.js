@@ -1,4 +1,9 @@
-const { mcpTool } = require('../../../../Modules/Connectors/mcpTools');
+// A tool pinned to the shape a server describes, as the catalog's MCP tools were before they were listed live (task 115).
+const mcpTool = ({ tool, shape = null, args = (input) => input, ...definition }) => Object.freeze({
+    ...definition,
+    mcp: Object.freeze({ tool, shape }),
+    run: async ({ input, connection }) => connection.mcp(tool, args(input)),
+});
 const { shapeOfTool } = require('../../fakeMcpServer');
 
 const query = { type: 'string', maxLength: 200, description: 'Words to look for.' };

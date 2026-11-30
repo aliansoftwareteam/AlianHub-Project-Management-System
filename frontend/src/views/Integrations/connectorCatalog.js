@@ -69,7 +69,11 @@ export const takesOauth = (row) => (row.signIn || []).includes(SIGN_IN.OAUTH);
 
 export const asksBeforeConnect = (row) => takesToken(row) || (takesOauth(row) && (row.products || []).length > 1);
 
-export const toolsOffAfter = (current, key, on) => {
-    const without = (current || []).filter((value) => value !== key);
-    return on ? without : [...without, key];
-};
+export const PERMISSIONS = Object.freeze(["allow", "chat", "approval", "blocked"]);
+
+/* A tool the server no longer lists is kept apart, so its permission survives if it comes back. */
+export const groupTools = (tools = []) => ({
+    read: tools.filter((tool) => !tool.gone && tool.access === "read"),
+    write: tools.filter((tool) => !tool.gone && tool.access !== "read"),
+    gone: tools.filter((tool) => tool.gone),
+});

@@ -12,7 +12,8 @@ const health = require('./health');
 const callAudit = require('./callAudit');
 const providerApi = require('./providerApi');
 const mcpClient = require('./mcpClient');
-const toolReviews = require('./toolReviews');
+const connectionTools = require('./connectionTools');
+const toolPermissions = require('./toolPermissions');
 
 const VIA = Object.freeze({ AGENT: 'agent', MCP: 'mcp', CHAT: 'chat', APPROVED: 'approved' });
 const STATE = Object.freeze({ PENDING: 'pending', APPLIED: 'applied', FAILED: 'failed', REFUSED: 'refused' });
@@ -55,6 +56,8 @@ const tracked = async (entry, work) => {
         throw error;
     }
 };
+
+const REFUSAL_REASON_MAX = 200;
 
 const busy = (tool, until) => Object.assign(refusal('provider_busy', `${tool.definition.name} asked to wait, so nothing goes to it until ${until.toISOString()}.`), { retryAt: until });
 
@@ -149,29 +152,37 @@ const mcpRefusal = async (call, error) => {
     return refusal('provider_refused', `${name} answered ${error.status}, so this did not go through.`);
 };
 
-/* An MCP tool is handed a caller of the server's tools, never the token. Only the tool it was defined with is sent. */
-const mcpCallerFor = (call) => async (name, args) => {
+/* An MCP tool is handed a caller of the server's tools, never the token. Only the tool it was defined with is sent. A
+ * write's refusal carries the server's own reason, since only its owner reads it, on the approval card; a read's never
+ * does, because a read's refusal reaches the model. */
+const mcpCallerFor = (call, writing = false) => async (name, args) => {
     const { tool, companyId, userId, connection, trace } = call;
     if (name !== tool.mcp.tool) throw refusal('tool_off', `${tool.key} can only call ${tool.mcp.tool}.`);
-    const shape = await toolReviews.approvedShape(companyId, tool.provider, name, tool.mcp.shape);
+    const checked = tool.live
+        ? { live: true, onListed: (shape) => connectionTools.noteCalled({ companyId, connectionId: connection.connectionId, definition: tool.definition, tool: name, shape }) }
+        : { shape: tool.mcp.shape };
     const token = await connection.getAccessToken().catch(spoken(tool, companyId, userId));
     trace.called = true;
     let result;
     try {
         result = await mcpClient.callTool({
             provider: tool.provider, url: tool.definition.mcp.url, hosts: tool.definition.egressHosts, token,
-            name, args, shape, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES,
+            name, args, ...checked, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES,
         });
     } catch (error) {
-        if (error && error.code === 'tool_changed') await toolReviews.noteChanged({ companyId, definition: tool.definition, tool: name, shape: error.current });
+        if (!tool.live && error && error.code === 'tool_changed') await require('./customReview').noteChanged({ companyId, definition: tool.definition, tool: name, shape: error.current });
+        if (tool.live && error && error.code === 'tool_missing') await connectionTools.noteGone({ companyId, connectionId: connection.connectionId, tool: name });
         throw await mcpRefusal(call, error);
     }
-    if (result && result.isError) throw refusal('provider_refused', `${tool.definition.name} said this could not be done, so it did not go through.`);
+    if (result && result.isError) {
+        const said = writing ? plain(mcpClient.textOf(result)).replace(/\s+/g, ' ').slice(0, REFUSAL_REASON_MAX) : '';
+        throw refusal('provider_refused', `${tool.definition.name} said this could not be done, so it did not go through.${said ? ` It said: ${said}` : ''}`);
+    }
     return mcpClient.textOf(result);
 };
 
 const handedTo = (call, { write: writing = false } = {}) => (call.tool.mcp
-    ? { connectionId: call.connection.connectionId, mcp: mcpCallerFor(call) }
+    ? { connectionId: call.connection.connectionId, mcp: mcpCallerFor(call, writing) }
     : { connectionId: call.connection.connectionId, request: (writing ? writeRequesterFor : requesterFor)(call) });
 
 const ownConnection = async (tool, companyId, userId, asked) => {
@@ -182,17 +193,29 @@ const ownConnection = async (tool, companyId, userId, asked) => {
     if (tool.scope && !(connection.scopes || []).includes(tool.scope)) {
         throw refusal('scope_missing', `Tick ${tool.product} on your ${tool.definition.name} connection in Connectors, then ask again.`);
     }
-    if ((connection.toolsOff || []).includes(tool.key)) {
-        throw refusal('tool_turned_off', `You turned this ${tool.definition.name} tool off for yourself, so it was not used. Turn it back on in AI › Customize › Connectors, then ask again.`);
+    if (toolPermissions.permissionOf(tool, connection) === connectionTools.PERMISSION.BLOCKED) {
+        throw refusal('tool_blocked', `You blocked this ${tool.definition.name} tool, so it was not used. Change it in AI › Customize › Connectors, then ask again.`);
     }
     return connection;
 };
 
+const needsApproval = (tool) => refusal('needs_approval', `${tool.definition.name} asks its owner to approve ${tool.key} first, so file it as a proposal for its approval card.`);
+
+/* A key no catalog tool has may name a tool a built-in MCP app's server lists for this member's connection. */
+const liveTool = async ({ companyId, userId, via, key }) => {
+    const { provider } = connectionTools.splitKey(key);
+    const definition = connectionTools.liveDefinition(provider);
+    if (!definition || !userId || !tools.providerOn(provider)) return null;
+    const connection = await connectionOf({ provider, definition }, companyId, userId);
+    return connectionTools.toolFor({ companyId, userId, connectionId: connection.connectionId, key, agent: via === VIA.AGENT });
+};
+
 /* The stored params keep the connection's id, so a later send through any other is refused. */
+// A read reaches here only as an approved Needs-approval read (writes.js), so it is sent like a write, once.
 const admitWrite = async ({ companyId, userId, key, input = {} }) => {
-    const generic = tools.get(key);
-    if (!generic || generic.kind !== tools.KIND.WRITE || !tools.isOn(generic)) throw refusal('tool_off', `${key} is not available here.`);
     if (!userId) throw refusal('no_person', 'This write names no person, so no connection can be used.');
+    const generic = tools.get(key) || await liveTool({ companyId, userId, via: VIA.APPROVED, key });
+    if (!generic || (generic.custom && generic.kind !== tools.KIND.WRITE) || !tools.isOn(generic)) throw refusal('tool_off', `${key} is not available here.`);
     const { connectionId: asked, ...given } = input || {};
     const problem = argsSchema.problemIn(generic.input, given);
     if (problem) throw refusal('bad_input', `${key}: ${problem}`);
@@ -211,9 +234,10 @@ const write = ({ companyId, userId, key, params = {}, beforeSend = async () => {
         await beforeSend();
         const raw = await egressContext.run(
             { companyId: String(companyId), actor: String(userId) },
-            () => tool.run({ input: args, connection: handedTo({ tool, companyId, userId, connection, trace }, { write: true }), caps: { ...tool.caps } }),
+            () => tool.run({ input: args, connection: handedTo({ tool, companyId, userId, connection, trace }, { write: tool.kind === tools.KIND.WRITE }), caps: { ...tool.caps } }),
         );
-        const text = plain(raw).slice(0, tool.caps.maxChars);
+        const answered = raw && typeof raw === 'object' ? raw : { text: raw };
+        const text = plain(answered.text).slice(0, tool.caps.maxChars);
         trace.chars = text.length;
         return { text, connectionId: String(connection.connectionId) };
     },
@@ -230,17 +254,36 @@ const localRead = async ({ tool, companyId, userId, via }) => {
     return { text, chars: text.length, truncated: whole.length > text.length, taint: [source] };
 };
 
-/* An agent's read is refused unless the agent has the tool ticked; `agentConnectors` left out ticks nothing. */
-const readAdmitted = async ({ companyId, userId, via, runId, callerId, agentConnectors, key, input }, trace) => {
-    const generic = tools.get(key);
+/* A ticked tool the app no longer offers is refused with the tick named, so the agent's owner knows what to remove. */
+const ticked = async (work, key, agentConnectors) => {
+    const agents = require('../Agents/agentConnectors');
+    let tool;
+    try {
+        tool = await work();
+    } catch (error) {
+        if (error && error.code === 'tool_missing') throw refusal('tool_missing', agents.missingReason(key));
+        throw error;
+    }
+    const removedFromCatalog = !tool && agents.isTicked(agentConnectors, key) && !connectionTools.liveDefinition(connectionTools.splitKey(key).provider);
+    if (removedFromCatalog) throw refusal('tool_missing', agents.missingReason(key, { everyone: true }));
+    return tool;
+};
+
+/* An agent's read is refused unless the agent has the tool ticked, before any app is asked; `agentConnectors` left
+ * out ticks nothing. `threadId` is the Ask thread a chat read belongs to, for "Allow for this chat". */
+const readAdmitted = async ({ companyId, userId, via, runId, callerId, agentConnectors, key, input, threadId }, trace) => {
+    const byAgent = via === VIA.AGENT;
+    const notTicked = byAgent ? require('../Agents/agentConnectors').refusalFor(agentConnectors, key) : '';
+    if (notTicked) throw refusal('agent_not_allowed', notTicked);
+    const found = async () => tools.get(key) || liveTool({ companyId, userId, via, key });
+    const generic = byAgent && userId ? await ticked(found, key, agentConnectors) : await found();
+    // A write is sent only through admitWrite, after its owner approved it; here it would skip the card and the write quota.
     if (!generic || generic.kind !== tools.KIND.READ || !tools.isOn(generic)) throw refusal('tool_off', `${key} is not available here.`);
     if (!userId) throw refusal('no_person', 'This read names no person, so no connection can be used.');
     const { connectionId: asked, ...given } = input || {};
     const problem = argsSchema.problemIn(generic.input, given);
     if (problem) throw refusal('bad_input', `${key}: ${problem}`);
-    if (via === VIA.AGENT && !runId) throw refusal('run_required', 'A connected app can be read only while an agent is running.');
-    const notTicked = via === VIA.AGENT ? require('../Agents/agentConnectors').refusalFor(agentConnectors, key) : '';
-    if (notTicked) throw refusal('agent_not_allowed', notTicked);
+    if (byAgent && !runId) throw refusal('run_required', 'A connected app can be read only while an agent is running.');
     if (generic.local) {
         const out = await localRead({ tool: generic, companyId, userId, via });
         trace.chars = out.chars;
@@ -250,6 +293,8 @@ const readAdmitted = async ({ companyId, userId, via, runId, callerId, agentConn
 
     const connection = await ownConnection(tool, companyId, userId, asked);
     trace.connectionId = connection.connectionId;
+    const decided = await toolPermissions.decide({ companyId, userId, tool, connection, via, threadId });
+    if (decided === toolPermissions.DECISION.APPROVAL) throw needsApproval(tool);
     await refuseWhileHeld(tool, companyId, connection);
 
     const quota = await quotas.claimRead(companyId, { connectionId: connection.connectionId, userId, actor: { type: via, id: callerId } });
@@ -290,9 +335,9 @@ const readAdmitted = async ({ companyId, userId, via, runId, callerId, agentConn
 };
 
 /* `callerId` is the agent on a run, the AI client over MCP and Ask in the AI chat: what the usage row and the audit row name besides the person. */
-const read = ({ companyId, userId, via, runId = null, callerId = '', agentConnectors, key, input = {} }) => tracked(
+const read = ({ companyId, userId, via, runId = null, callerId = '', agentConnectors, key, input = {}, threadId = '' }) => tracked(
     { companyId, userId, via, callerId, runId, key, tool: tools.get(key), phase: callAudit.PHASE.READ, input },
-    (trace) => readAdmitted({ companyId, userId, via, runId, callerId, agentConnectors, key, input }, trace),
+    (trace) => readAdmitted({ companyId, userId, via, runId, callerId, agentConnectors, key, input, threadId }, trace),
 );
 
-module.exports = { VIA, STATE, read, admitWrite, write, plain, connectionOf };
+module.exports = { VIA, STATE, MESSAGES, read, admitWrite, write, plain, connectionOf, liveTool };
