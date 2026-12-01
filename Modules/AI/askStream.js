@@ -26,6 +26,7 @@ const EMPTY_APPS = Object.freeze({
     connector_waiting: 'Nothing was read to answer from. What you asked for waits for your approval in the Inbox.',
     connector_sent: 'Nothing was read to answer from. What you asked to change was sent.',
     connector_blocked: 'Nothing was read to answer from. The tool this needs is Blocked; change its level below to use it.',
+    connector_choice: 'More than one of your apps can do that. Choose the one to use.',
 });
 
 const piecesOf = (text) => {
@@ -104,6 +105,9 @@ const answerStream = async (req, res) => {
         };
         const sources = [...apps.sources, ...gathered.sources];
         const told = askConnectors.hasAny(apps) ? { connectors: askConnectors.forClient(apps) } : {};
+        if (apps.choice) {
+            return res.send({ status: true, data: { configured: true, answer: '', sources: [], mode: modeName, empty: EMPTY_APPS.connector_choice, emptyCode: 'connector_choice', scope, threadId: threadIdOut, ...found, ...told } });
+        }
         if (!sources.length) {
             const emptyCode = (askConnectors.waiting(apps).length && 'connector_waiting') || (apps.proposals.length && 'connector_sent') || (askConnectors.blockedIn(apps).length && 'connector_blocked') || (askConnectors.hasAny(apps) && 'connector_unread') || 'no_match';
             let savedId = threadIdOut;

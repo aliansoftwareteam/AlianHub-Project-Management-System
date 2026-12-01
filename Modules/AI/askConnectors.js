@@ -24,6 +24,7 @@ const PICKED_MAX = 10;
 const PICK_TIMEOUT_MS = 30000;
 const TITLE_MAX = 160;
 const PROVIDER_ID = /^[a-z][a-z0-9_]{0,39}$/;
+const CHOICE_MAX = 5;
 
 const CODE = Object.freeze({
     PROVIDER_OFF: 'provider_off',
@@ -59,8 +60,11 @@ const SAID = Object.freeze({
 
 const PICK_SYSTEM = [
     'You choose the calls to the asker\'s own connected apps that answer their QUESTION.',
-    'TOOLS lists every tool you may call: its name, its app, its kind and the arguments its input takes.',
+    'TOOLS lists every tool you may call: its name, its app and the app\'s id, its kind and the arguments its input takes.',
     'Answer with JSON only: {"calls":[{"tool":"<a name from TOOLS>","arguments":{}}],"more":false}.',
+    '- Before you pick a change, look for tools of other apps in TOOLS that could make the same kind of change (a message, a note or page, a reminder or event, an item to track). When more than one app could, and the QUESTION does not name one of them, never choose for the asker and pick no call: answer {"calls":[],"choose":["<app id>","<app id>"]} with the ids of those apps.',
+    '- "choose" is only for a QUESTION that asks for a change. A QUESTION that only asks to find, list, read or answer something never gets "choose"; when no tool helps it, answer {"calls":[]}.',
+    '- APPS NAMED, when given, are the apps the asker chose for this QUESTION. When a tool of theirs can do what it asks, even in that app\'s own way (a page for a reminder or a note), pick it.',
     `- At most ${MAX_CALLS} calls. Use only names from TOOLS, and only the arguments its input lists, each of the type it states.`,
     '- A tool of kind "change" sends something to the app. Pick it only when the QUESTION asks for that change. It may wait for the asker\'s approval first.',
     '- A tool with "blocked": true is one the asker turned off. When it is the tool the QUESTION needs, pick it anyway: it is not run, and the asker is shown that it is blocked. Never pick another tool to do what a blocked one would.',
@@ -125,6 +129,7 @@ const ruleCalls = (app, question) => RULES.filter((rule) => rule.provider === ap
 const offeredOf = (tool, blocked = false) => ({
     name: tool.key,
     app: tool.definition.name,
+    appId: tool.provider,
     kind: tool.kind === connectorTools.KIND.READ ? 'read' : 'change',
     ...(blocked ? { blocked: true } : {}),
     description: tool.description || tool.input.description,
@@ -137,8 +142,9 @@ const READ_SO_FAR_CHARS = 3000;
 
 const readSoFar = (sources) => sources.map((source) => ({ tool: source.tool, arguments: source.args, result: clip(source.detail, READ_SO_FAR_CHARS) }));
 
-const pickMessage = ({ apps, question, previous, earlier = [] }) => [
+const pickMessage = ({ apps, question, previous, earlier = [], named = [] }) => [
     untrusted.wrap(`TOOLS: ${JSON.stringify(apps.flatMap((app) => [...app.tools.map((t) => offeredOf(t)), ...blockedOf(app).map((t) => offeredOf(t, true))]))}`),
+    ...(named.length ? ['', `APPS NAMED: ${named.join(', ')}`] : []),
     ...(earlier.length ? ['', untrusted.wrap(`READ SO FAR: ${JSON.stringify(readSoFar(earlier))}`)] : []),
     ...(previous ? ['', 'EARLIER QUESTION (from the asker):', untrusted.escape(previous)] : []),
     '',
@@ -151,10 +157,10 @@ const callsOf = (raw) => (isPlainObject(raw) && Array.isArray(raw.calls) ? raw.c
     .slice(0, PICKED_MAX)
     .map((call) => ({ tool: typeof call.tool === 'string' ? call.tool : '', args: call.arguments === undefined ? {} : call.arguments }));
 
-const askModel = async ({ companyId, userId, apps, question, previous, earlier }) => {
+const askModel = async ({ companyId, userId, apps, question, previous, earlier, named }) => {
     const result = await withTimeout(getProvider().chat({
         systemPrompt: untrusted.withNotice(PICK_SYSTEM),
-        messages: [{ role: 'user', content: pickMessage({ apps, question, previous, earlier }) }],
+        messages: [{ role: 'user', content: pickMessage({ apps, question, previous, earlier, named }) }],
         jsonMode: true,
         temperature: 0,
         maxTokens: PICK_TOKENS,
@@ -162,7 +168,41 @@ const askModel = async ({ companyId, userId, apps, question, previous, earlier }
     }), PICK_TIMEOUT_MS, 'The AI request timed out.');
     const parsed = parseModelJson(result.content);
     if (!parsed.ok) throw new Error(parsed.error);
-    return { calls: callsOf(parsed.value), more: isPlainObject(parsed.value) && parsed.value.more === true };
+    const choose = isPlainObject(parsed.value) && Array.isArray(parsed.value.choose) ? parsed.value.choose.filter((id) => typeof id === 'string') : [];
+    return { calls: callsOf(parsed.value), more: isPlainObject(parsed.value) && parsed.value.more === true, choose };
+};
+
+const ALSO_SYSTEM = [
+    'APPS lists the asker\'s connected apps, each with the changes its tools can make.',
+    'Name every app that could, by itself, make the change the QUESTION asks for (send the message, save the note or page, add the reminder or event, file the item).',
+    'Answer with JSON only: {"apps":["<app id>"]}. Leave out an app none of whose changes could do it.',
+    'When the QUESTION asks for no change at all (it only asks to find, list, read or answer something), answer {"apps":[]}.',
+].join('\n');
+const ALSO_TOKENS = 200;
+const DESCRIPTION_CHARS = 160;
+
+const changesOf = (app) => app.tools.filter((tool) => tool.kind !== connectorTools.KIND.READ);
+
+/* The pick sees every tool at once and settles on one app; this asks of the change tools alone which apps could make
+ * the change, so a second app that could is not passed over. */
+const appsThatCould = async ({ companyId, userId, apps, question }) => {
+    const listed = apps.filter((app) => changesOf(app).length).map((app) => ({
+        id: app.provider,
+        name: app.name,
+        changes: changesOf(app).map((tool) => `${tool.label || tool.key}: ${clip(tool.description || tool.input.description, DESCRIPTION_CHARS)}`),
+    }));
+    if (listed.length < 2) return [];
+    const result = await withTimeout(getProvider().chat({
+        systemPrompt: untrusted.withNotice(ALSO_SYSTEM),
+        messages: [{ role: 'user', content: [untrusted.wrap(`APPS: ${JSON.stringify(listed)}`), '', 'QUESTION (from the asker):', untrusted.escape(question)].join('\n') }],
+        jsonMode: true,
+        temperature: 0,
+        maxTokens: ALSO_TOKENS,
+        spend: { feature: FEATURES.ASK, companyId, userId },
+    }), PICK_TIMEOUT_MS, 'The AI request timed out.');
+    const parsed = parseModelJson(result.content);
+    if (!parsed.ok || !isPlainObject(parsed.value) || !Array.isArray(parsed.value.apps)) return [];
+    return parsed.value.apps.filter((id) => typeof id === 'string');
 };
 
 /* A refused call is reported by its code alone: what the model named is never shown or passed on. */
@@ -172,7 +212,7 @@ const vetted = (calls, apps) => calls.map((call) => {
     const blockedApp = !tool && apps.find((a) => blockedOf(a).some((t) => t.key === call.tool));
     if (blockedApp) return { blocked: blockedOf(blockedApp).find((t) => t.key === call.tool), app: blockedApp };
     if (!tool) return { refused: CODE.UNKNOWN_TOOL, app: apps.length === 1 ? apps[0] : null };
-    if (argsSchema.problemIn(tool.input, call.args)) return { refused: CODE.BAD_INPUT, app };
+    if (argsSchema.problemIn(tool.input, call.args)) return { refused: CODE.BAD_INPUT, app, tool };
     return { tool, args: call.args, app };
 });
 
@@ -281,13 +321,37 @@ const noteStatus = (note, app) => {
     return said ? note(app, app.status, said(app.name)) : note(app, CODE.FAILED);
 };
 
-const EMPTY_STEP = Object.freeze({ sources: Object.freeze([]), notes: Object.freeze([]), proposals: Object.freeze([]), blocked: Object.freeze([]) });
+const EMPTY_STEP = Object.freeze({ sources: Object.freeze([]), notes: Object.freeze([]), proposals: Object.freeze([]), blocked: Object.freeze([]), choice: null });
+
+/* The apps the asker has to choose between, or null: the ones the model said could each do the request, else the
+ * apps the picked changes would go to. A choice of one app is no choice. */
+const choiceOf = (answer, picked, apps) => {
+    // A change whose arguments did not fit still shows the model reached for that app to do it.
+    const changed = picked.filter((p) => p.tool && p.tool.kind !== connectorTools.KIND.READ).map((p) => p.app.provider);
+    const among = (ids) => apps.filter((app) => ids.has(app.provider)).slice(0, CHOICE_MAX);
+    const named = among(new Set(answer.choose));
+    const found = named.length > 1 ? named : among(new Set(changed));
+    return found.length > 1 ? { apps: found.map(({ provider, name }) => ({ provider, name })) } : null;
+};
+
+/* With no app named, every app the asker has connected with a usable tool is offered, and one that is not is passed
+ * over in silence: most questions need no app at all. Blocked tools are said only for an app the asker named. */
+const everyReady = async ({ companyId, userId }) => {
+    try {
+        const found = await lookup.available({ companyId, userId, purpose: lookup.PURPOSE.ASK });
+        return found.apps.filter((app) => app.status === lookup.STATUS.OK && app.tools.length).map((app) => ({ ...app, blocked: [] }));
+    } catch (error) {
+        logger.error(`ask connectors: lookup: ${(error && error.name) || 'Error'}`);
+        return [];
+    }
+};
 
 /* The connector step of one question. Runs inside the question's egress context: once anything was read, no web
  * fetch follows in it (FR-59). Never throws for what an app or the model did; each becomes a note the answer says. */
 const readStep = async ({ companyId, userId, question, previous = '', apps: asked = [], ip = '', viaToken = false, threadId = '' }) => {
-    if (!asked.length) return EMPTY_STEP;
-    const step = { sources: [], notes: [], proposals: [], blocked: [] };
+    const unnamed = !asked.length;
+    if (unnamed && viaToken) return EMPTY_STEP;
+    const step = { sources: [], notes: [], proposals: [], blocked: [], choice: null };
     const note = (app, code, text) => step.notes.push({ provider: app.provider, app: app.name, code, text: text || SAID[code](app.name) });
     const ctx = { ...callerOf(companyId, userId, ip), threadId: String(threadId || '') };
 
@@ -296,21 +360,26 @@ const readStep = async ({ companyId, userId, question, previous = '', apps: aske
         asked.forEach((provider) => note({ provider, name: names.get(provider) || provider }, CODE.SESSION_ONLY));
         return step;
     }
-    let found;
-    try {
-        found = await lookup.available({ companyId, userId, provider: asked, purpose: lookup.PURPOSE.ASK });
-    } catch (error) {
-        logger.error(`ask connectors: lookup: ${(error && error.name) || 'Error'}`);
-        const names = lookup.known();
-        asked.forEach((provider) => note({ provider, name: names.get(provider) || provider }, CODE.FAILED));
-        return step;
-    }
     const ready = [];
-    found.apps.forEach((app) => {
-        if (app.status === lookup.STATUS.OK && (app.tools.length || blockedOf(app).length)) ready.push(app);
-        else if (app.status === lookup.STATUS.OK) note(app, CODE.NO_TOOLS);
-        else noteStatus(note, app);
-    });
+    if (unnamed) {
+        ready.push(...await everyReady({ companyId, userId }));
+        if (!ready.length) return EMPTY_STEP;
+    } else {
+        let found;
+        try {
+            found = await lookup.available({ companyId, userId, provider: asked, purpose: lookup.PURPOSE.ASK });
+        } catch (error) {
+            logger.error(`ask connectors: lookup: ${(error && error.name) || 'Error'}`);
+            const names = lookup.known();
+            asked.forEach((provider) => note({ provider, name: names.get(provider) || provider }, CODE.FAILED));
+            return step;
+        }
+        found.apps.forEach((app) => {
+            if (app.status === lookup.STATUS.OK && (app.tools.length || blockedOf(app).length)) ready.push(app);
+            else if (app.status === lookup.STATUS.OK) note(app, CODE.NO_TOOLS);
+            else noteStatus(note, app);
+        });
+    }
 
     let chars = 0;
     let made = 0;
@@ -321,17 +390,29 @@ const readStep = async ({ companyId, userId, question, previous = '', apps: aske
 
     const pick = async (apps, earlier = []) => {
         try {
-            const answer = await askModel({ companyId, userId, apps, question, previous, earlier });
+            const answer = await askModel({ companyId, userId, apps, question, previous, earlier, named: unnamed ? [] : apps.map((app) => app.name) });
             const picked = vetted(answer.calls, apps);
+            const changing = picked.some((p) => p.tool && p.tool.kind !== connectorTools.KIND.READ);
+            let choice = choiceOf(answer, picked, apps);
+            // A choice with no change picked may be the model asking which app for a question that changes nothing,
+            // so it stands only when the change tools alone say more than one app could do it.
+            if (changing ? !choice : choice) {
+                const could = await appsThatCould({ companyId, userId, apps, question }).catch((error) => {
+                    logger.error(`ask connectors: which apps: ${error.message}`);
+                    return [];
+                });
+                choice = choiceOf({ choose: could }, [], apps);
+            }
+            if (choice) return { calls: [], more: false, choice };
             picked.filter((p) => p.refused).forEach((p) => p.app && note(p.app, p.refused));
             picked.filter((p) => p.blocked && !step.blocked.some((b) => b.tool === p.blocked.key)).forEach(({ blocked, app }) => step.blocked.push({
                 provider: app.provider, app: app.name, tool: blocked.key, label: blocked.label, kind: blocked.kind, connectionId: app.connectionId,
             }));
-            return { calls: picked.filter((p) => !p.refused && !p.blocked && !done.has(keyOfCall(p))), more: answer.more };
+            return { calls: picked.filter((p) => !p.refused && !p.blocked && !done.has(keyOfCall(p))), more: answer.more, choice: null };
         } catch (error) {
             logger.error(`ask connectors: pick: ${error.message}`);
-            apps.forEach((app) => note(app, CODE.PICK_FAILED));
-            return { calls: [], more: false };
+            if (!unnamed) apps.forEach((app) => note(app, CODE.PICK_FAILED));
+            return { calls: [], more: false, choice: null };
         }
     };
 
@@ -388,9 +469,12 @@ const readStep = async ({ companyId, userId, question, previous = '', apps: aske
         }
     };
 
-    const ruled = ready.map((app) => ({ app, calls: ruleCalls(app, question).map((call) => ({ ...call, app })) }));
+    // A rule reads what a named app owns; with no app named, only the pick decides what is read.
+    const ruled = ready.map((app) => ({ app, calls: unnamed ? [] : ruleCalls(app, question).map((call) => ({ ...call, app })) }));
     const unruled = ruled.filter((entry) => !entry.calls.length).map((entry) => entry.app);
-    const first = unruled.length ? await pick(unruled) : { calls: [], more: false };
+    const first = unruled.length ? await pick(unruled) : { calls: [], more: false, choice: null };
+    // Asked which app, the asker is answered with the choice alone: nothing is read or filed until they pick.
+    if (first.choice) return { ...EMPTY_STEP, choice: first.choice };
     await run([...ruled.flatMap((entry) => entry.calls), ...first.calls]);
 
     /* A tool that needs an id another tool returns (Supabase's list_extensions after list_projects) gets one more pick,
@@ -401,14 +485,14 @@ const readStep = async ({ companyId, userId, question, previous = '', apps: aske
         await run(second.calls);
     }
 
-    ready.filter((app) => ![...step.sources, ...step.proposals, ...step.notes, ...step.blocked].some((entry) => entry.provider === app.provider))
+    if (!unnamed) ready.filter((app) => ![...step.sources, ...step.proposals, ...step.notes, ...step.blocked].some((entry) => entry.provider === app.provider))
         .forEach((app) => note(app, CODE.NOTHING_READ));
     return step;
 };
 
 const waiting = (step) => (step ? step.proposals.filter((p) => !p.sent) : []);
 
-const hasAny = (step) => Boolean(step && (step.sources.length || step.notes.length || step.proposals.length || step.blocked.length));
+const hasAny = (step) => Boolean(step && (step.sources.length || step.notes.length || step.proposals.length || step.blocked.length || step.choice));
 
 const blockedIn = (step) => (step ? step.blocked : []);
 
@@ -432,6 +516,7 @@ const forClient = (step) => ({
     notes: step.notes.map(({ provider, app, code, text }) => ({ provider, app, code, text })),
     proposals: step.proposals.map(({ proposalId, provider, app, tool, label, sent, read }) => ({ proposalId, provider, app, tool, label, ...(sent ? { sent: true } : {}), ...(read ? { read: true } : {}) })),
     blocked: step.blocked.map(({ provider, app, tool, label, kind, connectionId }) => ({ provider, app, tool, label, kind, connectionId })),
+    ...(step.choice ? { choice: { apps: step.choice.apps.map(({ provider, name }) => ({ provider, name })) } } : {}),
 });
 
 module.exports = { CODE, RULES, MAX_CALLS, ASKER, appsAsked, pullRequestsIn, readStep, hasAny, waiting, blockedIn, promptBlock, systemFor, forClient, EMPTY_STEP };

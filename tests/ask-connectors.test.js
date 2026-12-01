@@ -61,8 +61,9 @@ const answers = (url) => {
 };
 
 /* The model as both steps meet it: a JSON pick when asked for one, and the answer otherwise. */
-const model = ({ pick = { calls: [] }, answer = 'Done.', during = async () => {} } = {}) => {
+const model = ({ pick = { calls: [] }, also = { apps: [] }, answer = 'Done.', during = async () => {} } = {}) => {
     const chat = jest.fn(async (opts) => {
+        if (opts.jsonMode && opts.systemPrompt.includes('APPS lists')) return { content: JSON.stringify(also), totalTokens: 5, model: 'm-1' };
         if (opts.jsonMode) return { content: typeof pick === 'string' ? pick : JSON.stringify(pick), totalTokens: 10, model: 'm-1' };
         await during(opts);
         return { content: answer, totalTokens: 20, model: 'm-1' };
@@ -70,7 +71,8 @@ const model = ({ pick = { calls: [] }, answer = 'Done.', during = async () => {}
     getProvider.mockReturnValue({ chat });
     return chat;
 };
-const picks = (chat) => chat.mock.calls.filter(([opts]) => opts.jsonMode);
+const picks = (chat) => chat.mock.calls.filter(([opts]) => opts.jsonMode && !opts.systemPrompt.includes('APPS lists'));
+const alsoAsked = (chat) => chat.mock.calls.filter(([opts]) => opts.jsonMode && opts.systemPrompt.includes('APPS lists'));
 
 const step = (question, apps, extra = {}) => egressContext.run({ companyId: C, actor: PRISHA }, () => askConnectors.readStep({ companyId: C, userId: PRISHA, question, apps, ...extra }));
 const posts = () => safeFetch.mock.calls.filter(([, options]) => options.method === 'post');
@@ -315,6 +317,99 @@ describe('a change asked for in the chat', () => {
     });
 });
 
+describe('asking which app', () => {
+    const comment = { tool: 'github.pull_request.comment', arguments: { owner: 'acme', repo: 'web', pullNumber: 482, body: 'Shipped.' } };
+    const note = { tool: 'fake.notes.create', arguments: { title: 'Update', body: 'Shipped.' } };
+    const offeredApps = (chat) => [...new Set(JSON.parse(/TOOLS: (\[.*\])/.exec(picks(chat)[0][0].messages[0].content)[1]).map((t) => t.appId))].sort();
+
+    it('offers every connected app when no app is named', async () => {
+        const chat = model();
+        const out = await step('tell the team we shipped', []);
+        expect(offeredApps(chat)).toEqual(['fake', 'github', 'notesmcp']);
+        expect(out).toMatchObject({ sources: [], notes: [], proposals: [], choice: null });
+    });
+
+    it('asks, and calls nothing, when the model says two apps could each do it', async () => {
+        model({ pick: { calls: [note], choose: ['github', 'fake'] } });
+        const out = await step('tell the team we shipped', []);
+        expect(out.choice).toEqual({ apps: [{ provider: 'fake', name: 'Fake' }, { provider: 'github', name: 'GitHub' }] });
+        expect(proposalRows()).toEqual([]);
+        expect(safeFetch).not.toHaveBeenCalled();
+        expect(askConnectors.forClient(out).choice).toEqual(out.choice);
+    });
+
+    it('asks before filing when the picked changes go to two apps', async () => {
+        model({ pick: { calls: [note, comment] } });
+        const out = await step('tell the team we shipped', []);
+        expect(out.choice.apps.map((app) => app.provider)).toEqual(['fake', 'github']);
+        expect(proposalRows()).toEqual([]);
+    });
+
+    it('asks when the model reached for a change in a second app, even with arguments that do not fit', async () => {
+        model({ pick: { calls: [note, { tool: comment.tool, arguments: { owner: 'acme' } }] } });
+        const out = await step('remind the team we shipped', []);
+        expect(out.choice.apps.map((app) => app.provider)).toEqual(['fake', 'github']);
+        expect(proposalRows()).toEqual([]);
+    });
+
+    it('asks when the pick settled on one app but another could make the same change', async () => {
+        const chat = model({ pick: { calls: [note] }, also: { apps: ['fake', 'github'] } });
+        const out = await step('remind the team we shipped', []);
+        expect(alsoAsked(chat)).toHaveLength(1);
+        expect(alsoAsked(chat)[0][0].messages[0].content).not.toContain('pull_request.read');
+        expect(out.choice.apps.map((app) => app.provider)).toEqual(['fake', 'github']);
+        expect(proposalRows()).toEqual([]);
+    });
+
+    it('files the change when only the picked app could make it', async () => {
+        const chat = model({ pick: { calls: [note] }, also: { apps: ['fake'] } });
+        const out = await step('save a note called Update: Shipped.', []);
+        expect(alsoAsked(chat)).toHaveLength(1);
+        expect(out.choice).toBeNull();
+        expect(proposalRows()).toHaveLength(1);
+    });
+
+    it('does not ask when the question names the app: only that app is offered and its change is filed', async () => {
+        const chat = model({ pick: { calls: [note], choose: ['github', 'fake'] } });
+        const out = await step('tell the team on Fake that we shipped', ['fake']);
+        expect(offeredApps(chat)).toEqual(['fake']);
+        expect(out.choice).toBeNull();
+        expect(proposalRows()).toHaveLength(1);
+    });
+
+    it('says nothing about apps it did not need when no app is named', async () => {
+        resolveConnection.mockImplementation(async ({ provider }) => {
+            if (provider === 'notesmcp') throw connectorError('not_connected', provider);
+            return { connectionId: `conn-${provider}`, scopes: SCOPES[provider], getAccessToken: async () => `${provider}-token` };
+        });
+        model({ pick: { calls: [{ tool: 'fake.notes.list', arguments: { limit: 2 } }] } });
+        const out = await step('what are my latest notes?', []);
+        expect(out.sources).toHaveLength(1);
+        expect(out.notes).toEqual([]);
+    });
+
+    it('does not ask for a question that changes nothing, even when the pick says to choose', async () => {
+        const chat = model({ pick: { calls: [], choose: ['github', 'fake'] }, also: { apps: [] } });
+        const out = await step('which of my tasks are overdue?', []);
+        expect(alsoAsked(chat)).toHaveLength(1);
+        expect(out).toMatchObject({ choice: null, notes: [], proposals: [], sources: [] });
+    });
+
+    it('asks when the pick says to choose with no call and the change tools agree two apps could', async () => {
+        model({ pick: { calls: [], choose: ['github', 'fake'] }, also: { apps: ['fake', 'github'] } });
+        const out = await step('tell the team we shipped', []);
+        expect(out.choice.apps.map((app) => app.provider)).toEqual(['fake', 'github']);
+        expect(proposalRows()).toEqual([]);
+    });
+
+    it('answers the stream with the choice alone, and no model answer', async () => {
+        const chat = model({ pick: { calls: [], choose: ['github', 'fake'] }, also: { apps: ['github', 'fake'] } });
+        const res = await ask({ question: 'tell the team we shipped' });
+        expect(chat.mock.calls.filter(([opts]) => !opts.jsonMode)).toEqual([]);
+        expect(res.body.data).toMatchObject({ emptyCode: 'connector_choice', connectors: { choice: { apps: [expect.objectContaining({ provider: 'fake' }), expect.objectContaining({ provider: 'github' })] } } });
+    });
+});
+
 describe('an app the asker cannot use', () => {
     it('tells a member with no connection to connect it, and asks no model', async () => {
         resolveConnection.mockImplementation(async ({ provider }) => { throw connectorError('not_connected', provider); });
@@ -373,7 +468,6 @@ describe('the streamed answer with a connector chip', () => {
         const res = await ask({ question: `what's the status of the login fix ${PR_LINK}` });
         const done = doneOf(res);
         expect(safeFetch).not.toHaveBeenCalled();
-        expect(resolveConnection).not.toHaveBeenCalled();
         expect(done.connectors).toBeUndefined();
         expect(done.shareToken).toEqual(expect.any(String));
     });

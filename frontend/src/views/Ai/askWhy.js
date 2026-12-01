@@ -36,6 +36,7 @@ const MESSAGE_KEYS = Object.freeze({
     connector_waiting: "Ask.empty_connector_waiting",
     connector_sent: "Ask.empty_connector_sent",
     connector_blocked: "Ask.empty_connector_blocked",
+    connector_choice: "Ask.empty_connector_choice",
     scope: "Ask.note_scope"
 });
 

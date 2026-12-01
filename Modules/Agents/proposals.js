@@ -44,7 +44,7 @@ const { GATE_OWNER_ADMIN } = access;
 // The canned decline reasons the Inbox offers; only these can grow into a user preference.
 const DECLINE_REASONS = Object.freeze(Object.keys(memory.DECLINE_REASON_TEXT));
 const DECLINE_REASON_MAX = 200;
-const REASON = Object.freeze({ RUN_MISSING: 'run_missing' });
+const REASON = Object.freeze({ RUN_MISSING: 'run_missing', CHOOSE_APP: 'choose_app' });
 const oid = (id) => { try { return new mongoose.Types.ObjectId(String(id)); } catch (e) { return null; } };
 
 const quietly = async (what, fn) => {
@@ -174,7 +174,9 @@ const create = async (companyId, { agent, runId, taskId, taskIds, projectId, wha
     const owner = connectorWrites.hasWrite(marked) ? connectionOwnerOf(source, requestedBy, connectionOwner) : '';
     // An MCP client, the AI chat or a detached filing acts for a person, not for a workspace agent, so it has no ticks to keep to.
     const via = CALLER_OF_SOURCE[source] || 'agent';
-    const refusalOf = via !== 'agent' || DETACHED.includes(source) ? null : (action) => agentConnectors.refusalFor(agent.connectors, action);
+    const byAgent = via === 'agent' && !DETACHED.includes(source);
+    const refusalOf = byAgent ? (action) => agentConnectors.refusalFor(agent.connectors, action) : null;
+    const appChoice = byAgent ? agentConnectors.appChoiceOf(changes) : null;
     const saved = await connectorWrites.fileChanges(companyId, owner, marked, { via, id: String(agent._id), runId, refusalOf }, async (prepared) => {
         const scopedProjectId = projectId || await projectOfTask(companyId, taskId);
         return MongoDbCrudOpration(companyId, {
@@ -182,7 +184,7 @@ const create = async (companyId, { agent, runId, taskId, taskIds, projectId, wha
             data: {
                 agentId: String(agent._id), agentName: proposalText.nameOf(agent.name), runId: runId || null, taskId: taskId || null, projectId: scopedProjectId || null,
                 ...(Array.isArray(taskIds) && taskIds.length ? { taskIds: taskIds.map(String) } : {}),
-                what: proposalText.titleOf(what, prepared), why: proposalText.reasonOf(why),
+                what: proposalText.titleOf(what, prepared), why: proposalText.reasonOf(appChoice ? `${agentConnectors.appChoiceReason(appChoice)} ${why || ''}` : why),
                 changes: prepared.map((c) => ({ action: c.action, params: planFiling.storedParams(c.action, c.params || {}), label: proposalText.labelOf(c), reversible: Boolean(registry.get(c.action) && registry.get(c.action).undoable), rating: c.rating || null, ...(c.remember ? { remember: c.remember } : {}), ...(c.approval ? { approval: true } : {}), ...(c.card ? { card: c.card } : {}) })),
                 status: STATUS.PENDING, gate: gateOf(changes, gate), priority: priority || 'normal', cost: cost || null, auditIds: [],
                 ...(owner ? { connectionOwner: owner } : {}),
@@ -397,6 +399,8 @@ const approve = async (companyId, id, { decider, isPrivileged, changes: edited, 
         if (connectorWrites.hasWrite(changes)) return reshowEdited(companyId, id, p, changes, { decider, ip });
         status = STATUS.EDITED;
     }
+    const twoApps = !fromMcp && !DETACHED.includes(p.source) && agentConnectors.appChoiceOf(changes);
+    if (twoApps) return { error: agentConnectors.appChoiceReason(twoApps), status: 409, reason: REASON.CHOOSE_APP };
     const person = { userId: decider.userId, privileged: Boolean(isPrivileged) };
     const partHeld = approverRights.retryRefusal(decider.userId, p) || await planLocks.approveRefusal(companyId, person, changes, p) || planShown.approveRefusal(changes);
     if (partHeld) return partHeld;

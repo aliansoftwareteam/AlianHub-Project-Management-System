@@ -125,6 +125,25 @@ describe('Ask is a conversation', () => {
         expect(wrapper.find('#land-q').element.value).toBe('');
     });
 
+    it('asks which app when two fit, and sends the same question with only the chosen app', async () => {
+        const choice = { status: true, data: { configured: true, answer: '', sources: [], emptyCode: 'connector_choice', connectors: { notes: [], proposals: [], choice: { apps: [{ provider: 'slack', name: 'Slack' }, { provider: 'outlook', name: 'Outlook' }] } } } };
+        const json = () => Promise.resolve({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: () => Promise.resolve(choice) });
+        const fetch = vi.fn().mockImplementationOnce(json).mockImplementationOnce(streamed([sse(done({ answer: 'Sent for approval.', cited: [], sources: [] }))]));
+        vi.stubGlobal('fetch', fetch);
+        wrapper = await mountPage();
+
+        await ask(wrapper, 'tell the team we shipped');
+        expect(wrapper.find('.ah-empty').text()).toBe('Ask.empty_connector_choice');
+        const buttons = wrapper.findAll('[data-test="ask-app-choose"]');
+        expect(buttons.map((b) => b.text())).toEqual(['Ask.connector_choice_use', 'Ask.connector_choice_use']);
+
+        await buttons[1].trigger('click');
+        await flushPromises();
+        expect(bodyOf(fetch.mock.calls[1])).toEqual({ question: 'tell the team we shipped', mode: 'ask', context: [{ kind: 'connector', id: 'outlook' }] });
+        expect(wrapper.findAll('[data-test="ask-turn"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-test="ask-app-choose"]').every((b) => b.attributes('disabled') !== undefined)).toBe(true);
+    });
+
     it('starts over with New question and focuses the question box', async () => {
         const fetch = vi.fn().mockImplementation(streamed([sse(done())]));
         vi.stubGlobal('fetch', fetch);

@@ -37,7 +37,10 @@ const grant = async ({ companyId, userId, threadId, key, connectionId }) => {
 // A level changed by its owner ends every grant of that tool, so a later "Allow for this chat" asks again.
 const endFor = async ({ companyId, userId, key }) => {
     if (!userId) return;
-    await threads(companyId, [{ ownerId: String(userId) }, { $pull: { connectorGrants: { key: String(key) } } }], 'updateMany');
+    const holding = { ownerId: String(userId), connectorGrants: { $elemMatch: { key: String(key) } } };
+    // A write with nothing to end can still be refused: a cluster at its collection limit rejects one on a collection not made yet.
+    if (!(await threads(companyId, [holding, '_id', { lean: true }], 'findOne'))) return;
+    await threads(companyId, [holding, { $pull: { connectorGrants: { key: String(key) } } }], 'updateMany');
 };
 
 module.exports = { OBJECT_ID, owns, granted, grant, endFor };

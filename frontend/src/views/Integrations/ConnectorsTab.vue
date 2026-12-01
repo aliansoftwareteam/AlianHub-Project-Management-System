@@ -98,13 +98,13 @@
                     <p v-else-if="!shown.length" class="ah-empty" data-test="cx-browse-none">{{ $t('Connectors.screen.browse_no_match') }}</p>
                     <ul v-else class="cx-grid" role="list">
                         <li v-for="row in shown" :key="row.provider" class="ah-card cx-card" :class="{ 'cx-card--off': row.unavailable }" :data-test="`cx-card-${row.provider}`">
-                            <div class="cx-card__top">
+                            <button type="button" class="cx-card__top" :aria-label="$t('Connectors.screen.open_detail', { provider: name(row.provider) })" :data-test="`cx-open-${row.provider}`" @click="openDetail(row)">
                                 <ConnectorTile :provider="row.provider" :name="name(row.provider)" />
-                                <div class="cx-card__id">
+                                <span class="cx-card__id">
                                     <span class="cx-card__name">{{ name(row.provider) }}</span>
                                     <span class="ah-chip ah-chip--sm cx-card__category">{{ categoryName(categoryOf(row.provider)) }}</span>
-                                </div>
-                            </div>
+                                </span>
+                            </button>
                             <p class="cx-card__line">{{ line(row.provider) }}</p>
                             <div class="cx-card__foot">
                                 <template v-if="row.unavailable">
@@ -119,6 +119,17 @@
                                         @click="emit('open-workspace')"
                                     >{{ $t('Connectors.screen.setup') }}</button>
                                 </template>
+                                <p v-else-if="connectStateOf(row.allowed) === 'blocked'" class="ah-small cx-card__why" :data-test="`cx-blocked-${row.provider}`">{{ $t('Connectors.policy.not_allowed') }}</p>
+                                <p v-else-if="connectStateOf(row.allowed) === 'requested'" class="ah-small cx-card__why" :data-test="`cx-requested-${row.provider}`">{{ $t('Connectors.policy.request_sent') }}</p>
+                                <button
+                                    v-else-if="connectStateOf(row.allowed) === 'request'"
+                                    type="button"
+                                    class="ah-btn ah-btn--secondary ah-btn--sm"
+                                    :disabled="busy === row.provider"
+                                    :aria-label="$t('Connectors.policy.request_named', { provider: name(row.provider) })"
+                                    :data-test="`cx-request-${row.provider}`"
+                                    @click="requestConnect(row)"
+                                >{{ $t('Connectors.policy.request') }}</button>
                                 <button
                                     v-else
                                     type="button"
@@ -139,15 +150,6 @@
         </template>
 
         <ConnectorSignIn v-if="signingIn" :row="signingIn" :name="name(signingIn.provider)" @close="signingIn = null" @connected="onTokenConnected" />
-        <ConnectorDetail
-            v-if="detailRow"
-            :row="detailRow"
-            :name="name(detailRow.provider)"
-            :privileged="privileged"
-            @close="detailProvider = ''"
-            @disconnected="onDisconnected"
-            @reconnect="reconnect"
-        />
     </div>
 </template>
 
@@ -158,12 +160,12 @@ import { useRoute, useRouter } from "vue-router";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
 import ConnectorTile from "./ConnectorTile.vue";
 import ConnectorSignIn from "./ConnectorSignIn.vue";
-import ConnectorDetail from "./ConnectorDetail.vue";
 import CustomServers from "./CustomServers.vue";
-import { connectorApi, goToConsent } from "./connectorApi";
+import { CONNECTOR_ROUTE } from "@/router/ai/customize";
+import { connectorApi, goToConsent, takeReturn } from "./connectorApi";
 import { formatDate, providerLabel, statusLabel } from "./connectorLabels";
 import {
-    ALL_CATEGORIES, asksBeforeConnect, categoriesIn, categoryOf, connectorRows, filterBrowse, needsAttention, sortMine, statusDot, takesOauth
+    ALL_CATEGORIES, asksBeforeConnect, categoriesIn, categoryOf, connectorRows, connectStateOf, filterBrowse, needsAttention, sortMine, statusDot, takesOauth
 } from "./connectorCatalog";
 
 defineOptions({ name: "ConnectorsTab" });
@@ -189,7 +191,6 @@ const busy = ref("");
 const query = ref("");
 const category = ref(ALL_CATEGORIES);
 const signingIn = ref(null);
-const detailProvider = ref("");
 const customServers = ref(null);
 const mayAddCustom = ref(false);
 
@@ -207,7 +208,6 @@ const browseAll = computed(() => [...rows.value.browse, ...rows.value.unavailabl
     .sort((a, b) => name(a.provider).localeCompare(name(b.provider))));
 const categories = computed(() => categoriesIn(browseAll.value));
 const shown = computed(() => filterBrowse(browseAll.value, { query: query.value, category: category.value }, (row) => [name(row.provider), line(row.provider), categoryName(categoryOf(row.provider))]));
-const detailRow = computed(() => rows.value.mine.find((row) => row.provider === detailProvider.value) || null);
 
 const load = async () => {
     loading.value = true;
@@ -221,7 +221,8 @@ const load = async () => {
     }
 };
 
-const openDetail = (row) => { detailProvider.value = row.provider; };
+const pageOf = (provider) => ({ name: CONNECTOR_ROUTE, params: { cid: route.params.cid, provider } });
+const openDetail = (row) => router.push(pageOf(row.provider));
 
 const startOauth = async (row, products) => {
     busy.value = row.provider;
@@ -236,13 +237,25 @@ const startOauth = async (row, products) => {
     }
 };
 
+const requestConnect = async (row) => {
+    busy.value = row.provider;
+    errors[row.provider] = "";
+    try {
+        const out = await connectorApi.requestConnect(row.provider);
+        row.allowed = { ...(row.allowed || {}), request: out?.request || "pending" };
+    } catch (e) {
+        errors[row.provider] = e.message || t("Connectors.policy.request_failed");
+    } finally {
+        busy.value = "";
+    }
+};
+
 const connect = (row) => {
     if (asksBeforeConnect(row)) signingIn.value = row;
     else startOauth(row, row.products);
 };
 
 const reconnect = (row) => {
-    detailProvider.value = "";
     const held = row.connection && row.connection.products && row.connection.products.length ? row.connection.products : row.products;
     if (asksBeforeConnect(row) || !takesOauth(row)) signingIn.value = row;
     else startOauth(row, held);
@@ -250,14 +263,9 @@ const reconnect = (row) => {
 
 const onTokenConnected = async () => {
     const provider = signingIn.value && signingIn.value.provider;
+    takeReturn();
     signingIn.value = null;
     notice.value = t("Connectors.conn.return_ok", { provider: name(provider) });
-    await load();
-};
-
-const onDisconnected = async (provider) => {
-    detailProvider.value = "";
-    notice.value = t("Connectors.screen.disconnected", { provider: name(provider) });
     await load();
 };
 
@@ -278,9 +286,14 @@ const handleReturn = async () => {
     const { connector, state, code, result, reason } = route.query || {};
     if (!connector) return;
     const provider = String(connector);
+    const startedOnPage = takeReturn() === provider;
     if (state && code) {
         try {
             await connectorApi.complete(provider, String(state), String(code));
+            if (startedOnPage) {
+                await router.replace(pageOf(provider));
+                return;
+            }
             notice.value = t("Connectors.conn.return_ok", { provider: name(provider) });
         } catch (e) {
             notice.value = e.message || t("Connectors.conn.return_error", { provider: name(provider) });
@@ -334,7 +347,8 @@ onMounted(async () => {
 
 .cx-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; }
 .cx-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; }
-.cx-card__top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cx-card__top { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: var(--r-input); }
+.cx-card__top:focus-visible { outline: none; box-shadow: var(--focus); }
 .cx-card__id { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .cx-card__name { font: 600 13.5px/1.3 var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
 .cx-card__line { flex: 1; margin: 0; font: var(--text-small); color: var(--ink-2); }

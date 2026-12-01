@@ -24,14 +24,26 @@ export const needsAttention = (row) => Boolean(row && row.connection && ATTENTIO
 
 export const statusDot = (row) => (needsAttention(row) ? "ah-dot--warn" : "ah-dot--ok");
 
+export const CONNECT_SETTINGS = Object.freeze(["allow", "approval", "block"]);
+
+/* What a person's own card offers for an app their admin set (task 116): connect, ask, wait, or nothing. */
+export const connectStateOf = (allowed) => {
+    if (!allowed || allowed.may) return "connect";
+    if (allowed.setting === "block") return "blocked";
+    if (allowed.request === "pending") return "requested";
+    return "request";
+};
+
 export const connectorRows = (data = {}) => {
     const held = new Map((data.connections || []).filter((conn) => conn && conn.connected).map((conn) => [conn.provider, conn]));
+    const allowed = data.allowed || {};
     // A workspace's custom apps are listed, connected and reviewed on their own card (CustomServers.vue).
     const offered = (data.providers || []).filter((entry) => !entry.custom).map((entry) => ({
         provider: entry.provider,
         products: entry.products || [],
         signIn: entry.signIn || [],
         connection: held.get(entry.provider) || null,
+        allowed: allowed[entry.provider] || null,
     }));
     return {
         mine: offered.filter((row) => row.connection),

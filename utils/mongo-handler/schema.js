@@ -2313,6 +2313,8 @@ const schema = {
         secretHandle: { type: String, default: '', required: false },
         // active | needs_app
         status: { type: String, required: true },
+        // True while an admin has yet to approve a server its adder may only add with approval (task 116)
+        awaitingApproval: { type: Boolean, required: false },
         addedBy: { type: String, required: true },
         updatedBy: { type: String, required: false },
         createdAt: { type: Date, required: true },

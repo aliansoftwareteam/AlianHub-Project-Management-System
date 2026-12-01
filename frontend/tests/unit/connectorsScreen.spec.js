@@ -4,7 +4,7 @@ import { DOMWrapper, config, flushPromises, mount } from '@vue/test-utils';
 const { apiRequest, route, router, goToConsent } = vi.hoisted(() => ({
     apiRequest: vi.fn(),
     route: { query: {}, params: { cid: 'c1' } },
-    router: { replace: vi.fn() },
+    router: { replace: vi.fn(), push: vi.fn() },
     goToConsent: vi.fn(),
 }));
 
@@ -93,6 +93,8 @@ const cardNames = (wrapper) => wrapper.findAll('.cx-card__name').map((node) => n
 beforeEach(() => {
     apiRequest.mockReset();
     router.replace.mockReset();
+    router.push.mockReset();
+    window.sessionStorage.clear();
     router.replace.mockResolvedValue(undefined);
     goToConsent.mockReset();
 });
@@ -337,100 +339,23 @@ describe('the sign-in dialog', () => {
     });
 });
 
-describe('the connector detail panel', () => {
-    const openGoogle = async (answers = {}) => {
-        const wrapper = await open({ answers });
+describe('opening a connector\'s own page', () => {
+    const pageOf = (provider) => ({ name: 'AiConnector', params: { cid: 'c1', provider } });
+
+    it('opens it for a connected app and for one not connected yet', async () => {
+        const wrapper = await open();
         await wrapper.find('[data-test="cx-open-google"]').trigger('click');
-        await flushPromises();
-        return wrapper;
-    };
-
-    it('shows the account, the products and each tool under Read or Write with its four levels', async () => {
-        const panel = (await openGoogle()).find('[data-test="cx-detail"]');
-        expect(panel.find('[data-test="cx-detail-account"]').text()).toBe('maya@google.test');
-        expect(panel.find('[data-test="cx-detail-product-calendar"]').element.checked).toBe(true);
-        expect(panel.find('[data-test="cx-detail-product-meet"]').element.checked).toBe(false);
-        expect(panel.find('[data-test="cx-tools-write"]').find('[data-test="cx-tool-google.calendar.events.create"]').text()).toContain(t('Connectors.tool.googleCalendarEventsCreate'));
-        expect(panel.find('[data-test="cx-tools-read"]').find('[data-test="cx-tool-google.calendar.events.list"]').exists()).toBe(true);
-        const level = panel.find('[data-test="cx-tool-permission-google.calendar.events.create"]');
-        expect(level.findAll('option').map((option) => option.attributes('value'))).toEqual(['allow', 'chat', 'approval', 'blocked']);
-        expect(level.element.value).toBe('approval');
-        expect(panel.find('[data-test="cx-tool-permission-google.calendar.events.list"]').element.value).toBe('allow');
+        await wrapper.find('[data-test="cx-open-notion"]').trigger('click');
+        expect(router.push.mock.calls).toEqual([[pageOf('google')], [pageOf('notion')]]);
     });
 
-    it('saves one tool\'s level for the person\'s own use, and shows what the server kept', async () => {
-        const sent = [];
-        const wrapper = await openGoogle({
-            'put /connections/conn-google/tools/google.calendar.events.create': (body) => { sent.push(body); return ok({ ...GOOGLE_TOOLS[1], permission: body.permission }); },
+    it('goes on to that page when its sign-in comes back', async () => {
+        window.sessionStorage.setItem('ah.connector.return', 'notion');
+        await open({
+            query: { connector: 'notion', state: 'the-state', code: 'the-code' },
+            answers: { 'post /notion/complete': () => ok(connection('notion')) },
         });
-        const level = () => wrapper.find('[data-test="cx-tool-permission-google.calendar.events.create"]');
-        await level().setValue('blocked');
-        await flushPromises();
-        await level().setValue('chat');
-        await flushPromises();
-        expect(sent).toEqual([{ permission: 'blocked' }, { permission: 'chat' }]);
-        expect(level().element.value).toBe('chat');
-        expect(wrapper.find('[data-test="cx-tool-permission-google.calendar.events.list"]').element.value).toBe('allow');
-    });
-
-    it('marks a tool this install has not switched on', async () => {
-        const wrapper = await openGoogle();
-        expect(wrapper.find('[data-test="cx-tool-unavailable-google.drive.files.read"]').exists()).toBe(true);
-        expect(wrapper.find('[data-test="cx-tool-unavailable-google.calendar.events.list"]').exists()).toBe(false);
-    });
-
-    it('disconnects only after the person confirms, then closes and says so', async () => {
-        const wrapper = await openGoogle({ 'delete /connections/conn-google': () => ok({ connected: false }) });
-        await wrapper.find('[data-test="cx-detail-disconnect"]').trigger('click');
-        expect(callsTo('delete')).toEqual([]);
-        await wrapper.find('[data-test="cx-detail-disconnect-confirm"]').trigger('click');
-        await flushPromises();
-        expect(callsTo('delete')).toEqual([['/connections/conn-google', undefined]]);
-        expect(wrapper.find('[data-test="cx-detail"]').exists()).toBe(false);
-        expect(wrapper.find('[data-test="cx-notice"]').text()).toBe(t('Connectors.screen.disconnected', { provider: 'Google' }));
-    });
-
-    it('closes on Escape', async () => {
-        const wrapper = await openGoogle();
-        await wrapper.find('[data-test="cx-detail"]').trigger('keydown', { key: 'Escape' });
-        expect(wrapper.find('[data-test="cx-detail"]').exists()).toBe(false);
-    });
-
-    it('shows a tool the app changed and clears the warning when its owner has looked at it', async () => {
-        const looked = [];
-        const changed = tool('notesmcp.search_notes', '', 'read', { live: true, changed: true });
-        const wrapper = await openGoogle({
-            'get /connections/conn-google/tools': () => listing([changed]),
-            'put /connections/conn-google/tools/notesmcp.search_notes': (body) => { looked.push(body); return ok({ ...changed, changed: false }); },
-        });
-        expect(wrapper.find('[data-test="cx-tool-changed-notesmcp.search_notes"]').exists()).toBe(true);
-        await wrapper.find('[data-test="cx-tool-looked-notesmcp.search_notes"]').trigger('click');
-        await flushPromises();
-        expect(looked).toEqual([{ lookedAt: true }]);
-        expect(wrapper.find('[data-test="cx-tool-changed-notesmcp.search_notes"]').exists()).toBe(false);
-    });
-
-    it('lists a tool the app no longer offers apart, with no level to set', async () => {
-        const wrapper = await openGoogle({ 'get /connections/conn-google/tools': () => listing([GOOGLE_TOOLS[0], tool('google.old.tool', '', 'read', { gone: true })]) });
-        const gone = wrapper.find('[data-test="cx-tools-gone"]');
-        expect(gone.find('[data-test="cx-tool-google.old.tool"]').exists()).toBe(true);
-        expect(wrapper.find('[data-test="cx-tool-permission-google.old.tool"]').exists()).toBe(false);
-    });
-
-    it('says an app that did not answer is unreachable, not that it has no tools, and tries again', async () => {
-        let asked = 0;
-        const wrapper = await openGoogle({ 'get /connections/conn-google/tools': () => { asked += 1; return asked === 1 ? listing([], 'unreachable') : listing(GOOGLE_TOOLS); } });
-        const problem = wrapper.find('[data-test="cx-detail-tools-problem"]');
-        expect(problem.text()).toContain(t('Connectors.detail.list_unreachable', { provider: 'Google' }));
-        expect(problem.text()).not.toContain(t('Connectors.detail.tools_none'));
-        await wrapper.find('[data-test="cx-detail-tools-retry"]').trigger('click');
-        await flushPromises();
-        expect(asked).toBe(2);
-        expect(wrapper.find('[data-test="cx-tool-google.calendar.events.list"]').exists()).toBe(true);
-    });
-
-    it('asks no admin route for the tools of a person\'s own connection', async () => {
-        await openGoogle();
-        expect(apiRequest.mock.calls.some(([, url]) => url.includes('/admin/'))).toBe(false);
+        expect(router.replace).toHaveBeenCalledWith(pageOf('notion'));
+        expect(window.sessionStorage.getItem('ah.connector.return')).toBeNull();
     });
 });

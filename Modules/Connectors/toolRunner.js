@@ -28,6 +28,8 @@ const MESSAGES = Object.freeze({
     not_member: () => 'This is not available to you.',
     broken: (name) => `${name} is no longer accepting your connection. Reconnect ${name} on Connectors, then ask again.`,
     provider_off: (name) => `${name} is not switched on here.`,
+    role_blocked: (name) => `Your admin does not allow your role to use ${name}, so it was not used.`,
+    approval_needed: (name) => `An admin has to approve your request to connect ${name} before it can be used.`,
 });
 
 const spoken = (tool, companyId, userId) => async (e) => {
@@ -199,7 +201,10 @@ const ownConnection = async (tool, companyId, userId, asked) => {
     return connection;
 };
 
-const needsApproval = (tool) => refusal('needs_approval', `${tool.definition.name} asks its owner to approve ${tool.key} first, so file it as a proposal for its approval card.`);
+// A custom app's read has no approval card to wait on, so asking first means it is not run.
+const needsApproval = (tool) => (tool.permissionKey
+    ? refusal('tool_blocked', `You set this ${tool.definition.name} tool to Needs approval, and a custom app's read cannot ask yet, so it was not used.`)
+    : refusal('needs_approval', `${tool.definition.name} asks its owner to approve ${tool.key} first, so file it as a proposal for its approval card.`));
 
 /* A key no catalog tool has may name a tool a built-in MCP app's server lists for this member's connection. */
 const liveTool = async ({ companyId, userId, via, key }) => {

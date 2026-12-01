@@ -86,7 +86,7 @@
                                 <p v-if="turn.status === 'stopped'" class="ah-small" data-test="ask-stopped">{{ $t('Ask.stopped') }}</p>
                                 <p v-else-if="turn.status === 'error'" class="ah-field__error" data-test="ask-turn-error">{{ turn.error }}</p>
                                 <p v-else-if="turn.status === 'empty' || turn.status === 'unconfigured'" class="ah-empty">{{ turn.error }}</p>
-                                <AskConnectorNotes v-if="turn.connectors" :connectors="turn.connectors" :thread-id="threadId" @retry="askAgain(turn)" />
+                                <AskConnectorNotes v-if="turn.connectors" :connectors="turn.connectors" :thread-id="threadId" :chosen="turn.chosen || ''" :busy="streaming" @retry="askAgain(turn)" @choose="chooseApp(turn, $event)" />
                             </li>
                         </ol>
 
@@ -406,7 +406,7 @@ watch(maySeeSkills, (allowed) => {
     skillsRequested = true;
     loadSkills().catch(() => []);
 }, { immediate: true });
-const { turns, threadId, threads, threadsLoading, streaming, announcement, send, plan, decidePlan, stop, newQuestion, loadThreads, openThread, removeThread, seed } = useAskConversation({ t });
+const { turns, threadId, threads, threadsLoading, streaming, announcement, send, chooseApp, plan, decidePlan, stop, newQuestion, loadThreads, openThread, removeThread, seed } = useAskConversation({ t });
 
 const route = useRoute();
 const router = useRouter();

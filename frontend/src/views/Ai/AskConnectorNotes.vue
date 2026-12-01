@@ -1,4 +1,17 @@
 <template>
+    <div v-if="choice.length" class="ask-apps__choice" role="group" :aria-label="$t('Ask.connector_choice_label')" data-test="ask-app-choice">
+        <button
+            v-for="app in choice"
+            :key="app.provider"
+            type="button"
+            class="ah-btn ah-btn--sm"
+            :class="chosen === app.provider ? 'ah-btn--primary' : 'ah-btn--secondary'"
+            :disabled="Boolean(chosen) || busy"
+            :aria-pressed="chosen === app.provider"
+            data-test="ask-app-choose"
+            @click="$emit('choose', app)"
+        >{{ $t('Ask.connector_choice_use', { app: app.name }) }}</button>
+    </div>
     <ul v-if="proposals.length || notes.length || blocked.length" class="ask-apps" data-test="ask-apps">
         <li v-for="(waiting, index) in proposals" :key="`waiting-${waiting.proposalId || index}`" class="ask-apps__row" data-test="ask-app-waiting">
             <ShellIcon :name="waiting.sent ? 'check' : 'inbox'" :size="13" />
@@ -14,7 +27,7 @@
                 <select
                     class="ah-input ask-apps__select"
                     :value="levels[item.tool] || BLOCKED"
-                    :disabled="Boolean(busy) || !item.connectionId"
+                    :disabled="Boolean(saving) || !item.connectionId"
                     :aria-label="$t('Ask.connector_blocked_level', { tool: item.label })"
                     :data-test="`ask-app-blocked-level-${item.tool}`"
                     @change="choose(item, $event.target.value)"
@@ -45,10 +58,12 @@ defineOptions({ name: "AskConnectorNotes" });
 
 const props = defineProps({
     connectors: { type: Object, default: () => ({}) },
-    threadId: { type: String, default: "" }
+    threadId: { type: String, default: "" },
+    chosen: { type: String, default: "" },
+    busy: { type: Boolean, default: false }
 });
 
-const emit = defineEmits(["retry"]);
+const emit = defineEmits(["retry", "choose"]);
 
 const CONNECT_CODES = Object.freeze(["not_connected", "broken", "scope_missing"]);
 const BLOCKED = "blocked";
@@ -61,10 +76,14 @@ const companyId = computed(() => unref(injectedCompany));
 const proposals = computed(() => (Array.isArray(props.connectors.proposals) ? props.connectors.proposals : []));
 const notes = computed(() => (Array.isArray(props.connectors.notes) ? props.connectors.notes : []));
 const blocked = computed(() => (Array.isArray(props.connectors.blocked) ? props.connectors.blocked : []));
+const choice = computed(() => {
+    const apps = props.connectors.choice && Array.isArray(props.connectors.choice.apps) ? props.connectors.choice.apps : [];
+    return apps.filter((app) => app && app.provider && app.name);
+});
 
 const levels = reactive({});
 const failed = reactive({});
-const busy = ref("");
+const saving = ref("");
 
 const proposalKey = (proposal) => {
     if (proposal.sent) return "Ask.connector_sent";
@@ -82,7 +101,7 @@ const choose = async (item, permission) => {
     levels[item.tool] = permission;
     failed[item.tool] = "";
     if (permission === BLOCKED) return;
-    busy.value = item.tool;
+    saving.value = item.tool;
     try {
         const change = permission === CHAT && props.threadId ? { permission, threadId: props.threadId } : { permission };
         await connectorApi.setTool(item.connectionId, item.tool, change);
@@ -91,7 +110,7 @@ const choose = async (item, permission) => {
         levels[item.tool] = BLOCKED;
         failed[item.tool] = e.message || t("Ask.connector_blocked_failed");
     } finally {
-        busy.value = "";
+        saving.value = "";
     }
 };
 </script>
@@ -104,4 +123,5 @@ const choose = async (item, permission) => {
 .ask-apps__blocked-text, .ask-apps__blocked-control { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); }
 .ask-apps__select { width: auto; min-width: 180px; }
 .ask-apps__link { font-weight: 600; }
+.ask-apps__choice { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 </style>

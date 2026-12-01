@@ -125,6 +125,32 @@ describe('the tools of one\'s own connection', () => {
     });
 });
 
+describe('setting a whole group at once', () => {
+    const setMany = (uid, row, body) => call(ctrl.setTools, uid, { params: { id: row._id }, body });
+
+    it('saves every named tool for the owner only', async () => {
+        const row = await connect(MAYA);
+        const saved = await setMany(MAYA, row, { keys: [SEARCH, 'notesmcp.notes.archive'], permission: 'blocked' });
+        expect(saved.code).toBe(200);
+        expect(saved.body.data.tools.map((tool) => tool.permission)).toEqual(['blocked', 'blocked']);
+        await expect(read(MAYA)).rejects.toMatchObject({ code: 'tool_blocked' });
+        expect((await setMany(RAVI, row, { keys: [SEARCH], permission: 'allow' })).code).toBe(404);
+        expect((await setMany(MAYA, row, { keys: [], permission: 'allow' })).code).toBe(400);
+    });
+});
+
+describe('the tools on a connector\'s page', () => {
+    it('lists the catalog tools with what they do and their default level before any connection', async () => {
+        const out = await call(ctrl.detail, MAYA, { params: { provider: P } });
+        expect(out.code).toBe(200);
+        expect(out.body.data.toolsFrom).toBe('catalog');
+        const byKey = Object.fromEntries(out.body.data.tools.map((tool) => [tool.key, tool]));
+        expect(byKey[SEARCH]).toMatchObject({ access: 'read', permission: 'allow' });
+        expect(byKey[CREATE]).toMatchObject({ access: 'write', permission: 'approval' });
+        expect(byKey[SEARCH].description).toBeTruthy();
+    });
+});
+
 describe('setting a tool\'s permission', () => {
     it('keeps the owner\'s choice on the connection, answers the tool as it is now and records it', async () => {
         const row = await connect(MAYA);

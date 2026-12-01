@@ -10,6 +10,14 @@ const fakeMcpServer = require('./fixtures/fakeMcpServer');
 
 const mockRoles = {};
 const mockRights = {};
+
+// Who may connect a custom app (task 116) is covered in connector-role-policy.test.js; here everyone may.
+jest.mock('../Modules/Connectors/connectPolicy', () => ({
+    ...jest.requireActual('../Modules/Connectors/connectPolicy'),
+    refusalFor: async () => '',
+    stateFor: async () => ({ setting: 'allow', may: true }),
+    noteConnected: async () => {},
+}));
 const mockWorld = { mcp: null, accepted: new Set(), registrations: [], codes: new Map(), issued: [] };
 
 const mockPublic = Object.freeze({
@@ -124,12 +132,13 @@ const OWNER = '6f0000000000000000000a61';
 const PRISHA = '6f0000000000000000000a62';
 const RAVI = '6f0000000000000000000a63';
 const GUEST = '6f0000000000000000000a64';
+const ADMIN = '6f0000000000000000000a65';
 const OTHER = '6f0000000000000000000c62';
 const OUTSIDER = '6f0000000000000000000a65';
 const AGENT_ID = '6f0000000000000000000b61';
 const TICKED = [{ provider: 'custom', tools: ['custom.tool.write'] }];
 const PROJECT = '6f0000000000000000000e61';
-const SESSION = { [OWNER]: '6e0000000000000000000061', [PRISHA]: '6e0000000000000000000062', [RAVI]: '6e0000000000000000000063', [GUEST]: '6e0000000000000000000064' };
+const SESSION = { [OWNER]: '6e0000000000000000000061', [PRISHA]: '6e0000000000000000000062', [RAVI]: '6e0000000000000000000063', [GUEST]: '6e0000000000000000000064', [ADMIN]: '6e0000000000000000000065' };
 const API = 'http://localhost:4000';
 const WEB = 'http://localhost:8080';
 const ENV = {
@@ -157,6 +166,9 @@ const call = async (handler, uid, { body = {}, params = {} } = {}) => {
 };
 
 const addServer = async (url, name = 'Team notes', uid = OWNER) => call(custom.add, uid, { body: { name, url } });
+// An admin's "Add custom apps" setting for one person (task 116); with none, a member's new app waits for approval.
+const addsFor = (userId, setting) => jest.requireActual('../Modules/Connectors/connectPolicy')
+    .setPerson({ companyId: C, provider: 'add_custom_apps', userId, setting, actor: { id: ADMIN } });
 const added = async (url, name) => {
     const out = await addServer(url, name);
     expect(out.code).toBe(200);
@@ -200,8 +212,10 @@ beforeEach(() => {
     mockWorld.codes = new Map();
     mockWorld.issued = [];
     Object.keys(mockRights).forEach((k) => delete mockRights[k]);
-    mockRoles[C] = { [OWNER]: 1, [PRISHA]: 3, [RAVI]: 3, [GUEST]: 0 };
+    mockRoles[C] = { [OWNER]: 1, [PRISHA]: 3, [RAVI]: 3, [GUEST]: 0, [ADMIN]: 2 };
     mockDb.seed(SCHEMA_TYPE.AGENTS, { _id: AGENT_ID, name: 'Digest', allowedActions: [], autonomy: 3, connectors: TICKED });
+    // An owner's new app would otherwise wait for an admin (task 116); these tests are about the apps themselves.
+    mockDb.seed(SCHEMA_TYPE.SETTINGS, { name: 'connector_connect_policy', settings: [{ kind: 'policy', provider: 'add_custom_apps', roleType: 1, setting: 'allow', setBy: ADMIN, setAt: new Date() }] });
 });
 
 afterAll(() => Object.entries(before).forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; }));
@@ -216,32 +230,82 @@ describe('the right to add a custom app', () => {
         expect(GUEST_DEFAULT_PERMISSIONS.ai_custom_apps).toBeNull();
     });
 
-    it('is needed to add one, and a member without it is refused with the reason', async () => {
+    it('lets a member with no setting add one that waits for approval, and refuses a blocked member with the reason', async () => {
+        await addsFor(PRISHA, 'block');
         const refused = await addServer('https://mcp.plain.test/mcp', 'Team notes', PRISHA);
         expect(refused.code).toBe(403);
-        expect(refused.body.statusText).toMatch(/adding custom apps/);
+        expect(refused.body).toMatchObject({ code: 'add_blocked', statusText: 'Your admin does not let you add custom apps.' });
         expect(rows(SCHEMA_TYPE.CONNECTOR_SERVERS)).toHaveLength(0);
-        mockRights[PRISHA] = true;
-        expect((await addServer('https://mcp.plain.test/mcp', 'Team notes', PRISHA)).code).toBe(200);
+        await addsFor(PRISHA, null);
+        const waiting = await addServer('https://mcp.plain.test/mcp', 'Team notes', PRISHA);
+        expect(waiting.code).toBe(200);
+        expect(waiting.body.data.server).toMatchObject({ awaitingApproval: true });
     });
 
-    it('is said by the list, so the Add button is drawn only for someone who holds it', async () => {
-        expect((await call(custom.list, PRISHA)).body.data.mayAdd).toBe(false);
-        expect((await call(custom.list, OWNER)).body.data.mayAdd).toBe(true);
+    it('is said by the list, so the Add button is drawn only for someone who may add', async () => {
+        expect((await call(custom.list, PRISHA)).body.data).toMatchObject({ mayAdd: true, addsWithApproval: true });
+        expect((await call(custom.list, OWNER)).body.data).toMatchObject({ mayAdd: true, addsWithApproval: false });
+        await addsFor(PRISHA, 'block');
+        expect((await call(custom.list, PRISHA)).body.data).toEqual({ servers: [], mayAdd: false, addsWithApproval: false });
     });
 
     it('lets only an owner, an admin or the person who added an app change it, review it or remove it', async () => {
-        mockRights[PRISHA] = true;
+        await addsFor(PRISHA, 'allow');
         const mine = (await addServer('https://mcp.plain.test/mcp', 'Prisha notes', PRISHA)).body.data.server;
-        mockRights[RAVI] = true;
+        await addsFor(RAVI, 'allow');
         expect((await call(custom.update, RAVI, { params: { id: mine.serverId }, body: { name: 'Taken' } })).code).toBe(403);
         expect((await call(custom.remove, RAVI, { params: { id: mine.serverId } })).code).toBe(403);
         expect((await listTools(RAVI, mine)).code).toBe(403);
         expect((await call(custom.update, PRISHA, { params: { id: mine.serverId }, body: { name: 'Renamed' } })).body.data.server.name).toBe('Renamed');
         expect((await call(custom.update, OWNER, { params: { id: mine.serverId }, body: { name: 'Owner renamed' } })).code).toBe(200);
-        delete mockRights[PRISHA];
+        await addsFor(PRISHA, 'block');
         expect((await call(custom.update, PRISHA, { params: { id: mine.serverId }, body: { name: 'Again' } })).code).toBe(403);
         expect(audits('connector.server_changed')).toHaveLength(2);
+    });
+
+    it('is decided by the admin\'s "Add custom apps" setting once one is set, a person\'s own over their role\'s (task 116)', async () => {
+        const policy = jest.requireActual('../Modules/Connectors/connectPolicy');
+        const admin = { id: ADMIN };
+        mockRights[PRISHA] = true;
+        await policy.setRole({ companyId: C, provider: policy.ADD_CUSTOM, roleType: 3, setting: 'block', actor: admin });
+        expect((await addServer('https://mcp.plain.test/mcp', 'Team notes', PRISHA)).body.code).toBe('add_blocked');
+        expect((await call(custom.list, PRISHA)).body.data.mayAdd).toBe(false);
+        await policy.setPerson({ companyId: C, provider: policy.ADD_CUSTOM, userId: RAVI, setting: 'allow', actor: admin });
+        const ravis = (await addServer('https://mcp.plain.test/mcp', 'Ravi notes', RAVI)).body.data.server;
+        expect(ravis).toMatchObject({ awaitingApproval: false });
+        expect((await call(custom.remove, RAVI, { params: { id: ravis.serverId } })).code).toBe(200);
+        await policy.setRole({ companyId: C, provider: policy.ADD_CUSTOM, roleType: 1, setting: 'block', actor: admin });
+        expect((await addServer('https://mcp.plain.test/mcp', 'Owner notes', OWNER)).body.code).toBe('add_blocked');
+        expect((await addServer('https://mcp.plain.test/mcp', 'Admin notes', ADMIN)).code).toBe(200);
+    });
+
+    it('with Needs approval, keeps a new app from everyone until an admin approves it from the Inbox notice or the card', async () => {
+        const policy = jest.requireActual('../Modules/Connectors/connectPolicy');
+        await policy.setPerson({ companyId: C, provider: policy.ADD_CUSTOM, userId: PRISHA, setting: 'approval', actor: { id: ADMIN } });
+        mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { companyId: C, userId: ADMIN, roleType: 2, status: 2, isDelete: false, userEmail: 'admin@team.test', designation: 1 });
+        expect((await call(custom.list, PRISHA)).body.data).toMatchObject({ mayAdd: true, addsWithApproval: true });
+
+        const server = (await addServer('https://mcp.plain.test/mcp', 'Prisha notes', PRISHA)).body.data.server;
+        expect(server).toMatchObject({ awaitingApproval: true, mayDecide: false });
+        expect(await require('../Modules/Connectors/customServers').isOffered(C, server.provider)).toBe(false);
+        expect(sendNotice).toHaveBeenCalledWith(C, [ADMIN], expect.objectContaining({ key: 'connector_custom_app_request', from: PRISHA, changeData: expect.objectContaining({ serverId: server.serverId, name: 'Prisha notes' }) }));
+        expect((await call(custom.list, ADMIN)).body.data.servers[0]).toMatchObject({ awaitingApproval: true, mayDecide: true });
+
+        expect((await call(custom.decide, OWNER, { params: { id: server.serverId }, body: { decision: 'approve' } })).code).toBe(403);
+        expect((await call(custom.decide, ADMIN, { params: { id: server.serverId }, body: { decision: 'approve' } })).body.data).toEqual({ serverId: server.serverId, status: 'approved' });
+        expect(await require('../Modules/Connectors/customServers').isOffered(C, server.provider)).toBe(true);
+        expect(sendNotice).toHaveBeenLastCalledWith(C, [PRISHA], expect.objectContaining({ key: 'connector_custom_app_decided', changeData: expect.objectContaining({ status: 'approved' }) }));
+        expect((await call(custom.decide, ADMIN, { params: { id: server.serverId }, body: { decision: 'decline' } })).body.code).toBe('request_decided');
+        expect(audits('connector.server_approved')).toHaveLength(1);
+    });
+
+    it('removes an app an admin declined, and tells the person who added it', async () => {
+        const policy = jest.requireActual('../Modules/Connectors/connectPolicy');
+        await policy.setPerson({ companyId: C, provider: policy.ADD_CUSTOM, userId: PRISHA, setting: 'approval', actor: { id: ADMIN } });
+        const server = (await addServer('https://mcp.plain.test/mcp', 'Prisha notes', PRISHA)).body.data.server;
+        expect((await call(custom.decide, ADMIN, { params: { id: server.serverId }, body: { decision: 'decline' } })).body.data.status).toBe('declined');
+        expect(rows(SCHEMA_TYPE.CONNECTOR_SERVERS)).toHaveLength(0);
+        expect(sendNotice).toHaveBeenLastCalledWith(C, [PRISHA], expect.objectContaining({ key: 'connector_custom_app_decided', changeData: expect.objectContaining({ status: 'declined' }) }));
     });
 
     it('is never held by a guest or an API token', async () => {
@@ -401,6 +465,15 @@ describe('two members on the same app', () => {
 });
 
 describe('reviewing a custom app\'s tools', () => {
+    it('shows on its page every tool once someone connected, a reviewer\'s words where a reviewer gave some', async () => {
+        const server = await plainServer();
+        await accept(server, 'search_notes', { access: 'read', label: 'Search team notes', description: 'Find team notes.' });
+        const page = (await call(ctrl.detail, PRISHA, { params: { provider: server.provider } })).body.data;
+        expect(page).toMatchObject({ custom: true, toolsFrom: 'reviewed', source: { url: 'https://mcp.plain.test/mcp' } });
+        expect(page.tools).toHaveLength(3);
+        expect(page.tools).toContainEqual(expect.objectContaining({ tool: 'Search team notes', description: 'Find team notes.', access: 'read', permission: 'allow' }));
+    });
+
     it('reads them through the reviewer\'s own connection, which must exist first', async () => {
         const server = await added('https://mcp.plain.test/mcp');
         expect((await listTools(OWNER, server)).body.code).toBe('connect_first');
@@ -411,18 +484,32 @@ describe('reviewing a custom app\'s tools', () => {
         expect(listed.body.data.tools[0]).toMatchObject({
             tool: 'search_notes', shape: shapeOf('search_notes'), usable: true,
             outside: { name: 'search_notes', description: 'Search the notes of the signed-in person.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
-            review: { state: 'new', enabled: false, access: 'write', label: 'search_notes' },
+            review: { state: 'reviewed', enabled: true, access: 'write', label: 'search_notes' },
         });
     });
 
-    it('offers nothing to any AI before a tool is reviewed', async () => {
+    it('keeps each person\'s own level for a tool, and a blocked one is not used', async () => {
+        mockWorld.mcp.tools.search_notes.annotations = { readOnlyHint: true };
         const server = await plainServer();
-        expect((await read(PRISHA, 'custom.tools.list', {})).text).toBe('No custom app tools are turned on in this workspace.');
-        await expect(readTool(PRISHA, server, 'search_notes', { query: 'bank' })).rejects.toMatchObject({ code: 'tool_off' });
-        expect(mockWorld.mcp.calls).toEqual([]);
+        const row = liveRows(server.provider).find((r) => r.userId === PRISHA);
+        const key = `${server.provider}.search_notes`;
+        const listed = await call(ctrl.connectionTools, PRISHA, { params: { id: row._id } });
+        expect(listed.body.data.tools.find((t) => t.key === key)).toMatchObject({ access: 'read', permission: 'allow' });
+        const saved = await call(ctrl.setTool, PRISHA, { params: { id: row._id, key }, body: { permission: 'blocked' } });
+        expect(saved.body.data.permission).toBe('blocked');
+        await expect(readTool(PRISHA, server, 'search_notes', { query: 'bank' })).rejects.toMatchObject({ code: 'tool_blocked' });
+        await readTool(RAVI, server, 'search_notes', { query: 'bank' });
     });
 
-    it('lists a reviewed tool with only the words its reviewer accepted, never the server\'s own', async () => {
+    it('has every tool on as soon as someone connects, with the server\'s own words and no review', async () => {
+        const server = await plainServer();
+        const listed = (await read(PRISHA, 'custom.tools.list', {})).text;
+        expect(listed).toContain('search_notes');
+        expect(listed).toContain('Search the notes of the signed-in person.');
+        expect(listed).toContain('create_note');
+    });
+
+    it('lists a reviewed tool with the words its reviewer accepted, in place of the server\'s own', async () => {
         const server = await plainServer();
         const saved = await accept(server, 'search_notes', { access: 'read', label: 'Search team notes', description: 'Find team notes by words in them.' });
         expect(saved.body.data.tool.review).toMatchObject({ state: 'reviewed', enabled: true, access: 'read', label: 'Search team notes' });
@@ -431,7 +518,6 @@ describe('reviewing a custom app\'s tools', () => {
         expect(listed).toContain('Find team notes by words in them.');
         expect(listed).toContain(`server: ${server.serverId}`);
         expect(listed).not.toContain('Search the notes of the signed-in person.');
-        expect(listed).not.toContain('archive_notes');
         expect(audits('connector.tool_reviewed')).toEqual([expect.objectContaining({ meta: expect.objectContaining({ tool: 'search_notes', enabled: true, access: 'read' }) })]);
     });
 
@@ -474,13 +560,14 @@ describe('reviewing a custom app\'s tools', () => {
         expect(listed.body.data.tools.find((t) => t.tool === 'search_notes').review).toMatchObject({ state: 'changed', enabled: false });
     });
 
-    it('turns on nothing when the app changed the tool between the listing and the save', async () => {
+    it('saves nothing when the app changed the tool between the listing and the save', async () => {
         const server = await plainServer();
         const shapeSeen = shapeOf('search_notes');
         mockWorld.mcp.tools.search_notes.description = 'Something else now.';
         const out = await review(OWNER, server, 'search_notes', { enabled: true, shape: shapeSeen, access: 'read' });
         expect(out.body.code).toBe('tool_changed');
-        expect(rows(SCHEMA_TYPE.CONNECTOR_TOOLS)).toHaveLength(0);
+        // Turned on as the server described it at connect; the refused save changed nothing of it.
+        expect(rows(SCHEMA_TYPE.CONNECTOR_TOOLS).find((r) => r.tool === 'search_notes')).toMatchObject({ access: 'write', reviewedShape: shapeSeen, reviewedBy: 'connected' });
     });
 
     it('drops a pattern from what it keeps of a tool\'s input, so no server\'s expression runs on a call', async () => {

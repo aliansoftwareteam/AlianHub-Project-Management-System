@@ -548,7 +548,13 @@ describe('the remaining branches have coverage', () => {
         expect(refusesAs('POST /api/v2/connectors/:provider/complete')).toBe('connector.connect');
         expect(refusesAs('PUT /api/v2/connectors/connections/:id/products')).toBe('connector.products_changed');
         expect(refusesAs('PUT /api/v2/connectors/connections/:id/tools/:key')).toBe('connector.tool_permission_changed');
+        expect(refusesAs('PUT /api/v2/connectors/connections/:id/tools')).toBe('connector.tool_permission_changed');
         expect(refusesAs('DELETE /api/v2/connectors/connections/:id')).toBe('connector.revoke');
+        expect(refusesAs('PUT /api/v2/connectors/role-policies/:provider')).toBe('connector.role_policy_changed');
+        expect(refusesAs('PUT /api/v2/connectors/role-policies/:provider/people/:userId')).toBe('connector.person_policy_changed');
+        expect(refusesAs('POST /api/v2/connectors/:provider/connect-request')).toBe('connector.connect_requested');
+        expect(refusesAs('PUT /api/v2/connectors/connect-requests/:id')).toBe('connector.connect_decided');
+        expect(refusesAs('PUT /api/v2/connectors/servers/:id/approval')).toBe('connector.server_approved');
         expect(refusesAs('GET /api/v2/connectors')).toBeUndefined();
     });
 });
@@ -565,15 +571,18 @@ describe('the routes register only when a provider is offered', () => {
     it('registers the generic routes while CONNECTORS names a registry provider, and none otherwise', () => {
         expect(routesOf()).toEqual([
             'GET /api/v1/connector-oauth/:provider/callback',
-            'GET /api/v2/connectors', 'GET /api/v2/connectors/members',
+            'GET /api/v2/connectors', 'GET /api/v2/connectors/members', 'GET /api/v2/connectors/catalog/:provider',
             'POST /api/v2/connectors/:provider/connect', 'POST /api/v2/connectors/:provider/complete', 'POST /api/v2/connectors/:provider/token',
             'PUT /api/v2/connectors/connections/:id/products', 'GET /api/v2/connectors/connections/:id/tools', 'PUT /api/v2/connectors/connections/:id/tools/:key',
-            'DELETE /api/v2/connectors/connections/:id',
+            'PUT /api/v2/connectors/connections/:id/tools', 'DELETE /api/v2/connectors/connections/:id',
+            'GET /api/v2/connectors/role-policies', 'PUT /api/v2/connectors/role-policies/:provider',
+            'GET /api/v2/connectors/role-policies/:provider/people', 'PUT /api/v2/connectors/role-policies/:provider/people/:userId',
+            'POST /api/v2/connectors/:provider/connect-request', 'GET /api/v2/connectors/connect-requests', 'PUT /api/v2/connectors/connect-requests/:id',
             'GET /api/v2/connectors/picker/:source/token',
             'GET /api/v2/connectors/picker/:source/thumbnail',
             'POST /api/v2/connectors/picker/:source/import',
             'GET /api/v2/connectors/servers', 'POST /api/v2/connectors/servers',
-            'PUT /api/v2/connectors/servers/:id', 'DELETE /api/v2/connectors/servers/:id',
+            'PUT /api/v2/connectors/servers/:id', 'DELETE /api/v2/connectors/servers/:id', 'PUT /api/v2/connectors/servers/:id/approval',
             'GET /api/v2/connectors/servers/:id/tools', 'PUT /api/v2/connectors/servers/:id/tools/:tool',
         ]);
         process.env.CONNECTORS_CUSTOM = 'off';
@@ -593,5 +602,33 @@ describe('the routes register only when a provider is offered', () => {
     it('serves no legacy Google route, whatever CONNECTORS names', () => {
         process.env.CONNECTORS = `${P} google google_calendar`;
         expect(everyRoute().filter((r) => r.includes('/google'))).toEqual([]);
+    });
+});
+
+describe('one connector for its own page', () => {
+    const readAs = (uid, provider = P, request = {}) => call(ctrl.detail, uid, { params: { provider }, ...request });
+
+    it('shows the app and where it sends data before the person connects', async () => {
+        const out = await readAs(MEMBER);
+        expect(out.code).toBe(200);
+        expect(out.body.data).toMatchObject({
+            provider: P, custom: false, offered: true, signIn: ['oauth'], toolsFrom: 'catalog',
+            connection: { connected: false }, allowed: { setting: 'allow', may: true },
+        });
+        expect(out.body.data.source.hosts.length).toBeGreaterThan(0);
+    });
+
+    it('shows the person their own connection, never a token or its handle', async () => {
+        await connectAs(MEMBER);
+        const out = await readAs(MEMBER);
+        expect(out.body.data.connection).toMatchObject({ connected: true, status: 'connected' });
+        expect(JSON.stringify(out.body)).not.toContain('sec_');
+        expect((await readAs(COLLEAGUE)).body.data.connection.connected).toBe(false);
+    });
+
+    it('refuses a guest and an API token, and knows no other app', async () => {
+        expect((await readAs(GUEST)).code).toBe(403);
+        expect((await readAs(MEMBER, P, { apiToken: { id: 't' } })).code).toBe(403);
+        expect((await readAs(MEMBER, 'nothing')).code).toBe(404);
     });
 });

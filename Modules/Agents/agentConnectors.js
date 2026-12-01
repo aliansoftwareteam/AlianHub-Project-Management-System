@@ -83,6 +83,27 @@ const missingReason = (key, { everyone = false } = {}) => {
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
 
+/* The apps an agent's changes would send something to, in the order they first appear. */
+const appsWrittenTo = (changes) => {
+    const { isWrite } = require('../Connectors/writes');
+    const apps = new Map();
+    listOf(changes).forEach((change) => {
+        const app = change && isWrite(change.action) && appOfKey(change.action);
+        if (app && !apps.has(app.provider)) apps.set(app.provider, app);
+    });
+    return [...apps.values()];
+};
+
+const namesOf = (apps) => apps.map((app) => app.name).join(' and ');
+
+/* An agent has no one to ask which app to use, so changes bound for more than one app wait for a person to keep one. */
+const appChoiceOf = (changes) => {
+    const apps = appsWrittenTo(changes);
+    return apps.length > 1 ? apps : null;
+};
+
+const appChoiceReason = (apps) => `These changes go to ${namesOf(apps)}, and an agent does not choose between apps. Decline this, then leave only the app to use ticked in the agent's settings.`;
+
 /* The connector tools a skill reads or proposes, from a stored document or a compiled built-in skill. */
 const keysOfSkill = (doc) => [
     ...listOf(doc && doc.gather).map((step) => step && step.reader),
@@ -119,4 +140,4 @@ const offered = async (companyId, userId) => {
         .sort((a, b) => a.name.localeCompare(b.name));
 };
 
-module.exports = { toStore, isTicked, refusalFor, missingReason, keysOfSkill, ticksForSkills, offered };
+module.exports = { toStore, isTicked, refusalFor, missingReason, keysOfSkill, ticksForSkills, offered, appsWrittenTo, appChoiceOf, appChoiceReason };

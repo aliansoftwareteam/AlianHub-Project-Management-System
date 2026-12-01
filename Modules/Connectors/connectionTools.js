@@ -12,12 +12,14 @@ const mcpClient = require('./mcpClient');
 const ACCESS = Object.freeze({ READ: 'read', WRITE: 'write' });
 const PERMISSION = Object.freeze({ ALLOW: 'allow', CHAT: 'chat', APPROVAL: 'approval', BLOCKED: 'blocked' });
 const PERMISSIONS = Object.freeze(Object.values(PERMISSION));
-const STATUS = Object.freeze({ OK: 'ok', NOT_CONNECTED: 'not_connected', BROKEN: 'broken', UNREACHABLE: 'unreachable', OFF: 'provider_off' });
+const STATUS = Object.freeze({
+    OK: 'ok', NOT_CONNECTED: 'not_connected', BROKEN: 'broken', UNREACHABLE: 'unreachable', OFF: 'provider_off', ROLE_BLOCKED: 'role_blocked', APPROVAL_NEEDED: 'approval_needed',
+});
 const LIST_TIMEOUT_MS = 8000;
 const DESCRIPTION_MAX = 4000;
 const DEFAULT_CAPS = Object.freeze({ read: Object.freeze({ maxItems: 50, maxChars: 8000 }), write: Object.freeze({ maxItems: 1, maxChars: 4000 }) });
 const NOTICE_SCOPE = 'connectors';
-const STATUS_OF = Object.freeze({ broken: STATUS.BROKEN, provider_off: STATUS.OFF });
+const STATUS_OF = Object.freeze({ broken: STATUS.BROKEN, provider_off: STATUS.OFF, role_blocked: STATUS.ROLE_BLOCKED, approval_needed: STATUS.APPROVAL_NEEDED });
 
 const refusal = (code, message) => Object.assign(new Error(`${code}: ${message}`), { code, deterministic: true });
 const plain = (doc) => (doc && typeof doc.toObject === 'function' ? doc.toObject() : doc);

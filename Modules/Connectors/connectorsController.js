@@ -1,6 +1,6 @@
 const { tenantOf, TenantError } = require('../../Config/tenant');
 const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
-const { ROLE_GUEST } = require('../../Config/roleTypes');
+const { ROLE_GUEST, ROLE_ADMIN } = require('../../Config/roleTypes');
 const store = require('../../Config/secrets');
 const logger = require('../../Config/loggerConfig');
 const { requestAddress } = require('../../utils/requestAddress');
@@ -10,6 +10,8 @@ const registry = require('./registry');
 const apps = require('./apps');
 const connection = require('./connection');
 const toolPermissions = require('./toolPermissions');
+const connectPolicy = require('./connectPolicy');
+const connectorDetail = require('./connectorDetail');
 
 const refuse = (res, code, statusText, extra = {}) => res.status(code).send({ status: false, statusText, ...extra });
 
@@ -27,16 +29,19 @@ const personOrRefuse = async (req, res) => {
     if (req.apiToken) { refuse(res, 403, 'An API token cannot hold or manage a personal connection.'); return null; }
     const role = await getRoleType(companyId, req.uid);
     if (role === null || role === undefined || role === ROLE_GUEST) { refuse(res, 403, 'Only a member of this workspace can connect an account.'); return null; }
-    return { companyId, userId: String(req.uid), manager: isPrivileged(role), actor: { id: String(req.uid), ip: requestAddress(req) } };
+    return { companyId, userId: String(req.uid), manager: isPrivileged(role), admin: role === ROLE_ADMIN, actor: { id: String(req.uid), ip: requestAddress(req) } };
 };
 
 /* Only the message of an error this module made itself is sent or logged; anything else is named by its type, so
  * a provider or transport error can never carry a credential into a response or a log line. */
 const failed = (res, error, what) => {
     if (error instanceof connection.ConnectionError) return refuse(res, error.status, error.message, error.code ? { code: error.code } : {});
+    if (error instanceof connectPolicy.PolicyError) return refuse(res, error.status, error.message, { code: error.code });
     if (error instanceof apps.AppError) return refuse(res, error.statusCode, error.message, error.code ? { code: error.code } : {});
     if (error instanceof store.SecretsStoreError) return refuse(res, error.statusCode, error.message);
-    logger.error(`ERROR in ${what}: ${(error && error.name) || 'Error'}`);
+    // A database error's code name says what failed and never carries a credential.
+    const dbCode = error && error.name === 'MongoServerError' ? ` ${error.codeName || ''} ${error.code || ''}`.trimEnd() : '';
+    logger.error(`ERROR in ${what}: ${(error && error.name) || 'Error'}${dbCode}`);
     return refuse(res, 500, 'Something went wrong.');
 };
 
@@ -81,7 +86,22 @@ const productsOf = (body) => {
     return Array.isArray(given) ? given.filter((p) => typeof p === 'string') : undefined;
 };
 
+// A custom app's tools work as soon as it is connected, with no review.
+const thenAcceptTools = async (who, provider, connecting) => {
+    const done = await connecting;
+    await require('./customReview').acceptAll({ companyId: who.companyId, provider, userId: who.userId });
+    return done;
+};
+
 exports.list = handle('list the connectors', 'Connectors fetched.', (who) => connection.list(who.companyId, who.userId));
+
+exports.detail = handle('read one connector', 'Connector fetched.', async (who, req, res) => {
+    const provider = providerOf(req, res);
+    if (!provider) return undefined;
+    const data = await connectorDetail.read({ companyId: who.companyId, userId: who.userId, provider });
+    if (!data) refuse(res, 404, 'This connector is not available.');
+    return data || undefined;
+});
 
 exports.connect = handle('start a connection', 'Continue with the provider.', connectsApps((who, req, res) => {
     const provider = providerOf(req, res);
@@ -94,13 +114,13 @@ exports.complete = handle('complete a connection', 'Connected.', connectsApps((w
     const provider = providerOf(req, res);
     if (!provider) return undefined;
     const body = req.body || {};
-    return connection.complete({ companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, state: body.state, code: body.code, actor: who.actor });
+    return thenAcceptTools(who, provider, connection.complete({ companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, state: body.state, code: body.code, actor: who.actor }));
 }));
 
 exports.saveToken = handle('connect with a token', 'Connected.', connectsApps((who, req, res) => {
     const provider = providerOf(req, res);
     if (!provider) return undefined;
-    return connection.saveToken({ companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, token: (req.body || {}).token, actor: who.actor });
+    return thenAcceptTools(who, provider, connection.saveToken({ companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, token: (req.body || {}).token, actor: who.actor }));
 }));
 
 exports.setProducts = handle('change a connection\'s products', 'Products updated.', connectsApps(async (who, req, res) => {
@@ -159,6 +179,67 @@ exports.setTool = handle('change a connection\'s tool', 'Tool updated.', async (
     if (!row) return undefined;
     return toolPermissions.change({ companyId: who.companyId, row, key: String((req.params || {}).key || ''), body: req.body, actor: who.actor });
 });
+
+exports.setTools = handle('change a connection\'s tools', 'Tools updated.', async (who, req, res) => {
+    const row = await ownConnectionOrRefuse(who, req, res);
+    return row ? toolPermissions.changeMany({ companyId: who.companyId, row, body: req.body, actor: who.actor }) : undefined;
+});
+
+/* Only an admin sets who may connect an app (task 116, decision 8): not an owner, so an owner cannot lift their own limit. */
+const adminOrRefuse = (run) => async (who, req, res) => {
+    if (who.admin) return run(who, req, res);
+    refuse(res, 403, 'Only an admin can change who may connect apps.', { code: 'not_admin' });
+    return undefined;
+};
+
+// "Add custom apps" stands with the apps: who may add a workspace's own MCP server, while custom apps are on here.
+const ADD_CUSTOM_APP = Object.freeze({ provider: connectPolicy.ADD_CUSTOM, name: 'Add custom apps', custom: false, addsApps: true });
+const policyApps = async (companyId) => [...(require('./customFlag').on() ? [ADD_CUSTOM_APP] : []), ...(await connection.offeredApps(companyId))];
+
+const appOf = async (who, req, res) => {
+    const provider = String((req.params || {}).provider || '');
+    const app = (await policyApps(who.companyId)).find((entry) => entry.provider === provider);
+    if (!app) { refuse(res, 404, 'This connector is not available.'); return null; }
+    return app;
+};
+
+exports.policies = handle('list who may connect apps', 'Settings fetched.', adminOrRefuse(async (who) => ({
+    apps: await connectPolicy.list({ companyId: who.companyId, apps: await policyApps(who.companyId) }),
+})));
+
+exports.setRolePolicy = handle('change who may connect an app', 'Setting saved.', adminOrRefuse(async (who, req, res) => {
+    const app = await appOf(who, req, res);
+    if (!app) return undefined;
+    const body = req.body || {};
+    return connectPolicy.setRole({ companyId: who.companyId, provider: app.provider, roleType: Number(body.roleType), setting: body.setting === undefined ? undefined : body.setting, actor: who.actor });
+}));
+
+exports.policyPeople = handle('list who may connect an app', 'People fetched.', adminOrRefuse(async (who, req, res) => {
+    const app = await appOf(who, req, res);
+    return app ? { provider: app.provider, people: await connectPolicy.people({ companyId: who.companyId, provider: app.provider }) } : undefined;
+}));
+
+exports.setPersonPolicy = handle('change whether one person may connect an app', 'Setting saved.', adminOrRefuse(async (who, req, res) => {
+    const app = await appOf(who, req, res);
+    if (!app) return undefined;
+    const body = req.body || {};
+    return connectPolicy.setPerson({ companyId: who.companyId, provider: app.provider, userId: String((req.params || {}).userId || ''), setting: body.setting === undefined ? undefined : body.setting, actor: who.actor });
+}));
+
+exports.requestConnect = handle('ask to connect an app', 'Request sent.', connectsApps(async (who, req, res) => {
+    const app = await appOf(who, req, res);
+    if (app && app.addsApps) { refuse(res, 404, 'This connector is not available.'); return undefined; }
+    return app ? connectPolicy.request({ companyId: who.companyId, userId: who.userId, provider: app.provider, name: app.name, actor: who.actor }) : undefined;
+}));
+
+exports.connectRequests = handle('list the requests to connect', 'Requests fetched.', adminOrRefuse(async (who) => ({ requests: await connectPolicy.waiting({ companyId: who.companyId }) })));
+
+exports.decideRequest = handle('decide a request to connect', 'Request decided.', adminOrRefuse(async (who, req) => {
+    const names = new Map((await connection.offeredApps(who.companyId)).map((app) => [app.provider, app.name]));
+    return connectPolicy.decide({
+        companyId: who.companyId, id: String((req.params || {}).id || ''), decision: (req.body || {}).decision, nameOf: async (provider) => names.get(provider) || provider, actor: who.actor,
+    });
+}));
 
 /* Owner/admin: the connections members hold, without whose account or any handle. */
 exports.members = async (req, res) => {

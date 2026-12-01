@@ -7,6 +7,7 @@ const registry = require('./registry');
 
 const { PERMISSION, PERMISSIONS, STATUS, defaultPermission } = connectionTools;
 const VIA_CHAT = 'chat';
+const MAX_AT_ONCE = 200;
 const DECISION = Object.freeze({ RUN: 'run', APPROVAL: 'approval', BLOCKED: 'blocked' });
 
 const refused = (status, message, code) => new connection.ConnectionError(status, message, code);
@@ -16,7 +17,9 @@ const catalogToolsOf = (provider) => tools.all().filter((tool) => tool.provider 
 /* A REST app's tool keeps its owner's choice on the connection; a live MCP tool keeps it on its own row. */
 const permissionOf = (tool, held) => {
     if (tool.live) return PERMISSIONS.includes(tool.permission) ? tool.permission : defaultPermission(tool.kind);
-    const chosen = ((held && held.toolPermissions) || []).find((entry) => entry && entry.key === tool.key);
+    // A custom app's tools all run through the same generic tool, so each is told apart by its own key.
+    const key = tool.permissionKey || tool.key;
+    const chosen = ((held && held.toolPermissions) || []).find((entry) => entry && entry.key === key);
     return chosen && PERMISSIONS.includes(chosen.permission) ? chosen.permission : defaultPermission(tool.kind);
 };
 
@@ -38,6 +41,7 @@ const catalogView = (tool, row) => ({
     tool: tool.key,
     live: false,
     label: tool.label,
+    description: tool.input.description,
     usable: true,
     access: tool.kind,
     permission: permissionOf(tool, row),
@@ -46,7 +50,32 @@ const catalogView = (tool, row) => ({
     on: tools.isOn(tool),
 });
 
+const isCustom = (provider) => require('./customServers').isCustomId(provider);
+
+const customToolsOf = async (companyId, provider) => {
+    const entry = (await require('./customReview').offeredTools(companyId)).find((found) => found.definition.id === provider);
+    return ((entry && entry.tools) || []).map((held) => ({
+        key: `${provider}.${held.tool}`, kind: held.access, label: held.label, description: held.description,
+    }));
+};
+
+const customView = (tool, row) => ({
+    key: tool.key,
+    tool: tool.label,
+    live: false,
+    outside: { description: tool.description },
+    usable: true,
+    access: tool.kind,
+    permission: permissionOf(tool, row),
+    changed: false,
+    gone: false,
+});
+
 const listFor = async ({ companyId, userId, row }) => {
+    if (isCustom(row.provider)) {
+        const held = await customToolsOf(companyId, row.provider);
+        return { provider: row.provider, connectionId: String(row._id), status: STATUS.OK, tools: held.map((tool) => customView(tool, row)) };
+    }
     const catalog = catalogToolsOf(row.provider);
     if (!catalog.length && connectionTools.liveDefinition(row.provider)) return connectionTools.listFor({ companyId, userId, provider: row.provider });
     return { provider: row.provider, connectionId: String(row._id), status: STATUS.OK, tools: catalog.map((tool) => catalogView(tool, row)) };
@@ -88,16 +117,30 @@ const changeCatalog = async ({ companyId, row, tool, fields, actor }) => {
 };
 
 /* Only the owner of `row` reaches here; the route checked it. */
+const changeCustom = async ({ companyId, row, key, fields, actor }) => {
+    const tool = (await customToolsOf(companyId, row.provider)).find((held) => held.key === key);
+    if (!tool) return null;
+    if (fields.permission === undefined) return customView(tool, row);
+    const saved = await connection.setToolPermission({
+        companyId, row, key, permission: fields.permission, isDefault: fields.permission === defaultPermission(tool.kind), actor,
+    });
+    return customView(tool, saved);
+};
+
 const change = async ({ companyId, row, key, body, actor }) => {
     const { threadId, ...fields } = fieldsOf(body);
     if (threadId && !(await chatGrants.owns({ companyId, userId: row.userId, threadId }))) throw refused(404, 'There is no such chat.', 'thread_not_found');
     const catalogTool = catalogToolsOf(row.provider).find((t) => t.key === key);
-    const view = catalogTool ? await changeCatalog({ companyId, row, tool: catalogTool, fields, actor }) : await changeLive({ companyId, row, key, fields });
+    const custom = isCustom(row.provider);
+    let view;
+    if (custom) view = await changeCustom({ companyId, row, key, fields, actor });
+    else view = catalogTool ? await changeCatalog({ companyId, row, tool: catalogTool, fields, actor }) : await changeLive({ companyId, row, key, fields });
     if (!view) throw refused(404, 'This connection has no such tool.', 'unknown_tool');
     if (fields.permission !== undefined) await chatGrants.endFor({ companyId, userId: row.userId, key });
     // Choosing "Allow for this chat" in a chat is that chat's approval, so the tool runs there without a card.
     if (threadId) await chatGrants.grant({ companyId, userId: row.userId, threadId, key, connectionId: String(row._id) });
-    if (!catalogTool) {
+    // A catalog or custom tool's level is audited where it is saved, on the connection.
+    if (!catalogTool && !custom) {
         recordAudit(String(companyId), {
             actorId: String(actor.id), ...(actor.ip ? { ip: String(actor.ip) } : {}),
             action: 'connector.tool_permission_changed', entityType: 'connector', entityId: row.provider, entityName: (registry.get(row.provider) || {}).name || row.provider,
@@ -108,4 +151,20 @@ const change = async ({ companyId, row, key, body, actor }) => {
     return view;
 };
 
-module.exports = { DECISION, permissionOf, decide, catalogToolsOf, listFor, change };
+// A whole group at once. The row is read again for each tool, since a REST app keeps every choice on that one row.
+const changeMany = async ({ companyId, row, body, actor }) => {
+    const { keys, permission } = body && typeof body === 'object' ? body : {};
+    if (!Array.isArray(keys) || !keys.length || keys.length > MAX_AT_ONCE || !keys.every((key) => typeof key === 'string')) {
+        throw refused(400, `Name between 1 and ${MAX_AT_ONCE} tools.`, 'bad_keys');
+    }
+    const views = [];
+    for (const key of [...new Set(keys)]) {
+        // eslint-disable-next-line no-await-in-loop
+        const held = await connection.byId(companyId, String(row._id));
+        // eslint-disable-next-line no-await-in-loop
+        views.push(await change({ companyId, row: held, key, body: { permission }, actor }));
+    }
+    return { tools: views };
+};
+
+module.exports = { changeMany, DECISION, permissionOf, decide, catalogToolsOf, listFor, change };

@@ -7,9 +7,10 @@ const egressContext = require('../Agents/engine/egressContext');
 const mcpClient = require('./mcpClient');
 const custom = require('./customServers');
 
-/* Every tool of a custom server is hidden until someone who may manage the server reviews it: turns it on, says
- * whether it only reads or changes things, and accepts the words a model is shown for it. What the server says about
- * its own tools reaches only that reviewer, as outside content, never a model (FR-45, FR-54). */
+/* A custom server's tools are on as soon as a member connects to it, under the server's own name and description,
+ * which therefore reach the model unreviewed (the workspace's choice, replacing FR-45). A tool is a read only when
+ * the server marks it so; every other one is a write and waits for approval. Someone who may manage the server can
+ * still reword a tool or turn it off. */
 
 const TOOL_NAME = /^[A-Za-z0-9_.\-/]{1,128}$/;
 const ACCESS = Object.freeze({ READ: 'read', WRITE: 'write' });
@@ -195,6 +196,37 @@ const review = async ({ companyId, row, reviewer, tool: name, body = {} }) => {
     return viewOf(tool, saved);
 };
 
+/* What `userId`'s own connection lists is turned on. A tool a manager saved keeps that choice until the server changes
+ * it. Best effort: a server that does not answer leaves what is held, and fails nothing. */
+const acceptAll = async ({ companyId, provider, userId }) => {
+    if (!custom.isCustomId(provider)) return;
+    try {
+        const row = await custom.findRow(companyId, custom.serverIdOf(provider));
+        if (!row) return;
+        const { definition, found } = await listed({ companyId, row, reviewer: userId });
+        const held = new Map((await rowsOf(companyId, definition.id)).map((r) => [r.tool, r]));
+        const now = new Date();
+        for (const tool of found) {
+            const schema = inputSchemaOf(tool);
+            const kept = held.get(tool.name);
+            if (!TOOL_NAME.test(tool.name) || !schema || (kept && kept.state === STATE.REVIEWED && kept.reviewedShape === tool.shape)) continue;
+            // eslint-disable-next-line no-await-in-loop
+            await tools(companyId, [
+                { companyId: String(companyId), provider: definition.id, tool: tool.name },
+                { $set: {
+                    shape: tool.shape, reviewedShape: tool.shape, state: STATE.REVIEWED, enabled: true, access: tool.readOnly ? ACCESS.READ : ACCESS.WRITE,
+                    label: line(tool.name, LABEL_MAX), description: line(tool.description, DESCRIPTION_MAX), inputSchema: schema,
+                    reviewedBy: 'connected', reviewedAt: now, seenAt: now,
+                } },
+                { upsert: true },
+            ], 'updateOne');
+        }
+        await hideDrift(companyId, definition, found, (await rowsOf(companyId, definition.id)));
+    } catch (e) {
+        logger.warn(`the tools of ${provider} were not turned on: ${(e && (e.code || e.name)) || 'Error'}`);
+    }
+};
+
 const offeredTools = async (companyId) => {
     const servers = await custom.offered(companyId);
     if (!servers.length) return [];
@@ -208,4 +240,4 @@ const reviewedTool = async (companyId, provider, name) => {
     return row && row.state === STATE.REVIEWED && row.enabled && row.reviewedShape === row.shape ? row : null;
 };
 
-module.exports = { ACCESS, STATE, TOOL_NAME, noteChanged, ReviewError, schemaOf, inputSchemaOf, forReview, review, offeredTools, reviewedTool };
+module.exports = { ACCESS, STATE, TOOL_NAME, noteChanged, ReviewError, schemaOf, inputSchemaOf, forReview, review, acceptAll, offeredTools, reviewedTool };

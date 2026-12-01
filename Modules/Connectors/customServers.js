@@ -108,14 +108,16 @@ const definitionFor = async (companyId, provider) => {
     return row ? definitionOf(row) : null;
 };
 
+// A server an admin has yet to approve is offered to nobody, its adder included.
+const usable = (row) => Boolean(row) && row.status === STATUS.ACTIVE && !row.awaitingApproval;
+
 const isOffered = async (companyId, provider) => {
     if (!isCustomId(provider) || !customFlag.on()) return false;
-    const row = await findRow(companyId, serverIdOf(provider));
-    return Boolean(row) && row.status === STATUS.ACTIVE;
+    return usable(await findRow(companyId, serverIdOf(provider)));
 };
 
 /* The servers members may connect to now: none while custom apps are switched off. */
-const offered = async (companyId) => (customFlag.on() ? (await rowsOf(companyId)).filter((row) => row.status === STATUS.ACTIVE).map(definitionOf) : []);
+const offered = async (companyId) => (customFlag.on() ? (await rowsOf(companyId)).filter(usable).map(definitionOf) : []);
 
 /* Every server the workspace has, switched on or not, so a departed member's connections to them still end. */
 const providerIds = async (companyId) => (await rowsOf(companyId)).map((row) => providerOf(row._id));
@@ -230,7 +232,7 @@ const isDuplicate = (error) => Boolean(error) && (error.code === 11000 || /E1100
 
 /* A server that registers clients itself is ready at once; one that needs a registered app waits for its client id
  * and secret, since the callback to register names the new row; one with no sign-in metadata takes members' tokens. */
-const add = async ({ companyId, actor, name, url: given }) => {
+const add = async ({ companyId, actor, name, url: given, awaitingApproval = false }) => {
     const label = nameOf(name);
     const url = addressOf(given);
     await checkHost(url.hostname);
@@ -259,6 +261,7 @@ const add = async ({ companyId, actor, name, url: given }) => {
     const row = {
         _id: new mongoose.Types.ObjectId(), companyId: String(companyId), name: label, url: url.href, ...fields,
         clientId: '', secretHandle: '', addedBy: actorIdOf(actor), createdAt: now, updatedAt: now,
+        ...(awaitingApproval ? { awaitingApproval: true } : {}),
     };
     try {
         await db(companyId, row, 'save');
@@ -341,8 +344,16 @@ const remove = async ({ companyId, row, actor }) => {
     return { serverId: String(row._id), ended };
 };
 
+/* An admin's answer to a server added with approval: approved, it is offered like any other; declined, it is removed. */
+const approve = async ({ companyId, row, actor }) => {
+    const saved = await db(companyId, [{ _id: row._id, awaitingApproval: true }, { $unset: { awaitingApproval: 1 }, $set: { updatedBy: actorIdOf(actor), updatedAt: new Date() } }, { returnDocument: 'after' }], 'findOneAndUpdate');
+    if (!saved) throw new ServerError(409, 'not_awaiting', 'This custom app is not waiting for approval.');
+    announce(companyId, 'server_approved', row._id);
+    return saved;
+};
+
 module.exports = {
     SIGN_IN, STATUS, PREFIX, PRODUCT, ServerError,
     isCustomId, serverIdOf, providerOf, findRow, rowsOf, definitionOf, definitionFor, isOffered, offered, providerIds,
-    add, update, remove, checkHost,
+    add, update, remove, approve, checkHost,
 };

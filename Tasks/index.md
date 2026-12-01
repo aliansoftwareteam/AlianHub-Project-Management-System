@@ -110,3 +110,6 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 106 | Integrations and Connectors — two places, each saying what it holds; App connections moves into Integrations | active | high | 101 | active/106-integrations-and-connectors |
 | 108 | Open agent permissions — self-service scope checkboxes, no admin gate, taint off by default | active | high | 100 | active/108-open-agent-mcp-permissions |
 | 115 | Connectors — 4-level tool permission and live tool list | active | high | — | active/115-connectors-four-level-tool-permissions |
+| 116 | Connectors — role-based connect permission set by the admin (custom MCP servers first) | active | high | 115 | active/116-connectors-role-connect-policy |
+| 117 | Connectors — Ask asks which app when more than one connected app fits | active | medium | 115 | active/117-connectors-ask-which-app |
+| 118 | Connectors — one page per connector with all its tools and details | active | medium | 115, 116 | active/118-connectors-tools-page |

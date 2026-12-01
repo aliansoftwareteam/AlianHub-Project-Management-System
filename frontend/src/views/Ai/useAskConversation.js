@@ -134,6 +134,7 @@ export function useAskConversation({ t }) {
         const about = (Array.isArray(mentions) ? mentions : []).map(({ kind, id, title }) => ({ kind, id, title }));
         turns.value.push({ key: `local-${seq}`, question: asked, answer: "", mode, cited: [], sources: [], mentions: about, status: "streaming", error: "" });
         const live = turns.value[turns.value.length - 1];
+        live.request = { question: asked, mode, projectId, skill, context: Array.isArray(context) ? context : [], mentions: about };
         const body = { question: asked, mode };
         if (projectId) body.projectId = projectId;
         if (threadId.value) body.threadId = threadId.value;
@@ -159,6 +160,19 @@ export function useAskConversation({ t }) {
             controller = null;
         }
         return true;
+    };
+
+    /* The chosen app goes with the same question as its only app chip, so the server offers that app alone. */
+    const chooseApp = (turn, app) => {
+        if (!turn || !turn.request || !app || !app.provider || turn.chosen || streaming.value) return Promise.resolve(false);
+        turn.chosen = app.provider;
+        const { context, mentions, ...asked } = turn.request;
+        const chip = { kind: "connector", id: app.provider };
+        return send({
+            ...asked,
+            context: [...context.filter((item) => item.kind !== "connector"), chip],
+            mentions: [...mentions.filter((item) => item.kind !== "connector"), { ...chip, title: app.name }]
+        });
     };
 
     /* The server names a step by its tool and says why by a code; the model's own notes come in the sentence's language. */
@@ -271,5 +285,5 @@ export function useAskConversation({ t }) {
         }
     };
 
-    return { turns, threadId, threads, threadsLoading, streaming, announcement, send, plan, decidePlan, seed, stop, newQuestion, loadThreads, openThread, removeThread };
+    return { turns, threadId, threads, threadsLoading, streaming, announcement, send, chooseApp, plan, decidePlan, seed, stop, newQuestion, loadThreads, openThread, removeThread };
 }

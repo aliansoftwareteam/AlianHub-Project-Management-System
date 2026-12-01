@@ -26,13 +26,32 @@ const base = () => env.CONNECTORS;
 
 export const connectorApi = {
     list: () => send("get", base()),
+    detail: (provider) => send("get", `${base()}/catalog/${encodeURIComponent(provider)}`),
     connect: (provider, products) => send("post", `${base()}/${provider}/connect`, { products }),
     complete: (provider, state, code) => send("post", `${base()}/${provider}/complete`, { state, code }),
     saveToken: (provider, token) => send("post", `${base()}/${provider}/token`, { token }),
     setProducts: (connectionId, products) => send("put", `${base()}/connections/${connectionId}/products`, { products }),
     disconnect: (connectionId) => send("delete", `${base()}/connections/${connectionId}`),
     connectionTools: (connectionId) => send("get", `${base()}/connections/${connectionId}/tools`),
+    policies: () => send("get", `${base()}/role-policies`),
+    setRolePolicy: (provider, roleType, setting) => send("put", `${base()}/role-policies/${provider}`, { roleType, setting }),
+    policyPeople: (provider) => send("get", `${base()}/role-policies/${provider}/people`),
+    setPersonPolicy: (provider, userId, setting) => send("put", `${base()}/role-policies/${provider}/people/${userId}`, { setting }),
+    requestConnect: (provider) => send("post", `${base()}/${provider}/connect-request`),
+    connectRequests: () => send("get", `${base()}/connect-requests`),
+    decideRequest: (id, decision) => send("put", `${base()}/connect-requests/${id}`, { decision }),
+    decideServer: (serverId, decision) => send("put", `${base()}/servers/${serverId}/approval`, { decision }),
+    setTools: (connectionId, keys, permission) => send("put", `${base()}/connections/${connectionId}/tools`, { keys, permission }),
     setTool: (connectionId, key, change) => send("put", `${base()}/connections/${connectionId}/tools/${encodeURIComponent(key)}`, change),
+};
+
+/* The provider sends the browser back to the Connectors tab; this names the connector page to go on to. */
+const RETURN_KEY = "ah.connector.return";
+export const rememberReturn = (provider) => window.sessionStorage.setItem(RETURN_KEY, provider);
+export const takeReturn = () => {
+    const provider = window.sessionStorage.getItem(RETURN_KEY) || "";
+    window.sessionStorage.removeItem(RETURN_KEY);
+    return provider;
 };
 
 export const goToConsent = (url) => { if (url) window.location.assign(url); };
