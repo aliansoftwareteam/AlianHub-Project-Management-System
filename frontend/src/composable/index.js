@@ -1,4 +1,4 @@
-import { computed, inject, ref } from "vue";
+import { computed, hasInjectionContext, inject, ref } from "vue";
 import { useStore } from "vuex";
 import moment from "moment";
 import * as env from '@/config/env';
@@ -14,6 +14,12 @@ const t = i18n.global.t;
 const urlRegex = ref(/(https?|ftp):\/\/[^\s/$.?#].[^\s]*/g)
 
 export function useCustomComposable() {
+    const selectedProject = hasInjectionContext() ? inject("selectedProject", null) : null;
+
+    function projectForApps(fallbackProject) {
+        const project = selectedProject?.value;
+        return project && Object.keys(project).length ? project : fallbackProject;
+    }
 
     function debounce(func, timeout = 300) {
         let timer = null;
@@ -93,8 +99,7 @@ export function useCustomComposable() {
             return false;
         }
 
-        const project = inject("selectedProject") || {};
-        const checkProject = project?.value && Object.keys(project.value || {}).length > 0 ? project.value : projectData;
+        const checkProject = projectForApps(projectData);
 
         if(!checkProject?.apps) return false;
 
@@ -142,8 +147,7 @@ export function useCustomComposable() {
         const planKey = planKeyByApp[app];
         if(planKey && !planFeature[planKey]) return 'upgrade';
 
-        const project = inject("selectedProject") || {};
-        const checkProject = project?.value && Object.keys(project.value || {}).length > 0 ? project.value : projectData;
+        const checkProject = projectForApps(projectData);
 
         let appIndex = -1;
         if(checkProject?.apps) {
