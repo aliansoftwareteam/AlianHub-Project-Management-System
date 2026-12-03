@@ -5807,7 +5807,19 @@ const schema = {
             type: String,
             required: false
         }
-    }
+    },
+    updateHistory: {
+        fromVersion: { type: String, required: true },
+        toVersion: { type: String, required: true },
+        startedAt: { type: Date, required: true },
+        completedAt: { type: Date, required: false },
+        status: { type: String, required: true },
+        failedStep: { type: String, required: false },
+        error: { type: String, required: false },
+        steps: { type: Array, required: false },
+        triggeredBy: { type: String, required: false },
+        method: { type: String, required: false },
+    },
 }
 
 module.exports = { schema };

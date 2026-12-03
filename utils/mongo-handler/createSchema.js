@@ -483,6 +483,7 @@ const platformAuditSchema = new Schema(schema.platformAudit, {strict: true, time
 platformAuditSchema.index({ at: 1 }, { expireAfterSeconds: 400 * 24 * 60 * 60, name: 'kept_400_days' });
 const mailQueueSchema = new Schema(schema.mailQueue, {strict: true, timestamps: false, minimize: false});
 mailQueueSchema.index({ sendAfter: 1 });
+const updateHistorySchema = new Schema(schema.updateHistory, {strict: true, timestamps: false});
 
 const cspReportsSchema = new Schema(schema.cspReports, {strict: true, timestamps: false});
 cspReportsSchema.index({ day: 1, directive: 1, blockedHost: 1, documentPath: 1 }, { unique: true, name: 'report_key' });
@@ -739,5 +740,6 @@ module.exports = {
     refferalmapping,
     globalSettingsSchema,
     schemaVersionsSchema,
-    instanceSettingsSchema
+    instanceSettingsSchema,
+    updateHistorySchema
 };

@@ -27,7 +27,9 @@
                 </div>
 
                 <div v-if="finalStatus === 'completed'" class="up-actions">
-                    <span class="ah-small">{{ $t('Instance.restart_hint') }}</span>
+                    <span v-if="processManager === 'pm2'" class="ah-small">{{ $t('Instance.restart_hint_pm2') }}</span>
+                    <span v-else-if="processManager === 'systemd'" class="ah-small">{{ $t('Instance.restart_hint_systemd') }}</span>
+                    <span v-else class="ah-small">{{ $t('Instance.restart_hint') }}</span>
                 </div>
             </div>
         </template>
@@ -51,6 +53,7 @@ const STEP_ORDER = ["fetch", "checkout", "install", "migrations"];
 const steps = ref({});
 const finalStatus = ref(null);
 const failError = ref(null);
+const processManager = ref(null);
 
 const show = computed({
     get: () => props.modelValue,
@@ -68,6 +71,7 @@ function handleProgress(data) {
     if (data.name === "done") {
         finalStatus.value = data.status;
         failError.value = data.error || null;
+        if (data.processManager) processManager.value = data.processManager;
         emit("done", data.status);
         return;
     }

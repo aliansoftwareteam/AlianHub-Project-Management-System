@@ -410,10 +410,10 @@ exports.checkUpdate = async (req, res) => {
 };
 
 exports.updatePreflight = async (req, res) => {
-    const { version } = req.body || {};
+    const { version, minNodeVersion } = req.body || {};
     if (!version) return fail(res, 400, 'Target version is required.');
     try {
-        const result = await updateExecutor.preflight(version);
+        const result = await updateExecutor.preflight(version, minNodeVersion);
         return ok(res, 'Pre-flight check.', result);
     } catch (error) {
         return fail(res, 500, error.message);
@@ -421,10 +421,10 @@ exports.updatePreflight = async (req, res) => {
 };
 
 exports.executeUpdate = async (req, res) => {
-    const { version } = req.body || {};
+    const { version, minNodeVersion } = req.body || {};
     if (!version) return fail(res, 400, 'Target version is required.');
     try {
-        const flight = await updateExecutor.preflight(version);
+        const flight = await updateExecutor.preflight(version, minNodeVersion);
         if (!flight.ok) return fail(res, 400, 'Pre-flight checks failed.', { checks: flight.checks });
         res.send({ status: true, statusText: 'Update started.', data: { started: true } });
         updateExecutor.executeUpdate(version, req.uid || req.instanceAdmin).catch((err) => {

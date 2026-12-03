@@ -45,6 +45,7 @@
                                 <span v-if="c.detail" class="ah-small ah-mono">{{ c.detail }}</span>
                                 <span v-if="c.error" class="ah-small up-check__error">{{ c.error }}</span>
                             </div>
+                            <div v-if="preflightResult.processManager" class="ah-small">{{ $t('Instance.process_manager_detected', { pm: preflightResult.processManager }) }}</div>
                             <div class="in-actions">
                                 <button v-if="preflightResult.ok" type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy" @click="confirmUpdate">
                                     {{ $t('Instance.confirm_update') }}
@@ -221,7 +222,10 @@ async function runPreflight() {
     busy.value = true;
     preflighting.value = true;
     try {
-        preflightResult.value = await post(env.INSTANCE_UPDATE_PREFLIGHT, { version: targetVersion.value });
+        preflightResult.value = await post(env.INSTANCE_UPDATE_PREFLIGHT, {
+            version: targetVersion.value,
+            minNodeVersion: updateInfo.value?.minNodeVersion || null,
+        });
     } catch (e) {
         $toast.error(message(e));
     } finally {
@@ -233,7 +237,10 @@ async function runPreflight() {
 async function confirmUpdate() {
     busy.value = true;
     try {
-        await post(env.INSTANCE_UPDATE_EXECUTE, { version: targetVersion.value });
+        await post(env.INSTANCE_UPDATE_EXECUTE, {
+            version: targetVersion.value,
+            minNodeVersion: updateInfo.value?.minNodeVersion || null,
+        });
         showProgress.value = true;
         preflightResult.value = null;
     } catch (e) {

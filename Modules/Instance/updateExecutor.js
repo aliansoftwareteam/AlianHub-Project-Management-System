@@ -14,8 +14,6 @@ const GIT_TIMEOUT = 60000;
 const NPM_TIMEOUT = 300000;
 const MIN_DISK_MB = 500;
 
-const run = (data, method) => MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, { type: SCHEMA_TYPE.UPDATE_HISTORY, data }, method);
-
 function exec(cmd, args, opts = {}) {
     return new Promise((resolve, reject) => {
         execFile(cmd, args, { cwd: ROOT, timeout: opts.timeout || GIT_TIMEOUT, ...opts }, (err, stdout, stderr) => {
@@ -29,7 +27,23 @@ function emitProgress(updateId, step) {
     socketEmitter.emit('update', { module: 'instanceUpdate', event: 'UPDATE_PROGRESS', updateId, step });
 }
 
-async function preflight(targetVersion) {
+function diskFree() {
+    if (os.platform() === 'win32') return null;
+    try {
+        const stat = fs.statfsSync(ROOT);
+        return Math.floor((stat.bfree * stat.bsize) / (1024 * 1024));
+    } catch {
+        return null;
+    }
+}
+
+function detectProcessManager() {
+    if (process.env.PM2_HOME || process.env.pm_id) return 'pm2';
+    if (process.ppid === 1) return 'systemd';
+    return null;
+}
+
+async function preflight(targetVersion, minNodeVersion) {
     const checks = [];
 
     if (!fs.existsSync(path.join(ROOT, '.git'))) {
@@ -73,19 +87,26 @@ async function preflight(targetVersion) {
     }
 
     const nodeVersion = process.versions.node;
-    checks.push({ name: 'node_version', ok: true, detail: `v${nodeVersion}` });
+    if (minNodeVersion && semver.valid(semver.coerce(minNodeVersion))) {
+        const required = semver.coerce(minNodeVersion).version;
+        if (semver.lt(semver.coerce(nodeVersion).version, required)) {
+            checks.push({ name: 'node_version', ok: false, error: `Node.js ${nodeVersion} is below the minimum ${minNodeVersion} required by this release.` });
+        } else {
+            checks.push({ name: 'node_version', ok: true, detail: `v${nodeVersion}` });
+        }
+    } else {
+        checks.push({ name: 'node_version', ok: true, detail: `v${nodeVersion}` });
+    }
 
-    return { ok: checks.every((c) => c.ok), checks };
+    return { ok: checks.every((c) => c.ok), checks, processManager: detectProcessManager() };
 }
 
-function diskFree() {
-    if (os.platform() === 'win32') return null;
-    try {
-        const stat = fs.statfsSync(ROOT);
-        return Math.floor((stat.bfree * stat.bsize) / (1024 * 1024));
-    } catch {
-        return null;
-    }
+async function saveRecord(record) {
+    return MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, { type: SCHEMA_TYPE.UPDATE_HISTORY, data: record }, 'save');
+}
+
+async function updateRecord(id, fields) {
+    return MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, { type: SCHEMA_TYPE.UPDATE_HISTORY, data: [{ _id: id }, { $set: fields }] }, 'findOneAndUpdate').catch(() => {});
 }
 
 async function executeUpdate(targetVersion, triggeredBy) {
@@ -106,8 +127,8 @@ async function executeUpdate(targetVersion, triggeredBy) {
         method: 'git',
     };
 
-    const saved = await run([record], 'insertOne');
-    const updateId = String(saved._id || saved.insertedId);
+    const saved = await saveRecord(record);
+    const updateId = String(saved._id);
 
     const addStep = (name, status, error) => {
         const step = { name, status, startedAt: new Date(), completedAt: null, error: error || null };
@@ -129,13 +150,12 @@ async function executeUpdate(targetVersion, triggeredBy) {
         record.failedStep = step.name;
         record.error = error;
         record.completedAt = new Date();
-        await run([{ _id: saved._id || saved.insertedId }, { $set: record }], 'findOneAndUpdate').catch(() => {});
+        await updateRecord(saved._id, record);
         emitProgress(updateId, { name: 'done', status: 'failed', error, updateId });
         return { ok: false, updateId, error, failedStep: step.name, record };
     };
 
     try {
-        // 1. git fetch
         let step = addStep('fetch', 'running');
         try {
             await exec('git', ['fetch', 'origin', '--tags'], { timeout: GIT_TIMEOUT });
@@ -144,7 +164,6 @@ async function executeUpdate(targetVersion, triggeredBy) {
             return fail(step, `git fetch failed: ${err.message}`);
         }
 
-        // 2. git checkout tag
         step = addStep('checkout', 'running');
         try {
             await exec('git', ['checkout', tag], { timeout: GIT_TIMEOUT });
@@ -153,7 +172,6 @@ async function executeUpdate(targetVersion, triggeredBy) {
             return fail(step, `git checkout ${tag} failed: ${err.message}`);
         }
 
-        // 3. npm install --production
         step = addStep('install', 'running');
         try {
             const npmCmd = os.platform() === 'win32' ? 'npm.cmd' : 'npm';
@@ -163,7 +181,6 @@ async function executeUpdate(targetVersion, triggeredBy) {
             return fail(step, `npm install failed: ${err.message}`);
         }
 
-        // 4. Run migrations
         step = addStep('migrations', 'running');
         try {
             const migrations = require('../../migrations');
@@ -176,30 +193,31 @@ async function executeUpdate(targetVersion, triggeredBy) {
             return fail(step, `Migrations failed: ${err.message}`);
         }
 
-        // 5. Mark complete
         record.status = 'completed';
         record.completedAt = new Date();
-        await run([{ _id: saved._id || saved.insertedId }, { $set: record }], 'findOneAndUpdate').catch(() => {});
-        emitProgress(updateId, { name: 'done', status: 'completed', updateId });
+        await updateRecord(saved._id, record);
+
+        const pm = detectProcessManager();
+        emitProgress(updateId, { name: 'done', status: 'completed', updateId, processManager: pm });
 
         logger.info(`[update] Updated from ${fromVersion} to ${targetVersion}`);
 
-        return { ok: true, updateId, record };
+        return { ok: true, updateId, record, processManager: pm };
     } catch (err) {
         record.status = 'failed';
         record.error = err.message;
         record.completedAt = new Date();
-        await run([{ _id: saved._id || saved.insertedId }, { $set: record }], 'findOneAndUpdate').catch(() => {});
+        await updateRecord(saved._id, record);
         return { ok: false, updateId, error: err.message, record };
     }
 }
 
 async function getUpdateHistory(limit = 20) {
     try {
-        return await run([{}, { sort: { startedAt: -1 }, limit }], 'find');
+        return await MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, { type: SCHEMA_TYPE.UPDATE_HISTORY, data: [{}, null, { sort: { startedAt: -1 }, limit }] }, 'find');
     } catch {
         return [];
     }
 }
 
-module.exports = { preflight, executeUpdate, getUpdateHistory };
+module.exports = { preflight, executeUpdate, getUpdateHistory, detectProcessManager };

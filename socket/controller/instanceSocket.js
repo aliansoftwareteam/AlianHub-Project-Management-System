@@ -14,6 +14,7 @@ const relay = (event) => (payload) => {
 socketEmitter.on(`instance:${LIFECYCLE_EVENT}`, relay(LIFECYCLE_EVENT));
 socketEmitter.on(`instance:${SUPPORT_EVENT}`, relay(SUPPORT_EVENT));
 socketEmitter.on(`instance:${PLAN_EVENT}`, relay(PLAN_EVENT));
+socketEmitter.on('instanceUpdate:update', relay('update'));
 
 const attach = (parentNamespace) => { everyone = parentNamespace; };
 
