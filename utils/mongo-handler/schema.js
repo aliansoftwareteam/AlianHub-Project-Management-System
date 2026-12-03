@@ -5827,6 +5827,12 @@ const schema = {
         registryMeta: { type: mongoose.Schema.Types.Mixed, required: false, default: {} },
         minAppVersion: { type: String, required: false, default: '' },
     },
+    pluginSettings: {
+        pluginId: { type: String, required: true },
+        projectId: { type: String, required: true },
+        enabled: { type: Boolean, required: true, default: true },
+        config: { type: mongoose.Schema.Types.Mixed, required: false, default: {} },
+    },
     pluginRegistry: {
         pluginId: { type: String, required: true },
         name: { type: String, required: true },

@@ -168,6 +168,7 @@ const dbCollections = {
     AI_PROFILES: "ai_profiles",
     PLUGINS: "plugins",
     PLUGIN_REGISTRY: "plugin_registry",
+    PLUGIN_SETTINGS: "plugin_settings",
 }
 
 /** DOCUMENT ID'S NAME WHICH IS USED IN THE "SETTINGS" COLLECTION NAME **/

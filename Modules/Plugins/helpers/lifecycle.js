@@ -3,10 +3,23 @@ const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueri
 const { validateManifest, isCompatible } = require('./manifest');
 const { myCache } = require('../../../Config/config');
 const { getAppVersion } = require('./version');
+const socketEmitter = require('../../../event/socketEventEmitter');
+const path = require('path');
+const fs = require('fs');
+const logger = require('../../../Config/loggerConfig');
 
 const CACHE_PREFIX = 'plugins';
 const cacheKey = (companyId) => `${CACHE_PREFIX}:${companyId}`;
 const clearPluginCache = (companyId) => myCache.del(cacheKey(companyId));
+
+function emitPluginEvent(companyId, data) {
+    socketEmitter.emit('update', {
+        type: 'update',
+        module: 'plugins',
+        companyId: String(companyId),
+        data,
+    });
+}
 
 async function listPlugins(companyId) {
     const cached = myCache.get(cacheKey(companyId));
@@ -73,6 +86,7 @@ async function installPlugin(companyId, manifest, userId) {
     }, 'save');
 
     clearPluginCache(companyId);
+    emitPluginEvent(companyId, { action: 'installed', plugin: doc });
     return doc;
 }
 
@@ -87,7 +101,9 @@ async function activatePlugin(companyId, pluginId) {
     }, 'updateOne');
 
     clearPluginCache(companyId);
-    return { ...plugin.toObject ? plugin.toObject() : plugin, status: 'active' };
+    const result = { ...plugin.toObject ? plugin.toObject() : plugin, status: 'active' };
+    emitPluginEvent(companyId, { action: 'activated', plugin: result });
+    return result;
 }
 
 async function deactivatePlugin(companyId, pluginId) {
@@ -101,7 +117,9 @@ async function deactivatePlugin(companyId, pluginId) {
     }, 'updateOne');
 
     clearPluginCache(companyId);
-    return { ...plugin.toObject ? plugin.toObject() : plugin, status: 'inactive' };
+    const result = { ...plugin.toObject ? plugin.toObject() : plugin, status: 'inactive' };
+    emitPluginEvent(companyId, { action: 'deactivated', plugin: result });
+    return result;
 }
 
 async function uninstallPlugin(companyId, pluginId) {
@@ -114,7 +132,13 @@ async function uninstallPlugin(companyId, pluginId) {
         data: [{ pluginId }],
     }, 'deleteOne');
 
+    await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.PLUGIN_SETTINGS,
+        data: [{ pluginId }],
+    }, 'deleteMany').catch((err) => logger.warn(`Plugin settings cleanup for ${pluginId}: ${err.message}`));
+
     clearPluginCache(companyId);
+    emitPluginEvent(companyId, { action: 'uninstalled', pluginId });
     return { removed: true };
 }
 
@@ -128,11 +152,10 @@ async function updatePluginConfig(companyId, pluginId, config) {
     }, 'updateOne');
 
     clearPluginCache(companyId);
-    return { ...plugin.toObject ? plugin.toObject() : plugin, config };
+    const result = { ...plugin.toObject ? plugin.toObject() : plugin, config };
+    emitPluginEvent(companyId, { action: 'config_updated', plugin: result });
+    return result;
 }
-
-const path = require('path');
-const fs = require('fs');
 
 async function seedBundled(companyId) {
     const bundledDir = path.join(__dirname, '..', 'bundled');
@@ -140,12 +163,15 @@ async function seedBundled(companyId) {
 
     const files = fs.readdirSync(bundledDir).filter(f => f.endsWith('.json'));
     for (const file of files) {
-        const manifest = JSON.parse(fs.readFileSync(path.join(bundledDir, file), 'utf-8'));
-        const existing = await getPlugin(companyId, manifest.id);
-        if (existing) continue;
-
-        manifest.bundled = true;
-        await installPlugin(companyId, manifest, 'system').catch(() => {});
+        try {
+            const manifest = JSON.parse(fs.readFileSync(path.join(bundledDir, file), 'utf-8'));
+            const existing = await getPlugin(companyId, manifest.id);
+            if (existing) continue;
+            manifest.bundled = true;
+            await installPlugin(companyId, manifest, 'system');
+        } catch (err) {
+            logger.warn(`Failed to seed bundled plugin ${file}: ${err.message}`);
+        }
     }
 }
 

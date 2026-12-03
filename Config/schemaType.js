@@ -167,6 +167,7 @@ const SCHEMA_TYPE = {
     AI_PROFILES: "ai_profiles",
     PLUGINS: "plugins",
     PLUGIN_REGISTRY: "plugin_registry",
+    PLUGIN_SETTINGS: "plugin_settings",
 }
 
 module.exports = {

@@ -168,6 +168,7 @@ const {
     platformAuditSchema,
     mailQueueSchema,
     pluginsSchema,
+    pluginSettingsSchema,
     pluginRegistrySchema
 } = require('./createSchema');
 
@@ -502,6 +503,8 @@ exports.checkType = (type) => {
             return mailQueueSchema
         case SCHEMA_TYPE.PLUGINS:
             return pluginsSchema
+        case SCHEMA_TYPE.PLUGIN_SETTINGS:
+            return pluginSettingsSchema
         case SCHEMA_TYPE.PLUGIN_REGISTRY:
             return pluginRegistrySchema
         default:
@@ -840,6 +843,8 @@ exports.tableType = (type) => {
                 return `${dbCollections.MAIL_QUEUE}`
         case SCHEMA_TYPE.PLUGINS:
                 return `${dbCollections.PLUGINS}`
+        case SCHEMA_TYPE.PLUGIN_SETTINGS:
+                return `${dbCollections.PLUGIN_SETTINGS}`
         case SCHEMA_TYPE.PLUGIN_REGISTRY:
                 return `${dbCollections.PLUGIN_REGISTRY}`
         default:

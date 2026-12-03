@@ -1511,6 +1511,12 @@ export default {
         cat_analytics: "Analytics",
         cat_automation: "Automation",
         cat_other: "Other",
+        enabled_for_project: "Enabled for this project",
+        disabled_for_project: "Disabled for this project",
+        toggle_project: "Toggle for this project",
+        manage_plugins: "Manage plugins",
+        no_plugins_installed: "No plugins installed yet.",
+        featured: "Featured",
     },
     Palette: {
         title: "Command palette",

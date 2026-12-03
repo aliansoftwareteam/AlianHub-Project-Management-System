@@ -581,6 +581,9 @@ resetAttemptSchema.index({ ip: 1 });
 const pluginsSchema = new Schema(schema.plugins, { strict: true, timestamps: true });
 pluginsSchema.index({ pluginId: 1 }, { unique: true });
 
+const pluginSettingsSchema = new Schema(schema.pluginSettings, { strict: true, timestamps: true });
+pluginSettingsSchema.index({ pluginId: 1, projectId: 1 }, { unique: true });
+
 const pluginRegistrySchema = new Schema(schema.pluginRegistry, { strict: true, timestamps: true });
 pluginRegistrySchema.index({ pluginId: 1 }, { unique: true });
 
@@ -695,6 +698,7 @@ module.exports = {
     platformAuditSchema,
     mailQueueSchema,
     pluginsSchema,
+    pluginSettingsSchema,
     pluginRegistrySchema,
     historySchema,
     userIdSchema, 
