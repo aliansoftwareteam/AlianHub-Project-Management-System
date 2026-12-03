@@ -10,4 +10,4 @@
 - [x] Privacy notice in Setup Wizard
 - [x] i18n keys + backfill
 - [x] style:check pass
-- [ ] Commit
+- [x] Commit — e7a83cbd5, PR #1856
