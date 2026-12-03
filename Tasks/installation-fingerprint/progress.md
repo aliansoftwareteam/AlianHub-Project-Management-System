@@ -11,3 +11,4 @@
 - [x] i18n keys + backfill
 - [x] style:check pass
 - [x] Commit — e7a83cbd5, PR #1856
+- [x] Production-readiness pass: startup ping, registry README, lastSeen index

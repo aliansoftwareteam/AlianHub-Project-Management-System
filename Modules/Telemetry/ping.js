@@ -60,4 +60,15 @@ async function sendPing() {
     }
 }
 
-module.exports = { sendPing, isEnabled };
+let startupTimer = null;
+
+function scheduleStartupPing() {
+    if (startupTimer) return;
+    startupTimer = setTimeout(() => {
+        startupTimer = null;
+        sendPing().catch(() => {});
+    }, 60_000);
+    if (startupTimer.unref) startupTimer.unref();
+}
+
+module.exports = { sendPing, isEnabled, scheduleStartupPing };
