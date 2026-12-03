@@ -63,8 +63,8 @@ describe('who can see the members\' connections', () => {
     it.each([OWNER, ADMIN])('role %s reads the list and sees who is connected by name', async (roleType) => {
         const wrapper = await open({ roleType });
         expect(callsTo('get')).toEqual(['/members']);
+        expect(wrapper.find(`[data-test="ac-member-${MAYA}"]`).text()).toContain('Maya Shah');
         const row = wrapper.find('[data-test="ac-row-c1"]');
-        expect(row.text()).toContain('Maya Shah');
         expect(row.text()).toContain(t('Connectors.conn.provider_google'));
         expect(row.text()).toContain(t('Connectors.conn.status_connected'));
     });
@@ -99,5 +99,38 @@ describe('ending a connection', () => {
     it('says in the locale\'s words when the list cannot be loaded', async () => {
         const wrapper = await open({ answers: { 'get /members': () => refusal('Nope.') } });
         expect(wrapper.find('[data-test="ac-load-error"]').text()).toBe('Nope.');
+    });
+});
+
+describe('how the connections read', () => {
+    const CUSTOM = 'custom_6b115651a6bca255c42945ca';
+
+    it('names a custom app as its adder named it, never by its id, and marks it a custom app', async () => {
+        const wrapper = await open({ connections: [rowOf({ connectionId: 'c2', provider: CUSTOM, name: 'Notion', custom: true, products: ['default'], scopes: ['default'] })] });
+        const row = wrapper.find('[data-test="ac-row-c2"]');
+        expect(row.text()).toContain('Notion');
+        expect(row.text()).toContain(t('Connectors.conn.custom_app'));
+        expect(row.text()).not.toContain('6b115651');
+        expect(row.text()).not.toContain('default');
+    });
+
+    it('reads a custom app with no name as "Custom app"', async () => {
+        const wrapper = await open({ connections: [rowOf({ connectionId: 'c3', provider: CUSTOM, products: [], scopes: [] })] });
+        expect(wrapper.find('[data-test="ac-row-c3"]').text()).toContain(t('Connectors.conn.custom_app'));
+        expect(wrapper.find('[data-test="ac-row-c3"]').text()).not.toContain('6b115651');
+    });
+
+    it('lists each member once with their apps under them, and folds long scope addresses into a short list', async () => {
+        const wrapper = await open({ connections: [
+            rowOf({ connectionId: 'c1', provider: 'google', scopes: ['https://www.googleapis.com/auth/calendar.events.readonly', 'openid'] }),
+            rowOf({ connectionId: 'c4', provider: 'canva', products: ['designs'], scopes: [] }),
+        ] });
+        const groups = wrapper.findAll('[data-test^="ac-member-"]');
+        expect(groups).toHaveLength(1);
+        expect(groups[0].findAll('[data-test^="ac-row-"]').map((row) => row.attributes('data-test'))).toEqual(['ac-row-c4', 'ac-row-c1']);
+        const scopes = wrapper.find('[data-test="ac-row-c1"] details');
+        expect(scopes.find('summary').text()).toBe(t('Connectors.conn.scopes_count', 2));
+        expect(scopes.text()).toContain('calendar.events.readonly');
+        expect(scopes.text()).not.toContain('https://');
     });
 });

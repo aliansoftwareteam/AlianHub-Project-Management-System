@@ -21,7 +21,7 @@
             </div>
         </header>
 
-        <p v-if="notice" class="cx__notice" role="status" data-test="cx-notice">{{ notice }}</p>
+        <p v-if="noticeText" class="cx__notice" role="status" data-test="cx-notice">{{ noticeText }}</p>
 
         <p v-if="guest" class="ah-empty" data-test="cx-guest">{{ $t('Connectors.screen.guest') }}</p>
         <p v-else-if="!available" class="ah-empty" data-test="cx-off">{{ $t('Connectors.conn.my_empty') }}</p>
@@ -146,7 +146,7 @@
                 </section>
             </template>
 
-            <CustomServers ref="customServers" :own-add="false" @ready="mayAddCustom = $event.mayAdd" />
+            <CustomServers ref="customServers" :own-add="false" @ready="customReady" />
         </template>
 
         <ConnectorSignIn v-if="signingIn" :row="signingIn" :name="name(signingIn.provider)" @close="signingIn = null" @connected="onTokenConnected" />
@@ -163,7 +163,7 @@ import ConnectorSignIn from "./ConnectorSignIn.vue";
 import CustomServers from "./CustomServers.vue";
 import { CONNECTOR_ROUTE } from "@/router/ai/customize";
 import { connectorApi, goToConsent, keepSeen, seenOf, takeReturn } from "./connectorApi";
-import { formatDate, providerLabel, statusLabel } from "./connectorLabels";
+import { formatDate, isCustomProvider, providerLabel, statusLabel } from "./connectorLabels";
 import {
     ALL_CATEGORIES, asksBeforeConnect, categoriesIn, categoryOf, connectorRows, connectStateOf, filterBrowse, needsAttention, sortMine, statusDot, takesOauth
 } from "./connectorCatalog";
@@ -194,7 +194,25 @@ const signingIn = ref(null);
 const customServers = ref(null);
 const mayAddCustom = ref(false);
 
-const name = (provider) => providerLabel(t, te, provider);
+const customNames = ref({});
+const name = (provider) => customNames.value[provider] || providerLabel(t, te, provider);
+const customReady = (ready) => {
+    mayAddCustom.value = ready.mayAdd;
+    customNames.value = ready.names || {};
+};
+
+/* Said by key, so a custom app's name, which arrives with the custom apps' list, replaces "Custom app" once known. */
+const said = ref(null);
+const tell = (key, provider) => {
+    notice.value = "";
+    said.value = { key, provider };
+};
+const noticeText = computed(() => {
+    if (!said.value) return notice.value;
+    const { key, provider } = said.value;
+    const named = isCustomProvider(provider) && customNames.value[provider];
+    return named && key === "Connectors.conn.return_ok" ? t("Connectors.conn.return_ok_custom", { provider: named }) : t(key, { provider: name(provider) });
+});
 const line = (provider) => {
     const key = `Connectors.catalog.${provider}_line`;
     return te(key) ? t(key) : t("Connectors.catalog.default_line", { provider: name(provider) });
@@ -273,7 +291,7 @@ const onTokenConnected = async () => {
     const provider = signingIn.value && signingIn.value.provider;
     takeReturn();
     signingIn.value = null;
-    notice.value = t("Connectors.conn.return_ok", { provider: name(provider) });
+    tell("Connectors.conn.return_ok", provider);
     await load();
 };
 
@@ -302,13 +320,16 @@ const handleReturn = async () => {
                 await router.replace(pageOf(provider));
                 return;
             }
-            notice.value = t("Connectors.conn.return_ok", { provider: name(provider) });
+            tell("Connectors.conn.return_ok", provider);
         } catch (e) {
-            notice.value = e.message || t("Connectors.conn.return_error", { provider: name(provider) });
+            if (e.message) {
+                said.value = null;
+                notice.value = e.message;
+            } else tell("Connectors.conn.return_error", provider);
         }
     } else if (result === "error") {
         const key = CONSENT_REFUSED.includes(String(reason)) ? "Connectors.conn.return_consent" : "Connectors.conn.return_error";
-        notice.value = t(key, { provider: name(provider) });
+        tell(key, provider);
     }
     await clearReturn();
 };

@@ -742,10 +742,15 @@ const offeredApps = async (companyId) => [
     ...(await custom().offered(companyId)).map((d) => ({ provider: d.id, name: d.name, custom: true })),
 ];
 
+// A custom app is named as its adder named it, with its picture, so an admin can tell which app a member holds.
 const membersWithConnections = async (companyId) => {
-    const offered = [...registry.offered(await companyAppsOf(companyId)).map((d) => d.id), ...(await custom().offered(companyId)).map((d) => d.id)];
-    const found = ((await MongoDbCrudOpration(companyId, { type: T, data: [{ provider: { $in: offered }, deletedStatusKey: { $ne: 1 } }] }, 'find')) || []).map(plain);
-    return found.filter(holdsToken).map(memberView);
+    const apps = new Map((await offeredApps(companyId)).map((app) => [app.provider, app]));
+    const icons = new Map((await custom().rowsOf(companyId)).filter((row) => row.icon).map((row) => [custom().providerOf(row._id), String(row.icon)]));
+    const found = ((await MongoDbCrudOpration(companyId, { type: T, data: [{ provider: { $in: [...apps.keys()] }, deletedStatusKey: { $ne: 1 } }] }, 'find')) || []).map(plain);
+    return found.filter(holdsToken).map((row) => {
+        const app = apps.get(row.provider);
+        return { ...memberView(row), name: app.name, custom: app.custom, icon: icons.get(row.provider) || '' };
+    });
 };
 
 /* A departure ends every module row of the person, whether or not its provider is offered now: one switched off
