@@ -577,6 +577,13 @@ sessionsSchema.index({ userId: 1 });
 
 // resetAttempt: keyed by IP.
 resetAttemptSchema.index({ ip: 1 });
+
+const pluginsSchema = new Schema(schema.plugins, { strict: true, timestamps: true });
+pluginsSchema.index({ pluginId: 1 }, { unique: true });
+
+const pluginRegistrySchema = new Schema(schema.pluginRegistry, { strict: true, timestamps: true });
+pluginRegistrySchema.index({ pluginId: 1 }, { unique: true });
+
 module.exports = {
     timeSheetSchema,
     webhooksSchema,
@@ -687,6 +694,8 @@ module.exports = {
     platformStateSchema,
     platformAuditSchema,
     mailQueueSchema,
+    pluginsSchema,
+    pluginRegistrySchema,
     historySchema,
     userIdSchema, 
     usersSchema,

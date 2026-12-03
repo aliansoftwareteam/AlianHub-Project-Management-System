@@ -166,6 +166,8 @@ const dbCollections = {
     ASSIGNMENT_DECISIONS: "assignment_decisions",
     DISPATCH_DECISIONS: "dispatch_decisions",
     AI_PROFILES: "ai_profiles",
+    PLUGINS: "plugins",
+    PLUGIN_REGISTRY: "plugin_registry",
 }
 
 /** DOCUMENT ID'S NAME WHICH IS USED IN THE "SETTINGS" COLLECTION NAME **/

@@ -5807,6 +5807,41 @@ const schema = {
             type: String,
             required: false
         }
+    },
+    plugins: {
+        pluginId: { type: String, required: true },
+        name: { type: String, required: true },
+        version: { type: String, required: true },
+        description: { type: String, required: false, default: '' },
+        author: { type: String, required: false, default: '' },
+        icon: { type: String, required: false, default: '' },
+        category: { type: String, required: false, default: 'other' },
+        permissions: { type: [String], required: false, default: [] },
+        entryPoints: { type: mongoose.Schema.Types.Mixed, required: false, default: {} },
+        projectToggle: { type: Boolean, required: false, default: false },
+        status: { type: String, required: true, enum: ['active', 'inactive', 'error'], default: 'inactive' },
+        installedAt: { type: Date, required: false },
+        installedBy: { type: String, required: false },
+        config: { type: mongoose.Schema.Types.Mixed, required: false, default: {} },
+        bundled: { type: Boolean, required: false, default: false },
+        registryMeta: { type: mongoose.Schema.Types.Mixed, required: false, default: {} },
+        minAppVersion: { type: String, required: false, default: '' },
+    },
+    pluginRegistry: {
+        pluginId: { type: String, required: true },
+        name: { type: String, required: true },
+        description: { type: String, required: false, default: '' },
+        author: { type: String, required: false, default: '' },
+        icon: { type: String, required: false, default: '' },
+        category: { type: String, required: false, default: 'other' },
+        latestVersion: { type: String, required: true },
+        minAppVersion: { type: String, required: false, default: '' },
+        installCount: { type: Number, required: false, default: 0 },
+        permissions: { type: [String], required: false, default: [] },
+        entryPoints: { type: mongoose.Schema.Types.Mixed, required: false, default: {} },
+        projectToggle: { type: Boolean, required: false, default: false },
+        featured: { type: Boolean, required: false, default: false },
+        tags: { type: [String], required: false, default: [] },
     }
 }
 

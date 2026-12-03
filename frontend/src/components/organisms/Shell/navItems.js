@@ -60,7 +60,8 @@ export function useNavItems(companyId) {
                     { key: "approvals", label: "Time.approvals", icon: "checkSquare", to: to("Approvals"), match: (r) => r.name === "Approvals", show: ready.value && exists("Approvals") && canApprove(companyUser.value) },
                     { key: "integrations", label: "Header.Integrations", icon: "integrations", to: to("IntegrationsHub"), match: (r) => r.name === "IntegrationsHub", show: ready.value && exists("IntegrationsHub") },
                     { key: "connections", label: "Connectors.screen.connectors_title", icon: "key", to: to(CUSTOMIZE_ROUTE), match: (r) => r.name === CUSTOMIZE_ROUTE, show: ready.value && exists(CUSTOMIZE_ROUTE) },
-                    { key: "externalData", label: "Provenance.nav_external_data", icon: "globe", to: to("ExternalData"), match: (r) => r.name === "ExternalData", show: ready.value && exists("ExternalData") }
+                    { key: "externalData", label: "Provenance.nav_external_data", icon: "globe", to: to("ExternalData"), match: (r) => r.name === "ExternalData", show: ready.value && exists("ExternalData") },
+                    { key: "marketplace", label: "Marketplace.nav_title", icon: "extension", to: to("Marketplace"), match: (r) => r.name === "Marketplace" || r.name === "PluginDetail", show: ready.value && exists("Marketplace") }
                 ]
             },
             {

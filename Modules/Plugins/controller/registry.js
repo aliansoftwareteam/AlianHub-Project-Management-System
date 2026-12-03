@@ -1,0 +1,30 @@
+const registry = require('../../../registry');
+
+exports.browse = async (req, res) => {
+    try {
+        const { search, category, featured } = req.query;
+        const plugins = registry.searchPlugins({ search, category, featured: featured === 'true' });
+        return res.json({ status: true, statusText: 'Registry fetched.', data: plugins });
+    } catch (error) {
+        return res.status(500).json({ status: false, statusText: error.message });
+    }
+};
+
+exports.detail = async (req, res) => {
+    try {
+        const plugin = registry.getPluginById(req.params.id);
+        if (!plugin) return res.status(404).json({ status: false, statusText: 'Plugin not found in registry.' });
+        return res.json({ status: true, statusText: 'Plugin detail fetched.', data: plugin });
+    } catch (error) {
+        return res.status(500).json({ status: false, statusText: error.message });
+    }
+};
+
+exports.publish = async (req, res) => {
+    try {
+        const entry = registry.publishPlugin(req.body);
+        return res.json({ status: true, statusText: 'Plugin published.', data: entry });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
+    }
+};

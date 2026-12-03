@@ -1,0 +1,22 @@
+{
+    "id": "alianhub-time-tracking",
+    "name": "Time Tracking",
+    "version": "1.0.0",
+    "description": "Track time spent on tasks, generate timesheets, and monitor workload across projects.",
+    "author": "AlianHub",
+    "icon": "schedule",
+    "category": "productivity",
+    "permissions": [
+        "tasks:read",
+        "projects:read",
+        "users:read",
+        "time:read",
+        "time:write"
+    ],
+    "entryPoints": {
+        "backendModule": "Modules/TimeSheet",
+        "frontendRoutes": "/timesheet"
+    },
+    "projectToggle": true,
+    "minAppVersion": "14.0.0"
+}
