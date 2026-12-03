@@ -12305,6 +12305,7 @@ export default {
         done_lead: "Taking you to your workspace…",
         err_required: "Required.",
         err_invalid: "That does not look right.",
+        telemetry_notice: "This instance sends a daily anonymous ping with its UUID, app version, Node version and OS type. No personal data is included. You can turn this off any time under Settings › Instance.",
     },
     Providers: {
         nav: "AI providers",

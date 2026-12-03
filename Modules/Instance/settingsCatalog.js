@@ -37,6 +37,7 @@ const CATALOG = [
     field('WEBURL', 'general', 'text', { label: 'Public web URL', help: 'The address people open in the browser; used in emails and OAuth callbacks.' }),
     field('APIURL', 'general', 'text', { label: 'Public API URL', help: 'Usually the web URL with a trailing slash.' }),
     field('CRON_TZ', 'general', 'timezone', { default: 'UTC', label: 'Scheduler time zone', restart: true, owner: 'customer', validate: timeZoneError }),
+    field('TELEMETRY_ENABLED', 'general', 'boolean', { default: 'true', label: 'Anonymous telemetry', help: 'Send a daily ping with the instance UUID, app version, Node version and OS to the AlianHub Registry. No personal data is included.', owner: 'customer' }),
 
     field('NODEMAILER_HOST', 'mail', 'text', { label: 'SMTP host' }),
     field('NODEMAILER_PORT', 'mail', 'number', { default: '587', label: 'SMTP port', help: '587 (STARTTLS) or 465 (TLS).' }),

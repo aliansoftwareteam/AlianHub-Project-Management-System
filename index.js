@@ -109,6 +109,7 @@ function initializeControllers() {
     require('./Modules/notification-count/init').init(app);
     require('./Modules/trackerUserPermission/init').init(app);
     require('./Modules/Instance/init').init(app);
+    require('./Modules/Telemetry/init').init(app);
     require('./Modules/Platform/init').init(app);
     require('./Modules/Entitlements/init').init(app);
     require('./Modules/CspReport/init').init(app);
@@ -225,6 +226,10 @@ async function applySavedSettings() {
 (async () => {
     await applySavedSettings();
     await require('./Modules/Audit/keyGuard').guardAtBoot();
+    if (process.env.MONGODB_URL) {
+        try { await require('./Config/instanceId').ensureInstanceId(); }
+        catch (error) { console.error(`instanceId: ${error.message}`); }
+    }
     if (!process.env.STORAGE_TYPE) applyEnvMap({ STORAGE_TYPE: 'wasabi' });
     if (process.env.MONGODB_URL) {
         initializeControllers();

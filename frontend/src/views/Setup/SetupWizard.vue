@@ -95,6 +95,10 @@
                         <span class="ah-small">{{ $t('Setup.sample_hint') }}</span>
                     </span>
                 </label>
+                <div class="setup__telemetry-notice">
+                    <ShellIcon name="info" :size="14" />
+                    <p class="ah-small">{{ $t('Setup.telemetry_notice') }}</p>
+                </div>
             </div>
 
             <div class="auth__actions">
@@ -292,5 +296,7 @@ onUnmounted(() => {
 .setup__dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--border); flex: none; }
 .ah-spin--sm { width: 14px; height: 14px; }
 .setup__checking { display: inline-flex; align-items: center; gap: 8px; }
+.setup__telemetry-notice { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--surface-hover); color: var(--ink-2); }
+.setup__telemetry-notice p { margin: 0; }
 @media (max-width: 520px) { .setup__row { grid-template-columns: 1fr; } }
 </style>
