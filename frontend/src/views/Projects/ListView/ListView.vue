@@ -220,7 +220,7 @@ const {
     getMongoDBUpdate
 } = taskListHelper();
 const { checkApps, checkPermission } = useCustomComposable();
-const tagsOn = computed(() => checkApps("tags") && checkPermission("task.task_tag", project.value?.isGlobalPermission) !== null);
+const tagsOn = computed(() => Boolean(checkApps("tags")) && checkPermission("task.task_tag", project.value?.isGlobalPermission) !== null);
 const agents = useProjectAgentActivity();
 const { emptyTitleKey, emptyTitleParams, emptyMessageKey, emptySentenceKey } = useTaskEmptyState(project, () => props.sprints);
 const rowEdit = useListRowEdit(project, showArchived);
