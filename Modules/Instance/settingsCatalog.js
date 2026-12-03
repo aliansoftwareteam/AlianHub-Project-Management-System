@@ -7,11 +7,11 @@ const { allowlistError } = require('../Webhooks/helpers/privateHostAllowlist');
 const { baseUrlError } = require('../AICore/llmProvider/compatibleClient');
 const { prefixProblem } = require('../../common-storage/s3Config');
 
-const GROUPS = ['general', 'mail', 'storage', 'ai', 'auth', 'calling', 'security'];
+const GROUPS = ['general', 'mail', 'storage', 'ai', 'auth', 'calling', 'security', 'updates'];
 
 /* Who sets a group on a hosted instance (HOSTING_MODE=managed); a field's own `owner` overrides
  * its group. Self-hosted, the owner sets everything and this is not consulted. */
-const GROUP_OWNER = Object.freeze({ general: 'platform', mail: 'platform', storage: 'platform', ai: 'customer', auth: 'customer', calling: 'customer', security: 'platform' });
+const GROUP_OWNER = Object.freeze({ general: 'platform', mail: 'platform', storage: 'platform', ai: 'customer', auth: 'customer', calling: 'customer', security: 'platform', updates: 'customer' });
 const OWNERS = ['platform', 'customer'];
 
 const taintDefaultOn = (env) => {
@@ -177,6 +177,10 @@ const CATALOG = [
         help: 'Older entries are pruned each night. Empty keeps the built-in window.',
         owner: 'customer',
     }),
+
+    field('UPDATE_AUTO_CHECK', 'updates', 'boolean', { default: 'true', label: 'Check for updates automatically' }),
+    field('UPDATE_CHECK_INTERVAL_HOURS', 'updates', 'number', { default: '12', label: 'Check interval (hours)', help: 'How often the server checks for a new release. Takes effect on restart.' }),
+    field('REGISTRY_URL', 'updates', 'text', { label: 'Registry URL', help: 'Custom release registry. Empty uses the GitHub releases API.' }),
 ];
 
 const byKey = new Map(CATALOG.map((f) => [f.key, f]));

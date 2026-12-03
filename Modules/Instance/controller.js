@@ -23,6 +23,8 @@ const { ssoOnInstance } = require('../SSO/discover');
 const { tenantOf, TenantError } = require('../../Config/tenant');
 const hostingMode = require('../../Config/hostingMode');
 const { ownerOnHostedInstance } = require('./guard');
+const updateChecker = require('./updateChecker');
+const updateExecutor = require('./updateExecutor');
 
 const PUBLIC_CONFIG_KEY = 'instance:public-config';
 const LATEST_RELEASE_KEY = 'instance:latest-release';
@@ -392,6 +394,51 @@ exports.auditExport = async (req, res) => {
 exports.aiProviders = async (req, res) => {
     try {
         return ok(res, 'AI providers.', { node: os.hostname(), ...llmProvider.providerStatus() });
+    } catch (error) {
+        return fail(res, 500, error.message);
+    }
+};
+
+exports.checkUpdate = async (req, res) => {
+    try {
+        updateChecker.clearCache();
+        const result = await updateChecker.checkForUpdate();
+        return ok(res, 'Update check.', result);
+    } catch (error) {
+        return fail(res, 500, error.message);
+    }
+};
+
+exports.updatePreflight = async (req, res) => {
+    const { version } = req.body || {};
+    if (!version) return fail(res, 400, 'Target version is required.');
+    try {
+        const result = await updateExecutor.preflight(version);
+        return ok(res, 'Pre-flight check.', result);
+    } catch (error) {
+        return fail(res, 500, error.message);
+    }
+};
+
+exports.executeUpdate = async (req, res) => {
+    const { version } = req.body || {};
+    if (!version) return fail(res, 400, 'Target version is required.');
+    try {
+        const flight = await updateExecutor.preflight(version);
+        if (!flight.ok) return fail(res, 400, 'Pre-flight checks failed.', { checks: flight.checks });
+        res.send({ status: true, statusText: 'Update started.', data: { started: true } });
+        updateExecutor.executeUpdate(version, req.uid || req.instanceAdmin).catch((err) => {
+            logger.error(`[update] executeUpdate failed: ${err.message}`);
+        });
+    } catch (error) {
+        return fail(res, 500, error.message);
+    }
+};
+
+exports.updateHistory = async (req, res) => {
+    try {
+        const history = await updateExecutor.getUpdateHistory();
+        return ok(res, 'Update history.', { history });
     } catch (error) {
         return fail(res, 500, error.message);
     }

@@ -61,4 +61,9 @@ exports.init = (app) => {
     app.post(`${admin}/knowledge/:companyId/erase/person`, knowledge.erasePerson);
     app.get(`${admin}/knowledge/:companyId/exclusions`, knowledge.exclusions);
     app.post(`${admin}/knowledge/:companyId/exclusions/:exclusionId/remove`, knowledge.removeExclusion);
+
+    app.get(`${admin}/update/check`, managedDeny, ctrl.checkUpdate);
+    app.post(`${admin}/update/preflight`, managedDeny, ctrl.updatePreflight);
+    app.post(`${admin}/update/execute`, managedDeny, ctrl.executeUpdate);
+    app.get(`${admin}/update/history`, managedDeny, ctrl.updateHistory);
 };
