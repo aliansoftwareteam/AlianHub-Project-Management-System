@@ -73,10 +73,16 @@ describe('INS-01 PUT /api/v1/members', () => {
         expect(rowOf(MEMBER).dashboardLocked).toBe(true);
     });
 
-    it.each([[1], [2]])('refuses an admin granting role %s', async (roleType) => {
-        const res = await call(ctrl.updateMember, { uid: ADMIN, body: { id: rowOf(MEMBER)._id, data: { roleType } } });
+    it('refuses an admin granting the owner role', async () => {
+        const res = await call(ctrl.updateMember, { uid: ADMIN, body: { id: rowOf(MEMBER)._id, data: { roleType: 1 } } });
         expect(res.code).toBe(403);
         expect(rowOf(MEMBER).roleType).toBe(3);
+    });
+
+    it('lets an admin make a member an admin', async () => {
+        const res = await call(ctrl.updateMember, { uid: ADMIN, body: { id: rowOf(MEMBER)._id, data: { roleType: 2 } } });
+        expect(res.code).toBe(200);
+        expect(rowOf(MEMBER).roleType).toBe(2);
     });
 
     it('lets the owner make a member an admin', async () => {
@@ -220,9 +226,9 @@ describe('invitations and imports grant roles only as the caller may', () => {
         expect((await call(guardInvitation, { uid, body: invite(3) })).code).toBe(403);
     });
 
-    it('refuses an admin inviting an admin or an owner', async () => {
-        expect((await call(guardInvitation, { uid: ADMIN, body: invite(2) })).code).toBe(403);
+    it('refuses an admin inviting an owner, and lets an admin invite an admin', async () => {
         expect((await call(guardInvitation, { uid: ADMIN, body: invite(1) })).code).toBe(403);
+        expect((await call(guardInvitation, { uid: ADMIN, body: invite(2) })).passed).toBe(true);
     });
 
     it('lets an admin invite a member and the owner invite an admin', async () => {
@@ -234,9 +240,10 @@ describe('invitations and imports grant roles only as the caller may', () => {
         expect((await call(guardInvitation, { uid: OWNER, body: invite(3, '6f00000000000000000000c2') })).code).toBe(403);
     });
 
-    it('refuses an admin importing an admin and lets the owner do it', async () => {
-        const body = { users: [invite(3), invite(2)], eventId: 'e' };
+    it('refuses an admin importing an owner and lets the owner do it', async () => {
+        const body = { users: [invite(3), invite(1)], eventId: 'e' };
         expect((await call(guardUserImport, { uid: ADMIN, body })).code).toBe(403);
+        expect((await call(guardUserImport, { uid: ADMIN, body: { users: [invite(3), invite(2)], eventId: 'e' } })).passed).toBe(true);
         expect((await call(guardUserImport, { uid: MEMBER, body: { users: [invite(3)] } })).code).toBe(403);
         expect((await call(guardUserImport, { uid: OWNER, body })).passed).toBe(true);
     });

@@ -42,6 +42,19 @@
                 <span v-if="errors[row.connectionId]" role="cell" class="ah-field__error ac__row-error" :data-test="`ac-error-${row.connectionId}`">{{ errors[row.connectionId] }}</span>
             </div>
         </div>
+
+        <ConnectorConfirmDialog
+            :open="Boolean(ending)"
+            :title="ending ? $t('Connectors.conn.end_title', { member: memberName(ending.userId), provider: label(ending.provider) }) : ''"
+            :body="$t('Connectors.conn.end_body')"
+            :confirm-label="$t('Connectors.conn.end')"
+            :busy-label="$t('Connectors.conn.ending')"
+            :cancel-label="$t('Connectors.conn.cancel')"
+            :busy="Boolean(ending) && busy === ending.connectionId"
+            ok-test="ac-end-confirm"
+            @confirm="endConfirmed"
+            @cancel="ending = null"
+        />
     </section>
 </template>
 
@@ -54,13 +67,16 @@ import * as env from "@/config/env";
 import { isOwnerOrAdmin } from "@/utils/roles";
 import { membersOnly } from "@/views/Workflows/approvalOwners";
 import { providerLabel, productLabel, statusLabel, formatDate } from "./connectorLabels";
+import ConnectorConfirmDialog from "./ConnectorConfirmDialog.vue";
+import { forgetConnectors } from "./connectorCache";
+import { isLoaded, keptRef, markLoaded } from "./workspaceCache";
 
 defineOptions({ name: "AdminConnections" });
 
 const { t, te } = useI18n();
 const { getters } = useStore();
 
-const rows = ref([]);
+const rows = keptRef("members", []);
 const errors = reactive({});
 const busy = ref("");
 const loading = ref(false);
@@ -86,6 +102,7 @@ const load = async () => {
         const res = await apiRequest("get", `${env.CONNECTORS}/members`);
         if (!res?.data?.status) { loadError.value = res?.data?.statusText || t("Connectors.conn.admin_load_failed"); return; }
         rows.value = res.data.data?.connections || [];
+        markLoaded("members");
     } catch (e) {
         loadError.value = e?.response?.data?.statusText || t("Connectors.conn.admin_load_failed");
     } finally {
@@ -93,24 +110,29 @@ const load = async () => {
     }
 };
 
-const end = async (row) => {
-    // eslint-disable-next-line no-alert
-    if (!window.confirm(t("Connectors.conn.confirm_end", { member: memberName(row.userId), provider: label(row.provider) }))) return;
+const ending = ref(null);
+const end = (row) => {
+    ending.value = row;
+};
+const endConfirmed = async () => {
+    const row = ending.value;
     busy.value = row.connectionId;
     errors[row.connectionId] = "";
     try {
         const res = await apiRequest("delete", `${env.CONNECTORS}/connections/${row.connectionId}`);
         if (!res?.data?.status) { errors[row.connectionId] = res?.data?.statusText || t("Connectors.conn.end_failed"); return; }
+        forgetConnectors();
         await load();
     } catch (e) {
         errors[row.connectionId] = e?.response?.data?.statusText || t("Connectors.conn.end_failed");
     } finally {
         busy.value = "";
+        ending.value = null;
     }
 };
 
 // After a reload the seat arrives once the screen is up, so the members' connections are read when it does.
-watch(privileged, (isPrivileged) => { if (isPrivileged && !rows.value.length) load(); }, { immediate: true });
+watch(privileged, (isPrivileged) => { if (isPrivileged && !isLoaded("members")) load(); }, { immediate: true });
 </script>
 
 <style scoped>

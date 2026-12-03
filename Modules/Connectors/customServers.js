@@ -10,6 +10,7 @@ const fetcher = require('../Agents/engine/safeFetch');
 const egressRules = require('../Agents/engine/egressRules');
 const customFlag = require('./customFlag');
 const mcpAuth = require('./mcpAuth');
+const customIcon = require('./customIcon');
 
 /* A workspace's own MCP server, added by its address by someone holding "Add custom apps" (task 096). It is a
  * provider like any other, `custom_<row id>`, whose definition is built from its row instead of a file under
@@ -258,8 +259,10 @@ const add = async ({ companyId, actor, name, url: given, awaitingApproval = fals
         await checkHost(host);
     }
     const now = new Date();
+    const icon = await customIcon.find(url.hostname);
     const row = {
         _id: new mongoose.Types.ObjectId(), companyId: String(companyId), name: label, url: url.href, ...fields,
+        ...(icon ? { icon } : {}), iconCheckedAt: now, iconFinder: customIcon.FINDER,
         clientId: '', secretHandle: '', addedBy: actorIdOf(actor), createdAt: now, updatedAt: now,
         ...(awaitingApproval ? { awaitingApproval: true } : {}),
     };
@@ -345,6 +348,27 @@ const remove = async ({ companyId, row, actor }) => {
 };
 
 /* An admin's answer to a server added with approval: approved, it is offered like any other; declined, it is removed. */
+const looking = new Set();
+
+/* A server added before icons, or whose icon could not be found yet, is looked at again in the background: the next
+ * list shows what was found, and a server with none is not asked again for a week. */
+const refreshIcon = async (companyId, row) => {
+    const key = String(row._id);
+    if (looking.has(key) || !customIcon.needsIcon(row)) return row.icon || '';
+    looking.add(key);
+    try {
+        const icon = await customIcon.find(new URL(row.url).hostname);
+        await db(companyId, [{ _id: row._id }, { $set: { iconCheckedAt: new Date(), iconFinder: customIcon.FINDER, ...(icon ? { icon } : {}) } }], 'updateOne');
+        if (icon) announce(companyId, 'server_icon', row._id);
+        return icon;
+    } catch (error) {
+        logger.error(`[connectors] the icon of a custom app of ${companyId} could not be kept: ${error.message}`);
+        return '';
+    } finally {
+        looking.delete(key);
+    }
+};
+
 const approve = async ({ companyId, row, actor }) => {
     const saved = await db(companyId, [{ _id: row._id, awaitingApproval: true }, { $unset: { awaitingApproval: 1 }, $set: { updatedBy: actorIdOf(actor), updatedAt: new Date() } }, { returnDocument: 'after' }], 'findOneAndUpdate');
     if (!saved) throw new ServerError(409, 'not_awaiting', 'This custom app is not waiting for approval.');
@@ -355,5 +379,5 @@ const approve = async ({ companyId, row, actor }) => {
 module.exports = {
     SIGN_IN, STATUS, PREFIX, PRODUCT, ServerError,
     isCustomId, serverIdOf, providerOf, findRow, rowsOf, definitionOf, definitionFor, isOffered, offered, providerIds,
-    add, update, remove, approve, checkHost,
+    add, update, remove, approve, checkHost, refreshIcon,
 };

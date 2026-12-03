@@ -75,7 +75,7 @@ jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn(), on: jest.fn()
 jest.mock('../Config/loggerConfig', () => ({ info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() }));
 jest.mock('../Config/config', () => ({ myCache: { get: () => undefined, set: () => {}, del: () => {}, keys: () => [], getTtl: () => 0 } }));
 jest.mock('../utils/commonFunctions', () => ({ removeCache: jest.fn() }));
-jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => ['owner-1']), sendNotice: jest.fn(async () => {}) }));
+jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => ['owner-1']), sendNotice: jest.fn(async () => {}), clearAnswered: jest.fn(async () => {}) }));
 jest.mock('../Modules/Agents/permissions', () => ({ holderMay: jest.fn(async () => ({ allowed: true, reason: '', permission: null })), REASON: 'permission_denied' }));
 jest.mock('../Modules/Agents/engine/graph', () => ({ resumeGraph: jest.fn(async () => ({ resumed: false })) }));
 jest.mock('../Modules/AICore/persistence', () => {
@@ -214,8 +214,6 @@ beforeEach(() => {
     Object.keys(mockRights).forEach((k) => delete mockRights[k]);
     mockRoles[C] = { [OWNER]: 1, [PRISHA]: 3, [RAVI]: 3, [GUEST]: 0, [ADMIN]: 2 };
     mockDb.seed(SCHEMA_TYPE.AGENTS, { _id: AGENT_ID, name: 'Digest', allowedActions: [], autonomy: 3, connectors: TICKED });
-    // An owner's new app would otherwise wait for an admin (task 116); these tests are about the apps themselves.
-    mockDb.seed(SCHEMA_TYPE.SETTINGS, { name: 'connector_connect_policy', settings: [{ kind: 'policy', provider: 'add_custom_apps', roleType: 1, setting: 'allow', setBy: ADMIN, setAt: new Date() }] });
 });
 
 afterAll(() => Object.entries(before).forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; }));
@@ -274,8 +272,9 @@ describe('the right to add a custom app', () => {
         const ravis = (await addServer('https://mcp.plain.test/mcp', 'Ravi notes', RAVI)).body.data.server;
         expect(ravis).toMatchObject({ awaitingApproval: false });
         expect((await call(custom.remove, RAVI, { params: { id: ravis.serverId } })).code).toBe(200);
-        await policy.setRole({ companyId: C, provider: policy.ADD_CUSTOM, roleType: 1, setting: 'block', actor: admin });
-        expect((await addServer('https://mcp.plain.test/mcp', 'Owner notes', OWNER)).body.code).toBe('add_blocked');
+        const owners = (await addServer('https://mcp.plain.test/mcp', 'Owner notes', OWNER)).body.data.server;
+        expect(owners).toMatchObject({ awaitingApproval: false });
+        expect((await call(custom.remove, OWNER, { params: { id: owners.serverId } })).code).toBe(200);
         expect((await addServer('https://mcp.plain.test/mcp', 'Admin notes', ADMIN)).code).toBe(200);
     });
 
@@ -291,7 +290,7 @@ describe('the right to add a custom app', () => {
         expect(sendNotice).toHaveBeenCalledWith(C, [ADMIN], expect.objectContaining({ key: 'connector_custom_app_request', from: PRISHA, changeData: expect.objectContaining({ serverId: server.serverId, name: 'Prisha notes' }) }));
         expect((await call(custom.list, ADMIN)).body.data.servers[0]).toMatchObject({ awaitingApproval: true, mayDecide: true });
 
-        expect((await call(custom.decide, OWNER, { params: { id: server.serverId }, body: { decision: 'approve' } })).code).toBe(403);
+        expect((await call(custom.decide, RAVI, { params: { id: server.serverId }, body: { decision: 'approve' } })).code).toBe(403);
         expect((await call(custom.decide, ADMIN, { params: { id: server.serverId }, body: { decision: 'approve' } })).body.data).toEqual({ serverId: server.serverId, status: 'approved' });
         expect(await require('../Modules/Connectors/customServers').isOffered(C, server.provider)).toBe(true);
         expect(sendNotice).toHaveBeenLastCalledWith(C, [PRISHA], expect.objectContaining({ key: 'connector_custom_app_decided', changeData: expect.objectContaining({ status: 'approved' }) }));

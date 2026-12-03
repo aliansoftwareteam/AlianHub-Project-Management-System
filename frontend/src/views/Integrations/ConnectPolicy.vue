@@ -74,7 +74,7 @@ import { useStore } from "vuex";
 import { connectorApi } from "./connectorApi";
 import { CONNECT_SETTINGS } from "./connectorCatalog";
 import ConnectPolicyPeople from "./ConnectPolicyPeople.vue";
-import { ROLE_ADMIN, ROLE_GUEST, ROLE_MEMBER, ROLE_OWNER } from "@/utils/roles";
+import { ROLE_GUEST, ROLE_MEMBER, isOwnerOrAdmin } from "@/utils/roles";
 
 defineOptions({ name: "ConnectPolicy" });
 
@@ -82,8 +82,8 @@ defineOptions({ name: "ConnectPolicy" });
 /* `quiet` hides it when connectors are not on here, as in Security & Permissions. */
 const props = defineProps({ provider: { type: String, default: "" }, quiet: { type: Boolean, default: false } });
 
-const ROLES = Object.freeze([ROLE_OWNER, ROLE_MEMBER, ROLE_GUEST]);
-const ROLE_WORD = Object.freeze({ [ROLE_OWNER]: "owner", [ROLE_MEMBER]: "member", [ROLE_GUEST]: "guest" });
+const ROLES = Object.freeze([ROLE_MEMBER, ROLE_GUEST]);
+const ROLE_WORD = Object.freeze({ [ROLE_MEMBER]: "member", [ROLE_GUEST]: "guest" });
 
 const { t } = useI18n();
 const { getters } = useStore();
@@ -98,12 +98,12 @@ const tab = ref("role");
 const picked = ref("");
 const unavailable = ref(false);
 
-const isAdmin = computed(() => Number(getters["settings/companyUserDetail"]?.roleType) === ROLE_ADMIN);
+const isManager = computed(() => isOwnerOrAdmin(Number(getters["settings/companyUserDetail"]?.roleType)));
 const apps = computed(() => {
     const list = props.provider ? all.value.filter((app) => app.provider === props.provider) : all.value;
     return [...list].sort((a, b) => Number(b.addsApps || false) - Number(a.addsApps || false) || Number(b.custom) - Number(a.custom) || String(a.name).localeCompare(String(b.name)));
 });
-const shown = computed(() => isAdmin.value && !unavailable.value && (loading.value || Boolean(loadError.value) || apps.value.length > 0));
+const shown = computed(() => isManager.value && !unavailable.value && (loading.value || Boolean(loadError.value) || apps.value.length > 0));
 const pickedApp = computed(() => apps.value.find((app) => app.provider === (props.provider || picked.value)) || apps.value[0] || null);
 const roleName = (role) => t(`Connectors.policy.role_${ROLE_WORD[role]}`);
 const settingName = (setting) => t(`Connectors.policy.setting_${setting}`);
@@ -115,7 +115,7 @@ watch(tab, () => {
 });
 
 const load = async () => {
-    if (!isAdmin.value) return;
+    if (!isManager.value) return;
     loading.value = true;
     loadError.value = "";
     try {

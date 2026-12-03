@@ -13,7 +13,7 @@ jest.mock('../Config/permissionGuard', () => ({
     isPrivileged: (roleType) => roleType === 1 || roleType === 2,
     evaluatePermission: jest.fn(async () => true), isWritable: (p) => p === true || p === 1 || p === 2, isReadable: (p) => p !== null && p !== undefined && p !== 0,
 }));
-jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => []), sendNotice: jest.fn(async () => {}) }));
+jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => []), sendNotice: jest.fn(async () => {}), clearAnswered: jest.fn(async () => {}) }));
 jest.mock('../Modules/Connectors/tools', () => {
     const real = jest.requireActual('../Modules/Connectors/tools');
     return { ...real, ...real.make(require('path').join(__dirname, 'fixtures', 'connectors-mcp')) };
@@ -42,8 +42,8 @@ const { buildContext } = require('../migrations');
 
 const entries = (kind) => ((mockDb.store[SCHEMA_TYPE.SETTINGS] || []).find((doc) => doc.name === policy.DOC) || { settings: [] }).settings.filter((e) => e.kind === kind);
 
-/* An admin decides who may connect each app: Always allow, Needs approval or Block, for the Owner, Member and Guest
- * roles and for one person. Admins are never held to it and only admins change it (task 116). */
+/* An owner or admin decides who may connect each app: Always allow, Needs approval or Block, for the Member and Guest
+ * roles and for one person. Owners and admins are never held to it (task 116). */
 
 const C = '6f0000000000000000000c51';
 const OWNER = '6f0000000000000000000a51';
@@ -105,16 +105,19 @@ beforeEach(() => {
 afterAll(() => Object.entries(before).forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; }));
 
 describe('who changes the setting', () => {
-    it('is an admin only: an owner, a member and an API token are refused', async () => {
-        for (const uid of [OWNER, MAYA]) {
-            // eslint-disable-next-line no-await-in-loop
-            const out = await setRole(uid, 3, 'block');
-            expect(out.code).toBe(403);
-            expect(out.body.code).toBe('not_admin');
-        }
+    it('is for an owner or admin: a member and an API token are refused', async () => {
+        const out = await setRole(MAYA, 3, 'block');
+        expect(out.code).toBe(403);
+        expect(out.body.code).toBe('not_manager');
         expect((await setRole(ADMIN, 3, 'block', { apiToken: { _id: 'tok' } })).code).toBe(403);
-        expect((await call(ctrl.policies, OWNER)).code).toBe(403);
+        expect((await call(ctrl.policies, MAYA)).code).toBe(403);
         expect(entries('policy')).toEqual([]);
+    });
+
+    it('lets an owner list and change the settings like an admin', async () => {
+        expect((await setRole(OWNER, 3, 'block')).body.data).toEqual({ provider: P, roleType: 3, setting: 'block' });
+        expect((await call(ctrl.policies, OWNER)).body.data.apps.find((app) => app.provider === P).roles[3]).toBe('block');
+        expect((await setPerson(OWNER, MAYA, 'allow')).body.data).toMatchObject({ userId: MAYA, own: 'allow' });
     });
 
     it('keeps everything in the company\'s existing settings collection, creating no collection of its own', async () => {
@@ -124,19 +127,20 @@ describe('who changes the setting', () => {
         expect(mockDb.store[SCHEMA_TYPE.SETTINGS].filter((doc) => doc.name === policy.DOC)).toHaveLength(1);
     });
 
-    it('takes the three settings for Owner, Member and Guest, clears one with null, refuses anything else, and records it', async () => {
-        for (const [roleType, setting] of [[1, 'approval'], [3, 'block'], [0, 'allow']]) {
+    it('takes the three settings for Member and Guest, clears one with null, refuses anything else, and records it', async () => {
+        for (const [roleType, setting] of [[3, 'block'], [0, 'allow']]) {
             // eslint-disable-next-line no-await-in-loop
             expect((await setRole(ADMIN, roleType, setting)).body.data).toEqual({ provider: P, roleType, setting });
         }
         expect((await setRole(ADMIN, 2, 'block')).body.code).toBe('bad_role');
+        expect((await setRole(ADMIN, 1, 'block')).body.code).toBe('bad_role');
         expect((await setRole(ADMIN, 3, 'sometimes')).body.code).toBe('bad_setting');
         const listed = (await call(ctrl.policies, ADMIN)).body.data.apps.find((app) => app.provider === P);
-        expect(listed).toMatchObject({ provider: P, default: 'allow', roles: { 1: 'approval', 3: 'block', 0: 'allow' } });
+        expect(listed).toMatchObject({ provider: P, default: 'allow', roles: { 3: 'block', 0: 'allow' } });
         await setRole(ADMIN, 3, null);
         expect((await call(ctrl.policies, ADMIN)).body.data.apps.find((app) => app.provider === P).roles[3]).toBeNull();
         await settle();
-        expect(audits('connector.role_policy_changed')).toHaveLength(4);
+        expect(audits('connector.role_policy_changed')).toHaveLength(3);
     });
 });
 
@@ -161,11 +165,11 @@ describe('the setting that applies', () => {
         expect(await policy.settingFor({ companyId: C, userId: MAYA, provider: CUSTOM })).toMatchObject({ setting: 'allow', source: 'default' });
     });
 
-    it('never holds an admin, and holds an owner like any role', async () => {
-        await setRole(ADMIN, 1, 'block');
+    it('never holds an owner or an admin', async () => {
+        await setRole(ADMIN, 3, 'block');
         expect(await policy.refusalFor({ companyId: C, userId: ADMIN, provider: CUSTOM })).toBe('');
-        expect(await policy.refusalFor({ companyId: C, userId: OWNER, provider: P })).toBe('role_blocked');
-        await expect(start(OWNER)).rejects.toMatchObject({ code: 'role_blocked', status: 403 });
+        expect(await policy.refusalFor({ companyId: C, userId: OWNER, provider: P })).toBe('');
+        expect(await policy.settingFor({ companyId: C, userId: OWNER, provider: P })).toMatchObject({ setting: 'allow', source: 'admin' });
     });
 
     it('takes a person\'s own setting over their role\'s, and goes back to the role\'s with null; an admin has none', async () => {
@@ -175,7 +179,8 @@ describe('the setting that applies', () => {
         expect(await policy.refusalFor({ companyId: C, userId: RAVI, provider: P })).toBe('role_blocked');
         expect((await setPerson(ADMIN, MAYA, null)).body.data).toMatchObject({ own: null, applies: 'block', source: 'role' });
         expect((await setPerson(ADMIN, ADMIN, 'block')).body.code).toBe('admin_locked');
-        expect((await setPerson(OWNER, MAYA, 'allow')).code).toBe(403);
+        expect((await setPerson(OWNER, OWNER, 'block')).body.code).toBe('admin_locked');
+        expect((await setPerson(MAYA, RAVI, 'allow')).code).toBe(403);
     });
 
     it('lists every member for an app with their own setting, the one that applies and where they stand', async () => {
@@ -187,7 +192,7 @@ describe('the setting that applies', () => {
         expect(of(MAYA)).toMatchObject({ roleType: 3, own: 'block', applies: 'block', source: 'person', connected: false, locked: false });
         expect(of(RAVI)).toMatchObject({ own: null, applies: 'approval', source: 'role', connected: true });
         expect(of(ADMIN)).toMatchObject({ locked: true, applies: 'allow' });
-        expect(of(OWNER)).toMatchObject({ locked: false, applies: 'allow', source: 'default' });
+        expect(of(OWNER)).toMatchObject({ locked: true, applies: 'allow', source: 'admin' });
     });
 });
 
@@ -220,14 +225,14 @@ describe('Needs approval', () => {
 
         const asked = await call(ctrl.requestConnect, MAYA, { params: { provider: P } });
         expect(asked.body.data).toEqual({ provider: P, request: 'pending' });
-        expect(sendNotice).toHaveBeenCalledWith(C, [ADMIN], expect.objectContaining({ key: 'connector_connect_request', from: MAYA, changeData: expect.objectContaining({ requestId: expect.stringMatching(/^[a-f0-9]{24}$/) }) }));
+        expect(sendNotice).toHaveBeenCalledWith(C, [OWNER, ADMIN], expect.objectContaining({ key: 'connector_connect_request', from: MAYA, changeData: expect.objectContaining({ requestId: expect.stringMatching(/^[a-f0-9]{24}$/) }) }));
         const fromNotice = sendNotice.mock.calls[0][2].changeData.requestId;
         expect((await call(ctrl.requestConnect, MAYA, { params: { provider: P } })).body.data.request).toBe('pending');
         expect(entries('request')).toHaveLength(1);
 
         const [waiting] = (await call(ctrl.connectRequests, ADMIN)).body.data.requests;
         expect(waiting).toMatchObject({ id: fromNotice, userId: MAYA, provider: P });
-        expect((await call(ctrl.decideRequest, OWNER, { params: { id: waiting.id }, body: { decision: 'approve' } })).code).toBe(403);
+        expect((await call(ctrl.decideRequest, MAYA, { params: { id: waiting.id }, body: { decision: 'approve' } })).code).toBe(403);
         const decided = await call(ctrl.decideRequest, ADMIN, { params: { id: waiting.id }, body: { decision: 'approve' } });
         expect(decided.body.data).toMatchObject({ status: 'approved', userId: MAYA });
         expect(sendNotice).toHaveBeenLastCalledWith(C, [MAYA], expect.objectContaining({ key: 'connector_connect_decided', from: ADMIN, changeData: expect.objectContaining({ status: 'approved' }) }));

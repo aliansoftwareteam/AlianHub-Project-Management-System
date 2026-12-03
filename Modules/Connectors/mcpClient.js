@@ -9,6 +9,7 @@ const CLIENT_INFO = Object.freeze({ name: 'AlianHub', version: '1.0.0' });
 const TIMEOUT_MS = 15000;
 const MAX_BYTES = 512 * 1024;
 const MAX_PAGES = 10;
+const OVERVIEW_CHARS = 400;
 const NO_BODY = Object.freeze([101, 103, 204, 205, 304]);
 const SHAPE = /^[a-f0-9]{64}$/;
 
@@ -95,14 +96,26 @@ const listAll = async (client, options) => {
     return tools;
 };
 
-/* Every tool the server offers, with the shape it has now and whether the server says it only reads. */
-const listTools = (call) => withSession(call, async (client, options) => (await listAll(client, options)).map((tool) => ({
-    name: String(tool.name),
-    description: String(tool.description || ''),
-    inputSchema: tool.inputSchema || {},
-    readOnly: Boolean(tool.annotations && tool.annotations.readOnlyHint === true),
-    shape: shapeOf(tool),
-})));
+/* What a server says about itself in plain text, one paragraph at most: its description, else the first paragraph of
+ * its instructions. It is a server's own words, so it is cut short and stripped of control characters. */
+const overviewOf = ({ description, instructions } = {}) => {
+    const paragraph = (text) => String(text || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').split(/\n\s*\n/).map((part) => part.split('\n').filter((line) => !/^\s*#/.test(line)).join(' ').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
+    const text = paragraph(description) || paragraph(instructions);
+    return text.length > OVERVIEW_CHARS ? `${text.slice(0, OVERVIEW_CHARS).replace(/\s+\S*$/, '')}…` : text;
+};
+
+/* Every tool the server offers, with the shape it has now and whether the server says it only reads. `onServer`
+ * hears what the server told about itself when the session opened. */
+const listTools = (call) => withSession(call, async (client, options) => {
+    if (call.onServer) call.onServer(overviewOf({ description: (client.getServerVersion() || {}).description, instructions: client.getInstructions() }));
+    return (await listAll(client, options)).map((tool) => ({
+        name: String(tool.name),
+        description: String(tool.description || ''),
+        inputSchema: tool.inputSchema || {},
+        readOnly: Boolean(tool.annotations && tool.annotations.readOnlyHint === true),
+        shape: shapeOf(tool),
+    }));
+});
 
 /* Every call reads the server's listing first, so a tool it withdrew is never sent. A reviewed tool (`shape`, a custom
  * server's) is called only while the server still describes it as reviewed; a live tool (`live`) is called as it is
@@ -130,4 +143,4 @@ const textOf = (result) => (Array.isArray(result && result.content) ? result.con
     return `[${String(part.type || 'content')} left out]`;
 }).filter(Boolean).join('\n');
 
-module.exports = { shapeOf, listTools, callTool, textOf, SHAPE, TIMEOUT_MS, MAX_BYTES };
+module.exports = { shapeOf, overviewOf, listTools, callTool, textOf, SHAPE, TIMEOUT_MS, MAX_BYTES };

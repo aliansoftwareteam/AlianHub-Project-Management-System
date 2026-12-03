@@ -13,7 +13,7 @@ jest.mock('../Config/permissionGuard', () => ({
     isPrivileged: (roleType) => roleType === 1 || roleType === 2,
     evaluatePermission: jest.fn(async () => true), isWritable: (p) => p === true || p === 1 || p === 2, isReadable: (p) => p !== null && p !== undefined && p !== 0,
 }));
-jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => []), sendNotice: jest.fn(async () => {}) }));
+jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => []), sendNotice: jest.fn(async () => {}), clearAnswered: jest.fn(async () => {}) }));
 jest.mock('../Modules/Connectors/tools', () => {
     const real = jest.requireActual('../Modules/Connectors/tools');
     return { ...real, ...real.make(require('path').join(__dirname, 'fixtures', 'connectors-mcp')) };
@@ -318,9 +318,18 @@ describe('Allow for this chat', () => {
         expect([refused.code, refused.body.code]).toEqual([404, 'thread_not_found']);
         await expect(chatRead(MAYA, mine._id)).rejects.toMatchObject({ code: 'tool_blocked' });
 
-        expect((await setTool(MAYA, rowOf(row._id), SEARCH, { permission: 'chat', threadId: mine._id })).body.data).toMatchObject({ permission: 'chat' });
+        expect((await setTool(MAYA, rowOf(row._id), SEARCH, { permission: 'chat', threadId: mine._id })).body.data).toMatchObject({ permission: 'blocked', allowedInChat: true });
+        expect(rowOf(row._id).toolPermissions).toEqual([{ key: SEARCH, permission: 'blocked' }]);
         expect((await chatRead(MAYA, mine._id)).text).toContain('Found 2 notes');
-        await expect(chatRead(MAYA, another._id)).rejects.toMatchObject({ code: 'needs_approval' });
+        await expect(chatRead(MAYA, another._id)).rejects.toMatchObject({ code: 'tool_blocked' });
+        await expect(read(MAYA)).rejects.toMatchObject({ code: 'tool_blocked' });
+        const lookup = require('../Modules/Connectors/available');
+        const here = await lookup.available({ companyId: C, userId: MAYA, provider: P, purpose: lookup.PURPOSE.ASK, threadId: mine._id });
+        const elsewhere = await lookup.available({ companyId: C, userId: MAYA, provider: P, purpose: lookup.PURPOSE.ASK, threadId: another._id });
+        expect(here.apps[0].tools.map((t) => t.key)).toContain(SEARCH);
+        expect(here.apps[0].blocked.map((t) => t.key)).not.toContain(SEARCH);
+        expect(elsewhere.apps[0].tools.map((t) => t.key)).not.toContain(SEARCH);
+        expect(elsewhere.apps[0].blocked.map((t) => t.key)).toContain(SEARCH);
     });
 
     it('ends with a new connection, since the grant names the one it was given on', async () => {

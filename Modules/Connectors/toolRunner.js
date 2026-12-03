@@ -154,6 +154,18 @@ const mcpRefusal = async (call, error) => {
     return refusal('provider_refused', `${name} answered ${error.status}, so this did not go through.`);
 };
 
+/* An MCP server often answers with its API's error as JSON inside JSON; the API's own sentence is the reason. */
+const reasonIn = (text) => {
+    let value = text;
+    for (let depth = 0; depth < 3 && typeof value === 'string'; depth += 1) {
+        try { value = JSON.parse(value); } catch (e) { return text; }
+        if (!value || typeof value !== 'object') return text;
+        if (typeof value.message === 'string' && value.message.trim()) return value.message;
+        value = value.body;
+    }
+    return text;
+};
+
 /* An MCP tool is handed a caller of the server's tools, never the token. Only the tool it was defined with is sent. A
  * write's refusal carries the server's own reason, since only its owner reads it, on the approval card; a read's never
  * does, because a read's refusal reaches the model. */
@@ -177,7 +189,7 @@ const mcpCallerFor = (call, writing = false) => async (name, args) => {
         throw await mcpRefusal(call, error);
     }
     if (result && result.isError) {
-        const said = writing ? plain(mcpClient.textOf(result)).replace(/\s+/g, ' ').slice(0, REFUSAL_REASON_MAX) : '';
+        const said = writing ? plain(reasonIn(mcpClient.textOf(result))).replace(/\s+/g, ' ').slice(0, REFUSAL_REASON_MAX) : '';
         throw refusal('provider_refused', `${tool.definition.name} said this could not be done, so it did not go through.${said ? ` It said: ${said}` : ''}`);
     }
     return mcpClient.textOf(result);
@@ -187,7 +199,7 @@ const handedTo = (call, { write: writing = false } = {}) => (call.tool.mcp
     ? { connectionId: call.connection.connectionId, mcp: mcpCallerFor(call, writing) }
     : { connectionId: call.connection.connectionId, request: (writing ? writeRequesterFor : requesterFor)(call) });
 
-const ownConnection = async (tool, companyId, userId, asked) => {
+const ownConnection = async (tool, companyId, userId, asked, threadId = '') => {
     const connection = await connectionOf(tool, companyId, userId);
     if (asked !== undefined && String(asked) !== String(connection.connectionId)) {
         throw refusal('not_connected', `This was filed on a connection that is not your current ${tool.definition.name} connection, so it was not sent. Ask for it again.`);
@@ -195,7 +207,8 @@ const ownConnection = async (tool, companyId, userId, asked) => {
     if (tool.scope && !(connection.scopes || []).includes(tool.scope)) {
         throw refusal('scope_missing', `Tick ${tool.product} on your ${tool.definition.name} connection in Connectors, then ask again.`);
     }
-    if (toolPermissions.permissionOf(tool, connection) === connectionTools.PERMISSION.BLOCKED) {
+    const blocked = toolPermissions.permissionOf(tool, connection) === connectionTools.PERMISSION.BLOCKED;
+    if (blocked && !(await toolPermissions.grantedInChat({ companyId, userId, tool, connectionId: connection.connectionId, via: VIA.CHAT, threadId }))) {
         throw refusal('tool_blocked', `You blocked this ${tool.definition.name} tool, so it was not used. Change it in AI › Customize › Connectors, then ask again.`);
     }
     return connection;
@@ -217,7 +230,7 @@ const liveTool = async ({ companyId, userId, via, key }) => {
 
 /* The stored params keep the connection's id, so a later send through any other is refused. */
 // A read reaches here only as an approved Needs-approval read (writes.js), so it is sent like a write, once.
-const admitWrite = async ({ companyId, userId, key, input = {} }) => {
+const admitWrite = async ({ companyId, userId, key, input = {}, threadId = '' }) => {
     if (!userId) throw refusal('no_person', 'This write names no person, so no connection can be used.');
     const generic = tools.get(key) || await liveTool({ companyId, userId, via: VIA.APPROVED, key });
     if (!generic || (generic.custom && generic.kind !== tools.KIND.WRITE) || !tools.isOn(generic)) throw refusal('tool_off', `${key} is not available here.`);
@@ -225,15 +238,15 @@ const admitWrite = async ({ companyId, userId, key, input = {} }) => {
     const problem = argsSchema.problemIn(generic.input, given);
     if (problem) throw refusal('bad_input', `${key}: ${problem}`);
     const { tool, args } = await tools.bound(generic, { companyId, input: given });
-    const connection = await ownConnection(tool, companyId, userId, asked);
+    const connection = await ownConnection(tool, companyId, userId, asked, threadId);
     return { tool, args, connection, params: { ...args, connectionId: String(connection.connectionId) } };
 };
 
 /* `beforeSend` runs once the write is admitted and nothing holds the provider back, so a refusal costs its caller nothing. */
-const write = ({ companyId, userId, key, params = {}, beforeSend = async () => {} }) => tracked(
+const write = ({ companyId, userId, key, params = {}, threadId = '', beforeSend = async () => {} }) => tracked(
     { companyId, userId, via: VIA.APPROVED, key, tool: tools.get(key), phase: callAudit.PHASE.SEND, input: params },
     async (trace) => {
-        const { tool, args, connection } = await admitWrite({ companyId, userId, key, input: params });
+        const { tool, args, connection } = await admitWrite({ companyId, userId, key, input: params, threadId });
         trace.connectionId = connection.connectionId;
         await refuseWhileHeld(tool, companyId, connection);
         await beforeSend();
@@ -296,7 +309,7 @@ const readAdmitted = async ({ companyId, userId, via, runId, callerId, agentConn
     }
     const { tool, args } = await tools.bound(generic, { companyId, input: given });
 
-    const connection = await ownConnection(tool, companyId, userId, asked);
+    const connection = await ownConnection(tool, companyId, userId, asked, via === VIA.CHAT ? threadId : '');
     trace.connectionId = connection.connectionId;
     const decided = await toolPermissions.decide({ companyId, userId, tool, connection, via, threadId });
     if (decided === toolPermissions.DECISION.APPROVAL) throw needsApproval(tool);

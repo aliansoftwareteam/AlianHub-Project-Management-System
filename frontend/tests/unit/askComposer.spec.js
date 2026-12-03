@@ -24,6 +24,7 @@ vi.mock('@/views/Ai/useParity', () => ({
 }));
 
 import AskPage from '@/views/Ai/AskPage.vue';
+import { forgetKeptConversations } from '@/views/Ai/useAskConversation';
 import AskAnswer from '@/views/Ai/AskAnswer.vue';
 import * as env from '@/config/env';
 import { undoToast, runUndo, dismissUndoToast } from '@/composable/useUndoToast';
@@ -90,6 +91,12 @@ const type = async (wrapper, text) => {
 
 const bodyOf = (call) => JSON.parse(call[1].body);
 
+const pickScope = async (wrapper, id) => {
+    await wrapper.find('[data-test="ask-add"]').trigger('click');
+    await wrapper.find('[data-test="ask-scope-open"]').trigger('click');
+    await wrapper.find(`[data-test="ask-scope-option"][data-id="${id}"]`).trigger('click');
+};
+
 let wrapper;
 beforeEach(() => {
     vi.useRealTimers();
@@ -100,6 +107,7 @@ beforeEach(() => {
         { key: 'brief.parse', name: 'Brief parser', description: 'Parses a brief' }
     ];
 });
+beforeEach(() => { forgetKeptConversations(); });
 afterEach(() => {
     if (wrapper) wrapper.unmount();
     wrapper = null;
@@ -175,10 +183,10 @@ describe('starter cards', () => {
     it('names the scoped project in the status update prompt', async () => {
         serve();
         wrapper = await mountPage();
-        await wrapper.find('select[aria-label="AiLanding.ctl_scope_label"]').setValue('p2');
+        await pickScope(wrapper, 'p2');
         await wrapper.find('[data-test="ask-starter"][data-key="status"]').trigger('click');
         expect(wrapper.find('#land-q').element.value).toBe('Ask.starter_status_prompt');
-        await wrapper.find('select[aria-label="AiLanding.ctl_scope_label"]').setValue('');
+        await pickScope(wrapper, '');
         await wrapper.find('[data-test="ask-starter"][data-key="status"]').trigger('click');
         expect(wrapper.find('#land-q').element.value).toBe('Ask.starter_status_prompt_all');
     });
@@ -206,19 +214,70 @@ describe('/ picks a skill', () => {
         expect(box.attributes('aria-controls')).toBe('ask-menu');
         expect(wrapper.findAll('[data-test="ask-menu-item"]').map((i) => i.text())).toEqual([expect.stringContaining('Reporter'), expect.stringContaining('Brief parser')]);
 
+        expect(wrapper.find('[data-test="ask-skill-tip"]').text()).toBe('A digest');
         await box.trigger('keydown', { key: 'ArrowDown' });
+        await flushPromises();
         expect(box.attributes('aria-activedescendant')).toBe(wrapper.findAll('[data-test="ask-menu-item"]')[1].attributes('id'));
+        expect(wrapper.find('[data-test="ask-skill-tip"]').text()).toBe('Parses a brief');
         await box.trigger('keydown', { key: 'Enter' });
         await flushPromises();
         expect(wrapper.find('[data-test="ask-menu"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="ask-skill-tip"]').exists()).toBe(false);
         expect(wrapper.find('[data-test="ask-skill-chip"]').text()).toContain('Brief parser');
-        expect(box.element.value).toBe('');
+        expect(box.element.value).toBe('Brief parser ');
+        expect(wrapper.find('.ask-input__named').text()).toBe('Brief parser');
         expect(fetch).not.toHaveBeenCalled();
 
-        await type(wrapper, 'summarise this brief');
+        await type(wrapper, 'Brief parser summarise this brief');
         await box.trigger('keydown', { key: 'Enter' });
         await flushPromises();
-        expect(bodyOf(fetch.mock.calls[0])).toEqual({ question: 'summarise this brief', mode: 'ask', skill: 'brief.parse' });
+        expect(bodyOf(fetch.mock.calls[0])).toEqual({ question: 'Brief parser summarise this brief', mode: 'ask', skill: 'brief.parse' });
+    });
+
+    it('drops the skill once its name is cut from the question, and shows it in the thread', async () => {
+        const fetch = vi.fn().mockImplementation(streamed([sse(done())]));
+        vi.stubGlobal('fetch', fetch);
+        serve();
+        wrapper = await mountPage();
+        const box = await type(wrapper, '/');
+        await box.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(wrapper.find('[data-test="ask-skill-chip"]').exists()).toBe(true);
+
+        await type(wrapper, 'summarise this brief');
+        expect(wrapper.find('[data-test="ask-skill-chip"]').exists()).toBe(false);
+
+        await type(wrapper, '/');
+        await box.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        await type(wrapper, 'Reporter write the weekly report');
+        await box.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(bodyOf(fetch.mock.calls[0])).toMatchObject({ skill: 'digest.ceo' });
+        expect(wrapper.find('[data-test="ask-turn"] mark').text()).toBe('Reporter');
+    });
+
+    it('lists every skill beside the + menu and picks one from there, highlighted in the question', async () => {
+        serve();
+        wrapper = await mountPage();
+        await wrapper.find('[data-test="ask-add"]').trigger('click');
+        expect(wrapper.find('[data-test="ask-skill-list"]').exists()).toBe(false);
+        await wrapper.find('[data-test="ask-add-skills"]').trigger('click');
+
+        const options = wrapper.findAll('[data-test="ask-skill-option"]');
+        expect(options.map((o) => o.find('.ask-menu__title').text())).toEqual(['Reporter', 'Brief parser']);
+        expect(wrapper.find('[data-test="ask-skill-tip"]').exists()).toBe(false);
+        await options[1].trigger('pointerenter');
+        expect(wrapper.find('[data-test="ask-skill-tip"]').text()).toBe('Parses a brief');
+        await options[1].trigger('pointerleave');
+        expect(wrapper.find('[data-test="ask-skill-tip"]').exists()).toBe(false);
+
+        await options[1].trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-test="ask-skill-list"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="ask-skill-chip"]').text()).toContain('Brief parser');
+        expect(wrapper.find('#land-q').element.value).toBe('Brief parser ');
+        expect(wrapper.find('.ask-input__named').text()).toBe('Brief parser');
     });
 
     it('filters as you type and closes on Escape', async () => {
@@ -249,7 +308,7 @@ describe('@ adds context', () => {
         await box.trigger('keydown', { key: 'Enter' });
         await flushPromises();
         expect(wrapper.findAll('[data-test="ask-context-chip"]').map((c) => c.text())).toEqual([expect.stringContaining('Budget review')]);
-        expect(box.element.value).toBe('what changed in Budget review ');
+        expect(box.element.value).toBe('what changed in Budget review  ');
 
         await box.trigger('keydown', { key: 'Enter' });
         await flushPromises();
@@ -263,7 +322,7 @@ describe('@ adds context', () => {
         serve();
         wrapper = mount(AskPage, { attachTo: document.body, global: { provide: { $companyId: 'c1' }, stubs: { RouterLink: LinkStub, teleport: true } } });
         await flushPromises();
-        await wrapper.find('select').setValue('p2');
+        await pickScope(wrapper, 'p2');
         await type(wrapper, '@');
         await new Promise((resolve) => setTimeout(resolve, 20));
         await flushPromises();

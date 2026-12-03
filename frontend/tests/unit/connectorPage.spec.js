@@ -17,6 +17,7 @@ vi.mock('@/views/Integrations/connectorApi', async (original) => ({ ...(await or
 
 import ConnectorPage from '@/views/Integrations/ConnectorPage.vue';
 import en from '@/locales/en.js';
+import { forgetConnectors } from '@/views/Integrations/connectorCache';
 
 const i18n = config.global.plugins[0];
 i18n.global.setLocaleMessage('en', en);
@@ -61,11 +62,13 @@ const open = async ({ page = detail(), answers = {} } = {}) => {
 };
 
 const permissions = (page) => page.find('[data-test="cx-page-tab-permissions"]').trigger('click');
-const pressed = (page, key) => page.findAll(`[data-test^="cx-tool-set-${key}-"]`).filter((b) => b.attributes('aria-pressed') === 'true').map((b) => b.attributes('data-test').split('-').pop());
+const toolMenu = (page, key) => page.find(`[data-test="cx-tool-permission-${key}"], [data-test="cx-tool-level-${key}"]`);
+const pressed = (page, key) => [toolMenu(page, key).attributes('data-value')];
 
 const callsTo = (method) => apiRequest.mock.calls.filter(([m]) => m === method).map(([, url, body]) => [url.slice(BASE.length), body]);
 
 beforeEach(() => {
+    forgetConnectors();
     apiRequest.mockReset();
     goToConsent.mockReset();
     window.sessionStorage.clear();
@@ -82,11 +85,10 @@ describe('a connector\'s page before connecting', () => {
         expect(page.find('[data-test="cx-page-name"]').text()).toBe('Google');
         expect(page.find('[data-test="cx-page-host"]').text()).toBe('www.googleapis.com');
         expect(page.find('[data-test="cx-page-role"]').text()).toBe(t('Connectors.policy.setting_allow'));
-        expect(page.find('[data-test="cx-page-status"]').text()).toBe(t('Connectors.page.not_connected'));
         expect(page.find('[data-test="cx-overview-write"]').text()).toContain(t('Connectors.tool.googleCalendarEventsCreate'));
         await permissions(page);
         expect(pressed(page, 'google.calendar.events.create')).toEqual(['approval']);
-        expect(page.find('[data-test="cx-tool-set-google.calendar.events.create-allow"]').element.disabled).toBe(true);
+        expect(toolMenu(page, 'google.calendar.events.create').element.disabled).toBe(true);
         expect(page.find('[data-test="cx-tool-permission-google.calendar.events.create"]').exists()).toBe(false);
         expect(page.find('[data-test="cx-tool-google.calendar.events.list"]').text()).toContain('The coming events');
         expect(apiRequest.mock.calls.some(([, url]) => url.includes('/connections/'))).toBe(false);
@@ -136,8 +138,10 @@ describe('a connector\'s page once connected', () => {
         expect(page.find('[data-test="cx-page-added"]').exists()).toBe(true);
         await permissions(page);
         expect(page.find('[data-test="cx-tools-read"]').find('[data-test="cx-tool-google.calendar.events.list"]').exists()).toBe(true);
-        const level = page.find('[data-test="cx-tool-permission-google.calendar.events.create"]');
-        expect(level.findAll('button').map((button) => button.attributes('aria-label'))).toEqual(['allow', 'approval', 'blocked'].map((x) => t(`Connectors.detail.permission_${x}`)));
+        await toolMenu(page, 'google.calendar.events.create').trigger('click');
+        const options = page.findAll('[role="menuitemradio"]');
+        expect(options.map((option) => option.attributes('data-value'))).toEqual(['allow', 'approval', 'blocked']);
+        expect(options.map((option) => option.text())).toEqual(['allow', 'approval', 'blocked'].map((x) => t(`Connectors.detail.permission_${x}`)));
         expect(pressed(page, 'google.calendar.events.create')).toEqual(['approval']);
         expect(page.find('[data-test="cx-tool-unavailable-google.drive.files.read"]').exists()).toBe(true);
     });
@@ -146,7 +150,8 @@ describe('a connector\'s page once connected', () => {
         const sent = [];
         const page = await open({ answers: { 'put /connections/conn-google/tools/google.calendar.events.create': (body) => { sent.push(body); return ok({ ...TOOLS[1], permission: body.permission }); } } });
         await permissions(page);
-        await page.find('[data-test="cx-tool-set-google.calendar.events.create-blocked"]').trigger('click');
+        await toolMenu(page, 'google.calendar.events.create').trigger('click');
+        await page.find('[data-test="cx-tool-permission-google.calendar.events.create-blocked"]').trigger('click');
         await flushPromises();
         expect(sent).toEqual([{ permission: 'blocked' }]);
         expect(pressed(page, 'google.calendar.events.create')).toEqual(['blocked']);
@@ -157,7 +162,8 @@ describe('a connector\'s page once connected', () => {
         const reads = ['google.calendar.events.list', 'google.drive.files.read'];
         const page = await open({ answers: { 'put /connections/conn-google/tools': (body) => { sent.push(body); return ok({ tools: reads.map((key) => ({ key, permission: body.permission })) }); } } });
         await permissions(page);
-        await page.find('[data-test="cx-group-permission-read"]').setValue('blocked');
+        await page.find('[data-test="cx-group-permission-read"]').trigger('click');
+        await page.find('[data-test="cx-group-permission-read-blocked"]').trigger('click');
         await flushPromises();
         expect(sent).toEqual([{ keys: reads, permission: 'blocked' }]);
         expect(pressed(page, 'google.drive.files.read')).toEqual(['blocked']);
@@ -167,11 +173,14 @@ describe('a connector\'s page once connected', () => {
         const page = await open();
         await permissions(page);
         const group = () => page.find('[data-test="cx-group-permission-read"]');
-        expect(group().findAll('option').map((option) => option.attributes('value'))).toEqual(['allow', 'approval', 'blocked', 'custom']);
-        expect(group().element.value).toBe('allow');
-        await group().setValue('custom');
+        expect(group().attributes('data-value')).toBe('allow');
+        await group().trigger('click');
+        const options = page.findAll('[role="menuitemradio"]');
+        expect(options.map((option) => option.attributes('data-value'))).toEqual(['allow', 'approval', 'blocked', 'custom']);
+        await page.find('[data-test="cx-group-permission-read-custom"]').trigger('click');
         await flushPromises();
-        expect(group().element.value).toBe('custom');
+        expect(group().attributes('data-value')).toBe('custom');
+        expect(group().text()).toBe(t('Connectors.page.mix'));
         expect(callsTo('put')).toEqual([]);
     });
 

@@ -6,6 +6,7 @@ const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 vi.mock('@/services', () => ({ apiRequest }));
 
 import AdminConnections from '@/views/Integrations/AdminConnections.vue';
+import { forgetWorkspace } from '@/views/Integrations/workspaceCache';
 import en from '@/locales/en.js';
 
 const i18n = config.global.plugins[0];
@@ -47,8 +48,9 @@ const open = async ({ roleType = OWNER, ...served } = {}) => {
 const callsTo = (method) => apiRequest.mock.calls.filter(([m]) => m === method).map(([, url]) => url.slice(BASE.length));
 
 beforeEach(() => {
+    forgetWorkspace();
     apiRequest.mockReset();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    document.body.innerHTML = '';
 });
 
 describe('who can see the members\' connections', () => {
@@ -69,21 +71,28 @@ describe('who can see the members\' connections', () => {
 });
 
 describe('ending a connection', () => {
-    it('ends it after asking, then reads the list again', async () => {
+    it('ends it after asking in a dialog, then reads the list again', async () => {
         const wrapper = await open({ answers: { 'delete /connections/c1': () => ok({}) } });
         serve({ connections: [], answers: { 'delete /connections/c1': () => ok({}) } });
         await wrapper.find('[data-test="ac-end-c1"]').trigger('click');
         await flushPromises();
-        expect(window.confirm).toHaveBeenCalledWith(t('Connectors.conn.confirm_end', { member: 'Maya Shah', provider: 'Google' }));
+        const dialog = document.querySelector('[data-test="cx-confirm"]');
+        expect(dialog.textContent).toContain(t('Connectors.conn.end_title', { member: 'Maya Shah', provider: 'Google' }));
+        expect(callsTo('delete')).toEqual([]);
+        document.querySelector('[data-test="ac-end-confirm"]').click();
+        await flushPromises();
         expect(callsTo('delete')).toEqual(['/connections/c1']);
+        expect(document.querySelector('[data-test="cx-confirm"]')).toBeNull();
         expect(wrapper.find('[data-test="ac-empty"]').text()).toBe(t('Connectors.conn.admin_empty'));
     });
 
-    it('does not end it when the question is declined', async () => {
-        window.confirm.mockReturnValue(false);
+    it('does not end it when the dialog is cancelled', async () => {
         const wrapper = await open();
         await wrapper.find('[data-test="ac-end-c1"]').trigger('click');
         await flushPromises();
+        document.querySelector('[data-test="cx-confirm-cancel"]').click();
+        await flushPromises();
+        expect(document.querySelector('[data-test="cx-confirm"]')).toBeNull();
         expect(callsTo('delete')).toEqual([]);
     });
 

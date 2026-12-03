@@ -131,8 +131,14 @@ const LISTING_FAILED = (name, tool, status) => {
     return `${name} cannot be used on this connection just now, so ${tool} was not used.`;
 };
 
+/* What each connection's MCP server last listed. Only a connector's page reuses it (`reuse`), so reopening the page
+ * does not wait on the app's server; AI chat and agents always ask the server, and their answer refreshes what is kept. */
+const REMOTE_TTL_MS = 5 * 60 * 1000;
+const remote = new Map();
+const remoteKey = (companyId, connectionId) => `${companyId}:${connectionId}`;
+
 // A server that cannot be reached is said to be unreachable, never unconnected.
-const listFor = async ({ companyId, userId, provider }) => {
+const listFor = async ({ companyId, userId, provider, reuse = false }) => {
     const definition = liveDefinition(provider);
     if (!definition) throw new TypeError(`${provider} does not list its tools from an MCP server`);
     let connection;
@@ -142,14 +148,21 @@ const listFor = async ({ companyId, userId, provider }) => {
         if (error && error.name === 'ConnectorError') return failedListing(provider, STATUS_OF[error.code] || STATUS.NOT_CONNECTED);
         throw error;
     }
-    let found;
+    const key = remoteKey(companyId, connection.connectionId);
+    const kept = reuse ? remote.get(key) : null;
+    let found = kept && Date.now() - kept.at < REMOTE_TTL_MS ? kept.found : null;
+    let overview = found ? kept.overview : '';
     try {
-        const token = await connection.getAccessToken();
-        found = await egressContext.run(
-            { companyId: String(companyId), actor: String(userId) },
-            () => mcpClient.listTools({ provider, url: definition.mcp.url, hosts: definition.egressHosts, token }),
-        );
+        if (!found) {
+            const token = await connection.getAccessToken();
+            found = await egressContext.run(
+                { companyId: String(companyId), actor: String(userId) },
+                () => mcpClient.listTools({ provider, url: definition.mcp.url, hosts: definition.egressHosts, token, onServer: (text) => { overview = text; } }),
+            );
+            remote.set(key, { at: Date.now(), found, overview });
+        }
     } catch (error) {
+        remote.delete(key);
         if (error && error.name === 'ConnectorError') return failedListing(provider, STATUS_OF[error.code] || STATUS.NOT_CONNECTED);
         if (error && error.status === 401) {
             await connections.markBroken({ companyId: String(companyId), connectionId: connection.connectionId, reason: 'mcp_unauthorized' });
@@ -158,7 +171,7 @@ const listFor = async ({ companyId, userId, provider }) => {
         return failedListing(provider, STATUS.UNREACHABLE);
     }
     const { rows, withdrawn } = await sync({ companyId, userId, definition, connectionId: connection.connectionId, found, carried: connection.toolPermissions || [] });
-    return { provider, status: STATUS.OK, connectionId: connection.connectionId, tools: [...rows, ...withdrawn.map((row) => ({ ...row, gone: true }))].map(viewOf) };
+    return { provider, status: STATUS.OK, connectionId: connection.connectionId, overview, tools: [...rows, ...withdrawn.map((row) => ({ ...row, gone: true }))].map(viewOf) };
 };
 
 const withinTime = (work, provider, timeoutMs) => {
@@ -218,6 +231,18 @@ const change = async ({ companyId, connectionId, tool, fields }) => {
     return viewOf({ ...row, ...next });
 };
 
+// One level for many tools of a connection in two writes, so a whole group is set at once rather than tool by tool.
+const setPermissionOf = async ({ companyId, connectionId, tools, permission }) => {
+    const filter = { companyId: String(companyId), connectionId: String(connectionId), tool: { $in: tools.map(String) } };
+    await db(companyId, [filter, { $set: { permission } }], 'updateMany');
+    return ((await db(companyId, [filter], 'find')) || []).map(plain).map(viewOf);
+};
+
+const viewOfRow = async (companyId, connectionId, tool) => {
+    const row = await findRow(companyId, connectionId, tool);
+    return row ? viewOf(row) : null;
+};
+
 // An agent skips a tool the server changed until its owner looks at it again; AI chat still uses it.
 const toolFor = async ({ companyId, userId, connectionId, key, agent = false }) => {
     const { provider, tool } = splitKey(key);
@@ -254,5 +279,5 @@ const noteGone = async ({ companyId, connectionId, tool }) => {
 
 module.exports = {
     ACCESS, PERMISSION, PERMISSIONS, STATUS, LIST_TIMEOUT_MS,
-    keyOf, splitKey, liveDefinition, defaultPermission, listFor, listMine, toolFor, runnableOfView, change, noteCalled, noteGone,
+    keyOf, splitKey, liveDefinition, defaultPermission, listFor, listMine, toolFor, runnableOfView, viewOfRow, change, setPermissionOf, noteCalled, noteGone,
 };

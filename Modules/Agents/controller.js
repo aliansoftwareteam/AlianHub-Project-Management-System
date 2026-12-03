@@ -908,14 +908,17 @@ const decide = (action, fn, heldTo = null) => async (req, res) => {
         if (!decidesProposals(caller)) return fail(res, REFUSAL.DECIDE_MEMBER, 403, refusalOf({ reason: 'not_permitted' }));
         const held = heldTo ? await heldTo(companyId, caller, proposal) : null;
         if (held) return fail(res, held.error, held.status, refusalOf(held));
-        const out = await fn(companyId, req.params.id, { decider: caller.actor, isPrivileged: caller.privileged, changes: req.body && req.body.changes, parts: req.body && req.body.parts, revision: req.body ? req.body.revision : undefined, reason: req.body && req.body.reason, ip: req.ip || '', always: Boolean(req.body) && req.body.always === true, viaToken: Boolean(req.apiToken) });
+        const out = await fn(companyId, req.params.id, { decider: caller.actor, isPrivileged: caller.privileged, changes: req.body && req.body.changes, parts: req.body && req.body.parts, revision: req.body ? req.body.revision : undefined, reason: req.body && req.body.reason, ip: req.ip || '', always: Boolean(req.body) && req.body.always === true, chatDecision: req.body ? req.body.chatDecision : undefined, viaToken: Boolean(req.apiToken) });
         if (out.error) return fail(res, out.error, out.status || 400, refusalOf(out));
         const shown = out.proposal ? { ...out, proposal: require('../Connectors/writes').shownTo(out.proposal && typeof out.proposal.toObject === 'function' ? out.proposal.toObject() : out.proposal, caller.actor.userId) } : out;
         return res.send({ status: true, statusText: action === 'proposal.approve' ? approvalText(out) : 'Done.', data: shown });
     } catch (e) { logger.error(`proposal decision: ${e.message}`); return fail(res, e.message, 500); }
 };
 
-const approveOnceOrAlways = (companyId, id, { always, ...decision }) => (always ? standingApprovals.approveAlways(companyId, id, decision) : proposals.approve(companyId, id, decision));
+const approveOnceOrAlways = (companyId, id, { always, chatDecision, ...decision }) => {
+    if (chatDecision !== undefined) return require('../Connectors/chatDecision').approve(companyId, id, { ...decision, chatDecision });
+    return always ? standingApprovals.approveAlways(companyId, id, decision) : proposals.approve(companyId, id, decision);
+};
 
 exports.approveProposal = decide('proposal.approve', approveOnceOrAlways);
 exports.declineProposal = decide('proposal.decline', proposals.decline, approverRights.declineRefusal);

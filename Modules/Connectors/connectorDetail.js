@@ -37,9 +37,13 @@ const signInsOf = async (companyId, definition) => (definition.custom
 
 const isListed = (definition) => (definition.custom ? customFlag.on() : named().includes(definition.id));
 
-const awaitingOf = async (companyId, definition) => (definition.custom
-    ? { awaitingApproval: Boolean((await customServers.findRow(companyId, definition.serverId) || {}).awaitingApproval) }
-    : {});
+const customFieldsOf = async (companyId, definition) => {
+    if (!definition.custom) return {};
+    const row = await customServers.findRow(companyId, definition.serverId);
+    if (!row) return { awaitingApproval: false, icon: '' };
+    // The page is read once and then kept, so an icon not looked for yet is waited for (at most a few seconds, once a week).
+    return { awaitingApproval: Boolean(row.awaitingApproval), icon: row.icon || await customServers.refreshIcon(companyId, row) };
+};
 
 /* One connector as its page shows it, to a person with a seat: never a token or a handle. */
 const read = async ({ companyId, userId, provider }) => {
@@ -58,7 +62,7 @@ const read = async ({ companyId, userId, provider }) => {
         connection: held,
         allowed: await connectPolicy.stateFor({ companyId, userId, provider: definition.id }),
         ...(await toolsOf(companyId, definition)),
-        ...(await awaitingOf(companyId, definition)),
+        ...(await customFieldsOf(companyId, definition)),
     };
 };
 

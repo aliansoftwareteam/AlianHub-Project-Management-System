@@ -5,15 +5,6 @@
 
             <h2 class="ah-h3">{{ $t('Connectors.screen.connectors_title') }}</h2>
             <section class="ah-card co__card" data-test="cx-page-connection">
-                <header class="co__card-head">
-                    <ConnectorTile :provider="detail.provider" :name="name" />
-                    <span class="co__card-name">{{ name }}</span>
-                    <span class="co__status" data-test="cx-page-status">
-                        <span class="ah-dot" :class="detail.connection.connected ? statusDot({ connection: detail.connection }) : 'co__dot--off'" aria-hidden="true"></span>
-                        <span>{{ statusText }}</span>
-                    </span>
-                </header>
-
                 <p v-if="attention" class="co__alert" role="alert">{{ detail.connection.status === 'reauth_required' ? $t('Connectors.conn.reauth_note') : $t('Connectors.conn.broken_note') }}</p>
 
                 <dl class="co__facts">
@@ -45,7 +36,7 @@
                     </div>
 
                     <template v-if="detail.connection.connected">
-                        <div v-if="detail.connection.account && detail.connection.account.label" class="co__fact">
+                        <div v-if="detail.provider !== 'notion' && detail.connection.account && detail.connection.account.label" class="co__fact">
                             <dt>{{ $t('Connectors.conn.account') }}</dt>
                             <dd data-test="cx-page-account">{{ detail.connection.account.label }}</dd>
                         </div>
@@ -101,9 +92,8 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
-import ConnectorTile from "./ConnectorTile.vue";
-import { formatDate, statusLabel } from "./connectorLabels";
-import { categoryOf, groupTools, needsAttention, statusDot } from "./connectorCatalog";
+import { formatDate } from "./connectorLabels";
+import { categoryOf, groupTools, needsAttention } from "./connectorCatalog";
 
 defineOptions({ name: "ConnectorOverview" });
 
@@ -117,15 +107,11 @@ const props = defineProps({
 
 const SHOWN_PER_GROUP = 6;
 
-const { t, te } = useI18n();
+const { t } = useI18n();
 const allTools = ref(false);
 const copied = ref(false);
 
 const attention = computed(() => needsAttention({ connection: props.detail.connection.connected ? props.detail.connection : null }));
-const statusText = computed(() => {
-    if (!props.detail.connection.connected) return t("Connectors.page.not_connected");
-    return attention.value ? statusLabel(t, te, props.detail.connection.status) : t("Connectors.conn.status_connected");
-});
 
 const grouped = computed(() => {
     const groups = groupTools(props.state.tools);
@@ -171,10 +157,6 @@ const copy = async () => {
 .co__main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .co__about { margin: 0 0 8px; font: var(--text-body); line-height: 1.6; color: var(--ink); }
 .co__card { display: flex; flex-direction: column; gap: 14px; padding: 16px; min-width: 0; }
-.co__card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.co__card-name { flex: 1; min-width: 0; font: 600 13.5px/1.3 var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
-.co__status { display: inline-flex; align-items: center; gap: 6px; font: var(--text-small); color: var(--ink-2); }
-.co__dot--off { background: var(--ink-3); }
 .co__alert { margin: 0; padding: 8px 12px; border-radius: var(--r-card); background: var(--warn-bg); color: var(--warn-ink); font: var(--text-small); }
 .co__facts { margin: 0; display: grid; gap: 12px; }
 .co__fact { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: baseline; }

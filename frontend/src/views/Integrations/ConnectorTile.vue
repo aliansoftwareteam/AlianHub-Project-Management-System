@@ -22,16 +22,17 @@ import { initialsOf } from "./connectorCatalog";
 
 defineOptions({ name: "ConnectorTile" });
 
-/* A custom server has no logo of its own, so it keeps its initials. */
+/* A custom server brings the picture its address shows the world, or keeps its initials. */
 const LOGOS = Object.freeze({ canva, dropbox, github, google, hubspot, notion, outlook, slack, supabase, upwork, wisprflow });
 
 const props = defineProps({
     provider: { type: String, required: true },
     name: { type: String, default: "" },
-    size: { type: String, default: "md" }
+    size: { type: String, default: "md" },
+    icon: { type: String, default: "" }
 });
 
-const logo = computed(() => LOGOS[props.provider] || "");
+const logo = computed(() => LOGOS[props.provider] || props.icon);
 const initials = computed(() => initialsOf(props.name || props.provider));
 </script>
 

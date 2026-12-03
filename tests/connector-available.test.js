@@ -12,7 +12,7 @@ jest.mock('../Config/permissionGuard', () => ({
     isPrivileged: (roleType) => roleType === 1 || roleType === 2,
     evaluatePermission: jest.fn(async () => true), isWritable: (p) => p === true, isReadable: (p) => p !== null && p !== undefined && p !== 0 && p !== false,
 }));
-jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => []), sendNotice: jest.fn(async () => {}) }));
+jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => []), sendNotice: jest.fn(async () => {}), clearAnswered: jest.fn(async () => {}) }));
 jest.mock('../Modules/Connectors/registry', () => {
     const actual = jest.requireActual('../Modules/Connectors/registry');
     return { ...actual.createRegistry({ dir: require('path').join(__dirname, 'fixtures', 'connectors-live') }), createRegistry: actual.createRegistry, SIGN_IN: actual.SIGN_IN };

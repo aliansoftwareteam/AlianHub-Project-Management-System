@@ -26,6 +26,14 @@ const granted = async ({ companyId, userId, threadId, key, connectionId }) => {
     return Boolean(thread) && (thread.connectorGrants || []).some((g) => g && g.key === String(key) && g.connectionId === String(connectionId));
 };
 
+// Every grant of one thread, read once for a whole tool list.
+const grantsOf = async ({ companyId, userId, threadId }) => {
+    const where = ownThread(threadId, userId);
+    if (!where) return [];
+    const thread = plain(await threads(companyId, [where, 'connectorGrants', { lean: true }], 'findOne'));
+    return ((thread && thread.connectorGrants) || []).filter(Boolean).map((g) => ({ key: String(g.key), connectionId: String(g.connectionId) }));
+};
+
 const grant = async ({ companyId, userId, threadId, key, connectionId }) => {
     const where = ownThread(threadId, userId);
     if (!where) return false;
@@ -43,4 +51,12 @@ const endFor = async ({ companyId, userId, key }) => {
     await threads(companyId, [holding, { $pull: { connectorGrants: { key: String(key) } } }], 'updateMany');
 };
 
-module.exports = { OBJECT_ID, owns, granted, grant, endFor };
+const endForMany = async ({ companyId, userId, keys }) => {
+    if (!userId || !keys.length) return;
+    const named = keys.map(String);
+    const holding = { ownerId: String(userId), connectorGrants: { $elemMatch: { key: { $in: named } } } };
+    if (!(await threads(companyId, [holding, '_id', { lean: true }], 'findOne'))) return;
+    await threads(companyId, [holding, { $pull: { connectorGrants: { key: { $in: named } } } }], 'updateMany');
+};
+
+module.exports = { OBJECT_ID, owns, granted, grantsOf, grant, endFor, endForMany };

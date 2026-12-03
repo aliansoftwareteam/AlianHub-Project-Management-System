@@ -177,7 +177,8 @@ const create = async (companyId, { agent, runId, taskId, taskIds, projectId, wha
     const byAgent = via === 'agent' && !DETACHED.includes(source);
     const refusalOf = byAgent ? (action) => agentConnectors.refusalFor(agent.connectors, action) : null;
     const appChoice = byAgent ? agentConnectors.appChoiceOf(changes) : null;
-    const saved = await connectorWrites.fileChanges(companyId, owner, marked, { via, id: String(agent._id), runId, refusalOf }, async (prepared) => {
+    const thread = source === SOURCE_ASK && askThreadId ? String(askThreadId) : '';
+    const saved = await connectorWrites.fileChanges(companyId, owner, marked, { via, id: String(agent._id), runId, refusalOf, threadId: thread }, async (prepared) => {
         const scopedProjectId = projectId || await projectOfTask(companyId, taskId);
         return MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.AGENT_PROPOSALS,
@@ -185,7 +186,7 @@ const create = async (companyId, { agent, runId, taskId, taskIds, projectId, wha
                 agentId: String(agent._id), agentName: proposalText.nameOf(agent.name), runId: runId || null, taskId: taskId || null, projectId: scopedProjectId || null,
                 ...(Array.isArray(taskIds) && taskIds.length ? { taskIds: taskIds.map(String) } : {}),
                 what: proposalText.titleOf(what, prepared), why: proposalText.reasonOf(appChoice ? `${agentConnectors.appChoiceReason(appChoice)} ${why || ''}` : why),
-                changes: prepared.map((c) => ({ action: c.action, params: planFiling.storedParams(c.action, c.params || {}), label: proposalText.labelOf(c), reversible: Boolean(registry.get(c.action) && registry.get(c.action).undoable), rating: c.rating || null, ...(c.remember ? { remember: c.remember } : {}), ...(c.approval ? { approval: true } : {}), ...(c.card ? { card: c.card } : {}) })),
+                changes: prepared.map((c) => ({ action: c.action, params: planFiling.storedParams(c.action, c.params || {}), label: proposalText.labelOf(c), reversible: Boolean(registry.get(c.action) && registry.get(c.action).undoable), rating: c.rating || null, ...(c.remember ? { remember: c.remember } : {}), ...(c.approval ? { approval: true } : {}), ...(c.card ? { card: c.card } : {}), ...(c.targets && c.targets.length ? { targets: c.targets } : {}) })),
                 status: STATUS.PENDING, gate: gateOf(changes, gate), priority: priority || 'normal', cost: cost || null, auditIds: [],
                 ...(owner ? { connectionOwner: owner } : {}),
                 ...(owner && source === SOURCE_ASK && askThreadId ? { askThreadId: String(askThreadId) } : {}),
@@ -340,7 +341,7 @@ const setStatus = async (companyId, id, set, { onlyIf, matching = {} } = {}) => 
 
 const reshowEdited = async (companyId, id, p, changes, { decider, ip }) => {
     let ready;
-    try { ready = await connectorWrites.prepareChanges(companyId, p.connectionOwner, changes); } catch (e) { return { error: connectorWrites.spoken(e.message), status: e.status || 400 }; }
+    try { ready = await connectorWrites.prepareChanges(companyId, p.connectionOwner, changes, String(p.askThreadId || '')); } catch (e) { return { error: connectorWrites.spoken(e.message), status: e.status || 400 }; }
     const stored = ready.map((c) => ({
         action: c.action, params: planFiling.storedParams(c.action, c.params || {}), label: proposalText.labelOf(c),
         reversible: Boolean(registry.get(c.action) && registry.get(c.action).undoable), rating: c.rating || actions.rating(c.action), ...(c.approval ? { approval: true } : {}), ...(c.card ? { card: c.card } : {}),
@@ -360,7 +361,7 @@ const alreadyDecided = async (companyId, id) => {
 
 /* Approve (optionally with edited changes, or with the parts of a plan to keep, ./planChoice.js). `decider` is the
  * human actor; the changes execute AS the agent, on the human's decision, inside the agent's allowedActions. */
-const approve = async (companyId, id, { decider, isPrivileged, changes: edited, parts, revision, ip }) => {
+const approve = async (companyId, id, { decider, isPrivileged, changes: edited, parts, revision, ip, fromChat = false }) => {
     const p = await get(companyId, id);
     if (!p) return { error: 'Proposal not found.', status: 404 };
     if (p.status !== STATUS.PENDING) return alreadyDecided(companyId, id);
@@ -435,7 +436,7 @@ const approve = async (companyId, id, { decider, isPrivileged, changes: edited, 
     for (const c of changes) {
         try {
             // eslint-disable-next-line no-await-in-loop
-            const out = await underTokenOf(p, () => actions.perform({ companyId, actor: agentActor, action: c.action, params: { ...c.params, __proposal: true }, reason: `approved proposal ${id} by ${decider.userId}`, ip, allowedActions: agent.allowedActions, depth, approved: true, approvedBy: decider.userId, proposal: { source: p.source || '', edited: editing, id: String(id), connectionOwner: p.connectionOwner || '', approvalRead: c.approval === true }, ...(marker ? { taint: marker } : {}) }));
+            const out = await underTokenOf(p, () => actions.perform({ companyId, actor: agentActor, action: c.action, params: { ...c.params, __proposal: true }, reason: `approved proposal ${id} by ${decider.userId}`, ip, allowedActions: agent.allowedActions, depth, approved: true, approvedBy: decider.userId, proposal: { source: p.source || '', edited: editing, id: String(id), connectionOwner: p.connectionOwner || '', approvalRead: c.approval === true, askThreadId: p.source === SOURCE_ASK ? String(p.askThreadId || '') : '' }, ...(marker ? { taint: marker } : {}) }));
             if (out.auditId) auditIds.push(out.auditId, ...partAudits(out.result));
             applied.push({ action: c.action, ok: true, result: out.result });
         } catch (e) {
@@ -445,7 +446,8 @@ const approve = async (companyId, id, { decider, isPrivileged, changes: edited, 
     // A write that left for a connected app stays there, so no window is offered that could not take it back.
     const undoUntil = connectorWrites.hasWrite(changes) ? null : new Date(Date.now() + UNDO_WINDOW_MS);
     const delivery = connectorWrites.deliveryOf(changes, applied);
-    await connectorWrites.grantChat(companyId, p, changes, applied);
+    // A card in the chat says what to remember (Connectors/chatDecision), so a plain approval there grants nothing.
+    if (!fromChat) await connectorWrites.grantChat(companyId, p, changes, applied);
     const notMade = planFollowUp.notMadeBy(changes, applied);
     const updated = await setStatus(companyId, id, { status, changes, undoUntil, auditIds, ...(delivery.length ? { delivery } : {}), ...(notMade.length ? { notMade } : {}) });
     await audit.recordProposalDecision(companyId, { ...decider, ...runTrace }, { proposalId: id, decision: status, agentName: p.agentName, runId: p.runId, changes: applied, ip });

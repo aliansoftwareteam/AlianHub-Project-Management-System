@@ -113,3 +113,6 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 116 | Connectors — role-based connect permission set by the admin (custom MCP servers first) | active | high | 115 | active/116-connectors-role-connect-policy |
 | 117 | Connectors — Ask asks which app when more than one connected app fits | active | medium | 115 | active/117-connectors-ask-which-app |
 | 118 | Connectors — one page per connector with all its tools and details | active | medium | 115, 116 | active/118-connectors-tools-page |
+| 119 | Ask — organise the screen in a Claude-style layout | active | medium | — | active/119-ask-ui-organise |
+| 120 | Ask — approve or decline a connected app change inside the chat | active | high | 115, 119 | active/120-ask-approval-in-chat |
+| 121 | Ask — thread sidebar with short AI titles | active | medium | 119 | active/121-ask-thread-sidebar |

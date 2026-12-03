@@ -135,6 +135,7 @@
                                 <template v-else>
                                     <strong v-if="actorName(it)">{{ actorName(it) }}</strong>
                                     <span v-else-if="it.taskName" class="ibx__strong">{{ it.taskName }}</span>
+                                    <span v-if="requesterEmail(it)" class="ibx__sub" data-test="inbox-requester-email">{{ requesterEmail(it) }}</span>
                                 </template>
                             </span>
                             <span v-if="it.agent" class="ah-chip ah-chip--agent ibx__agent">{{ $t('Inbox.agent_tag') }}</span>
@@ -796,6 +797,7 @@ const decide = async (it, status) => {
 const isCustomAppRequest = (it) => it.changeType === 'connector_custom_app_request' && Boolean(it.changeData?.serverId);
 const isConnectRequest = (it) => isCustomAppRequest(it)
     || (it.changeType === 'connector_connect_request' && Boolean(it.changeData?.requestId || (it.changeData?.userId && it.changeData?.provider)));
+const requesterEmail = (it) => (isConnectRequest(it) ? String(it.changeData?.email || actorOf(it)?.Employee_Email || '') : '');
 // A notice sent before it carried the request's id finds the request by the member and the app.
 const connectRequestId = async (data) => {
     if (data.requestId) return String(data.requestId);
@@ -1134,6 +1136,7 @@ onUnmounted(() => {
 .ibx__what { font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ibx__what strong, .ibx__strong { font-weight: 600; color: var(--ink); }
 .ibx__dim { color: var(--ink-2); font-weight: 400; }
+.ibx__sub { display: block; color: var(--ink-2); font-weight: 400; font: var(--text-small); }
 .ibx__agent { height: 16px; padding: 0 4px; font-size: var(--fs-2xs, 8.5px); letter-spacing: .04em; text-transform: uppercase; }
 .ibx__when { margin-left: auto; font: 400 var(--fs-sm, 10px)/1 var(--font-ui); color: var(--ink-2); flex: none; }
 .ibx__body { color: var(--ink-label); line-height: 1.45; overflow-wrap: anywhere; }

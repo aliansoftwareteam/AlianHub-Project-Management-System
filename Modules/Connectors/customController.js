@@ -1,6 +1,6 @@
 const { tenantOf, TenantError } = require('../../Config/tenant');
 const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
-const { ROLE_GUEST, ROLE_ADMIN } = require('../../Config/roleTypes');
+const { ROLE_GUEST, ROLE_OWNER, ROLE_ADMIN } = require('../../Config/roleTypes');
 const { Notification_key: { CONNECTOR_CUSTOM_APP_REQUEST, CONNECTOR_CUSTOM_APP_DECIDED } } = require('../../Config/notificationKey');
 const { recordAudit } = require('../Audit/recorder');
 const store = require('../../Config/secrets');
@@ -53,7 +53,7 @@ const personOrRefuse = async (req, res) => {
     const userId = String(req.uid);
     const adds = (await connectPolicy.settingFor({ companyId, userId, provider: connectPolicy.ADD_CUSTOM, roleType: role })).setting;
     return {
-        companyId, userId, manager: isPrivileged(role), admin: role === ROLE_ADMIN, actor: { id: userId, ip: requestAddress(req) },
+        companyId, userId, manager: isPrivileged(role), actor: { id: userId, ip: requestAddress(req) },
         adds, addsApps: adds !== connectPolicy.SETTING.BLOCK,
     };
 };
@@ -93,7 +93,8 @@ const viewOf = async (who, row) => {
         createdAt: row.createdAt || null,
         addedByMe: String(row.addedBy) === who.userId,
         awaitingApproval: Boolean(row.awaitingApproval),
-        mayDecide: Boolean(row.awaitingApproval) && who.admin,
+        icon: row.icon || '',
+        mayDecide: Boolean(row.awaitingApproval) && who.manager,
         mayManage: manages,
         ...(manages && row.signIn === custom.SIGN_IN.REGISTERED_APP ? { callback: callbacks.redirectUri(provider), hasApp: Boolean(row.clientId) } : {}),
         connection: await connection.describe(who.companyId, who.userId, provider),
@@ -103,9 +104,10 @@ const viewOf = async (who, row) => {
 
 exports.list = handle('list the custom apps', 'Custom apps fetched.', async (who) => {
     // With nothing to list and nothing to add, the screen shows no Custom apps card at all.
-    if (!who.addsApps && !who.admin) return { servers: [], mayAdd: false, addsWithApproval: false };
+    if (!who.addsApps && !who.manager) return { servers: [], mayAdd: false, addsWithApproval: false };
     const servers = [];
     for (const row of await custom.rowsOf(who.companyId)) {
+        custom.refreshIcon(who.companyId, row);
         // eslint-disable-next-line no-await-in-loop
         servers.push(await viewOf(who, row));
     }
@@ -135,22 +137,22 @@ const auditServer = (who, action, row, meta = {}) => recordAudit(String(who.comp
     action, entityType: 'connector', entityId: custom.providerOf(row._id), entityName: String(row.name), meta,
 });
 
-/* The admins hear of a server added with approval in their Inbox, where they approve or decline it. */
+/* The owners and admins hear of a server added with approval in their Inbox, where they approve or decline it. */
 const askAdmins = async (who, row) => {
     const admins = ((await require('../../utils/mongo-handler/mongoQueries').MongoDbCrudOpration(who.companyId, {
-        type: require('../../Config/schemaType').SCHEMA_TYPE.COMPANY_USERS, data: [{ roleType: ROLE_ADMIN, ...require('../../Config/seatStatus').ACTIVE_SEAT }, { userId: 1 }],
+        type: require('../../Config/schemaType').SCHEMA_TYPE.COMPANY_USERS, data: [{ roleType: { $in: [ROLE_OWNER, ROLE_ADMIN] }, ...require('../../Config/seatStatus').ACTIVE_SEAT }, { userId: 1 }],
     }, 'find')) || []).map((r) => String(r.userId)).filter(Boolean);
     auditServer(who, 'connector.server_approval_requested', row);
     await notice(who.companyId, [...new Set(admins)], {
         key: CONNECTOR_CUSTOM_APP_REQUEST, label: 'custom app request', from: who.userId,
         message: `A member added the custom app ${row.name}, which waits for an admin's approval.`,
-        changeData: { serverId: String(row._id), name: String(row.name), url: String(row.url) },
+        changeData: { serverId: String(row._id), name: String(row.name), url: String(row.url), email: await require('./connectPolicy').emailOf({ companyId: who.companyId, userId: who.userId }) },
     });
 };
 
-/* Only an admin answers it; approved, the server is offered like any other, declined, it is removed. */
+/* Only an owner or admin answers it; approved, the server is offered like any other, declined, it is removed. */
 exports.decide = handle('decide a custom app', 'Custom app decided.', async (who, req, res) => {
-    if (!who.admin) { refuse(res, 403, 'Only an admin can approve or decline a custom app.', { code: 'not_admin' }); return undefined; }
+    if (!who.manager) { refuse(res, 403, 'Only an owner or admin can approve or decline a custom app.', { code: 'not_manager' }); return undefined; }
     const decision = (req.body || {}).decision;
     if (!['approve', 'decline'].includes(decision)) { refuse(res, 400, 'A decision is approve or decline.', { code: 'bad_decision' }); return undefined; }
     const row = await custom.findRow(who.companyId, String((req.params || {}).id || ''));
@@ -162,6 +164,9 @@ exports.decide = handle('decide a custom app', 'Custom app decided.', async (who
         await custom.approve({ companyId: who.companyId, row, actor: who.actor });
     } else await custom.remove({ companyId: who.companyId, row, actor: who.actor });
     auditServer(who, `connector.server_${status}`, row);
+    await require('../Inbox/helpers/workspaceNotice').clearAnswered(who.companyId, {
+        key: CONNECTOR_CUSTOM_APP_REQUEST, match: { 'changeData.serverId': String(row._id) }, answeredBy: who.userId, label: 'custom app request',
+    });
     await notice(who.companyId, [String(row.addedBy)], {
         key: CONNECTOR_CUSTOM_APP_DECIDED, label: 'custom app decided', from: who.userId,
         message: status === 'approved' ? `An admin approved your custom app ${row.name}. You can connect it now.` : `An admin declined your custom app ${row.name}, so it was removed.`,

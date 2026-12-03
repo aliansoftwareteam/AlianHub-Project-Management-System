@@ -1,4 +1,4 @@
-import { computed, nextTick, reactive, ref, unref } from "vue";
+import { computed, nextTick, reactive, ref, unref, watch } from "vue";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 import { connectorsOn } from "@/config/connectorsOn";
@@ -9,8 +9,9 @@ export const MENU_ID = "ask-menu";
 
 /* The `/` skill and `@` context menus of the Ask box. `question` is the box's model and `box` its element;
  * `skills` is the list the Skills popover shows; `companyId` and `projectId` shape the `@` suggestions.
- * `label` names a connector by its provider id; `onConnect` is called with an app the asker picked but has not connected. */
-export function useAskComposer({ question, box, skills, companyId = "", projectId = "", label = (id) => id, onConnect = () => {} }) {
+ * `label` names a connector by its provider id; `onConnect` is called with an app the asker picked but has not connected;
+ * `needSkills` is called when `/` opens the skill list, so a list that failed to load is asked for again. */
+export function useAskComposer({ question, box, skills, companyId = "", projectId = "", label = (id) => id, onConnect = () => {}, needSkills = () => {} }) {
     const skill = ref(null);
     const chips = ref([]);
     const connectors = ref([]);
@@ -36,6 +37,12 @@ export function useAskComposer({ question, box, skills, companyId = "", projectI
         const next = withNamedChips(chips.value, text, connectors.value, dismissed);
         const same = next.length === chips.value.length && next.every((chip, i) => chip === chips.value[i]);
         if (!same) chips.value = next;
+    };
+
+    // A picked skill stays only while its name is in the question, the way a name picked with @ does.
+    const syncSkill = (text) => {
+        const name = skill.value && String(skill.value.name || "").toLowerCase();
+        if (name && !String(text || "").toLowerCase().includes(name)) skill.value = null;
     };
 
     const activeId = computed(() => (menu.kind && menu.items.length ? `${MENU_ID}-${menu.active}` : ""));
@@ -82,8 +89,10 @@ export function useAskComposer({ question, box, skills, companyId = "", projectI
         const mention = mentionAt(text, el && Number.isInteger(el.selectionStart) ? el.selectionStart : String(text || "").length);
         // The `@word` still being typed is the menu's to answer, not a name that adds a chip on its own.
         syncNamed(mention ? text.slice(0, mention.start) + text.slice(mention.end) : text);
+        syncSkill(text);
         const slash = slashQuery(text);
         if (slash !== null) {
+            needSkills();
             show("skill", filterSkills(unref(skills), slash));
             return;
         }
@@ -95,6 +104,13 @@ export function useAskComposer({ question, box, skills, companyId = "", projectI
         close();
     };
 
+    // Skills that arrive while the list is open fill it in, rather than leave it saying there are none.
+    watch(() => unref(skills), () => {
+        if (menu.kind !== "skill") return;
+        const query = slashQuery(unref(question));
+        if (query !== null) show("skill", filterSkills(unref(skills), query));
+    });
+
     const focusAt = (caret) => nextTick(() => {
         const el = unref(box);
         if (!el) return;
@@ -102,14 +118,23 @@ export function useAskComposer({ question, box, skills, companyId = "", projectI
         if (Number.isInteger(caret) && typeof el.setSelectionRange === "function") el.setSelectionRange(caret, caret);
     });
 
+    /* A skill from `/` or from the + menu: its name leads the question, highlighted, and what was already typed
+     * (other than the `/word` that opened the list) follows it. */
+    const chooseSkill = ({ key, name }) => {
+        skill.value = { key, name };
+        const current = String(unref(question) || "");
+        const rest = slashQuery(current) !== null ? "" : current.trim();
+        const named = `${name} `;
+        question.value = `${named}${rest}`;
+        close();
+        focusAt(named.length);
+    };
+
     /* The picked name takes the `@word`'s place so the question still reads as a sentence; the chip carries the id. */
     const pick = (item) => {
         if (!item) return;
         if (menu.kind === "skill") {
-            skill.value = { key: item.id, name: item.title };
-            question.value = "";
-            close();
-            focusAt(0);
+            chooseSkill({ key: item.id, name: item.title });
             return;
         }
         const at = menu.mention;
@@ -121,12 +146,14 @@ export function useAskComposer({ question, box, skills, companyId = "", projectI
             return;
         }
         const same = (chip) => chip.kind === item.kind && chip.id === item.id;
-        // A picked chip is the asker's own choice, so it stays when the name that may also have added it is cut.
+        // A pick from `@` writes its name into the text, so the chip lasts as long as that name does.
+        const picked = { kind: item.kind, id: item.id, title: item.title, ...(at ? { picked: true } : {}) };
         chips.value = chips.value.some(same)
-            ? chips.value.map((chip) => (same(chip) ? { kind: chip.kind, id: chip.id, title: chip.title } : chip))
-            : [...chips.value, { kind: item.kind, id: item.id, title: item.title }];
+            ? chips.value.map((chip) => (same(chip) ? picked : chip))
+            : [...chips.value, picked];
         rememberMention(unref(companyId), item);
-        const named = at ? `${item.title} ` : "";
+        // Two spaces, so the name's highlight has room and two names picked in a row keep a gap; they are one space when sent.
+        const named = at ? `${item.title}  ` : "";
         if (at) question.value = text.slice(0, at.start) + named + text.slice(at.end).replace(/^\s+/, "");
         close();
         focusAt(at ? at.start + named.length : text.length);
@@ -183,5 +210,5 @@ export function useAskComposer({ question, box, skills, companyId = "", projectI
         close();
     };
 
-    return { skill, chips, connectors, menu, activeId, loadConnectors, onInput, onKeydown, pick, close, removeChip, clearSkill, body, reset, hover: (i) => { menu.active = i; } };
+    return { skill, chips, connectors, menu, activeId, loadConnectors, onInput, onKeydown, pick, chooseSkill, needSkills, close, removeChip, clearSkill, body, reset, hover: (i) => { menu.active = i; } };
 }

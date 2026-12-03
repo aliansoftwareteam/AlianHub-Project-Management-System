@@ -18,6 +18,7 @@ import {
     ALL_CATEGORIES, asksBeforeConnect, categoryOf, connectorRows, filterBrowse, groupTools, initialsOf, needsAttention, PERMISSIONS, sortMine,
 } from '@/views/Integrations/connectorCatalog';
 import en from '@/locales/en.js';
+import { forgetConnectors } from '@/views/Integrations/connectorCache';
 
 const i18n = config.global.plugins[0];
 i18n.global.setLocaleMessage('en', en);
@@ -91,6 +92,7 @@ const callsTo = (method) => apiRequest.mock.calls.filter(([m]) => m === method).
 const cardNames = (wrapper) => wrapper.findAll('.cx-card__name').map((node) => node.text());
 
 beforeEach(() => {
+    forgetConnectors();
     apiRequest.mockReset();
     router.replace.mockReset();
     router.push.mockReset();

@@ -20,7 +20,8 @@ const DOC = 'connector_connect_policy';
 const KIND = Object.freeze({ POLICY: 'policy', REQUEST: 'request' });
 const SETTING = Object.freeze({ ALLOW: 'allow', APPROVAL: 'approval', BLOCK: 'block' });
 const SETTINGS = Object.freeze(Object.values(SETTING));
-const ROLES = Object.freeze([ROLE_OWNER, ROLE_MEMBER, ROLE_GUEST]);
+const ROLES = Object.freeze([ROLE_MEMBER, ROLE_GUEST]);
+const alwaysMay = (role) => role === ROLE_OWNER || role === ROLE_ADMIN;
 const SOURCE = Object.freeze({ ADMIN: 'admin', PERSON: 'person', ROLE: 'role', DEFAULT: 'default' });
 const REQUEST = Object.freeze({ PENDING: 'pending', APPROVED: 'approved', DECLINED: 'declined' });
 const REFUSAL = Object.freeze({ BLOCKED: 'role_blocked', APPROVAL: 'approval_needed' });
@@ -35,6 +36,7 @@ class PolicyError extends Error {
 const plain = (doc) => (doc && typeof doc.toObject === 'function' ? doc.toObject() : doc);
 const settingsDoc = (companyId, data, method) => MongoDbCrudOpration(String(companyId), { type: SCHEMA_TYPE.SETTINGS, data }, method);
 const seats = (companyId, filter) => MongoDbCrudOpration(String(companyId), { type: SCHEMA_TYPE.COMPANY_USERS, data: [{ ...filter, ...ACTIVE_SEAT }, { userId: 1, roleType: 1, userEmail: 1 }] }, 'find');
+const emailOf = async ({ companyId, userId }) => String((((await seats(companyId, { userId: String(userId) })) || [])[0] || {}).userEmail || '');
 const roleTypeOf = (companyId, userId) => require('../../Config/permissionGuard').getRoleType(companyId, userId);
 
 const entriesOf = async (companyId) => {
@@ -62,7 +64,7 @@ const ADD_CUSTOM = 'add_custom_apps';
 const defaultFor = (provider) => (provider === ADD_CUSTOM ? SETTING.APPROVAL : SETTING.ALLOW);
 
 const settingIn = (entries, { userId, provider, role }) => {
-    if (role === ROLE_ADMIN) return { setting: SETTING.ALLOW, source: SOURCE.ADMIN, roleType: role };
+    if (alwaysMay(role)) return { setting: SETTING.ALLOW, source: SOURCE.ADMIN, roleType: role };
     const rows = policiesOf(entries, provider);
     const own = rows.find((row) => row.userId && row.userId === String(userId));
     if (own) return { setting: own.setting, source: SOURCE.PERSON, roleType: role };
@@ -74,11 +76,11 @@ const settingIn = (entries, { userId, provider, role }) => {
 /* The setting that applies to one person for one app, and where it came from. */
 const settingFor = async ({ companyId, userId, provider, roleType }) => {
     const role = roleType === undefined ? await roleTypeOf(companyId, userId) : roleType;
-    return settingIn(role === ROLE_ADMIN ? [] : await entriesOf(companyId), { userId, provider, role });
+    return settingIn(alwaysMay(role) ? [] : await entriesOf(companyId), { userId, provider, role });
 };
 
 // Someone who may not add custom apps has no part in them: none is theirs to see, connect or use.
-const noCustomApps = async (companyId, userId, role) => role !== ROLE_ADMIN
+const noCustomApps = async (companyId, userId, role) => !alwaysMay(role)
     && (await settingFor({ companyId, userId, provider: ADD_CUSTOM, roleType: role })).setting === SETTING.BLOCK;
 
 /* What the person's own screen shows for each app: may connect, must ask (and whether they did), or blocked. An
@@ -86,7 +88,7 @@ const noCustomApps = async (companyId, userId, role) => role !== ROLE_ADMIN
 const stateFor = async ({ companyId, userId, provider }) => {
     const role = await roleTypeOf(companyId, userId);
     if (require('./customServers').isCustomId(provider) && await noCustomApps(companyId, userId, role)) return { setting: SETTING.BLOCK, may: false };
-    const entries = role === ROLE_ADMIN ? [] : await entriesOf(companyId);
+    const entries = alwaysMay(role) ? [] : await entriesOf(companyId);
     const { setting } = settingIn(entries, { userId, provider, role });
     if (setting === SETTING.BLOCK) return { setting, may: false };
     if (setting === SETTING.ALLOW) return { setting, may: true };
@@ -142,7 +144,7 @@ const notice = async (companyId, recipients, fields) => {
     }
 };
 
-const adminIds = async (companyId) => [...new Set(((await seats(companyId, { roleType: ROLE_ADMIN })) || []).map((row) => String(row.userId)).filter(Boolean))];
+const deciderIds = async (companyId) => [...new Set(((await seats(companyId, { roleType: { $in: [ROLE_OWNER, ROLE_ADMIN] } })) || []).map((row) => String(row.userId)).filter(Boolean))];
 
 const settingOrRefuse = (setting) => {
     if (setting === null) return null;
@@ -185,7 +187,7 @@ const list = async ({ companyId, apps }) => {
 };
 
 const setRole = async ({ companyId, provider, roleType, setting, actor }) => {
-    if (!ROLES.includes(roleType)) throw new PolicyError(400, 'A role is Owner, Member or Guest.', 'bad_role');
+    if (!ROLES.includes(roleType)) throw new PolicyError(400, 'A role is Member or Guest.', 'bad_role');
     const value = settingOrRefuse(setting);
     await replace(companyId, { kind: KIND.POLICY, provider: String(provider), roleType },
         value === null ? null : { kind: KIND.POLICY, provider: String(provider), roleType, setting: value, setBy: String(actor.id), setAt: new Date() });
@@ -205,10 +207,10 @@ const people = async ({ companyId, provider }) => {
     return Promise.all(members.map(async (member) => {
         const userId = String(member.userId);
         const own = policiesOf(entries, provider).find((row) => row.userId === userId);
-        const applies = settingIn(member.roleType === ROLE_ADMIN ? [] : entries, { userId, provider, role: member.roleType });
+        const applies = settingIn(alwaysMay(member.roleType) ? [] : entries, { userId, provider, role: member.roleType });
         const request = requestOf(entries, userId, provider);
         return {
-            userId, email: String(member.userEmail || ''), roleType: member.roleType, locked: member.roleType === ROLE_ADMIN,
+            userId, email: String(member.userEmail || ''), roleType: member.roleType, locked: alwaysMay(member.roleType),
             own: own ? own.setting : null, applies: applies.setting, source: applies.source,
             connected: connected.has(userId), request: request ? request.status : '', requestId: request ? request.id : '',
         };
@@ -219,7 +221,7 @@ const setPerson = async ({ companyId, provider, userId, setting, actor }) => {
     if (!OBJECT_ID.test(String(userId || ''))) throw new PolicyError(404, 'There is no such member.', 'unknown_member');
     const role = await roleTypeOf(companyId, userId);
     if (role === null || role === undefined) throw new PolicyError(404, 'There is no such member.', 'unknown_member');
-    if (role === ROLE_ADMIN) throw new PolicyError(409, 'An admin may always connect, so an admin has no setting of their own.', 'admin_locked');
+    if (alwaysMay(role)) throw new PolicyError(409, 'An owner or admin may always connect, so they have no setting of their own.', 'admin_locked');
     const value = settingOrRefuse(setting);
     await replace(companyId, { kind: KIND.POLICY, provider: String(provider), userId: String(userId) },
         value === null ? null : { kind: KIND.POLICY, provider: String(provider), userId: String(userId), setting: value, setBy: String(actor.id), setAt: new Date() });
@@ -242,11 +244,10 @@ const request = async ({ companyId, userId, provider, name, actor }) => {
     audit(companyId, actor, 'connector.connect_requested', provider, { userId: String(userId) });
     const server = require('./customServers').isCustomId(provider) ? await require('./customServers').definitionFor(companyId, provider) : null;
     const url = (server && server.mcp && server.mcp.url) || '';
-    await notice(companyId, await adminIds(companyId), {
+    await notice(companyId, await deciderIds(companyId), {
         key: CONNECTOR_CONNECT_REQUEST, label: 'connector connect request', from: String(userId),
         message: `A member asks to connect ${name}. Approve or decline it in Connectors › Workspace.`,
-        // The request's id lets an admin approve or decline it from the Inbox notice itself.
-        changeData: { provider: String(provider), name: String(name), userId: String(userId), requestId: entry.id, ...(url ? { url } : {}) },
+        changeData: { provider: String(provider), name: String(name), userId: String(userId), requestId: entry.id, email: await emailOf({ companyId, userId }), ...(url ? { url } : {}) },
     });
     announce(companyId, 'connect_requested');
     return { provider, request: REQUEST.PENDING };
@@ -269,6 +270,9 @@ const decide = async ({ companyId, id, decision, nameOf, actor }) => {
     if (!out || !(out.matchedCount || out.modifiedCount)) throw new PolicyError(409, 'This request was already decided or is gone.', 'request_decided');
     const row = (await entriesOf(companyId)).find((e) => e.kind === KIND.REQUEST && e.id === String(id));
     audit(companyId, actor, `connector.connect_${status}`, row.provider, { userId: row.userId });
+    await require('../Inbox/helpers/workspaceNotice').clearAnswered(companyId, {
+        key: CONNECTOR_CONNECT_REQUEST, match: { 'changeData.userId': String(row.userId), 'changeData.provider': String(row.provider) }, answeredBy: actor.id, label: 'connector connect request',
+    });
     const name = await nameOf(row.provider);
     await notice(companyId, [row.userId], {
         key: CONNECTOR_CONNECT_DECIDED, label: 'connector connect decided', from: String(actor.id),
@@ -281,5 +285,5 @@ const decide = async ({ companyId, id, decision, nameOf, actor }) => {
 
 module.exports = {
     DOC, KIND, SETTING, SETTINGS, ROLES, SOURCE, REQUEST, REFUSAL, ADD_CUSTOM, PolicyError,
-    defaultFor, settingFor, refusalFor, stateFor, approveFor, noteConnected, list, setRole, people, setPerson, request, waiting, decide,
+    defaultFor, settingFor, refusalFor, stateFor, approveFor, noteConnected, list, setRole, people, setPerson, request, waiting, decide, emailOf,
 };

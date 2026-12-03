@@ -154,7 +154,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, useId } from "vue";
+import { computed, inject, onActivated, onMounted, reactive, ref, unref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
@@ -162,7 +162,7 @@ import ConnectorTile from "./ConnectorTile.vue";
 import ConnectorSignIn from "./ConnectorSignIn.vue";
 import CustomServers from "./CustomServers.vue";
 import { CONNECTOR_ROUTE } from "@/router/ai/customize";
-import { connectorApi, goToConsent, takeReturn } from "./connectorApi";
+import { connectorApi, goToConsent, keepSeen, seenOf, takeReturn } from "./connectorApi";
 import { formatDate, providerLabel, statusLabel } from "./connectorLabels";
 import {
     ALL_CATEGORIES, asksBeforeConnect, categoriesIn, categoryOf, connectorRows, connectStateOf, filterBrowse, needsAttention, sortMine, statusDot, takesOauth
@@ -209,13 +209,21 @@ const browseAll = computed(() => [...rows.value.browse, ...rows.value.unavailabl
 const categories = computed(() => categoriesIn(browseAll.value));
 const shown = computed(() => filterBrowse(browseAll.value, { query: query.value, category: category.value }, (row) => [name(row.provider), line(row.provider), categoryName(categoryOf(row.provider))]));
 
-const load = async () => {
-    loading.value = true;
+const userId = inject("$userId", "");
+const seenKey = () => `${route.params.cid}:${unref(userId)}`;
+const hasRows = () => rows.value.mine.length + rows.value.browse.length + rows.value.unavailable.length > 0;
+
+/* A quiet read keeps what is on screen and swaps in the fresh list when it arrives: no loading line, and a failure
+ * is told only when there is nothing on screen to fall back on. */
+const load = async ({ quiet = false } = {}) => {
+    if (!quiet) loading.value = true;
     loadError.value = "";
     try {
-        rows.value = connectorRows(await connectorApi.list());
+        const list = await connectorApi.list();
+        keepSeen("list", seenKey(), list);
+        rows.value = connectorRows(list);
     } catch (e) {
-        loadError.value = e.message || t("Connectors.conn.load_failed");
+        if (!quiet || !hasRows()) loadError.value = e.message || t("Connectors.conn.load_failed");
     } finally {
         loading.value = false;
     }
@@ -307,8 +315,24 @@ const handleReturn = async () => {
 
 onMounted(async () => {
     if (!props.available || props.guest) return;
+    // Coming back from a provider's sign-in the list is about to change, so only a plain visit starts from the last one.
+    const last = route.query && route.query.connector ? null : seenOf("list", seenKey());
+    if (last) {
+        rows.value = connectorRows(last);
+        loading.value = false;
+    }
     await handleReturn();
-    await load();
+    await load({ quiet: Boolean(last) });
+});
+
+// The tab is kept alive while another tab shows, so opening it again only refreshes the list behind what is shown.
+let firstShown = true;
+onActivated(() => {
+    if (firstShown) {
+        firstShown = false;
+        return;
+    }
+    if (props.available && !props.guest) load({ quiet: true });
 });
 </script>
 

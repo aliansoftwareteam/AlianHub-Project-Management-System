@@ -49,7 +49,7 @@ export default [
         meta: { title: 'Team packs', requiresAuth: true }
     },
     {
-        path: '/:cid/ai/ask',
+        path: '/:cid/ai/ask/:threadId?',
         name: 'AiAsk',
         component: () => import(/* webpackChunkName: "ai" */ '@/views/Ai/AskPage.vue'),
         meta: { title: 'Ask', requiresAuth: true }

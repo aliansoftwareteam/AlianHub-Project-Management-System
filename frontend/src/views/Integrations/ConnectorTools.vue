@@ -18,18 +18,15 @@
                         <span>{{ $t(`Connectors.detail.group_${group.id}`) }}</span>
                         <ShellIcon :name="folded.has(group.id) ? 'chevronRight' : 'chevronDown'" :size="14" />
                     </button>
-                    <select
+                    <ConnectorLevelMenu
                         v-if="state.live && group.id !== 'gone'"
-                        class="ah-input ct__group-select"
                         :value="groupLevel(group)"
+                        :options="groupOptions"
                         :disabled="Boolean(state.busy)"
-                        :aria-label="$t('Connectors.page.group_permission', { group: $t(`Connectors.detail.group_${group.id}`) })"
-                        :data-test="`cx-group-permission-${group.id}`"
-                        @change="chooseGroup(group, $event.target.value)"
-                    >
-                        <option v-for="permission in LEVELS" :key="permission" :value="permission">{{ $t(`Connectors.detail.permission_${permission}`) }}</option>
-                        <option :value="CUSTOM">{{ $t('Connectors.page.custom') }}</option>
-                    </select>
+                        :label="$t('Connectors.page.group_permission', { group: $t(`Connectors.detail.group_${group.id}`) })"
+                        :test-id="`cx-group-permission-${group.id}`"
+                        @pick="chooseGroup(group, $event)"
+                    />
                 </header>
 
                 <ul v-if="!folded.has(group.id)" class="ah-card ct__list" role="list">
@@ -40,29 +37,16 @@
                                 <span v-if="tool.on === false" class="ah-chip ah-chip--sm" :data-test="`cx-tool-unavailable-${tool.key}`">{{ $t('Connectors.detail.unavailable') }}</span>
                             </span>
                             <span class="ct__about" :class="{ 'is-open': opened.has(tool.key) }">{{ aboutTool(tool) }}</span>
-                            <span
+                            <ConnectorLevelMenu
                                 v-if="!tool.gone"
                                 class="ct__levels"
-                                role="group"
-                                :aria-label="$t('Connectors.detail.permission_label', { tool: state.toolName(tool) })"
-                                :data-test="`cx-tool-${state.live ? 'permission' : 'level'}-${tool.key}`"
-                            >
-                                <button
-                                    v-for="permission in LEVELS"
-                                    :key="permission"
-                                    type="button"
-                                    class="ct__level"
-                                    :class="{ 'is-on': tool.permission === permission }"
-                                    :aria-pressed="tool.permission === permission ? 'true' : 'false'"
-                                    :aria-label="$t(`Connectors.detail.permission_${permission}`)"
-                                    :title="$t(`Connectors.detail.permission_${permission}`)"
-                                    :disabled="!state.live || Boolean(state.busy)"
-                                    :data-test="`cx-tool-set-${tool.key}-${permission}`"
-                                    @click="choose(tool, permission)"
-                                >
-                                    <ShellIcon :name="ICONS[permission]" :size="15" />
-                                </button>
-                            </span>
+                                :value="tool.permission"
+                                :options="toolOptions(tool)"
+                                :disabled="!state.live || Boolean(state.busy)"
+                                :label="$t('Connectors.detail.permission_label', { tool: state.toolName(tool) })"
+                                :test-id="`cx-tool-${state.live ? 'permission' : 'level'}-${tool.key}`"
+                                @pick="choose(tool, $event)"
+                            />
                             <button type="button" class="ct__more" :aria-expanded="opened.has(tool.key) ? 'true' : 'false'" :aria-label="$t('Connectors.page.tool_details', { tool: state.toolName(tool) })" :data-test="`cx-tool-more-${tool.key}`" @click="opened = toggled(opened, tool.key)">
                                 <ShellIcon :name="opened.has(tool.key) ? 'chevronDown' : 'chevronRight'" :size="14" />
                             </button>
@@ -92,6 +76,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
+import ConnectorLevelMenu from "./ConnectorLevelMenu.vue";
 import { PERMISSIONS, groupTools } from "./connectorCatalog";
 
 defineOptions({ name: "ConnectorTools" });
@@ -105,8 +90,8 @@ const props = defineProps({
 
 // "Allow for this chat" is chosen from a chat, never from this page.
 const LEVELS = Object.freeze(PERMISSIONS.filter((permission) => permission !== "chat"));
-const ICONS = Object.freeze({ allow: "checkCircle", approval: "hand", blocked: "ban" });
 const CUSTOM = "custom";
+const ICONS = Object.freeze({ allow: "checkCircle", chat: "checkCircle", approval: "hand", blocked: "ban", [CUSTOM]: "edit" });
 const LIST_PROBLEMS = Object.freeze(["unreachable", "broken", "not_connected", "provider_off", "role_blocked", "approval_needed"]);
 
 const { t } = useI18n();
@@ -122,6 +107,14 @@ const note = computed(() => {
     if (props.toolsFrom === "reviewed") return t("Connectors.page.reviewed_note");
     return props.state.tools.length && !props.connected ? t("Connectors.page.preview_note") : "";
 });
+
+const groupOptions = computed(() => [
+    ...LEVELS.map((value) => ({ value, label: t(`Connectors.detail.permission_${value}`), icon: ICONS[value] })),
+    { value: CUSTOM, label: t("Connectors.page.mix"), icon: ICONS[CUSTOM] }
+]);
+
+const levelOption = (value) => ({ value, label: t(`Connectors.detail.permission_${value}`), icon: ICONS[value] });
+const toolOptions = (tool) => (tool.permission === "chat" ? PERMISSIONS.map(levelOption) : LEVELS.map(levelOption));
 
 const aboutTool = (tool) => (tool.outside && tool.outside.description) || tool.description || "";
 
@@ -148,7 +141,7 @@ const toggled = (set, key) => {
     return next;
 };
 const choose = (tool, permission) => {
-    if (tool.permission !== permission) props.state.setPermission(tool, permission);
+    if (LEVELS.includes(permission) && tool.permission !== permission) props.state.setPermission(tool, permission);
 };
 </script>
 
@@ -157,12 +150,11 @@ const choose = (tool, permission) => {
 .ct__lead { margin: 0; font: var(--text-body); color: var(--ink-2); }
 .ct__text { margin: 0; }
 .ct__status { min-height: 1em; }
-.ct__group-select { width: auto; min-width: 0; }
 .ct__problem { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border-radius: var(--r-card); background: var(--warn-bg); color: var(--warn-ink); font: var(--text-small); }
 .ct__group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ct__group-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .ct__group-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; font: 600 13.5px/1.3 var(--font-ui); color: var(--ink); cursor: pointer; border-radius: var(--r-input); }
-.ct__group-toggle:focus-visible, .ct__level:focus-visible, .ct__more:focus-visible { outline: none; box-shadow: var(--focus); }
+.ct__group-toggle:focus-visible, .ct__more:focus-visible { outline: none; box-shadow: var(--focus); }
 .ct__list { list-style: none; margin: 0; padding: 0 14px; min-width: 0; }
 .ct__row { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--hairline); }
 .ct__row:first-child { border-top: 0; }
@@ -171,10 +163,7 @@ const choose = (tool, permission) => {
 .ct__name { font: var(--text-body); color: var(--ink); overflow-wrap: anywhere; }
 .ct__about { font: var(--text-small); color: var(--ink-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ct__about.is-open { white-space: normal; overflow-wrap: anywhere; }
-.ct__levels { grid-column: 3; display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r-input); background: var(--fill); }
-.ct__level { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r-chip); background: transparent; color: var(--ink-2); cursor: pointer; }
-.ct__level.is-on { background: var(--surface); border-color: var(--border); color: var(--ink); }
-.ct__level:disabled { cursor: default; }
+.ct__levels { grid-column: 3; }
 .ct__more { grid-column: 4; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; border-radius: var(--r-input); }
 .ct__changed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: var(--r-input); background: var(--warn-bg); }
 .ct__changed-text { font: var(--text-small); color: var(--warn-ink); }

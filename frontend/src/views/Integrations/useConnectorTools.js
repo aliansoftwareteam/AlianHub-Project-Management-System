@@ -1,6 +1,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { connectorApi } from "./connectorApi";
+import { keepListing, keptListing } from "./connectorCache";
 
 /* The tools of one connector page, shared by its two tabs. With a connection they are listed from the person's own
  * one and their levels can be set; without one they are the fixed preview the page was given. */
@@ -9,6 +10,7 @@ export const useConnectorTools = (connectionId, preview) => {
 
     const listed = ref([]);
     const listStatus = ref("");
+    const overview = ref("");
     const loading = ref(false);
     const loadError = ref("");
     const saveError = ref("");
@@ -19,20 +21,28 @@ export const useConnectorTools = (connectionId, preview) => {
     const tools = computed(() => (live.value ? listed.value : preview.value));
     const toolName = (tool) => (tool.label && te(tool.label) ? t(tool.label) : tool.tool || tool.key);
 
-    const load = async () => {
+    const remember = () => {
+        if (connectionId.value && listStatus.value === "ok") keepListing(connectionId.value, { tools: listed.value, status: listStatus.value, overview: overview.value });
+    };
+
+    const load = async ({ fresh = false } = {}) => {
         const asked = connectionId.value;
-        listed.value = [];
-        listStatus.value = "";
+        const kept = asked && !fresh ? keptListing(asked) : null;
+        listed.value = kept ? kept.tools : [];
+        listStatus.value = kept ? kept.status : "";
+        overview.value = kept ? kept.overview : "";
         loadError.value = "";
         saveError.value = "";
         saved.value = "";
-        if (!asked) return;
+        if (!asked || kept) return;
         loading.value = true;
         try {
-            const out = await connectorApi.connectionTools(asked);
+            const out = await connectorApi.connectionTools(asked, fresh);
             if (asked !== connectionId.value) return;
             listed.value = out?.tools || [];
             listStatus.value = out?.status || "";
+            overview.value = out?.overview || "";
+            remember();
         } catch (e) {
             if (asked === connectionId.value) loadError.value = e.message || t("Connectors.detail.tools_failed");
         } finally {
@@ -43,6 +53,7 @@ export const useConnectorTools = (connectionId, preview) => {
     const keep = (views) => {
         const byKey = new Map(views.map((view) => [view.key, view]));
         listed.value = listed.value.map((held) => (byKey.has(held.key) ? { ...held, ...byKey.get(held.key) } : held));
+        remember();
     };
 
     const save = async (mark, run, message) => {
@@ -69,7 +80,7 @@ export const useConnectorTools = (connectionId, preview) => {
         async () => (await connectorApi.setTools(connectionId.value, group.tools.map((tool) => tool.key), permission)).tools,
         () => t("Connectors.page.group_saved"));
 
-    watch(connectionId, load, { immediate: true });
+    watch(connectionId, () => load(), { immediate: true });
 
-    return { tools, live, listStatus, loading, loadError, saveError, saved, busy, toolName, load, setPermission, lookedAt, setGroup };
+    return { tools, live, listStatus, overview, loading, loadError, saveError, saved, busy, toolName, load, setPermission, lookedAt, setGroup };
 };

@@ -14,7 +14,7 @@
 
                 <template v-else-if="detail">
                     <header class="cp__head">
-                        <ConnectorTile :provider="detail.provider" :name="name" size="lg" />
+                        <ConnectorTile :provider="detail.provider" :name="name" :icon="detail.icon" size="lg" />
                         <div class="cp__id">
                             <h1 class="ah-h2 cp__title" data-test="cx-page-name">{{ name }}</h1>
                             <p class="cp__line">{{ sourceName }} · {{ line }}</p>
@@ -24,21 +24,34 @@
                                 <span v-if="!attention && !confirming" class="ah-chip cp__added" data-test="cx-page-added">
                                     <ShellIcon name="check" :size="14" />{{ $t('Connectors.conn.status_connected') }}
                                 </span>
-                                <template v-if="confirming">
-                                    <span class="ah-small cp__confirm">{{ $t('Connectors.conn.confirm_disconnect', { provider: name }) }}</span>
-                                    <button type="button" class="ah-btn ah-btn--danger ah-btn--sm" :disabled="busy === 'disconnect'" data-test="cx-page-disconnect-confirm" @click="disconnect">
-                                        {{ busy === 'disconnect' ? $t('Connectors.conn.disconnecting') : $t('Connectors.conn.disconnect') }}
-                                    </button>
-                                    <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :disabled="busy === 'disconnect'" @click="confirming = false">{{ $t('Connectors.conn.cancel') }}</button>
-                                </template>
-                                <button v-else-if="attention" type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy === 'connect'" data-test="cx-page-reconnect" @click="reconnect">{{ $t('Connectors.conn.reconnect') }}</button>
+                                <button v-if="attention" type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy === 'connect'" data-test="cx-page-reconnect" @click="reconnect">{{ $t('Connectors.conn.reconnect') }}</button>
                             </template>
 
-                            <template v-if="removing">
-                                <span class="ah-small cp__confirm">{{ $t('Connectors.custom.confirm_disconnect', { name }) }}</span>
-                                <button type="button" class="ah-btn ah-btn--danger ah-btn--sm" :disabled="busy === 'remove'" data-test="cx-page-remove-confirm" @click="removeMine">{{ $t('Connectors.custom.remove') }}</button>
-                                <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :disabled="busy === 'remove'" @click="removing = false">{{ $t('Connectors.conn.cancel') }}</button>
-                            </template>
+                            <ConnectorConfirmDialog
+                                :open="confirming"
+                                :title="$t('Connectors.custom.disconnect_title', { name })"
+                                :body="$t('Connectors.custom.disconnect_body', { name })"
+                                :confirm-label="$t('Connectors.conn.disconnect')"
+                                :busy-label="$t('Connectors.conn.disconnecting')"
+                                :cancel-label="$t('Connectors.conn.cancel')"
+                                :busy="busy === 'disconnect'"
+                                ok-test="cx-page-disconnect-confirm"
+                                @confirm="disconnect"
+                                @cancel="confirming = false"
+                            />
+                            <ConnectorConfirmDialog
+                                :open="removing"
+                                :title="$t('Connectors.custom.remove_title', { name })"
+                                :body="$t('Connectors.custom.remove_body')"
+                                :confirm-label="$t('Connectors.custom.remove')"
+                                :busy-label="$t('Connectors.custom.removing')"
+                                :cancel-label="$t('Connectors.conn.cancel')"
+                                icon="trash"
+                                :busy="busy === 'remove'"
+                                ok-test="cx-page-remove-confirm"
+                                @confirm="removeMine"
+                                @cancel="removing = false"
+                            />
 
                             <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :aria-label="$t('Connectors.page.share')" :title="$t('Connectors.page.share')" data-test="cx-page-share" @click="share">
                                 <ShellIcon name="upload" :size="16" />
@@ -132,7 +145,9 @@ import ConnectorTile from "./ConnectorTile.vue";
 import ConnectorSignIn from "./ConnectorSignIn.vue";
 import ConnectorTools from "./ConnectorTools.vue";
 import ConnectorOverview from "./ConnectorOverview.vue";
+import ConnectorConfirmDialog from "./ConnectorConfirmDialog.vue";
 import { useConnectorTools } from "./useConnectorTools";
+import { keepDetail, keptDetail } from "./connectorCache";
 import { connectorApi, goToConsent, rememberReturn } from "./connectorApi";
 import { productLabel, providerLabel } from "./connectorLabels";
 import { asksBeforeConnect, connectStateOf, needsAttention, takesOauth } from "./connectorCatalog";
@@ -181,7 +196,7 @@ const catalogText = (suffix, fallback) => {
     return te(key) ? t(key) : t(fallback, { provider: name.value });
 };
 const line = computed(() => catalogText("line", "Connectors.catalog.default_line"));
-const about = computed(() => catalogText("about", detail.value.custom ? "Connectors.page.custom_about" : "Connectors.page.default_about"));
+const about = computed(() => toolsState.overview || catalogText("about", detail.value.custom ? "Connectors.page.custom_about" : "Connectors.page.default_about"));
 
 const toolsConnectionId = computed(() => (detail.value && connected.value ? detail.value.connection.connectionId : ""));
 const toolsState = reactive(useConnectorTools(toolsConnectionId, computed(() => detail.value?.tools || [])));
@@ -226,7 +241,7 @@ const refreshTools = async () => {
     notice.value = "";
     error.value = "";
     await load({ quiet: true });
-    await toolsState.load();
+    await toolsState.load({ fresh: true });
     if (!loadError.value && !toolsState.loadError) notice.value = t("Connectors.page.tools_refreshed");
 };
 const share = async () => {
@@ -262,6 +277,7 @@ const load = async ({ quiet = false } = {}) => {
         const out = await connectorApi.detail(asked);
         if (asked !== provider.value) return;
         detail.value = out;
+        keepDetail(asked, out);
         picked.value = [...(out.connection.products || [])];
     } catch (e) {
         if (asked !== provider.value) return;
@@ -364,7 +380,15 @@ watch(provider, () => {
     busy.value = "";
     confirming.value = false;
     signingIn.value = null;
-    load();
+    const kept = keptDetail(provider.value);
+    if (!kept) {
+        load();
+        return;
+    }
+    detail.value = kept;
+    picked.value = [...(kept.connection.products || [])];
+    loadError.value = "";
+    loading.value = false;
 }, { immediate: true });
 </script>
 
@@ -378,7 +402,6 @@ watch(provider, () => {
 .cp__title { overflow-wrap: anywhere; }
 .cp__line { margin: 0; font: var(--text-small); color: var(--ink-2); }
 .cp__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: 100%; }
-.cp__confirm { flex: 1 1 100%; color: var(--ink); }
 .cp__why { margin: 0; max-width: 320px; }
 .cp__notice { margin: 0; padding: 10px 14px; border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--hairline); font: var(--text-body); color: var(--ink); max-width: 1080px; }
 .cp__added { gap: 6px; }

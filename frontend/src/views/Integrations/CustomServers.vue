@@ -12,6 +12,9 @@
 
         <article v-for="s in servers" :key="s.serverId" class="csv__row" :data-test="`csv-row-${s.serverId}`">
             <div class="csv__head">
+                <button type="button" class="csv__logo" tabindex="-1" aria-hidden="true" :data-test="`csv-logo-${s.serverId}`" @click="openPage(s)">
+                    <ConnectorTile :provider="s.provider" :name="s.name" :icon="s.icon" />
+                </button>
                 <button type="button" class="csv__name" :aria-label="$t('Connectors.screen.open_detail', { provider: s.name })" :data-test="`csv-open-${s.serverId}`" @click="openPage(s)">{{ s.name }}</button>
                 <span v-if="s.awaitingApproval" class="ah-chip ah-chip--warn ah-chip--sm" :data-test="`csv-awaiting-${s.serverId}`">{{ $t('Connectors.custom.awaiting_approval') }}</span>
                 <span v-else-if="s.status === 'needs_app'" class="ah-chip ah-chip--warn ah-chip--sm">{{ $t('Connectors.custom.status_needs_app') }}</span>
@@ -83,21 +86,25 @@
                     <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" :data-test="`csv-tools-${s.serverId}`" @click="openPage(s, { tab: 'permissions' })">{{ $t('Connectors.custom.tools') }}</button>
                     <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :data-test="`csv-rename-${s.serverId}`" @click="startRename(s)">{{ $t('Connectors.custom.rename') }}</button>
                 </template>
-                <button v-if="s.mayManage" type="button" class="ah-btn ah-btn--ghost ah-btn--sm csv__danger" :disabled="busy === s.serverId" :data-test="`csv-remove-${s.serverId}`" @click="remove(s)">{{ $t('Connectors.custom.remove') }}</button>
+                <button v-if="s.mayManage && !s.mayDecide" type="button" class="ah-btn ah-btn--ghost ah-btn--sm csv__danger" :disabled="busy === s.serverId" :data-test="`csv-remove-${s.serverId}`" @click="remove(s)">{{ $t('Connectors.custom.remove') }}</button>
             </div>
 
-            <button
-                v-if="isAdmin"
-                type="button"
-                class="ah-btn ah-btn--ghost ah-btn--sm csv__who"
-                :aria-expanded="whoOpen === s.serverId ? 'true' : 'false'"
-                :data-test="`csv-who-${s.serverId}`"
-                @click="whoOpen = whoOpen === s.serverId ? '' : s.serverId"
-            >{{ whoOpen === s.serverId ? $t('Connectors.policy.hide') : $t('Connectors.policy.who_can_connect') }}</button>
-            <ConnectPolicy v-if="isAdmin && whoOpen === s.serverId" :provider="s.provider" />
         </article>
 
         <AddCustomConnector v-if="adding" @close="adding = false" @added="load" />
+        <ConnectorConfirmDialog
+            :open="Boolean(asking)"
+            :title="asking && asking.kind === 'remove' ? $t('Connectors.custom.remove_title', { name: askingName }) : $t('Connectors.custom.disconnect_title', { name: askingName })"
+            :body="asking && asking.kind === 'remove' ? $t('Connectors.custom.remove_body') : $t('Connectors.custom.disconnect_body', { name: askingName })"
+            :confirm-label="asking && asking.kind === 'remove' ? $t('Connectors.custom.remove') : $t('Connectors.custom.disconnect')"
+            :busy-label="asking && asking.kind === 'remove' ? $t('Connectors.custom.removing') : $t('Connectors.custom.disconnecting')"
+            :cancel-label="$t('Connectors.custom.cancel')"
+            :icon="asking && asking.kind === 'remove' ? 'trash' : 'logout'"
+            :busy="askingBusy"
+            ok-test="csv-confirm-ok"
+            @confirm="confirmAsked"
+            @cancel="asking = null"
+        />
     </section>
 </template>
 
@@ -109,10 +116,10 @@ import { CONNECTOR_ROUTE } from "@/router/ai/customize";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 import AddCustomConnector from "./AddCustomConnector.vue";
-import ConnectPolicy from "./ConnectPolicy.vue";
+import ConnectorTile from "./ConnectorTile.vue";
+import ConnectorConfirmDialog from "./ConnectorConfirmDialog.vue";
 import { connectStateOf } from "./connectorCatalog";
-import { useStore } from "vuex";
-import { ROLE_ADMIN } from "@/utils/roles";
+import { forgetConnectors } from "./connectorCache";
 
 defineOptions({ name: "CustomServers" });
 
@@ -133,9 +140,6 @@ const addsWithApproval = ref(false);
 const loading = ref(true);
 const loadError = ref("");
 const busy = ref("");
-const whoOpen = ref("");
-const store = useStore();
-const isAdmin = computed(() => Number(store?.getters?.["settings/companyUserDetail"]?.roleType) === ROLE_ADMIN);
 const mayConnect = (s) => connectStateOf(s.allowed) === "connect";
 const adding = ref(false);
 const renaming = ref("");
@@ -184,6 +188,7 @@ const act = async (s, run, failKey) => {
     try {
         const res = await run();
         if (!res?.data?.status) { errors[s.serverId] = res?.data?.statusText || t(failKey); return false; }
+        forgetConnectors();
         return res;
     } catch (e) {
         errors[s.serverId] = refusalOf(e, failKey);
@@ -214,9 +219,15 @@ const saveToken = async (s) => {
     if (res) await load();
 };
 
-const disconnect = async (s) => {
-    // eslint-disable-next-line no-alert
-    if (!s.connection.connectionId || !window.confirm(t("Connectors.custom.confirm_disconnect", { name: s.name }))) return;
+// The dialog asks before a connection ends or an app is removed: { kind: "disconnect" | "remove", server }.
+const asking = ref(null);
+const askingName = computed(() => (asking.value ? asking.value.server.name : ""));
+const askingBusy = computed(() => Boolean(asking.value) && busy.value === asking.value.server.serverId);
+
+const disconnect = (s) => {
+    if (s.connection.connectionId) asking.value = { kind: "disconnect", server: s };
+};
+const endConnection = async (s) => {
     if (await act(s, () => apiRequest("delete", `${env.CONNECTORS}/connections/${s.connection.connectionId}`), "Connectors.custom.connect_failed")) await load();
 };
 
@@ -238,9 +249,16 @@ const rename = async (s) => {
     }
 };
 
-const remove = async (s) => {
-    // eslint-disable-next-line no-alert
-    if (!window.confirm(t("Connectors.custom.confirm_remove", { name: s.name }))) return;
+const remove = (s) => {
+    asking.value = { kind: "remove", server: s };
+};
+const confirmAsked = async () => {
+    const { kind, server } = asking.value;
+    if (kind === "disconnect") await endConnection(server);
+    else await removeServer(server);
+    asking.value = null;
+};
+const removeServer = async (s) => {
     if (await act(s, () => apiRequest("delete", `${SERVERS}/${s.serverId}`), "Connectors.custom.remove_failed")) {
         await load();
     }
@@ -260,7 +278,6 @@ onMounted(load);
 
 <style scoped>
 .csv__policy { margin: 0; color: var(--ink-2); }
-.csv__who { align-self: flex-start; }
 .csv { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; max-width: 900px; margin-bottom: 14px; background: var(--surface); }
 .csv__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .csv__title { font: 600 13px/1.2 var(--font-ui); color: var(--ink); }
@@ -270,6 +287,7 @@ onMounted(load);
 .csv__name { padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; font: 600 13px/1.2 var(--font-ui); color: var(--ink); overflow-wrap: anywhere; border-radius: var(--r-input); }
 .csv__name:hover { text-decoration: underline; }
 .csv__name:focus-visible { outline: none; box-shadow: var(--focus); }
+.csv__logo { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--r-input); }
 .csv__state { color: var(--ink-2); }
 .csv__meta { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
 .csv__form { display: flex; flex-direction: column; gap: 8px; max-width: 520px; }

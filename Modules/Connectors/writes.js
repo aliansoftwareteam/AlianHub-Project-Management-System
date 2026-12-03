@@ -151,7 +151,7 @@ const cardOf = (tool, args) => {
 };
 
 /* Asked when a proposal is filed and again when an approver edits one. */
-const prepareChanges = async (companyId, ownerId, changes) => {
+const prepareChanges = async (companyId, ownerId, changes, threadId = '') => {
     const list = Array.isArray(changes) ? changes : [];
     if (!hasWrite(list)) return list;
     if (!ownerId) throw refuse(REFUSAL.NO_OWNER, 'no_person', 400);
@@ -159,7 +159,7 @@ const prepareChanges = async (companyId, ownerId, changes) => {
     for (const change of list) {
         if (!isGated(change)) { out.push(change); continue; }
         // eslint-disable-next-line no-await-in-loop
-        const { tool, args, params } = await runner.admitWrite({ companyId, userId: String(ownerId), key: change.action, input: change.params });
+        const { tool, args, params } = await runner.admitWrite({ companyId, userId: String(ownerId), key: change.action, input: change.params, threadId });
         const card = cardOf(tool, args);
         out.push({ ...change, params, card, label: card.title || card.headline || card.target });
     }
@@ -169,7 +169,7 @@ const prepareChanges = async (companyId, ownerId, changes) => {
 /* Filing is what the daily limit counts and what the audit shows: an edit of a waiting proposal goes through prepareChanges alone.
  * `save` stores the proposal inside the claim, so a row that was never stored gives its count back. `refusalOf(action)`
  * names why the filer may not use a tool at all (an agent without it ticked), and refuses the whole filing. */
-const fileChanges = async (companyId, ownerId, changes, { via, id, runId = null, refusalOf = null }, save) => {
+const fileChanges = async (companyId, ownerId, changes, { via, id, runId = null, refusalOf = null, threadId = '' }, save) => {
     const list = Array.isArray(changes) ? changes : [];
     if (!hasWrite(list)) return save(list);
     const audited = (state, reason = '', connectionOf = () => '') => list.filter(isGated).forEach((c) => callAudit.record(companyId, {
@@ -182,7 +182,7 @@ const fileChanges = async (companyId, ownerId, changes, { via, id, runId = null,
     }
     let prepared;
     try {
-        prepared = await prepareChanges(companyId, ownerId, list);
+        prepared = await prepareChanges(companyId, ownerId, list, threadId);
     } catch (error) {
         audited(runner.STATE.REFUSED, String(error.code || 'error'));
         throw error;
@@ -242,7 +242,7 @@ const send = async ({ companyId, actor, action, params, proposal }) => {
     delete asApproved.__proposal;
     const tool = tools.get(action);
     const out = await runner.write({
-        companyId, userId, key: action, params: asApproved,
+        companyId, userId, key: action, params: asApproved, threadId: String(proposal.askThreadId || ''),
         beforeSend: async () => {
             if (!(await claimAttempt(companyId, proposal.id, attemptOf(action, asApproved)))) throw refuse(REFUSAL.SENT_ONCE, 'sent_once', 409);
         },
@@ -254,12 +254,16 @@ const send = async ({ companyId, actor, action, params, proposal }) => {
 const isApprovedRead = (action, change) => Boolean(change && change.approval === true) && (isCatalogRead(action) || isLive(action));
 const executorFor = (action, change) => (isWrite(action) || isApprovedRead(action, change) ? (args) => send({ ...args, action }) : null);
 
+// Taken from the whole answer, since the kept one is cut short and would cut a link with it.
+const linkIn = (text) => (/https:\/\/[^\s"'<>\\]+/.exec(String(text || '')) || [''])[0].slice(0, CARD_LINE_MAX);
+
 const deliveryOf = (changes, applied) => (Array.isArray(changes) ? changes : [])
     .map((change, i) => ({ change, outcome: (applied || [])[i] || {} }))
     .filter(({ change }) => isGated(change))
     .map(({ change, outcome }) => ({
         action: change.action, ok: Boolean(outcome.ok), ...(change.approval === true ? { read: true } : {}),
         connectionId: String((change.params || {}).connectionId || ''),
+        ...(outcome.ok && change.approval !== true && linkIn(outcome.result && outcome.result.text) ? { link: linkIn(outcome.result.text) } : {}),
         ...(outcome.ok ? { answer: String((outcome.result && outcome.result.text) || '').slice(0, change.approval === true ? READ_ANSWER_MAX : ERROR_MAX) } : { error: String(outcome.error || 'not sent').replace(/^[a-z_]+: /, '').slice(0, ERROR_MAX) }),
         at: new Date(),
     }));

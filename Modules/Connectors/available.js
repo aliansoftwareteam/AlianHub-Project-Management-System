@@ -3,6 +3,7 @@ const tools = require('./tools');
 const connections = require('./resolveConnection');
 const connectionTools = require('./connectionTools');
 const toolPermissions = require('./toolPermissions');
+const chatGrants = require('./chatGrants');
 
 // The one place AI chat and agents learn which connector tools a person can use, so they never disagree.
 
@@ -32,7 +33,9 @@ const showsBlocked = (purpose) => purpose === PURPOSE.ASK;
 const waitsForOwner = (kind, permission, purpose) => purpose === PURPOSE.AGENT && kind === tools.KIND.READ
     && (permission === PERMISSION.APPROVAL || permission === PERMISSION.CHAT);
 
-const catalogApp = async ({ companyId, userId, provider, name, purpose }) => {
+const allowedHere = (grants, connectionId) => (tool) => grants.some((g) => g.key === (tool.permissionKey || tool.key) && g.connectionId === String(connectionId));
+
+const catalogApp = async ({ companyId, userId, provider, name, purpose, grants }) => {
     let connection;
     try {
         connection = await connections.resolveConnection({ companyId: String(companyId), userId: String(userId), provider });
@@ -45,7 +48,8 @@ const catalogApp = async ({ companyId, userId, provider, name, purpose }) => {
     const blocked = [];
     catalogOf(provider).filter(tools.isOn).forEach((tool) => {
         const permission = toolPermissions.permissionOf(tool, connection);
-        if (permission === PERMISSION.BLOCKED) {
+        if (permission === PERMISSION.BLOCKED && allowedHere(grants, connection.connectionId)(tool)) usable.push(Object.freeze({ ...tool, permission }));
+        else if (permission === PERMISSION.BLOCKED) {
             leftOut.push({ key: tool.key, kind: tool.kind, reason: LEFT_OUT.BLOCKED });
             if (showsBlocked(purpose)) blocked.push(Object.freeze({ ...tool, permission }));
         } else if (waitsForOwner(tool.kind, permission, purpose)) leftOut.push({ key: tool.key, kind: tool.kind, reason: LEFT_OUT.APPROVAL });
@@ -63,15 +67,17 @@ const reasonLeftOut = (view, purpose) => {
     return '';
 };
 
-const liveApp = async ({ companyId, userId, provider, name, purpose, timeoutMs }) => {
+const liveApp = async ({ companyId, userId, provider, name, purpose, timeoutMs, grants }) => {
     const [listing] = await connectionTools.listMine({ companyId, userId, providers: [provider], timeoutMs });
     if (listing.status !== STATUS.OK) return appOf(provider, name, listing.status);
     const definition = connectionTools.liveDefinition(provider);
     const usable = [];
     const leftOut = [];
     const blocked = [];
+    const granted = allowedHere(grants, listing.connectionId);
     listing.tools.forEach((view) => {
-        const reason = reasonLeftOut(view, purpose);
+        const inChat = view.permission === PERMISSION.BLOCKED && view.usable && !view.gone && granted({ key: view.key });
+        const reason = inChat ? '' : reasonLeftOut(view, purpose);
         if (reason) leftOut.push({ key: view.key, kind: view.access, reason });
         else usable.push(connectionTools.runnableOfView(definition, view));
         if (reason === LEFT_OUT.BLOCKED && showsBlocked(purpose)) blocked.push(connectionTools.runnableOfView(definition, view));
@@ -87,16 +93,18 @@ const providersAsked = (provider, names) => {
 };
 
 /* `provider` left out means every app switched on here. An app that is unreachable, not connected or switched off is
- * reported as that, never as having no tools. A Blocked tool is never in `tools`; for AI chat it is in `blocked`. */
-const available = async ({ companyId, userId, kind, provider, product, purpose = PURPOSE.ASK, timeoutMs = connectionTools.LIST_TIMEOUT_MS } = {}) => {
+ * reported as that, never as having no tools. A Blocked tool is never in `tools`, unless its owner allowed it for the
+ * AI chat `threadId`; for AI chat the others are in `blocked`. */
+const available = async ({ companyId, userId, kind, provider, product, purpose = PURPOSE.ASK, timeoutMs = connectionTools.LIST_TIMEOUT_MS, threadId = '' } = {}) => {
     const names = known();
+    const grants = purpose === PURPOSE.ASK && threadId && userId ? await chatGrants.grantsOf({ companyId, userId, threadId }) : [];
     const apps = await Promise.all(providersAsked(provider, names).map((id) => {
         const name = names.get(id);
         if (!isOn(id)) return appOf(id, name, STATUS.OFF);
         if (!userId) return appOf(id, name, STATUS.NOT_CONNECTED);
         return isLive(id)
-            ? liveApp({ companyId, userId, provider: id, name, purpose, timeoutMs })
-            : catalogApp({ companyId, userId, provider: id, name, purpose });
+            ? liveApp({ companyId, userId, provider: id, name, purpose, timeoutMs, grants })
+            : catalogApp({ companyId, userId, provider: id, name, purpose, grants });
     }));
     const keep = fits({ kind, product });
     const narrowed = apps.map((app) => ({ ...app, tools: app.tools.filter(keep), blocked: app.blocked.filter(keep), leftOut: app.leftOut.filter((entry) => !kind || entry.kind === kind) }));

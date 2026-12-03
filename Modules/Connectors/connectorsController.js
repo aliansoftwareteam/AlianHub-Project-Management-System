@@ -1,6 +1,6 @@
 const { tenantOf, TenantError } = require('../../Config/tenant');
 const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
-const { ROLE_GUEST, ROLE_ADMIN } = require('../../Config/roleTypes');
+const { ROLE_GUEST } = require('../../Config/roleTypes');
 const store = require('../../Config/secrets');
 const logger = require('../../Config/loggerConfig');
 const { requestAddress } = require('../../utils/requestAddress');
@@ -29,7 +29,7 @@ const personOrRefuse = async (req, res) => {
     if (req.apiToken) { refuse(res, 403, 'An API token cannot hold or manage a personal connection.'); return null; }
     const role = await getRoleType(companyId, req.uid);
     if (role === null || role === undefined || role === ROLE_GUEST) { refuse(res, 403, 'Only a member of this workspace can connect an account.'); return null; }
-    return { companyId, userId: String(req.uid), manager: isPrivileged(role), admin: role === ROLE_ADMIN, actor: { id: String(req.uid), ip: requestAddress(req) } };
+    return { companyId, userId: String(req.uid), manager: isPrivileged(role), actor: { id: String(req.uid), ip: requestAddress(req) } };
 };
 
 /* Only the message of an error this module made itself is sent or logged; anything else is named by its type, so
@@ -170,7 +170,8 @@ const ownConnectionOrRefuse = async (who, req, res) => {
  * server, and the server's own words travel as outside content. */
 exports.connectionTools = handle('list a connection\'s tools', 'Tools fetched.', async (who, req, res) => {
     const row = await ownConnectionOrRefuse(who, req, res);
-    return row ? toolPermissions.listFor({ companyId: who.companyId, userId: who.userId, row }) : undefined;
+    // The page may reuse what the app's server listed a few minutes ago; Refresh tools asks for a fresh list.
+    return row ? toolPermissions.listFor({ companyId: who.companyId, userId: who.userId, row, reuse: String((req.query || {}).fresh || '') !== '1' }) : undefined;
 });
 
 /* Only the connection's owner sets how each tool of it may be used. */
@@ -185,10 +186,9 @@ exports.setTools = handle('change a connection\'s tools', 'Tools updated.', asyn
     return row ? toolPermissions.changeMany({ companyId: who.companyId, row, body: req.body, actor: who.actor }) : undefined;
 });
 
-/* Only an admin sets who may connect an app (task 116, decision 8): not an owner, so an owner cannot lift their own limit. */
-const adminOrRefuse = (run) => async (who, req, res) => {
-    if (who.admin) return run(who, req, res);
-    refuse(res, 403, 'Only an admin can change who may connect apps.', { code: 'not_admin' });
+const managerOrRefuse = (run) => async (who, req, res) => {
+    if (who.manager) return run(who, req, res);
+    refuse(res, 403, 'Only an owner or admin can change who may connect apps.', { code: 'not_manager' });
     return undefined;
 };
 
@@ -203,23 +203,23 @@ const appOf = async (who, req, res) => {
     return app;
 };
 
-exports.policies = handle('list who may connect apps', 'Settings fetched.', adminOrRefuse(async (who) => ({
+exports.policies = handle('list who may connect apps', 'Settings fetched.', managerOrRefuse(async (who) => ({
     apps: await connectPolicy.list({ companyId: who.companyId, apps: await policyApps(who.companyId) }),
 })));
 
-exports.setRolePolicy = handle('change who may connect an app', 'Setting saved.', adminOrRefuse(async (who, req, res) => {
+exports.setRolePolicy = handle('change who may connect an app', 'Setting saved.', managerOrRefuse(async (who, req, res) => {
     const app = await appOf(who, req, res);
     if (!app) return undefined;
     const body = req.body || {};
     return connectPolicy.setRole({ companyId: who.companyId, provider: app.provider, roleType: Number(body.roleType), setting: body.setting === undefined ? undefined : body.setting, actor: who.actor });
 }));
 
-exports.policyPeople = handle('list who may connect an app', 'People fetched.', adminOrRefuse(async (who, req, res) => {
+exports.policyPeople = handle('list who may connect an app', 'People fetched.', managerOrRefuse(async (who, req, res) => {
     const app = await appOf(who, req, res);
     return app ? { provider: app.provider, people: await connectPolicy.people({ companyId: who.companyId, provider: app.provider }) } : undefined;
 }));
 
-exports.setPersonPolicy = handle('change whether one person may connect an app', 'Setting saved.', adminOrRefuse(async (who, req, res) => {
+exports.setPersonPolicy = handle('change whether one person may connect an app', 'Setting saved.', managerOrRefuse(async (who, req, res) => {
     const app = await appOf(who, req, res);
     if (!app) return undefined;
     const body = req.body || {};
@@ -232,9 +232,9 @@ exports.requestConnect = handle('ask to connect an app', 'Request sent.', connec
     return app ? connectPolicy.request({ companyId: who.companyId, userId: who.userId, provider: app.provider, name: app.name, actor: who.actor }) : undefined;
 }));
 
-exports.connectRequests = handle('list the requests to connect', 'Requests fetched.', adminOrRefuse(async (who) => ({ requests: await connectPolicy.waiting({ companyId: who.companyId }) })));
+exports.connectRequests = handle('list the requests to connect', 'Requests fetched.', managerOrRefuse(async (who) => ({ requests: await connectPolicy.waiting({ companyId: who.companyId }) })));
 
-exports.decideRequest = handle('decide a request to connect', 'Request decided.', adminOrRefuse(async (who, req) => {
+exports.decideRequest = handle('decide a request to connect', 'Request decided.', managerOrRefuse(async (who, req) => {
     const names = new Map((await connection.offeredApps(who.companyId)).map((app) => [app.provider, app.name]));
     return connectPolicy.decide({
         companyId: who.companyId, id: String((req.params || {}).id || ''), decision: (req.body || {}).decision, nameOf: async (provider) => names.get(provider) || provider, actor: who.actor,

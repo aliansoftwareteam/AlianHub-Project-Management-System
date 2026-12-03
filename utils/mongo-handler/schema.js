@@ -2315,6 +2315,10 @@ const schema = {
         status: { type: String, required: true },
         // True while an admin has yet to approve a server its adder may only add with approval (task 116)
         awaitingApproval: { type: Boolean, required: false },
+        // The picture the app's address shows the world, as a data address, and when it was last looked for
+        icon: { type: String, default: '', required: false },
+        iconCheckedAt: { type: Date, required: false },
+        iconFinder: { type: Number, required: false },
         addedBy: { type: String, required: true },
         updatedBy: { type: String, required: false },
         createdAt: { type: Date, required: true },
@@ -2394,6 +2398,9 @@ const schema = {
     askThreads: {
         ownerId: { type: String, required: true },
         title: { type: String, required: false, default: '' },
+        // A thread saved before this field existed has none, and counts as titled by its question.
+        titleBy: { type: String, required: false, enum: ['question', 'model', 'person'], default: 'question' },
+        pinnedAt: { type: Date, required: false, default: null },
         turns: {
             type: [{
                 _id: false,
@@ -2411,6 +2418,8 @@ const schema = {
                     }],
                     required: false,
                 },
+                // Ids of the connected app changes this turn filed (agentProposals), so a reopened chat shows their cards
+                proposals: { type: [String], required: false, default: undefined },
                 createdAt: { type: Date, required: true },
             }],
             required: false,

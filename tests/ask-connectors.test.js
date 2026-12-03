@@ -305,7 +305,7 @@ describe('a change asked for in the chat', () => {
         const out = await step('save a note', ['fake']);
         const block = askConnectors.promptBlock(out);
         expect(block).toContain('CONNECTED APPS:');
-        expect(block).toContain('Fake: a change waits for the asker\'s approval in their Inbox. Nothing was sent to Fake.');
+        expect(block).toContain('Fake: a change waits for the asker\'s approval on the card below this answer. Nothing was sent to Fake.');
         expect(askConnectors.systemFor(out)).toContain('Never say that a waiting change was made or sent.');
     });
 

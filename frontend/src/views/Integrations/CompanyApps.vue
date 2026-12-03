@@ -68,14 +68,16 @@ import { useStore } from "vuex";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 import { isOwnerOrAdmin } from "@/utils/roles";
+import { isLoaded, keptRef, markLoaded } from "./workspaceCache";
+import { forgetConnectors } from "./connectorCache";
 
 defineOptions({ name: "CompanyApps" });
 
 const { t } = useI18n();
 const { getters } = useStore();
 
-const catalog = ref([]);
-const apps = ref([]);
+const catalog = keptRef("apps.catalog", []);
+const apps = keptRef("apps.list", []);
 const loading = ref(false);
 const loadError = ref("");
 const editing = ref("");
@@ -106,6 +108,7 @@ const load = async () => {
         if (!res?.data?.status) { loadError.value = res?.data?.statusText || t("Connectors.conn.apps_load_failed"); return; }
         apps.value = res.data.data?.apps || [];
         catalog.value = res.data.data?.catalog || [];
+        markLoaded("apps");
     } catch (e) {
         loadError.value = e?.response?.data?.statusText || t("Connectors.conn.apps_load_failed");
     } finally {
@@ -144,6 +147,7 @@ const save = async (item) => {
     try {
         const res = await apiRequest("put", `${env.CONNECTORS}/apps/${item.provider}`, { clientId, clientSecret });
         if (!res?.data?.status) { problem.value = res?.data?.statusText || t("Connectors.conn.app_save_failed"); return; }
+        forgetConnectors();
         close();
         rowNotice.value = item.provider;
         rowNoticeText.value = t("Connectors.conn.app_saved");
@@ -164,6 +168,7 @@ const remove = async (item) => {
     try {
         const res = await apiRequest("delete", `${env.CONNECTORS}/apps/${item.provider}`);
         if (!res?.data?.status) { rowError.value = item.provider; rowErrorText.value = res?.data?.statusText || t("Connectors.conn.app_remove_failed"); return; }
+        forgetConnectors();
         rowNotice.value = item.provider;
         rowNoticeText.value = t("Connectors.conn.app_removed");
         await load();
@@ -176,7 +181,7 @@ const remove = async (item) => {
     }
 };
 
-watch(privileged, (isPrivileged) => { if (isPrivileged && !catalog.value.length) load(); }, { immediate: true });
+watch(privileged, (isPrivileged) => { if (isPrivileged && !isLoaded("apps")) load(); }, { immediate: true });
 </script>
 
 <style scoped>

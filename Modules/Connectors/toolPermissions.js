@@ -23,17 +23,18 @@ const permissionOf = (tool, held) => {
     return chosen && PERMISSIONS.includes(chosen.permission) ? chosen.permission : defaultPermission(tool.kind);
 };
 
-/* The one place a tool's level becomes what a call may do. An agent run and an MCP client have no chat, so "Allow for
- * this chat" asks there every time; in Ask it runs once the owner approved it in the same thread. */
+/* "Allow for this chat" chosen by its owner lets one Ask thread use a tool whatever its saved level, Blocked included;
+ * every other chat, agent run and MCP client still meets that level. */
+const grantedInChat = ({ companyId, userId, tool, connectionId, via, threadId }) => (via === VIA_CHAT && threadId
+    ? chatGrants.granted({ companyId, userId, threadId, key: tool.permissionKey || tool.key, connectionId })
+    : false);
+
+/* The one place a tool's level becomes what a call may do. */
 const decide = async ({ companyId, userId, tool, connection: held, via, threadId }) => {
     const permission = permissionOf(tool, held);
-    if (permission === PERMISSION.BLOCKED) return DECISION.BLOCKED;
     if (permission === PERMISSION.ALLOW) return DECISION.RUN;
-    if (permission === PERMISSION.CHAT && via === VIA_CHAT && threadId) {
-        const ok = await chatGrants.granted({ companyId, userId, threadId, key: tool.key, connectionId: held.connectionId });
-        if (ok) return DECISION.RUN;
-    }
-    return DECISION.APPROVAL;
+    if (await grantedInChat({ companyId, userId, tool, connectionId: held.connectionId, via, threadId })) return DECISION.RUN;
+    return permission === PERMISSION.BLOCKED ? DECISION.BLOCKED : DECISION.APPROVAL;
 };
 
 const catalogView = (tool, row) => ({
@@ -71,13 +72,13 @@ const customView = (tool, row) => ({
     gone: false,
 });
 
-const listFor = async ({ companyId, userId, row }) => {
+const listFor = async ({ companyId, userId, row, reuse = false }) => {
     if (isCustom(row.provider)) {
         const held = await customToolsOf(companyId, row.provider);
         return { provider: row.provider, connectionId: String(row._id), status: STATUS.OK, tools: held.map((tool) => customView(tool, row)) };
     }
     const catalog = catalogToolsOf(row.provider);
-    if (!catalog.length && connectionTools.liveDefinition(row.provider)) return connectionTools.listFor({ companyId, userId, provider: row.provider });
+    if (!catalog.length && connectionTools.liveDefinition(row.provider)) return connectionTools.listFor({ companyId, userId, provider: row.provider, reuse });
     return { provider: row.provider, connectionId: String(row._id), status: STATUS.OK, tools: catalog.map((tool) => catalogView(tool, row)) };
 };
 
@@ -127,9 +128,36 @@ const changeCustom = async ({ companyId, row, key, fields, actor }) => {
     return customView(tool, saved);
 };
 
+// The tool as it stands on this connection, with no change made.
+const viewOnly = async ({ companyId, row, key }) => {
+    const catalogTool = catalogToolsOf(row.provider).find((t) => t.key === key);
+    if (catalogTool) return catalogView(catalogTool, row);
+    if (isCustom(row.provider)) {
+        const tool = (await customToolsOf(companyId, row.provider)).find((held) => held.key === key);
+        return tool ? customView(tool, row) : null;
+    }
+    const { provider, tool } = connectionTools.splitKey(key);
+    if (provider !== row.provider || !connectionTools.liveDefinition(provider)) return null;
+    return connectionTools.viewOfRow(companyId, String(row._id), tool);
+};
+
+/* "Allow for this chat" chosen in a chat allows that chat alone: the saved level, Blocked included, stays for every other. */
+const allowInChat = async ({ companyId, row, key, threadId, actor }) => {
+    const view = await viewOnly({ companyId, row, key });
+    if (!view) throw refused(404, 'This connection has no such tool.', 'unknown_tool');
+    await chatGrants.grant({ companyId, userId: row.userId, threadId, key, connectionId: String(row._id) });
+    recordAudit(String(companyId), {
+        actorId: String(actor.id), ...(actor.ip ? { ip: String(actor.ip) } : {}),
+        action: 'connector.tool_allowed_in_chat', entityType: 'connector', entityId: row.provider, entityName: (registry.get(row.provider) || {}).name || row.provider,
+        meta: { userId: String(row.userId), connectionId: String(row._id), tool: String(key), threadId: String(threadId) },
+    });
+    return { ...view, allowedInChat: true };
+};
+
 const change = async ({ companyId, row, key, body, actor }) => {
     const { threadId, ...fields } = fieldsOf(body);
     if (threadId && !(await chatGrants.owns({ companyId, userId: row.userId, threadId }))) throw refused(404, 'There is no such chat.', 'thread_not_found');
+    if (threadId) return allowInChat({ companyId, row, key, threadId, actor });
     const catalogTool = catalogToolsOf(row.provider).find((t) => t.key === key);
     const custom = isCustom(row.provider);
     let view;
@@ -137,8 +165,6 @@ const change = async ({ companyId, row, key, body, actor }) => {
     else view = catalogTool ? await changeCatalog({ companyId, row, tool: catalogTool, fields, actor }) : await changeLive({ companyId, row, key, fields });
     if (!view) throw refused(404, 'This connection has no such tool.', 'unknown_tool');
     if (fields.permission !== undefined) await chatGrants.endFor({ companyId, userId: row.userId, key });
-    // Choosing "Allow for this chat" in a chat is that chat's approval, so the tool runs there without a card.
-    if (threadId) await chatGrants.grant({ companyId, userId: row.userId, threadId, key, connectionId: String(row._id) });
     // A catalog or custom tool's level is audited where it is saved, on the connection.
     if (!catalogTool && !custom) {
         recordAudit(String(companyId), {
@@ -151,14 +177,36 @@ const change = async ({ companyId, row, key, body, actor }) => {
     return view;
 };
 
+// A live app's tools each have their own row, so a whole group is saved in one write, with one audit entry.
+const changeManyLive = async ({ companyId, row, keys, permission, actor }) => {
+    const { permission: level } = fieldsOf({ permission });
+    if (level === undefined) throw refused(400, `A permission is one of ${PERMISSIONS.join(', ')}.`, 'bad_permission');
+    const tools = keys.map((key) => connectionTools.splitKey(key));
+    if (tools.some((tool) => tool.provider !== row.provider)) throw refused(404, 'This connection has no such tool.', 'unknown_tool');
+    const views = await connectionTools.setPermissionOf({ companyId, connectionId: String(row._id), tools: tools.map((tool) => tool.tool), permission: level });
+    if (views.length !== tools.length) throw refused(404, 'This connection has no such tool.', 'unknown_tool');
+    await chatGrants.endForMany({ companyId, userId: row.userId, keys });
+    recordAudit(String(companyId), {
+        actorId: String(actor.id), ...(actor.ip ? { ip: String(actor.ip) } : {}),
+        action: 'connector.tool_permission_changed', entityType: 'connector', entityId: row.provider, entityName: (registry.get(row.provider) || {}).name || row.provider,
+        meta: { userId: String(row.userId), connectionId: String(row._id), tools: keys.map((key) => connectionTools.splitKey(key).tool), permission: level },
+    });
+    connection.announce(companyId, row.userId, row.provider, 'tools_changed');
+    return views;
+};
+
 // A whole group at once. The row is read again for each tool, since a REST app keeps every choice on that one row.
 const changeMany = async ({ companyId, row, body, actor }) => {
     const { keys, permission } = body && typeof body === 'object' ? body : {};
     if (!Array.isArray(keys) || !keys.length || keys.length > MAX_AT_ONCE || !keys.every((key) => typeof key === 'string')) {
         throw refused(400, `Name between 1 and ${MAX_AT_ONCE} tools.`, 'bad_keys');
     }
+    const unique = [...new Set(keys)];
+    if (!isCustom(row.provider) && !catalogToolsOf(row.provider).length && connectionTools.liveDefinition(row.provider)) {
+        return { tools: await changeManyLive({ companyId, row, keys: unique, permission, actor }) };
+    }
     const views = [];
-    for (const key of [...new Set(keys)]) {
+    for (const key of unique) {
         // eslint-disable-next-line no-await-in-loop
         const held = await connection.byId(companyId, String(row._id));
         // eslint-disable-next-line no-await-in-loop
@@ -167,4 +215,4 @@ const changeMany = async ({ companyId, row, body, actor }) => {
     return { tools: views };
 };
 
-module.exports = { changeMany, DECISION, permissionOf, decide, catalogToolsOf, listFor, change };
+module.exports = { changeMany, DECISION, permissionOf, decide, grantedInChat, catalogToolsOf, listFor, change };

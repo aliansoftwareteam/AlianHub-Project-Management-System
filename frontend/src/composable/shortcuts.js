@@ -5,8 +5,8 @@ export function isMacPlatform(nav = typeof navigator === "undefined" ? undefined
     return /mac|iphone|ipad|ipod/i.test(platform);
 }
 
-export const SHORTCUT_GROUPS = ["general", "navigation", "task", "inbox", "create", "palette", "docs"];
-export const SHORTCUT_SCOPES = ["global", "task", "inbox", "create", "palette", "docs"];
+export const SHORTCUT_GROUPS = ["general", "navigation", "task", "inbox", "create", "palette", "docs", "ask"];
+export const SHORTCUT_SCOPES = ["global", "task", "inbox", "create", "palette", "docs", "ask"];
 
 /* The one registry of keyboard shortcuts: the "?" sheet, the key chips and aria-keyshortcuts are
  * all drawn from it. Keys are steps pressed in turn; "mod" is Cmd on macOS and Ctrl elsewhere.
@@ -42,7 +42,16 @@ export const SHORTCUTS = [
     { id: "palette-new-tab", scope: "palette", group: "palette", keys: ["mod+Enter"], label: "Shortcuts.palette_new_tab" },
     { id: "palette-actions", scope: "palette", group: "palette", keys: ["Tab"], label: "Shortcuts.palette_actions" },
     { id: "palette-close", scope: "palette", group: "palette", keys: ["Escape"], label: "Shortcuts.palette_close" },
-    { id: "doc-save", scope: "docs", group: "docs", keys: ["mod+s"], label: "Shortcuts.doc_save" }
+    { id: "doc-save", scope: "docs", group: "docs", keys: ["mod+s"], label: "Shortcuts.doc_save" },
+    { id: "ask-focus", scope: "ask", group: "ask", keys: ["f"], label: "Shortcuts.ask_focus" },
+    { id: "ask-new-thread", scope: "ask", group: "ask", keys: ["mod+shift+o"], label: "Shortcuts.ask_new_thread" },
+    { id: "ask-sidebar", scope: "ask", group: "ask", keys: ["mod+shift+s"], label: "Shortcuts.ask_sidebar" },
+    { id: "ask-thread-next", scope: "ask", group: "ask", keys: ["ArrowDown"], label: "Shortcuts.ask_thread_next" },
+    { id: "ask-thread-prev", scope: "ask", group: "ask", keys: ["ArrowUp"], label: "Shortcuts.ask_thread_prev" },
+    { id: "ask-thread-open", scope: "ask", group: "ask", keys: ["Enter"], label: "Shortcuts.ask_thread_open" },
+    { id: "ask-rename", scope: "ask", group: "ask", keys: ["F2"], label: "Shortcuts.ask_rename" },
+    { id: "ask-delete", scope: "ask", group: "ask", keys: ["mod+d"], label: "Shortcuts.ask_delete" },
+    { id: "ask-stop", scope: "ask", group: "ask", keys: ["Escape"], label: "Shortcuts.ask_stop" }
 ];
 
 const byId = (id) => SHORTCUTS.find((entry) => entry.id === id);

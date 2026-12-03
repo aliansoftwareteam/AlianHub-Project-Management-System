@@ -13,6 +13,7 @@ const lookup = require('../Connectors/available');
 const runner = require('../Connectors/toolRunner');
 const toolPermissions = require('../Connectors/toolPermissions');
 const { withTimeout } = require('./withTimeout');
+const { targetsOf } = require('./askTargets');
 
 const ASKER = 'ask';
 const ASK_NAME = 'Ask';
@@ -246,7 +247,7 @@ const plannedChange = async (ctx, tool, args) => {
 };
 
 /* `read` is a read its owner set to ask first: filed for the card like a change, it brings its answer to the Inbox. */
-const fileChange = async (ctx, { tool, args, app }, { read = false } = {}) => {
+const fileChange = async (ctx, { tool, args, app }, { read = false, seen = [] } = {}) => {
     const proposals = require('../Agents/proposals');
     const actions = require('../Agents/actions');
     const { toolLabel } = require('../Agents/changeLabels');
@@ -256,7 +257,7 @@ const fileChange = async (ctx, { tool, args, app }, { read = false } = {}) => {
         agent: { _id: ASKER, name: ASK_NAME },
         what: joined(planned.tool.title || [planned.tool.name, planned.tool.description]),
         why: 'Asked for in the Ask box.',
-        changes: [{ action: planned.tool.action, params: planned.params, label: toolLabel(planned.tool.name), rating: actions.rating(planned.tool.action) }],
+        changes: [{ action: planned.tool.action, params: planned.params, label: toolLabel(planned.tool.name), rating: actions.rating(planned.tool.action), targets: targetsOf(args, seen) }],
         source: proposals.SOURCE_ASK,
         requestedBy: ctx.userId,
         connectionOwner: ctx.userId,
@@ -284,8 +285,8 @@ const sendAtOnce = async (ctx, filed) => {
     return { ...filed, sent: true };
 };
 
-const changeOne = async (ctx, call) => {
-    const filed = await fileChange(ctx, call);
+const changeOne = async (ctx, call, seen) => {
+    const filed = await fileChange(ctx, call, { seen });
     return (await runsAtOnce(ctx, call.tool)) ? sendAtOnce(ctx, filed) : filed;
 };
 
@@ -336,9 +337,9 @@ const choiceOf = (answer, picked, apps) => {
 
 /* With no app named, every app the asker has connected with a usable tool is offered, and one that is not is passed
  * over in silence: most questions need no app at all. Blocked tools are said only for an app the asker named. */
-const everyReady = async ({ companyId, userId }) => {
+const everyReady = async ({ companyId, userId, threadId }) => {
     try {
-        const found = await lookup.available({ companyId, userId, purpose: lookup.PURPOSE.ASK });
+        const found = await lookup.available({ companyId, userId, purpose: lookup.PURPOSE.ASK, threadId });
         return found.apps.filter((app) => app.status === lookup.STATUS.OK && app.tools.length).map((app) => ({ ...app, blocked: [] }));
     } catch (error) {
         logger.error(`ask connectors: lookup: ${(error && error.name) || 'Error'}`);
@@ -362,12 +363,12 @@ const readStep = async ({ companyId, userId, question, previous = '', apps: aske
     }
     const ready = [];
     if (unnamed) {
-        ready.push(...await everyReady({ companyId, userId }));
+        ready.push(...await everyReady({ companyId, userId, threadId: ctx.threadId }));
         if (!ready.length) return EMPTY_STEP;
     } else {
         let found;
         try {
-            found = await lookup.available({ companyId, userId, provider: asked, purpose: lookup.PURPOSE.ASK });
+            found = await lookup.available({ companyId, userId, provider: asked, purpose: lookup.PURPOSE.ASK, threadId: ctx.threadId });
         } catch (error) {
             logger.error(`ask connectors: lookup: ${(error && error.name) || 'Error'}`);
             const names = lookup.known();
@@ -425,7 +426,7 @@ const readStep = async ({ companyId, userId, question, previous = '', apps: aske
             try {
                 if (tool.kind !== connectorTools.KIND.READ) {
                     // eslint-disable-next-line no-await-in-loop
-                    step.proposals.push(await changeOne(ctx, call));
+                    step.proposals.push(await changeOne(ctx, call, read));
                 } else if (chars >= MAX_CHARS) {
                     note(app, CODE.CHAR_CAP);
                 } else {
@@ -436,7 +437,7 @@ const readStep = async ({ companyId, userId, question, previous = '', apps: aske
                     } catch (error) {
                         if (!(error && error.code === 'needs_approval')) throw error;
                         // eslint-disable-next-line no-await-in-loop
-                        step.proposals.push(await fileChange(ctx, call, { read: true }));
+                        step.proposals.push(await fileChange(ctx, call, { read: true, seen: read }));
                         // eslint-disable-next-line no-continue
                         continue;
                     }
@@ -501,8 +502,8 @@ const promptBlock = (step) => {
     const lines = [
         ...step.proposals.map((p) => {
             if (p.sent) return `- ${p.app}: the change the asker asked for was sent to ${p.app}.`;
-            if (p.read) return `- ${p.app}: a read waits for the asker's approval in their Inbox, where its answer will show. Nothing was read from ${p.app} for this answer.`;
-            return `- ${p.app}: a change waits for the asker's approval in their Inbox. Nothing was sent to ${p.app}.`;
+            if (p.read) return `- ${p.app}: a read waits for the asker's approval on the card below this answer, where its answer will show. Nothing was read from ${p.app} for this answer.`;
+            return `- ${p.app}: a change waits for the asker's approval on the card below this answer. Nothing was sent to ${p.app}.`;
         }),
         ...step.notes.map((n) => `- ${n.app}: ${n.text}`),
         ...step.blocked.map((b) => `- ${b.app}: the tool ${b.label} that this needs is Blocked by the asker, so it was not used and nothing was done with it. The asker can change its level just below this answer.`),
