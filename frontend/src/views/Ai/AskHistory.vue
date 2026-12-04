@@ -445,7 +445,7 @@ const TURN_LIMIT = 30;
 .ask-side__row:focus-within :is(.ask-side__more, .ask-side__unpin),
 .ask-side__row.is-menu :is(.ask-side__more, .ask-side__unpin) { visibility: visible; }
 .ask-side__row.is-menu { background: var(--surface-hover); }
-.ask-side__rename { flex: 1; min-width: 0; height: 32px; }
+.ah-input.ask-side__rename { flex: 1; min-width: 0; height: 32px; }
 .ask-side__menu { position: fixed; z-index: 1000; width: 200px; box-sizing: border-box; }
 .ask-side__danger, .ask-side__danger > svg { color: var(--danger-ink); }
 .ask-side__note { padding: 0 var(--sp-2); }

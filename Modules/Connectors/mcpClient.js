@@ -99,6 +99,7 @@ const listAll = async (client, options) => {
 /* What a server says about itself in plain text, one paragraph at most: its description, else the first paragraph of
  * its instructions. It is a server's own words, so it is cut short and stripped of control characters. */
 const overviewOf = ({ description, instructions } = {}) => {
+    // eslint-disable-next-line no-control-regex
     const paragraph = (text) => String(text || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').split(/\n\s*\n/).map((part) => part.split('\n').filter((line) => !/^\s*#/.test(line)).join(' ').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
     const text = paragraph(description) || paragraph(instructions);
     return text.length > OVERVIEW_CHARS ? `${text.slice(0, OVERVIEW_CHARS).replace(/\s+\S*$/, '')}…` : text;

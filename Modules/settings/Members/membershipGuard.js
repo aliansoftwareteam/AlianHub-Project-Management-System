@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { getRoleType, isPrivileged, ROLE_OWNER } = require('../../../Config/permissionGuard');
+const { getRoleType, isPrivileged, ROLE_OWNER, ROLE_ADMIN } = require('../../../Config/permissionGuard');
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
 const { linkTokenAccepted } = require('../../Auth/controller/invitationPreview');
@@ -17,8 +17,7 @@ const refuse = (statusText, code = 403) => ({ ok: false, code, statusText });
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const rootOf = (field) => String(field).split('.')[0];
 const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-// An admin may make or invite another admin; only an owner may make or invite an owner.
-const grantsOwner = (roleType) => Number(roleType) === ROLE_OWNER;
+const grantsPrivilege = (roleType) => Number(roleType) === ROLE_OWNER || Number(roleType) === ROLE_ADMIN;
 
 const judgeMemberUpdate = ({ callerId, callerRole, target, data, activeOwners }) => {
     const fields = Object.keys(data);
@@ -43,7 +42,7 @@ const judgeMemberUpdate = ({ callerId, callerRole, target, data, activeOwners })
 
     if (changesRole && isSelf) return refuse('Nobody can change their own role.');
     if ((changesRole || changesSeat) && target.roleType === ROLE_OWNER && callerRole !== ROLE_OWNER) return refuse('Only an owner can change another owner.');
-    if (changesRole && grantsOwner(nextRole) && callerRole !== ROLE_OWNER) return refuse('Only an owner can grant the owner role.');
+    if (changesRole && grantsPrivilege(nextRole) && callerRole !== ROLE_OWNER) return refuse('Only an owner can grant the owner or admin role.');
     const holdsSeat = target.status === ACTIVE && target.isDelete !== true;
     if (target.roleType === ROLE_OWNER && holdsSeat && ((changesRole && nextRole !== ROLE_OWNER) || removes) && activeOwners <= 1) {
         return refuse('The last owner cannot be demoted or removed.');
@@ -100,7 +99,7 @@ const isOwnPreferenceUpdate = async (req) => {
 
 const grantRefusal = (callerRole, roles) => {
     if (!isPrivileged(callerRole)) return 'Only an owner or an admin can invite members.';
-    if (roles.some(grantsOwner) && callerRole !== ROLE_OWNER) return 'Only an owner can invite an owner.';
+    if (roles.some(grantsPrivilege) && callerRole !== ROLE_OWNER) return 'Only an owner can invite an owner or an admin.';
     return '';
 };
 
