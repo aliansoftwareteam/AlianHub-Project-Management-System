@@ -6,6 +6,8 @@ const CODE = Object.freeze({
     BROKEN: 'broken',
     SCOPE_MISSING: 'scope_missing',
     PROVIDER_OFF: 'provider_off',
+    ROLE_BLOCKED: 'role_blocked',
+    APPROVAL_NEEDED: 'approval_needed',
 });
 
 class ConnectorError extends Error {
@@ -25,6 +27,8 @@ const CODE_OF = Object.freeze({
     not_connected: CODE.NOT_CONNECTED,
     broken: CODE.BROKEN,
     reauth_required: CODE.BROKEN,
+    role_blocked: CODE.ROLE_BLOCKED,
+    approval_needed: CODE.APPROVAL_NEEDED,
 });
 
 /* The real lookup (066), replacing the 063 stub. Only the person's own live connection is returned; the access
@@ -38,7 +42,7 @@ const resolveConnection = async ({ companyId, userId, provider } = {}) => {
     return {
         connectionId: String(row._id),
         scopes: [...(row.scopes || [])],
-        toolsOff: [...(row.toolsOff || [])],
+        toolPermissions: (row.toolPermissions || []).map(({ key, permission }) => ({ key: String(key), permission: String(permission) })),
         getAccessToken: async () => {
             const { token, reason } = await connection.accessTokenFor({ companyId: String(companyId), userId: String(userId), provider });
             if (token) return token;

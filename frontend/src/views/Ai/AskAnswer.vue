@@ -22,10 +22,10 @@
                 </div>
                 <div class="ask__why">
                     <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" data-test="ask-copy" @click="copy">
-                        <ShellIcon name="copy" :size="13" />{{ $t('Ask.copy') }}
+                        <ShellIcon name="copy" :size="13" /><span class="ask__action-label">{{ $t('Ask.copy') }}</span>
                     </button>
                     <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" data-test="ask-make-task" @click="makeTask">
-                        <ShellIcon name="plus" :size="13" />{{ $t('Ask.make_task') }}
+                        <ShellIcon name="plus" :size="13" /><span class="ask__action-label">{{ $t('Ask.make_task') }}</span>
                     </button>
                     <button
                         v-if="workItems.length > 1"
@@ -36,10 +36,10 @@
                         data-test="ask-build-tasks"
                         @click="building = 'tasks'"
                     >
-                        <ShellIcon name="check" :size="13" />{{ $t('Ask.build_tasks_open', { n: workItems.length }) }}
+                        <ShellIcon name="check" :size="13" /><span class="ask__action-label">{{ $t('Ask.build_tasks_open', { n: workItems.length }) }}</span>
                     </button>
                     <button v-if="writesDocs" ref="docOpener" type="button" class="ah-btn ah-btn--secondary ah-btn--sm" aria-haspopup="dialog" data-test="ask-build-doc" @click="building = 'doc'">
-                        <ShellIcon name="docs" :size="13" />{{ $t('Ask.build_doc_open') }}
+                        <ShellIcon name="docs" :size="13" /><span class="ask__action-label">{{ $t('Ask.build_doc_open') }}</span>
                     </button>
                     <button
                         v-if="answer.shareToken"
@@ -50,7 +50,7 @@
                         data-test="ask-post-chat"
                         @click="building = 'post'"
                     >
-                        <ShellIcon name="chat" :size="13" />{{ $t('Ask.post_to_chat') }}
+                        <ShellIcon name="chat" :size="13" /><span class="ask__action-label">{{ $t('Ask.post_to_chat') }}</span>
                     </button>
                     <button
                         ref="opener"
@@ -61,7 +61,7 @@
                         data-test="why-open"
                         @click="open = true"
                     >
-                        <ShellIcon name="shield" :size="13" />{{ $t('Ask.why_open') }}
+                        <ShellIcon name="shield" :size="13" /><span class="ask__action-label">{{ $t('Ask.why_open') }}</span>
                     </button>
                 </div>
                 <p v-if="builtDoc" class="ah-small ask__built" data-test="ask-doc-link">
@@ -226,6 +226,13 @@ const close = async () => {
 
 <style>
 .ask__why { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+@media (max-width: 767px) {
+    .ask__why .ah-btn { justify-content: center; min-width: 36px; padding: 0 var(--sp-2); }
+    .ask__action-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+}
+@media (pointer: coarse) {
+    .ask__why .ah-btn { min-height: 40px; min-width: 40px; }
+}
 .ask__feedback { margin-top: 10px; }
 .ask__answer { line-height: 1.55; overflow-wrap: anywhere; }
 .ask__answer > :first-child { margin-top: 0; }

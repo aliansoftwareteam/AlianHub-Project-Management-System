@@ -8,6 +8,7 @@ const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 vi.mock('@/services', () => ({ apiRequest }));
 
 import ConnectorQuotas from '@/views/Integrations/ConnectorQuotas.vue';
+import { forgetWorkspace } from '@/views/Integrations/workspaceCache';
 
 const i18n = config.global.plugins[0];
 i18n.global.setLocaleMessage('en', en);
@@ -39,6 +40,7 @@ const mountQuotas = async (roleType = OWNER) => {
 };
 
 beforeEach(() => {
+    forgetWorkspace();
     overview = overviewOf();
     apiRequest.mockReset();
     apiRequest.mockImplementation((method, url, body) => {

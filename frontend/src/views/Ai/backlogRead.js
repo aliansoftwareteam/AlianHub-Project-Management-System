@@ -55,6 +55,7 @@ const skillReach = (skills = [], tasks = []) => (Array.isArray(skills) ? skills 
     return {
         key: skillKeyOf(skill),
         name: skill.name || skillKeyOf(skill),
+        description: skill.description || '',
         requires,
         scope,
         matches: scope === 'project' ? null : (requires ? tasks.filter((task) => hasInput(requires.code, task)).length : tasks.length)

@@ -89,6 +89,7 @@ const SERVERS = `${env.CONNECTORS}/servers`;
 
 const doneText = computed(() => {
     if (!server.value) return "";
+    if (server.value.awaitingApproval) return t("Connectors.custom.added_awaiting", { name: server.value.name });
     const key = server.value.signIn === "personal_token" ? "added_personal_token" : server.value.signIn === "registered_app" ? "app_saved" : "added_self_register";
     return t(`Connectors.custom.${key}`, { name: server.value.name });
 });

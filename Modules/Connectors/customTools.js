@@ -3,8 +3,8 @@ const customFlag = require('./customFlag');
 
 /* A custom server belongs to one workspace and its tools are known only at run time, so none is registered on its
  * own. Three tools are registered once instead, like any connector tool: one lists what this workspace's reviewers
- * turned on, and two run one such tool, a read or a write, on the caller's own connection to its server. A model
- * only ever sees the words a reviewer accepted, never what a server says about itself (FR-45). */
+ * turned on, and two run one such tool, a read or a write, on the caller's own connection to its server. The words a
+ * model sees are the ones held for the tool: the server's own, unless a manager reworded them. */
 
 const PROVIDER = 'custom';
 const KIND = Object.freeze({ READ: 'read', WRITE: 'write' });
@@ -74,6 +74,7 @@ const bindFor = (generic) => async ({ companyId, input }) => {
         ...generic,
         provider: definition.id,
         definition,
+        permissionKey: `${definition.id}.${reviewed.tool}`,
         mcp: Object.freeze({ tool: reviewed.tool, shape: reviewed.reviewedShape }),
         run: async ({ connection }) => connection.mcp(reviewed.tool, args),
         ...(generic.kind === KIND.WRITE ? {

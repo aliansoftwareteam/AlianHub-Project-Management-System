@@ -18,7 +18,6 @@ jest.mock('../Modules/Agents/engine/safeFetch', () => ({
 const { SCHEMA_TYPE } = require('../Config/schemaType');
 const { safeFetch } = require('../Modules/Agents/engine/safeFetch');
 const connections = require('../Modules/Connectors/resolveConnection');
-const mcpClient = require('../Modules/Connectors/mcpClient');
 const readers = require('../Modules/Agents/skills/readers');
 const egressContext = require('../Modules/Agents/engine/egressContext');
 const fakeMcpServer = require('./fixtures/fakeMcpServer');
@@ -41,7 +40,6 @@ beforeEach(() => {
     Object.assign(process.env, ENV);
     Object.keys(mockDb.store).forEach((k) => { mockDb.store[k].length = 0; });
     jest.clearAllMocks();
-    mcpClient.forget();
     server = fakeMcpServer.create();
     safeFetch.mockImplementation((url, opts) => server.handle(url, opts));
     connections.resolveConnection.mockResolvedValue({ connectionId: 'conn-prisha-notes', scopes: [], getAccessToken: async () => 'prisha-notes-token' });

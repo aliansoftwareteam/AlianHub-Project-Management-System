@@ -111,7 +111,7 @@
                             class="mbv__role-select"
                             :value="item.roleType"
                             :aria-label="$t('Members.role_of', { name: item.Employee_Name || item.userEmail })"
-                            @change="changeRole(item, Number($event.target.value))"
+                            @change="changeRole(item, Number($event.target.value), $event.target)"
                         >
                             <option v-for="r in inviteRoles" :key="r.key" :value="r.key">{{ r.name }}</option>
                         </select>
@@ -458,11 +458,18 @@ function canRemove(item) {
     return item.roleType !== ROLE_OWNER && !item.isCurrentUser;
 }
 
-async function changeRole(item, roleKey) {
+async function changeRole(item, roleKey, select) {
     if (item.roleType === roleKey) return;
+    const refused = (text) => {
+        if (select) select.value = String(item.roleType);
+        $toast.error(text || t("Members.role_change_failed"), { position: "top-right" });
+    };
     try {
         const response = await apiRequest("put", `${env.API_MEMBERS}`, { id: item.requestId, data: { roleType: roleKey } });
-        if (!response.data?.status) return;
+        if (!response.data?.status) {
+            refused(response.data?.statusText);
+            return;
+        }
         if (response.data.data) {
             const saved = response.data.data;
             commit("settings/mutateCompanyUsers", {
@@ -473,7 +480,7 @@ async function changeRole(item, roleKey) {
         listing.value = listing.value.map((u) => (u.requestId === item.requestId ? { ...u, roleType: roleKey } : u));
         $toast.success(t("Toast.User_role_changed_successfully"), { position: "top-right" });
     } catch (error) {
-        console.error("ERROR in change member role: ", error);
+        refused(error?.response?.data?.statusText);
     }
 }
 

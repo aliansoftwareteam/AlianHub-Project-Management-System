@@ -45,6 +45,12 @@
                     :simpleKeys="SIMPLE_KEYS"
                 />
 
+                <section v-if="!props.from" class="ah-card sp__connect">
+                    <div class="ah-card__body">
+                        <ConnectPolicy quiet />
+                    </div>
+                </section>
+
                 <div class="sp__foot">
                     <span class="ah-small">{{ $t('Settings.destructive_note') }}</span>
                     <button v-if="checkPermission('settings.settings_security_permissions') === true || props.from" type="button" class="ah-btn ah-btn--primary" :disabled="!planAllowed || isSpinner" @click="updateRules">{{ $t('Settings.save_changes') }}</button>
@@ -63,6 +69,7 @@
     import SpinnerComp from '@/components/atom/SpinnerComp/SpinnerComp.vue';
     import UpgradePlan from '@/components/atom/UpgradYourPlanComponent/UpgradYourPlanComponent.vue';
     import PermissionMatrix from '@/components/molecules/Setting/PermissionMatrix.vue';
+    import ConnectPolicy from '@/views/Integrations/ConnectPolicy.vue';
     import { useI18n } from "vue-i18n";
     const { t } = useI18n();
     import { apiRequest } from "../../../services/index";

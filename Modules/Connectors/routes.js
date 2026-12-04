@@ -34,17 +34,27 @@ const genericRoutes = (app) => {
     // A person's own connections and the providers offered to the workspace: any member with a seat, never a guest or an API token. No route returns a token.
     app.get('/api/v2/connectors', providers.list);
     app.get('/api/v2/connectors/members', providers.members);
+    // One connector for its own page; `catalog` is a literal segment.
+    app.get('/api/v2/connectors/catalog/:provider', providers.detail);
     // A person connects their own account; an agent or automation never may, so the write routes refuse one.
     app.post('/api/v2/connectors/:provider/connect', agentsRefused('connector.connect'), providerLimiter, providers.connect);
     app.post('/api/v2/connectors/:provider/complete', agentsRefused('connector.connect'), providerLimiter, providers.complete);
     app.post('/api/v2/connectors/:provider/token', agentsRefused('connector.connect'), providerLimiter, providers.saveToken);
     app.put('/api/v2/connectors/connections/:id/products', agentsRefused('connector.products_changed'), providerLimiter, providers.setProducts);
-    app.put('/api/v2/connectors/connections/:id/tools', agentsRefused('connector.tools_changed'), switchLimiter, providers.setToolsOff);
+    // Listing reads the app's server through the person's own connection, so it is limited like a provider call.
+    app.get('/api/v2/connectors/connections/:id/tools', providerLimiter, providers.connectionTools);
+    // An agent never sets how its own tools may be used.
+    app.put('/api/v2/connectors/connections/:id/tools/:key', agentsRefused('connector.tool_permission_changed'), switchLimiter, providers.setTool);
+    app.put('/api/v2/connectors/connections/:id/tools', agentsRefused('connector.tool_permission_changed'), switchLimiter, providers.setTools);
     app.delete('/api/v2/connectors/connections/:id', agentsRefused('connector.revoke'), providerLimiter, providers.disconnect);
-    app.get('/api/v2/connectors/:provider/tools', providers.memberTools);
-    // Owners and admins look again at a tool an app changed; an agent never approves its own tools.
-    app.get('/api/v2/connectors/admin/tools/:provider', providers.tools);
-    app.put('/api/v2/connectors/admin/tools/:provider/:tool', agentsRefused('connector.tool_reviewed'), providerLimiter, providers.reviewTool);
+    // Who may connect each app (task 116): admins only; `role-policies` and `connect-requests` are literal segments.
+    app.get('/api/v2/connectors/role-policies', providers.policies);
+    app.put('/api/v2/connectors/role-policies/:provider', agentsRefused('connector.role_policy_changed'), switchLimiter, providers.setRolePolicy);
+    app.get('/api/v2/connectors/role-policies/:provider/people', providers.policyPeople);
+    app.put('/api/v2/connectors/role-policies/:provider/people/:userId', agentsRefused('connector.person_policy_changed'), switchLimiter, providers.setPersonPolicy);
+    app.post('/api/v2/connectors/:provider/connect-request', agentsRefused('connector.connect_requested'), providerLimiter, providers.requestConnect);
+    app.get('/api/v2/connectors/connect-requests', providers.connectRequests);
+    app.put('/api/v2/connectors/connect-requests/:id', agentsRefused('connector.connect_decided'), switchLimiter, providers.decideRequest);
 };
 
 /* A workspace's own MCP servers (096). `servers` is a literal segment, like `connections` and `apps`; members connect
@@ -54,6 +64,8 @@ const customRoutes = (app) => {
     app.post('/api/v2/connectors/servers', agentsRefused('connector.server_added'), providerLimiter, custom.add);
     app.put('/api/v2/connectors/servers/:id', agentsRefused('connector.server_changed'), providerLimiter, custom.update);
     app.delete('/api/v2/connectors/servers/:id', agentsRefused('connector.server_removed'), providerLimiter, custom.remove);
+    // An admin approves or declines a server a member added with approval (task 116).
+    app.put('/api/v2/connectors/servers/:id/approval', agentsRefused('connector.server_approved'), switchLimiter, custom.decide);
     // Listing reads the server through the reviewer's own connection, so it is limited like a provider call.
     app.get('/api/v2/connectors/servers/:id/tools', providerLimiter, custom.tools);
     app.put('/api/v2/connectors/servers/:id/tools/:tool', agentsRefused('connector.tool_reviewed'), providerLimiter, custom.reviewTool);

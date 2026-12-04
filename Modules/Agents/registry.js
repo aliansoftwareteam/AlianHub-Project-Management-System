@@ -135,11 +135,22 @@ const FLAGGED_BY_KEY = new Map(FLAGGED.map((f) => [f.action.key, f]));
 
 const active = () => [...ACTIONS, ...FLAGGED.filter((f) => f.enabled()).map((f) => f.action)];
 
+const SERVER_TOOL = /^[A-Za-z0-9_.\-/]{1,128}$/;
+
+/* Built on each call, never cached: a key comes from callers (an MCP token's proposal), so a cache would grow without bound. */
+const liveChange = (k) => {
+    const { splitKey, liveDefinition } = require('../Connectors/connectionTools');
+    const { provider, tool } = splitKey(k);
+    if (!SERVER_TOOL.test(tool) || !liveDefinition(provider) || !require('../Connectors/tools').providerOn(provider)) return null;
+    return require('./registry/connectorTools').liveWriteOf(k, liveDefinition(provider).name);
+};
+
 const get = (key) => {
     const k = String(key || '');
     if (BY_KEY.has(k)) return BY_KEY.get(k);
     const flagged = FLAGGED_BY_KEY.get(k);
-    return flagged && flagged.enabled() ? flagged.action : null;
+    if (flagged) return flagged.enabled() ? flagged.action : null;
+    return liveChange(k);
 };
 const has = (key) => Boolean(get(key));
 const keys = () => active().map((a) => a.key);

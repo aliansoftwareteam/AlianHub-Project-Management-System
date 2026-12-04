@@ -61,6 +61,17 @@ const stateSecret = () => {
 const companyAppsOf = (companyId) => apps.companyProviders(companyId).then((list) => ({ companyApps: list }));
 const definitionOf = (provider) => registry.get(provider);
 const custom = () => require('./customServers');
+const policy = () => require('./connectPolicy');
+
+const POLICY_REFUSED = Object.freeze({
+    role_blocked: 'Your admin does not allow your role to connect this app.',
+    approval_needed: 'An admin has to approve your request before you can connect this app.',
+});
+/* Who may connect an app (task 116), checked on the server at every step of connecting, not only on the screen. */
+const refuseByPolicy = async (companyId, userId, provider) => {
+    const why = await policy().refusalFor({ companyId, userId, provider });
+    if (why) throw new ConnectionError(403, POLICY_REFUSED[why], why);
+};
 
 /* A catalog provider's definition is fixed at boot; a custom server's is built from its workspace's row (096). */
 const definitionFor = async (companyId, provider) => definitionOf(provider) || (custom().isCustomId(provider) ? custom().definitionFor(companyId, provider) : null);
@@ -151,7 +162,7 @@ const view = (provider, row) => {
         signIn: connected ? row.signIn || SIGN_IN.REGISTERED_APP : null,
         products: connected ? [...(row.products || [])] : [],
         scopes: connected ? [...(row.scopes || [])] : [],
-        toolsOff: connected ? [...(row.toolsOff || [])] : [],
+        toolPermissions: connected ? (row.toolPermissions || []).map(({ key, permission }) => ({ key: String(key), permission: String(permission) })) : [],
         connectedAt: connected ? row.connectedAt || null : null,
         lastUsedAt: connected ? row.lastUsedAt || null : null,
         brokenReason: broken ? row.lastError || '' : '',
@@ -212,6 +223,7 @@ const start = async ({ companyId, userId, sessionId, provider, products, origin 
     if (!sessionId) throw new ConnectionError(403, 'Sign in again before connecting an account.', 'no_session');
     if (!apiBase()) throw new ConnectionError(409, 'APIURL is not set on the server, so the provider cannot be told where to return.', 'apiurl_missing');
     if (!(await isOffered(companyId, provider))) throw new ConnectionError(404, 'This connector is not available.', 'provider_off');
+    await refuseByPolicy(companyId, userId, provider);
     const definition = await definitionFor(companyId, provider);
     let scopes;
     try {
@@ -232,6 +244,7 @@ const start = async ({ companyId, userId, sessionId, provider, products, origin 
 const setProducts = async ({ companyId, userId, sessionId, provider, connectionId, products, origin }) => {
     if (!sessionId) throw new ConnectionError(403, 'Sign in again before changing products.', 'no_session');
     if (!(await isOffered(companyId, provider))) throw new ConnectionError(404, 'This connector is not available.', 'provider_off');
+    await refuseByPolicy(companyId, userId, provider);
     const row = await find(companyId, userId, provider);
     if (!row || String(row._id) !== String(connectionId) || !holdsToken(row)) throw new ConnectionError(404, 'There is no such connection.', 'not_connected');
     const definition = await definitionFor(companyId, provider);
@@ -432,6 +445,7 @@ const complete = async ({ companyId, userId, sessionId, provider, state, code, a
     const pending = row.oauth || {};
     if (!sessionId || pending.sessionId !== String(sessionId)) throw refused();
     if (definition.auth.pkce === 'S256' && !pending.verifier) throw refused('no_verifier');
+    await refuseByPolicy(companyId, userId, provider);
 
     const who = actor || { id: String(userId) };
     const app = await apps.resolveApp({ companyId, provider, actor: userId });
@@ -474,6 +488,7 @@ const complete = async ({ companyId, userId, sessionId, provider, state, code, a
     if (holdsToken(row) && before && before !== account.id) await parkAndRevoke({ companyId, from: row, handles: earlier, by: BY.RECONNECTED, actor: who });
     else await retireAll(companyId, earlier, who);
     audit(companyId, who, 'connector.connect', provider, { userId: String(userId), products: [...(saved.products || [])], scopes }, definition);
+    await policy().noteConnected({ companyId, userId, provider });
     announce(companyId, userId, provider, 'connected');
     // A re-consent that changed the products of an already-connected account is also a product change (FR-10).
     if (holdsToken(row) && (was.length !== products.length || products.some((product) => !was.includes(product)))) {
@@ -542,6 +557,7 @@ const saveToken = async ({ companyId, userId, sessionId, provider, token, actor 
     if (!(await isOffered(companyId, provider))) throw new ConnectionError(404, 'This connector is not available.', 'provider_off');
     const definition = await definitionFor(companyId, provider);
     if (definition.auth.personalToken !== true) throw new ConnectionError(409, `${definition.name} is connected by signing in, not with a pasted token.`, 'oauth_only');
+    await refuseByPolicy(companyId, userId, provider);
     const given = typeof token === 'string' ? token.trim() : '';
     if (!given || given.length > MAX_PERSONAL_TOKEN || /\s/.test(given)) throw new ConnectionError(400, 'That is not a token this connector can use.', 'bad_token');
     // A custom server names no account to read, so its definition checks the token itself.
@@ -576,18 +592,27 @@ const saveToken = async ({ companyId, userId, sessionId, provider, token, actor 
         saved = await find(companyId, userId, provider);
     }
     audit(companyId, who, 'connector.connect', provider, { userId: String(userId), signIn: SIGN_IN.PERSONAL_TOKEN, products, scopes }, definition);
+    await policy().noteConnected({ companyId, userId, provider });
     announce(companyId, userId, provider, 'connected');
     return view(provider, saved);
 };
 
-/* The caller has checked that `toolsOff` names only tools of the row's provider and that the row is the person's own. */
-const setToolsOff = async ({ companyId, row, toolsOff, actor }) => {
+/* A REST app's tool permission. The caller has checked the key is a tool of the row's provider and the row is the
+ * person's own. Only a choice that differs from the default is kept, so a default changed later reaches everyone else. */
+const setToolPermissions = async ({ companyId, row, choices, actor }) => {
     if (!holdsToken(row)) throw new ConnectionError(404, 'There is no such connection.', 'not_connected');
-    const saved = await update(companyId, row, { $set: { toolsOff: [...toolsOff], updatedBy: String(actorOf(actor).id || '') } });
-    audit(companyId, actor, 'connector.tools_changed', row.provider, { userId: String(row.userId), connectionId: String(row._id), toolsOff: [...toolsOff] });
+    const named = new Set(choices.map((choice) => String(choice.key)));
+    const kept = (row.toolPermissions || []).filter((entry) => entry && !named.has(entry.key));
+    const chosen = choices.filter((choice) => !choice.isDefault).map((choice) => ({ key: String(choice.key), permission: String(choice.permission) }));
+    const saved = await update(companyId, row, { $set: { toolPermissions: [...kept, ...chosen], updatedBy: String(actorOf(actor).id || '') } });
+    choices.forEach((choice) => audit(companyId, actor, 'connector.tool_permission_changed', row.provider, {
+        userId: String(row.userId), connectionId: String(row._id), tool: String(choice.key), permission: String(choice.permission),
+    }));
     announce(companyId, row.userId, row.provider, 'tools_changed');
-    return view(row.provider, saved);
+    return saved;
 };
+
+const setToolPermission = ({ key, permission, isDefault, ...rest }) => setToolPermissions({ ...rest, choices: [{ key, permission, isDefault }] });
 
 const markBroken = async (companyId, row, reason) => {
     if (!(await update(companyId, row, { $set: { status: STATUS.BROKEN, lastError: String(reason || '').slice(0, 60), brokenAt: new Date() } }))) return;
@@ -605,6 +630,9 @@ const findUsable = async ({ companyId, userId, provider }) => {
     if (!holdsToken(row)) return none('not_connected');
     if (row.status === STATUS.BROKEN) return none('broken');
     if (row.status === STATUS.REAUTH) return none('reauth_required');
+    // A role set to Block stops the connections it already holds; they are kept, so lifting it restores them.
+    const refused = await policy().refusalFor({ companyId, userId, provider });
+    if (refused) return none(refused);
     return { row, reason: '' };
 };
 
@@ -693,9 +721,12 @@ const list = async (companyId, userId) => {
     const offered = registry.offered(appsHere);
     const customs = await custom().offered(companyId);
     const connections = [];
+    const allowed = {};
     for (const definition of [...offered, ...customs]) {
         // eslint-disable-next-line no-await-in-loop
         connections.push(await describe(companyId, userId, definition.id));
+        // eslint-disable-next-line no-await-in-loop
+        allowed[definition.id] = await policy().stateFor({ companyId, userId, provider: definition.id });
     }
     // Named for this install but with no way to sign in yet, so the screen can say an owner or admin has to set it up.
     const unavailable = registry.list().filter((d) => named().includes(d.id) && !offered.includes(d)).map((d) => ({ provider: d.id }));
@@ -706,13 +737,25 @@ const list = async (companyId, userId) => {
         ],
         connections,
         unavailable,
+        allowed,
     };
 };
 
+// Every app a member of the workspace can connect here, catalog and custom, with its name.
+const offeredApps = async (companyId) => [
+    ...registry.offered(await companyAppsOf(companyId)).map((d) => ({ provider: d.id, name: d.name, custom: false })),
+    ...(await custom().offered(companyId)).map((d) => ({ provider: d.id, name: d.name, custom: true })),
+];
+
+// A custom app is named as its adder named it, with its picture, so an admin can tell which app a member holds.
 const membersWithConnections = async (companyId) => {
-    const offered = [...registry.offered(await companyAppsOf(companyId)).map((d) => d.id), ...(await custom().offered(companyId)).map((d) => d.id)];
-    const found = ((await MongoDbCrudOpration(companyId, { type: T, data: [{ provider: { $in: offered }, deletedStatusKey: { $ne: 1 } }] }, 'find')) || []).map(plain);
-    return found.filter(holdsToken).map(memberView);
+    const apps = new Map((await offeredApps(companyId)).map((app) => [app.provider, app]));
+    const icons = new Map((await custom().rowsOf(companyId)).filter((row) => row.icon).map((row) => [custom().providerOf(row._id), String(row.icon)]));
+    const found = ((await MongoDbCrudOpration(companyId, { type: T, data: [{ provider: { $in: [...apps.keys()] }, deletedStatusKey: { $ne: 1 } }] }, 'find')) || []).map(plain);
+    return found.filter(holdsToken).map((row) => {
+        const app = apps.get(row.provider);
+        return { ...memberView(row), name: app.name, custom: app.custom, icon: icons.get(row.provider) || '' };
+    });
 };
 
 /* A departure ends every module row of the person, whether or not its provider is offered now: one switched off
@@ -771,6 +814,6 @@ const sweepCompany = async (companyId) => {
 module.exports = {
     STATUS, BY, SIGN_IN, STATE_TTL_SECONDS, SECRET_KIND, ConnectionError,
     isOffered, definitionFor, fallbackOrigin, redirectUri, callbackPath, byId,
-    describe, list, membersWithConnections, start, setProducts, setToolsOff, returnFor, complete, disconnect, endOne, saveToken,
+    describe, list, offeredApps, membersWithConnections, start, setProducts, setToolPermission, setToolPermissions, announce, returnFor, complete, disconnect, endOne, saveToken,
     findUsable, accessTokenFor, markBrokenById, markBackoff, recordHealth, endForMember, sweepCompany, MAX_REVOKE_ATTEMPTS,
 };

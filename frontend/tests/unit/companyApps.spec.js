@@ -6,6 +6,7 @@ const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 vi.mock('@/services', () => ({ apiRequest }));
 
 import CompanyApps from '@/views/Integrations/CompanyApps.vue';
+import { forgetWorkspace } from '@/views/Integrations/workspaceCache';
 import en from '@/locales/en.js';
 
 const i18n = config.global.plugins[0];
@@ -48,6 +49,7 @@ const open = async ({ roleType = OWNER, ...served } = {}) => {
 const callsTo = (method) => apiRequest.mock.calls.filter(([m]) => m === method).map(([, url, body]) => [url.slice(BASE.length), body]);
 
 beforeEach(() => {
+    forgetWorkspace();
     apiRequest.mockReset();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
 });

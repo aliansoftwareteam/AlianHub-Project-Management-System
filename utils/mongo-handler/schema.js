@@ -1540,6 +1540,8 @@ const schema = {
         delivery: { type: Array, required: false },
         // The one person who may approve a connector write (Connectors/writes.js).
         connectionOwner: { type: String, required: false },
+        // The Ask thread a connector change was asked in, so its approval can allow the tool for that chat (task 115)
+        askThreadId: { type: String, required: false },
         editedAt: { type: Date, required: false },
         revision: { type: Number, required: false },
         // Each write of an approval claimed before it is sent, so it is sent once.
@@ -2184,6 +2186,9 @@ const schema = {
         // { email, sub } on older ones
         scopes: { type: [String], default: undefined, required: false },
         account: { type: Object, required: false },
+        // [{ key, permission }] for a REST app's tools whose owner chose other than the default (task 115)
+        toolPermissions: { type: Array, default: undefined, required: false },
+        // Retired by task 115; kept declared so migration 089 can find and unset it under strict queries
         toolsOff: { type: [String], default: undefined, required: false },
         // { source: 'instance' | 'company', appId }: appId is the connector_apps id, null for the instance app
         app: { type: Object, required: false },
@@ -2266,6 +2271,30 @@ const schema = {
         reviewedAt: { type: Date, required: false },
         seenAt: { type: Date, required: true },
     },
+    // One tool of one member's connection to a built-in MCP app, as its server last listed it (task 115)
+    connectionTools: {
+        companyId: { type: String, required: true },
+        connectionId: { type: String, required: true },
+        userId: { type: String, required: true },
+        provider: { type: String, required: true },
+        tool: { type: String, required: true },
+        // The server's own words, shown as outside content
+        description: { type: String, default: '', required: false },
+        inputSchema: { type: Object, required: false },
+        usable: { type: Boolean, default: true, required: false },
+        shape: { type: String, required: true },
+        // The shape the connection's owner last looked at; the tool is changed while it differs from shape
+        seenShape: { type: String, required: true },
+        changed: { type: Boolean, default: false, required: false },
+        noticedShape: { type: String, default: '', required: false },
+        gone: { type: Boolean, default: false, required: false },
+        // read | write, from the server's readOnlyHint
+        access: { type: String, required: true },
+        // What readOnlyHint last said, so a flip of it flags the tool as changed
+        hinted: { type: String, required: false },
+        // allow | chat | approval | blocked
+        permission: { type: String, required: true },
+    },
     // A workspace's own MCP server, added by its address (task 096); members connect to it as `custom_<_id>`.
     connectorServers: {
         companyId: { type: String, required: true },
@@ -2284,6 +2313,12 @@ const schema = {
         secretHandle: { type: String, default: '', required: false },
         // active | needs_app
         status: { type: String, required: true },
+        // True while an admin has yet to approve a server its adder may only add with approval (task 116)
+        awaitingApproval: { type: Boolean, required: false },
+        // The picture the app's address shows the world, as a data address, and when it was last looked for
+        icon: { type: String, default: '', required: false },
+        iconCheckedAt: { type: Date, required: false },
+        iconFinder: { type: Number, required: false },
         addedBy: { type: String, required: true },
         updatedBy: { type: String, required: false },
         createdAt: { type: Date, required: true },
@@ -2363,6 +2398,9 @@ const schema = {
     askThreads: {
         ownerId: { type: String, required: true },
         title: { type: String, required: false, default: '' },
+        // A thread saved before this field existed has none, and counts as titled by its question.
+        titleBy: { type: String, required: false, enum: ['question', 'model', 'person'], default: 'question' },
+        pinnedAt: { type: Date, required: false, default: null },
         turns: {
             type: [{
                 _id: false,
@@ -2380,12 +2418,16 @@ const schema = {
                     }],
                     required: false,
                 },
+                // Ids of the connected app changes this turn filed (agentProposals), so a reopened chat shows their cards
+                proposals: { type: [String], required: false, default: undefined },
                 createdAt: { type: Date, required: true },
             }],
             required: false,
         },
         turnCount: { type: Number, required: false, default: 0 },
         lastTurnAt: { type: Date, required: false },
+        // [{ key, connectionId, at }]: tools set to "Allow for this chat" that the owner approved once in this thread (task 115)
+        connectorGrants: { type: Array, default: undefined, required: false },
     },
     // The answer one viewer got from an Ask card on a dashboard (Modules/AI/askCard). It was built from what userId could
     // open, so it is only ever read back by userId; cited keeps ids alone and they are re-read under that reader's access.
