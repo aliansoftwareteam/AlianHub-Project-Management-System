@@ -83,7 +83,7 @@ const route = useRoute();
 const router = useRouter();
 const cid = computed(() => route.params.cid);
 const pluginId = computed(() => route.params.pluginId);
-const backIcon = new URL('@/assets/images/svg/back-arrow.svg', import.meta.url).href;
+const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).href;
 
 const loading = ref(true);
 const plugin = ref(null);

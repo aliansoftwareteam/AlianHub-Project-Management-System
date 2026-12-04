@@ -64,7 +64,7 @@ const { maskOf } = useCustomComposable();
 const route = useRoute();
 const router = useRouter();
 const cid = computed(() => route.params.cid);
-const homeIcon = new URL('@/assets/images/svg/home.svg', import.meta.url).href;
+const homeIcon = new URL('@/assets/images/svg/Home.svg', import.meta.url).href;
 
 const search = ref('');
 const activeCategory = ref('all');
