@@ -76,9 +76,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiRequest } from '@/services';
-import { useCustomComposable } from '@/composable';
-
-const { maskOf } = useCustomComposable();
+import { maskOf } from '@/utils/iconMask';
 const route = useRoute();
 const router = useRouter();
 const cid = computed(() => route.params.cid);
