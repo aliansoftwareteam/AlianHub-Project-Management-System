@@ -1,5 +1,10 @@
 <template>
     <div class="ms" :class="{ 'ms--busy': isSpinner }">
+        <Teleport v-if="toolbarReady && installAvailable" to="#top_section">
+            <button type="button" class="ah-btn ah-btn--primary ah-btn--sm" data-test="install-app-header" @click="promptInstall">
+                <ShellIcon name="download" :size="14" />{{ $t('Settings.install_button') }}
+            </button>
+        </Teleport>
         <SpinnerComp :is-spinner="isSpinner" />
 
         <section class="ah-card">
@@ -227,6 +232,8 @@
             </div>
         </section>
 
+        <InstallAppSection />
+
         <section class="ah-card">
             <div class="ah-card__head">
                 <h2 class="ah-h3">{{ $t('Settings.sessions') }}</h2>
@@ -290,6 +297,8 @@ import AhSwitch from "@/components/molecules/Setting/AhSwitch.vue";
 import AccentPicker from "./AccentPicker.vue";
 import DesignVariantPicker from "./DesignVariantPicker.vue";
 import NavModePicker from "./NavModePicker.vue";
+import InstallAppSection from "./InstallAppSection.vue";
+import { installAvailable, promptInstall } from "@/serviceWorker/installPrompt";
 import AskMemoryButton from "@/views/Ai/AskMemoryButton.vue";
 import EmptyState from "@/components/atom/EmptyState/EmptyState.vue";
 import { useAgentPreferences } from "@/views/Ai/useAgentPreferences";
@@ -324,6 +333,7 @@ const sessions = ref([]);
 const sessionsLoading = ref(false);
 const sessionsError = ref("");
 const signingOut = ref("");
+const toolbarReady = ref(false);
 
 const stencilSize = { width: 180, height: 180 };
 const stencilProps = { handlers: {}, movable: false, resizable: false, aspectRatio: 1 };
@@ -559,6 +569,7 @@ async function settleCandidate(candidate, verb) {
 }
 
 onMounted(() => {
+    toolbarReady.value = !!document.getElementById("top_section");
     init();
     loadSessions();
     agentPrefs.load();
