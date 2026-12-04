@@ -26,5 +26,8 @@
 | PWA-17 | Safari | Safari 17+ on macOS, https | Settings → My settings; then File → Add to Dock and open the Dock app's My settings | Tab: no button, the File → Add to Dock line. Dock app: "You're using the installed app." | | ⬜ |
 | PWA-18 | Firefox | Firefox on any OS | Settings → My settings | No button in the header or section; the Firefox line | | ⬜ |
 | PWA-19 | Not secure | App opened on a LAN address over http (not localhost) | Settings → My settings | No button; "Installing needs a secure (HTTPS) connection." | | ⬜ |
+| PWA-20 | Android | Chrome, Edge or Samsung Internet on Android, https | Settings → My settings → **Install app** | The install sheet opens; AlianHub lands on the home screen and opens full screen; its My settings says "You're using the installed app." | | ⬜ |
+| PWA-21 | iPhone and iPad | Safari, Chrome or Edge on iOS 16.4+, https | Settings → My settings; then Share → Add to Home Screen and open it | Tab: no button, the Share → Add to Home Screen line (iPad too, though it reports a Mac). Home-screen app: "You're using the installed app." | | ⬜ |
+| PWA-22 | Firefox on Android | Firefox on Android, https | Settings → My settings | No button; the ⋮ → Install line, not the desktop Firefox line | | ⬜ |
 
-**Total:** 19 cases.
+**Total:** 22 cases.

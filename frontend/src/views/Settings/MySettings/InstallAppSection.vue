@@ -24,6 +24,8 @@ const STATE_MESSAGES = {
     standalone: 'Settings.install_standalone',
     installed: 'Settings.install_installed',
     insecure: 'Settings.install_insecure',
+    ios: 'Settings.install_ios',
+    firefoxAndroid: 'Settings.install_firefox_android',
     firefox: 'Settings.install_firefox',
     chromium: 'Settings.install_chromium',
     safari: 'Settings.install_safari',

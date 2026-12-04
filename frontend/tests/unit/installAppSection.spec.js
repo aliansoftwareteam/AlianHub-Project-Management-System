@@ -9,13 +9,17 @@ const UA = {
     chromiumLinux: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chromium/131.0.0.0 Chrome/131.0.0.0 Safari/537.36',
     safariMac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
     firefoxUbuntu: 'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0',
+    safariIphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+    chromeIphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1',
+    firefoxAndroid: 'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0',
+    chromeAndroid: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
 };
 
-const fakeWindow = ({ ua = UA.chrome, standalone = false, secure = true } = {}) => {
+const fakeWindow = ({ ua = UA.chrome, standalone = false, secure = true, touchPoints = 0 } = {}) => {
     const listeners = {};
     return {
         isSecureContext: secure,
-        navigator: { userAgent: ua },
+        navigator: { userAgent: ua, maxTouchPoints: touchPoints },
         matchMedia: (query) => ({ matches: standalone && query === '(display-mode: standalone)' }),
         addEventListener: (type, handler) => { listeners[type] = handler; },
         fire: (type, event = {}) => listeners[type] && listeners[type](event),
@@ -41,9 +45,23 @@ describe('installState', () => {
         ['chromium on ubuntu', UA.chromiumLinux, 'chromium'],
         ['safari on mac', UA.safariMac, 'safari'],
         ['firefox on ubuntu', UA.firefoxUbuntu, 'firefox'],
+        ['safari on iphone', UA.safariIphone, 'ios'],
+        ['chrome on iphone', UA.chromeIphone, 'ios'],
+        ['firefox on android', UA.firefoxAndroid, 'firefoxAndroid'],
+        ['chrome on android', UA.chromeAndroid, 'chromium'],
         ['unknown', 'curl/8.0', 'unsupported'],
     ])('without an offer, %s gets its own instructions', (_name, ua, expected) => {
         expect(installState(fakeWindow({ ua }))).toBe(expected);
+    });
+
+    it('treats an iPad, which reports itself as a Mac, as iOS', () => {
+        expect(installState(fakeWindow({ ua: UA.safariMac, touchPoints: 5 }))).toBe('ios');
+    });
+
+    it('says the app is in use inside a home-screen app on iOS', () => {
+        const win = fakeWindow({ ua: UA.safariIphone });
+        win.navigator.standalone = true;
+        expect(installState(win)).toBe('standalone');
     });
 
     it('explains HTTPS before browser instructions on an insecure page', () => {
@@ -91,5 +109,15 @@ describe('the Install app card in My settings', () => {
         const wrapper = mountCard();
         expect(wrapper.find('[data-test="install-app-button"]').exists()).toBe(false);
         expect(wrapper.find('[data-test="install-app-state"]').text()).toBe('Settings.install_firefox');
+    });
+
+    it.each([
+        ['an iPhone', { userAgent: UA.safariIphone }, 'Settings.install_ios'],
+        ['Firefox on Android', { userAgent: UA.firefoxAndroid }, 'Settings.install_firefox_android'],
+    ])('shows the phone instructions on %s', (_name, nav, key) => {
+        vi.stubGlobal('navigator', nav);
+        const wrapper = mountCard();
+        expect(wrapper.find('[data-test="install-app-button"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="install-app-state"]').text()).toBe(key);
     });
 });
