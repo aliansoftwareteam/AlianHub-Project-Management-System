@@ -9542,6 +9542,8 @@ export default {
         connector_connect_requested: "Asked to connect a service",
         connector_connect_approved: "Approved a request to connect a service",
         connector_connect_declined: "Declined a request to connect a service",
+        connector_connect_decided: "Answered a request to connect a service",
+        connector_tool_allowed_in_chat: "Allowed a tool of a connected service in one chat",
         connector_server_approval_requested: "Added a custom app that waits for approval",
         connector_server_approved: "Approved a custom app",
         connector_server_declined: "Declined a custom app",

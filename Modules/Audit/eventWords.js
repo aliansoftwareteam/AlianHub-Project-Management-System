@@ -86,6 +86,8 @@ const EVENTS = Object.freeze({
     'connector.connect_requested': 'Asked to connect a service',
     'connector.connect_approved': 'Approved a request to connect a service',
     'connector.connect_declined': 'Declined a request to connect a service',
+    'connector.connect_decided': 'Answered a request to connect a service',
+    'connector.tool_allowed_in_chat': 'Allowed a tool of a connected service in one chat',
     'connector.server_approval_requested': 'Added a custom app that waits for approval',
     'connector.server_approved': 'Approved a custom app',
     'connector.server_declined': 'Declined a custom app',

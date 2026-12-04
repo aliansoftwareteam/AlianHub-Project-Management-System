@@ -20,7 +20,9 @@ function routerPaths() {
     for (const file of files) {
         const source = fs.readFileSync(file, 'utf8');
         for (const [, , declared] of source.matchAll(/\bpath:\s*(['"`])(.+?)\1/g)) {
-            paths.add(normalise(declared.startsWith('/') ? declared : `${SETTINGS_PREFIX}${declared}`));
+            const full = declared.startsWith('/') ? declared : `${SETTINGS_PREFIX}${declared}`;
+            paths.add(normalise(full));
+            if (/\/:[A-Za-z]+\?$/.test(full)) paths.add(normalise(full.replace(/\/:[A-Za-z]+\?$/, '')));
         }
     }
     return paths;
