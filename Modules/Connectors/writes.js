@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
+const logger = require('../../Config/loggerConfig');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const tools = require('./tools');
 const runner = require('./toolRunner');
@@ -103,6 +104,7 @@ const grantChat = async (companyId, proposal, changes, applied) => {
             }
         } catch (e) {
             // The send went through; the next call in the thread asks again, which is the safe side.
+            logger.warn(`[connectors] "Allow for this chat" was not kept for ${change.action}: ${(e && e.name) || 'Error'}`);
         }
     }
 };

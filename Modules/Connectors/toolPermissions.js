@@ -195,7 +195,19 @@ const changeManyLive = async ({ companyId, row, keys, permission, actor }) => {
     return views;
 };
 
-// A whole group at once. The row is read again for each tool, since a REST app keeps every choice on that one row.
+// A REST or custom app keeps every choice on the connection row, so a whole group is one write to it.
+const changeManyHeld = async ({ companyId, row, keys, permission, actor }) => {
+    const { permission: level } = fieldsOf({ permission });
+    const custom = isCustom(row.provider);
+    const offered = custom ? await customToolsOf(companyId, row.provider) : catalogToolsOf(row.provider);
+    const picked = keys.map((key) => offered.find((tool) => tool.key === key));
+    if (picked.some((tool) => !tool)) throw refused(404, 'This connection has no such tool.', 'unknown_tool');
+    const choices = picked.map((tool) => ({ key: tool.key, permission: level, isDefault: level === defaultPermission(tool.kind) }));
+    const saved = await connection.setToolPermissions({ companyId, row, choices, actor });
+    await chatGrants.endForMany({ companyId, userId: row.userId, keys });
+    return picked.map((tool) => (custom ? customView(tool, saved) : catalogView(tool, saved)));
+};
+
 const changeMany = async ({ companyId, row, body, actor }) => {
     const { keys, permission } = body && typeof body === 'object' ? body : {};
     if (!Array.isArray(keys) || !keys.length || keys.length > MAX_AT_ONCE || !keys.every((key) => typeof key === 'string')) {
@@ -205,14 +217,7 @@ const changeMany = async ({ companyId, row, body, actor }) => {
     if (!isCustom(row.provider) && !catalogToolsOf(row.provider).length && connectionTools.liveDefinition(row.provider)) {
         return { tools: await changeManyLive({ companyId, row, keys: unique, permission, actor }) };
     }
-    const views = [];
-    for (const key of unique) {
-        // eslint-disable-next-line no-await-in-loop
-        const held = await connection.byId(companyId, String(row._id));
-        // eslint-disable-next-line no-await-in-loop
-        views.push(await change({ companyId, row: held, key, body: { permission }, actor }));
-    }
-    return { tools: views };
+    return { tools: await changeManyHeld({ companyId, row, keys: unique, permission, actor }) };
 };
 
 module.exports = { changeMany, DECISION, permissionOf, decide, grantedInChat, catalogToolsOf, listFor, change };

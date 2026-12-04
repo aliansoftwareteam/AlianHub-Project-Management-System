@@ -35,6 +35,7 @@ const ctrl = require('../Modules/Connectors/connectorsController');
 const { resolveConnection } = require('../Modules/Connectors/resolveConnection');
 const runner = require('../Modules/Connectors/toolRunner');
 const writes = require('../Modules/Connectors/writes');
+const connection = require('../Modules/Connectors/connection');
 const fakeMcpServer = require('./fixtures/fakeMcpServer');
 const chatGrants = require('../Modules/Connectors/chatGrants');
 const migration = require('../migrations/089-connector-tool-permissions');
@@ -136,6 +137,37 @@ describe('setting a whole group at once', () => {
         await expect(read(MAYA)).rejects.toMatchObject({ code: 'tool_blocked' });
         expect((await setMany(RAVI, row, { keys: [SEARCH], permission: 'allow' })).code).toBe(404);
         expect((await setMany(MAYA, row, { keys: [], permission: 'allow' })).code).toBe(400);
+    });
+
+    it('saves a group in one write to the connection and keeps no entry for a default level', async () => {
+        const row = await connect(MAYA);
+        const writesTo = jest.spyOn(connection, 'setToolPermissions');
+        const audited = audits('connector.tool_permission_changed').length;
+        const saved = await setMany(MAYA, row, { keys: [SEARCH, CREATE], permission: 'approval' });
+        expect(saved.code).toBe(200);
+        expect(saved.body.data.tools.map((tool) => tool.permission)).toEqual(['approval', 'approval']);
+        expect(writesTo).toHaveBeenCalledTimes(1);
+        expect(rowOf(row._id).toolPermissions).toEqual([{ key: SEARCH, permission: 'approval' }]);
+        await settle();
+        expect(audits('connector.tool_permission_changed').length - audited).toBe(2);
+        writesTo.mockRestore();
+    });
+
+    it('changes nothing when one named tool is not the app\'s', async () => {
+        const row = await connect(MAYA);
+        expect((await setMany(MAYA, row, { keys: [SEARCH, 'notesmcp.nothing'], permission: 'blocked' })).code).toBe(404);
+        expect(rowOf(row._id).toolPermissions || []).toEqual([]);
+    });
+});
+
+describe('an "Allow for this chat" that cannot be kept', () => {
+    it('is logged, and the sent change still stands', async () => {
+        const logger = require('../Config/loggerConfig');
+        const levelOf = jest.spyOn(runner, 'connectionOf').mockRejectedValueOnce(Object.assign(new Error('down'), { name: 'MongoServerError' }));
+        logger.warn.mockClear();
+        await writes.grantChat(C, { askThreadId: '6f00000000000000000000b1', connectionOwner: MAYA }, [{ action: CREATE, params: {} }], [{ ok: true }]);
+        expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining(CREATE));
+        levelOf.mockRestore();
     });
 });
 

@@ -599,15 +599,20 @@ const saveToken = async ({ companyId, userId, sessionId, provider, token, actor 
 
 /* A REST app's tool permission. The caller has checked the key is a tool of the row's provider and the row is the
  * person's own. Only a choice that differs from the default is kept, so a default changed later reaches everyone else. */
-const setToolPermission = async ({ companyId, row, key, permission, isDefault, actor }) => {
+const setToolPermissions = async ({ companyId, row, choices, actor }) => {
     if (!holdsToken(row)) throw new ConnectionError(404, 'There is no such connection.', 'not_connected');
-    const kept = (row.toolPermissions || []).filter((entry) => entry && entry.key !== key);
-    const next = isDefault ? kept : [...kept, { key: String(key), permission: String(permission) }];
-    const saved = await update(companyId, row, { $set: { toolPermissions: next, updatedBy: String(actorOf(actor).id || '') } });
-    audit(companyId, actor, 'connector.tool_permission_changed', row.provider, { userId: String(row.userId), connectionId: String(row._id), tool: String(key), permission: String(permission) });
+    const named = new Set(choices.map((choice) => String(choice.key)));
+    const kept = (row.toolPermissions || []).filter((entry) => entry && !named.has(entry.key));
+    const chosen = choices.filter((choice) => !choice.isDefault).map((choice) => ({ key: String(choice.key), permission: String(choice.permission) }));
+    const saved = await update(companyId, row, { $set: { toolPermissions: [...kept, ...chosen], updatedBy: String(actorOf(actor).id || '') } });
+    choices.forEach((choice) => audit(companyId, actor, 'connector.tool_permission_changed', row.provider, {
+        userId: String(row.userId), connectionId: String(row._id), tool: String(choice.key), permission: String(choice.permission),
+    }));
     announce(companyId, row.userId, row.provider, 'tools_changed');
     return saved;
 };
+
+const setToolPermission = ({ key, permission, isDefault, ...rest }) => setToolPermissions({ ...rest, choices: [{ key, permission, isDefault }] });
 
 const markBroken = async (companyId, row, reason) => {
     if (!(await update(companyId, row, { $set: { status: STATUS.BROKEN, lastError: String(reason || '').slice(0, 60), brokenAt: new Date() } }))) return;
@@ -809,6 +814,6 @@ const sweepCompany = async (companyId) => {
 module.exports = {
     STATUS, BY, SIGN_IN, STATE_TTL_SECONDS, SECRET_KIND, ConnectionError,
     isOffered, definitionFor, fallbackOrigin, redirectUri, callbackPath, byId,
-    describe, list, offeredApps, membersWithConnections, start, setProducts, setToolPermission, announce, returnFor, complete, disconnect, endOne, saveToken,
+    describe, list, offeredApps, membersWithConnections, start, setProducts, setToolPermission, setToolPermissions, announce, returnFor, complete, disconnect, endOne, saveToken,
     findUsable, accessTokenFor, markBrokenById, markBackoff, recordHealth, endForMember, sweepCompany, MAX_REVOKE_ATTEMPTS,
 };
