@@ -195,7 +195,7 @@ describe('due date changes keep the deadline history and undo restores it exactl
 describe('the status circle', () => {
     const mountCircle = (props) => mount(ListStatusCircle, {
         props: { task: task(), statuses: STATUSES, editable: true, ...props },
-        global: { plugins: [baseStore()], provide, stubs: { Sidebar: SidebarStub, TaskTypeIcon: true } }
+        global: { plugins: [baseStore()], provide, stubs: { Sidebar: SidebarStub } }
     });
 
     it('is a button named for its value and its action', () => {
@@ -215,11 +215,11 @@ describe('the status circle', () => {
         expect(wrapper.find('.picker-stub').exists()).toBe(false);
     });
 
-    it('opens the status picker from the custom icon without changing its accessible name', async () => {
-        const taskType = { name: 'Epic', iconType: 'library', iconValue: 'mdi:diamond-outline' };
-        const wrapper = mountCircle({ taskType });
+    it('opens the same status picker from the diamond with the existing accessible name', async () => {
+        const wrapper = mountCircle({ diamond: true });
         const button = wrapper.get('button.lv2__status');
-        expect(button.getComponent({ name: 'TaskTypeIcon' }).props('taskType')).toEqual(taskType);
+        expect(button.get('.lv2__status-dot').classes()).toContain('lv2__status-dot--diamond');
+        expect(button.attributes('title')).toBe('In Progress');
         expect(button.attributes('aria-label')).toBe('Status: In Progress, change');
         await button.trigger('click');
         expect(button.attributes('aria-expanded')).toBe('true');

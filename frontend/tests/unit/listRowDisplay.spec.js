@@ -54,32 +54,36 @@ const renderRow = (data, priorities, project = {}) => mount(ListRow, {
             $defaultTaskStatusImg: ref(''),
             selectedProject: ref(project)
         },
-        stubs: { ShellIcon: true, ProvenanceBadge: true, TaskTypeIcon: true }
+        stubs: { ShellIcon: true, ProvenanceBadge: true }
     }
 });
 
 const prioChip = (wrapper) => wrapper.find('.lv2__c-prio .ah-chip');
 
-describe('task-type icons in the List title cell', () => {
-    const epic = { key: 5, value: 'epic', name: 'Epic', iconType: 'library', iconValue: 'mdi:diamond-outline' };
+describe('the shape of the List status indicator', () => {
+    const epic = { key: 5, value: 'epic', name: 'Épico', iconType: 'library', iconValue: 'mdi:diamond-outline' };
     const story = { key: 6, value: 'story', name: 'Story', taskImage: 'setting/task_type/story.png' };
     const standard = { key: 1, value: 'task', name: 'Task', taskImage: 'setting/task_type/task.png' };
     const project = { _id: 'p1', taskTypeCounts: [standard, epic, story] };
 
-    test.each([epic, story])('uses the configured $name icon in the status control', (type) => {
-        const row = renderRow(task({ ProjectID: 'p1', TaskTypeKey: String(type.key) }), undefined, project);
+    test.each(['mdi:diamond-outline', 'lucide:diamond', 'tabler:diamond'])('uses the existing status mark as a diamond for %s', (iconValue) => {
+        const configured = { ...project, taskTypeCounts: [{ ...epic, iconValue }] };
+        const row = renderRow(task({ ProjectID: 'p1', TaskTypeKey: '5' }), undefined, configured);
         const status = row.get('.lv2__status');
-        expect(status.getComponent({ name: 'TaskTypeIcon' }).props('taskType')).toEqual(type);
-        expect(status.find('.lv2__status-dot').exists()).toBe(false);
+        expect(status.attributes('role')).toBe('img');
+        expect(status.get('.lv2__status-dot').classes()).toContain('lv2__status-dot--diamond');
+        expect(status.findAll('.lv2__status-dot')).toHaveLength(1);
     });
 
     test.each([
         { ProjectID: 'p1', TaskTypeKey: 1 },
+        { ProjectID: 'p1', TaskTypeKey: 6 },
         { ProjectID: 'p2', TaskTypeKey: 5 },
         { ProjectID: 'p1', TaskTypeKey: 99 }
-    ])('keeps the status circle without a configured custom icon for %j', (data) => {
+    ])('keeps the status circle for %j', (data) => {
         const row = renderRow(task(data), undefined, project);
-        expect(row.get('.lv2__status').find('.lv2__status-dot').exists()).toBe(true);
+        const mark = row.get('.lv2__status').get('.lv2__status-dot');
+        expect(mark.classes()).not.toContain('lv2__status-dot--diamond');
     });
 });
 
