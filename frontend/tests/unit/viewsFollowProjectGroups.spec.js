@@ -203,6 +203,21 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
+it('removes app columns from the open Table when the project disables them', async () => {
+    Store.state.settings.companies[0].planFeature.tagProjectApp = true;
+    await open(TableView);
+    const appColumns = () => wrapper.getComponent({ name: 'ViewColumnChooser' }).props('columns')
+        .map((column) => column.id).filter((id) => id === 'tags' || id === 'estimate');
+
+    project.value = { ...project.value, apps: ['tags', 'TimeEstimates'] };
+    await settle();
+    expect(appColumns()).toEqual(['estimate', 'tags']);
+
+    project.value = { ...project.value, apps: [] };
+    await settle();
+    expect(appColumns()).toEqual([]);
+});
+
 describe('a project gains a status while a view of it is open', () => {
     it('the List draws the new group with the task that is in it', async () => {
         await open(ListView, { sprintLoading: false });
