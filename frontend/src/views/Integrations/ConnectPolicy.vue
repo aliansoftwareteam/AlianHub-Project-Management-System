@@ -75,6 +75,7 @@ import { connectorApi } from "./connectorApi";
 import { CONNECT_SETTINGS } from "./connectorCatalog";
 import ConnectPolicyPeople from "./ConnectPolicyPeople.vue";
 import { ROLE_GUEST, ROLE_MEMBER, isOwnerOrAdmin } from "@/utils/roles";
+import { connectorsOn } from "@/config/connectorsOn";
 
 defineOptions({ name: "ConnectPolicy" });
 
@@ -116,6 +117,10 @@ watch(tab, () => {
 
 const load = async () => {
     if (!isManager.value) return;
+    if (!(await connectorsOn())) {
+        unavailable.value = true;
+        return;
+    }
     loading.value = true;
     loadError.value = "";
     try {
