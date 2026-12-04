@@ -29,9 +29,36 @@ Open **More**, then **Settings** (in the **Workspace** group). The menu on the l
 | **Keyboard** | Turn **Single-key shortcuts** (like `c` and `/`) off if they get in the way of speech input or other tools. **Show keyboard shortcuts** lists them all. |
 | **AI agents** | How agents write for you (**Tone**), how much they ask you to check (**Review**), and **Notify me** when an agent finishes or needs a decision. |
 | **AI memory** | Your nickname, role, preferences and things to remember. Ask AlianHub and the agents you start use them. Only you can see them. |
+| **Install app** | Install AlianHub as its own app, with its own window and an icon in your Start menu, Dock or app launcher. See [Install AlianHub as an app](#install-alianhub-as-an-app). |
 | **Active sessions** | Every device signed in to your account, with **Sign out** for each. |
 
 Select **Save changes** after editing your profile. Most other switches save at once.
+
+#### Install AlianHub as an app
+
+On Windows, macOS and Linux you can open AlianHub in its own window instead of a browser tab.
+
+1. Open **My settings**.
+2. Select **Install app**, in the page header or in the **Install app** section.
+3. Confirm in your browser's install window.
+
+AlianHub then opens in its own window, and you can start it from your Start menu, Dock or app launcher like any other app.
+
+The button only shows when your browser can install AlianHub. Otherwise the **Install app** section tells you what to do instead:
+
+| What you see | What to do |
+|---|---|
+| "In Safari, click File in the menu bar…" | In Safari on a Mac, open the **File** menu at the top of the screen and choose **Add to Dock**. AlianHub then appears in your Dock. Needs Safari 17 or later (macOS Sonoma). |
+| "Firefox can't install web apps…" | Open AlianHub in Chrome or Edge to install it. |
+| "If AlianHub is already installed, open it…" | Chrome or Edge has no install offer right now, usually because AlianHub is already installed. Open it from your Start menu, Dock or app launcher, or use the install icon in the address bar. |
+| "Installing needs a secure (HTTPS) connection." | Your AlianHub address starts with `http://`. Ask whoever runs your AlianHub server to serve it over HTTPS. |
+| "You're using the installed app." | You are already in the app window. Nothing to do. |
+
+::: info Good to know
+- Installing does not change your account or your data. The app window is the same AlianHub, signed in the same way.
+- To uninstall, open the app window, open its menu (the three dots at the top) and choose **Uninstall**, or remove it the way you remove any app on your computer. AlianHub cannot uninstall itself from the page.
+- Firefox cannot install web apps, and Chrome never offers an install in a private (incognito) window.
+:::
 
 ### Notifications
 
