@@ -195,7 +195,7 @@ describe('due date changes keep the deadline history and undo restores it exactl
 describe('the status circle', () => {
     const mountCircle = (props) => mount(ListStatusCircle, {
         props: { task: task(), statuses: STATUSES, editable: true, ...props },
-        global: { plugins: [baseStore()], provide, stubs: { Sidebar: SidebarStub } }
+        global: { plugins: [baseStore()], provide, stubs: { Sidebar: SidebarStub, TaskTypeIcon: true } }
     });
 
     it('is a button named for its value and its action', () => {
@@ -213,6 +213,18 @@ describe('the status circle', () => {
         await review.trigger('click');
         expect(wrapper.emitted('change')[0][0]).toMatchObject({ key: 4, name: 'In Review' });
         expect(wrapper.find('.picker-stub').exists()).toBe(false);
+    });
+
+    it('opens the status picker from the custom icon without changing its accessible name', async () => {
+        const taskType = { name: 'Epic', iconType: 'library', iconValue: 'mdi:diamond-outline' };
+        const wrapper = mountCircle({ taskType });
+        const button = wrapper.get('button.lv2__status');
+        expect(button.getComponent({ name: 'TaskTypeIcon' }).props('taskType')).toEqual(taskType);
+        expect(button.attributes('aria-label')).toBe('Status: In Progress, change');
+        await button.trigger('click');
+        expect(button.attributes('aria-expanded')).toBe('true');
+        await wrapper.findAll('.picker-option').find((b) => b.text() === 'In Review').trigger('click');
+        expect(wrapper.emitted('change')[0][0]).toMatchObject({ key: 4, name: 'In Review' });
     });
 
     it('picking the current status changes nothing', async () => {

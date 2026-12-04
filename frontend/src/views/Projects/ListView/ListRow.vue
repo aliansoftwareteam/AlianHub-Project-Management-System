@@ -32,6 +32,7 @@
             <span v-else-if="isSub" class="lv2__disclose lv2__disclose--none" aria-hidden="true"></span>
             <ListStatusCircle
                 :task="data"
+                :task-type="taskType"
                 :statuses="statuses"
                 :editable="rights.status"
                 @change="(status) => edit.setStatus(data, status, { row: rowEl })"
@@ -178,6 +179,16 @@ const canNest = computed(() => level.value < MAX_DEPTH);
 const viewedList = inject("viewedList", ref(null));
 const menuItems = computed(() => taskMenuItems(props.data, menuRights.value, { isSub: props.isSub, canNest: canNest.value, listId: viewedList.value?.sprintId }));
 const statuses = computed(() => edit?.statuses.value || []);
+const project = inject("selectedProject", ref(null));
+const taskType = computed(() => {
+    const key = props.data.TaskTypeKey;
+    const home = props.data.ProjectID;
+    const activeProject = project.value;
+    if (key == null || !activeProject || (home && String(home) !== String(activeProject._id))) return null;
+    const type = activeProject.taskTypeCounts?.find((entry) => String(entry.key) === String(key));
+    if (!type || ['task', 'subtask'].includes(type.value) || (!type.iconValue && !type.taskImage)) return null;
+    return type;
+});
 const showPriority = computed(() => (edit ? edit.showPriority.value : true));
 const rowEl = ref(null);
 const injectedColumns = inject("listColumns", null);
