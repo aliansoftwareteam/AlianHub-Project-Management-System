@@ -34,7 +34,8 @@
                                 <h3 class="mp-card-name">{{ plugin.name }}</h3>
                                 <span class="mp-card-author">{{ plugin.author }}</span>
                             </div>
-                            <span v-if="isInstalled(plugin.pluginId)" class="mp-badge installed">{{ $t('Marketplace.installed') }}</span>
+                            <span v-if="isBundled(plugin.pluginId)" class="mp-badge bundled">{{ $t('Marketplace.bundled') }}</span>
+                            <span v-else-if="isInstalled(plugin.pluginId)" class="mp-badge installed">{{ $t('Marketplace.installed') }}</span>
                             <span v-else class="mp-badge">v{{ plugin.latestVersion }}</span>
                         </div>
                         <p class="mp-card-desc">{{ plugin.description }}</p>
@@ -99,6 +100,11 @@ const filtered = computed(() => {
 
 function isInstalled(pluginId) {
     return installedPlugins.value.some((p) => p.pluginId === pluginId);
+}
+
+function isBundled(pluginId) {
+    const p = installedPlugins.value.find((p) => p.pluginId === pluginId);
+    return p?.bundled;
 }
 
 async function fetchData() {
@@ -187,6 +193,7 @@ onMounted(fetchData);
 
 .mp-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--surface); color: var(--ink-muted); white-space: nowrap; }
 .mp-badge.installed { background: var(--success-faint); color: var(--success); }
+.mp-badge.bundled { background: var(--brand-faint); color: var(--brand); }
 
 .mp-card-desc { font-size: 13px; color: var(--ink-muted); line-height: 1.5; margin: 0 0 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 

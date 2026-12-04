@@ -27,7 +27,7 @@ async function listPlugins(companyId) {
 
     const plugins = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.PLUGINS,
-        data: [{}],
+        data: [{ status: { $ne: 'uninstalled' } }],
     }, 'find');
 
     myCache.set(cacheKey(companyId), plugins || [], 300);
@@ -56,8 +56,18 @@ async function installPlugin(companyId, manifest, userId) {
     }
 
     const existing = await getPlugin(companyId, manifest.id);
-    if (existing) {
+    if (existing && existing.status !== 'uninstalled') {
         throw Object.assign(new Error('Plugin already installed'), { statusCode: 409 });
+    }
+    if (existing && existing.status === 'uninstalled') {
+        await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.PLUGINS,
+            data: [{ pluginId: manifest.id }, { $set: { status: 'active', installedAt: new Date(), installedBy: userId, version: manifest.version } }],
+        }, 'updateOne');
+        clearPluginCache(companyId);
+        const reinstalled = { ...existing.toObject ? existing.toObject() : existing, status: 'active' };
+        emitPluginEvent(companyId, { action: 'installed', plugin: reinstalled });
+        return reinstalled;
     }
 
     const doc = {
@@ -109,7 +119,6 @@ async function activatePlugin(companyId, pluginId) {
 async function deactivatePlugin(companyId, pluginId) {
     const plugin = await getPlugin(companyId, pluginId);
     if (!plugin) throw Object.assign(new Error('Plugin not found'), { statusCode: 404 });
-    if (plugin.bundled) throw Object.assign(new Error('Cannot deactivate a bundled plugin'), { statusCode: 400 });
 
     await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.PLUGINS,
@@ -125,12 +134,18 @@ async function deactivatePlugin(companyId, pluginId) {
 async function uninstallPlugin(companyId, pluginId) {
     const plugin = await getPlugin(companyId, pluginId);
     if (!plugin) throw Object.assign(new Error('Plugin not found'), { statusCode: 404 });
-    if (plugin.bundled) throw Object.assign(new Error('Cannot uninstall a bundled plugin'), { statusCode: 400 });
 
-    await MongoDbCrudOpration(companyId, {
-        type: SCHEMA_TYPE.PLUGINS,
-        data: [{ pluginId }],
-    }, 'deleteOne');
+    if (plugin.bundled) {
+        await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.PLUGINS,
+            data: [{ pluginId }, { $set: { status: 'uninstalled' } }],
+        }, 'updateOne');
+    } else {
+        await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.PLUGINS,
+            data: [{ pluginId }],
+        }, 'deleteOne');
+    }
 
     await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.PLUGIN_SETTINGS,

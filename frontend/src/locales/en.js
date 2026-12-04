@@ -1517,6 +1517,7 @@ export default {
         manage_plugins: "Manage plugins",
         no_plugins_installed: "No plugins installed yet.",
         featured: "Featured",
+        bundled: "Bundled",
     },
     Palette: {
         title: "Command palette",
