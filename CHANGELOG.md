@@ -16,6 +16,67 @@ from [Conventional Commits](https://www.conventionalcommits.org/) on `main`.
 
 ---
 
+## [14.47.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v14.46.3...v14.47.0) (2026-12-05)
+
+
+### 🚀 Features
+
+* ask in-chat approvals and thread sidebar, connector page and permissions ([a794381](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/a794381e643f1988e26f3ee3326d500e18de0483))
+* connector permissions and pages, ask in-chat approvals ([e2b8dc8](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/e2b8dc8bbba2d3d68184009f3b3fba149b484e56))
+* **connectors:** four-level tool permission and live tool lists (task 115) ([939210e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/939210ee70a4b469bddf84a0f45123d72e46cf7a))
+* **connectors:** role connect policy, connector page and ask which app (tasks 116-118) ([db255eb](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/db255eb9a41f2a3dca1a2a356c47d7fe98d9b19e))
+* **instance:** combine update checker with installation fingerprint ([9403d76](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/9403d761a3651cbdcb2d08b0c0cf4251e7bd339c))
+* **instance:** installation fingerprint with update channel and upgrade page redesign ([0caae96](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/0caae96ac68b8295398c4c8bb985b3c58d989698))
+* **instance:** installation fingerprint with update channel and upgrade page redesign ([cbb4a51](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/cbb4a510909735724e12b8d24d0bb106133a6187))
+* **mcp:** optional admin approval, taint off by default, self-service agent permissions ([eeec3f8](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/eeec3f8a0058f1978161e5d30211dc0c47ffb1d4))
+* **mcp:** optional admin approval, taint off by default, self-service agent permissions ([d7def20](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d7def20751f0dae971312332d608a3a8744d9b9d))
+* **settings:** add Install app option to My settings ([67b29d2](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/67b29d2794434afba8d3b8c286213d8ea5c67d25))
+* **settings:** add Install app option to My settings ([f70c5c2](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/f70c5c285931855d5bb6bc9623230209264584a2))
+* **settings:** show phone install steps for iOS and Firefox on Android ([ca31412](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ca314126ec7b67f75a4d7c557e67cdb5420598af))
+* **tasks:** flag a task with a reason, Jira-style ([b22bd25](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/b22bd257aa9275615391b183629ba668739d0281))
+* **tasks:** flag a task with a reason, Jira-style ([6c713e9](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/6c713e92dfa057d357fa7c0c865eb9426257c77c)), closes [#1849](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/issues/1849)
+* **telemetry:** add installation fingerprint and anonymous telemetry ([6a86d3f](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/6a86d3f553ffa9f069d8c163a3b4f18d7566b28f))
+* **telemetry:** add startup ping, registry README and lastSeen index ([0d219ba](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/0d219ba3246f5ac1a172104f06818f604062ad2d))
+
+
+### 🐛 Bug Fixes
+
+* **auth:** keep the tracker sign-in through the login page ([ada534f](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ada534fc3d1287234d949d4c67b4f05bad9be0e4))
+* **auth:** keep the tracker sign-in through the login page ([ec6e32e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ec6e32ebf94292ac3add1b7f47bb3a8bdcfcc99d))
+* **connectors:** name custom apps and tidy the workspace connections ([d4092f0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d4092f0bd031c4d2322d7b82a99f20a18945ee4a))
+* **connectors:** retry failed revokes and end tokens left by races or switched-off providers ([d4d0f87](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d4d0f879ebd4d7ac12dd03b8423fd388585edaf3))
+* **connectors:** retry failed revokes and end tokens left by races or switched-off providers ([630853f](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/630853f5a45bd3d5afb8144cf5be2ec9fb42f18d))
+* **connectors:** skip the connect policy call when connectors are off ([a20c141](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/a20c1411b3b992086bcbb3a0d6a8c645be43935f))
+* keep admin grants with the owner and pass ci lint and specs ([2181c55](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/2181c556e08b7f68fc465c77bb23d2c6037cb48a))
+* **list:** keep the tags column visible when project data refreshes ([600b7c0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/600b7c0370183114f0e9adb9b4a90f1fce855f47))
+* **list:** keep the tags column visible when project data refreshes ([#1854](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/issues/1854)) ([cd00b7c](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/cd00b7c1eaf4cbd5668854ecf05f519f1960e4ed))
+* **mcp:** grant requested scopes in open consent; align tests with opt-in approval ([6340965](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/6340965df798d85b07c5459d10792e16e3aad047))
+* **projects:** redesign the New list dialog ([2f45275](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/2f4527561ecc02e16190343259896c71bf6747ef))
+* **projects:** redesign the New list dialog ([a380164](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/a380164a7e0981932641550fd0f04e56cbcd08f5))
+* **shell:** let Projects and other pages scroll after Home is opened ([3da29a9](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/3da29a9e3d1c84bc79923c23f9801120180b9cfa))
+* **shell:** let Projects and other pages scroll after Home is opened ([9ab31a5](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/9ab31a53f4ae39462b8a713e0237c84e3466a52b))
+* **tasks:** keep the estimate reason dialog's text box inside the dialog ([28e8113](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/28e81130b2bd9fb8f997004a878ead72b69d9eb3))
+* **tasks:** keep the estimate reason dialog's text box inside the dialog ([86ea8da](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/86ea8dac170708a372c71d3f50cba0c042f5af5e))
+* **tasks:** size the flag banner and dialog text from tokens ([656e25b](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/656e25b7372ab9216b3b047f648ea690ce4f97e6))
+* **tests:** mock updateChecker in upgrade tests and register new routes ([208e1e6](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/208e1e6a880cf739fc0e7e9394d0f2f9e65250c0))
+* word the new connector audit keys and accept the optional ask thread route ([8c0a016](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/8c0a0162dc97f93442cfcb88d53d231aebb98220))
+
+
+### ⚡ Performance
+
+* **connectors:** save a tool group in one write and log a lost chat grant ([7402f55](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/7402f550550c476d88143001ede30a0943af12a5))
+
+
+### 📘 Documentation
+
+* **api:** describe the url the tracker handshake answers with ([ba75afc](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ba75afc215056e427e168cc183b214b00583addd))
+* beta log to build 13 and API docs before the v14.47.0 release ([ac55c28](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ac55c289c0e4079a68d9cf59bff2c14afec61082))
+* beta log to build 13 and API docs before the v14.47.0 release ([7578c53](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/7578c53efda1e0812f2d92ea248f60083605f82e))
+* say what the ah_ws cookie holds, how long and how it goes ([69eb13c](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/69eb13c44b590628ccdb906c99bcd8f5927bf05a))
+* **settings:** document the Install app option and add task 109 ([d1321d1](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d1321d178c1615c9d1eaf6bcb43002890d1f9b51))
+* **tasks:** correct 091 progress against code, tests and the live feeds ([fe7ef0c](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/fe7ef0c6a9aaeb6df121b8fca548fc3905ce11a5))
+* tick progress for installation fingerprint ([f9fa6f9](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/f9fa6f9a8d5ca89f7577bd416b91f8591a1d6a81))
+
 ## [14.46.3](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v14.46.2...v14.46.3) (2026-11-17)
 
 
