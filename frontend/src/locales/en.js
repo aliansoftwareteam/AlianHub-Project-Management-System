@@ -12410,6 +12410,7 @@ export default {
         done_lead: "Taking you to your workspace…",
         err_required: "Required.",
         err_invalid: "That does not look right.",
+        update_check_notice: "This instance periodically checks for updates by contacting the AlianHub Registry or GitHub with its unique id, app version, Node version and OS type. No personal data is included. You can turn this off any time under Settings › Instance.",
     },
     Providers: {
         nav: "AI providers",
@@ -12867,6 +12868,7 @@ export default {
         group_auth: "Sign-in",
         group_calling: "Calling",
         group_security: "Security",
+        group_updates: "Updates",
         test: "Test",
         test_ok: "Test passed.",
         test_connection: "Test connection",

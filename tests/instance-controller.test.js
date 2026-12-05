@@ -44,6 +44,7 @@ jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn() }));
 jest.mock('../Modules/AICore/llmProvider', () => ({ providerStatus: jest.fn() }));
 jest.mock('../Modules/SSO/discover', () => ({ ssoOnInstance: jest.fn() }));
 jest.mock('../Modules/Changelog/controller', () => ({ parseChangelog: jest.fn(() => []), withSelfHost: (row) => row }));
+jest.mock('../Modules/Instance/updateChecker', () => ({ checkForUpdate: jest.fn(async () => null), clearCache: jest.fn() }));
 jest.mock('../migrations', () => ({
     migrationStatus: jest.fn(),
     liveDeps: jest.fn(() => ({})),

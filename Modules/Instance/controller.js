@@ -210,14 +210,18 @@ function changelogNewerThan(current) {
 
 exports.upgrade = async (req, res) => {
     const migrations = require('../../migrations');
-    const [latest, migrationStatus] = await Promise.all([
-        latestRelease(),
+    const updateChecker = require('./updateChecker');
+    const [updateCheck, migrationStatus] = await Promise.all([
+        updateChecker.checkForUpdate().catch(() => null),
         migrations.migrationStatus(migrations.liveDeps()).catch((error) => ({ error: error.message, applied: [], pending: [], failed: [] })),
     ]);
     const build = buildInfo.summary();
     const { release } = build;
     const releases = changelogNewerThan(release);
-    const updateAvailable = Boolean(latest && latest.version && newerThan(latest.version, release));
+    const latest = updateCheck
+        ? { version: updateCheck.latestVersion, url: updateCheck.releaseUrl, highlights: updateCheck.highlights || [], error: updateCheck.error }
+        : await latestRelease();
+    const updateAvailable = updateCheck ? updateCheck.updateAvailable : Boolean(latest && latest.version && newerThan(latest.version, release));
     return ok(res, 'Upgrade status.', {
         currentVersion: build.version,
         release,
@@ -389,6 +393,38 @@ exports.auditExport = async (req, res) => {
 /* The routing console's provider rows: what the registry knows about each
  * provider plus what this process has seen it do. Health and breakers are per
  * node, so this answers for the node that served the request, not the cluster. */
+exports.checkUpdate = async (req, res) => {
+    const updateChecker = require('./updateChecker');
+    updateChecker.clearCache();
+    const result = await updateChecker.checkForUpdate();
+    return ok(res, 'Update check.', result);
+};
+
+exports.updatePreflight = async (req, res) => {
+    const updateExecutor = require('./updateExecutor');
+    const { targetVersion, minNodeVersion } = req.body || {};
+    const result = await updateExecutor.preflight(targetVersion, minNodeVersion);
+    return ok(res, result.ok ? 'Preflight passed.' : 'Preflight has issues.', result);
+};
+
+exports.executeUpdate = async (req, res) => {
+    const updateExecutor = require('./updateExecutor');
+    const { targetVersion, minNodeVersion } = req.body || {};
+    const pre = await updateExecutor.preflight(targetVersion, minNodeVersion);
+    if (!pre.ok) return fail(res, 400, 'Preflight failed. Resolve the issues first.', pre);
+    updateExecutor.executeUpdate(targetVersion, req.uid || req.instanceAdmin).catch((err) => {
+        logger.error(`update execution error: ${err.message}`);
+    });
+    return ok(res, 'Update started.', { started: true });
+};
+
+exports.updateHistory = async (req, res) => {
+    const updateExecutor = require('./updateExecutor');
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+    const history = await updateExecutor.getUpdateHistory(limit);
+    return ok(res, 'Update history.', history);
+};
+
 exports.aiProviders = async (req, res) => {
     try {
         return ok(res, 'AI providers.', { node: os.hostname(), ...llmProvider.providerStatus() });
