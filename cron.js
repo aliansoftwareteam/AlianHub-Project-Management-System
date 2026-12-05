@@ -21,7 +21,7 @@ const storageReconcile = require("./common-storage/storageReconcile");
 const platformEntitlements = require("./Modules/Platform/entitlements");
 const platformSupport = require("./Modules/Platform/supportSession");
 const { whenWritable } = require("./Modules/Entitlements/lifecycleGuard");
-const telemetryPing = require("./Modules/Telemetry/ping");
+const updateChecker = require("./Modules/Instance/updateChecker");
 
 // UTC unless the operator pins another zone: the only choice that survives a DST
 // switch, a container reboot or a base-image swap without shifting schedules.
@@ -71,6 +71,6 @@ if (require("./Config/hostingMode").isManaged()) {
     job('mailQueue', '*/10 * * * *', () => require("./Modules/Entitlements/mailCap").flushQueue());
 }
 
-job('telemetryPing', `${Math.floor(Math.random() * 60)} 4 * * *`, () => telemetryPing.sendPing());
+job('updateCheck', `${Math.floor(Math.random() * 60)} 4 * * *`, () => updateChecker.checkForUpdate());
 
 module.exports = { job, writer, CRON_TZ };

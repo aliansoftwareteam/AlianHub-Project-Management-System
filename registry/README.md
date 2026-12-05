@@ -1,6 +1,6 @@
 # AlianHub Registry
 
-Standalone service that receives anonymous telemetry pings from AlianHub instances and exposes aggregate statistics.
+Standalone service that receives update-check requests from AlianHub instances and exposes aggregate statistics.
 
 ## Quick start
 
@@ -21,9 +21,9 @@ The server listens on port 3500 by default (`REGISTRY_PORT`).
 
 ## Endpoints
 
-### `POST /v1/telemetry/ping`
+### `POST /v1/update/check`
 
-Upserts an instance record. Body (JSON):
+Accepts an instance's version info and returns the latest available version. Body (JSON):
 
 ```json
 {
@@ -35,11 +35,11 @@ Upserts an instance record. Body (JSON):
 }
 ```
 
-- `instanceId` must be a valid UUIDv4.
+- `instanceId` must be a valid UUIDv4; when present the instance record is upserted.
 - All other fields are optional strings, truncated to 128 characters.
-- Returns `{ "ok": true }` on success.
+- Returns `{ "ok": true, "latestVersion": "..." }` on success.
 
-### `GET /v1/telemetry/stats`
+### `GET /v1/update/stats`
 
 Returns aggregate statistics:
 
@@ -60,7 +60,7 @@ Returns `{ "ok": true }` when the service is running.
 
 ## What data is collected
 
-Each ping contains only:
+Each update check contains only:
 
 - **Instance UUID** -- a random identifier with no link to any person or company
 - **App version** -- the AlianHub release running on the instance

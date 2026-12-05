@@ -1,7 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
-const telemetry = require('./routes/telemetry');
+const update = require('./routes/update');
 
 const PORT = process.env.REGISTRY_PORT || 3500;
 const MONGO_URL = process.env.REGISTRY_MONGO_URL || 'mongodb://localhost:27017/alianhub-registry';
@@ -11,7 +11,7 @@ const app = express();
 app.use(express.json({ limit: '16kb' }));
 app.use(rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false }));
 
-app.use('/v1/telemetry', telemetry);
+app.use('/v1/update', update);
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 

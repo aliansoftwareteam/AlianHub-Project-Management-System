@@ -166,6 +166,7 @@ const SCHEMA_TYPE = {
     DISPATCH_DECISIONS: "dispatch_decisions",
     AI_PROFILES: "ai_profiles",
     SYSTEM: "_system",
+    UPDATE_HISTORY: "update_history",
 }
 
 module.exports = {

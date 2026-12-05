@@ -10,25 +10,25 @@ function sanitize(value) {
     return typeof value === 'string' ? value.slice(0, MAX_STR).trim() : '';
 }
 
-router.post('/ping', async (req, res) => {
+router.post('/check', async (req, res) => {
     const { instanceId, version, nodeVersion, os, platform } = req.body || {};
-    if (!instanceId || !UUID_RX.test(instanceId)) {
-        return res.status(400).json({ error: 'A valid UUIDv4 instanceId is required.' });
+
+    if (instanceId && UUID_RX.test(instanceId)) {
+        try {
+            await Instance.findOneAndUpdate(
+                { instanceId },
+                {
+                    $set: { version: sanitize(version), nodeVersion: sanitize(nodeVersion), os: sanitize(os), platform: sanitize(platform), lastSeen: new Date() },
+                    $setOnInsert: { firstSeen: new Date() },
+                },
+                { upsert: true },
+            );
+        } catch (err) {
+            // Instance record is best-effort; do not fail the update check.
+        }
     }
 
-    try {
-        await Instance.findOneAndUpdate(
-            { instanceId },
-            {
-                $set: { version: sanitize(version), nodeVersion: sanitize(nodeVersion), os: sanitize(os), platform: sanitize(platform), lastSeen: new Date() },
-                $setOnInsert: { firstSeen: new Date() },
-            },
-            { upsert: true },
-        );
-        res.json({ ok: true });
-    } catch (err) {
-        res.status(500).json({ error: 'Internal error.' });
-    }
+    res.json({ ok: true, latestVersion: null });
 });
 
 router.get('/stats', async (req, res) => {
