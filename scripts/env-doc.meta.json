@@ -1418,6 +1418,11 @@
     "description": "With HOSTING_MODE=managed, the https:// address of the AlianHub Cloud platform; also the account portal the app links to until entitlements name one.",
     "managed": "bootstrap"
   },
+  "PM2_HOME": {
+    "group": "updates",
+    "description": "Set by PM2 when the process runs under PM2. The update executor reads it to detect the process manager and restart the instance after a one-click update.",
+    "managed": "fixed"
+  },
   "PORT": {
     "group": "server",
     "description": "TCP port the HTTP server listens on.",
