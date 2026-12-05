@@ -16,6 +16,14 @@ from [Conventional Commits](https://www.conventionalcommits.org/) on `main`.
 
 ---
 
+## [14.47.1](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v14.47.0...v14.47.1) (2026-12-05)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** clear cross-spawn and websocket-driver critical CVEs from the image ([e6bb3ac](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/e6bb3ac8b5a0e4569962b2f10a5659179064c4c0))
+* **deps:** clear cross-spawn and websocket-driver critical CVEs from the image ([2e45973](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/2e459733893d11dd3c2f2efd2d9b08feca37688e))
+
 ## [14.47.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v14.46.3...v14.47.0) (2026-12-05)
 
 
