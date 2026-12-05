@@ -315,6 +315,13 @@ span.lv2__status { cursor: inherit; }
     background: transparent;
     transition: background var(--t-state) var(--ease);
 }
+.lv2__status-dot--diamond {
+    /* The rotated square matches the circle's 18px outer size. */
+    box-sizing: border-box;
+    width: 12.75px; height: 12.75px;
+    border-radius: 0;
+    transform: rotate(45deg);
+}
 .lv2__status.is-done .lv2__status-dot { background: var(--lv2-status); }
 button.lv2__status:hover .lv2__status-dot { background: color-mix(in srgb, var(--lv2-status) 25%, transparent); }
 button.lv2__status.is-done:hover .lv2__status-dot { background: var(--lv2-status); }
