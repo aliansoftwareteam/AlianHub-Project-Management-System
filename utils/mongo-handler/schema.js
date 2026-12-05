@@ -293,6 +293,10 @@ const schema = {
             default: null,
             required: false
         },
+        flagged: { type: Boolean, default: false, required: false },
+        flagReason: { type: String, required: false },
+        flaggedBy: { type: String, required: false },
+        flaggedAt: { type: Date, required: false },
         // { kind: email | form | webhook, ref } — set by the inbound path that created the task; an agent run on it is tainted
         origin: { type: Object, required: false },
     },

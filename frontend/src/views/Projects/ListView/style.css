@@ -162,6 +162,7 @@
 .lv2__c-select, .lv2__c-title { justify-self: stretch; }
 .lv2__c-tags { justify-self: stretch; min-width: 0; }
 .lv2__row:hover { --lv2-row-tint: var(--surface-hover); background: var(--lv2-row-tint); }
+.lv2__row.is-flagged { --lv2-row-tint: var(--danger-bg); background: var(--lv2-row-tint); box-shadow: inset 3px 0 0 var(--danger); }
 .lv2__row.is-selected { --lv2-row-tint: var(--brand-tint); background: var(--lv2-row-tint); }
 .lv2__row.is-agent { box-shadow: inset 0 0 0 1.5px var(--rail); }
 .lv2__row.is-sub {

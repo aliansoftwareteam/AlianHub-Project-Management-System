@@ -42,11 +42,12 @@ const ACTIONS = Object.freeze([
     { key: 'task.link', label: 'Add a link to a task', risk: RISK.LOW, undoable: true, write: true, cost: 'write', permission: 'task.task_attachments' },
     { key: 'task.assign', label: 'Assign a task', risk: RISK.MEDIUM, undoable: true, write: true, cost: 'write', permission: 'task.task_assignee' },
     { key: 'task.update', label: 'Change a task\'s details', risk: RISK.MEDIUM, undoable: true, write: true, cost: 'write',
-      fields: ['TaskName', 'description', 'rawDescription', 'Task_Priority', 'DueDate', 'startDate', 'tagsArray', 'checklistArray', 'points', 'totalEstimatedTime'],
+      fields: ['TaskName', 'description', 'rawDescription', 'Task_Priority', 'DueDate', 'startDate', 'tagsArray', 'checklistArray', 'points', 'totalEstimatedTime', 'flagged'],
       permission: { byField: {
           TaskName: 'task.task_name_edit', description: 'task.task_description', rawDescription: 'task.task_description',
           Task_Priority: 'task.task_priority', DueDate: 'task.task_due_date', startDate: 'task.task_start_date',
           tagsArray: 'task.task_tag', checklistArray: 'task.task_checklist', points: 'task.task_estimated_hours', totalEstimatedTime: 'task.task_estimated_hours',
+          flagged: 'task.task_status',
       } } },
     { key: 'aifield.fill', label: 'Fill in an AI field', risk: RISK.MEDIUM, undoable: true, write: true, cost: 'write', permission: 'task.task_custom_field' },
     { key: 'task.sprint.move', label: 'Move a task to another list', risk: RISK.MEDIUM, undoable: true, write: true, cost: 'write', permission: 'task.task_move' },

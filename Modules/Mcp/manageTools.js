@@ -75,7 +75,10 @@ const taskTarget = (args) => ({ taskId: str(args.taskId, 40) });
 const input = (properties, required) => ({ type: 'object', additionalProperties: false, properties, required });
 
 const EDITED = Object.freeze({ title: 'TaskName', description: 'rawDescription', priority: 'Task_Priority', dueDate: 'DueDate', startDate: 'startDate', estimateMinutes: 'totalEstimatedTime' });
-const editedFields = (args) => Object.fromEntries(Object.entries(EDITED).filter(([arg]) => args[arg] !== undefined).map(([arg, field]) => [field, args[arg]]));
+const editedFields = (args) => ({
+    ...Object.fromEntries(Object.entries(EDITED).filter(([arg]) => args[arg] !== undefined).map(([arg, field]) => [field, args[arg]])),
+    ...(args.flagged !== undefined ? { flagged: { flagged: args.flagged, reason: args.flagReason || '' } } : {}),
+});
 
 const CREATED = Object.freeze({ description: 'rawDescription', assigneeIds: 'AssigneeUserId', priority: 'Task_Priority', dueDate: 'DueDate', startDate: 'startDate', status: 'status', taskType: 'TaskType', estimateMinutes: 'totalEstimatedTime', links: 'links' });
 const createdFields = (args) => Object.fromEntries(Object.entries(CREATED).filter(([arg]) => args[arg] !== undefined).map(([arg, field]) => [field, args[arg]]));
@@ -364,7 +367,7 @@ const TOOLS = [
         grant: GRANT,
         strict: true,
         target: taskTarget,
-        description: 'Changes a task\'s title, description, priority, due date, start date or estimate at once, and the person can undo it. One call may change several; a detail you leave out is not touched. '
+        description: 'Changes a task\'s title, description, priority, due date, start date, estimate or attention mark at once, and the person can undo it. One call may change several; a detail you leave out is not touched. '
             + 'When a new due date ends the task later and other tasks wait on it (it blocks them), they move later by the same working days, as the Gantt moves them, in this one change and one undo: '
             + 'waitingTasks.moved lists them, and waitingTasks.startTooEarly lists any the person may not reschedule, which now start before this task ends. Do not move the moved ones again.',
         input: input({
@@ -375,9 +378,11 @@ const TOOLS = [
             dueDate: { type: ['string', 'null'], maxLength: 40, description: 'YYYY-MM-DD, or a date and time; null clears it' },
             startDate: { type: 'string', maxLength: 40, description: 'YYYY-MM-DD, or a date and time' },
             estimateMinutes: { type: 'integer', minimum: 0, maximum: ESTIMATE_MAX_MINUTES },
+            flagged: { type: 'boolean', description: 'true marks the task as needing attention, shown in red on every view; false clears the mark' },
+            flagReason: { type: 'string', maxLength: 500, description: 'What is wrong, shown with the mark' },
             ...REASON,
         }, ['taskId']),
-        check: (args) => (Object.keys(editedFields(args)).length ? '' : `name at least one of ${Object.keys(EDITED).join(', ')}`),
+        check: (args) => (Object.keys(editedFields(args)).length ? '' : `name at least one of ${[...Object.keys(EDITED), 'flagged'].join(', ')}`),
         params: (args) => ({ taskId: str(args.taskId, 40), fields: editedFields(args), note: str(args.reason, 500) }),
     },
     {
