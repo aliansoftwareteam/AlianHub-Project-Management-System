@@ -87,9 +87,16 @@ FROM node:20.20.2-alpine3.23@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632
 # tini forwards SIGTERM/SIGINT so Node shuts down gracefully. Yarn is unused and
 # only adds packages to scan; npm stays for `npm run migrate` in the container,
 # upgraded because the npm bundled with Node 20 ships a tar with a critical CVE.
+# Every npm that runs on Node 20 still bundles cross-spawn 7.0.6
+# (CVE-2026-137199), so 7.1.2 is unpacked over it, keeping its nested `which`.
 RUN apk add --no-cache tini \
  && rm -rf /opt/yarn-v* /usr/local/bin/yarn /usr/local/bin/yarnpkg \
  && npm install -g npm@10.9.9 --no-audit --no-fund \
+ && cd /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
+ && npm pack cross-spawn@7.1.2 --silent \
+ && tar -xzf cross-spawn-7.1.2.tgz --strip-components=1 \
+ && rm cross-spawn-7.1.2.tgz \
+ && cd / \
  && npm cache clean --force
 
 WORKDIR /app
