@@ -82,7 +82,8 @@
         "tagsArray",
         "checklistArray",
         "points",
-        "totalEstimatedTime"
+        "totalEstimatedTime",
+        "flagged"
       ],
       "permission": {
         "byField": {
@@ -95,7 +96,8 @@
           "tagsArray": "task.task_tag",
           "checklistArray": "task.task_checklist",
           "points": "task.task_estimated_hours",
-          "totalEstimatedTime": "task.task_estimated_hours"
+          "totalEstimatedTime": "task.task_estimated_hours",
+          "flagged": "task.task_status"
         }
       }
     },
@@ -346,7 +348,8 @@
         "Task_Priority",
         "DueDate",
         "startDate",
-        "totalEstimatedTime"
+        "totalEstimatedTime",
+        "flagged"
       ],
       "permission": {
         "byField": {
@@ -358,7 +361,8 @@
             "task.task_due_date",
             "task.task_start_date"
           ],
-          "totalEstimatedTime": "task.task_estimated_hours"
+          "totalEstimatedTime": "task.task_estimated_hours",
+          "flagged": "task.task_status"
         }
       }
     },

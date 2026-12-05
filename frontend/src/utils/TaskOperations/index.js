@@ -274,6 +274,25 @@ class Task {
         })
     } 
 
+    updateFlag({ task, flagged, reason = "", userData }) {
+        const fields = flagged
+            ? { flagged: true, flagReason: reason, flaggedBy: userData.id, flaggedAt: new Date().toISOString() }
+            : { flagged: false, flagReason: "", flaggedBy: "", flaggedAt: null };
+        const previous = { flagged: task.flagged === true, flagReason: task.flagReason || "", flaggedBy: task.flaggedBy || "", flaggedAt: task.flaggedAt || null };
+        showInViews(task.ProjectID, task.sprintId, { ...task, ...fields }, fields);
+        return patchTask({
+            action: "updateFlag",
+            companyId: task.CompanyId || localStorage.getItem("selectedCompany") || "",
+            taskId: String(task._id),
+            flagged,
+            reason,
+            userData: actorOf(userData)
+        }, flagged ? "Task flagged" : "Flag removed").catch((error) => {
+            showInViews(task.ProjectID, task.sprintId, { ...task, ...previous }, previous);
+            throw error;
+        });
+    }
+
     /* -------------- UPDATE STORY POINTS FUNCTION FOR TASK -----------------*/
 
     updatePoints({ firebaseObj, projectData, taskData, userData }) {

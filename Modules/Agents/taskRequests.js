@@ -110,6 +110,8 @@ const asRoute = async (companyId, who, action, body, beside = {}) => {
 
 const taskRef = (task) => ({ _id: idOf(task._id), TaskName: task.TaskName || '', sprintId: idOf(task.sprintId), folderObjId: idOf(task.folderObjId) });
 
+const { reasonOf } = require('../Tasks/helpers/taskFlag');
+
 const EDITS = Object.freeze({
     TaskName: {
         clean: (value) => {
@@ -184,6 +186,16 @@ const EDITS = Object.freeze({
         write: ({ companyId, who, task, value, note }) => asRoute(companyId, who, 'updateTaskTotalEstimate', {
             firebaseObj: { totalEstimatedTime: value }, projectData: {}, taskData: taskRef(task), obj: note ? { reason: note } : {},
         }),
+    },
+    flagged: {
+        clean: (value) => {
+            const given = value !== null && typeof value === 'object' ? value : { flagged: value };
+            if (typeof given.flagged !== 'boolean') throw refuse('Say true to mark the task for attention, or false to clear the mark.');
+            return { flagged: given.flagged, reason: given.flagged ? reasonOf(given.reason) : '' };
+        },
+        same: (task, value) => (task.flagged === true) === value.flagged && (!value.flagged || (task.flagReason || '') === value.reason),
+        previous: (task) => ({ flagged: task.flagged === true, flagReason: task.flagReason || null, flaggedBy: task.flaggedBy || null, flaggedAt: task.flaggedAt || null }),
+        write: ({ companyId, who, task, value }) => asRoute(companyId, who, 'updateFlag', { companyId, taskId: idOf(task._id), flagged: value.flagged, reason: value.reason }),
     },
 });
 

@@ -46,6 +46,7 @@
                             @keydown.space.self.prevent="!showArchiveVar ? toggleTaskDetail(element) : ''"
                         >
                             <span v-if="taskKey" class="card-key">{{ taskKey }}</span>
+                            <TaskFlagMark :task="element" />
                             <TaskHomeMark v-if="!isSubTask" :task="element" :list="viewedList" />
                             <img v-if="element.deletedStatusKey === 2" :src="inventoryIcon" alt="inventory" class="card-title__state" />
                             <img v-if="element.deletedStatusKey === 1" :src="deleteIcon" alt="delete" class="card-title__state" />
@@ -241,6 +242,8 @@
     import TaskMenuPopup from '@/views/Projects/components/taskMenu/TaskMenuPopup.vue';
     import { taskMenuItems } from '@/views/Projects/composables/taskMenu';
     import TaskHomeMark from '@/views/Projects/components/TaskHomeMark.vue';
+    import TaskFlagMark from '@/views/Projects/components/TaskFlagMark.vue';
+    import { openFlagDialog, requestUnflag } from '@/views/Projects/composables/taskFlagState';
     import { taskUrl } from '@/views/Projects/composables/taskLink';
     import { openTemplateDialog } from '@/components/molecules/TaskTemplates/taskTemplates';
     import CalenderCompo from '@/components/atom/CalenderCompo/CalenderCompo.vue';
@@ -614,6 +617,8 @@
             "new-tab": openInNewTab,
             open: () => toggleTaskDetail(element.value),
             "save-template": () => openTemplateDialog({ mode: "save", task: element.value, project: projectData.value }),
+            flag: () => openFlagDialog(element.value),
+            unflag: () => requestUnflag(element.value),
             "convert-subtask": viaSidebar,
             "convert-list": viaSidebar,
             move: viaSidebar,

@@ -13,6 +13,7 @@ const internalsMixin = require('./taskMongo/internals');
 const bulkMixin = require('./taskMongo/bulk');
 const relationsMixin = require('./taskMongo/relations');
 const extraListsMixin = require('./taskMongo/extraLists');
+const updateFlagMixin = require('./taskMongo/updateFlag');
 
 class Task {}
 
@@ -28,6 +29,7 @@ Object.assign(
     bulkMixin,
     relationsMixin,
     extraListsMixin,
+    updateFlagMixin,
 );
 
 exports.taskMongo = new Task();

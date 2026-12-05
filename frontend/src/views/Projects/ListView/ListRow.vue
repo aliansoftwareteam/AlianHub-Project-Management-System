@@ -4,7 +4,7 @@
         class="lv2__row"
         role="row"
         v-bind="taskNavAttrs(data)"
-        :class="{ 'is-selected': selected, 'is-sub': isSub, 'is-done': done, 'is-agent': !!run }"
+        :class="{ 'is-selected': selected, 'is-sub': isSub, 'is-done': done, 'is-agent': !!run, 'is-flagged': data.flagged === true }"
         @click="open"
     >
         <span class="lv2__select lv2__c-select" role="cell" @click.stop>
@@ -51,6 +51,7 @@
             />
             <button v-else type="button" class="lv2__name" :title="data.TaskName" @click.stop="open">{{ data.TaskName }}</button>
             <span v-if="!renaming && metaText" class="lv2__key">{{ metaText }}</span>
+            <TaskFlagMark v-if="!renaming" :task="data" />
             <TaskHomeMark v-if="!renaming && !isSub" :task="data" :list="viewedList" />
             <TaskUnreadMark v-if="!renaming" :task="data" @open="open" />
             <span v-if="tracking" class="lv2__timer" :title="$t('List.tracking_now')">● {{ timerText }}</span>
@@ -146,6 +147,8 @@ import { defaultColumns, listColumnClass } from "@/views/Projects/composables/vi
 import { taskMenuItems } from "@/views/Projects/composables/taskMenu";
 import TaskHomeMark from "@/views/Projects/components/TaskHomeMark.vue";
 import TaskAgentMark from "@/views/Projects/components/TaskAgentMark.vue";
+import TaskFlagMark from "@/views/Projects/components/TaskFlagMark.vue";
+import { openFlagDialog, requestUnflag } from "@/views/Projects/composables/taskFlagState";
 import TaskUnreadMark from "@/views/Projects/components/TaskUnreadMark.vue";
 import { MAX_DEPTH } from "@taskTreeRules";
 
@@ -266,6 +269,8 @@ function runMenu(id) {
         "copy-key": () => edit.copyKey?.(task),
         open,
         "save-template": () => openTemplateDialog({ mode: "save", task }),
+        flag: () => openFlagDialog(task),
+        unflag: () => requestUnflag(task),
         "convert-subtask": viaSidebar,
         "convert-list": viaSidebar,
         move: props.isSub ? viaSidebar : () => menu.startMove(task),

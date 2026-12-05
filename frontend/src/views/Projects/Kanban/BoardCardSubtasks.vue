@@ -12,6 +12,7 @@
                 >{{ tree.isExpanded(sub._id) ? '▾' : '▸' }}</button>
                 <span v-else class="card-subtask__disclose card-subtask__disclose--none" aria-hidden="true"></span>
                 <span class="card-subtask__dot" :style="{ background: statusColor(sub) }" aria-hidden="true"></span>
+                <TaskFlagMark :task="sub" />
                 <button type="button" class="card-subtask__name" :title="sub.TaskName" :class="{ 'is-done': isClosedTask(sub) }" @click.stop="open(sub)">{{ sub.TaskName }}</button>
                 <span v-if="progressText(sub)" class="card-subtask__count">{{ progressText(sub) }}</span>
                 <button
@@ -42,6 +43,7 @@ import { computed, inject, ref } from "vue";
 import { MAX_DEPTH } from "@taskTreeRules";
 import BoardViewTaskCreate from "@/views/Projects/Kanban/BoardViewTaskCreate.vue";
 import { isClosedTask } from "@/views/Projects/ListView/subtaskProgress";
+import TaskFlagMark from "@/views/Projects/components/TaskFlagMark.vue";
 
 defineOptions({ name: "BoardCardSubtasks" });
 

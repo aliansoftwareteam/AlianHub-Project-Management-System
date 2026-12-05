@@ -3,6 +3,7 @@ const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries'
 const { oid } = require('../Automations/engine/tools');
 const visibility = require('./visibility');
 const logger = require('../../Config/loggerConfig');
+const { attentionOf } = require('./taskRows');
 
 const ACCEPTANCE_HEADING = /^\s*(acceptance|acceptance criteria|done when|definition of done|ac)\s*[:\-–]?\s*$/i;
 const ACCEPTANCE_INLINE = /(acceptance criteria|acceptance|done when|definition of done)\s*[:\-–]\s*(.+)/i;
@@ -119,6 +120,7 @@ const buildBrief = async (ctx, taskId, vis) => {
         priority: task.Task_Priority || '',
         dueDate: task.DueDate || null,
         estimateHours: Number(task.totalEstimatedTime || 0) / 3600 || 0,
+        ...attentionOf(task),
         project: project ? { id: String(project._id), name: project.ProjectName || project.name || '' } : null,
         sprint: sprint ? { id: String(sprint._id), name: sprint.sprintName || sprint.name || '' } : null,
 

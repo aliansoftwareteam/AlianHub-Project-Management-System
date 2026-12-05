@@ -44,6 +44,18 @@
                 :sprintId="task.sprintId ? String(task.sprintId) : undefined"
                 :folderId="task.folderObjId ? String(task.folderObjId) : undefined"
             />
+            <button
+                v-if="task._id && (canFlag || flagged)"
+                type="button"
+                class="ah-detail__icon-btn ah-detail__flag"
+                :class="{ 'is-on': flagged }"
+                data-test="task-flag-toggle"
+                :aria-pressed="flagged ? 'true' : 'false'"
+                :disabled="!canFlag"
+                :aria-label="$t(flagged ? 'TaskFlag.menu_unflag' : 'TaskFlag.menu_flag')"
+                :title="$t(flagged ? 'TaskFlag.menu_unflag' : 'TaskFlag.menu_flag')"
+                @click="taskFlag.toggle(task)"
+            ><TaskFlagIcon :size="14" /></button>
             <button v-if="task._id" type="button" class="ah-detail__icon-btn ah-detail__copy-link" :aria-label="$t('TaskPanel.copy_link')" :title="$t('TaskPanel.copy_link')" @click="copyLink">
                 <ShellIcon name="link" :size="14" />
             </button>
@@ -90,6 +102,11 @@
                 </button>
             </div>
         </header>
+
+        <div v-if="flagged" class="ah-detail__flagged" role="status" data-test="flag-banner">
+            <TaskFlagIcon :size="13" />
+            <span class="ah-detail__flagged-text">{{ flagBanner }}</span>
+        </div>
 
         <TaskAgentStrip v-if="stripRun" :run="stripRun" />
         <TaskAgentClaim v-if="task._id" :task-id="String(task._id)" :round="claimRound" />
@@ -391,6 +408,8 @@ import TaskAgentStrip from "./TaskAgentStrip.vue";
 import TaskAgentClaim from "./TaskAgentClaim.vue";
 import TaskListsRow from "./TaskListsRow.vue";
 import TaskGoals from "./TaskGoals.vue";
+import TaskFlagIcon from "@/components/molecules/TaskFlag/TaskFlagIcon.vue";
+import { isFlagged, useTaskFlag } from "@/views/Projects/composables/taskFlag";
 import AiResultPreview from "@/components/molecules/AiPreview/AiResultPreview.vue";
 import { canControlRun } from "@/views/Ai/agentAccess";
 
@@ -484,6 +503,15 @@ const users = computed(() => getters["settings/companyUsers"]?.map((x) => x.user
 const canComment = computed(() => checkPermission("task.task_comment", projectData.value?.isGlobalPermission) === true);
 const canSeeHistory = computed(() => checkPermission("task.task_activity_log", projectData.value?.isGlobalPermission) === true);
 const canSetStatus = computed(() => checkPermission("task.task_status", projectData.value?.isGlobalPermission) === true);
+const taskFlag = useTaskFlag();
+const flagged = computed(() => isFlagged(task.value));
+const canFlag = computed(() => canSetStatus.value && !task.value?.deletedStatusKey);
+const flagBanner = computed(() => {
+    const reason = String(task.value?.flagReason || "").trim();
+    const what = reason ? t("TaskFlag.mark_reason", { reason }) : t("TaskFlag.mark");
+    const by = task.value?.flaggedBy ? getUser(task.value.flaggedBy)?.Employee_Name || "" : "";
+    return by ? t("TaskFlag.mark_by", { what, name: by }) : what;
+});
 const canTrack = computed(() => !isDone.value);
 const isSupportProject = computed(() => process.env.VUE_APP_SUPPORT_PROJECTID === projectData.value._id);
 const productData = computed(() => ({

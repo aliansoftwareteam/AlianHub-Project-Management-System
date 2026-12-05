@@ -335,6 +335,7 @@ const BATCH_NAMES = 5;
 const STATUS_CHANGES = Object.freeze(['task.status.set', 'task.status.change']);
 const EDITS = Object.freeze(['task.edit', 'task.update']);
 const clipped = (value) => { const text = typeof value === 'string' ? value.trim() : ''; return { value: text.slice(0, DESCRIPTION_MAX), more: text.length > DESCRIPTION_MAX }; };
+const clippedReason = (reason) => { const { value, more } = clipped(reason); return value ? { reason: value, more } : {}; };
 const EDITED = Object.freeze({
     TaskName: (value) => ({ what: 'title', value: textOf(value) }),
     rawDescription: (value) => ({ what: 'description', ...clipped(value) }),
@@ -342,6 +343,11 @@ const EDITED = Object.freeze({
     DueDate: (value) => ({ what: 'due', value: textOf(value, 40) }),
     startDate: (value) => ({ what: 'start', value: textOf(value, 40) }),
     totalEstimatedTime: (value) => ({ what: 'estimate', value: Number(value) > 0 ? Math.round(Number(value)) : '' }),
+    flagged: (value) => {
+        const given = value !== null && typeof value === 'object' ? value : { flagged: value };
+        const on = given.flagged === true;
+        return { what: 'attention', value: on ? 'on' : 'off', ...(on ? clippedReason(given.reason) : {}) };
+    },
 });
 const OTHER = 'other';
 const ASSIGN = Object.freeze(['task.assignees.set', 'task.assign']);
