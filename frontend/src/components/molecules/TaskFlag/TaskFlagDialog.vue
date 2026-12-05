@@ -101,11 +101,11 @@ watch(() => flagDialog.open, async (open) => {
     box-sizing: border-box; width: 440px; max-width: calc(100vw - 32px);
     display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 16px;
     border-radius: var(--r-modal, 16px); background: var(--surface); color: var(--ink);
-    box-shadow: var(--shadow-modal); font-family: var(--font-ui); font-size: 12.5px;
+    box-shadow: var(--shadow-modal); font-family: var(--font-ui); font-size: var(--fs-md, 12.5px);
 }
 .tfd__heading { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 14px/1.3 var(--font-ui); color: var(--ink); }
 .tfd__mark { color: var(--danger); }
-.tfd__hint { margin: 0; color: var(--ink-2); font-size: 11.5px; overflow-wrap: anywhere; }
+.tfd__hint { margin: 0; color: var(--ink-2); font-size: var(--fs-sm, 11.5px); overflow-wrap: anywhere; }
 .tfd__reason { resize: vertical; min-height: 64px; font: inherit; }
 .tfd__foot { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--hairline); padding-top: 12px; }
 @media (max-width: 767px) {
