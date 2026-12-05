@@ -18,12 +18,12 @@
   - updated: `connector-mcp` (27), `connector-custom-servers` (46), `connector-agent-ticks-mcp` (3), `connector-mcp-apps` (9), `connector-lifecycle` (31), `ask-connectors` (24), `agent-connector-ticks-api` (15); `connector-write-approvals` (38) unchanged
   - removed with what they tested: `connector-mcp-review`, `connector-tools-off`
   - fixture `notesmcp/tools.js` keeps its own pinned `mcpTool`; live fixtures `connectors-live/notesmcp` and `slowmcp` added; the chat GitHub fixture takes `method` like GitHub's MCP tool
-- [ ] Blocked tool in AI chat (decisions 6–8, 2026-11-30): `available.js` `blocked`, `askConnectors.js` blocked entry, `askStream.js` keeps the chat, route `threadId` grant, chat row with 4-level select and re-ask, i18n, tests, live test with Notion
+- [x] Blocked tool in AI chat (decisions 6–8, 2026-11-30): `available.js` `blocked`, `askConnectors.js` blocked entry, `askStream.js` keeps the chat, route `threadId` grant, chat row with 4-level select and re-ask, i18n, tests, live test with Notion
 
 ## Left for later
 - The person's own MCP client gets a `needs_approval` refusal for a read that asks first; it is not filed as a card from there.
 - Agent settings do not show a gone ticked tool as missing (out of scope); a run refuses it with `tool_missing`.
-- Rule 4: routes changed, so `npm run api:doc` and `npm run version:log` go in the docs PR after merge.
+- Rule 4: done in PR #1864 (`api:doc`, `version:log`).
 - Not checked in a running app.
 
 ## Last step
@@ -45,3 +45,6 @@ None.
 ### 2026-11-30
 - Fixed by the user's go-ahead: the old tests that still asked for the listing cache (`mcpClient.forget`), pinned MCP tools and the old routes. A real bug was found by the new tests and fixed: changing a level did not end "Allow for this chat" grants (`chatGrants.endFor` filtered on an array path).
 - Live test of 2026-11-28 (Notion, running app): reads and writes under all four levels worked. A Blocked tool made the AI use another tool silently, so the user asked for the blocked tool to be said in chat with its control; decisions 6–8 added to `task.md`.
+
+### 2026-12-05 — released
+- Merged into `staging` in PR #1858 (build 14.47.0-beta.11) and released in v14.47.0. The blocked-tool-in-chat work is in that merge (`available.js`, `askConnectors.js`, `askStream.js`, `chatGrants.js`); no live test with Notion is recorded.

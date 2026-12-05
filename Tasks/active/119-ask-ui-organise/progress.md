@@ -19,3 +19,6 @@
 - Touch screens (`pointer: coarse`): composer, toolbar and answer buttons at least 40px.
 - History was already a dropdown under the toolbar (someone else's change); it was kept and made mouse-only on hover rather than turned into a full sheet.
 - Checked at 375px (empty and chat, mode picker), 768px and 1366px. Ask specs: 122 pass.
+
+## 2026-12-05 — released
+- Merged into `staging` in PR #1858 (build 14.47.0-beta.11) and released in v14.47.0. Still open: the answer card with a real model reply and the keyboard pass.
