@@ -3,13 +3,13 @@
 ## Checklist
 - [x] Backend: consent offers all enabled scopes, grants ticked set up to person's role (consentController offerParts/grantedFrom/standingIn; details + answer reworked)
 - [x] Backend: remove admin-approval ceiling — approvals.isClientApproved→true, approvals.approvedScopes→offeredScopes(); this redirects grants.ceilingOf and Mcp/oauthAuth automatically. Agent clients read-only list + revoke still TODO on the FE
-- [ ] Backend: self-service scope add/remove endpoint for a connection (personalGrants + routes)
+- [x] Backend: self-service scope add/remove endpoint for a connection (personalGrants + routes)
 - [x] Backend: AGENT_TAINT_ROUTING default off + read from instance settings when env unset (taint.js, settingsCatalog) — editable toggle renders from catalog, no FE change
 - [x] Migration for taint default (migration 088 keeps existing installs' current effective value; new installs off; holdUntilApplied wired in index.js)
 - [ ] Frontend: Consent.vue — all scopes as checkboxes, drop admin-waiting states
 - [ ] Frontend: Connected apps — edit a connection's scopes; Agent clients — read-only list + revoke
 - [ ] Frontend: Settings → Security — editable taint toggle
-- [ ] i18n keys + `npm run i18n:backfill`; style tokens + baseline
+- [x] i18n keys + `npm run i18n:backfill`; style tokens + baseline
 - [x] Approval made OPTIONAL via AGENT_CLIENT_APPROVAL (default off); both code paths behind the flag; old suites run with it on
 - [x] Tests: open-path (grant-beyond-request, member-eligible, self-service edit, manage-when-ticked) + taint default/off; ~930+ pass across ~19 suites
 - [x] Docs: env-doc.meta.json (taint default off + new AGENT_CLIENT_APPROVAL) → regenerated .env.example/ENV.md (env:doc:check in sync); api-doc.meta.json + `node scripts/api-doc.js` → API.md/openapi.json carry POST /oauth-grants/:id/scopes; updated connect.md (open consent flow + self-service + optional-approval note), MCP-AGENT-GUIDE overview, admin security.md, env-reference.md
@@ -43,3 +43,6 @@ PR 1852 into staging (opened 2026-11-28): https://github.com/aliansoftwareteam/A
 - Security reduction noted and accepted as a deliberate product decision.
 - Built backend chunk 1 (taint): `Modules/Agents/taint.js` default off; `Modules/Instance/settingsCatalog.js` field editable + default false + `taintDefaultOn` exported; `migrations/088-taint-routing-off-default-keep-existing.js`; `index.js` holdUntilApplied wired. Security toggle now renders editable from the catalog (no FE change).
 - Built backend chunk 2/3 (consent + no admin gate): `Modules/OAuthServer/approvals.js` isClientApproved→true, approvedScopes→offeredScopes(); `Modules/OAuthServer/consentController.js` offers all enabled scopes as reads(base)+tickable(optional), grants beyond request, drops the approval/standing refusal. grants.ceilingOf and Mcp/oauthAuth inherit the new ceiling via approvals. All changed files pass `node --check`. Not executed; no tests run yet.
+
+### 2026-12-05 — released
+- Merged into `staging` in PR #1852 (build 14.47.0-beta.7) and released in v14.47.0. `npm run api:doc` for `/oauth-grants/:id/scopes` went in PR #1864. Still open: `Consent.vue` and the Agent clients screens were not changed by PR 1852 (the Agent clients item is moot while approval is optional); the taint toggle renders from the settings catalog. Not checked on a running instance.
