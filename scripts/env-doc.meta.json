@@ -1982,5 +1982,48 @@
     "group": "auth",
     "description": "Parent domain of the hosted workspaces, for example alianhub.com. On a managed instance whose host is one label under it, each web sign-in adds that label to the ah_ws cookie on this domain and sign-out removes it, so the desktop tracker's workspace finder can offer the workspace without the person typing its address. The cookie holds workspace labels only, never a session. Unset (the default) sets no cookie; a self-hosted instance and a custom domain never set one.",
     "managed": "bootstrap"
+  },
+  "HOSTING_MODE": {
+    "group": "general",
+    "description": "self (the default) or managed. managed turns this into an AlianHub Cloud instance: the platform sets URLs, mail, storage, proxy and security values, which the Instance console then shows locked; the setup wizard, in-app billing and the backup, upgrade and log screens close. The server refuses to start in managed mode when INSTANCE_ID, PLATFORM_API_KEY, PLATFORM_PUBLIC_KEY, PLATFORM_URL, WEBURL or JWT_SECRET is missing or malformed, and on any other value here. With CONNECTOR_SIGNIN_URL set as well, connectors sign members in through the shared sign-in service.",
+    "default": "self",
+    "managed": "bootstrap"
+  },
+  "INSTANCE_ID": {
+    "group": "general",
+    "description": "With HOSTING_MODE=managed, this instance's id on the AlianHub Cloud platform: ins_ followed by 20 to 32 lowercase letters or digits. Sent to the shared connector sign-in service with every request.",
+    "managed": "bootstrap"
+  },
+  "PLATFORM_URL": {
+    "group": "general",
+    "description": "With HOSTING_MODE=managed, the https:// address of the AlianHub Cloud platform; also the account portal the app links to until entitlements name one.",
+    "managed": "bootstrap"
+  },
+  "PLATFORM_PUBLIC_KEY": {
+    "group": "security",
+    "description": "With HOSTING_MODE=managed, the Ed25519 public key that verifies what the platform signs: PEM, or base64 of the raw 32-byte key or of its SPKI DER.",
+    "managed": "bootstrap"
+  },
+  "PLATFORM_API_KEY": {
+    "group": "security",
+    "description": "With HOSTING_MODE=managed, the key the platform presents to this instance; at least 32 characters. It also signs this instance's requests to the shared connector sign-in service and is never sent itself.",
+    "secret": true,
+    "managed": "bootstrap"
+  },
+  "GA_MEASUREMENT_ID": {
+    "group": "integrations",
+    "description": "Google Analytics 4 measurement id (G-XXXXXXXXXX) for counting page views of the web app. Unset (the default) loads nothing and sends nothing to Google. When set, the web app (not the desktop app) loads gtag.js and sends one page_view per screen with the route path only, never the query string, user, email or company name; Google signals and ad personalisation are off, and the content security policy allows the Google Analytics hosts. A value that is not a GA4 id is logged once as a warning and treated as unset. There is no consent banner, so decide on consent before turning it on for visitors in the EU. Read at boot.",
+    "default": "",
+    "managed": "fixed"
+  },
+  "CONNECTOR_SIGNIN_URL": {
+    "group": "integrations",
+    "description": "With HOSTING_MODE=managed, the https address of AlianHub Cloud's shared connector sign-in service, set by the platform. Members then connect the apps named in CONNECTOR_SIGNIN_PROVIDERS through Alian's own apps, registered once for every hosted instance, so no instance or custom domain is registered at a provider. The app secrets stay in the service; members' tokens are stored only on this instance. Off on a self-hosted install. See Tasks/active/093-connectors-hosted-sign-in/resources/service-contract.md.",
+    "managed": "bootstrap"
+  },
+  "CONNECTOR_SIGNIN_PROVIDERS": {
+    "group": "integrations",
+    "description": "With CONNECTOR_SIGNIN_URL, the providers the shared sign-in service has an app for, as a list separated by commas (for example github,slack,hubspot,canva). A workspace's own app for a provider still wins.",
+    "managed": "bootstrap"
   }
 }

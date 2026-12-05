@@ -85,6 +85,13 @@
 }
 .ah-detail__icon-btn:hover { background: var(--surface-hover); color: var(--ink); }
 .ah-detail__icon-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.ah-detail__flag.is-on, .ah-detail__flag.is-on:hover { color: var(--danger); background: var(--danger-bg); }
+.ah-detail__flagged {
+    display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 6px 16px;
+    background: var(--danger-bg); color: var(--danger-ink); border-bottom: 1px solid var(--hairline); font-size: var(--fs-md, 12.5px);
+}
+.ah-detail__flagged > svg { margin-top: 2px; color: var(--danger); }
+.ah-detail__flagged-text { min-width: 0; overflow-wrap: anywhere; }
 .ah-detail__back-icon { transform: rotate(180deg); }
 .ah-detail__send-icon { transform: rotate(-90deg); }
 

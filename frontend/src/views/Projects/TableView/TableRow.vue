@@ -1,5 +1,5 @@
 <template>
-    <div ref="rowRef" class="tv2__row" :class="{ 'is-selected': selected, 'is-sub': depth > 0 }" role="row" :data-row="data._id" v-bind="taskNavAttrs(data)" @click="$emit('open', data)">
+    <div ref="rowRef" class="tv2__row" :class="{ 'is-selected': selected, 'is-sub': depth > 0, 'is-flagged': data.flagged === true }" role="row" :data-row="data._id" v-bind="taskNavAttrs(data)" @click="$emit('open', data)">
         <span role="cell" class="tv2__c-select" data-col="select" tabindex="-1" @click.stop>
             <input
                 v-if="canSelect"
@@ -23,6 +23,7 @@
             >{{ expanded ? '▾' : '▸' }}</button>
             <span v-else class="tv2__disclose tv2__disclose--none" aria-hidden="true"></span>
             <button type="button" class="tv2__name" data-cell-primary :title="data.TaskName" @click.stop="$emit('open', data)">{{ data.TaskName }}</button>
+            <TaskFlagMark :task="data" />
             <TaskHomeMark v-if="!depth" :task="data" :list="viewedList" />
             <TaskAgentMark :task-id="String(data._id)" />
             <span v-if="progress" class="tv2__sub-count">{{ progress.done }}/{{ progress.total }}</span>
@@ -131,6 +132,7 @@ import { defaultColumns } from "@/views/Projects/composables/viewColumns";
 import { MAX_DEPTH } from "@taskTreeRules";
 import TaskHomeMark from "@/views/Projects/components/TaskHomeMark.vue";
 import TaskAgentMark from "@/views/Projects/components/TaskAgentMark.vue";
+import TaskFlagMark from "@/views/Projects/components/TaskFlagMark.vue";
 
 defineOptions({ name: "TableRow" });
 

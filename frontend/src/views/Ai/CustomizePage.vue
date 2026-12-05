@@ -28,7 +28,7 @@
 
                 <div :id="`cz-panel-${tab}`" role="tabpanel" class="cz__panel" :aria-labelledby="`cz-tab-${tab}`">
                     <p v-if="!flagsKnown" class="ah-small" data-test="cz-loading">{{ $t('Connectors.screen.loading') }}</p>
-                    <template v-else>
+                    <KeepAlive v-else :include="['ConnectorsTab', 'ConnectorsWorkspace']">
                         <ConnectorsTab
                             v-if="tab === CUSTOMIZE_TAB.CONNECTORS"
                             :available="flags.registry"
@@ -43,7 +43,7 @@
                             :apps="flags.requested.length > 0"
                             :limits="flags.limits"
                         />
-                    </template>
+                    </KeepAlive>
                 </div>
             </div>
         </div>
@@ -51,7 +51,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from "vue";
+import { computed, inject, nextTick, onMounted, reactive, ref, unref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useStore } from "vuex";
 import { apiRequest } from "@/services";
@@ -63,6 +63,7 @@ import ConnectYourAi from "./ConnectYourAi.vue";
 import { useAgentAccess } from "./agentAccess";
 import ConnectorsTab from "@/views/Integrations/ConnectorsTab.vue";
 import ConnectorsWorkspace from "@/views/Integrations/ConnectorsWorkspace.vue";
+import { keepSeen, seenOf } from "@/views/Integrations/connectorApi";
 
 defineOptions({ name: "CustomizePage" });
 
@@ -115,15 +116,35 @@ const onTabKey = async (event) => {
     tabButtons.value.find((button) => button.id === `cz-tab-${next}`)?.focus();
 };
 
+const userId = inject("$userId", "");
+
+const applyFlags = ({ registry, limits, requested }) => {
+    flags.registry = registry;
+    flags.limits = limits;
+    flags.requested = requested;
+};
+
+// What this install offers rarely changes, so a visit after the first starts from the last answer instead of a loading
+// line, and asks again behind it.
 onMounted(async () => {
+    const key = `${route.params.cid}:${unref(userId)}`;
+    const last = seenOf("catalog", key);
+    if (last) {
+        applyFlags(last);
+        flagsKnown.value = true;
+    }
     try {
         const res = await apiRequest("get", `${env.INTEGRATIONS}/catalog`);
         const body = res?.data || {};
-        flags.registry = body.status === true && body.registryConnectors === true;
-        flags.limits = body.status === true && body.connectorLimits === true;
-        flags.requested = body.status === true && Array.isArray(body.connectors) ? body.connectors : [];
+        const fresh = {
+            registry: body.status === true && body.registryConnectors === true,
+            limits: body.status === true && body.connectorLimits === true,
+            requested: body.status === true && Array.isArray(body.connectors) ? body.connectors : []
+        };
+        applyFlags(fresh);
+        keepSeen("catalog", key, fresh);
     } catch (e) {
-        flags.registry = false;
+        if (!last) flags.registry = false;
     } finally {
         flagsKnown.value = true;
     }

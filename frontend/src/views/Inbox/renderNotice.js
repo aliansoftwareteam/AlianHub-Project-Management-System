@@ -58,6 +58,17 @@ export const renderNotice = (it, { t, changeText }) => {
     }
     if (it.changeType === "connector_slack_bot_retired") return escapeHtml(t("Inbox.connector_slack_bot_retired"));
     if (it.changeType === "connector_tool_changed") return escapeHtml(t("Inbox.connector_tool_changed", { name: clip(data.name) }));
+    // An admin deciding on a custom app sees the server it would reach, as plain text and whole.
+    if (it.changeType === "connector_connect_request" || it.changeType === "connector_custom_app_request") {
+        const said = escapeHtml(t(`Inbox.${it.changeType}`, { name: clip(data.name) }));
+        return data.url ? `${said}<br>${escapeHtml(String(data.url))}` : said;
+    }
+    if (it.changeType === "connector_custom_app_decided") {
+        return escapeHtml(t(data.status === "approved" ? "Inbox.connector_custom_app_approved" : "Inbox.connector_custom_app_declined", { name: clip(data.name) }));
+    }
+    if (it.changeType === "connector_connect_decided") {
+        return escapeHtml(t(data.status === "approved" ? "Inbox.connector_connect_approved" : "Inbox.connector_connect_declined", { name: clip(data.name) }));
+    }
     if (it.changeType === "credential_expiring" && data.name && dayOf(data.expiresAt)) {
         const key = data.kind === "connection" ? "Inbox.credential_expiring_connection" : "Inbox.credential_expiring_token";
         return escapeHtml(t(key, { name: clip(data.name), date: dayOf(data.expiresAt) }));

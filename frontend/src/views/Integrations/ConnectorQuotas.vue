@@ -70,6 +70,7 @@ import { apiRequest } from '@/services';
 import * as env from '@/config/env';
 import { isOwnerOrAdmin } from '@/utils/roles';
 import { membersOnly } from '@/views/Workflows/approvalOwners';
+import { keptRef } from './workspaceCache';
 
 defineOptions({ name: 'ConnectorQuotas' });
 
@@ -83,9 +84,9 @@ const BASE = `${env.CONNECTORS}/admin/quotas`;
 const { t } = useI18n();
 const { getters } = useStore();
 
-const overview = ref(null);
-const agents = ref([]);
-const agentsFailed = ref(false);
+const overview = keptRef('quotas.overview', null);
+const agents = keptRef('quotas.agents', []);
+const agentsFailed = keptRef('quotas.agentsFailed', false);
 const loadError = ref('');
 const saveError = ref('');
 const saved = ref(false);
@@ -136,6 +137,7 @@ const fillDraft = () => {
     saveError.value = '';
 };
 watch([scope, targetId, overview], fillDraft);
+if (overview.value) fillDraft();
 watch([scope, targetId], () => { saved.value = false; });
 
 const nameOf = (name, id) => {

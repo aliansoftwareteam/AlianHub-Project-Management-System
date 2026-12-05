@@ -83,6 +83,7 @@ const TASK_PATCH_ACTIONS = {
     updateDescription: fields('description'),
     updateTaskName: fields('TaskName'),
     updatePoints: fields('points'),
+    updateFlag: fields('flagged'),
     updateTaskTotalEstimate: fields('totalEstimatedTime'),
     updateChecklists: fields('checklistArray'),
     updateTags: fields('tagsArray'),

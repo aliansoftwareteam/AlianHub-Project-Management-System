@@ -23,7 +23,10 @@ const FOLLOW_UP = `
 const EMPTY = 'Nothing in the projects you can open matches that. Try naming the project or the task.';
 const EMPTY_APPS = Object.freeze({
     connector_unread: 'Nothing could be read to answer that.',
-    connector_waiting: 'Nothing was read to answer from. What you asked to change waits for your approval in the Inbox.',
+    connector_waiting: 'Nothing was read to answer from. What you asked for waits for your approval below.',
+    connector_sent: 'Nothing was read to answer from. What you asked to change was sent.',
+    connector_blocked: 'Nothing was read to answer from. The tool this needs is Blocked; change its level below to use it.',
+    connector_choice: 'More than one of your apps can do that. Choose the one to use.',
 });
 
 const piecesOf = (text) => {
@@ -92,13 +95,39 @@ const answerStream = async (req, res) => {
         }
 
         const apps = await askConnectors.readStep({
-            companyId, userId: uid, question: asked, previous, apps: askConnectors.appsAsked(context), ip: requestAddress(req), viaToken: Boolean(req.apiToken),
+            companyId, userId: uid, question: asked, previous, apps: askConnectors.appsAsked(context), ip: requestAddress(req), viaToken: Boolean(req.apiToken), threadId: threadIdOut,
         });
+        // A card filed, or a Blocked tool shown, in a new chat needs that chat to exist, so its approval or the level chosen there can allow the tool in it.
+        const keepThread = async (savedId) => {
+            const waiting = askConnectors.waiting(apps);
+            if (!waiting.length || !savedId || thread) return;
+            await require('../Agents/proposals').tagAskThread(companyId, waiting.map((p) => p.proposalId), savedId, uid);
+        };
+        // A failed name leaves the thread unnamed, so the next question asked in it tries again.
+        const nameOf = async (savedId, answer) => {
+            if (!answer || !savedId || !threads.needsName(thread)) return '';
+            return threads.nameThread({ companyId, uid, threadId: savedId, thread, question: asked, answer }).catch((error) => {
+                logger.error(`ask thread name: ${error.message}`);
+                return '';
+            });
+        };
         const sources = [...apps.sources, ...gathered.sources];
+        const proposalIds = apps.proposals.length ? { proposals: apps.proposals.map((p) => p.proposalId) } : {};
         const told = askConnectors.hasAny(apps) ? { connectors: askConnectors.forClient(apps) } : {};
+        if (apps.choice) {
+            return res.send({ status: true, data: { configured: true, answer: '', sources: [], mode: modeName, empty: EMPTY_APPS.connector_choice, emptyCode: 'connector_choice', scope, threadId: threadIdOut, ...found, ...told } });
+        }
         if (!sources.length) {
-            const emptyCode = (apps.proposals.length && 'connector_waiting') || (askConnectors.hasAny(apps) && 'connector_unread') || 'no_match';
-            return res.send({ status: true, data: { configured: true, answer: '', sources: [], mode: modeName, empty: EMPTY_APPS[emptyCode] || EMPTY, emptyCode, scope, threadId: threadIdOut, ...found, ...told } });
+            const emptyCode = (askConnectors.waiting(apps).length && 'connector_waiting') || (apps.proposals.length && 'connector_sent') || (askConnectors.blockedIn(apps).length && 'connector_blocked') || (askConnectors.hasAny(apps) && 'connector_unread') || 'no_match';
+            let savedId = threadIdOut;
+            let title = '';
+            if (apps.proposals.length || askConnectors.blockedIn(apps).length) {
+                const turn = { turnId: new mongoose.Types.ObjectId().toString(), question: asked, answer: EMPTY_APPS[emptyCode], mode: modeName, model: '', cited: [], ...proposalIds, createdAt: new Date() };
+                savedId = await threads.appendTurn(companyId, uid, thread, turn);
+                await keepThread(savedId);
+                title = await nameOf(savedId, turn.answer);
+            }
+            return res.send({ status: true, data: { configured: true, answer: '', sources: [], mode: modeName, empty: EMPTY_APPS[emptyCode] || EMPTY, emptyCode, scope, threadId: savedId, ...(title ? { title } : {}), ...found, ...told } });
         }
 
         const about = await aboutOf(req, companyId, uid);
@@ -128,9 +157,11 @@ const answerStream = async (req, res) => {
                 mode: modeName,
                 model: result.model || '',
                 cited: cited.map((s) => ({ kind: s.kind, sourceId: String(s.id), ref: s.ref || '' })),
+                ...proposalIds,
                 createdAt: new Date(),
             };
             const savedId = answer ? await threads.appendTurn(companyId, uid, thread, turn) : threadIdOut;
+            await keepThread(savedId);
             // What was read from the asker's own apps is theirs alone, so an answer built on it is never offered for posting.
             const shareToken = apps.sources.length ? '' : askAnswerToken({ companyId, uid, question: asked, answer, cited, sources });
             stream.send({
@@ -148,6 +179,9 @@ const answerStream = async (req, res) => {
                 ...found,
                 ...told,
             });
+            // Named after `done`, so the answer and its actions never wait on the name.
+            const title = await nameOf(savedId, answer);
+            if (title) stream.send({ event: 'title', threadId: savedId, title });
         } catch (error) {
             logger.error(`ai ask stream: ${error.message}`);
             stream.send({ event: 'error', statusText: error.message, code: typeof error.code === 'string' && error.code ? error.code : 'ask_failed' });

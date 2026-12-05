@@ -150,6 +150,18 @@
                         <ShellIcon name="ai" :size="14" />
                         <span>{{ $t('AgentWork.filter') }}</span>
                     </button>
+                    <button
+                        type="button"
+                        class="pft__ctl pft__pill pft__flagged"
+                        :class="{ 'is-active': flaggedOnly }"
+                        :aria-pressed="flaggedOnly"
+                        :title="$t('TaskFlag.filter_hint')"
+                        data-test="flagged-filter"
+                        @click="$emit('update:flaggedOnly', !flaggedOnly)"
+                    >
+                        <TaskFlagIcon :size="13" class="pft__flag-icon" />
+                        <span>{{ $t('TaskFlag.filter') }}</span>
+                    </button>
                 </template>
                 <span v-else class="pft__mode-chip">{{ $t('ProjectSlider.archived_list') }}</span>
                 <DropDown mode="menu" id="more_features" themed :title="$t('Projects.more_features')" :zIndex="sheetMode ? SHEET_MENU_Z : 10">
@@ -239,6 +251,7 @@ import { ref, computed, defineProps, defineEmits, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { canUseAi } from "@/composable/aiAvailability";
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
+import TaskFlagIcon from '@/components/molecules/TaskFlag/TaskFlagIcon.vue';
 import { SEARCH_TEXT_MAX } from '@/utils/searchText';
 import { useRoute } from 'vue-router';
 import DropDown from '@/components/molecules/DropDown/DropDown.vue';
@@ -304,6 +317,7 @@ const props = defineProps({
     filterUsers: { type: Array, default: () => [] },
     doneBy: { type: String, default: 'all' },
     agentWorking: { type: Boolean, default: false },
+    flaggedOnly: { type: Boolean, default: false },
     userSidebar: { type: Boolean, default: false },
     collapsed: { type: Boolean, default: true },
     groupBy: { type: [Number, String], default: 0 },
@@ -348,6 +362,7 @@ const emit = defineEmits([
     'manageFilterUsers',
     'update:doneBy',
     'update:agentWorking',
+    'update:flaggedOnly',
     'changeAssignee',
     'openAi',
     'openAiAssist',
@@ -381,6 +396,7 @@ const activeFilterCount = computed(() => [
     assigneeFilterCount.value > 0,
     props.doneBy !== DONE_BY_ALL,
     props.agentWorking,
+    props.flaggedOnly,
     advancedApplied.value,
 ].filter(Boolean).length);
 

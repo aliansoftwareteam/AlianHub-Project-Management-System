@@ -81,6 +81,7 @@ The web app can be installed (`frontend/public/manifest.webmanifest`) and its sh
 - It never answers a non-GET request, another origin, an address with a query string, a request carrying `Authorization`, `companyid` or similar headers, or any path the server answers itself (`RESERVED_SEGMENTS` in `rules.js`: `/api`, `/socket.io`, `/mcp`, `/oauth`, …). `tests/app-shell-worker.test.js` fails when a new top-level server path is missing from that list.
 - On sign-out and on a workspace switch the app tells the worker to delete every cache except the builds'.
 - A new build waits; a tab on the old build shows "A new version is ready" with Reload and Later. No tab reloads by itself.
+- Install: `serviceWorker/installPrompt.js` holds the browser's `beforeinstallprompt` (Chromium only, secure address) and never shows a pop-up on load. The profile menu (`InstallAppItem.vue`), the **Install app** section of My settings (`InstallAppSection.vue`) and the My settings header button share that one offer. Without one, `installState()` picks the instruction to show: installed, running standalone, not secure, iOS (Share → Add to Home Screen), Firefox on Android (⋮ → Install), desktop Firefox, Chromium without an offer, Safari (File → Add to Dock) or unsupported.
 - `APP_SHELL_WORKER=off` withdraws it: `/sw.js` then answers with a worker that deletes every cache and unregisters itself (`Config/appShellWorker.js`).
 
 The full account, including why it cannot loop, is in `docs/DEVELOPER-GUIDE.md` under "The installed app and its service worker".

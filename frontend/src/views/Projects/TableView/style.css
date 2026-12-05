@@ -183,6 +183,7 @@
 /* The row before the looks had 10px above and below its cells; the classic cell padding is 9px. */
 :root[data-variant="classic"] .tv2__row { padding-top: calc(var(--cell-pad-y) + 1px); padding-bottom: calc(var(--cell-pad-y) + 1px); }
 .tv2__row:hover { --tv2-row-tint: var(--surface-hover); background: var(--tv2-row-tint); }
+.tv2__row.is-flagged { --tv2-row-tint: var(--danger-bg); background: var(--tv2-row-tint); box-shadow: inset 3px 0 0 var(--danger); }
 .tv2__row.is-selected { --tv2-row-tint: var(--brand-tint); background: var(--tv2-row-tint); }
 .tv2__row:last-child { border-bottom: 0; border-radius: 0 0 var(--r-card) var(--r-card); }
 

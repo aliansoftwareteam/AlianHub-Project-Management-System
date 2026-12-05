@@ -15,7 +15,7 @@ describe('the shell parts that load on demand', () => {
     beforeEach(() => vi.clearAllMocks());
 
     it('keeps the names the shell draws', () => {
-        expect(Object.keys(SHELL_PART_LOADERS)).toEqual(['CommandPalette', 'QuickCreateTask', 'TaskTemplateDialogHost', 'AiFieldFillDialog', 'NotepadPanel', 'ClipsPanel', 'ClipRecorder', 'TalkToTextPopover']);
+        expect(Object.keys(SHELL_PART_LOADERS)).toEqual(['CommandPalette', 'QuickCreateTask', 'TaskTemplateDialogHost', 'AiFieldFillDialog', 'TaskFlagDialog', 'NotepadPanel', 'ClipsPanel', 'ClipRecorder', 'TalkToTextPopover']);
     });
 
     it('draws the part once its chunk has arrived', async () => {

@@ -23,6 +23,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
     const filterRows = ref([]);
     const doneBy = ref(ALL);
     const agentWorking = ref(false);
+    const flaggedOnly = ref(false);
     const searchTask = ref(false);
     const searchFailed = ref(false);
     const collapsed = ref(true);
@@ -58,6 +59,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
         taskSearch.value = '';
         doneBy.value = ALL;
         agentWorking.value = false;
+        flaggedOnly.value = false;
         searchTask.value = false;
         filterQuery.value = '';
         filterRows.value = [];
@@ -75,6 +77,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
             search: taskSearch.value,
             searchIn: { name: taskNameSearch.value, key: taskKeySearch.value, description: taskDescriptionSearch.value },
             doneBy: doneBy.value,
+            flagged: flaggedOnly.value,
             subtasks: collapsed.value ? 'collapsed' : 'expanded',
             filters: filterRows.value,
         };
@@ -88,6 +91,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
         taskKeySearch.value = state.searchIn.key;
         taskDescriptionSearch.value = state.searchIn.description;
         doneBy.value = cleanDoneBy(state.doneBy);
+        flaggedOnly.value = state.flagged === true;
         collapsed.value = state.subtasks !== 'expanded';
         filterRows.value = state.filters;
         filterQuery.value = state.filters.length ? buildFilterQuery(withComparisons(state.filters)) : '';
@@ -101,6 +105,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
         filterRows.value = [];
         doneBy.value = ALL;
         agentWorking.value = false;
+        flaggedOnly.value = false;
         clearFilterSignal.value += 1;
         searchMongoDB();
     }
@@ -114,7 +119,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
     function searchMongoDB() {
         searchFailed.value = false;
         const doneByCondition = doneByMatch(doneBy.value);
-        if (!taskSearch.value.trim().length && !filterUsers.value.length && !showArchived.value && !Object.keys(filterQuery.value).length && !doneByCondition && !agentWorking.value) {
+        if (!taskSearch.value.trim().length && !filterUsers.value.length && !showArchived.value && !Object.keys(filterQuery.value).length && !doneByCondition && !agentWorking.value && !flaggedOnly.value) {
             commit('projectData/mutateSearchTask', { data: [], op: 'added' });
             searchTask.value = false;
             return;
@@ -179,6 +184,10 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
             query[0].$match.$and.push(agentWorkMatch(agentTaskIds.value));
         }
 
+        if (flaggedOnly.value) {
+            query[0].$match.$and.push({ flagged: true });
+        }
+
         if (!seesEveryonesTasks.value) {
             query[0].$match.$and.push({ AssigneeUserId: { $in: [userId.value] } });
         }
@@ -216,6 +225,11 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
         searchMongoDB();
     };
 
+    const setFlaggedOnly = (on) => {
+        flaggedOnly.value = Boolean(on);
+        searchMongoDB();
+    };
+
     const clearFilter = () => {
         filterQuery.value = '';
         filterRows.value = [];
@@ -244,6 +258,8 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
         filterRows,
         doneBy,
         agentWorking,
+        flaggedOnly,
+        setFlaggedOnly,
         searchTask,
         searchFailed,
         collapsed,

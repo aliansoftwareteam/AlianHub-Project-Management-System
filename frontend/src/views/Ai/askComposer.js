@@ -9,6 +9,8 @@ export const STARTERS = Object.freeze([
 
 export const MAX_CONTEXT = 8;
 export const MENU_LIMIT = 8;
+// The skill list scrolls, so it shows every skill instead of cutting at the first few.
+const SKILL_MENU_LIMIT = 50;
 export const MENTION_KINDS = Object.freeze(["project", "list", "task", "page", "person"]);
 export const RECENT_LIMIT = 8;
 const RECENT_KEY = "ask.recentMentions";
@@ -38,7 +40,7 @@ export function filterSkills(skills, query) {
     return (skills || [])
         .filter((skill) => skill && skill.key)
         .filter((skill) => !q || String(skill.name || "").toLowerCase().includes(q) || String(skill.key).toLowerCase().includes(q))
-        .slice(0, MENU_LIMIT)
+        .slice(0, SKILL_MENU_LIMIT)
         .map((skill) => ({ kind: "skill", id: String(skill.key), title: skill.name || skill.key, sub: skill.description || "" }));
 }
 
@@ -165,15 +167,22 @@ const NOTE_KEYS = Object.freeze({
     pick_failed: "Ask.connector_pick_failed",
     nothing_read: "Ask.connector_nothing_read",
     not_allowed: "Ask.connector_not_allowed",
+    no_tools: "Ask.connector_no_tools",
+    unreachable: "Ask.connector_unreachable",
+    not_member: "Ask.connector_not_member",
+    tool_blocked: "Ask.connector_tool_blocked",
     failed: "Ask.connector_failed"
 });
 
 export const connectorNoteKey = (code) => (Object.prototype.hasOwnProperty.call(NOTE_KEYS, code) ? NOTE_KEYS[code] : "");
 
-/* A chip added by typing goes when the name is no longer typed; one the asker removed stays removed until the box is reset. */
+const stillNamed = (chip, text) => String(text || "").toLowerCase().includes(String(chip.title || "").toLowerCase());
+
+/* A chip added by typing, or picked from `@` into the text, goes when its name is no longer in the text;
+ * one the asker removed stays removed until the box is reset. */
 export function withNamedChips(chips, text, connectors, dismissed = []) {
     const named = namedConnectors(text, connectors);
-    const kept = (chips || []).filter((chip) => !(chip.auto && !named.includes(chip.id)));
+    const kept = (chips || []).filter((chip) => !(chip.auto && !named.includes(chip.id)) && !(chip.picked && !stillNamed(chip, text)));
     const added = named
         .filter((id) => !dismissed.includes(id) && !kept.some((chip) => sameChip(chip, { kind: "connector", id })))
         .map((id) => ({ kind: "connector", id, title: connectors.find((c) => c.id === id).name, auto: true }));

@@ -68,8 +68,15 @@ describe('typing an app\'s name', () => {
         expect(added).toEqual([{ kind: 'connector', id: 'github', title: 'GitHub', auto: true }]);
         expect(withNamedChips(added, 'ask', APPS)).toEqual([]);
         expect(withNamedChips([], 'ask GitHub', APPS, ['github'])).toEqual([]);
-        const picked = [{ kind: 'connector', id: 'github', title: 'GitHub' }];
-        expect(withNamedChips(picked, 'ask', APPS)).toEqual(picked);
+        const chosen = [{ kind: 'connector', id: 'github', title: 'GitHub' }];
+        expect(withNamedChips(chosen, 'ask', APPS)).toEqual(chosen);
+    });
+
+    it('drops a chip picked from @ once its name is cut or changed in the text', () => {
+        const picked = [{ kind: 'project', id: 'p1', title: 'Customer Support', picked: true }];
+        expect(withNamedChips(picked, 'open tasks in customer support', APPS)).toEqual(picked);
+        expect(withNamedChips(picked, 'open tasks in Customer Supp', APPS)).toEqual([]);
+        expect(withNamedChips(picked, '', APPS)).toEqual([]);
     });
 });
 
@@ -113,7 +120,7 @@ describe('the composer', () => {
         expect(composer.menu.items).toEqual([{ kind: 'connector', id: 'github', title: 'GitHub', connected: true }]);
         expect(composer.chips.value).toEqual([]);
         composer.pick(composer.menu.items[0]);
-        expect(question.value).toBe('status GitHub ');
+        expect(question.value).toBe('status GitHub  ');
         expect(composer.body()).toEqual({ context: [{ kind: 'connector', id: 'github' }] });
     });
 
@@ -185,5 +192,56 @@ describe('what the answer says about the apps', () => {
         expect(notes[1].text()).toContain('500 reads');
         expect(notes[1].find('a').exists()).toBe(false);
         expect(connectorNoteKey('constructor')).toBe('');
+    });
+
+    describe('a tool its owner blocked', () => {
+        const BLOCKED = { provider: 'notion', app: 'Notion', tool: 'notion.notion-fetch', label: 'notion-fetch', kind: 'read', connectionId: 'conn-1' };
+        const mountBlocked = (threadId = 'thread-1') => mount(AskConnectorNotes, {
+            props: { connectors: { notes: [], proposals: [], blocked: [BLOCKED] }, threadId },
+            global: { stubs: { RouterLink: LinkStub } }
+        });
+        const button = (wrapper, name) => wrapper.find(`[data-test="ask-app-blocked-${name}-notion.notion-fetch"]`);
+
+        beforeEach(() => apiRequest.mockReset());
+
+        it('says it is blocked and offers Allow for this chat, Needs approval, Always allow and Decline', async () => {
+            const wrapper = mountBlocked();
+            expect(wrapper.find('[data-test="ask-app-blocked-notion.notion-fetch"]').text()).toContain('Ask.connector_blocked');
+            const buttons = wrapper.findAll('[data-test="ask-app-blocked-notion.notion-fetch"] button');
+            expect(buttons.map((b) => b.text())).toEqual(['Connectors.detail.permission_chat', 'Connectors.detail.permission_approval', 'Connectors.detail.permission_allow', 'Ask.connector_blocked_decline']);
+        });
+
+        it('Decline saves nothing, asks nothing again and says the tool stays blocked', async () => {
+            const wrapper = mountBlocked();
+            await button(wrapper, 'decline').trigger('click');
+            expect(apiRequest).not.toHaveBeenCalled();
+            expect(wrapper.emitted('retry')).toBeUndefined();
+            expect(button(wrapper, 'declined').text()).toContain('Ask.connector_blocked_declined');
+            expect(button(wrapper, 'allow').exists()).toBe(false);
+        });
+
+        it.each([
+            ['allow', { permission: 'allow' }],
+            ['approval', { permission: 'approval' }],
+            ['chat', { permission: 'chat', threadId: 'thread-1' }]
+        ])('%s saves that level and asks again; Allow for this chat names this chat', async (level, body) => {
+            apiRequest.mockResolvedValue({ data: { status: true, data: { permission: level } } });
+            const wrapper = mountBlocked();
+            await button(wrapper, level).trigger('click');
+            await flushPromises();
+            expect(apiRequest).toHaveBeenLastCalledWith('put', `${env.CONNECTORS}/connections/conn-1/tools/notion.notion-fetch`, body);
+            expect(wrapper.emitted('retry')).toHaveLength(1);
+            expect(button(wrapper, 'saved').text()).toContain(level === 'chat' ? 'Ask.connector_blocked_chat_only' : 'Ask.connector_blocked_saved');
+        });
+
+        it('says so and keeps the buttons when the level could not be saved', async () => {
+            apiRequest.mockResolvedValue({ data: { status: false, statusText: 'There is no such chat.' } });
+            const wrapper = mountBlocked();
+            await button(wrapper, 'approval').trigger('click');
+            await flushPromises();
+            expect(wrapper.find('[role="alert"]').text()).toBe('There is no such chat.');
+            expect(button(wrapper, 'approval').exists()).toBe(true);
+            expect(wrapper.emitted('retry')).toBeUndefined();
+        });
     });
 });

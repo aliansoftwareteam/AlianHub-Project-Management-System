@@ -128,7 +128,7 @@ const settle = async (ms = 0) => {
 
 let wrapper;
 
-async function openList() {
+async function openList(project = ref(PROJECT)) {
     wrapper = mount(ListView, {
         attachTo: document.body,
         props: { grouped: 0, sprints: [{ id: SPRINT, name: 'List', projectId: PID, tasks: 6, deletedStatusKey: 0 }], sprintLoading: false },
@@ -136,14 +136,14 @@ async function openList() {
             plugins: [Store],
             mocks: { $t: (...args) => i18n.global.t(...args) },
             provide: {
-                selectedProject: ref(PROJECT), $clientWidth: ref(1280), $companyId: ref('c1'), $userId: ref('u1'), $dateFormat: ref('DD/MM/YYYY'),
+                selectedProject: project, $clientWidth: ref(1280), $companyId: ref('c1'), $userId: ref('u1'), $dateFormat: ref('DD/MM/YYYY'),
                 showArchived: ref(false), searchedTask: ref(false), taskCollapsed: ref(true), clearTaskFilters: () => {},
                 $defaultUserAvatar: ref(''), $defaultGhostCustomUserImg: ref(''), $defaultTaskStatusImg: ref('')
             },
             stubs: {
                 draggable: DraggableStub, Assignee: AssigneeStub, UpgradePlan: true, SprintListing: true, Skelaton: true, ListBulkBar: true,
                 CreateTask: true, EmptyState: true, ViewColumnChooser: true, ViewDensityControl: true, AiFieldColumnHead: true, ListSortControl: true,
-                ConvertToSubTaskSidebar: true, TaskMenuSidebars: true, ShellIcon: true, ProvenanceBadge: true, TaskTagCell: true,
+                ConvertToSubTaskSidebar: true, TaskMenuSidebars: true, ShellIcon: true, ProvenanceBadge: true, CreateTagPopup: true,
                 ListStatusCircle: true, ListDueCell: true, ListPriorityCell: true, EstimateCell: true, TaskColumnCell: true
             }
         }
@@ -175,6 +175,39 @@ beforeEach(() => {
 afterEach(() => {
     wrapper?.unmount();
     vi.useRealTimers();
+});
+
+describe('the tags column', () => {
+    const header = '[role="columnheader"].lv2__c-tags';
+
+    it('shows the header and tagged rows when project apps arrive after the list opens', async () => {
+        const tag = { uid: 'bug', tagName: 'Bug', tagColor: '#345678' };
+        const project = ref({ ...PROJECT, apps: undefined, tagsArray: [tag] });
+        stored('t1').tagsArray = [tag.uid];
+        await openList(project);
+        expect(wrapper.find(header).exists()).toBe(false);
+        expect(rowOf('Parent')).toBeDefined();
+
+        project.value = { ...project.value, apps: PROJECT.apps };
+        await settle();
+
+        expect(wrapper.find(header).exists()).toBe(true);
+        expect(rowOf('Parent').get('.lv2__c-tags .tagname').text()).toBe('Bug');
+    });
+
+    it('keeps the column visible on a project refresh and hides it when tags are disabled', async () => {
+        const project = ref({ ...PROJECT });
+        await openList(project);
+        expect(wrapper.find(header).exists()).toBe(true);
+
+        project.value = { ...project.value };
+        await settle();
+        expect(wrapper.find(header).exists()).toBe(true);
+
+        project.value.apps = [];
+        await settle();
+        expect(wrapper.find(header).exists()).toBe(false);
+    });
 });
 
 describe('each level opens from its own row', () => {

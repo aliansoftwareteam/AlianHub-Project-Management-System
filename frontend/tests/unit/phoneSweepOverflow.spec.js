@@ -30,7 +30,6 @@ const phone = (css) => mediaBlocks(css, '@media (max-width: 767px)');
 describe('Connectors on a phone', () => {
     const tab = read('views/Integrations/ConnectorsTab.vue');
     const page = read('views/Ai/CustomizePage.vue');
-    const drawer = read('views/Integrations/ConnectorDetail.vue');
 
     test('a card column is never wider than the screen', () => {
         expect(ruleBody(tab, '.cx-grid')).toMatch(/minmax\(min\(240px,\s*100%\),\s*1fr\)/);
@@ -43,10 +42,6 @@ describe('Connectors on a phone', () => {
     test('the tabs scroll on their own row rather than widen the page', () => {
         expect(ruleBody(page, '.cz__tabs')).toMatch(/max-width:\s*100%/);
         expect(ruleBody(page, '.cz__tabs')).toMatch(/overflow-x:\s*auto/);
-    });
-
-    test('the detail panel fits the screen', () => {
-        expect(ruleBody(drawer, '.cx-drawer')).toMatch(/max-width:\s*100%/);
     });
 });
 

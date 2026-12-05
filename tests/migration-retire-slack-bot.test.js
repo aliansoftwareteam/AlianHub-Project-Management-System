@@ -7,7 +7,7 @@ jest.mock('../Config/loggerConfig', () => ({ info: jest.fn(), error: jest.fn(), 
 jest.mock('../Config/secrets', () => ({ retire: jest.fn(async () => 'revoked'), resolve: jest.fn(async ({ handle }) => (handle === 'sec_bot' ? 'xoxb-bot-token' : 'signing')) }));
 jest.mock('../Modules/Connectors/providerApi', () => ({ revoke: jest.fn(async () => ({ ok: true, body: { revoked: true } })) }));
 jest.mock('../Modules/Audit/recorder', () => ({ recordAudit: jest.fn() }));
-jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => ['owner-1', 'admin-1']), sendNotice: jest.fn(async () => {}) }));
+jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => ['owner-1', 'admin-1']), sendNotice: jest.fn(async () => {}), clearAnswered: jest.fn(async () => {}) }));
 
 const { buildContext } = require('../migrations');
 const { SCHEMA_TYPE } = require('../Config/schemaType');

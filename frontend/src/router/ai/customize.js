@@ -1,5 +1,7 @@
 export const CUSTOMIZE_ROUTE = "AiCustomize";
 export const CUSTOMIZE_PATH = "/:cid/ai/customize";
+export const CONNECTOR_ROUTE = "AiConnector";
+export const CONNECTOR_PATH = `${CUSTOMIZE_PATH}/connectors/:provider`;
 
 export const CUSTOMIZE_TAB = Object.freeze({ CONNECTORS: "connectors", CONNECT_AI: "connect-ai", WORKSPACE: "workspace" });
 

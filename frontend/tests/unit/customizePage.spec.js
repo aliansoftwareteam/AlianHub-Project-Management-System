@@ -17,6 +17,7 @@ vi.mock('@/views/Integrations/ConnectorsWorkspace.vue', () => ({
 }));
 
 import CustomizePage from '@/views/Ai/CustomizePage.vue';
+import { forgetWorkspace } from '@/views/Integrations/workspaceCache';
 import aiRoutes from '@/router/ai';
 import integrationRoutes from '@/router/integrations';
 import { CUSTOMIZE_ROUTE } from '@/router/ai/customize';
@@ -51,6 +52,7 @@ const open = async ({ roleType = MEMBER, ownAi = true, path = '/c1/ai/customize'
 const tabs = (wrapper) => wrapper.findAll('[role="tab"]').map((tab) => tab.attributes('data-test'));
 
 beforeEach(() => {
+    forgetWorkspace();
     apiRequest.mockReset();
     apiRequest.mockImplementation((method, url) => Promise.resolve({ data: url.endsWith('/catalog') ? CATALOGUE : { status: true, data: [] } }));
 });
