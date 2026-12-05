@@ -12475,6 +12475,7 @@ export default {
         "group_auth": "Sign-in",
         "group_calling": "Calling",
         "group_security": "Security",
+        "group_updates": "Updates",
         "test": "Test",
         "test_ok": "Test passed.",
         "test_connection": "Test connection",

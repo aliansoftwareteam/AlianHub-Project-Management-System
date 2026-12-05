@@ -1444,10 +1444,6 @@
     "default": "10",
     "managed": "fixed"
   },
-  "REGISTRY_URL": {
-    "group": "updates",
-    "description": "Base URL of the AlianHub Registry used for update checks. When set, the instance POSTs its id, version, Node version and OS to this address and receives the latest available version. Leave empty to fall back to GitHub releases."
-  },
   "RESEND_API_KEY": {
     "group": "general",
     "description": "Get from resend.com",
@@ -1623,12 +1619,20 @@
   "UPDATE_AUTO_CHECK": {
     "group": "updates",
     "description": "Set to false to stop the instance from automatically checking for new versions. When enabled the instance periodically contacts the AlianHub Registry or GitHub with its id, app version, Node version and OS. No personal data is included. Also settable under Instance > Settings > Updates.",
-    "default": "true"
+    "default": "true",
+    "managed": "customer"
   },
   "UPDATE_CHECK_INTERVAL_HOURS": {
     "group": "updates",
     "description": "Hours between automatic update checks (minimum 1). The check contacts the AlianHub Registry or GitHub to see whether a newer version is available.",
-    "default": "12"
+    "default": "12",
+    "managed": "customer"
+  },
+  "UPDATE_CHANNEL": {
+    "group": "updates",
+    "description": "The update channel this instance follows: stable receives only final releases, beta also receives pre-release builds. Also settable under Instance > Settings > Updates.",
+    "default": "stable",
+    "managed": "customer"
   },
   "TENANT_PROVIDER_KEYS": {
     "group": "ai",

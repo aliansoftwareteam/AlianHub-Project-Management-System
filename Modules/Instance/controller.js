@@ -210,14 +210,18 @@ function changelogNewerThan(current) {
 
 exports.upgrade = async (req, res) => {
     const migrations = require('../../migrations');
-    const [latest, migrationStatus] = await Promise.all([
-        latestRelease(),
+    const updateChecker = require('./updateChecker');
+    const [updateCheck, migrationStatus] = await Promise.all([
+        updateChecker.checkForUpdate().catch(() => null),
         migrations.migrationStatus(migrations.liveDeps()).catch((error) => ({ error: error.message, applied: [], pending: [], failed: [] })),
     ]);
     const build = buildInfo.summary();
     const { release } = build;
     const releases = changelogNewerThan(release);
-    const updateAvailable = Boolean(latest && latest.version && newerThan(latest.version, release));
+    const latest = updateCheck
+        ? { version: updateCheck.latestVersion, url: updateCheck.releaseUrl, highlights: updateCheck.highlights || [], error: updateCheck.error }
+        : await latestRelease();
+    const updateAvailable = updateCheck ? updateCheck.updateAvailable : Boolean(latest && latest.version && newerThan(latest.version, release));
     return ok(res, 'Upgrade status.', {
         currentVersion: build.version,
         release,

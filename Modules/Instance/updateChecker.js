@@ -11,6 +11,7 @@ const CACHE_KEY = 'instance:update-check';
 const DEFAULT_TTL_S = 12 * 3600;
 const DEFAULT_INTERVAL_MS = 12 * 3600 * 1000;
 const REQUEST_TIMEOUT = 10000;
+const REGISTRY_URL = 'https://registry.alianhub.com';
 
 let timer = null;
 
@@ -25,10 +26,6 @@ function repoSlug() {
     return m ? m[1] : null;
 }
 
-function registryUrl() {
-    return (process.env.REGISTRY_URL || '').replace(/\/+$/, '') || null;
-}
-
 function buildPayload(instanceId, version) {
     return {
         instanceId,
@@ -36,6 +33,8 @@ function buildPayload(instanceId, version) {
         nodeVersion: process.version,
         os: os.type(),
         platform: os.platform(),
+        url: process.env.APIURL || '',
+        channel: (process.env.UPDATE_CHANNEL || 'stable').toLowerCase(),
     };
 }
 
@@ -51,6 +50,7 @@ async function fetchFromRegistry(baseUrl, currentVersion) {
         version: String(data.latestVersion || data.version || '').replace(/^v/, ''),
         releaseDate: data.releaseDate || null,
         changelog: data.changelog || '',
+        highlights: Array.isArray(data.highlights) ? data.highlights : [],
         minNodeVersion: data.minNodeVersion || null,
         migrationNotes: data.migrationNotes || null,
         downloadUrl: data.downloadUrl || null,
@@ -86,14 +86,11 @@ async function checkForUpdate() {
     let latest = null;
     let source = 'unknown';
 
-    const registry = registryUrl();
-    if (registry) {
-        try {
-            latest = await fetchFromRegistry(registry, currentVersion);
-            source = 'registry';
-        } catch (err) {
-            logger.warn(`update check: registry (${registry}) failed: ${err.message}`);
-        }
+    try {
+        latest = await fetchFromRegistry(REGISTRY_URL, currentVersion);
+        source = 'registry';
+    } catch (err) {
+        logger.warn(`update check: registry failed: ${err.message}`);
     }
 
     if (!latest) {
@@ -119,6 +116,7 @@ async function checkForUpdate() {
         latestVersion: latest.version,
         releaseDate: latest.releaseDate,
         changelog: latest.changelog,
+        highlights: latest.highlights || [],
         minNodeVersion: latest.minNodeVersion,
         migrationNotes: latest.migrationNotes,
         downloadUrl: latest.downloadUrl,

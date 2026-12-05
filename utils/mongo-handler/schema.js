@@ -5809,7 +5809,24 @@ const schema = {
             type: String,
             required: false
         }
-    }
+    },
+    system: {
+        _id: { type: String, required: true },
+        value: { type: mongoose.Schema.Types.Mixed, required: false },
+        createdAt: { type: Date, required: false },
+    },
+    updateHistory: {
+        fromVersion: { type: String, required: false },
+        toVersion: { type: String, required: false },
+        startedAt: { type: Date, required: false },
+        completedAt: { type: Date, required: false },
+        status: { type: String, required: false },
+        failedStep: { type: String, required: false },
+        error: { type: String, required: false },
+        steps: { type: Array, required: false },
+        triggeredBy: { type: String, required: false },
+        method: { type: String, required: false },
+    },
 }
 
 module.exports = { schema };

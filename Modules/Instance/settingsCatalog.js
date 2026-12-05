@@ -185,7 +185,7 @@ const CATALOG = [
 
     field('UPDATE_AUTO_CHECK', 'updates', 'boolean', { default: 'true', label: 'Check for updates automatically', help: 'Periodically contact the AlianHub Registry or GitHub to see whether a newer version is available. The check sends the instance id, app version, Node version and OS. No personal data is included.' }),
     field('UPDATE_CHECK_INTERVAL_HOURS', 'updates', 'number', { default: '12', label: 'Hours between checks', help: 'How often the server checks for a new version (minimum 1).' }),
-    field('REGISTRY_URL', 'updates', 'text', { label: 'Registry URL', help: 'Base URL of the AlianHub Registry. Leave empty to fall back to GitHub releases.' }),
+    field('UPDATE_CHANNEL', 'updates', 'select', { default: 'stable', options: ['stable', 'beta'], label: 'Update channel', help: 'Stable receives only final releases. Beta also receives pre-release builds.' }),
 ];
 
 const byKey = new Map(CATALOG.map((f) => [f.key, f]));

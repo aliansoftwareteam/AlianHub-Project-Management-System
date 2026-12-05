@@ -6506,6 +6506,7 @@
     "Instance.group_mail": "Mail",
     "Instance.group_security": "Security",
     "Instance.group_storage": "Storage",
+    "Instance.group_updates": "Updates",
     "Instance.guide": "Admin guide",
     "Instance.h_AGENT_TAINT_ROUTING": "A risky change by an AI that read outside content, or by an outside AI app, waits until a person approves it. On by default while the AI tools are on. Shown here only: it is set in .env.",
     "Instance.h_AI_ENABLED": "Off stops every AI call on this instance: nothing is sent to any model, AI screens say AI is turned off, and background AI work is skipped. Each workspace can also turn AI off for itself.",
