@@ -16,7 +16,8 @@ const PROJECT_ROUTE_PREFIX = "Project";
 export function useNavItems(companyId) {
     const route = useRoute();
     const router = useRouter();
-    const { getters } = useStore();
+    const store = useStore();
+    const { getters } = store;
     const { checkPermission } = useCustomComposable();
 
     const rules = computed(() => getters["settings/rules"]);
@@ -49,6 +50,18 @@ export function useNavItems(companyId) {
         { key: "dash", label: "Shell.dash", icon: "dash", to: to("Dashboards"), match: (r) => r.name === "Dashboards", show: exists("Dashboards") && allowed("project.project_list") },
         { key: "time", label: "Shell.time", icon: "time", to: timesheetRoute.value ? to(timesheetRoute.value) : null, match: (r) => String(r.name || "").includes("Timesheet"), show: !!timesheetRoute.value }
     ].filter((i) => i.show));
+
+    const pluginSidebar = computed(() => getters["plugins/sidebarItems"] || []);
+    const pluginNavItems = computed(() =>
+        pluginSidebar.value.map((p) => ({
+            key: `plugin-${p.pluginId}`,
+            label: p.label,
+            icon: p.icon,
+            to: to("PluginPage", { params: { pluginId: p.pluginId } }),
+            match: (r) => r.name === "PluginPage" && r.params.pluginId === p.pluginId,
+            show: true,
+        }))
+    );
 
     const menu = computed(() => {
         const groups = [
@@ -95,6 +108,9 @@ export function useNavItems(companyId) {
                 ]
             }
         ];
+        if (pluginNavItems.value.length) {
+            groups.splice(1, 0, { label: "Marketplace.apps", items: pluginNavItems.value });
+        }
         return groups.map((g) => ({ ...g, items: g.items.filter((i) => i.show) })).filter((g) => g.items.length);
     });
 

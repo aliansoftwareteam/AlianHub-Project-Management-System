@@ -88,6 +88,9 @@ async function installPlugin(companyId, manifest, userId) {
         bundled: Boolean(manifest.bundled),
         registryMeta: manifest.registryMeta || {},
         minAppVersion: manifest.minAppVersion || '',
+        sidebar: manifest.sidebar || null,
+        settingsPanel: manifest.settingsPanel || null,
+        widgets: manifest.widgets || [],
     };
 
     await MongoDbCrudOpration(companyId, {

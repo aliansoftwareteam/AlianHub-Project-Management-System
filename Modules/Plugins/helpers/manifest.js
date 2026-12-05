@@ -48,6 +48,37 @@ function validateManifest(manifest) {
     if (manifest.entryPoints && typeof manifest.entryPoints !== 'object') {
         errors.push('entryPoints must be an object');
     }
+    if (manifest.sidebar) {
+        if (typeof manifest.sidebar !== 'object') {
+            errors.push('sidebar must be an object');
+        } else {
+            if (!manifest.sidebar.label || typeof manifest.sidebar.label !== 'string') {
+                errors.push('sidebar.label is required and must be a string');
+            }
+            if (manifest.sidebar.icon && typeof manifest.sidebar.icon !== 'string') {
+                errors.push('sidebar.icon must be a string');
+            }
+        }
+    }
+    if (manifest.settingsPanel) {
+        if (typeof manifest.settingsPanel !== 'object') {
+            errors.push('settingsPanel must be an object');
+        } else {
+            if (!manifest.settingsPanel.label || typeof manifest.settingsPanel.label !== 'string') {
+                errors.push('settingsPanel.label is required and must be a string');
+            }
+        }
+    }
+    if (manifest.widgets) {
+        if (!Array.isArray(manifest.widgets)) {
+            errors.push('widgets must be an array');
+        } else {
+            manifest.widgets.forEach((w, i) => {
+                if (!w.key || typeof w.key !== 'string') errors.push(`widgets[${i}].key is required`);
+                if (!w.label || typeof w.label !== 'string') errors.push(`widgets[${i}].label is required`);
+            });
+        }
+    }
 
     return { valid: errors.length === 0, errors };
 }

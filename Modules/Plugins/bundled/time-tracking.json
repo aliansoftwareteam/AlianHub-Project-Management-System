@@ -18,5 +18,12 @@
         "frontendRoutes": "/timesheet"
     },
     "projectToggle": true,
-    "minAppVersion": "14.0.0"
+    "minAppVersion": "14.0.0",
+    "sidebar": {
+        "icon": "schedule",
+        "label": "Marketplace.plugin_time_tracking"
+    },
+    "settingsPanel": {
+        "label": "Marketplace.plugin_time_tracking"
+    }
 }

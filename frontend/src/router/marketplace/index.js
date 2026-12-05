@@ -17,4 +17,13 @@ export default [
         },
         component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/PluginDetail.vue'),
     },
+    {
+        path: '/:cid/app/:pluginId',
+        name: 'PluginPage',
+        meta: {
+            title: "Plugin",
+            requiresAuth: true
+        },
+        component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/PluginPage.vue'),
+    },
 ]

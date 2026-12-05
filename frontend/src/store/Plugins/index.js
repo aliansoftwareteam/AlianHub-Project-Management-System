@@ -1,0 +1,62 @@
+import { apiRequest } from '@/services';
+
+export default {
+    namespaced: true,
+    state: () => ({
+        list: [],
+        loaded: false,
+    }),
+    getters: {
+        allPlugins: (state) => state.list,
+        activePlugins: (state) => state.list.filter((p) => p.status === 'active'),
+        pluginById: (state) => (id) => state.list.find((p) => p.pluginId === id) || null,
+        sidebarItems: (state) => state.list
+            .filter((p) => p.status === 'active' && p.sidebar)
+            .map((p) => ({
+                pluginId: p.pluginId,
+                icon: p.sidebar.icon || p.icon || 'extension',
+                label: p.sidebar.label || p.name,
+                name: p.name,
+            })),
+        loaded: (state) => state.loaded,
+    },
+    mutations: {
+        SET_PLUGINS(state, plugins) {
+            state.list = plugins;
+            state.loaded = true;
+        },
+        UPSERT_PLUGIN(state, plugin) {
+            const idx = state.list.findIndex((p) => p.pluginId === plugin.pluginId);
+            if (idx >= 0) {
+                state.list.splice(idx, 1, plugin);
+            } else {
+                state.list.push(plugin);
+            }
+        },
+        REMOVE_PLUGIN(state, pluginId) {
+            state.list = state.list.filter((p) => p.pluginId !== pluginId);
+        },
+    },
+    actions: {
+        async fetchPlugins({ commit }) {
+            try {
+                const res = await apiRequest('get', '/api/v2/plugins');
+                commit('SET_PLUGINS', res?.data?.data || []);
+            } catch {
+                commit('SET_PLUGINS', []);
+            }
+        },
+        handlePluginEvent({ commit, dispatch }, data) {
+            if (!data) return;
+            if (data.action === 'installed' || data.action === 'activated' || data.action === 'config_updated') {
+                if (data.plugin) commit('UPSERT_PLUGIN', data.plugin);
+            } else if (data.action === 'deactivated') {
+                if (data.plugin) commit('UPSERT_PLUGIN', data.plugin);
+            } else if (data.action === 'uninstalled') {
+                if (data.pluginId) commit('REMOVE_PLUGIN', data.pluginId);
+            } else {
+                dispatch('fetchPlugins');
+            }
+        },
+    },
+};

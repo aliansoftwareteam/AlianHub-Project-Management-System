@@ -75,10 +75,12 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import { maskOf } from '@/utils/iconMask';
 const route = useRoute();
 const router = useRouter();
+const store = useStore();
 const cid = computed(() => route.params.cid);
 const pluginId = computed(() => route.params.pluginId);
 const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).href;
@@ -123,9 +125,13 @@ async function handleInstall() {
                 entryPoints: plugin.value.entryPoints,
                 projectToggle: plugin.value.projectToggle,
                 minAppVersion: plugin.value.minAppVersion,
+                sidebar: plugin.value.sidebar || null,
+                settingsPanel: plugin.value.settingsPanel || null,
+                widgets: plugin.value.widgets || [],
             },
         });
         await fetchData();
+        store.dispatch('plugins/fetchPlugins');
     } catch { /* toast */ }
 }
 
@@ -133,6 +139,7 @@ async function handleUninstall() {
     try {
         await apiRequest('post', `/api/v2/plugins/${pluginId.value}/uninstall`);
         await fetchData();
+        store.dispatch('plugins/fetchPlugins');
     } catch { /* toast */ }
 }
 
@@ -140,6 +147,7 @@ async function handleActivate() {
     try {
         await apiRequest('post', `/api/v2/plugins/${pluginId.value}/activate`);
         await fetchData();
+        store.dispatch('plugins/fetchPlugins');
     } catch { /* toast */ }
 }
 
@@ -147,6 +155,7 @@ async function handleDeactivate() {
     try {
         await apiRequest('post', `/api/v2/plugins/${pluginId.value}/deactivate`);
         await fetchData();
+        store.dispatch('plugins/fetchPlugins');
     } catch { /* toast */ }
 }
 

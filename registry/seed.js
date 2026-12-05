@@ -14,6 +14,8 @@ const SEED_PLUGINS = [
         projectToggle: true,
         featured: true,
         tags: ['time', 'tracking', 'productivity', 'timer'],
+        sidebar: { icon: 'schedule', label: 'Marketplace.plugin_time_tracking' },
+        settingsPanel: { label: 'Marketplace.plugin_time_tracking' },
     },
     {
         pluginId: 'alianhub-gantt-chart',
@@ -30,6 +32,7 @@ const SEED_PLUGINS = [
         projectToggle: true,
         featured: true,
         tags: ['gantt', 'chart', 'timeline', 'reporting'],
+        sidebar: { icon: 'bar_chart', label: 'Marketplace.plugin_gantt_chart' },
     },
     {
         pluginId: 'alianhub-slack-sync',
@@ -46,6 +49,7 @@ const SEED_PLUGINS = [
         projectToggle: false,
         featured: false,
         tags: ['slack', 'notifications', 'chat', 'communication'],
+        settingsPanel: { label: 'Marketplace.plugin_slack_sync' },
     },
     {
         pluginId: 'alianhub-github-sync',
@@ -62,6 +66,8 @@ const SEED_PLUGINS = [
         projectToggle: true,
         featured: true,
         tags: ['github', 'git', 'development', 'sync'],
+        sidebar: { icon: 'code', label: 'Marketplace.plugin_github_sync' },
+        settingsPanel: { label: 'Marketplace.plugin_github_sync' },
     },
     {
         pluginId: 'alianhub-burndown',
@@ -78,6 +84,7 @@ const SEED_PLUGINS = [
         projectToggle: true,
         featured: false,
         tags: ['sprint', 'burndown', 'agile', 'reporting'],
+        sidebar: { icon: 'trending_down', label: 'Marketplace.plugin_burndown' },
     },
     {
         pluginId: 'alianhub-invoice-generator',
@@ -94,6 +101,8 @@ const SEED_PLUGINS = [
         projectToggle: false,
         featured: false,
         tags: ['invoice', 'billing', 'finance'],
+        sidebar: { icon: 'receipt', label: 'Marketplace.plugin_invoice_generator' },
+        settingsPanel: { label: 'Marketplace.plugin_invoice_generator' },
     },
 ];
 

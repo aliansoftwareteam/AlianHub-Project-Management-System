@@ -404,6 +404,7 @@ async function getFirebaseData() {
                             dispatch('settings/setCompanyUsers', {companyName: companyId.value, userId: userId.value}).then(async()=>{
                                     if (userId.value !== null && companyId.value) {
                                         handleSocketsConnection();
+                                        dispatch('plugins/fetchPlugins').catch((error) => console.error('fetchPlugins', error));
                                         // The legacy dashboard used to load this on mount; the new
                                         // shell lands on Home, which only reads the store.
                                         if (!getters['projectData/allProjects']?.data?.length) {

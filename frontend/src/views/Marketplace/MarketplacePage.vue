@@ -59,9 +59,11 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiRequest } from '@/services';
+import { useStore } from 'vuex';
 import { maskOf } from '@/utils/iconMask';
 const route = useRoute();
 const router = useRouter();
+const store = useStore();
 const cid = computed(() => route.params.cid);
 const homeIcon = new URL('@/assets/images/svg/Home.svg', import.meta.url).href;
 
@@ -138,9 +140,13 @@ async function handleInstall(plugin) {
                 entryPoints: plugin.entryPoints,
                 projectToggle: plugin.projectToggle,
                 minAppVersion: plugin.minAppVersion,
+                sidebar: plugin.sidebar || null,
+                settingsPanel: plugin.settingsPanel || null,
+                widgets: plugin.widgets || [],
             },
         });
         await fetchData();
+        store.dispatch('plugins/fetchPlugins');
     } catch { /* toast handled by interceptor */ }
 }
 
@@ -148,6 +154,7 @@ async function handleUninstall(plugin) {
     try {
         await apiRequest('post', `/api/v2/plugins/${plugin.pluginId}/uninstall`);
         await fetchData();
+        store.dispatch('plugins/fetchPlugins');
     } catch { /* toast handled by interceptor */ }
 }
 
