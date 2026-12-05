@@ -1,5 +1,6 @@
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
+import { forgetConnectors } from "./connectorCache";
 
 export class ConnectorRequestError extends Error {
     constructor(message, code) {
@@ -19,6 +20,8 @@ const send = async (method, url, body) => {
         throw new ConnectorRequestError(answer.statusText, answer.code);
     }
     if (!res?.data?.status) throw new ConnectorRequestError(res?.data?.statusText, res?.data?.code);
+    // A change can alter what any connector's page shows, so the pages kept until reload are read again.
+    if (method !== "get") forgetConnectors();
     return res.data.data;
 };
 
@@ -26,15 +29,43 @@ const base = () => env.CONNECTORS;
 
 export const connectorApi = {
     list: () => send("get", base()),
+    detail: (provider) => send("get", `${base()}/catalog/${encodeURIComponent(provider)}`),
     connect: (provider, products) => send("post", `${base()}/${provider}/connect`, { products }),
     complete: (provider, state, code) => send("post", `${base()}/${provider}/complete`, { state, code }),
     saveToken: (provider, token) => send("post", `${base()}/${provider}/token`, { token }),
     setProducts: (connectionId, products) => send("put", `${base()}/connections/${connectionId}/products`, { products }),
-    setToolsOff: (connectionId, toolsOff) => send("put", `${base()}/connections/${connectionId}/tools`, { toolsOff }),
     disconnect: (connectionId) => send("delete", `${base()}/connections/${connectionId}`),
-    tools: (provider) => send("get", `${base()}/${provider}/tools`),
-    toolsToReview: (provider) => send("get", `${base()}/admin/tools/${provider}`),
-    reviewTool: (provider, tool, enabled) => send("put", `${base()}/admin/tools/${provider}/${encodeURIComponent(tool)}`, { enabled }),
+    connectionTools: (connectionId, fresh = false) => send("get", `${base()}/connections/${connectionId}/tools${fresh ? "?fresh=1" : ""}`),
+    policies: () => send("get", `${base()}/role-policies`),
+    setRolePolicy: (provider, roleType, setting) => send("put", `${base()}/role-policies/${provider}`, { roleType, setting }),
+    policyPeople: (provider) => send("get", `${base()}/role-policies/${provider}/people`),
+    setPersonPolicy: (provider, userId, setting) => send("put", `${base()}/role-policies/${provider}/people/${userId}`, { setting }),
+    requestConnect: (provider) => send("post", `${base()}/${provider}/connect-request`),
+    connectRequests: () => send("get", `${base()}/connect-requests`),
+    decideRequest: (id, decision) => send("put", `${base()}/connect-requests/${id}`, { decision }),
+    decideServer: (serverId, decision) => send("put", `${base()}/servers/${serverId}/approval`, { decision }),
+    setTools: (connectionId, keys, permission) => send("put", `${base()}/connections/${connectionId}/tools`, { keys, permission }),
+    setTool: (connectionId, key, change) => send("put", `${base()}/connections/${connectionId}/tools/${encodeURIComponent(key)}`, change),
+};
+
+/* What the Connectors screens last read, kept for the session so reopening a tab shows it at once while a fresh read
+ * comes in behind it. Each entry belongs to one workspace and person; another one never sees it. */
+const seen = new Map();
+export const seenOf = (name, key) => {
+    const hit = seen.get(name);
+    return hit && hit.key === key ? hit.value : null;
+};
+export const keepSeen = (name, key, value) => {
+    seen.set(name, { key, value });
+};
+
+/* The provider sends the browser back to the Connectors tab; this names the connector page to go on to. */
+const RETURN_KEY = "ah.connector.return";
+export const rememberReturn = (provider) => window.sessionStorage.setItem(RETURN_KEY, provider);
+export const takeReturn = () => {
+    const provider = window.sessionStorage.getItem(RETURN_KEY) || "";
+    window.sessionStorage.removeItem(RETURN_KEY);
+    return provider;
 };
 
 export const goToConsent = (url) => { if (url) window.location.assign(url); };

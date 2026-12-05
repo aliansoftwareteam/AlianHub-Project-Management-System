@@ -142,6 +142,7 @@ const dbCollections = {
     CONNECTOR_QUOTAS: "connector_quotas",
     CONNECTOR_REGISTRATIONS: "connector_registrations",
     CONNECTOR_TOOLS: "connector_tools",
+    CONNECTION_TOOLS: "connector_connection_tools",
     CONNECTOR_SERVERS: "connector_servers",
     INSTRUCTION_PATTERNS: "instruction_patterns",
     SECRETS: "secrets",
@@ -166,6 +167,8 @@ const dbCollections = {
     ASSIGNMENT_DECISIONS: "assignment_decisions",
     DISPATCH_DECISIONS: "dispatch_decisions",
     AI_PROFILES: "ai_profiles",
+    SYSTEM: "_system",
+    UPDATE_HISTORY: "update_history",
 }
 
 /** DOCUMENT ID'S NAME WHICH IS USED IN THE "SETTINGS" COLLECTION NAME **/

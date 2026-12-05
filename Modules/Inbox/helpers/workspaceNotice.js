@@ -43,4 +43,36 @@ const sendNotice = async (companyId, recipients, { key, type, message, changeDat
     }
 };
 
-module.exports = { ownersAndAdmins, sendNotice };
+/* A request sent to every owner and admin is answered by one of them; the others' copies of it are cleared from
+ * their Inbox (and from its unread count), so no one acts on something already decided. The one who answered keeps
+ * theirs, which their Inbox files as done. `match` picks the request's notices by its own fields. */
+const clearAnswered = async (companyId, { key, match, answeredBy, label = 'notice' }) => {
+    const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
+    const { dbCollections } = require('../../../Config/collections');
+    const { moveCounter } = require('./inboxState');
+    try {
+        const filter = { key, ...match, clearedAt: null, receiverID: { $ne: String(answeredBy || '') } };
+        const rows = (await MongoDbCrudOpration(String(companyId), {
+            type: SCHEMA_TYPE.NOTIFICATIONS, data: [filter, { _id: 1, receiverID: 1, notSeen: 1 }],
+        }, 'find')) || [];
+        if (!rows.length) return;
+        const ids = rows.map((row) => row._id);
+        const done = { $set: { clearedAt: new Date(), notificationStatus: 'completed', notSeen: [] } };
+        await MongoDbCrudOpration(String(companyId), { type: SCHEMA_TYPE.NOTIFICATIONS, data: [{ _id: { $in: ids } }, done] }, 'updateMany');
+        await MongoDbCrudOpration(dbCollections.GLOBAL, {
+            type: dbCollections.NOTIFICATIONS, collection: dbCollections.NOTIFICATIONS, data: [{ notificationId: { $in: [...ids, ...ids.map(String)] } }, done],
+        }, 'updateMany').catch(() => {});
+        for (const row of rows) {
+            const receiver = String(row.receiverID);
+            // eslint-disable-next-line no-await-in-loop
+            if ((row.notSeen || []).map(String).includes(receiver)) await moveCounter(String(companyId), receiver, 'notification', -1);
+        }
+        require('../../../event/socketEventEmitter').emit('update', {
+            type: 'update', module: 'globalNotification', companyId: String(companyId), data: { cleared: ids.map(String) }, updatedFields: { clearedAt: true },
+        });
+    } catch (error) {
+        logger.warn(`${label}: the other copies of an answered request were not cleared: ${error.message || error}`);
+    }
+};
+
+module.exports = { ownersAndAdmins, sendNotice, clearAnswered };

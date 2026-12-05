@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import { ref } from 'vue';
@@ -19,6 +19,7 @@ vi.mock('@/composable', () => ({
 
 import { useAgentPreferences } from '@/views/Ai/useAgentPreferences';
 import MySettings from '@/views/Settings/MySettings/MySettings.vue';
+import { resetInstallPrompt, watchInstallPrompt } from '@/serviceWorker/installPrompt';
 
 const ok = (data) => Promise.resolve({ data: { status: true, data } });
 const httpError = (status, statusText) => Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data: { status: false, statusText } } });
@@ -188,5 +189,53 @@ describe('MySettings AI agents card', () => {
         await flushPromises();
         expect(apiRequest).toHaveBeenCalledWith('put', '/api/v2/agents/memory/user.preference%3Atoo_many_changes', { status: 'active' });
         expect(card.findAll('[data-test="candidate"]')).toHaveLength(0);
+    });
+});
+
+describe('MySettings header Install app button', () => {
+    const store = createStore({
+        modules: {
+            settings: { namespaced: true, getters: { companyUserDetail: () => ({ roleType: 3 }), roles: () => [], designations: () => [] } },
+            users: { namespaced: true, mutations: { mutateUsers: () => {} } }
+        }
+    });
+    let slot;
+
+    beforeEach(() => {
+        resetInstallPrompt();
+        slot = document.createElement('div');
+        slot.id = 'top_section';
+        document.body.appendChild(slot);
+        apiRequest.mockImplementation(answer);
+        apiRequestWithoutCompnay.mockImplementation(() => ok([]));
+    });
+    afterEach(() => slot.remove());
+
+    const offerInstall = () => {
+        const listeners = {};
+        watchInstallPrompt({ navigator: {}, matchMedia: () => ({ matches: false }), addEventListener: (type, fn) => { listeners[type] = fn; } });
+        const offer = { preventDefault: vi.fn(), prompt: vi.fn().mockResolvedValue(undefined) };
+        listeners.beforeinstallprompt(offer);
+        return offer;
+    };
+
+    it('stays out of the header while the browser offers no install', async () => {
+        const wrapper = mount(MySettings, { global: { plugins: [store] }, attachTo: document.body });
+        await flushPromises();
+        expect(slot.querySelector('[data-test="install-app-header"]')).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('sits in the header when an install is offered and opens the browser dialog', async () => {
+        const offer = offerInstall();
+        const wrapper = mount(MySettings, { global: { plugins: [store] }, attachTo: document.body });
+        await flushPromises();
+        const button = slot.querySelector('[data-test="install-app-header"]');
+        expect(button).not.toBeNull();
+        button.click();
+        await flushPromises();
+        expect(offer.prompt).toHaveBeenCalledTimes(1);
+        expect(slot.querySelector('[data-test="install-app-header"]')).toBeNull();
+        wrapper.unmount();
     });
 });

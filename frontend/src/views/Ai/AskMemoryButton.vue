@@ -8,7 +8,7 @@
         data-test="ask-memory-open"
         @click="open = true"
     >
-        <ShellIcon name="user" :size="13" />{{ $t('AskMemory.open') }}
+        <ShellIcon name="user" :size="13" /><span class="ask-toolbar__label">{{ $t('AskMemory.open') }}</span>
     </button>
     <AskMemoryDialog v-if="open" @close="close" />
 </template>

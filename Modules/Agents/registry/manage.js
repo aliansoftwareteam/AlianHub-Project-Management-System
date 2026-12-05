@@ -14,10 +14,10 @@ const ACTIONS = [
     { key: 'subtasks.list', label: 'List a task\'s subtasks', risk: RISK.LOW, undoable: false, write: false, cost: 'read', permission: 'task.task_list' },
     { key: 'members.list', label: 'List active members', risk: RISK.LOW, undoable: false, write: false, cost: 'read', permission: 'task.task_list' },
     { key: 'task.edit', label: 'Edit a task', risk: RISK.MEDIUM, undoable: true, write: true, cost: 'write',
-      fields: ['TaskName', 'rawDescription', 'Task_Priority', 'DueDate', 'startDate', 'totalEstimatedTime'],
+      fields: ['TaskName', 'rawDescription', 'Task_Priority', 'DueDate', 'startDate', 'totalEstimatedTime', 'flagged'],
       permission: { byField: {
           TaskName: 'task.task_name_edit', rawDescription: 'task.task_description', Task_Priority: 'task.task_priority', DueDate: 'task.task_due_date',
-          startDate: ['task.task_due_date', 'task.task_start_date'], totalEstimatedTime: 'task.task_estimated_hours',
+          startDate: ['task.task_due_date', 'task.task_start_date'], totalEstimatedTime: 'task.task_estimated_hours', flagged: 'task.task_status',
       } } },
     { key: 'task.assignees.set', label: 'Change who a task is assigned to', risk: RISK.MEDIUM, undoable: true, write: true, cost: 'write', permission: 'task.task_assignee' },
     { key: 'task.field.set', label: 'Fill in a custom field on a task', risk: RISK.MEDIUM, undoable: true, write: true, cost: 'write', permission: 'task.task_custom_field' },

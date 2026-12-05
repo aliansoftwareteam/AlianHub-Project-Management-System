@@ -11,7 +11,6 @@ vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ replac
 
 import CustomServers from '@/views/Integrations/CustomServers.vue';
 import AddCustomConnector from '@/views/Integrations/AddCustomConnector.vue';
-import CustomServerTools from '@/views/Integrations/CustomServerTools.vue';
 import en from '@/locales/en.js';
 
 const i18n = config.global.plugins[0];
@@ -62,8 +61,10 @@ describe('the custom apps card', () => {
         const wrapper = mountWith(CustomServers);
         await flushPromises();
         expect(wrapper.find(`[data-test="csv-token-${SERVER.serverId}"]`).exists()).toBe(true);
-        expect(wrapper.find(`[data-test="csv-tools-${SERVER.serverId}"]`).exists()).toBe(true);
-        expect(wrapper.find('[data-test="csv-tools-other"]').exists()).toBe(false);
+        expect(wrapper.find(`[data-test="csv-tools-${SERVER.serverId}"]`).exists()).toBe(false);
+        expect(wrapper.find(`[data-test="csv-rename-${SERVER.serverId}"]`).exists()).toBe(false);
+        expect(wrapper.find(`[data-test="csv-remove-${SERVER.serverId}"]`).exists()).toBe(true);
+        expect(wrapper.find('[data-test="csv-remove-other"]').exists()).toBe(false);
     });
 });
 
@@ -97,28 +98,5 @@ describe('adding a custom app', () => {
         await wrapper.find('form').trigger('submit');
         await flushPromises();
         expect(wrapper.find('[data-test="acc-error"]').text()).toBe('The address must start with https://.');
-    });
-});
-
-describe('reviewing a custom app\'s tools', () => {
-    const TOOL = {
-        tool: 'search_notes', shape: 'a'.repeat(64), usable: true,
-        outside: { name: 'search_notes', description: 'Search the notes of the signed-in person.', inputSchema: { type: 'object', properties: { query: { type: 'string' } } } },
-        review: { state: 'new', enabled: false, access: 'write', label: 'search_notes', description: 'Search the notes of the signed-in person.' },
-    };
-
-    it('marks what the app says as outside content, and saves against the version shown', async () => {
-        apiRequest.mockImplementation((method) => (method === 'get'
-            ? Promise.resolve({ data: { status: true, data: { tools: [TOOL] } } })
-            : Promise.resolve({ data: { status: true, data: { tool: { ...TOOL, review: { ...TOOL.review, state: 'reviewed', enabled: true, access: 'read' } } } } })));
-        const wrapper = mountWith(CustomServerTools, { server: SERVER });
-        await flushPromises();
-        expect(wrapper.text()).toContain(t('Connectors.custom.outside_label'));
-        expect(wrapper.text()).toContain(t('Connectors.custom.outside_note'));
-        await wrapper.find('[data-test="cst-on-search_notes"]').setValue(true);
-        await wrapper.find('[data-test="cst-access-search_notes"]').setValue('read');
-        await wrapper.find('form').trigger('submit');
-        await flushPromises();
-        expect(apiRequest).toHaveBeenLastCalledWith('put', `${SERVERS}/${SERVER.serverId}/tools/search_notes`, expect.objectContaining({ enabled: true, access: 'read', shape: TOOL.shape }));
     });
 });

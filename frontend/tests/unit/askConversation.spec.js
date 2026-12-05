@@ -24,6 +24,7 @@ vi.mock('@/views/Ai/useParity', () => ({
 }));
 
 import AskPage from '@/views/Ai/AskPage.vue';
+import { forgetKeptConversations } from '@/views/Ai/useAskConversation';
 import { answerHtml } from '@/views/Ai/askMarkdown';
 import { readSse } from '@/views/Ai/askStream';
 import { quickCreate, closeQuickCreate, readDraft } from '@/components/organisms/QuickCreateTask/quickCreateTask';
@@ -99,6 +100,7 @@ beforeEach(() => {
     loadSkills.mockClear();
     access.seesSkills = null;
 });
+beforeEach(() => { forgetKeptConversations(); });
 afterEach(() => {
     if (wrapper) wrapper.unmount();
     wrapper = null;
@@ -125,13 +127,32 @@ describe('Ask is a conversation', () => {
         expect(wrapper.find('#land-q').element.value).toBe('');
     });
 
+    it('asks which app when two fit, and sends the same question with only the chosen app', async () => {
+        const choice = { status: true, data: { configured: true, answer: '', sources: [], emptyCode: 'connector_choice', connectors: { notes: [], proposals: [], choice: { apps: [{ provider: 'slack', name: 'Slack' }, { provider: 'outlook', name: 'Outlook' }] } } } };
+        const json = () => Promise.resolve({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: () => Promise.resolve(choice) });
+        const fetch = vi.fn().mockImplementationOnce(json).mockImplementationOnce(streamed([sse(done({ answer: 'Sent for approval.', cited: [], sources: [] }))]));
+        vi.stubGlobal('fetch', fetch);
+        wrapper = await mountPage();
+
+        await ask(wrapper, 'tell the team we shipped');
+        expect(wrapper.find('.ah-empty').text()).toBe('Ask.empty_connector_choice');
+        const buttons = wrapper.findAll('[data-test="ask-app-choose"]');
+        expect(buttons.map((b) => b.text())).toEqual(['Ask.connector_choice_use', 'Ask.connector_choice_use']);
+
+        await buttons[1].trigger('click');
+        await flushPromises();
+        expect(bodyOf(fetch.mock.calls[1])).toEqual({ question: 'tell the team we shipped', mode: 'ask', context: [{ kind: 'connector', id: 'outlook' }] });
+        expect(wrapper.findAll('[data-test="ask-turn"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-test="ask-app-choose"]').every((b) => b.attributes('disabled') !== undefined)).toBe(true);
+    });
+
     it('starts over with New question and focuses the question box', async () => {
         const fetch = vi.fn().mockImplementation(streamed([sse(done())]));
         vi.stubGlobal('fetch', fetch);
         wrapper = await mountPage();
         await ask(wrapper, 'what is the budget');
 
-        await wrapper.find('[data-test="ask-new"]').trigger('click');
+        await wrapper.find('[data-test="ask-add-new-thread"]').trigger('click');
         expect(wrapper.findAll('[data-test="ask-turn"]')).toHaveLength(0);
         expect(document.activeElement).toBe(wrapper.find('#land-q').element);
 
@@ -271,6 +292,8 @@ describe('my threads', () => {
 
         await rows[0].trigger('click');
         await flushPromises();
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        expect(wrapper.findAll('[data-test="ask-history-open"]')).toHaveLength(0);
         expect(apiRequest).toHaveBeenCalledWith('get', `${env.AI_ASK_THREADS}/th9`);
         expect(wrapper.findAll('[data-test="ask-turn"]')).toHaveLength(1);
         expect(wrapper.find('[data-test="ask-cite-gone"]').exists()).toBe(true);
@@ -279,12 +302,33 @@ describe('my threads', () => {
         expect(bodyOf(fetch.mock.calls[0])).toMatchObject({ question: 'and now', threadId: 'th9' });
     });
 
-    it('deletes a thread after confirming', async () => {
-        vi.spyOn(window, 'confirm').mockReturnValue(true);
+    it('names a new thread with the title sent after the answer', async () => {
+        const title = sse({ event: 'title', threadId: 'th1', title: 'Budget review' });
+        vi.stubGlobal('fetch', vi.fn().mockImplementation(streamed([sse(done()), title])));
+        wrapper = await mountPage({ threads: [{ id: 'th1', title: 'what is the budget', turns: 1 }] });
+        await ask(wrapper, 'what is the budget');
+        await wrapper.find('[data-test="ask-history-toggle"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-test="ask-history-open"]').text()).toBe('Budget review');
+    });
+
+    it('deletes a thread after confirming in the dialog, and Cancel keeps it', async () => {
         wrapper = await mountPage({ threads: [{ id: 'th9', title: 'Budget', turns: 1, lastTurnAt: '2026-09-20T00:00:00Z' }], thread });
         await wrapper.find('[data-test="ask-history-toggle"]').trigger('click');
-        await wrapper.find('[data-test="ask-history-delete"]').trigger('click');
+        const askToDelete = async () => {
+            await wrapper.find('[data-test="ask-history-more"]').trigger('click');
+            await wrapper.find('[data-test="ask-history-delete"]').trigger('click');
+        };
+        await askToDelete();
+        expect(wrapper.find('[data-test="ask-delete-dialog"]').text()).toContain('Ask.thread_delete_title');
+        await wrapper.find('[data-test="ask-delete-cancel"]').trigger('click');
+        expect(wrapper.find('[data-test="ask-delete-dialog"]').exists()).toBe(false);
+        expect(apiRequest).not.toHaveBeenCalledWith('delete', `${env.AI_ASK_THREADS}/th9`);
+
+        await askToDelete();
+        await wrapper.find('[data-test="ask-delete-confirm"]').trigger('click');
         await flushPromises();
+        expect(wrapper.find('[data-test="ask-delete-dialog"]').exists()).toBe(false);
         expect(apiRequest).toHaveBeenCalledWith('delete', `${env.AI_ASK_THREADS}/th9`);
         expect(wrapper.findAll('[data-test="ask-history-open"]')).toHaveLength(0);
     });

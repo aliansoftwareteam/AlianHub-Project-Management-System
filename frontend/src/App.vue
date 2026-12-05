@@ -23,6 +23,7 @@
                         <KeyboardShortcuts />
                         <TaskTemplateDialogHost />
                         <AiFieldFillDialog />
+                        <TaskFlagDialog />
                         <div class="ah-app__view billing__history-wrapper style-scroll">
                             <AiOffPage v-if="aiGated"/>
                             <router-view v-else/>
@@ -115,7 +116,7 @@ import * as env from '@/config/env';
 import {tabSyncHelper} from '@/utils/tabSyncs.js';
 import { adoptAccountPrefs } from '@/views/Settings/Language/localePrefs';
 import { followClockPrefs } from '@/utils/clockText';
-import { CommandPalette, QuickCreateTask, TaskTemplateDialogHost, AiFieldFillDialog } from '@/config/shellParts';
+import { CommandPalette, QuickCreateTask, TaskTemplateDialogHost, AiFieldFillDialog, TaskFlagDialog } from '@/config/shellParts';
 const AiOffPage = defineAsyncComponent(() => import(/* webpackChunkName: "ai" */ '@/views/Ai/AiOffPage.vue'));
 import { aiAvailability, loadAiAvailability, trackAiAssistant, trackAiPlan } from '@/composable/aiAvailability';
 import { AI_RIGHT, aiRightOf, isWritable } from '@/composable/aiRights';

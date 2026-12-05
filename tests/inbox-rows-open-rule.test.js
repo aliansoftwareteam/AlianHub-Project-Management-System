@@ -137,6 +137,18 @@ describe('the notices and mentions a person reads', () => {
         expect(await inInbox(OUTSIDER)).toMatchObject({ notices: noticesOf(names), mentions: mentionsOf(names) });
     });
 
+    it('hand an admin a member\'s connect request with the app and the request it answers (task 116)', async () => {
+        const requestId = 'a'.repeat(24);
+        mockDb.seed(SCHEMA_TYPE.NOTIFICATIONS, {
+            key: 'connector_connect_request', type: 'connectors', changeType: 'connector_connect_request', changeData: { provider: 'notion', name: 'Notion', userId: OUTSIDER, requestId },
+            message: 'a connect request', projectId: 'connectors', userId: OUTSIDER, receiverID: ADMIN, assigneeUsers: [ADMIN], notSeen: [ADMIN], notificationType: 'push', companyId: CID,
+            createdAt: new Date(Date.UTC(2026, 8, 20, 8)),
+        });
+        const { data } = await answered(inbox.list, { uid: ADMIN, query: { tab: 'all', limit: '50' } });
+        const row = data.items.find((item) => item.changeType === 'connector_connect_request');
+        expect(row).toMatchObject({ actorId: OUTSIDER, changeData: { provider: 'notion', name: 'Notion', userId: OUTSIDER, requestId } });
+    });
+
     it('still shows a person the notices of a doc shared with them, whatever project the doc is filed in', async () => {
         mockDb.seed(SCHEMA_TYPE.NOTIFICATIONS, {
             key: 'doc_comment_mention', type: 'docs', changeType: 'doc_comment', changeData: { pageId: 'page-1' }, message: 'notice of a shared page', projectId: P_PRIVATE,

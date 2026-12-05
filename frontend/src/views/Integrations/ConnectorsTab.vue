@@ -21,7 +21,7 @@
             </div>
         </header>
 
-        <p v-if="notice" class="cx__notice" role="status" data-test="cx-notice">{{ notice }}</p>
+        <p v-if="noticeText" class="cx__notice" role="status" data-test="cx-notice">{{ noticeText }}</p>
 
         <p v-if="guest" class="ah-empty" data-test="cx-guest">{{ $t('Connectors.screen.guest') }}</p>
         <p v-else-if="!available" class="ah-empty" data-test="cx-off">{{ $t('Connectors.conn.my_empty') }}</p>
@@ -98,13 +98,13 @@
                     <p v-else-if="!shown.length" class="ah-empty" data-test="cx-browse-none">{{ $t('Connectors.screen.browse_no_match') }}</p>
                     <ul v-else class="cx-grid" role="list">
                         <li v-for="row in shown" :key="row.provider" class="ah-card cx-card" :class="{ 'cx-card--off': row.unavailable }" :data-test="`cx-card-${row.provider}`">
-                            <div class="cx-card__top">
+                            <button type="button" class="cx-card__top" :aria-label="$t('Connectors.screen.open_detail', { provider: name(row.provider) })" :data-test="`cx-open-${row.provider}`" @click="openDetail(row)">
                                 <ConnectorTile :provider="row.provider" :name="name(row.provider)" />
-                                <div class="cx-card__id">
+                                <span class="cx-card__id">
                                     <span class="cx-card__name">{{ name(row.provider) }}</span>
                                     <span class="ah-chip ah-chip--sm cx-card__category">{{ categoryName(categoryOf(row.provider)) }}</span>
-                                </div>
-                            </div>
+                                </span>
+                            </button>
                             <p class="cx-card__line">{{ line(row.provider) }}</p>
                             <div class="cx-card__foot">
                                 <template v-if="row.unavailable">
@@ -119,6 +119,17 @@
                                         @click="emit('open-workspace')"
                                     >{{ $t('Connectors.screen.setup') }}</button>
                                 </template>
+                                <p v-else-if="connectStateOf(row.allowed) === 'blocked'" class="ah-small cx-card__why" :data-test="`cx-blocked-${row.provider}`">{{ $t('Connectors.policy.not_allowed') }}</p>
+                                <p v-else-if="connectStateOf(row.allowed) === 'requested'" class="ah-small cx-card__why" :data-test="`cx-requested-${row.provider}`">{{ $t('Connectors.policy.request_sent') }}</p>
+                                <button
+                                    v-else-if="connectStateOf(row.allowed) === 'request'"
+                                    type="button"
+                                    class="ah-btn ah-btn--secondary ah-btn--sm"
+                                    :disabled="busy === row.provider"
+                                    :aria-label="$t('Connectors.policy.request_named', { provider: name(row.provider) })"
+                                    :data-test="`cx-request-${row.provider}`"
+                                    @click="requestConnect(row)"
+                                >{{ $t('Connectors.policy.request') }}</button>
                                 <button
                                     v-else
                                     type="button"
@@ -135,36 +146,26 @@
                 </section>
             </template>
 
-            <CustomServers ref="customServers" :own-add="false" @ready="mayAddCustom = $event.mayAdd" />
+            <CustomServers ref="customServers" :own-add="false" @ready="customReady" />
         </template>
 
         <ConnectorSignIn v-if="signingIn" :row="signingIn" :name="name(signingIn.provider)" @close="signingIn = null" @connected="onTokenConnected" />
-        <ConnectorDetail
-            v-if="detailRow"
-            :row="detailRow"
-            :name="name(detailRow.provider)"
-            :privileged="privileged"
-            @close="detailProvider = ''"
-            @changed="onChanged"
-            @disconnected="onDisconnected"
-            @reconnect="reconnect"
-        />
     </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, useId } from "vue";
+import { computed, inject, onActivated, onMounted, reactive, ref, unref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
 import ConnectorTile from "./ConnectorTile.vue";
 import ConnectorSignIn from "./ConnectorSignIn.vue";
-import ConnectorDetail from "./ConnectorDetail.vue";
 import CustomServers from "./CustomServers.vue";
-import { connectorApi, goToConsent } from "./connectorApi";
-import { formatDate, providerLabel, statusLabel } from "./connectorLabels";
+import { CONNECTOR_ROUTE } from "@/router/ai/customize";
+import { connectorApi, goToConsent, keepSeen, seenOf, takeReturn } from "./connectorApi";
+import { formatDate, isCustomProvider, providerLabel, statusLabel } from "./connectorLabels";
 import {
-    ALL_CATEGORIES, asksBeforeConnect, categoriesIn, categoryOf, connectorRows, filterBrowse, needsAttention, sortMine, statusDot, takesOauth
+    ALL_CATEGORIES, asksBeforeConnect, categoriesIn, categoryOf, connectorRows, connectStateOf, filterBrowse, needsAttention, sortMine, statusDot, takesOauth
 } from "./connectorCatalog";
 
 defineOptions({ name: "ConnectorsTab" });
@@ -190,11 +191,28 @@ const busy = ref("");
 const query = ref("");
 const category = ref(ALL_CATEGORIES);
 const signingIn = ref(null);
-const detailProvider = ref("");
 const customServers = ref(null);
 const mayAddCustom = ref(false);
 
-const name = (provider) => providerLabel(t, te, provider);
+const customNames = ref({});
+const name = (provider) => customNames.value[provider] || providerLabel(t, te, provider);
+const customReady = (ready) => {
+    mayAddCustom.value = ready.mayAdd;
+    customNames.value = ready.names || {};
+};
+
+/* Said by key, so a custom app's name, which arrives with the custom apps' list, replaces "Custom app" once known. */
+const said = ref(null);
+const tell = (key, provider) => {
+    notice.value = "";
+    said.value = { key, provider };
+};
+const noticeText = computed(() => {
+    if (!said.value) return notice.value;
+    const { key, provider } = said.value;
+    const named = isCustomProvider(provider) && customNames.value[provider];
+    return named && key === "Connectors.conn.return_ok" ? t("Connectors.conn.return_ok_custom", { provider: named }) : t(key, { provider: name(provider) });
+});
 const line = (provider) => {
     const key = `Connectors.catalog.${provider}_line`;
     return te(key) ? t(key) : t("Connectors.catalog.default_line", { provider: name(provider) });
@@ -208,21 +226,29 @@ const browseAll = computed(() => [...rows.value.browse, ...rows.value.unavailabl
     .sort((a, b) => name(a.provider).localeCompare(name(b.provider))));
 const categories = computed(() => categoriesIn(browseAll.value));
 const shown = computed(() => filterBrowse(browseAll.value, { query: query.value, category: category.value }, (row) => [name(row.provider), line(row.provider), categoryName(categoryOf(row.provider))]));
-const detailRow = computed(() => rows.value.mine.find((row) => row.provider === detailProvider.value) || null);
 
-const load = async () => {
-    loading.value = true;
+const userId = inject("$userId", "");
+const seenKey = () => `${route.params.cid}:${unref(userId)}`;
+const hasRows = () => rows.value.mine.length + rows.value.browse.length + rows.value.unavailable.length > 0;
+
+/* A quiet read keeps what is on screen and swaps in the fresh list when it arrives: no loading line, and a failure
+ * is told only when there is nothing on screen to fall back on. */
+const load = async ({ quiet = false } = {}) => {
+    if (!quiet) loading.value = true;
     loadError.value = "";
     try {
-        rows.value = connectorRows(await connectorApi.list());
+        const list = await connectorApi.list();
+        keepSeen("list", seenKey(), list);
+        rows.value = connectorRows(list);
     } catch (e) {
-        loadError.value = e.message || t("Connectors.conn.load_failed");
+        if (!quiet || !hasRows()) loadError.value = e.message || t("Connectors.conn.load_failed");
     } finally {
         loading.value = false;
     }
 };
 
-const openDetail = (row) => { detailProvider.value = row.provider; };
+const pageOf = (provider) => ({ name: CONNECTOR_ROUTE, params: { cid: route.params.cid, provider } });
+const openDetail = (row) => router.push(pageOf(row.provider));
 
 const startOauth = async (row, products) => {
     busy.value = row.provider;
@@ -237,13 +263,25 @@ const startOauth = async (row, products) => {
     }
 };
 
+const requestConnect = async (row) => {
+    busy.value = row.provider;
+    errors[row.provider] = "";
+    try {
+        const out = await connectorApi.requestConnect(row.provider);
+        row.allowed = { ...(row.allowed || {}), request: out?.request || "pending" };
+    } catch (e) {
+        errors[row.provider] = e.message || t("Connectors.policy.request_failed");
+    } finally {
+        busy.value = "";
+    }
+};
+
 const connect = (row) => {
     if (asksBeforeConnect(row)) signingIn.value = row;
     else startOauth(row, row.products);
 };
 
 const reconnect = (row) => {
-    detailProvider.value = "";
     const held = row.connection && row.connection.products && row.connection.products.length ? row.connection.products : row.products;
     if (asksBeforeConnect(row) || !takesOauth(row)) signingIn.value = row;
     else startOauth(row, held);
@@ -251,19 +289,9 @@ const reconnect = (row) => {
 
 const onTokenConnected = async () => {
     const provider = signingIn.value && signingIn.value.provider;
+    takeReturn();
     signingIn.value = null;
-    notice.value = t("Connectors.conn.return_ok", { provider: name(provider) });
-    await load();
-};
-
-const onChanged = (view) => {
-    if (!view || !view.provider) return;
-    rows.value = { ...rows.value, mine: rows.value.mine.map((row) => (row.provider === view.provider ? { ...row, connection: view } : row)) };
-};
-
-const onDisconnected = async (provider) => {
-    detailProvider.value = "";
-    notice.value = t("Connectors.screen.disconnected", { provider: name(provider) });
+    tell("Connectors.conn.return_ok", provider);
     await load();
 };
 
@@ -284,24 +312,48 @@ const handleReturn = async () => {
     const { connector, state, code, result, reason } = route.query || {};
     if (!connector) return;
     const provider = String(connector);
+    const startedOnPage = takeReturn() === provider;
     if (state && code) {
         try {
             await connectorApi.complete(provider, String(state), String(code));
-            notice.value = t("Connectors.conn.return_ok", { provider: name(provider) });
+            if (startedOnPage) {
+                await router.replace(pageOf(provider));
+                return;
+            }
+            tell("Connectors.conn.return_ok", provider);
         } catch (e) {
-            notice.value = e.message || t("Connectors.conn.return_error", { provider: name(provider) });
+            if (e.message) {
+                said.value = null;
+                notice.value = e.message;
+            } else tell("Connectors.conn.return_error", provider);
         }
     } else if (result === "error") {
         const key = CONSENT_REFUSED.includes(String(reason)) ? "Connectors.conn.return_consent" : "Connectors.conn.return_error";
-        notice.value = t(key, { provider: name(provider) });
+        tell(key, provider);
     }
     await clearReturn();
 };
 
 onMounted(async () => {
     if (!props.available || props.guest) return;
+    // Coming back from a provider's sign-in the list is about to change, so only a plain visit starts from the last one.
+    const last = route.query && route.query.connector ? null : seenOf("list", seenKey());
+    if (last) {
+        rows.value = connectorRows(last);
+        loading.value = false;
+    }
     await handleReturn();
-    await load();
+    await load({ quiet: Boolean(last) });
+});
+
+// The tab is kept alive while another tab shows, so opening it again only refreshes the list behind what is shown.
+let firstShown = true;
+onActivated(() => {
+    if (firstShown) {
+        firstShown = false;
+        return;
+    }
+    if (props.available && !props.guest) load({ quiet: true });
 });
 </script>
 
@@ -340,7 +392,8 @@ onMounted(async () => {
 
 .cx-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; }
 .cx-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; }
-.cx-card__top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cx-card__top { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: var(--r-input); }
+.cx-card__top:focus-visible { outline: none; box-shadow: var(--focus); }
 .cx-card__id { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .cx-card__name { font: 600 13.5px/1.3 var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
 .cx-card__line { flex: 1; margin: 0; font: var(--text-small); color: var(--ink-2); }

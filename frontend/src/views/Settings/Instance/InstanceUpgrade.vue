@@ -3,41 +3,30 @@
         <div v-if="error" class="in-banner in-banner--danger"><ShellIcon name="alert" :size="15" /><span>{{ error }}</span></div>
         <div v-else-if="!info" class="ah-empty">{{ $t('Instance.loading') }}</div>
         <template v-else>
-            <div class="in-grid">
-                <section class="ah-card in-card">
-                    <div class="in-card__head"><span class="in-card__title">{{ $t('Instance.version_card') }}</span><span class="ah-chip ah-chip--mono">v{{ info.currentVersion }}</span></div>
-                    <div v-if="info.updateAvailable" class="in-banner in-banner--warn"><ShellIcon name="alert" :size="15" /><span>{{ $t('Instance.update_available', { v: info.latest.version }) }} <a :href="info.latest.url" target="_blank" rel="noopener">{{ $t('Instance.release_notes') }}</a></span></div>
-                    <div v-else-if="info.latest && info.latest.version" class="in-banner in-banner--ok"><ShellIcon name="check" :size="15" /><span>{{ $t('Instance.up_to_date') }}</span></div>
-                    <div v-else class="ah-small">{{ $t('Instance.latest_unknown', { err: info.latest?.error || '' }) }}</div>
-                    <ol class="in-steps">
-                        <li v-for="(step, i) in steps" :key="i"><code v-if="step.cmd" class="ah-mono">{{ step.cmd }}</code><span v-else>{{ step.text }}</span></li>
-                    </ol>
-                    <a :href="guide('upgrade')" target="_blank" rel="noopener" class="ah-small">{{ $t('Instance.guide') }}</a>
-                </section>
+            <section class="ah-card in-card">
+                <div class="in-card__head"><span class="in-card__title">{{ $t('Instance.version_card') }}</span><span class="ah-chip ah-chip--mono">v{{ info.currentVersion }}</span></div>
+                <div v-if="info.updateAvailable" class="in-banner in-banner--warn"><ShellIcon name="alert" :size="15" /><span>{{ $t('Instance.update_available', { v: info.latest.version }) }} <a :href="info.latest.url" target="_blank" rel="noopener">{{ $t('Instance.release_notes') }}</a></span></div>
+                <div v-else-if="info.latest && info.latest.version" class="in-banner in-banner--ok"><ShellIcon name="check" :size="15" /><span>{{ $t('Instance.up_to_date') }}</span></div>
+                <div v-else class="ah-small">{{ $t('Instance.latest_unknown', { err: info.latest?.error || '' }) }}</div>
 
-                <section class="ah-card in-card">
-                    <div class="in-card__head"><span class="ah-dot" :class="info.migrations.pending.length || info.migrations.failed.length ? 'ah-dot--warn' : 'ah-dot--ok'"></span><span class="in-card__title">{{ $t('Instance.card_migrations') }}</span></div>
-                    <dl class="in-kv">
-                        <dt>{{ $t('Instance.applied') }}</dt><dd class="ah-mono">{{ info.migrations.applied.length }}</dd>
-                        <dt>{{ $t('Instance.pending') }}</dt><dd class="ah-mono">{{ info.migrations.pending.map((m) => m.id).join(', ') || '—' }}</dd>
-                        <dt>{{ $t('Instance.auto') }}</dt><dd>{{ info.migrations.auto ? $t('Instance.on') : $t('Instance.off') }}</dd>
-                        <dt v-if="info.migrations.error">{{ $t('Instance.error') }}</dt><dd v-if="info.migrations.error" class="ah-mono">{{ info.migrations.error }}</dd>
-                    </dl>
-                    <div v-for="f in info.migrations.failed" :key="f.id" class="in-banner in-banner--danger"><ShellIcon name="alert" :size="15" /><span><strong class="ah-mono">{{ f.id }}</strong> {{ f.error }}</span></div>
-                    <div class="in-actions">
-                        <button type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy || !info.migrations.pending.length" @click="runMigrations">
-                            <span v-if="busy" class="ah-spin"></span>{{ $t('Instance.run_pending') }}
-                        </button>
-                        <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :disabled="busy" @click="load">{{ $t('Instance.refresh') }}</button>
-                    </div>
-                    <table v-if="info.migrations.applied.length" class="in-table">
-                        <thead><tr><th>{{ $t('Instance.migration') }}</th><th>{{ $t('Instance.applied_at') }}</th><th>{{ $t('Instance.version_short') }}</th></tr></thead>
-                        <tbody>
-                            <tr v-for="m in info.migrations.applied" :key="m.id"><td class="ah-mono">{{ m.id }}</td><td>{{ formatWhen(m.appliedAt) }}</td><td class="ah-mono">{{ m.appVersion }}</td></tr>
-                        </tbody>
-                    </table>
-                </section>
-            </div>
+                <ul v-if="highlights.length" class="in-highlights">
+                    <li v-for="(h, i) in highlights" :key="i">{{ h }}</li>
+                </ul>
+
+                <ol class="in-steps">
+                    <li v-for="(step, i) in steps" :key="i"><code v-if="step.cmd" class="ah-mono">{{ step.cmd }}</code><span v-else>{{ step.text }}</span></li>
+                </ol>
+                <a :href="guide('upgrade')" target="_blank" rel="noopener" class="ah-small">{{ $t('Instance.guide') }}</a>
+            </section>
+
+            <section v-if="info.releases.length" class="ah-card in-card">
+                <div class="in-card__head"><span class="in-card__title">{{ $t('Instance.newer_releases', { n: info.releases.length }) }}</span><span v-if="info.upgradeNeedsHands" class="ah-chip ah-chip--warn">{{ $t('Instance.needs_hands') }}</span></div>
+                <div v-for="r in info.releases" :key="r.version" class="in-release">
+                    <div class="in-card__head"><strong class="ah-mono">v{{ r.version }}</strong><span class="ah-small">{{ r.date }}</span><span v-if="r.selfHost.breaking" class="ah-chip ah-chip--danger">{{ $t('Instance.breaking') }}</span></div>
+                    <ul v-if="r.selfHost.notes.length" class="in-notes"><li v-for="(n, i) in r.selfHost.notes" :key="i" v-html="n"></li></ul>
+                    <span v-else class="ah-small">{{ $t('Instance.plain_upgrade') }}</span>
+                </div>
+            </section>
 
             <section v-if="builds.length" class="ah-card in-card" data-test="builds">
                 <div class="in-card__head"><span class="in-card__title">{{ $t('Instance.builds_since', { v: sinceVersion }) }}</span></div>
@@ -57,13 +46,34 @@
                 </div>
             </section>
 
-            <section v-if="info.releases.length" class="ah-card in-card">
-                <div class="in-card__head"><span class="in-card__title">{{ $t('Instance.newer_releases', { n: info.releases.length }) }}</span><span v-if="info.upgradeNeedsHands" class="ah-chip ah-chip--warn">{{ $t('Instance.needs_hands') }}</span></div>
-                <div v-for="r in info.releases" :key="r.version" class="in-release">
-                    <div class="in-card__head"><strong class="ah-mono">v{{ r.version }}</strong><span class="ah-small">{{ r.date }}</span><span v-if="r.selfHost.breaking" class="ah-chip ah-chip--danger">{{ $t('Instance.breaking') }}</span></div>
-                    <ul v-if="r.selfHost.notes.length" class="in-notes"><li v-for="(n, i) in r.selfHost.notes" :key="i" v-html="n"></li></ul>
-                    <span v-else class="ah-small">{{ $t('Instance.plain_upgrade') }}</span>
+            <section class="ah-card in-card">
+                <div class="in-card__head in-card__head--toggle" @click="showMigrations = !showMigrations">
+                    <span class="ah-dot" :class="info.migrations.pending.length || info.migrations.failed.length ? 'ah-dot--warn' : 'ah-dot--ok'"></span>
+                    <span class="in-card__title">{{ $t('Instance.card_migrations') }}</span>
+                    <span class="ah-small ah-mono">{{ info.migrations.applied.length }} {{ $t('Instance.applied').toLowerCase() }}</span>
+                    <ShellIcon name="chevronDown" :size="14" class="in-toggle-icon" :class="{ 'in-toggle-icon--open': showMigrations }" />
                 </div>
+                <template v-if="showMigrations">
+                    <dl class="in-kv">
+                        <dt>{{ $t('Instance.applied') }}</dt><dd class="ah-mono">{{ info.migrations.applied.length }}</dd>
+                        <dt>{{ $t('Instance.pending') }}</dt><dd class="ah-mono">{{ info.migrations.pending.map((m) => m.id).join(', ') || '—' }}</dd>
+                        <dt>{{ $t('Instance.auto') }}</dt><dd>{{ info.migrations.auto ? $t('Instance.on') : $t('Instance.off') }}</dd>
+                        <dt v-if="info.migrations.error">{{ $t('Instance.error') }}</dt><dd v-if="info.migrations.error" class="ah-mono">{{ info.migrations.error }}</dd>
+                    </dl>
+                    <div v-for="f in info.migrations.failed" :key="f.id" class="in-banner in-banner--danger"><ShellIcon name="alert" :size="15" /><span><strong class="ah-mono">{{ f.id }}</strong> {{ f.error }}</span></div>
+                    <div class="in-actions">
+                        <button type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy || !info.migrations.pending.length" @click="runMigrations">
+                            <span v-if="busy" class="ah-spin"></span>{{ $t('Instance.run_pending') }}
+                        </button>
+                        <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :disabled="busy" @click="load">{{ $t('Instance.refresh') }}</button>
+                    </div>
+                    <table v-if="info.migrations.applied.length" class="in-table">
+                        <thead><tr><th>{{ $t('Instance.migration') }}</th><th>{{ $t('Instance.applied_at') }}</th><th>{{ $t('Instance.version_short') }}</th></tr></thead>
+                        <tbody>
+                            <tr v-for="m in info.migrations.applied" :key="m.id"><td class="ah-mono">{{ m.id }}</td><td>{{ formatWhen(m.appliedAt) }}</td><td class="ah-mono">{{ m.appVersion }}</td></tr>
+                        </tbody>
+                    </table>
+                </template>
             </section>
         </template>
     </div>
@@ -88,6 +98,12 @@ const info = ref(null);
 const busy = ref(false);
 const error = ref("");
 const showAllBuilds = ref(false);
+const showMigrations = ref(false);
+
+const highlights = computed(() => {
+    if (!info.value?.updateAvailable) return [];
+    return Array.isArray(info.value.latest?.highlights) ? info.value.latest.highlights : [];
+});
 
 const builds = computed(() => (Array.isArray(info.value?.buildLog) ? info.value.buildLog : []));
 const visibleBuilds = computed(() => (showAllBuilds.value ? builds.value : builds.value.slice(0, BUILDS_SHOWN)));
@@ -122,8 +138,12 @@ onMounted(load);
 <style scoped>
 .in-steps { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font: var(--text-small); color: var(--ink); }
 .in-steps code { padding: 2px 6px; border-radius: 4px; background: var(--surface-hover); }
+.in-highlights { margin: 8px 0 4px; padding-left: 18px; font: var(--text-body); color: var(--ink); display: flex; flex-direction: column; gap: 4px; }
 .in-release { padding: 10px 0; border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 6px; }
 .in-build { display: grid; grid-template-columns: 3ch minmax(0, auto) auto 5ch minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; padding: 6px 0; }
 .in-build__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-small); color: var(--ink); }
 .in-notes { margin: 0; padding-left: 18px; font: var(--text-body); color: var(--ink); }
+.in-card__head--toggle { cursor: pointer; user-select: none; }
+.in-toggle-icon { margin-left: auto; color: var(--ink-muted); transition: transform 0.2s; }
+.in-toggle-icon--open { transform: rotate(180deg); }
 </style>

@@ -66,7 +66,7 @@ const tasksText = (t, n) => t('IntentPreview.batch_tasks', { n }, n);
 
 /* What a batch changes, as the label of its line: a field of the task, or the kind of change. */
 const BATCH_LABELS = Object.freeze({
-    status: 'line_status', priority: 'line_priority', due: 'line_due', start: 'line_start', estimate: 'line_estimate', description: 'line_description',
+    status: 'line_status', priority: 'line_priority', due: 'line_due', start: 'line_start', estimate: 'line_estimate', description: 'line_description', attention: 'line_attention',
     title: 'batch_what_title', assignees: 'batch_what_assignees', field: 'line_field', move: 'batch_what_move', archive: 'batch_what_archive',
     restore: 'batch_what_restore', task: 'new_task', subtask: 'new_subtask', comment: 'batch_what_comment', link: 'line_links', other: 'batch_what_other',
     relation_add: 'batch_what_relation_add', relation_remove: 'batch_what_relation_remove', list_add: 'batch_what_list_add', list_remove: 'batch_what_list_remove',
@@ -78,6 +78,7 @@ const BATCH_VALUES = Object.freeze({
     due: (t, value, locale) => dateText(locale, value),
     start: (t, value, locale) => dateText(locale, value),
     estimate: (t, value) => (countOf(Number(value)) ? estimateText(t, countOf(Number(value))) : ''),
+    attention: (t, value) => (['on', 'off'].includes(value) ? t(`IntentPreview.attention_${value}`) : ''),
 });
 
 const batchValue = (t, line, locale) => {
@@ -111,6 +112,11 @@ const BATCH_ITEM_VALUES = Object.freeze({
     list_add: placeText,
     list_remove: placeText,
     description: cutText,
+    attention: (t, line) => {
+        if (!['on', 'off'].includes(line.value)) return '';
+        const reason = textOf(line.reason);
+        return line.value === 'on' && reason ? t('IntentPreview.attention_on_reason', { reason }) : t(`IntentPreview.attention_${line.value}`);
+    },
     comment: (t, line) => {
         const text = cutText(t, line);
         return text && textOf(line.replyTo) ? t('IntentPreview.reply_to', { name: textOf(line.replyTo), text }) : text;

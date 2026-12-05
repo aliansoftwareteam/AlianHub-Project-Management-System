@@ -108,3 +108,13 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 104 | Time tracker access by role — a role switch, on by default, with seats only on plans that have a limit | active | high | — | active/104-time-tracker-by-role |
 | 105 | Docs site SEO, AEO and GEO — descriptions, canonical, social tags, structured data, robots.txt, llms.txt | active | medium | 088 | active/105-docs-seo-aeo-geo |
 | 106 | Integrations and Connectors — two places, each saying what it holds; App connections moves into Integrations | active | high | 101 | active/106-integrations-and-connectors |
+| 108 | Open agent permissions — self-service scope checkboxes, no admin gate, taint off by default | active | high | 100 | active/108-open-agent-mcp-permissions |
+| 109 | Install app in My settings — the browser's install offer as a button, with instructions where a browser has none | active | medium | — | active/109-install-app-in-my-settings |
+| 115 | Connectors — 4-level tool permission and live tool list | active | high | — | active/115-connectors-four-level-tool-permissions |
+| 116 | Connectors — role-based connect permission set by the admin (custom MCP servers first) | active | high | 115 | active/116-connectors-role-connect-policy |
+| 117 | Connectors — Ask asks which app when more than one connected app fits | active | medium | 115 | active/117-connectors-ask-which-app |
+| 118 | Connectors — one page per connector with all its tools and details | active | medium | 115, 116 | active/118-connectors-tools-page |
+| 119 | Ask — organise the screen in a Claude-style layout | active | medium | — | active/119-ask-ui-organise |
+| 120 | Ask — approve or decline a connected app change inside the chat | active | high | 115, 119 | active/120-ask-approval-in-chat |
+| 121 | Ask — thread sidebar with short AI titles | active | medium | 119 | active/121-ask-thread-sidebar |
+| 122 | Flag a task with a reason (Jira-style) | active | medium | — | active/122-task-flags |

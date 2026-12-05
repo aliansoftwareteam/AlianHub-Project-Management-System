@@ -42,7 +42,7 @@ import { dismissUndoToast, runUndo, undoToast } from '@/composable/useUndoToast'
 import en from '@/locales/en';
 
 const ALL = ['rename', 'subtask', 'copy-link', 'copy-key', 'new-tab', 'open', 'save-template',
-    'convert-subtask', 'convert-list', 'move', 'remove-from-list', 'duplicate', 'duplicate-subtasks', 'merge',
+    'flag', 'unflag', 'convert-subtask', 'convert-list', 'move', 'remove-from-list', 'duplicate', 'duplicate-subtasks', 'merge',
     'archive', 'restore', 'delete'];
 
 const task = (overrides = {}) => ({
@@ -158,7 +158,17 @@ describe('the one definition of the task menu', () => {
     });
 
     it('with every permission an open task gets everything but restore', () => {
-        expect(taskMenuItems(task(), rightsNow()).map((item) => item.id)).toEqual(ALL.filter((id) => id !== 'restore' && id !== 'remove-from-list'));
+        expect(taskMenuItems(task(), rightsNow()).map((item) => item.id)).toEqual(ALL.filter((id) => !['restore', 'remove-from-list', 'unflag'].includes(id)));
+    });
+
+    it('offers Add flag on an unflagged task and Remove flag on a flagged one, behind the status right', () => {
+        expect(taskMenuItems(task(), rightsNow()).map((item) => item.id)).toContain('flag');
+        const flagged = taskMenuItems(task({ flagged: true }), rightsNow()).map((item) => item.id);
+        expect(flagged).toContain('unflag');
+        expect(flagged).not.toContain('flag');
+        perms.value = { 'task.task_status': false };
+        expect(taskMenuItems(task(), rightsNow()).map((item) => item.id)).not.toContain('flag');
+        expect(taskMenuItems(task(), rightsNow(true)).map((item) => item.id)).not.toContain('flag');
     });
 
     it('takes each action away with its own permission', () => {
@@ -210,7 +220,7 @@ describe('the one definition of the task menu', () => {
 
     it('marks where a new group starts and which item is destructive', () => {
         const items = taskMenuItems(task(), rightsNow());
-        expect(items.filter((item) => item.separated).map((item) => item.id)).toEqual(['convert-subtask', 'archive']);
+        expect(items.filter((item) => item.separated).map((item) => item.id)).toEqual(['flag', 'archive']);
         expect(items.filter((item) => item.danger).map((item) => item.id)).toEqual(['delete']);
     });
 });

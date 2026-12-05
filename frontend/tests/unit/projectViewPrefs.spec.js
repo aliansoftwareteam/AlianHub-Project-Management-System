@@ -120,7 +120,7 @@ describe('useProjectSearch', () => {
     test('a view\'s state goes out and comes back whole', async () => {
         const project = ref({ _id: 'p1', isGlobalPermission: true });
         mountSearch(project);
-        const state = { groupBy: 2, me: true, assignees: ['user-2'], search: 'x', searchIn: { name: true, key: true, description: false }, doneBy: 'agent', subtasks: 'expanded', filters: [] };
+        const state = { groupBy: 2, me: true, assignees: ['user-2'], search: 'x', searchIn: { name: true, key: true, description: false }, doneBy: 'agent', flagged: true, subtasks: 'expanded', filters: [] };
         api.applyViewState(state);
         await nextTick();
         expect(api.viewState()).toEqual(state);

@@ -1,5 +1,7 @@
 const idOf = (v) => (v === undefined || v === null ? '' : String(v));
 
+const attentionOf = (t) => (t.flagged === true ? { flagged: true, flagReason: t.flagReason || '' } : {});
+
 const taskRow = (t) => ({
     taskId: String(t._id),
     key: t.TaskKey || '',
@@ -12,6 +14,7 @@ const taskRow = (t) => ({
     sprintId: String(t.sprintId || ''),
     dueDate: t.DueDate || null,
     estimateHours: Number(t.totalEstimatedTime || 0) / 3600 || 0,
+    ...attentionOf(t),
 });
 
 /* What planning needs on top: who holds the task, where it sits in its tree and when it starts. */
@@ -26,4 +29,4 @@ const planRow = (t) => ({
     archived: [2, 3].includes(Number(t.deletedStatusKey)),
 });
 
-module.exports = { taskRow, planRow };
+module.exports = { taskRow, planRow, attentionOf };

@@ -198,6 +198,7 @@
     transition: border-color var(--t-state) var(--ease), box-shadow var(--t-state) var(--ease);
 }
 .kanban-board .kanban-card:hover { border-color: var(--border); }
+.kanban-board .kanban-card.is-flagged { background: var(--danger-bg); border-color: var(--danger); }
 .kanban-board .card-head { display: flex; justify-content: space-between; }
 .kanban-board .card-title-row { display: flex; align-items: flex-start; flex: 1; min-width: 0; }
 .kanban-board .kanban-card .card-title:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-sm, 4px); }

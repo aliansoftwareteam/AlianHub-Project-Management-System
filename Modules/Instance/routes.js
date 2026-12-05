@@ -36,6 +36,10 @@ exports.init = (app) => {
     app.delete(`${admin}/backups/:name`, managedDeny, ctrl.deleteBackup);
     app.get(`${admin}/orphan-databases`, managedDeny, ctrl.orphanDatabases);
     app.post(`${admin}/orphan-databases/:name/drop`, managedDeny, ctrl.dropOrphanDatabase);
+    app.get(`${admin}/update/check`, managedDeny, ctrl.checkUpdate);
+    app.post(`${admin}/update/preflight`, managedDeny, ctrl.updatePreflight);
+    app.post(`${admin}/update/execute`, managedDeny, ctrl.executeUpdate);
+    app.get(`${admin}/update/history`, managedDeny, ctrl.updateHistory);
     app.get(`${admin}/ai/providers`, ctrl.aiProviders);
     app.get(`${admin}/stats`, ctrl.stats);
     app.get(`${admin}/companies`, ctrl.companies);

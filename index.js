@@ -214,9 +214,9 @@ async function applySavedSettings() {
         await require('./Config/instanceSettings.js').loadInstanceSettings(require('./Config/loggerConfig'));
         const { MongoDbCrudOpration } = require('./utils/mongo-handler/mongoQueries');
         const { SCHEMA_TYPE } = require('./Config/schemaType');
-        await require('./migrations/074-mcp-old-defaults-for-existing-installs').holdUntilApplied({
-            global: (data, method) => MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, data, method), SCHEMA_TYPE,
-        });
+        const global = (data, method) => MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, data, method);
+        await require('./migrations/074-mcp-old-defaults-for-existing-installs').holdUntilApplied({ global, SCHEMA_TYPE });
+        await require('./migrations/088-taint-routing-off-default-keep-existing').holdUntilApplied({ global, SCHEMA_TYPE });
     } catch (error) {
         console.error(`instance settings: could not load, ${error.message}`);
     }
@@ -225,6 +225,10 @@ async function applySavedSettings() {
 (async () => {
     await applySavedSettings();
     await require('./Modules/Audit/keyGuard').guardAtBoot();
+    if (process.env.MONGODB_URL) {
+        try { await require('./Config/instanceId').ensureInstanceId(); }
+        catch (error) { console.error(`instanceId: ${error.message}`); }
+    }
     if (!process.env.STORAGE_TYPE) applyEnvMap({ STORAGE_TYPE: 'wasabi' });
     if (process.env.MONGODB_URL) {
         initializeControllers();

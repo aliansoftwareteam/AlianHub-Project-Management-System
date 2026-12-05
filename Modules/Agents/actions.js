@@ -81,7 +81,8 @@ const ratingTable = () => ({ ...RATINGS, ...Object.fromEntries(Object.entries(FL
 
 const isCompleteRating = (r) => Boolean(r) && typeof r.write === 'boolean' && typeof r.reversible === 'boolean'
     && Object.values(SCOPE).includes(r.scope) && typeof r.money === 'boolean';
-const rating = (key) => { const r = ratingTable()[String(key || '')]; return isCompleteRating(r) ? { ...r } : null; };
+const liveRating = (key) => { const action = registry.get(key); return action && action.live ? require('./registry/connectorTools').LIVE_WRITE_RATING : undefined; };
+const rating = (key) => { const r = ratingTable()[String(key || '')] || liveRating(key); return isCompleteRating(r) ? { ...r } : null; };
 const ratings = () => Object.fromEntries(Object.entries(ratingTable()).map(([k, v]) => [k, { ...v }]));
 const unrated = (keys = registry.keys()) => { const table = ratingTable(); return keys.filter((k) => !isCompleteRating(table[k])); };
 
@@ -579,9 +580,11 @@ const perform = async ({ companyId, actor, action, params = {}, reason = '', cos
         const held = rule.decision === projectPolicy.DECISION.PROPOSE ? `${rule.reason}, so it waits for a person's approval` : rule.reason;
         throw await refusal(companyId, actor, { action, params, reason: held, ip, taint });
     }
-    if (!check.action.write) return { result: null, auditId: null, undo: null };
+    // A connector read its owner set to ask first is filed like a write, so once approved it runs like one.
+    const approvedRead = approved && Boolean(proposal && proposal.approvalRead) && require('../Connectors/writes').isApprovedRead(action, { approval: true });
+    if (!check.action.write && !approvedRead) return { result: null, auditId: null, undo: null };
     if (!require('../Entitlements/lifecycleGuard').writable()) throw await refusal(companyId, actor, { action, params, reason: INSTANCE_LOCKED, ip, taint });
-    const exec = executors[action] || require('../Connectors/writes').executorFor(action);
+    const exec = executors[action] || require('../Connectors/writes').executorFor(action, { approval: approvedRead });
     if (!exec) throw new tools.DeterministicError(`${action} is not ready to be used yet, so nothing was changed.`);
 
     const turn = await taskReads.turnFor({ companyId, actor, action, params, approved, edited: Boolean(proposal && proposal.edited) });

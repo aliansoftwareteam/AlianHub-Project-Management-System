@@ -1,6 +1,6 @@
 # Apps reached through their own MCP servers
 
-Notion, GitHub, Supabase, Upwork, Wispr Flow, Dropbox (AI tools), HubSpot and Canva each run an MCP server. AlianHub calls it as the member, with that member's own token, and offers only tools that were reviewed. Every write waits in the member's Inbox until they approve it. Google ([google.md](google.md)), Slack ([slack.md](slack.md)) and Outlook are built connectors and have their own pages.
+Notion, GitHub, Supabase, Upwork, Wispr Flow, Dropbox (AI tools), HubSpot and Canva each run an MCP server. AlianHub calls it as the member, with that member's own token, and offers the tools that server lists for that member's connection right now. The member sets how AI may use each tool. Google ([google.md](google.md)), Slack ([slack.md](slack.md)) and Outlook are built connectors and have their own pages.
 
 ## What an install sets
 
@@ -19,20 +19,24 @@ On AlianHub Cloud, apps that need a registered app are signed in through the sha
 
 Every app also needs `SECRETS_STORE` with a usable `SECRETS_KEY`, and `AGENT_TAINT_ROUTING` on. When `AGENT_EGRESS_ALLOWLIST` is on, the app's hosts must be on the workspace's egress list: they are listed in each `Modules/Connectors/providers/<id>/index.js` as `egressHosts`.
 
-## Pinning tool shapes
+## Tools are listed live
 
-AlianHub offers a tool only once it has been reviewed. A tool's shape is a hash of its name, description and input schema, recorded when someone read them and judged the tool safe for what AlianHub says it does. A tool the app later changes is refused and stays off until it is reviewed again. Owners and admins are told, and may approve the changed tool for their workspace.
+A built-in MCP app has no `tools.js`. When AI or the Connectors screen needs the tools, AlianHub lists them from the server with the member's own token, each app on its own timeout, with no cache. Each tool is kept per connection in `connector_connection_tools` under the key `<provider>.<server tool name>`, so a new tool on the server appears without a code change.
 
-The catalog ships with `shape: null`, which means off, until a maintainer pins each tool:
+- **Read or write** comes from the server's `readOnlyHint`: `true` is a read, anything else a write.
+- **Changed**: a tool whose name, description or input differs from what its owner last looked at is marked changed. AI chat still uses it; agents skip it until the owner clicks **Looked at**. The owner is told once per change.
+- **Gone**: a tool the server stopped listing is kept as gone and refused, so its permission is back if it returns.
+- **Unreachable**: a server that does not answer is shown as unreachable, never as having no tools.
 
-1. Connect a **test account** at the app and take its access token.
-2. Run:
-   ```
-   CONNECTOR_REVIEW_TOKEN=<token> node scripts/connector-tool-shapes.js <provider>
-   ```
-   It prints every tool the server offers now, with its description, input and shape, and marks it as pinned and unchanged, changed since pinned, not reviewed, or not in the catalog.
-3. Read each description and input. If the tool does what its AlianHub key says, and nothing that leaves the app unasked, copy the shape into `providers/<provider>/tools.js`. Correct `tool` and `args` where the server's names differ from the catalog's guess.
-4. Mark as `kind: 'write'` any tool that changes anything outside AlianHub, whatever the server's own hints say.
-5. A pinned tool joins the agent registry, so give it its words in `frontend/src/locales/en.js`: `AgentActions.<key with dots as underscores>` (the convention test `agent-action-labels` asks for it), then run `npm run i18n:backfill`.
+## How AI may use a tool
 
-The tool names for Upwork, Wispr Flow, Dropbox and Canva are not published; their catalog entries are placeholders until step 3.
+The connection's owner picks one of four levels per tool in **AI › Customize › Connectors**. Nobody else can change it, an agent never can.
+
+| Level | What happens |
+|---|---|
+| Always allow | AI uses the tool without asking. The default for reads. |
+| Allow for this chat | In an Ask chat, the first call waits on an approval card in the Inbox; once approved, that chat uses the tool again without asking. An agent run and the member's own MCP client have no chat, so they ask every time. |
+| Needs approval | Every call waits on an approval card. The default for writes. |
+| Blocked | AI is never offered the tool and every call to it is refused. |
+
+An agent run files every write for approval, whatever the level. Changing a level ends every "Allow for this chat" approval of that tool.
