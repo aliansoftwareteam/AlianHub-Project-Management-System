@@ -33,8 +33,11 @@
             @left-focus="onLeftFocus"
         >
             <template #list>
-                <label :class="{'taskstatustitle-desktop': clientWidth > 767 , 'taskstatustitle-mobile': clientWidth <= 767}" >{{$t('Projects.task_type')}}</label>
-                <DragDropField v-if="theModel.taskTypeField.value && Object.keys(theModel.taskTypeField.value).length > 0" :group="{ name: 'task_type_group' }" :isDeletable="true" :isChangeColor="false" :modelValue="theModel.taskTypeField.value.taskTypes"  @enter:updateFieldValue="addedTaskType" @click:updateFieldValue="addedTaskType" @input:deleteFieldValue="manageDeleteData" @resetTaskTypeErr="taskTypeError=''" @disbaleButton="(val)=>{$emit('disableNext',val)}" :addTaskType="addTaskType" :useDataArray="useTaskTypeArr" @update:modelValue="manageSelectedOption" :from="'task_type'"/>
+                <div class="task-type-heading">
+                    <label :class="{'taskstatustitle-desktop': clientWidth > 767 , 'taskstatustitle-mobile': clientWidth <= 767}" >{{$t('Projects.task_type')}}</label>
+                    <span v-if="theModel.taskTypeField.value?.taskTypes?.length" class="ah-label">{{ $t('Projects.list_status_shape') }}</span>
+                </div>
+                <DragDropField v-if="theModel.taskTypeField.value && Object.keys(theModel.taskTypeField.value).length > 0" :group="{ name: 'task_type_group' }" :isDeletable="true" :isChangeColor="false" :modelValue="theModel.taskTypeField.value.taskTypes"  @enter:updateFieldValue="addedTaskType" @click:updateFieldValue="addedTaskType" @input:deleteFieldValue="manageDeleteData" @resetTaskTypeErr="taskTypeError=''" @disbaleButton="(val)=>{$emit('disableNext',val)}" :addTaskType="addTaskType" :useDataArray="useTaskTypeArr" @update:modelValue="manageSelectedOption" @change:statusShape="setTaskTypeStatusShape" :from="'task_type'"/>
                 <div class="addStatusBtn searchValue mb-0">
                     <button class="cursor-pointer btn btn-primary" type="button" v-if="!addTaskType" @click="openTaskTypeSidebar()" id="createprojecttasktypenew_driver">+ {{$t('Home.add_task_type')}}</button>
                     <div class="d-flex align-items-center justify-content-between" v-else>
@@ -99,33 +102,29 @@ const { t } = useI18n();
     const statusOPtion = ref([]);
     const isDelete = ref(false);
     const hanldeProjectTaktypeTour = inject("hanldeProjectTaktypeTour", null);
-    onMounted(() => {
-        taskTypeTemplates.value = JSON.parse(JSON.stringify(getters['settings/taskType']));
-        emit('update:modelValue', theModel.value);
-        if(taskTypeTemplates.value.length > 0){
-            if(fromWhich.value === 'setting'){
-                let index = taskTypeTemplates.value.findIndex((x) => {
-                    return x._id === props.projectData.TaskTypeTemplateId;
-                })
-                if(index !== -1){
-                    theModel.value.taskTypeField.value = Object.keys(theModel.value.taskTypeField.value).length ? theModel.value.taskTypeField.value : taskTypeTemplates.value[index]
-                }else{
-                    const customObj = {
-                        TemplateName : 'Custom',
-                        taskTypes : props.projectData.taskTypeCounts
-                    }
-                    taskTypeTemplates.value = [customObj, ...taskTypeTemplates.value];
-                    theModel.value.taskTypeField.value = Object.keys(theModel.value.taskTypeField.value).length ? theModel.value.taskTypeField.value : customObj;
-                }
-            }else{
-                theModel.value.taskTypeField.value = Object.keys(theModel.value.taskTypeField.value).length ? theModel.value.taskTypeField.value : taskTypeTemplates.value[0];
-                let find = taskTypeTemplates.value.find((x) => x._id === theModel.value.taskTypeField.value._id);
-                if(find === undefined){
-                    taskTypeTemplates.value.push(theModel.value.taskTypeField.value);
-                }
+    function syncTaskTypeTemplates(templates) {
+        taskTypeTemplates.value = JSON.parse(JSON.stringify(templates || []));
+        const field = theModel.value.taskTypeField;
+        if (fromWhich.value === 'setting') {
+            const template = taskTypeTemplates.value.find((item) => item._id === props.projectData.TaskTypeTemplateId);
+            const projectSelection = {
+                ...(template || { TemplateName: 'Custom' }),
+                taskTypes: props.projectData.taskTypeCounts || [],
+            };
+            if (!template) taskTypeTemplates.value.unshift(projectSelection);
+            if (!Object.keys(field.value).length) field.value = projectSelection;
+        } else if (taskTypeTemplates.value.length) {
+            if (!Object.keys(field.value).length) field.value = taskTypeTemplates.value[0];
+            if (!taskTypeTemplates.value.some((item) => item._id === field.value._id)) {
+                taskTypeTemplates.value.push(field.value);
             }
-            statusOPtion.value = theModel.value.taskTypeField.value.taskTypes;
         }
+        statusOPtion.value = field.value.taskTypes || [];
+    }
+
+    onMounted(() => {
+        syncTaskTypeTemplates(getters['settings/taskType']);
+        emit('update:modelValue', theModel.value);
         if(Object.keys(props.projectData).length > 0) {
             props.projectData.taskTypeCounts.forEach((x) => {
                 const searchResult = {
@@ -156,29 +155,7 @@ const { t } = useI18n();
         }
     })
 
-    watch(() => getters['settings/taskType'], (val) => {
-        taskTypeTemplates.value = JSON.parse(JSON.stringify(val));
-        if(taskTypeTemplates.value.length){
-            if(fromWhich.value === 'setting'){
-                let index = taskTypeTemplates.value.findIndex((x) => {
-                    return x._id === props.projectData.TaskTypeTemplateId;
-                })
-                if(index !== -1){
-                    theModel.value.taskTypeField.value = Object.keys(theModel.value.taskTypeField.value).length ? theModel.value.taskTypeField.value : taskTypeTemplates.value[index]
-                }else{
-                    const customObj = {
-                        TemplateName : 'Custom',
-                        taskTypes : props.projectData.taskTypeCounts
-                    }
-                    taskTypeTemplates.value = [customObj, ...taskTypeTemplates.value];
-                    theModel.value.taskTypeField.value = Object.keys(theModel.value.taskTypeField.value).length ? theModel.value.taskTypeField.value : customObj;
-                }
-            }else{
-                theModel.value.taskTypeField.value = Object.keys(theModel.value.taskTypeField.value).length ? theModel.value.taskTypeField.value : taskTypeTemplates.value[0];
-            }
-            statusOPtion.value = theModel.value.taskTypeField.value.taskTypes;
-        }
-    })
+    watch(() => getters['settings/taskType'], syncTaskTypeTemplates);
     watch(()=> props.modelValue ,(val)=>{
         theModel.value = val;
     })
@@ -198,6 +175,17 @@ const { t } = useI18n();
             commit("settings/mutateTaskType", {data: taskTypeTemplates.value[indexKey], op: "modified"});
         }
     }
+
+    function setTaskTypeStatusShape(key, statusShape) {
+        const field = theModel.value.taskTypeField;
+        const taskTypes = field.value.taskTypes.map((type) => type.key === key ? { ...type, statusShape } : type);
+        if (fromWhich.value === 'setting') {
+            field.value = { ...field.value, taskTypes };
+        } else {
+            manageSelectedOption(taskTypes);
+        }
+        statusOPtion.value = taskTypes;
+    }
     function addedTaskType(item){
         addTaskTypeStatus('editType',item);
     }
@@ -215,6 +203,7 @@ const { t } = useI18n();
         (theModel.value.taskTypeField.value?.taskTypes || []).forEach((x) => { x.isEditable = false; });
     }
     function setTemplateData(itemData) {
+        if (fromWhich.value === 'setting' && itemData._id === theModel.value.taskTypeField.value?._id) return;
         theModel.value.taskTypeField = {};
         theModel.value.taskTypeField.value = itemData;
         statusOPtion.value = theModel.value.taskTypeField.value.taskTypes;
@@ -455,6 +444,13 @@ const { t } = useI18n();
     }
 </script>
 <style scoped>
+.task-type-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding-inline-end: var(--sp-3);
+}
 .project-task-type-form-font-size-12 {
     font-size: 12px;
 }

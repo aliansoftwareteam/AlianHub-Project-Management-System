@@ -51,6 +51,7 @@ const { checkProjectPlan, removeProjectCount } = require('../createProject/contr
 const { estimateAndPersist: estimateTaskTimeWithAI } = require('../EstimatedTime/aiTaskEstimator');
 const { storableFieldValues } = require('../CustomField/helpers/fieldValueWrite');
 const { defaultCurrencyOf } = require('../Company/helpers/companyCurrency');
+const { templateTaskTypeStatusShape } = require('../../utils/templateTaskTypeStatusShape');
 const { keptOnProject } = require('../../Config/projectPeople');
 const { hiddenSprintFilter } = require('../Sprints/helpers/sprintVisibility');
 const planRules = require('./planRules');
@@ -381,6 +382,7 @@ function shapeTaskType(entry, idx) {
         name: entry.name,
         value: entry.value || entry.name.toLowerCase().replace(/\s+/g, '_'),
         taskImage: entry.taskImage || 'task.png',
+        statusShape: templateTaskTypeStatusShape(entry),
         _idx: idx,
     };
 }

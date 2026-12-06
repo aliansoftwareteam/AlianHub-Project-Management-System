@@ -61,18 +61,27 @@ const renderRow = (data, priorities, project = {}) => mount(ListRow, {
 const prioChip = (wrapper) => wrapper.find('.lv2__c-prio .ah-chip');
 
 describe('the shape of the List status indicator', () => {
-    const epic = { key: 5, value: 'epic', name: 'Épico', iconType: 'library', iconValue: 'mdi:diamond-outline' };
+    const epic = { key: 5, value: 'epic', name: 'Épico', iconType: 'library', iconValue: 'mdi:flag', statusShape: 'diamond' };
     const story = { key: 6, value: 'story', name: 'Story', taskImage: 'setting/task_type/story.png' };
     const standard = { key: 1, value: 'task', name: 'Task', taskImage: 'setting/task_type/task.png' };
     const project = { _id: 'p1', taskTypeCounts: [standard, epic, story] };
 
-    test.each(['mdi:diamond-outline', 'lucide:diamond', 'tabler:diamond'])('uses the existing status mark as a diamond for %s', (iconValue) => {
-        const configured = { ...project, taskTypeCounts: [{ ...epic, iconValue }] };
-        const row = renderRow(task({ ProjectID: 'p1', TaskTypeKey: '5' }), undefined, configured);
+    test.each([
+        epic,
+        { ...story, iconType: 'upload', statusShape: 'diamond' }
+    ])('uses a diamond when configured for $name', (type) => {
+        const configured = { ...project, taskTypeCounts: [type] };
+        const row = renderRow(task({ ProjectID: 'p1', TaskTypeKey: String(type.key) }), undefined, configured);
         const status = row.get('.lv2__status');
         expect(status.attributes('role')).toBe('img');
         expect(status.get('.lv2__status-dot').classes()).toContain('lv2__status-dot--diamond');
         expect(status.findAll('.lv2__status-dot')).toHaveLength(1);
+    });
+
+    test.each([undefined, 'circle'])('uses a circle for %s even when the type icon is a diamond', (statusShape) => {
+        const configured = { ...project, taskTypeCounts: [{ ...epic, iconValue: 'mdi:diamond-outline', statusShape }] };
+        const row = renderRow(task({ ProjectID: 'p1', TaskTypeKey: 5 }), undefined, configured);
+        expect(row.get('.lv2__status-dot').classes()).not.toContain('lv2__status-dot--diamond');
     });
 
     test.each([

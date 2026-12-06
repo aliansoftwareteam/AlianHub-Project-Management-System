@@ -186,8 +186,7 @@ const usesDiamondStatus = computed(() => {
     const activeProject = project.value;
     if (key == null || !activeProject || (home && String(home) !== String(activeProject._id))) return false;
     const type = activeProject.taskTypeCounts?.find((entry) => String(entry.key) === String(key));
-    if (type?.iconType !== "library" || ["task", "subtask"].includes(type.value)) return false;
-    return /^(mdi:diamond(?:-outline)?|lucide:diamond|tabler:diamond(?:-filled)?)$/.test(type.iconValue);
+    return type?.statusShape === "diamond";
 });
 const showPriority = computed(() => (edit ? edit.showPriority.value : true));
 const rowEl = ref(null);
