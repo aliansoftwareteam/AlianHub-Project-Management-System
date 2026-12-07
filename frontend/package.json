@@ -12,7 +12,6 @@
     "build-report": "vue-cli-service build --report"
   },
   "dependencies": {
-    "@chargebee/chargebee-js-vue-wrapper": "0.3.2",
     "@editorjs/checklist": "1.6.0",
     "@editorjs/code": "2.9.3",
     "@editorjs/editorjs": "2.30.7",
@@ -24,7 +23,6 @@
     "@editorjs/table": "2.4.3",
     "@formkit/pro": "^0.117.7",
     "@formkit/themes": "^0.18.5",
-    "@formkit/validation": "^0.18.5",
     "@formkit/vue": "^0.18.5",
     "@fortawesome/fontawesome-svg-core": "6.7.1",
     "@fortawesome/free-brands-svg-icons": "6.7.1",
@@ -43,9 +41,7 @@
     "@vuepic/vue-datepicker": "^10.0.0",
     "apexcharts": "^4.4.0",
     "axios": "^1.12.2",
-    "chart.js": "^4.4.7",
     "country-state-city": "3.2.1",
-    "d3": "^7.9.0",
     "detectrtc": "1.4.1",
     "dhtmlx-gantt": "^8.0.0",
     "dompurify": "^3.4.15",
@@ -65,7 +61,6 @@
     "vue": "3.5.13",
     "vue-advanced-cropper": "2.8.9",
     "vue-i18n": "9.14.2",
-    "vue-pdf-embed": "^2.1.2",
     "vue-router": "4.5.0",
     "vue-toast-notification": "3.1.3",
     "vue3-apexcharts": "^1.8.0",
