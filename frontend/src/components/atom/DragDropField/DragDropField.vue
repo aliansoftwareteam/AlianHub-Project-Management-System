@@ -2,7 +2,7 @@
     <div class="ddf__root">
         <draggable v-model="itemData" tag="ul" class="status_ul" @update:modelValue="$emit('update:modelValue',$event)" @change="updateItem(itemData,$event)" :item-key="makeUniqueId(5)" :group="group.name ? group.name : ''" :move="checkMove" :handle="props.from === 'task_type' ? '.drag-handle' : '.drag-image-wrapper'">
             <template #item="{ element, index }">
-                <li class=" d-flex align-items-center justify-content-between position-re">
+                <li class=" d-flex align-items-center justify-content-between position-re" :class="{ 'ddf__task-type': props.from === 'task_type' }">
                     <span class="taskInnerData"  v-if="!element.isEditable">
                         <div class="d-flex align-items-center  position-re">
                             <span v-if="props.from === 'task_type'" class="drag-handle" :title="$t('Projects.form_drag_to_reorder')">
@@ -25,6 +25,16 @@
                     <input v-if="element.isEditable" class="form-control edit-input" type="text" v-model.trim="element.name" @keypress.enter.prevent="$emit('enter:updateFieldValue', element,categoryTytpe),$emit('disbaleButton',false)" @input="$emit('resetTaskTypeErr')"/>
                     <img :src="saveData" class="cursor-pointer"  v-if="element.isEditable" @click="$emit('click:updateFieldValue', element,categoryTytpe),$emit('disbaleButton',false)">
                     <img :src="deletered" class="cursor-pointer ml-10px" v-if="element.isEditable" @click="element.isEditable = false, element.name = taskTypeName,$emit('disbaleButton',false),$emit('resetTaskTypeErr')">
+                    <select
+                        v-if="props.from === 'task_type'"
+                        class="ah-input ddf__status-shape"
+                        :aria-label="$t('Projects.list_status_shape_for', { name: element.name })"
+                        :value="element.statusShape === 'diamond' ? 'diamond' : 'circle'"
+                        @change="$emit('change:statusShape', element.key, $event.target.value)"
+                    >
+                        <option value="circle">{{ $t('Projects.status_shape_circle') }}</option>
+                        <option value="diamond">{{ $t('Projects.status_shape_diamond') }}</option>
+                    </select>
                     <span class="taskInnerData task-dropdown" v-if="props.from === 'task_type' && itemData.length > 1">
                         <DropDown mode="menu" id="" class="status_change_dropdown" :bodyClass="{'taskstatus-dropdown' : true}" v-if="isDeletable && element.default ? false : true">
                             <template #button="{ triggerAttrs }">
@@ -66,7 +76,7 @@ import { useCustomComposable } from "@/composable";
 import TaskTypeIcon from "@/components/atom/TaskTypeIcon/TaskTypeIcon.vue";
 const {makeUniqueId} = useCustomComposable();
 import DropDownOption from '@/components/molecules/DropDownOption/DropDownOption.vue';
-    const emit = defineEmits(["onSelect","resetTaskTypeErr","renameUpdate","disbaleButton","DraggableOption","update:modelValue","click:ImageItem","click:uploadImage", "enter:updateFieldValue", "click:updateFieldValue", "input:deleteFieldValue","changeColor"]);
+    const emit = defineEmits(["onSelect","resetTaskTypeErr","renameUpdate","disbaleButton","DraggableOption","update:modelValue","click:ImageItem","click:uploadImage", "enter:updateFieldValue", "click:updateFieldValue", "input:deleteFieldValue","changeColor","change:statusShape"]);
     defineComponent({
         name: "drag-drop-field",
         components: {
@@ -226,6 +236,15 @@ input.form-control.edit-input {
     touch-action: none;
 }
 .drag-image-wrapper:active { cursor: grabbing; }
+.ddf__task-type > .taskInnerData:first-child { min-width: 0; }
+.ddf__status-shape {
+    flex: none;
+    width: auto;
+    height: 24px;
+    margin-inline-start: auto;
+    margin-inline-end: var(--sp-3);
+    padding-inline: var(--sp-2);
+}
 /* grip sits at the card start — drop the left indent that made room for the old
    absolute drag icon. */
 .taskyou_need_right ul.status_ul li { padding-left: 8px; }

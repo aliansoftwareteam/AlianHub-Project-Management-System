@@ -1,4 +1,5 @@
 const copy = require('../ProjectDuplicate/rules');
+const { templateTaskTypeStatusShape } = require('../../utils/templateTaskTypeStatusShape');
 
 const MAX_TASKS = 2000;
 const MAX_TEMPLATES = 100;
@@ -223,6 +224,10 @@ const thawedBundle = (snapshot, { caller, include, start, isPrivate, gone, statu
                 ...snapshot.project,
                 isPrivateSpace,
                 taskStatusData: statuses,
+                taskTypeCounts: (snapshot.project.taskTypeCounts || []).map((type) => ({
+                    ...type,
+                    statusShape: templateTaskTypeStatusShape(type),
+                })),
                 projectIcon: snapshot.project.projectIcon || PLAIN_ICON,
                 customField: fieldValues(snapshot.project.customField, { ...fields, withPeople: false }),
                 AssigneeUserId: [...new Set([...here(members), caller])],
