@@ -1,5 +1,5 @@
 /* Where one connection's MCP server is, for a provider whose address differs per company, region or instance
- * (task 125). A definition's `mcp.url` may name variables in braces, each declared in `mcp.vars`:
+ * (task 126). A definition's `mcp.url` may name variables in braces, each declared in `mcp.vars`:
  *   - `choices`: one of a fixed list, so every address it can make is known in advance;
  *   - `pattern`: free text, but only letters, digits, `-` and `_`, so it can fill a host label or a path segment and
  *     can never add a dot, slash, port or user part;

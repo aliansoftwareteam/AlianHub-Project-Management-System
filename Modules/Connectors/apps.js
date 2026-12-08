@@ -145,11 +145,11 @@ const actorIdOf = (actor) => String((actor && typeof actor === 'object' ? actor.
 
 /* Set or replace a workspace's own OAuth app for one provider. The secret goes to the secrets store by handle
  * and is never written to this row, returned or logged; without a usable store the create refuses (FR-16).
- * The secret is write-only, so a replace sent without one keeps the stored secret. */
+ * The secret is write-only, so a replace sent without one keeps the stored secret; a new client id needs its own. */
 const setApp = async ({ companyId, provider, clientId, clientSecret, extra, actor } = {}) => {
     const id = String(companyId);
     const existing = registry.get(provider) ? await row(id, provider) : null;
-    const problems = appProblems({ provider, clientId, clientSecret, extra, secretKept: Boolean(existing) });
+    const problems = appProblems({ provider, clientId, clientSecret, extra, secretKept: Boolean(existing) && existing.clientId === text(clientId) });
     if (problems.length) throw new AppError(CODE.INVALID, problems.join('; '));
     const name = `${provider} OAuth app`;
     const newSecret = text(clientSecret);

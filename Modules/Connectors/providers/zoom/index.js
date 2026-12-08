@@ -1,6 +1,6 @@
 const { accountFromToken } = require('../../tokenAccount');
 
-/* Zoom's own MCP server (task 124). Zoom registers no clients itself, so a General app from the Zoom App Marketplace
+/* Zoom's own MCP server (task 125). Zoom registers no clients itself, so a General app from the Zoom App Marketplace
  * is set as CONNECTOR_ZOOM_CLIENT_*. Its token endpoint takes the client only as HTTP Basic. No scope is asked for:
  * Zoom grants the scopes ticked on the app, and refuses a request naming one the app lacks. Endpoints from its
  * published metadata, read 2026-12-05. */

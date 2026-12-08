@@ -1,6 +1,6 @@
 const { accountFromToken } = require('../../tokenAccount');
 
-/* Vercel's own MCP server (task 124). It registers a public client for itself (seen live 2026-12-07 with a localhost
+/* Vercel's own MCP server (task 125). It registers a public client for itself (seen live 2026-12-07 with a localhost
  * redirect address), so nothing need be set; an instance or company app set as CONNECTOR_VERCEL_CLIENT_* still wins,
  * for an install whose redirect address Vercel will not register. `offline_access` is what makes Vercel send a
  * refresh token. No revokeUrl: revoking a confidential client's token needs its secret, which a revoke call does not

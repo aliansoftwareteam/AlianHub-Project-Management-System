@@ -764,7 +764,7 @@ const saveToken = async ({ companyId, userId, sessionId, provider, token, vars, 
     return keepConnection({ companyId, userId, provider, definition, fields, made, who });
 };
 
-/* A server that needs no sign-in (task 125). Its address is checked by one listing of its tools before anything is
+/* A server that needs no sign-in (task 126). Its address is checked by one listing of its tools before anything is
  * kept, so a mistyped organisation or a revoked address is refused at once. */
 const connectOpen = async ({ companyId, userId, sessionId, provider, vars, actor }) => {
     if (!sessionId) throw new ConnectionError(403, 'Sign in again before connecting an account.', 'no_session');

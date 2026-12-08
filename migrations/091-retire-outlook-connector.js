@@ -1,7 +1,7 @@
 const store = require('../Config/secrets');
 const { recordAudit } = require('../Modules/Audit/recorder');
 
-/* The Outlook connector was removed (tasks 123-125), so its rows can no longer be listed, ended or revoked through
+/* The Outlook connector was removed (tasks 124-126), so its rows can no longer be listed, ended or revoked through
  * Connectors. Microsoft has no per-app revoke endpoint: retiring the tokens here is the revoke, and the person removes
  * the app at account.microsoft.com. Every Outlook row's tokens are retired and the row closed, including a closed row
  * still parked for a revoke retry, and a company's own Outlook OAuth app is retired with its secret. A second run

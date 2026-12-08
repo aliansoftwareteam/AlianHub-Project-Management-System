@@ -1,7 +1,7 @@
 const { accountFromToken } = require('../../tokenAccount');
 
 /* Make's MCP server signs clients up itself and no longer takes API keys; one sign-in serves every zone. Its token
- * endpoint takes only confidential clients. Endpoints from its published metadata, read 2026-12-05 (task 125). */
+ * endpoint takes only confidential clients. Endpoints from its published metadata, read 2026-12-05 (task 126). */
 module.exports = {
     id: 'make',
     name: 'Make',

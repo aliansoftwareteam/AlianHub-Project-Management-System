@@ -1,4 +1,4 @@
-/* Context7 serves library docs without a key, at a lower rate limit (task 125). Checked 2026-12-05. */
+/* Context7 serves library docs without a key, at a lower rate limit (task 126). Checked 2026-12-05. */
 module.exports = {
     id: 'context7',
     name: 'Context7',

@@ -5,9 +5,9 @@
 - [x] Google: Gmail, Google Docs, Google Sheets, Google Slides, Google Tasks
 - [x] Zoom provider, with `auth.tokenAuth: 'client_secret_basic'` in core (owner approved)
 - [ ] Figma and Vercel client approval (vendor-side)
-- [x] Gamma moved in from 123 as a registered app
+- [x] Gamma moved in from 124 as a registered app
 - [ ] Gamma client from Gamma (vendor-side)
-- [x] PagerDuty and Render moved in from 123 (they had been left out of this task)
+- [x] PagerDuty and Render moved in from 124 (they had been left out of this task)
 - [x] Provider folders, catalog, i18n (logos still to add)
 - [x] Setup pages and env docs
 - [x] Test lists updated, scoped tests pass
@@ -22,10 +22,10 @@ All eight providers built and live-tested on the local app up to the provider's 
 ## Log
 
 ### 2026-12-05
-- Task created from `Tasks/active/123-connectors-self-signin-mcp-apps/resources/connectors-list.md` (phase 2 of 3).
+- Task created from `Tasks/active/124-connectors-self-signin-mcp-apps/resources/connectors-list.md` (phase 2 of 3).
 
 ### 2026-12-05 (build)
-- Moved to active. Work on branch `feat/task-122-124-new-mcp-connectors`, alongside 123's uncommitted work.
+- Moved to active. Work on branch `feat/task-122-124-new-mcp-connectors`, alongside 124's uncommitted work.
 - Metadata read 2026-12-05:
   - Google: `https://{gmail,docs,sheets,slides,tasks}mcp.googleapis.com/mcp/v1`, authorization server `accounts.google.com`, no registration. Docs and the tools page say GA. Client must be Web application with "Use this client for an AI-powered agent".
   - Figma: `https://mcp.figma.com/mcp`, authorize `www.figma.com/oauth/mcp`, token `api.figma.com/v1/oauth/token` (basic or post), scope `mcp:connect`. Has a registration endpoint, but Figma admits only approved clients.
@@ -49,7 +49,7 @@ All eight providers built and live-tested on the local app up to the provider's 
 - Owner approved the core change. `auth.tokenAuth` (`client_secret_post` default, or `client_secret_basic`) in `validate.js`; `providerApi.exchange/refresh` send the client as HTTP Basic (RFC 6749 2.3.1, id and secret url-encoded) and leave it out of the form; `agentFetch.callProvider` takes `basic`. Revoke unchanged. A client with no secret keeps the form.
 - `providers/zoom`: `https://mcp.zoom.us/mcp/zoom/streamable`, `zoom.us` authorize/token, PKCE, no scope asked (Zoom grants the app's ticked scopes). Env, flag, catalog (communication), i18n, `docs/connectors/zoom.md`, docs tables.
 - Tests: Zoom Basic header + no client in form (exchange and refresh), other apps keep the form, unknown `tokenAuth` refused. Scoped run: `connector-mcp-apps`, `connector-registry`, `connector-mcp-sign-in`, `connectors-flag`, `env-doc` 89 pass; egress/MCP/tools suites 412 pass; `conventions/agent-egress-callers` 116 pass.
-- Another session is editing the same core files in this checkout (task 125: `auth.none`, token-only, URL vars in `validate.js`, `registry.js`, `providerApi.js`). Both sets of edits coexist; tests above ran on the combined tree.
+- Another session is editing the same core files in this checkout (task 126: `auth.none`, token-only, URL vars in `validate.js`, `registry.js`, `providerApi.js`). Both sets of edits coexist; tests above ran on the combined tree.
 - Live test (local, API on 4000 restarted with the 8 ids in `.env` `CONNECTORS`):
   - Boot log names all 8 as having no instance app.
   - Connectors tab: all 8 listed with category and line; without an app each shows "needs an app … Set up".
@@ -62,8 +62,8 @@ All eight providers built and live-tested on the local app up to the provider's 
   3. Zoom and Vercel accounts are named by id-token or not at all (Zoom: `member`), so a reconnect to a different Zoom account cannot be told apart.
   4. `npm run env:doc:check` fails on `SESSION_COOKIE_SECURE` (uncommitted `Config/cookies.js`), not this task.
 
-### 2026-12-05 (Gamma moved in from 123)
-- Live test in 123 showed `auth.gamma.app/oauth/register` answers `invalid_redirect_uri` for `localhost`, `127.0.0.1` and any `https` host: Gamma signs up only clients it allowlisted. Owner chose to move Gamma here.
+### 2026-12-05 (Gamma moved in from 124)
+- Live test in 124 showed `auth.gamma.app/oauth/register` answers `invalid_redirect_uri` for `localhost`, `127.0.0.1` and any `https` host: Gamma signs up only clients it allowlisted. Owner chose to move Gamma here.
 - `providers/gamma`: `registration` and `registrationUrl` removed; same URL, endpoints, PKCE and scopes (`generate`, `gamma:read`).
 - `flag.js` `INSTANCE_APP`/`APP_NAME`: `gamma` → `CONNECTOR_GAMMA_CLIENT_ID/_SECRET`; `scripts/env-doc.meta.json` described; `.env.example` and `docs/ENV.md` regenerated.
 - Docs: new `docs/connectors/gamma.md`; `docs/connectors/mcp-apps.md` and `docs-site/admin/connectors.md` move Gamma to the registered-app rows.
@@ -76,13 +76,13 @@ All eight providers built and live-tested on the local app up to the provider's 
 - Live on port 4000 (restarted, now run from another session): catalog carries `selfRegisters` (ahrefs, canva, notion true; gmail, hubspot, zoom false); the Workspace tab shows "No app needed" for Ahrefs and Notion and "No app set" for Gmail and Zoom.
 - Still not covered: a provider offered through the hosted sign-in service (`CONNECTOR_SIGNIN_PROVIDERS`) also shows "No app set" on this tab.
 
-### 2026-12-07 (PagerDuty and Render moved in from 123)
-- Check of the Customize screen against the plan found PagerDuty and Render built nowhere: 123 said "moved to 124" but this task never took them. Owner said to build them here.
+### 2026-12-07 (PagerDuty and Render moved in from 124)
+- Check of the Customize screen against the plan found PagerDuty and Render built nowhere: 124 said "moved to 125" but this task never took them. Owner said to build them here.
 - Metadata read 2026-12-07:
   - PagerDuty: `https://mcp.pagerduty.com/mcp`, authorization server `app.pagerduty.com/global/oauth/anonymous`, authorize/token `app.pagerduty.com/global/oauth/{authorize,token}`, PKCE S256, token auth post/basic/none, no registration endpoint. Docs: "PagerDuty does not currently support Dynamic Client Registration"; register an OAuth app, or CIMD for listed clients. EU server `mcp.eu.pagerduty.com` not covered.
   - Render: `https://mcp.render.com/mcp`, authorization server `api.render.com`, token auth `none` only, no registration endpoint. Docs give OAuth only to Render's own plugins and document `Authorization: Bearer <API key>` for other tools.
 - `providers/pagerduty`: registered app (`CONNECTOR_PAGERDUTY_CLIENT_*` in `flag.js`, env doc), product `incidents` with Classic User OAuth `read` and `write`; no revokeUrl (confidential client).
-- `providers/render`: `auth.personalToken` (task 125's token-only path), product `services`; `render_token_help` says where to make a key.
+- `providers/render`: `auth.personalToken` (task 126's token-only path), product `services`; `render_token_help` says where to make a key.
 - Catalog: both development. i18n: provider names, `product_incidents`, `product_services`, `_about`, `_line`, `render_token_help`; backfilled. Logos `logos:pagerduty-icon` (CC0), `thesvg:render` (MIT).
 - Docs: `docs/connectors/pagerduty.md`; rows in `mcp-apps.md`, admin and user guide.
 - Tests: `pagerduty` in `TASK_123_APPS`; `TASK_123_KEY_ONLY = ['render']` signs in by token only; tile spec `CATALOG`.

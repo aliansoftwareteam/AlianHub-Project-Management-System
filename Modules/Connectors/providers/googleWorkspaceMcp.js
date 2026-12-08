@@ -2,7 +2,7 @@ const { accountFromToken } = require('../tokenAccount');
 
 const SCOPE = 'https://www.googleapis.com/auth/';
 
-/* Google's Workspace MCP servers (task 124), one per product, all signed in through one Google Cloud OAuth client
+/* Google's Workspace MCP servers (task 125), one per product, all signed in through one Google Cloud OAuth client
  * ("Web application", marked for an AI-powered agent) with each product's MCP API enabled. Endpoints and scopes
  * from each server's published metadata, read 2026-12-05.
  * No revokeUrl: an install may set the same client for all five, and Google revokes a grant for the whole client,

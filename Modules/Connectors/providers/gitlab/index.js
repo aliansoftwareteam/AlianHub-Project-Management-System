@@ -1,6 +1,6 @@
 const { accountFromToken } = require('../../tokenAccount');
 
-/* GitLab's own MCP server (task 123): its token endpoint takes only confidential clients, so the sign-up asks for a secret. Endpoints from its published metadata, read 2026-12-05. */
+/* GitLab's own MCP server (task 124): its token endpoint takes only confidential clients, so the sign-up asks for a secret. Endpoints from its published metadata, read 2026-12-05. */
 module.exports = {
     id: 'gitlab',
     name: 'GitLab',

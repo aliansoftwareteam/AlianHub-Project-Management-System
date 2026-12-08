@@ -42,7 +42,7 @@
                         class="ah-input"
                         type="password"
                         autocomplete="new-password"
-                        :placeholder="item.companyAppSet ? $t('Connectors.conn.client_secret_kept') : ''"
+                        :placeholder="item.companyAppSet && configuredApp(item.provider)?.clientId === draft.clientId.trim() ? $t('Connectors.conn.client_secret_kept') : ''"
                         :data-test="`ca-client-secret-${item.provider}`"
                         @input="problem = ''"
                     />
@@ -163,7 +163,8 @@ const save = async (item) => {
     const clientId = draft.clientId.trim();
     const clientSecret = draft.clientSecret.trim();
     if (!clientId) { problem.value = t("Connectors.conn.client_id_required"); return; }
-    if (!clientSecret && !item.companyAppSet) { problem.value = t("Connectors.conn.client_secret_required"); return; }
+    const sameClient = item.companyAppSet && configuredApp(item.provider)?.clientId === clientId;
+    if (!clientSecret && !sameClient) { problem.value = t("Connectors.conn.client_secret_required"); return; }
     busy.value = true;
     problem.value = "";
     try {

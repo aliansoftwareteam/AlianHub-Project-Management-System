@@ -1,6 +1,6 @@
 const { accountFromToken } = require('../../tokenAccount');
 
-/* Fireflies.ai's own MCP server (task 123): it signs clients up itself. Endpoints from its published metadata, read 2026-12-05. */
+/* Fireflies.ai's own MCP server (task 124): it signs clients up itself. Endpoints from its published metadata, read 2026-12-05. */
 module.exports = {
     id: 'fireflies',
     name: 'Fireflies.ai',

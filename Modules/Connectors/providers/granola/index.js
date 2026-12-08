@@ -1,6 +1,6 @@
 const { accountFromToken } = require('../../tokenAccount');
 
-/* Granola's own MCP server (task 123): it signs clients up itself. Endpoints from its published metadata, read 2026-12-05. */
+/* Granola's own MCP server (task 124): it signs clients up itself. Endpoints from its published metadata, read 2026-12-05. */
 module.exports = {
     id: 'granola',
     name: 'Granola',

@@ -1,15 +1,15 @@
 ---
-id: 125
-title: Connectors — URL per connection, no sign-in and API keys, plus 13 MCP apps
+id: 126
+title: Connectors — URL per connection, no sign-in and API keys, plus MCP apps
 status: active
 priority: medium
-depends_on: [123]
+depends_on: [124]
 created: 2026-12-05
 ---
 
-# 125 — Connectors — URL per connection, no sign-in and API keys, plus 13 MCP apps
+# 126 — Connectors — URL per connection, no sign-in and API keys, plus MCP apps
 
-Phase 3 of the connectors in `Tasks/active/123-connectors-self-signin-mcp-apps/resources/connectors-list.md`.
+Phase 3 of the connectors in `Tasks/active/124-connectors-self-signin-mcp-apps/resources/connectors-list.md`.
 
 ## Goal
 Built-in connectors can reach MCP servers whose URL differs per company, region or instance, servers that need no sign-in, and servers that take an API key. Apps that need this become built-in connectors.
@@ -22,8 +22,8 @@ Shipped: Zoho Mail and Zoho CRM (address per connection), n8n (instance address 
 - **No sign-in:** a provider may declare no auth; the connection holds no token and calls go without `Authorization`. Touches `validate.js`, `connection.js`, `registry.signIns`.
   - Apps: Microsoft Learn, Context7
 - **API key:** a provider takes a pasted key sent as a Bearer token (`personalToken` with `checkToken`).
-  - Apps: n8n and Render (124) use it; Exa and Firecrawl moved to OAuth
-- Logo, catalog category, tile, i18n keys, test lists and docs for each app, as in 123.
+  - Apps: n8n and Render (125) use it; Exa and Firecrawl moved to OAuth
+- Logo, catalog category, tile, i18n keys, test lists and docs for each app, as in 124.
 
 ## Out of scope
 - Deferred: Microsoft 365 (its per-tenant servers are preview and Microsoft advises against new use) and Razorpay (no DNS for its server, and it takes HTTP Basic).
@@ -35,14 +35,14 @@ Shipped: Zoho Mail and Zoho CRM (address per connection), n8n (instance address 
 - [ ] A provider with a URL variable connects only to hosts that match its declared pattern; any other host is refused
 - [ ] A no-sign-in provider connects without a token and lists its tools
 - [ ] An API-key provider checks the key before saving and never logs it
-- [ ] Existing providers and their tests are unchanged, except the decisions recorded in 124 (Google `prompt=consent`, Slack PKCE)
+- [ ] Existing providers and their tests are unchanged, except the decisions recorded in 125 (Google `prompt=consent`, Slack PKCE)
 - [ ] New tests cover the URL variable, no-sign-in and API-key paths
 - [ ] Each shipped app has a provider folder, logo, category, i18n keys and test-list entry; scoped tests pass
 - [ ] One manual connection per app noted in progress, or the reason it could not be tested
 
 ## Constraints & notes
 - Security: the URL variable must never let a user point a built-in connector at an arbitrary host.
-- Source list: `Tasks/active/123-connectors-self-signin-mcp-apps/resources/connectors-list.md`.
+- Source list: `Tasks/active/124-connectors-self-signin-mcp-apps/resources/connectors-list.md`.
 
 ## Resources
 - None yet.

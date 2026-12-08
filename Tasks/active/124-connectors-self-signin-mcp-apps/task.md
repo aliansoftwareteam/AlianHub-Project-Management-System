@@ -1,5 +1,5 @@
 ---
-id: 123
+id: 124
 title: Connectors — 19 MCP apps that sign in by themselves
 status: active
 priority: high
@@ -7,9 +7,9 @@ depends_on: [095]
 created: 2026-12-05
 ---
 
-# 123 — Connectors — 19 MCP apps that sign in by themselves
+# 124 — Connectors — 19 MCP apps that sign in by themselves
 
-Phase 1 of the connectors in `Tasks/active/123-connectors-self-signin-mcp-apps/resources/connectors-list.md`. Follows the pattern of 095 (Supabase, Upwork, Wispr Flow, Canva).
+Phase 1 of the connectors in `Tasks/active/124-connectors-self-signin-mcp-apps/resources/connectors-list.md`. Follows the pattern of 095 (Supabase, Upwork, Wispr Flow, Canva).
 
 ## Goal
 Nineteen more apps reach the AI as built-in connectors. Each has a fixed MCP URL and its own OAuth sign-in, so each is added by its provider folder alone, with no core code change.
@@ -28,11 +28,11 @@ Nineteen more apps reach the AI as built-in connectors. Each has a fixed MCP URL
 - Docs: `docs/connectors/mcp-apps.md`, `docs-site/admin/connectors.md`, `docs-site/user-guide/connectors.md`.
 
 ## Out of scope
-- Moved to 124 after reading their metadata: Gamma (registration admits only allowlisted redirect addresses), PagerDuty and Render (no registration endpoint). Gamma and PagerDuty were later dropped (see 124).
-- Apps that need a registered OAuth app or vendor approval (task 124).
-- Apps that need a URL per company, region or instance, no sign-in, or an API key (task 125).
-- An app in this list whose metadata shows it does not register itself: it moves to 124 (needs an app) or 125 (API key), noted in progress.
-- GitLab self-managed instances (task 125, URL variable).
+- Moved to 125 after reading their metadata: Gamma (registration admits only allowlisted redirect addresses), PagerDuty and Render (no registration endpoint). Gamma and PagerDuty were later dropped (see 125).
+- Apps that need a registered OAuth app or vendor approval (task 125).
+- Apps that need a URL per company, region or instance, no sign-in, or an API key (task 126).
+- An app in this list whose metadata shows it does not register itself: it moves to 125 (needs an app) or 126 (API key), noted in progress.
+- GitLab self-managed instances (task 126, URL variable).
 
 ## Acceptance criteria
 - [ ] Each app is added by its provider folder alone: no route, collection or core code change
@@ -45,7 +45,7 @@ Nineteen more apps reach the AI as built-in connectors. Each has a fixed MCP URL
 ## Constraints & notes
 - Every URL host in a definition must be in `egressHosts` (`validate.js`).
 - Rule 3 (i18n) and Rule 5 (colour tokens) apply to every screen change.
-- Source list: `Tasks/active/123-connectors-self-signin-mcp-apps/resources/connectors-list.md`.
+- Source list: `Tasks/active/124-connectors-self-signin-mcp-apps/resources/connectors-list.md`.
 
 ## Resources
 - None yet.

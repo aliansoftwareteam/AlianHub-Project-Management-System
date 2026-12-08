@@ -68,7 +68,7 @@ describe('how each app signs in', () => {
         TASK_123_KEY_ONLY.forEach((id) => expect({ id, signIn: registry.signIns(id, { companyApps: [] }) }).toEqual({ id, signIn: ['token'] }));
     });
 
-    it('offers the task 125 apps with no sign-in or a pasted key alone', () => {
+    it('offers the task 126 apps with no sign-in or a pasted key alone', () => {
         TASK_124_NO_SIGN_IN.forEach((id) => expect({ id, signIn: registry.signIns(id, { companyApps: [] }) }).toEqual({ id, signIn: ['none'] }));
         TASK_124_KEY_ONLY.forEach((id) => expect({ id, signIn: registry.signIns(id, { companyApps: [id] }) }).toEqual({ id, signIn: ['token'] }));
     });
@@ -99,7 +99,7 @@ describe('how each app signs in', () => {
         expect(registry.isOffered('hubspot', { companyApps: ['hubspot'] })).toBe(true);
     });
 
-    it('does not offer the task 124 apps until an app is set for each, at the instance or the company', () => {
+    it('does not offer the task 125 apps until an app is set for each, at the instance or the company', () => {
         process.env.APIURL = 'http://localhost:4000/';
         TASK_123_APPS.filter((id) => !TASK_123_SELF_REGISTERING.includes(id)).forEach((id) => {
             const prefix = `CONNECTOR_${id.toUpperCase()}_CLIENT_`;

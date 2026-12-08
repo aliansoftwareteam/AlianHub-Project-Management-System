@@ -1,7 +1,7 @@
 const { accountFromToken } = require('../../tokenAccount');
 
 /* Exa's MCP server signs clients up itself; a pasted Exa key would go in its own header, which connectors do not send.
- * Endpoints from its published metadata, read 2026-12-05 (task 125). */
+ * Endpoints from its published metadata, read 2026-12-05 (task 126). */
 module.exports = {
     id: 'exa',
     name: 'Exa',

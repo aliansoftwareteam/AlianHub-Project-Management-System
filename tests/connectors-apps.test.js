@@ -127,11 +127,18 @@ describe('setApp', () => {
 
     it('keeps the stored secret when a replace sends none, since the screen never reads it back', async () => {
         await apps.setApp({ companyId: COMPANY, provider: 'google', clientId: 'cid', clientSecret: 'one', actor: ACTOR });
-        const out = await apps.setApp({ companyId: COMPANY, provider: 'google', clientId: 'cid2', clientSecret: '', actor: ACTOR });
+        const out = await apps.setApp({ companyId: COMPANY, provider: 'google', clientId: 'cid', clientSecret: '', extra: { apiKey: 'k' }, actor: ACTOR });
         expect(out.op).toBe('replace');
         expect(secrets.rotate).not.toHaveBeenCalled();
         expect(secrets.__handles.get('sec_1')).toBe('one');
-        expect(MongoDbCrudOpration.__apps[0].clientId).toBe('cid2');
+        expect(MongoDbCrudOpration.__apps[0].extra).toEqual({ apiKey: 'k' });
+    });
+
+    it('needs a new secret when the client id changes', async () => {
+        await apps.setApp({ companyId: COMPANY, provider: 'google', clientId: 'cid', clientSecret: 'one', actor: ACTOR });
+        await expect(apps.setApp({ companyId: COMPANY, provider: 'google', clientId: 'cid2', clientSecret: '', actor: ACTOR }))
+            .rejects.toMatchObject({ code: 'invalid_app' });
+        expect(MongoDbCrudOpration.__apps[0].clientId).toBe('cid');
     });
 
     it('still needs a secret for a first app', async () => {
