@@ -29,10 +29,6 @@ const TASK_124_APPS = [...new Set([...TASK_124_SELF_REGISTERING, ...TASK_124_NO_
 const MCP_APPS = ['notion', 'github', 'supabase', 'upwork', 'wisprflow', 'dropbox', 'hubspot', 'canva', ...TASK_122_APPS, ...TASK_123_APPS, ...TASK_123_KEY_ONLY, ...TASK_124_APPS];
 const TASK_123_SELF_REGISTERING = ['vercel'];
 const SELF_REGISTERING = ['notion', 'supabase', 'upwork', 'wisprflow', 'canva', ...TASK_122_APPS, ...TASK_123_SELF_REGISTERING, ...TASK_124_SELF_REGISTERING];
-const documentSignIn = () => {
-    const { registrationUrl, ...auth } = registry.get('vercel').auth;
-    return { ...registry.get('vercel'), auth: { ...auth, registration: 'metadata_document' } };
-};
 const ENV_KEYS = ['CONNECTORS', 'AGENT_TAINT_ROUTING', 'CONNECTOR_GITHUB_CLIENT_ID', 'CONNECTOR_GITHUB_CLIENT_SECRET', 'HOSTING_MODE', 'APIURL'];
 const before = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
 
@@ -72,7 +68,7 @@ describe('how each app signs in', () => {
         TASK_123_KEY_ONLY.forEach((id) => expect({ id, signIn: registry.signIns(id, { companyApps: [] }) }).toEqual({ id, signIn: ['token'] }));
     });
 
-    it('offers the task 124 apps with no sign-in or a pasted key alone', () => {
+    it('offers the task 125 apps with no sign-in or a pasted key alone', () => {
         TASK_124_NO_SIGN_IN.forEach((id) => expect({ id, signIn: registry.signIns(id, { companyApps: [] }) }).toEqual({ id, signIn: ['none'] }));
         TASK_124_KEY_ONLY.forEach((id) => expect({ id, signIn: registry.signIns(id, { companyApps: [id] }) }).toEqual({ id, signIn: ['token'] }));
     });
@@ -103,7 +99,7 @@ describe('how each app signs in', () => {
         expect(registry.isOffered('hubspot', { companyApps: ['hubspot'] })).toBe(true);
     });
 
-    it('does not offer the task 123 apps until an app is set for each, at the instance or the company', () => {
+    it('does not offer the task 124 apps until an app is set for each, at the instance or the company', () => {
         process.env.APIURL = 'http://localhost:4000/';
         TASK_123_APPS.filter((id) => !TASK_123_SELF_REGISTERING.includes(id)).forEach((id) => {
             const prefix = `CONNECTOR_${id.toUpperCase()}_CLIENT_`;
@@ -159,45 +155,6 @@ describe('how each app signs in', () => {
         const [url, opts] = safeFetch.mock.calls[0];
         expect(url).toBe('https://api.vercel.com/login/oauth/register');
         expect(JSON.parse(opts.data)).toMatchObject({ token_endpoint_auth_method: 'none', redirect_uris: ['https://hub.example.test/api/v1/connector-oauth/vercel/callback'] });
-    });
-
-    it('publishes a client document whose address is its client id, naming no callback while no provider signs in by it', () => {
-        process.env.APIURL = 'https://pm.example.test/';
-        const document = require('../Modules/Connectors/clientMetadata').documentFor();
-        expect(document).toMatchObject({
-            client_id: 'https://pm.example.test/api/v1/connector-oauth/client-metadata.json',
-            token_endpoint_auth_method: 'none',
-            grant_types: ['authorization_code', 'refresh_token'],
-        });
-        expect(document.redirect_uris).toEqual([]);
-    });
-
-    it('serves the client document only over https', () => {
-        const { serve } = require('../Modules/Connectors/clientMetadata');
-        const res = () => { const r = { headers: {}, statusCode: 200 }; r.status = (c) => { r.statusCode = c; return r; }; r.set = (k, v) => { r.headers[k] = v; return r; }; r.type = (t) => { r.headers['Content-Type'] = t; return r; }; r.send = (b) => { r.body = b; return r; }; return r; };
-        process.env.APIURL = 'http://localhost:4000/';
-        expect(serve({}, res()).statusCode).toBe(404);
-        process.env.APIURL = 'https://pm.example.test/';
-        const ok = serve({}, res());
-        expect(ok.statusCode).toBe(200);
-        expect(ok.headers['Content-Type']).toBe('application/json');
-        expect(JSON.parse(ok.body).client_id).toBe('https://pm.example.test/api/v1/connector-oauth/client-metadata.json');
-    });
-
-    it('sends a client named by its document as a public client: its address as client_id, no secret, PKCE', async () => {
-        const client = { clientId: 'https://pm.example.test/api/v1/connector-oauth/client-metadata.json', clientSecret: '' };
-        await providerApi.exchange({ definition: documentSignIn(), companyId: '6f0000000000000000000c41', actor: 'u', client, code: 'c', verifier: 'v', redirectUri: 'https://pm.example.test/api/v1/connector-oauth/vercel/callback' });
-        const [url, opts] = safeFetch.mock.calls[0];
-        const form = Object.fromEntries(new URLSearchParams(opts.data));
-        expect(url).toBe('https://api.vercel.com/login/oauth/token');
-        expect(form).toMatchObject({ client_id: client.clientId, code_verifier: 'v' });
-        expect(form.client_secret).toBeUndefined();
-        expect(opts.headers.Authorization).toBeUndefined();
-    });
-
-    it('refuses a document sign-in that also names a registration address', () => {
-        const auth = { ...documentSignIn().auth, registrationUrl: 'https://api.vercel.com/login/oauth/register' };
-        expect(validate({ ...documentSignIn(), auth })).toEqual(['auth.registration metadata_document takes no registrationUrl']);
     });
 
     it('asks Supabase for a confidential client, since its token endpoint takes no public one', async () => {

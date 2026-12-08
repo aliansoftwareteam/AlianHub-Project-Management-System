@@ -4,7 +4,7 @@ const verified = require('./fixtures/verifiedRequest');
 const mockDb = require('./fixtures/fakeMongo').create();
 const fakeMcpServer = require('./fixtures/fakeMcpServer');
 
-/* Task 124: a built-in connector whose server address differs per connection, one that needs no sign-in, and one
+/* Task 125: a built-in connector whose server address differs per connection, one that needs no sign-in, and one
  * reached by a pasted key. Nothing here is a real server, address or key. */
 
 const mockRoles = {};

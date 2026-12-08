@@ -1660,11 +1660,6 @@
     "description": "Set to on to mark the session cookies httpOnly so page JavaScript can no longer read them: the server reads the access token from the cookie when no Authorization header is sent, the socket handshake and the refresh endpoint do the same, and the web app authenticates by cookie instead of copying tokens into headers. Tracker, CLI and API-token clients are unaffected (they send headers and bodies, never cookies). Unset or off keeps readable cookies as before.",
     "managed": "fixed"
   },
-  "SESSION_COOKIE_SECURE": {
-    "group": "auth",
-    "description": "Set to off to let a production build send its session cookies over plain http, for example to teammates on a LAN address. Unset or on keeps the cookies https-only in production.",
-    "managed": "fixed"
-  },
   "SKILL_EXTERNAL_READS": {
     "group": "security",
     "description": "Declared external reads in data skills: \"on\" offers the url and api readers in the Skill Library, each naming one exact host, a path template, GET only, at most 512 KB, 10 s and 3 redirects, and optionally the handle of a skill_read workspace secret. A skill is saved only when every declared host is on the workspace egress allowlist (an empty list refuses them all, and private or reserved hosts are refused even when listed), and a raw secret anywhere in the skill body is refused. The built-in pr.summary skill (alias risk.flags) reads its pull request this way from github.com, patch-diff.githubusercontent.com or gitlab.com, each of which must be on the workspace egress allowlist. Default \"off\" hides the readers and refuses them on save; a skill that declares one, pr.summary included, is listed as unavailable with the reason, and running it fails with external_reads_not_available before anything is fetched. It also gates Research this on the task panel, which additionally needs a web-search tool; none ships yet, so Research stays hidden and its endpoint answers research_not_available.",

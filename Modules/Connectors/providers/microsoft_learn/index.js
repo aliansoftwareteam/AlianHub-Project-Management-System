@@ -1,4 +1,4 @@
-/* Microsoft Learn's MCP server answers anyone, so a connection holds no token (task 124). Checked 2026-12-05. */
+/* Microsoft Learn's MCP server answers anyone, so a connection holds no token (task 125). Checked 2026-12-05. */
 module.exports = {
     id: 'microsoft_learn',
     name: 'Microsoft Learn',

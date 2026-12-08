@@ -4,7 +4,6 @@ const logger = require('../../Config/loggerConfig');
 const { named } = require('../Agents/connectors/flag');
 const { validate, isTokenOnly } = require('./validate');
 const hosted = require('./hostedSignIn');
-const callbacks = require('./callbacks');
 
 const LOG = '[connectors]';
 const SIGN_IN = Object.freeze({ OAUTH: 'oauth', TOKEN: 'token', NONE: 'none' });
@@ -70,13 +69,9 @@ const createRegistry = ({ dir = PROVIDERS_DIR } = {}) => {
 
     /* How a person can sign in to this provider on this install: through an OAuth app (the company's, the instance's,
      * or one the server registers for itself), by pasting a token of their own, or not at all. */
-    /* Whether AlianHub can sign in with no app set: by registering a client, or by naming its own Client ID Metadata
-     * Document, which the provider can fetch only while APIURL is https. */
     const signsUpItself = (id) => {
         const definition = get(id);
-        if (!definition) return false;
-        if (definition.auth.registration === 'dynamic') return true;
-        return definition.auth.registration === 'metadata_document' && callbacks.clientMetadataUsable();
+        return Boolean(definition && definition.auth.registration === 'dynamic');
     };
     const signIns = (id, { companyApps = [] } = {}) => {
         const definition = get(id);

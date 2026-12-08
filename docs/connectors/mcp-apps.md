@@ -1,6 +1,6 @@
 # Apps reached through their own MCP servers
 
-Notion, GitHub, Supabase, Upwork, Wispr Flow, Dropbox (AI tools), HubSpot, Canva, the apps of tasks 122 to 124 each run an MCP server. AlianHub calls it as the member, with that member's own token, and offers the tools that server lists for that member's connection right now. The member sets how AI may use each tool. Google ([google.md](google.md)) and Slack ([slack.md](slack.md)) are built connectors and have their own pages.
+Notion, GitHub, Supabase, Upwork, Wispr Flow, Dropbox (AI tools), HubSpot, Canva, the apps of tasks 123 to 125 each run an MCP server. AlianHub calls it as the member, with that member's own token, and offers the tools that server lists for that member's connection right now. The member sets how AI may use each tool. Google ([google.md](google.md)) and Slack ([slack.md](slack.md)) are built connectors and have their own pages.
 
 ## What an install sets
 
@@ -18,7 +18,7 @@ Notion, GitHub, Supabase, Upwork, Wispr Flow, Dropbox (AI tools), HubSpot, Canva
 | Fireflies.ai | `fireflies` | Nothing | Registers itself; reads transcripts and AskFred |
 | Miro | `miro` | Nothing | Registers itself, as a confidential client |
 | Lucid | `lucid` | Nothing | Registers itself |
-| GitLab | `gitlab` | Nothing | Registers itself, as a confidential client; gitlab.com only (self-managed is task 124); a group owner must allow the MCP server |
+| GitLab | `gitlab` | Nothing | Registers itself, as a confidential client; gitlab.com only (self-managed is task 125); a group owner must allow the MCP server |
 | Railway | `railway` | Nothing | Registers itself; sign-in runs on backboard.railway.com |
 | Cloudflare | `cloudflare` | Nothing | Registers itself; account and user read scopes |
 | Webflow | `webflow` | Nothing | Registers itself |
@@ -46,11 +46,11 @@ Notion, GitHub, Supabase, Upwork, Wispr Flow, Dropbox (AI tools), HubSpot, Canva
 | Zoho Mail, Zoho CRM | `zoho_mail`, `zoho_crm` | Nothing | Each member pastes the server address from the Zoho MCP console; it carries its own key and is kept in the secrets store. A server that asks for Zoho sign-in names its sign-in at that address (`auth.discover`): AlianHub reads it (RFC 9728, RFC 8414), registers with that server once per workspace and opens Zoho sign-in. Only `*.zohomcp.com`, `*.zohomcp.in` and `*.zohomcp.eu` are accepted, with sign-in on `mcp.zoho.com`, `mcp.zoho.in` or `mcp.zoho.eu` |
 | n8n | `n8n` | Nothing | n8n Cloud only (`<name>.app.n8n.cloud`); each member pastes the instance-level MCP token. Add a self-hosted n8n as a custom app |
 
-### An address per connection (task 124)
+### An address per connection (task 125)
 
 A definition may name variables in `mcp.url`, declared in `mcp.vars`: a fixed list (`choices`), a name of letters, digits, `-` and `_` (`pattern`), or a whole pasted address (`url: true`). Whatever a member gives, the host it makes must be in `egressHosts`; a `*.` entry there admits exactly one more label. A `secret` variable is kept in the secrets store, never on the connection row, and is allowed only for apps with no sign-in or a pasted key. Each call reaches the connection's own host alone. With a workspace egress list, add the `*.` pattern (for example `*.zohomcp.com`) or the member's host.
 
-Microsoft 365 (Teams, OneDrive, SharePoint) and Razorpay from the task 124 list are not built yet; see the task's progress.
+Microsoft 365 (Teams, OneDrive, SharePoint) and Razorpay from the task 125 list are not built yet; see the task's progress.
 
 On AlianHub Cloud, apps that need a registered app are signed in through the shared sign-in service, so nothing is set per instance.
 

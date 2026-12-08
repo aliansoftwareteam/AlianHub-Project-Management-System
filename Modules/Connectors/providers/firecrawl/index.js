@@ -1,7 +1,7 @@
 const { accountFromToken } = require('../../tokenAccount');
 
 /* Firecrawl's OAuth MCP endpoint signs clients up itself; its API keys go in a header of their own, which connectors
- * do not send. Endpoints from its published metadata, read 2026-12-05 (task 124). */
+ * do not send. Endpoints from its published metadata, read 2026-12-05 (task 125). */
 module.exports = {
     id: 'firecrawl',
     name: 'Firecrawl',

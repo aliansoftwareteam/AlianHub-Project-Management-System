@@ -125,6 +125,21 @@ describe('setApp', () => {
         expect(MongoDbCrudOpration.__apps[0].clientId).toBe('cid2');
     });
 
+    it('keeps the stored secret when a replace sends none, since the screen never reads it back', async () => {
+        await apps.setApp({ companyId: COMPANY, provider: 'google', clientId: 'cid', clientSecret: 'one', actor: ACTOR });
+        const out = await apps.setApp({ companyId: COMPANY, provider: 'google', clientId: 'cid2', clientSecret: '', actor: ACTOR });
+        expect(out.op).toBe('replace');
+        expect(secrets.rotate).not.toHaveBeenCalled();
+        expect(secrets.__handles.get('sec_1')).toBe('one');
+        expect(MongoDbCrudOpration.__apps[0].clientId).toBe('cid2');
+    });
+
+    it('still needs a secret for a first app', async () => {
+        await expect(apps.setApp({ companyId: COMPANY, provider: 'google', clientId: 'cid', clientSecret: '', actor: ACTOR }))
+            .rejects.toMatchObject({ code: 'invalid_app' });
+        expect(secrets.create).not.toHaveBeenCalled();
+    });
+
     it('refuses invalid input before touching the store', async () => {
         await expect(apps.setApp({ companyId: COMPANY, provider: 'google', clientId: '', clientSecret: 'x', actor: ACTOR }))
             .rejects.toMatchObject({ name: 'AppError', code: 'invalid_app' });

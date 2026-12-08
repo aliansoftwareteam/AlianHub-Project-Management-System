@@ -1,6 +1,6 @@
 const { accountFromToken } = require('../../tokenAccount');
 
-/* Attio's own MCP server (task 122): it signs clients up itself. Endpoints from its published metadata, read 2026-12-05. */
+/* Attio's own MCP server (task 123): it signs clients up itself. Endpoints from its published metadata, read 2026-12-05. */
 module.exports = {
     id: 'attio',
     name: 'Attio',

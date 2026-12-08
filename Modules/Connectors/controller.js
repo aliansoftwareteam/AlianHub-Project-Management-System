@@ -86,7 +86,7 @@ const appCatalog = (configured) => {
 };
 
 exports.getApps = handleApps('list connector apps', 'Connector apps fetched.', async (companyId) => {
-    const configured = await apps.describeAppsForEdit(companyId);
+    const configured = await apps.describeApps(companyId);
     return { apps: configured, catalog: appCatalog(configured) };
 });
 

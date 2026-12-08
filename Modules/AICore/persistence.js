@@ -3,7 +3,6 @@ const { InMemoryStore, MemorySaver } = require('@langchain/langgraph');
 const { MongoDBStore, MongoDBSaver } = require('@langchain/langgraph-checkpoint-mongodb');
 const logger = require('../../Config/loggerConfig');
 const { mongoTimeoutOptions } = require('../Agents/engine/timeouts');
-const { withDatabase } = require('../../utils/mongo-handler/connectionString');
 
 // One LangGraph store and checkpointer per company. The company id is the
 // database name everywhere else in the app, so tenancy holds here by
@@ -36,7 +35,8 @@ const mongoClient = () => {
     if (process.env.NODE_ENV === 'test' && !override) throw new Error('agent persistence reached Mongo inside a test; call persistence.useInMemory() first');
     const url = process.env.MONGODB_URL;
     if (!url) throw new Error('No database configured. Set MONGODB_URL.');
-    client = new MongoClient(withDatabase(url, '', { adminAuth: true }), mongoTimeoutOptions());
+    const base = url.replace(/\/+$/, '');
+    client = new MongoClient(base.startsWith('mongodb+srv') ? base : `${base}/?authSource=admin`, mongoTimeoutOptions());
     return client;
 };
 

@@ -112,7 +112,6 @@ const sharedAddressOf = async ({ companyId, userId, definition }) => {
     return null;
 };
 
-/* What the connect screen is told of the address: a variable already known from a sibling connection is marked. */
 const publicVarsFor = async ({ companyId, userId, definition }) => {
     if (!endpoint.hasVars(definition)) return {};
     const shared = await sharedAddressOf({ companyId, userId, definition });
@@ -252,7 +251,7 @@ const beginConsent = async ({ companyId, userId, sessionId, provider, definition
     const jti = crypto.randomBytes(32).toString('hex');
     const verifier = crypto.randomBytes(48).toString('base64url');
     const oauth = {
-        stateHash: hash(jti), verifier, sessionId: String(sessionId), origin: String(origin || ''), products: [...products], vars: { ...vars },
+        stateHash: hash(jti), verifier, challenged: definition.auth.pkce === 'S256', sessionId: String(sessionId), origin: String(origin || ''), products: [...products], vars: { ...vars },
         ...(endpointHandle ? { endpoint: endpointHandle } : {}),
     };
     const existing = await find(companyId, userId, provider);
@@ -276,7 +275,6 @@ const beginConsent = async ({ companyId, userId, sessionId, provider, definition
     return { url: api.consentUrl({ definition, clientId: app.clientId, redirectUri: redirectUri(provider, app), scopes, state: sent, challenge: challengeOf(verifier) }) };
 };
 
-/* The values a person gave for the address of their server, refused as a ConnectionError so the route answers 400. */
 const varsFor = (definition, given) => {
     try {
         return endpoint.readVars(definition, given);
@@ -540,9 +538,16 @@ const complete = async ({ companyId, userId, sessionId, provider, state, code, a
     }
 };
 
+/* A verifier goes only with an attempt whose consent sent a challenge. An attempt begun before `challenged` was
+ * recorded sent one for every PKCE provider but Slack, which first asked with PKCE in that release. */
+const sentChallenge = (pending, definition) => (typeof pending.challenged === 'boolean'
+    ? pending.challenged
+    : definition.auth.pkce === 'S256' && definition.id !== 'slack');
+
 const completeWith = async ({ companyId, userId, provider, row, pending, given, who, definition, endpointHandle }) => {
     const app = await apps.resolveApp({ companyId, provider, actor: userId, definition });
-    const out = await api.exchange({ definition, companyId, actor: userId, client: app, code: given, verifier: pending.verifier, redirectUri: redirectUri(provider, app) });
+    const verifier = sentChallenge(pending, definition) ? pending.verifier : undefined;
+    const out = await api.exchange({ definition, companyId, actor: userId, client: app, code: given, verifier, redirectUri: redirectUri(provider, app) });
     if (!out.ok && app.source === 'registered' && out.error === 'invalid_client') {
         await require('./registrations').forget({ companyId, definition, actor: userId });
         throw new ConnectionError(409, `${definition.name} no longer knows AlianHub's sign-up. Start again from the Connections page.`, 'registration_dropped');
@@ -572,7 +577,7 @@ const completeWith = async ({ companyId, userId, provider, row, pending, given, 
         status: STATUS.CONNECTED, handles, scopes, account, app: row.app || { source: app.source, appId: app.appId },
         accessExpiresAt: kept.length === 1 && !(Number(tokens.expires_in) > 0) ? null : lifetimeOf(tokens.expires_in),
         products: [...products], connectedAt: new Date(), lastError: '', brokenAt: null, updatedBy: String(userId),
-        signIn: ['registered', 'metadata_document'].includes(app.source) ? SIGN_IN.SELF_REGISTER : SIGN_IN.REGISTERED_APP, kind: definition.transport || 'api',
+        signIn: app.source === 'registered' ? SIGN_IN.SELF_REGISTER : SIGN_IN.REGISTERED_APP, kind: definition.transport || 'api',
         vars: { ...(pending.vars || row.vars || {}) },
     };
     const saved = await update(companyId, row, { $set: fields });
@@ -678,8 +683,7 @@ const endpointOf = async ({ companyId, connectionId, definition }) => {
     return endpointFor({ companyId: String(companyId), row, definition });
 };
 
-/* One listing of the server's tools, with the key if there is one: an MCP server names no account, so being let in is
- * the check. Nothing the server answers is kept or logged. */
+// An MCP server names no account, so being let in is the check.
 const checkByListing = async ({ companyId, userId, provider, at, token = null }) => {
     try {
         await require('../Agents/engine/egressContext').run(
@@ -760,7 +764,7 @@ const saveToken = async ({ companyId, userId, sessionId, provider, token, vars, 
     return keepConnection({ companyId, userId, provider, definition, fields, made, who });
 };
 
-/* A server that needs no sign-in (task 124). Its address is checked by one listing of its tools before anything is
+/* A server that needs no sign-in (task 125). Its address is checked by one listing of its tools before anything is
  * kept, so a mistyped organisation or a revoked address is refused at once. */
 const connectOpen = async ({ companyId, userId, sessionId, provider, vars, actor }) => {
     if (!sessionId) throw new ConnectionError(403, 'Sign in again before connecting an account.', 'no_session');

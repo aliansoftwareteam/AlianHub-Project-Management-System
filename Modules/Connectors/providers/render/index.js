@@ -1,4 +1,4 @@
-/* Render's own MCP server (task 123). Its OAuth admits only Render's own plugins and registers no other client, so a
+/* Render's own MCP server (task 124). Its OAuth admits only Render's own plugins and registers no other client, so a
  * member pastes a Render API key, which the server takes as a Bearer token. */
 module.exports = {
     id: 'render',

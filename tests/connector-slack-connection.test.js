@@ -78,7 +78,9 @@ const fakeSlack = () => {
         const grant = s.codes.get(form.code);
         s.codes.delete(form.code);
         if (!grant) return slackNo('invalid_code');
-        if (!form.code_verifier || crypto.createHash('sha256').update(form.code_verifier).digest('base64url') !== grant.asked.code_challenge) return slackNo('invalid_code_verifier');
+        if (!grant.asked.code_challenge) {
+            if (form.code_verifier) return slackNo('invalid_code_verifier');
+        } else if (!form.code_verifier || crypto.createHash('sha256').update(form.code_verifier).digest('base64url') !== grant.asked.code_challenge) return slackNo('invalid_code_verifier');
         if (form.redirect_uri !== grant.asked.redirect_uri) return slackNo('bad_redirect_uri');
         const t = issue();
         return slackOk({
@@ -164,6 +166,17 @@ describe('connecting Slack', () => {
         expect(await store.resolve({ companyId: C, handle: row.handles.access })).toBe('xoxe.xoxp-1-1');
         expect(await store.resolve({ companyId: C, handle: row.handles.refresh })).toBe('xoxe-1-1');
         expect(new Date(row.accessExpiresAt).getTime()).toBeGreaterThan(Date.now() + 11 * 3600 * 1000);
+    });
+
+    it('completes an attempt begun before Slack asked with PKCE without sending a verifier', async () => {
+        const started = await start();
+        delete rowOf().oauth.challenged;
+        const url = new URL(started.body.data.url);
+        url.searchParams.delete('code_challenge');
+        url.searchParams.delete('code_challenge_method');
+        const out = await complete(slack.consent(url.href));
+        expect(out.code).toBe(200);
+        expect(slack.calls.find((c) => c.method === 'oauth.v2.access').form.code_verifier).toBeUndefined();
     });
 
     it('refuses an app without token rotation, and keeps no token', async () => {

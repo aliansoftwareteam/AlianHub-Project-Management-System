@@ -3,12 +3,12 @@
 ## Checklist
 - [x] Read each server's sign-in metadata and confirm it registers itself
 - [x] Communication: Granola, Fireflies.ai
-- [x] Design: Miro, Lucid (Gamma moved to 123)
-- [x] Development: GitLab, Railway, Cloudflare, Webflow, Neon, Postman, Hugging Face, Wix (PagerDuty and Render moved to 123)
+- [x] Design: Miro, Lucid (Gamma moved to 124)
+- [x] Development: GitLab, Railway, Cloudflare, Webflow, Neon, Postman, Hugging Face, Wix (PagerDuty and Render moved to 124)
 - [x] Analytics: PostHog, Mixpanel, Amplitude
 - [x] Sales and marketing: Attio, Klaviyo, Ahrefs, Jotform
 - [x] Catalog categories (new: analytics, marketing)
-- [x] Logos and tiles (13 logos; Granola, Fireflies, Gamma, Attio, Klaviyo, Ahrefs, Jotform have none on Iconify and show initials)
+- [x] Logos and tiles (every app has a logo; Granola, Fireflies, Attio, Klaviyo, Ahrefs and Jotform were added from each vendor's site on 2026-12-07)
 - [x] i18n keys and backfill
 - [x] Test lists updated, scoped tests pass
 - [x] Docs updated
@@ -16,7 +16,7 @@
 - [ ] One manual connection per app (needs an account at each)
 
 ## Last step
-Live check done: all 19 reach the vendor sign-in. Gamma moved to 123. Open: small wordmark logos, manual connections.
+Live check done: all 19 reach the vendor sign-in. Gamma moved to 124. Open: small wordmark logos, manual connections.
 
 ## Blockers
 - Manual runs: an account at each app.
@@ -24,10 +24,10 @@ Live check done: all 19 reach the vendor sign-in. Gamma moved to 123. Open: smal
 ## Log
 
 ### 2026-12-05
-- Task created from `UPDATED_CONNECTORS_LIST.md` (phase 1 of 3). Work on branch `feat/task-122-124-new-mcp-connectors`.
+- Task created from the connector list in `resources/connectors-list.md` (phase 1 of 3). Work on branch `feat/task-122-124-new-mcp-connectors`.
 - Read each server's published sign-in metadata (RFC 9728 protected resource, then RFC 8414 authorization server):
   - 20 publish a registration endpoint with PKCE S256 and fit as self-registering providers.
-  - **PagerDuty** (`app.pagerduty.com/global/oauth`) and **Render** (`api.render.com/v1/oauth`) publish no registration endpoint, so they need a registered OAuth app: moved to 123.
+  - **PagerDuty** (`app.pagerduty.com/global/oauth`) and **Render** (`api.render.com/v1/oauth`) publish no registration endpoint, so they need a registered OAuth app: moved to 124.
   - Miro, GitLab and Hugging Face take only confidential clients at the token endpoint: `registrationAuth: 'client_secret_post'`.
   - Ahrefs names no token sign-in method: registered as a public client (confirmed live: its registration returns `token_endpoint_auth_method: none` with no secret).
   - Scopes from each server's `WWW-Authenticate` hint or protected-resource metadata. Read-only where the server allows it: Neon `read`, Amplitude `all:read`, Jotform `readOnly`, PostHog a read subset, Fireflies `askfred.read`.
@@ -46,5 +46,5 @@ Live check done: all 19 reach the vendor sign-in. Gamma moved to 123. Open: smal
   - `POST /api/v2/connectors/<id>/connect` returns a consent URL (PKCE S256, `/api/v1/connector-oauth/<id>/callback`) for 19; following them reaches the vendor sign-in or consent page.
   - **Gamma** answers 502 "did not accept AlianHub's sign-up (invalid_redirect_uri)".
   - Mixpanel, Webflow and Wix logos are wide wordmarks (about 3:1 to 4:1) and read very small in the 22px tile.
-- Gamma moved to task 123 (owner's choice): its registration accepts only redirect addresses Gamma allowlisted, so it needs a client from Gamma.
-- 2026-12-07: PagerDuty and Render had not reached 123; built there now (PagerDuty as a registered app, Render by API key).
+- Gamma moved to task 124 (owner's choice): its registration accepts only redirect addresses Gamma allowlisted, so it needs a client from Gamma.
+- 2026-12-07: PagerDuty and Render had not reached 124; built there now (PagerDuty as a registered app, Render by API key).

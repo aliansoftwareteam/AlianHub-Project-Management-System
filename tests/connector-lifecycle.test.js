@@ -570,7 +570,6 @@ describe('the routes register only when a provider is offered', () => {
 
     it('registers the generic routes while CONNECTORS names a registry provider, and none otherwise', () => {
         expect(routesOf()).toEqual([
-            'GET /api/v1/connector-oauth/client-metadata.json',
             'GET /api/v1/connector-oauth/:provider/callback',
             'GET /api/v2/connectors', 'GET /api/v2/connectors/members', 'GET /api/v2/connectors/catalog/:provider',
             'POST /api/v2/connectors/:provider/connect', 'POST /api/v2/connectors/:provider/complete', 'POST /api/v2/connectors/:provider/token',

@@ -1,6 +1,6 @@
 const { accountFromToken } = require('../../tokenAccount');
 
-/* Mixpanel's own MCP server (task 122): it signs clients up itself. Endpoints from its published metadata, read 2026-12-05. Its server asks for every scope it lists. */
+/* Mixpanel's own MCP server (task 123): it signs clients up itself. Endpoints from its published metadata, read 2026-12-05. Its server asks for every scope it lists. */
 module.exports = {
     id: 'mixpanel',
     name: 'Mixpanel',

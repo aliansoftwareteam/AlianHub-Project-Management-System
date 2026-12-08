@@ -102,6 +102,22 @@ describe('setting and removing a company app', () => {
         expect(wrapper.find('[data-test="ca-error-google"]').text()).toBe(t('Connectors.conn.client_secret_required'));
     });
 
+    it('never shows a set secret, and keeps it when a replace leaves the field blank', async () => {
+        const answers = { 'put /apps/google': () => ok({}) };
+        const wrapper = await open({ apps: [{ provider: 'google', clientId: 'cid-old' }], catalog: catalogOf({ companyAppSet: true }), answers });
+        await wrapper.find('[data-test="ca-edit-google"]').trigger('click');
+        const secret = wrapper.find('[data-test="ca-client-secret-google"]');
+        expect(secret.element.value).toBe('');
+        expect(secret.attributes('type')).toBe('password');
+        expect(secret.attributes('placeholder')).toBe(t('Connectors.conn.client_secret_kept'));
+        expect(wrapper.find('[data-test="ca-secret-eye-google"]').exists()).toBe(false);
+        await wrapper.find('[data-test="ca-client-id-google"]').setValue('cid-new');
+        serve({ catalog: catalogOf({ companyAppSet: true }), answers });
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+        expect(callsTo('put')).toEqual([['/apps/google', { clientId: 'cid-new', clientSecret: '' }]]);
+    });
+
     it('removes the company app after asking', async () => {
         const wrapper = await open({ catalog: catalogOf({ companyAppSet: true }), answers: { 'delete /apps/google': () => ok({}) } });
         serve({ catalog: catalogOf({ companyAppSet: false }), answers: { 'delete /apps/google': () => ok({}) } });

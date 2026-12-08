@@ -59,16 +59,6 @@ const publicApp = (r) => ({ provider: r.provider, clientId: r.clientId, extra: r
 
 const describeApps = async (companyId) => ((await appsDb(companyId, [{ companyId: String(companyId) }, { secretHandle: 0 }, { sort: { provider: 1 } }], 'find')) || []).map(plain).map(publicApp);
 
-/* For the owner or admin editing a company app: the secret is read back so the form can show it (behind a toggle).
- * Only the apps screen asks for this; every other reader gets describeApps. */
-const describeAppsForEdit = async (companyId) => {
-    const rows = ((await appsDb(companyId, [{ companyId: String(companyId) }, {}, { sort: { provider: 1 } }], 'find')) || []).map(plain);
-    return Promise.all(rows.map(async (r) => ({
-        ...publicApp(r),
-        clientSecret: (await secrets.resolve({ companyId: String(companyId), handle: r.secretHandle }).catch(() => null)) || '',
-    })));
-};
-
 /* A custom server's app is its own: the client it registered for this workspace, or the one its adder entered. No
  * instance, company or hosted app ever signs in to a server a workspace added (096). */
 const customApp = async ({ companyId, provider, actor }) => {
@@ -117,10 +107,6 @@ const resolveApp = async ({ companyId, provider, actor, definition: found = null
     if (instance) return instance;
     const definition = registry.get(provider);
     if (definition && definition.auth.registration === 'dynamic') return registeredApp({ companyId, provider, definition, actor });
-    if (definition && definition.auth.registration === 'metadata_document') {
-        if (!callbacks.clientMetadataUsable()) throw new AppError(CODE.NOT_FOUND, `${definition.name} signs AlianHub in by fetching its client document, which needs APIURL on https.`);
-        return { source: 'metadata_document', appId: null, clientId: callbacks.clientMetadataUrl(), clientSecret: '' };
-    }
     throw new AppError(CODE.NOT_FOUND, `No OAuth app is set for ${provider}.`);
 };
 
@@ -132,7 +118,7 @@ const extraProblems = (extra) => {
     return keys.some((k) => typeof extra[k] !== 'string' || extra[k].length > MAX_EXTRA_VALUE) ? ['each extra value is a string of at most 400 characters'] : [];
 };
 
-const appProblems = ({ provider, clientId, clientSecret, extra }) => {
+const appProblems = ({ provider, clientId, clientSecret, extra, secretKept = false }) => {
     const problems = [];
     if (!registry.get(provider)) problems.push(`unknown provider ${provider}`);
     else if (!registry.takesApp(provider)) problems.push(`${provider} signs in without an OAuth app`);
@@ -140,7 +126,7 @@ const appProblems = ({ provider, clientId, clientSecret, extra }) => {
     if (!id) problems.push('clientId is required');
     else if (id.length > MAX_CLIENT_ID) problems.push(`clientId is longer than ${MAX_CLIENT_ID} characters`);
     const secret = text(clientSecret);
-    if (!secret) problems.push('clientSecret is required');
+    if (!secret && !secretKept) problems.push('clientSecret is required');
     else if (secret.length > MAX_CLIENT_SECRET) problems.push(`clientSecret is longer than ${MAX_CLIENT_SECRET} characters`);
     problems.push(...extraProblems(extra));
     return problems;
@@ -158,20 +144,22 @@ const markReauth = async (companyId, provider) => {
 const actorIdOf = (actor) => String((actor && typeof actor === 'object' ? actor.id : actor) || '');
 
 /* Set or replace a workspace's own OAuth app for one provider. The secret goes to the secrets store by handle
- * and is never written to this row, returned or logged; without a usable store the create refuses (FR-16). */
+ * and is never written to this row, returned or logged; without a usable store the create refuses (FR-16).
+ * The secret is write-only, so a replace sent without one keeps the stored secret. */
 const setApp = async ({ companyId, provider, clientId, clientSecret, extra, actor } = {}) => {
-    const problems = appProblems({ provider, clientId, clientSecret, extra });
-    if (problems.length) throw new AppError(CODE.INVALID, problems.join('; '));
     const id = String(companyId);
+    const existing = registry.get(provider) ? await row(id, provider) : null;
+    const problems = appProblems({ provider, clientId, clientSecret, extra, secretKept: Boolean(existing) });
+    if (problems.length) throw new AppError(CODE.INVALID, problems.join('; '));
     const name = `${provider} OAuth app`;
-    const existing = await row(id, provider);
+    const newSecret = text(clientSecret);
     const now = new Date();
     const cleanExtra = extra && Object.keys(extra).length ? { ...extra } : undefined;
 
     let secretHandle;
     if (existing) {
         secretHandle = existing.secretHandle;
-        await secrets.rotate({ companyId: id, handle: secretHandle, value: clientSecret, actor });
+        if (newSecret) await secrets.rotate({ companyId: id, handle: secretHandle, value: clientSecret, actor });
         // An omitted `extra` on replace clears the old one, so the row only ever holds what was last sent.
         const set = { clientId: text(clientId), setBy: actorIdOf(actor), updatedAt: now };
         const change = cleanExtra ? { $set: { ...set, extra: cleanExtra } } : { $set: set, $unset: { extra: '' } };
@@ -209,4 +197,4 @@ const removeApp = async ({ companyId, provider, actor } = {}) => {
     return { provider: String(provider), op: 'remove' };
 };
 
-module.exports = { CODE, AppError, instanceApp, resolveApp, companyProviders, describeApps, describeAppsForEdit, appProblems, setApp, removeApp };
+module.exports = { CODE, AppError, instanceApp, resolveApp, companyProviders, describeApps, appProblems, setApp, removeApp };

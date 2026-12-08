@@ -19,7 +19,7 @@ Each logo is the trademark of its owner and is shown only to identify that app o
 | `klaviyo.png` | The app icon Klaviyo publishes on [klaviyo.com](https://www.klaviyo.com) | Klaviyo's own |
 | `jotform.png` | The app icon Jotform publishes on [jotform.com](https://www.jotform.com) | Jotform's own |
 
-Fetched on 2026-11-13 through the [Iconify API](https://api.iconify.design) and wisprflow.ai; the task 122 and 124 logos on 2026-12-05 through the Iconify API; the task 123 logos and the rest on 2026-12-07 through the Iconify API and each vendor's site.
+Fetched on 2026-11-13 through the [Iconify API](https://api.iconify.design) and wisprflow.ai; the task 123 and 125 logos on 2026-12-05 through the Iconify API; the task 124 logos and the rest on 2026-12-07 through the Iconify API and each vendor's site.
 
 ## MIT licence (theSVG)
 

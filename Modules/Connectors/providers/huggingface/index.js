@@ -1,6 +1,6 @@
 const { accountFromToken } = require('../../tokenAccount');
 
-/* Hugging Face's own MCP server (task 122): its token endpoint takes only confidential clients, so the sign-up asks for a secret. Endpoints from its published metadata, read 2026-12-05. */
+/* Hugging Face's own MCP server (task 123): its token endpoint takes only confidential clients, so the sign-up asks for a secret. Endpoints from its published metadata, read 2026-12-05. */
 module.exports = {
     id: 'huggingface',
     name: 'Hugging Face',

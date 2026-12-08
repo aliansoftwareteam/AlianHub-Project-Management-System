@@ -24,20 +24,11 @@ const readCookie = (req, name) => {
     return parse(headers.cookie)[name] || '';
 };
 
-const OFF = ['off', 'false', '0', 'no'];
-
-/* SESSION_COOKIE_SECURE=off lets a production build be signed in to over plain http on a LAN
- * address: a browser drops a Secure cookie there, and a Domain naming the proxied host. */
-const secureCookies = () => process.env.NODE_ENV === 'production'
-    && !OFF.includes(String(process.env.SESSION_COOKIE_SECURE || '').trim().toLowerCase());
-
-const cookieDomain = (req) => (secureCookies() && req && req.hostname ? req.hostname : undefined);
-
 /* Clearing must name the same domain and path the cookie was set with or the
  * browser keeps it; httpOnly/secure/sameSite do not affect the match. */
 const clearOptions = (req) => ({
     path: '/',
-    domain: cookieDomain(req),
+    domain: process.env.NODE_ENV === 'production' && req && req.hostname ? req.hostname : undefined,
 });
 
 const clearAuthCookies = (res, req) => {
@@ -56,4 +47,4 @@ const handshakeToken = (handshake) => {
     return sent || readCookie(handshake, 'accessToken') || '';
 };
 
-module.exports = { parse, readCookie, clearOptions, clearAuthCookies, handshakeToken, httpOnlyCookies, secureCookies, cookieDomain };
+module.exports = { parse, readCookie, clearOptions, clearAuthCookies, handshakeToken, httpOnlyCookies };

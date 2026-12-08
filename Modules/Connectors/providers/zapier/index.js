@@ -1,6 +1,6 @@
 const { accountFromToken } = require('../../tokenAccount');
 
-/* Zapier's MCP server signs clients up itself. Endpoints from its published metadata, read 2026-12-05 (task 124). */
+/* Zapier's MCP server signs clients up itself. Endpoints from its published metadata, read 2026-12-05 (task 125). */
 module.exports = {
     id: 'zapier',
     name: 'Zapier',

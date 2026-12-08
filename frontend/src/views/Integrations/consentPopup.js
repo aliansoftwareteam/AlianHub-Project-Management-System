@@ -6,8 +6,19 @@ const MARK = "ah.connector.popup";
 const CHANNEL = "ah.connector.return";
 const WIDTH = 520;
 const HEIGHT = 680;
+// A provider's sign-in state lives ten minutes, so an older mark is from a window that was closed halfway.
+const MARK_TTL_MS = 10 * 60 * 1000;
 
 let listening = null;
+
+const markedProvider = () => {
+    try {
+        const mark = JSON.parse(window.localStorage.getItem(MARK) || "null");
+        return mark && typeof mark.provider === "string" && Date.now() - Number(mark.at) < MARK_TTL_MS ? mark.provider : "";
+    } catch (e) {
+        return "";
+    }
+};
 
 const features = () => {
     const left = Math.round(window.screenX + Math.max(0, (window.outerWidth - WIDTH) / 2));
@@ -30,7 +41,7 @@ export const openConsent = (url, provider) => {
         window.location.assign(url);
         return false;
     }
-    window.localStorage.setItem(MARK, provider);
+    window.localStorage.setItem(MARK, JSON.stringify({ provider, at: Date.now() }));
     listening = new window.BroadcastChannel(CHANNEL);
     listening.onmessage = (event) => {
         if (!event.data || event.data.connector !== provider || typeof event.data.hash !== "string") return;
@@ -52,7 +63,7 @@ export const answerConsentPopup = () => {
     if (at < 0) return false;
     const params = new URLSearchParams(hash.slice(at + 1));
     const provider = params.get("connector");
-    if (!provider || window.localStorage.getItem(MARK) !== provider || typeof window.BroadcastChannel !== "function") return false;
+    if (!provider || markedProvider() !== provider || typeof window.BroadcastChannel !== "function") return false;
     window.localStorage.removeItem(MARK);
     const channel = new window.BroadcastChannel(CHANNEL);
     channel.postMessage({ connector: provider, hash });

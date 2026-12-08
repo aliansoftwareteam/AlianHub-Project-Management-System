@@ -54,17 +54,23 @@ const wellKnown = (base, name) => {
     return [...(path ? [new URL(`${base.origin}/.well-known/${name}${path}`)] : []), new URL(`${base.origin}/.well-known/${name}`)];
 };
 
-const metadataOf = async (context, address) => {
+const allowed = (definition, text) => {
+    const url = httpsUrl(text);
+    return url && endpoint.hostAllowed(definition.egressHosts, url.hostname) ? url : null;
+};
+
+const metadataOf = async (context, definition, address) => {
     const resource = await firstJson(context, wellKnown(address, 'oauth-protected-resource'));
     const servers = resource && Array.isArray(resource.authorization_servers) ? resource.authorization_servers : [];
-    const issuer = httpsUrl(servers[0]);
+    const issuer = allowed(definition, servers[0]);
     if (!issuer) return null;
     return firstJson(context, [...wellKnown(issuer, 'oauth-authorization-server'), ...wellKnown(issuer, 'openid-configuration')]);
 };
 
-const allowed = (definition, text) => {
-    const url = httpsUrl(text);
-    return url && endpoint.hostAllowed(definition.egressHosts, url.hostname) ? url : null;
+const keep = (key, definition) => {
+    const now = Date.now();
+    for (const [old, entry] of cache) if (entry.until <= now) cache.delete(old);
+    cache.set(key, { definition, until: now + TTL_MS });
 };
 
 /* The definition this connection signs in with: the endpoints its server named, its own host and theirs as the
@@ -77,7 +83,7 @@ const definitionAt = async ({ companyId, actor, definition, address }) => {
     const hit = cache.get(key);
     if (hit && hit.until > Date.now()) return hit.definition;
 
-    const meta = await metadataOf({ companyId, actor }, at);
+    const meta = await metadataOf({ companyId, actor }, definition, at);
     const unknown = new DiscoveryError(`${definition.name} did not say how to sign in at that address.`);
     if (!meta) throw unknown;
     const authorize = allowed(definition, meta.authorization_endpoint);
@@ -102,8 +108,8 @@ const definitionAt = async ({ companyId, actor, definition, address }) => {
         egressHosts: [...new Set([at.hostname, authorize.hostname, token.hostname, registration.hostname])],
         registrationKey: `${definition.id}@${crypto.createHash('sha256').update(registration.href).digest('hex').slice(0, 24)}`,
     };
-    cache.set(key, { definition: found, until: Date.now() + TTL_MS });
+    keep(key, found);
     return found;
 };
 
-module.exports = { definitionAt, DiscoveryError };
+module.exports = { definitionAt, DiscoveryError, cache };

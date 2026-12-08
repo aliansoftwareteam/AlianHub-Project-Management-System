@@ -33,53 +33,19 @@
             <form v-if="editing === item.provider" class="ca__form" novalidate @submit.prevent="save(item)">
                 <label class="ca__field">
                     <span class="ah-field__label">{{ $t('Connectors.conn.client_id') }}</span>
-                    <span class="ca__secret">
-                        <input
-                            v-model="draft.clientId"
-                            class="ah-input ca__secret-input"
-                            :type="showClientId ? 'text' : 'password'"
-                            name="ah-connector-client-id"
-                            autocomplete="new-password"
-                            spellcheck="false"
-                            :data-test="`ca-client-id-${item.provider}`"
-                            @input="problem = ''"
-                        />
-                        <button
-                            type="button"
-                            class="ca__eye"
-                            :aria-label="showClientId ? $t('Connectors.conn.hide_client_id') : $t('Connectors.conn.show_client_id')"
-                            :aria-pressed="showClientId"
-                            :data-test="`ca-client-id-eye-${item.provider}`"
-                            @click="showClientId = !showClientId"
-                        >
-                            <ShellIcon :name="showClientId ? 'eyeOff' : 'eye'" :size="15" />
-                        </button>
-                    </span>
+                    <input v-model="draft.clientId" class="ah-input" type="text" :data-test="`ca-client-id-${item.provider}`" @input="problem = ''" />
                 </label>
                 <label class="ca__field">
                     <span class="ah-field__label">{{ $t('Connectors.conn.client_secret') }}</span>
-                    <span class="ca__secret">
-                        <input
-                            v-model="draft.clientSecret"
-                            class="ah-input ca__secret-input"
-                            :type="showSecret ? 'text' : 'password'"
-                            name="ah-connector-client-secret"
-                            autocomplete="new-password"
-                            spellcheck="false"
-                            :data-test="`ca-client-secret-${item.provider}`"
-                            @input="problem = ''"
-                        />
-                        <button
-                            type="button"
-                            class="ca__eye"
-                            :aria-label="showSecret ? $t('Connectors.conn.hide_secret') : $t('Connectors.conn.show_secret')"
-                            :aria-pressed="showSecret"
-                            :data-test="`ca-secret-eye-${item.provider}`"
-                            @click="showSecret = !showSecret"
-                        >
-                            <ShellIcon :name="showSecret ? 'eyeOff' : 'eye'" :size="15" />
-                        </button>
-                    </span>
+                    <input
+                        v-model="draft.clientSecret"
+                        class="ah-input"
+                        type="password"
+                        autocomplete="new-password"
+                        :placeholder="item.companyAppSet ? $t('Connectors.conn.client_secret_kept') : ''"
+                        :data-test="`ca-client-secret-${item.provider}`"
+                        @input="problem = ''"
+                    />
                 </label>
                 <p v-if="problem" class="ah-field__error" role="alert" :data-test="`ca-error-${item.provider}`">{{ problem }}</p>
                 <div class="ca__actions">
@@ -120,7 +86,6 @@ import * as env from "@/config/env";
 import { isOwnerOrAdmin } from "@/utils/roles";
 import { isLoaded, keptRef, markLoaded } from "./workspaceCache";
 import { forgetConnectors } from "./connectorCache";
-import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
 
 defineOptions({ name: "CompanyApps" });
 
@@ -134,8 +99,6 @@ const loadError = ref("");
 const editing = ref("");
 const draft = reactive({ clientId: "", clientSecret: "" });
 const problem = ref("");
-const showSecret = ref(false);
-const showClientId = ref(false);
 const busy = ref(false);
 const removingProvider = ref("");
 const copied = ref("");
@@ -177,17 +140,13 @@ const open = (item) => {
     rowNotice.value = "";
     const existing = configuredApp(item.provider);
     draft.clientId = existing?.clientId || "";
-    draft.clientSecret = existing?.clientSecret || "";
-    showSecret.value = false;
-    showClientId.value = false;
+    draft.clientSecret = "";
 };
 const close = () => {
     editing.value = "";
     chosen.value = "";
     problem.value = "";
     draft.clientSecret = "";
-    showSecret.value = false;
-    showClientId.value = false;
 };
 
 const copy = async (item) => {
@@ -204,7 +163,7 @@ const save = async (item) => {
     const clientId = draft.clientId.trim();
     const clientSecret = draft.clientSecret.trim();
     if (!clientId) { problem.value = t("Connectors.conn.client_id_required"); return; }
-    if (!clientSecret) { problem.value = t("Connectors.conn.client_secret_required"); return; }
+    if (!clientSecret && !item.companyAppSet) { problem.value = t("Connectors.conn.client_secret_required"); return; }
     busy.value = true;
     problem.value = "";
     try {
@@ -294,11 +253,6 @@ watch([() => route?.query?.app, () => catalog.value.length], goToChosen, { immed
 .ca__form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; align-items: start; }
 .ca__form > .ah-field__error, .ca__form > .ca__actions { grid-column: 1 / -1; }
 .ca__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.ca__secret { position: relative; display: block; }
-.ca__secret-input { width: 100%; padding-right: 36px; box-sizing: border-box; }
-.ca__eye { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-chip); background: transparent; color: var(--ink-2); cursor: pointer; }
-.ca__eye:hover { color: var(--ink); background: var(--surface-hover); }
-.ca__eye:focus-visible { outline: none; box-shadow: var(--focus); }
 .ca__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ca__danger { color: var(--danger-ink, var(--ink)); }
 .ca__ok { color: var(--ink); }

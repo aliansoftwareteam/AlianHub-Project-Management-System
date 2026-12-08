@@ -13,7 +13,7 @@ import en from '@/locales/en.js';
 const i18n = config.global.plugins[0];
 i18n.global.setLocaleMessage('en', en);
 
-/* Task 124: the sign-in dialog asks for the address of a member's own server, connects a server that needs no
+/* Task 125: the sign-in dialog asks for the address of a member's own server, connects a server that needs no
  * sign-in, and sends the address with a pasted key or an OAuth start. */
 
 const posted = () => apiRequest.mock.calls.map(([, url, body]) => [url.replace(/^.*\/connectors/, ''), body]);

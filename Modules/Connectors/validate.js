@@ -6,7 +6,7 @@ const SCOPE_PARAM = /^[a-z_]{1,40}$/;
 const SCOPE_SEPARATORS = Object.freeze([' ', ',']);
 const REVOKE_WITH = Object.freeze(['refresh', 'access']);
 const TRANSPORT = Object.freeze({ API: 'api', MCP: 'mcp' });
-const REGISTRATION = Object.freeze(['dynamic', 'metadata_document']);
+const REGISTRATION = Object.freeze(['dynamic']);
 const REGISTRATION_AUTH = Object.freeze(['none', 'client_secret_post']);
 const TOKEN_AUTH = Object.freeze(['client_secret_post', 'client_secret_basic']);
 
@@ -29,14 +29,7 @@ const hostOf = (url) => {
 /* A client a server registers for itself has no secret, so PKCE is what ties the token to the attempt. */
 const registrationProblems = (auth, hosts) => {
     if (auth.registration === undefined) return auth.registrationUrl === undefined ? [] : ['auth.registrationUrl is set but auth.registration is not'];
-    if (!REGISTRATION.includes(auth.registration)) return ['auth.registration must be dynamic, metadata_document or left out'];
-    if (auth.registration === 'metadata_document') {
-        return [
-            ...(auth.registrationUrl === undefined ? [] : ['auth.registration metadata_document takes no registrationUrl']),
-            ...(auth.registrationAuth === undefined ? [] : ['auth.registration metadata_document takes no registrationAuth']),
-            ...(auth.pkce === 'S256' ? [] : ['auth.registration needs pkce S256']),
-        ];
-    }
+    if (!REGISTRATION.includes(auth.registration)) return ['auth.registration must be dynamic or left out'];
     const problems = [];
     const host = hostOf(auth.registrationUrl);
     if (!host) problems.push('auth.registrationUrl is not an https URL');

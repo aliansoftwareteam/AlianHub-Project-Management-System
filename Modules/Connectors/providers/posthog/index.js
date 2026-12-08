@@ -1,6 +1,6 @@
 const { accountFromToken } = require('../../tokenAccount');
 
-/* PostHog's own MCP server (task 122): it signs clients up itself. Endpoints from its published metadata, read 2026-12-05. Read scopes only. */
+/* PostHog's own MCP server (task 123): it signs clients up itself. Endpoints from its published metadata, read 2026-12-05. Read scopes only. */
 module.exports = {
     id: 'posthog',
     name: 'PostHog',

@@ -17,7 +17,7 @@
 Core, 11 provider folders, connect dialog, tests and docs done. Live test at module level passed; a full UI test waits for the dev server (see Blockers).
 
 ## Blockers
-- The dev server on 4000/8080 belongs to another session (task 123) working in the same folder; the new ids are not in `.env` `CONNECTORS` yet, so the UI does not offer them until `CONNECTORS` gets the 11 ids and the server restarts.
+- The dev server on 4000/8080 belongs to another session (task 124) working in the same folder; the new ids are not in `.env` `CONNECTORS` yet, so the UI does not offer them until `CONNECTORS` gets the 11 ids and the server restarts.
 - Real accounts are needed for the signed-in connections (Datadog, n8n, Zoho, Azure DevOps, Zapier, Make, Exa, Firecrawl).
 
 ## Decisions
@@ -27,9 +27,9 @@ Core, 11 provider folders, connect dialog, tests and docs done. Live test at mod
   - Zoho Mail / CRM: the console's server address carries its key, so the whole address is a secret variable on `*.zohomcp.com`, with no other sign-in. Only the .com data centre host is confirmed.
   - n8n: only n8n Cloud (`*.app.n8n.cloud`) so the connector never reaches a member-chosen host; self-hosted n8n uses a custom app (task 096).
   - Azure DevOps: organisation variable + Entra app (company or instance), since Entra has no dynamic registration.
-  - Microsoft 365: deferred. The per-tenant Teams/OneDrive/SharePoint servers are preview, Microsoft says not to use them in new projects, each is a separate server (one connection = one URL), and the scopes are unconfirmed. Work IQ needs a Copilot licence. Candidate for task 123 or its own task.
+  - Microsoft 365: deferred. The per-tenant Teams/OneDrive/SharePoint servers are preview, Microsoft says not to use them in new projects, each is a separate server (one connection = one URL), and the scopes are unconfirmed. Work IQ needs a Copilot licence. Candidate for task 124 or its own task.
   - Razorpay: deferred. `mcp.razorpay.com` did not resolve in DNS on 2026-12-05 and the server takes HTTP Basic, not Bearer.
-- Zapier is kept because it is in the task and `UPDATED_CONNECTORS_LIST.md` as an MCP URL app, although an earlier note said not to list hosted platforms; flagged to the user.
+- Zapier is kept because it is in the task and `Tasks/active/123-connectors-self-signin-mcp-apps/resources/connectors-list.md` as an MCP URL app, although an earlier note said not to list hosted platforms; flagged to the user.
 - A connection with its own address reaches that host alone, not the other sites or sign-in hosts of its definition.
 - The connect list and detail answer `vars` only for apps that have them, so every existing response is unchanged.
 
@@ -43,7 +43,7 @@ Core, 11 provider folders, connect dialog, tests and docs done. Live test at mod
 ## Log
 
 ### 2026-12-05
-- Task created from `UPDATED_CONNECTORS_LIST.md` (phase 3 of 3).
+- Task created from `Tasks/active/123-connectors-self-signin-mcp-apps/resources/connectors-list.md` (phase 3 of 3).
 - Moved to active. Researched all 13 servers; decisions above.
 - Core: `endpoint.js` (variables, host patterns, secret addresses), `validate.js` (`mcp.vars`, `*.` hosts, `auth.none`, key-only), `registry.js` (`none` sign-in, `takesApp`), `connection.js` (`connectOpen`, `saveToken` with vars, `endpointFor`/`endpointOf`, open rows), call sites in `connectionTools.js` and `toolRunner.js` read the connection's address only for apps with variables.
 - Bug found in review: the Company OAuth apps screen listed no-sign-in and key-only apps; now only apps that can use an app are listed and `setApp` refuses the others.

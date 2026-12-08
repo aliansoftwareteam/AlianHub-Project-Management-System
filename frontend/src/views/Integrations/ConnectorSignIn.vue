@@ -153,7 +153,7 @@ const oauth = computed(() => takesOauth(props.row));
 const token = computed(() => takesToken(props.row));
 const open = computed(() => takesNone(props.row));
 
-/* The address of the person's own server (task 124). A value already held is offered again, except a secret one,
+/* The address of the person's own server (task 125). A value already held is offered again, except a secret one,
  * which the server never sends back. */
 const fields = computed(() => (props.row.vars || []).filter((spec) => !spec.known));
 const heldVars = (props.row.connection && props.row.connection.vars) || {};

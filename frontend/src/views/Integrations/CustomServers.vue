@@ -120,6 +120,7 @@ import ConnectorTile from "./ConnectorTile.vue";
 import ConnectorConfirmDialog from "./ConnectorConfirmDialog.vue";
 import { connectStateOf } from "./connectorCatalog";
 import { forgetConnectors } from "./connectorCache";
+import { openConsent } from "./consentPopup";
 
 defineOptions({ name: "CustomServers" });
 
@@ -210,7 +211,7 @@ const requestConnect = async (s) => {
 
 const connect = async (s) => {
     const res = await act(s, () => apiRequest("post", `${env.CONNECTORS}/${s.provider}/connect`, { products: [] }), "Connectors.custom.connect_failed");
-    if (res && res.data.data?.url) window.location.assign(res.data.data.url);
+    if (res && res.data.data?.url) openConsent(res.data.data.url);
 };
 
 const saveToken = async (s) => {
