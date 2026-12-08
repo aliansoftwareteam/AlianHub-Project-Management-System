@@ -2,7 +2,7 @@ const sesstionCtr = require("../Auth/session.js");
 const { generateTokenV2Fun, sessionRefusalFor } = require("../Auth/controller/authHelpers");
 const config = require("../../Config/config");
 const logger = require("../../Config/loggerConfig");
-const { httpOnlyCookies } = require("../../Config/cookies");
+const { httpOnlyCookies, secureCookies, cookieDomain } = require("../../Config/cookies");
 const serviceCtr = require("../serviceFunction.js");
 const { requestAddress } = require('../../utils/requestAddress');
 const workspaceHint = require('../Auth/helpers/workspaceHint');
@@ -33,9 +33,9 @@ const finalizeSsoSession = (req, res, uid, companyId, redirect = '') => {
                 if (!(gData && gData.status)) return fail('token');
                 const setCookie = {
                     httpOnly: httpOnlyCookies(),
-                    secure: config.NODE_ENV === 'production',
+                    secure: secureCookies(),
                     sameSite: 'Lax',
-                    domain: process.env.NODE_ENV === 'production' ? req.hostname : undefined,
+                    domain: cookieDomain(req),
                 };
                 res.cookie('refreshToken', sData.data.refreshToken, { ...setCookie, maxAge: Number(process.env.SESSIONEXPIREDTIME || 172800) * 1000 });
                 res.cookie('accessToken', gData.token, { ...setCookie, maxAge: serviceCtr.convertToSeconds(process.env.JWT_EXP) * 1000 });

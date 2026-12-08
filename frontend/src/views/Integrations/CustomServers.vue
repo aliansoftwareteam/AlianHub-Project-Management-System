@@ -169,7 +169,7 @@ const load = async () => {
         servers.value = res.data.data.servers || [];
         mayAdd.value = res.data.data.mayAdd === true;
         addsWithApproval.value = res.data.data.addsWithApproval === true;
-        emit("ready", { mayAdd: mayAdd.value, names: Object.fromEntries(servers.value.map((s) => [s.provider, s.name])) });
+        emit("ready", { mayAdd: mayAdd.value, names: Object.fromEntries(servers.value.map((s) => [s.provider, s.name])), servers: servers.value });
         servers.value.forEach((s) => {
             if (!apps[s.serverId]) apps[s.serverId] = { clientId: "", clientSecret: "" };
             if (!(s.serverId in errors)) errors[s.serverId] = "";
@@ -271,7 +271,7 @@ const openPage = (s, query = {}) => router.push({ name: CONNECTOR_ROUTE, params:
 
 const startAdd = () => { adding.value = true; };
 
-defineExpose({ startAdd });
+defineExpose({ startAdd, reload: load });
 
 onMounted(load);
 </script>

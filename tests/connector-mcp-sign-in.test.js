@@ -142,7 +142,7 @@ describe('a definition that signs in without a registered app', () => {
     it('refuses a registration without PKCE or off its hosts, and a pasted token with no account to read', () => {
         expect(validate({ ...selfreg, auth: { ...selfreg.auth, pkce: null } })).toContain('auth.registration needs pkce S256');
         expect(validate({ ...selfreg, auth: { ...selfreg.auth, registrationUrl: 'https://elsewhere.test/register' } })).toContain('auth.registrationUrl host elsewhere.test is not in egressHosts');
-        expect(validate({ ...selfreg, auth: { ...selfreg.auth, registration: 'static' } })).toContain('auth.registration must be dynamic or left out');
+        expect(validate({ ...selfreg, auth: { ...selfreg.auth, registration: 'static' } })).toContain('auth.registration must be dynamic, metadata_document or left out');
         expect(validate({ ...pat, account: undefined })).toEqual(expect.arrayContaining(['readAccount is not a function', 'auth.personalToken needs account, to name the account a pasted token belongs to']));
     });
 

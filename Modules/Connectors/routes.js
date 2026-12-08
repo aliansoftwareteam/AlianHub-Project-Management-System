@@ -6,6 +6,8 @@ const picker = require('./pickerController');
 const custom = require('./customController');
 const customFlag = require('./customFlag');
 const registry = require('./registry');
+const clientMetadata = require('./clientMetadata');
+const { CLIENT_METADATA_PATH } = require('./callbacks');
 const { agentsRefused } = require('../Agents/guard');
 
 // Connecting or ending a connection calls the provider.
@@ -30,6 +32,7 @@ const appRoutes = (app) => {
  * provider id in `/:provider/connect` never collides with them. */
 const genericRoutes = (app) => {
     // Outside the /api/v2/connectors prefix on purpose: a provider's redirect carries no session.
+    app.get(CLIENT_METADATA_PATH, callbackLimiter, clientMetadata.serve);
     app.get('/api/v1/connector-oauth/:provider/callback', callbackLimiter, providers.callback);
     // A person's own connections and the providers offered to the workspace: any member with a seat, never a guest or an API token. No route returns a token.
     app.get('/api/v2/connectors', providers.list);

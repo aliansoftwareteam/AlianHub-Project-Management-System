@@ -6,6 +6,7 @@ const egressContext = require('../Agents/engine/egressContext');
 const registry = require('./registry');
 const connections = require('./resolveConnection');
 const mcpClient = require('./mcpClient');
+const endpoint = require('./endpoint');
 
 // What a server says about a tool is outside content: kept bounded, shown as the app's own words, never trusted.
 
@@ -155,9 +156,10 @@ const listFor = async ({ companyId, userId, provider, reuse = false }) => {
     try {
         if (!found) {
             const token = await connection.getAccessToken();
+            const at = await endpoint.fixedOr(definition, { companyId, connectionId: connection.connectionId });
             found = await egressContext.run(
                 { companyId: String(companyId), actor: String(userId) },
-                () => mcpClient.listTools({ provider, url: definition.mcp.url, hosts: definition.egressHosts, token, onServer: (text) => { overview = text; } }),
+                () => mcpClient.listTools({ provider, url: at.url, hosts: at.hosts, token, onServer: (text) => { overview = text; } }),
             );
             remote.set(key, { at: Date.now(), found, overview });
         }

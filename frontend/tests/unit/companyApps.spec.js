@@ -69,6 +69,15 @@ describe('who can manage the company OAuth apps', () => {
         expect(row.find('[data-test="ca-source-google"]').text()).toBe(t('Connectors.conn.source_instance'));
         expect(row.text()).toContain('https://api.example.com/api/v1/connector-oauth/google/callback');
     });
+
+    it('says an app that signs itself up needs no app, and one that does not cannot be used without one', async () => {
+        const wrapper = await open({ catalog: [
+            ...catalogOf({ provider: 'ahrefs', name: 'Ahrefs', hasInstanceApp: false, selfRegisters: true }),
+            ...catalogOf({ provider: 'zoom', name: 'Zoom', hasInstanceApp: false, selfRegisters: false }),
+        ] });
+        expect(wrapper.find('[data-test="ca-source-ahrefs"]').text()).toBe(t('Connectors.conn.source_self'));
+        expect(wrapper.find('[data-test="ca-source-zoom"]').text()).toBe(t('Connectors.conn.source_none'));
+    });
 });
 
 describe('setting and removing a company app', () => {

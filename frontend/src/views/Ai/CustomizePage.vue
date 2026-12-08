@@ -34,7 +34,7 @@
                             :available="flags.registry"
                             :guest="isGuest"
                             :privileged="privileged"
-                            @open-workspace="choose(CUSTOMIZE_TAB.WORKSPACE)"
+                            @open-workspace="openApp"
                         />
                         <ConnectYourAi v-else-if="tab === CUSTOMIZE_TAB.CONNECT_AI" embedded />
                         <ConnectorsWorkspace
@@ -99,7 +99,15 @@ const tabButtons = ref([]);
 const choose = (key) => {
     if (key === tab.value) return;
     const query = { ...route.query, tab: key };
+    delete query.app;
     if (key === CUSTOMIZE_TAB.CONNECTORS) delete query.tab;
+    router.replace({ query });
+};
+
+/* "Set up" on a card names its app, so the Workspace tab opens on that app's box. */
+const openApp = (provider) => {
+    const query = { ...route.query, tab: CUSTOMIZE_TAB.WORKSPACE };
+    if (provider) query.app = String(provider);
     router.replace({ query });
 };
 

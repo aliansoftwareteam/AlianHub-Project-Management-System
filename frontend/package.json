@@ -5,11 +5,11 @@
   "license": "AGPL-3.0-or-later",
   "author": "Alian Software <https://alianhub.com>",
   "scripts": {
-    "serve": "vue-cli-service serve",
-    "build": "vue-cli-service build",
+    "serve": "node --max-old-space-size=4096 node_modules/@vue/cli-service/bin/vue-cli-service.js serve",
+    "build": "node --max-old-space-size=4096 node_modules/@vue/cli-service/bin/vue-cli-service.js build",
     "lint": "vue-cli-service lint",
     "test": "vitest run",
-    "build-report": "vue-cli-service build --report"
+    "build-report": "node --max-old-space-size=4096 node_modules/@vue/cli-service/bin/vue-cli-service.js build --report"
   },
   "dependencies": {
     "@chargebee/chargebee-js-vue-wrapper": "0.3.2",

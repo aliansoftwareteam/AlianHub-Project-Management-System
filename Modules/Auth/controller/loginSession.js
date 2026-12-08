@@ -6,7 +6,7 @@ const logger = require("../../../Config/loggerConfig");
 const serviceCtr = require("../../serviceFunction.js")
 const sendMail = require("../../service.js");
 const { removeCacheAndCookie } = require("../../../Config/jwt.js");
-const { readCookie, clearOptions, httpOnlyCookies } = require("../../../Config/cookies");
+const { readCookie, clearOptions, httpOnlyCookies, secureCookies, cookieDomain } = require("../../../Config/cookies");
 const helperCtr = require("../helper.js");
 const sesstionCtr = require("../session.js");
 const refreshSession = require("../helpers/refreshSession");
@@ -116,9 +116,9 @@ const finalizeSession = async (req, res, uid, next, onSuccess) => {
             const setCookie = {
                 maxAge: serviceCtr.convertToSeconds(process.env.JWT_EXP)*1000,
                 httpOnly: httpOnlyCookies(),
-                secure: config.NODE_ENV === "production",
+                secure: secureCookies(),
                 sameSite: config.NODE_ENV === "production" ? "Strict" : "Lax",
-                domain: process.env.NODE_ENV === "production" ? req.hostname : undefined,
+                domain: cookieDomain(req),
             };
             res.cookie("refreshToken", sData.data.refreshToken, { ...setCookie, maxAge: Number(process.env.SESSIONEXPIREDTIME || 172800)*1000 });
             res.cookie("accessToken", gData.token, { ...setCookie });
@@ -248,7 +248,7 @@ exports.logout = async (req, res) => {
             return;
         }
         const deleteCookie = { 
-            domain: process.env.NODE_ENV === "production" ? req.hostname : undefined,
+            domain: cookieDomain(req),
             expires: new Date(0)
         }
         if (req.uid && mongoose.Types.ObjectId.isValid(String(req.uid))) {
@@ -317,9 +317,9 @@ exports.generateTokenV2 = async (req, res) => {
             }
             const setCookie = {
                 httpOnly: httpOnlyCookies(),
-                secure: config.NODE_ENV === "production",
+                secure: secureCookies(),
                 sameSite: config.NODE_ENV === "production" ? "Strict" : "Lax",
-                domain: process.env.NODE_ENV === "production" ? req.hostname : undefined
+                domain: cookieDomain(req)
             };
             res.cookie("refreshToken", rotated.refreshToken, { ...setCookie, maxAge: Math.max(0, rotated.expiresAt * 1000 - Date.now()) });
             res.cookie("accessToken", gData.token, { ...setCookie, maxAge: serviceCtr.convertToSeconds(process.env.JWT_EXP)*1000 });

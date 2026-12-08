@@ -5,12 +5,13 @@
       "name": "alianhub-api",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "nodemon"],
-      "port": 4000
+      "port": 4000,
+      "autoPort": false
     },
     {
       "name": "alianhub-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "serve"],
+      "runtimeArgs": ["--prefix", "frontend", "run", "serve", "--", "--host", "0.0.0.0"],
       "port": 8080
     },
     {

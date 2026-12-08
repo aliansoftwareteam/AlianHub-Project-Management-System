@@ -103,11 +103,15 @@ exports.detail = handle('read one connector', 'Connector fetched.', async (who, 
     return data || undefined;
 });
 
-exports.connect = handle('start a connection', 'Continue with the provider.', connectsApps((who, req, res) => {
+const varsOf = (body) => ((body || {}).vars && typeof body.vars === 'object' && !Array.isArray(body.vars) ? body.vars : {});
+
+/* A server that needs no sign-in is connected at once and answers the connection; any other answers where to sign in. */
+exports.connect = handle('start a connection', 'Continue with the provider.', connectsApps(async (who, req, res) => {
     const provider = providerOf(req, res);
-    return provider ? connection.start({
-        companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, products: productsOf(req.body), origin: originOf(req),
-    }) : undefined;
+    if (!provider) return undefined;
+    const base = { companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, vars: varsOf(req.body) };
+    if (registry.signIns(provider).includes(registry.SIGN_IN.NONE)) return { connection: await connection.connectOpen({ ...base, actor: who.actor }) };
+    return connection.start({ ...base, products: productsOf(req.body), origin: originOf(req) });
 }));
 
 exports.complete = handle('complete a connection', 'Connected.', connectsApps((who, req, res) => {
@@ -120,7 +124,9 @@ exports.complete = handle('complete a connection', 'Connected.', connectsApps((w
 exports.saveToken = handle('connect with a token', 'Connected.', connectsApps((who, req, res) => {
     const provider = providerOf(req, res);
     if (!provider) return undefined;
-    return thenAcceptTools(who, provider, connection.saveToken({ companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, token: (req.body || {}).token, actor: who.actor }));
+    return thenAcceptTools(who, provider, connection.saveToken({
+        companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, token: (req.body || {}).token, vars: varsOf(req.body), actor: who.actor,
+    }));
 }));
 
 exports.setProducts = handle('change a connection\'s products', 'Products updated.', connectsApps(async (who, req, res) => {

@@ -1,6 +1,6 @@
 /* Sprint 8 slice 11: session cookies travel with the request and the server
  * reads them when no explicit header is sent. */
-const { parse, readCookie, clearOptions, clearAuthCookies, handshakeToken } = require('../Config/cookies');
+const { parse, readCookie, clearOptions, clearAuthCookies, handshakeToken, secureCookies, cookieDomain } = require('../Config/cookies');
 
 describe('cookie reads', () => {
     it('parses a cookie header into values', () => {
@@ -35,6 +35,26 @@ describe('cookie clears match how the cookies were set', () => {
         expect(clearOptions({ hostname: 'app.example.test' })).toEqual({ path: '/', domain: undefined });
         process.env.NODE_ENV = 'production';
         expect(clearOptions({ hostname: 'app.example.test' })).toEqual({ path: '/', domain: 'app.example.test' });
+    });
+
+    it('drops Secure and the domain in production when SESSION_COOKIE_SECURE is off, for plain http on a LAN', () => {
+        const OLD_FLAG = process.env.SESSION_COOKIE_SECURE;
+        process.env.NODE_ENV = 'production';
+        try {
+            delete process.env.SESSION_COOKIE_SECURE;
+            expect(secureCookies()).toBe(true);
+            expect(cookieDomain({ hostname: 'app.example.test' })).toBe('app.example.test');
+            process.env.SESSION_COOKIE_SECURE = 'off';
+            expect(secureCookies()).toBe(false);
+            expect(cookieDomain({ hostname: 'app.example.test' })).toBeUndefined();
+            expect(clearOptions({ hostname: 'app.example.test' })).toEqual({ path: '/', domain: undefined });
+            process.env.NODE_ENV = 'development';
+            process.env.SESSION_COOKIE_SECURE = 'on';
+            expect(secureCookies()).toBe(false);
+        } finally {
+            if (OLD_FLAG === undefined) delete process.env.SESSION_COOKIE_SECURE;
+            else process.env.SESSION_COOKIE_SECURE = OLD_FLAG;
+        }
     });
 
     it('clears both session cookies through an express response', () => {

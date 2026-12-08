@@ -35,6 +35,7 @@ import tasklistDashboardPlugin from './plugins/tasklistDashboard/tasklistDashboa
 import importUsersPlugin from './plugins/importUsers/importUsersPlugin';
 import oAuthPlugin from './plugins/oauth/oAuthPlugin';
 import { installUnlessHosted } from '@/config/hostedPlugins';
+import { answerConsentPopup } from '@/views/Integrations/consentPopup';
 
 
 /**
@@ -45,7 +46,9 @@ import "@/assets/css/index.css";
 import "@/assets/css/alerts.css";
 import "@/assets/css/driver.css";
 
-startSignInLanding(router.resolve(router.options.history.location), {
+const answeredSignIn = answerConsentPopup();
+
+if (!answeredSignIn) startSignInLanding(router.resolve(router.options.history.location), {
   storage: localStorage,
   forgetAccount: () => useAuth().removeLocalValue({ withOutRefresh: true }),
 });
@@ -90,7 +93,8 @@ const mountApp = () => {
 };
 
 // The first paint waits for the stored language's file; English alone needs no wait.
-applyStoredLocale().then(mountApp);
+// The sign-in window only hands back the provider's answer, so it never shows the app.
+if (!answeredSignIn) applyStoredLocale().then(mountApp);
 
 /* A scope holds one worker, and "/" belongs to the app shell's (sw.js). The push worker goes under the
  * scope the Firebase SDK registers it with when it asks for a token, so both calls name the same one.

@@ -5,10 +5,21 @@ Each logo is the trademark of its owner and is shown only to identify that app o
 | File | Source | Licence of the file |
 |---|---|---|
 | `google.svg`, `github.svg`, `slack.svg`, `dropbox.svg`, `notion.svg`, `supabase.svg` | [SVG Logos](https://github.com/gilbarbara/logos) by Gil Barbara | CC0-1.0 |
-| `hubspot.svg`, `upwork.svg`, `canva.svg`, `outlook.svg` | [theSVG](https://github.com/glincker/thesvg) by thesvg.org | MIT (below) |
+| `hubspot.svg`, `upwork.svg`, `canva.svg` | [theSVG](https://github.com/glincker/thesvg) by thesvg.org | MIT (below) |
 | `wisprflow.png` | The app icon Wispr Flow publishes on [wisprflow.ai](https://wisprflow.ai) | Wispr Flow's own |
+| `amplitude.svg`, `cloudflare.svg`, `gitlab.svg`, `huggingface.svg`, `miro.svg`, `mixpanel.svg`, `neon.svg`, `posthog.svg`, `postman.svg`, `railway.svg`, `webflow.svg`, `wix.svg` | [SVG Logos](https://github.com/gilbarbara/logos) by Gil Barbara | CC0-1.0 |
+| `lucid.svg` | [theSVG](https://github.com/glincker/thesvg) by thesvg.org | MIT (below) |
+| `render.svg` | [theSVG](https://github.com/glincker/thesvg) by thesvg.org | MIT (below) |
+| `microsoft_learn.svg`, `n8n.svg`, `zapier.svg`, `zoho.svg`, `exa.svg`, `firecrawl.svg` | [SVG Logos](https://github.com/gilbarbara/logos) by Gil Barbara | CC0-1.0 |
+| `make.svg` (filled with Make's brand purple) | [theSVG](https://github.com/glincker/thesvg) by thesvg.org | MIT (below) |
+| `context7.svg` | [vscode-icons](https://github.com/vscode-icons/vscode-icons) | MIT |
+| `gmail.svg`, `vercel.svg`, `zoom.svg` | [SVG Logos](https://github.com/gilbarbara/logos) by Gil Barbara | CC0-1.0 |
+| `googledocs.svg`, `googlesheets.svg`, `googleslides.svg`, `googletasks.svg`, `granola.svg`, `attio.svg`, `ahrefs.svg` | [theSVG](https://github.com/glincker/thesvg) by thesvg.org | MIT (below) |
+| `fireflies.png` | The app icon Fireflies.ai publishes on [fireflies.ai](https://fireflies.ai) | Fireflies.ai's own |
+| `klaviyo.png` | The app icon Klaviyo publishes on [klaviyo.com](https://www.klaviyo.com) | Klaviyo's own |
+| `jotform.png` | The app icon Jotform publishes on [jotform.com](https://www.jotform.com) | Jotform's own |
 
-Fetched on 2026-11-13 through the [Iconify API](https://api.iconify.design) and wisprflow.ai.
+Fetched on 2026-11-13 through the [Iconify API](https://api.iconify.design) and wisprflow.ai; the task 122 and 124 logos on 2026-12-05 through the Iconify API; the task 123 logos and the rest on 2026-12-07 through the Iconify API and each vendor's site.
 
 ## MIT licence (theSVG)
 

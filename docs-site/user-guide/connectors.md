@@ -1,6 +1,6 @@
 # Connectors
 
-Connectors link your own accounts, such as your Google, Slack, Outlook or GitHub, to AlianHub's AI. When you ask, the AI reads from them with your account and proposes changes for you to approve. Only you can use a connection you make. Nobody else in the workspace, owners and admins included, can read through it.
+Connectors link your own accounts, such as your Google, Slack or GitHub, to AlianHub's AI. When you ask, the AI reads from them with your account and proposes changes for you to approve. Only you can use a connection you make. Nobody else in the workspace, owners and admins included, can read through it.
 
 Use a connector when you want the AI to answer from something outside AlianHub: "what is on my calendar tomorrow?", "what is the status of this pull request?", "draft a reply to the last email from the supplier".
 
@@ -36,6 +36,8 @@ Connectors appear only when the person who runs your server has switched them on
 2. If the app asks what AlianHub may use, tick what you want. For Google you choose **Calendar**, **Meet** and **Drive**.
 3. Select **Continue to** and the app's name. You sign in on the app's own page and come straight back.
 4. Some apps also take a **Personal token** instead. Make the token in the app's own settings, paste it, and select **Connect with this token**. AlianHub checks it once, keeps it safe and never shows it again.
+5. Some apps ask where your account is first: your n8n Cloud instance name or the server address from the Zoho MCP console. A Zoho address works like a password, so AlianHub keeps it safe and never shows it again. Zoho then asks you to sign in to Zoho in a small window.
+6. Microsoft Learn and Context7 need no sign-in. Select **Connect** and the app's name; AlianHub checks the app answers, then connects it.
 
 The app moves to **Your connectors**. If a card says your admin needs to set the app up, an owner or admin has to give it an app first (see [For owners and admins](#for-owners-and-admins)).
 
@@ -44,7 +46,6 @@ The app moves to **Your connectors**. If a card says your admin needs to set the
 | App | What the AI can do with your account |
 |---|---|
 | Google | Read your calendar and add events, read and create Meet meetings, and read the Drive files you pick |
-| Outlook | Search and read your mail, read your calendar, add events, and draft replies that you send yourself |
 | Slack | List and read your channels, and post a message as you |
 | GitHub | Read pull requests, their checks and issues, and comment as you |
 | Notion | Search and read your pages, and draft new ones |
@@ -54,6 +55,33 @@ The app moves to **Your connectors**. If a card says your admin needs to set the
 | Supabase | Read your projects and their tables |
 | Upwork | Read your contracts and look through jobs |
 | Wispr Flow | Search and read your meeting notes |
+| Granola | Search and read your meeting notes |
+| Fireflies.ai | Search your meeting transcripts and action items |
+| Miro | Read your boards and add to them |
+| Lucid | Find, read and draft diagrams |
+| GitLab | Work with merge requests, issues and pipelines in your projects |
+| Railway | See your projects, services and deploys |
+| Cloudflare | Look at your account, zones and Workers |
+| Webflow | Read your sites and CMS content |
+| Neon | Read your Postgres projects, branches and tables |
+| Postman | Read your collections and API specs |
+| Hugging Face | Search models, datasets and papers |
+| Wix | Read and update your sites |
+| PostHog | Read your insights, dashboards and feature flags |
+| Mixpanel | Run reports on your events, funnels and retention |
+| Amplitude | Read your charts, cohorts and experiments |
+| Attio | Search and read your CRM records |
+| Klaviyo | Read your campaigns, flows and their results |
+| Ahrefs | Read keyword, backlink and site audit data. Ahrefs gives no lasting sign-in, so reconnect it when it asks |
+| Jotform | Read your forms and their responses |
+| Gmail | Search and read your mail, summarise threads and draft replies |
+| Google Docs | Read your documents and draft updates |
+| Google Sheets | Read your spreadsheets and write rows to them |
+| Google Slides | Read your presentations and update them |
+| Google Tasks | Read your task lists and add or complete tasks |
+| Vercel | See your projects, deploys and preview links |
+| Zoom | Schedule meetings, and read their recordings and notes |
+| Render | See your services, deploys and logs |
 
 The **Tools** list of each connection shows exactly what is available on your server. Your workspace may also have its own [custom apps](#custom-apps).
 
@@ -124,7 +152,6 @@ Whether a role may connect apps at all is the **App connectors** row of **Securi
 ## Good to know
 
 - Slack direct messages and group messages are never listed, read or posted to.
-- Outlook never sends mail. An approved reply is saved in your Drafts folder, and you send it from Outlook.
 - Google Drive shows the AI only the files you pick.
 - A read from an app is capped in size, and a run that read one makes no web request afterwards.
 - Disconnecting ends the connection in AlianHub. To remove AlianHub from your account at the app as well, do it in that app's own settings.

@@ -1,6 +1,6 @@
 const LOG = '[connectors]';
 const ENV_KEY = 'CONNECTORS';
-const KNOWN = Object.freeze(['slack', 'outlook']);
+const KNOWN = Object.freeze(['slack']);
 const OFF = ['', 'off', 'false', '0', 'no', 'none'];
 
 const PROBLEM = Object.freeze({
@@ -11,7 +11,6 @@ const PROBLEM = Object.freeze({
 
 const STARTED = Object.freeze({
     slack: 'each person connects their own Slack account, its tokens are kept in the secrets store and every message it sends needs that person\'s approval',
-    outlook: 'each person connects their own Microsoft account for Outlook mail and calendar, its tokens are kept in the secrets store and every draft or event it makes needs that person\'s approval',
 });
 
 const named = () => {
@@ -26,10 +25,21 @@ const requested = () => named().filter((name) => KNOWN.includes(name));
 const INSTANCE_APP = Object.freeze({
     slack: () => [process.env.CONNECTOR_SLACK_CLIENT_ID, process.env.CONNECTOR_SLACK_CLIENT_SECRET],
     google: () => [process.env.CONNECTOR_GOOGLE_CLIENT_ID, process.env.CONNECTOR_GOOGLE_CLIENT_SECRET],
-    outlook: () => [process.env.CONNECTOR_OUTLOOK_CLIENT_ID, process.env.CONNECTOR_OUTLOOK_CLIENT_SECRET],
     dropbox: () => [process.env.CONNECTOR_DROPBOX_CLIENT_ID, process.env.CONNECTOR_DROPBOX_CLIENT_SECRET],
+    gmail: () => [process.env.CONNECTOR_GMAIL_CLIENT_ID, process.env.CONNECTOR_GMAIL_CLIENT_SECRET],
+    googledocs: () => [process.env.CONNECTOR_GOOGLEDOCS_CLIENT_ID, process.env.CONNECTOR_GOOGLEDOCS_CLIENT_SECRET],
+    googlesheets: () => [process.env.CONNECTOR_GOOGLESHEETS_CLIENT_ID, process.env.CONNECTOR_GOOGLESHEETS_CLIENT_SECRET],
+    googleslides: () => [process.env.CONNECTOR_GOOGLESLIDES_CLIENT_ID, process.env.CONNECTOR_GOOGLESLIDES_CLIENT_SECRET],
+    googletasks: () => [process.env.CONNECTOR_GOOGLETASKS_CLIENT_ID, process.env.CONNECTOR_GOOGLETASKS_CLIENT_SECRET],
+    vercel: () => [process.env.CONNECTOR_VERCEL_CLIENT_ID, process.env.CONNECTOR_VERCEL_CLIENT_SECRET],
+    zoom: () => [process.env.CONNECTOR_ZOOM_CLIENT_ID, process.env.CONNECTOR_ZOOM_CLIENT_SECRET],
 });
-const APP_NAME = Object.freeze({ slack: 'Slack app', google: 'Google app', outlook: 'Microsoft app', dropbox: 'Dropbox app' });
+const APP_NAME = Object.freeze({
+    slack: 'Slack app', google: 'Google app', dropbox: 'Dropbox app',
+    gmail: 'Google Cloud OAuth client', googledocs: 'Google Cloud OAuth client', googlesheets: 'Google Cloud OAuth client',
+    googleslides: 'Google Cloud OAuth client', googletasks: 'Google Cloud OAuth client', vercel: 'Vercel app', zoom: 'Zoom app',
+});
+const selfRegisters = (name) => require('../../Connectors/registry').signsUpItself(name);
 const lacksInstanceApp = (name) => !INSTANCE_APP[name]().every((value) => String(value || '').trim())
     && !require('../../Connectors/hostedSignIn').offers(name);
 
@@ -63,7 +73,7 @@ const logBootState = () => {
     });
     Object.keys(INSTANCE_APP).forEach((name) => {
         const on = KNOWN.includes(name) ? status(name).on : named().includes(name);
-        if (!on || !lacksInstanceApp(name)) return;
+        if (!on || !lacksInstanceApp(name) || selfRegisters(name)) return;
         const prefix = `CONNECTOR_${name.toUpperCase()}_CLIENT_`;
         logger.info(`${LOG} ${name} has no instance app (${prefix}ID and ${prefix}SECRET), so only a workspace that set its own ${APP_NAME[name]} can connect it`);
     });

@@ -1,6 +1,6 @@
 # Connectors setup
 
-Connectors let each member connect their own accounts (Google, Slack, Outlook, GitHub, Notion, Dropbox and more) so that AlianHub's AI and agents can read from them and propose changes on that member's behalf. Every token belongs to one person and is used only for that person. Every write waits until that person approves it.
+Connectors let each member connect their own accounts (Google, Slack, GitHub, Notion, Dropbox and more) so that AlianHub's AI and agents can read from them and propose changes on that member's behalf. Every token belongs to one person and is used only for that person. Every write waits until that person approves it.
 
 This page is for the person who runs the server: which connectors to switch on, which apps to register with each provider, and what the upgrade from the older Google Calendar, cloud-storage and Slack bot paths changes. Members use them from **AI › Customize › Connectors**; see [Connectors](/user-guide/connectors).
 
@@ -11,7 +11,7 @@ Connectors are separate from integrations. An integration, such as the GitHub pu
 Connectors are off until you name them in `CONNECTORS`, a comma-separated list:
 
 ```env
-CONNECTORS=google,slack,outlook,dropbox,github,notion
+CONNECTORS=google,slack,dropbox,github,notion
 SECRETS_STORE=true
 SECRETS_KEY="…at least 32 characters…"
 AGENT_TAINT_ROUTING=on
@@ -32,12 +32,15 @@ Without these the connectors stay off, and the server says why in one startup lo
 |---|---|---|---|
 | Google (Calendar, Meet, Drive) | `google` | A **Web application** OAuth client in Google Cloud, with the Calendar, Meet, Drive and Picker APIs enabled, plus a Picker API key and the project number | `CONNECTOR_GOOGLE_CLIENT_ID`, `CONNECTOR_GOOGLE_CLIENT_SECRET`, `CONNECTOR_GOOGLE_PICKER_API_KEY`, `CONNECTOR_GOOGLE_APP_ID` |
 | Slack | `slack` | A Slack app with the user token scopes `channels:read`, `groups:read`, `channels:history`, `groups:history` and `chat:write`, and **Token Rotation** on | `CONNECTOR_SLACK_CLIENT_ID`, `CONNECTOR_SLACK_CLIENT_SECRET` |
-| Outlook (mail and calendar) | `outlook` | A Microsoft Entra app for any organisation and personal accounts, with the delegated Graph permissions `Mail.ReadWrite`, `Calendars.ReadWrite`, `offline_access`, `openid` and `profile`. Never `Mail.Send` | `CONNECTOR_OUTLOOK_CLIENT_ID`, `CONNECTOR_OUTLOOK_CLIENT_SECRET` |
 | Dropbox | `dropbox` | A **Scoped access** Dropbox app with `files.metadata.read`, `files.content.read` and `account_info.read`, and your hostnames as Chooser domains | `CONNECTOR_DROPBOX_CLIENT_ID` (the app key), `CONNECTOR_DROPBOX_CLIENT_SECRET` |
 | GitHub | `github` | A **GitHub App** (not an OAuth App) with **Expire user authorization tokens** ticked. Without one, members paste a fine-grained personal token | `CONNECTOR_GITHUB_CLIENT_ID`, `CONNECTOR_GITHUB_CLIENT_SECRET` |
 | HubSpot | `hubspot` | An **MCP Auth App** in your HubSpot developer account | `CONNECTOR_HUBSPOT_CLIENT_ID`, `CONNECTOR_HUBSPOT_CLIENT_SECRET` |
 | Canva | `canva` | Nothing, unless Canva admits only approved clients; then an app from Canva's developer portal | `CONNECTOR_CANVA_CLIENT_ID`, `CONNECTOR_CANVA_CLIENT_SECRET` |
+| Gmail, Google Docs, Google Sheets, Google Slides, Google Tasks | `gmail`, `googledocs`, `googlesheets`, `googleslides`, `googletasks` | A **Web application** OAuth client in Google Cloud marked for an AI-powered agent, with each product's MCP API enabled. All five may share one client; set the same values for each | `CONNECTOR_GMAIL_CLIENT_ID`, `CONNECTOR_GMAIL_CLIENT_SECRET`, and the same for `GOOGLEDOCS`, `GOOGLESHEETS`, `GOOGLESLIDES`, `GOOGLETASKS` |
+| Vercel | `vercel` | Nothing. AlianHub registers itself with Vercel once per workspace. Optionally your own **Sign in with Vercel** app with `openid`, `email` and `offline_access` | `CONNECTOR_VERCEL_CLIENT_ID`, `CONNECTOR_VERCEL_CLIENT_SECRET` (optional) |
+| Zoom | `zoom` | A **General app** (user-managed) in the Zoom App Marketplace, with the scopes of the Zoom MCP tools you want | `CONNECTOR_ZOOM_CLIENT_ID`, `CONNECTOR_ZOOM_CLIENT_SECRET` |
 | Notion, Supabase, Upwork, Wispr Flow | `notion`, `supabase`, `upwork`, `wisprflow` | Nothing. AlianHub registers itself with the app once per workspace | |
+| Granola, Fireflies.ai, Miro, Lucid, GitLab (gitlab.com), Railway, Cloudflare, Webflow, Neon, Postman, Hugging Face, Wix, PostHog, Mixpanel, Amplitude, Attio, Klaviyo, Ahrefs, Jotform | `granola`, `fireflies`, `miro`, `lucid`, `gitlab`, `railway`, `cloudflare`, `webflow`, `neon`, `postman`, `huggingface`, `wix`, `posthog`, `mixpanel`, `amplitude`, `attio`, `klaviyo`, `ahrefs`, `jotform` | Nothing. AlianHub registers itself with the app once per workspace. GitLab needs a group owner (or an admin on self-managed) to allow its MCP server; Ahrefs needs a paid Ahrefs plan | |
 
 Register the redirect address with each app, for example `https://pm.example.com/api/v1/connector-oauth/google/callback`. Most providers accept `http://localhost:4000/...` for development. Slack accepts only `https`, so use a tunnel such as `cloudflared` or `ngrok` and set `APIURL` to its address.
 
@@ -53,11 +56,12 @@ When `AGENT_EGRESS_ALLOWLIST` is on and a workspace has a host list under **Sett
 |---|---|
 | Google | `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`, `meet.googleapis.com` |
 | Slack | `slack.com` |
-| Outlook | `login.microsoftonline.com`, `graph.microsoft.com` |
 | Dropbox | `www.dropbox.com`, `api.dropboxapi.com`, `content.dropboxapi.com`, `mcp.dropbox.com` |
 | GitHub | `github.com`, `api.github.com`, `api.githubcopilot.com` |
 
-The hosts of every other app are listed as `egressHosts` in `Modules/Connectors/providers/<name>/index.js`.
+The hosts of every other app are listed as `egressHosts` in `Modules/Connectors/providers/<name>/index.js`. Zoho Mail and Zoho CRM reach `*.zohomcp.com`, `*.zohomcp.in` or `*.zohomcp.eu` (by data centre) and sign in on `mcp.zoho.com`, `mcp.zoho.in` or `mcp.zoho.eu`, and n8n reaches `*.app.n8n.cloud`: add the pattern, or each member's own host.
+
+Microsoft Learn, Context7, n8n, Render and Zoho need no app and are not listed under **Company OAuth apps**.
 
 ## A workspace's own app
 

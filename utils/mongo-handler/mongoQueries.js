@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const { handleConnection } = require("../../middlewares/mongoConnector/mongoConnection")
 const { connections, checkConnectionExists, closeConnection } = require("../../middlewares/mongoConnector/helper")
 const { markRetiring, clearRetiring } = require("../../middlewares/mongoConnector/retiring")
+const { withDatabase } = require('./connectionString');
 const {
     timeSheetSchema,
     historySchema,
@@ -880,8 +881,7 @@ exports.dropCompanyDatabase = async (companyId) => {
             await settleSchemaInit(pooled.connection);
             closeConnection(companyId);
         }
-        const baseUrl = String(process.env.MONGODB_URL || '').replace(/\/+$/, '');
-        const connStr = baseUrl.startsWith('mongodb+srv') ? `${baseUrl}/${companyId}` : `${baseUrl}/${companyId}?authSource=admin`;
+        const connStr = withDatabase(process.env.MONGODB_URL || '', companyId, { adminAuth: true });
         const connection = await mongoose.createConnection(connStr).asPromise();
         try {
             await connection.dropDatabase();

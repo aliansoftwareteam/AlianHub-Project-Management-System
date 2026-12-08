@@ -118,3 +118,6 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 120 | Ask — approve or decline a connected app change inside the chat | active | high | 115, 119 | active/120-ask-approval-in-chat |
 | 121 | Ask — thread sidebar with short AI titles | active | medium | 119 | active/121-ask-thread-sidebar |
 | 122 | Flag a task with a reason (Jira-style) | active | medium | — | active/122-task-flags |
+| 122 | Connectors — 19 MCP apps that sign in by themselves | active | high | 095 | active/122-connectors-self-signin-mcp-apps |
+| 123 | Connectors — 11 MCP apps that need a registered OAuth app or a key | active | medium | 122 | active/123-connectors-registered-app-mcp-apps |
+| 124 | Connectors — URL per connection, no sign-in and API keys, plus 13 MCP apps | active | medium | 122 | active/124-connectors-variable-url-nosignin-apikey |

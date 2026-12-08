@@ -59,6 +59,16 @@ const publicApp = (r) => ({ provider: r.provider, clientId: r.clientId, extra: r
 
 const describeApps = async (companyId) => ((await appsDb(companyId, [{ companyId: String(companyId) }, { secretHandle: 0 }, { sort: { provider: 1 } }], 'find')) || []).map(plain).map(publicApp);
 
+/* For the owner or admin editing a company app: the secret is read back so the form can show it (behind a toggle).
+ * Only the apps screen asks for this; every other reader gets describeApps. */
+const describeAppsForEdit = async (companyId) => {
+    const rows = ((await appsDb(companyId, [{ companyId: String(companyId) }, {}, { sort: { provider: 1 } }], 'find')) || []).map(plain);
+    return Promise.all(rows.map(async (r) => ({
+        ...publicApp(r),
+        clientSecret: (await secrets.resolve({ companyId: String(companyId), handle: r.secretHandle }).catch(() => null)) || '',
+    })));
+};
+
 /* A custom server's app is its own: the client it registered for this workspace, or the one its adder entered. No
  * instance, company or hosted app ever signs in to a server a workspace added (096). */
 const customApp = async ({ companyId, provider, actor }) => {
@@ -79,7 +89,16 @@ const customApp = async ({ companyId, provider, actor }) => {
 
 /* Server-internal: the only path that yields the client secret, for 066's authorize and token calls. Company
  * app wins over the instance default (FR-5). */
-const resolveApp = async ({ companyId, provider, actor } = {}) => {
+const registeredApp = async ({ companyId, provider, definition, actor }) => {
+    const out = await require('./registrations').resolve({ companyId, definition, redirectUri: callbacks.redirectUri(provider), actor });
+    if (out.ok) return out.app;
+    throw new AppError(CODE.REGISTRATION_FAILED, `${definition.name} did not accept AlianHub's sign-up (${out.error}), so it cannot be connected right now.`);
+};
+
+/* `definition` is given for a server found at a pasted address (discovery.js): only a client registered with that
+ * server can sign in to it, so no company, hosted or instance app is tried. */
+const resolveApp = async ({ companyId, provider, actor, definition: found = null } = {}) => {
+    if (found && found.auth.discovered === true) return registeredApp({ companyId, provider, definition: found, actor });
     if (require('./customServers').isCustomId(provider)) return customApp({ companyId, provider, actor });
     const existing = await row(companyId, provider);
     if (existing) {
@@ -97,10 +116,10 @@ const resolveApp = async ({ companyId, provider, actor } = {}) => {
     const instance = instanceApp(provider);
     if (instance) return instance;
     const definition = registry.get(provider);
-    if (definition && definition.auth.registration === 'dynamic') {
-        const out = await require('./registrations').resolve({ companyId, definition, redirectUri: callbacks.redirectUri(provider), actor });
-        if (out.ok) return out.app;
-        throw new AppError(CODE.REGISTRATION_FAILED, `${definition.name} did not accept AlianHub's sign-up (${out.error}), so it cannot be connected right now.`);
+    if (definition && definition.auth.registration === 'dynamic') return registeredApp({ companyId, provider, definition, actor });
+    if (definition && definition.auth.registration === 'metadata_document') {
+        if (!callbacks.clientMetadataUsable()) throw new AppError(CODE.NOT_FOUND, `${definition.name} signs AlianHub in by fetching its client document, which needs APIURL on https.`);
+        return { source: 'metadata_document', appId: null, clientId: callbacks.clientMetadataUrl(), clientSecret: '' };
     }
     throw new AppError(CODE.NOT_FOUND, `No OAuth app is set for ${provider}.`);
 };
@@ -116,6 +135,7 @@ const extraProblems = (extra) => {
 const appProblems = ({ provider, clientId, clientSecret, extra }) => {
     const problems = [];
     if (!registry.get(provider)) problems.push(`unknown provider ${provider}`);
+    else if (!registry.takesApp(provider)) problems.push(`${provider} signs in without an OAuth app`);
     const id = text(clientId);
     if (!id) problems.push('clientId is required');
     else if (id.length > MAX_CLIENT_ID) problems.push(`clientId is longer than ${MAX_CLIENT_ID} characters`);
@@ -189,4 +209,4 @@ const removeApp = async ({ companyId, provider, actor } = {}) => {
     return { provider: String(provider), op: 'remove' };
 };
 
-module.exports = { CODE, AppError, instanceApp, resolveApp, companyProviders, describeApps, appProblems, setApp, removeApp };
+module.exports = { CODE, AppError, instanceApp, resolveApp, companyProviders, describeApps, describeAppsForEdit, appProblems, setApp, removeApp };

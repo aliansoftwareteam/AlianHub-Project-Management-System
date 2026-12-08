@@ -22,12 +22,12 @@ const scrub = (text, hide) => hide.filter(Boolean).reduce((out, secret) => out.s
 /* One attempt, never a retry. Only an error code in the provider's own format is passed on; its description and
  * anything else in a failed answer are dropped, so nothing sent can come back in an error. The host is fixed in
  * the provider definition, and the call names a workspace, so that workspace's egress list applies. */
-const post = async ({ definition, companyId, actor, url, form, hide = [], token }) => {
+const post = async ({ definition, companyId, actor, url, form, hide = [], token, basic }) => {
     let res;
     try {
         res = await egressContext.run(
             { companyId: String(companyId), actor: String(actor || '') },
-            () => agentFetch.callProvider(url, { form, token, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES }),
+            () => agentFetch.callProvider(url, { form, token, basic, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES }),
         );
     } catch (e) {
         return { ok: false, error: ERROR.UNREACHABLE, detail: scrub(e && e.message, hide).slice(0, 300) };
@@ -58,8 +58,13 @@ const consentUrl = ({ definition, clientId, redirectUri, scopes, state, challeng
     return `${definition.auth.authorizeUrl}?${new URLSearchParams(params)}`;
 };
 
-/* A client a server registered without a secret proves itself with PKCE alone; an empty secret is left out. */
-const clientFields = (client) => ({ client_id: client.clientId, ...(client.clientSecret ? { client_secret: client.clientSecret } : {}) });
+/* A client a server registered without a secret proves itself with PKCE alone; an empty secret is left out. A token
+ * endpoint that takes only `client_secret_basic` (Zoom) gets the client in the header and nothing of it in the form. */
+const sendsBasic = (definition, client) => definition.auth.tokenAuth === 'client_secret_basic' && !!client.clientSecret;
+const clientFields = (definition, client) => (sendsBasic(definition, client)
+    ? {}
+    : { client_id: client.clientId, ...(client.clientSecret ? { client_secret: client.clientSecret } : {}) });
+const basicOf = (definition, client) => (sendsBasic(definition, client) ? { id: client.clientId, secret: client.clientSecret } : undefined);
 
 /* On a hosted instance the shared sign-in service holds the app secret and makes the token call; its answer is the
  * provider's own, read the same way. */
@@ -69,21 +74,21 @@ const fromService = (definition, out) => {
     return refused ? { ok: false, error: refused } : out;
 };
 
-/* A verifier goes only where the consent sent its challenge: Slack refuses one it was not asked to check. */
+/* A verifier goes only where the consent sent its challenge: a provider refuses one it was not asked to check. */
 const exchange = ({ definition, companyId, actor, client, code, verifier, redirectUri }) => {
     const sentVerifier = verifier && definition.auth.pkce === 'S256' ? verifier : undefined;
     if (client.source === 'hosted') return hosted.exchange({ provider: definition.id, code, verifier: sentVerifier, redirectUri }).then((out) => fromService(definition, out));
     return post({
-        definition, companyId, actor, url: definition.auth.tokenUrl, hide: [client.clientSecret, code, verifier],
-        form: { grant_type: 'authorization_code', code, ...(sentVerifier ? { code_verifier: sentVerifier } : {}), ...clientFields(client), redirect_uri: redirectUri },
+        definition, companyId, actor, url: definition.auth.tokenUrl, hide: [client.clientSecret, code, verifier], basic: basicOf(definition, client),
+        form: { grant_type: 'authorization_code', code, ...(sentVerifier ? { code_verifier: sentVerifier } : {}), ...clientFields(definition, client), redirect_uri: redirectUri },
     });
 };
 
 const refresh = ({ definition, companyId, actor, client, refreshToken }) => {
     if (client.source === 'hosted') return hosted.refresh({ provider: definition.id, refreshToken }).then((out) => fromService(definition, out));
     return post({
-        definition, companyId, actor, url: definition.auth.tokenUrl, hide: [client.clientSecret, refreshToken],
-        form: { grant_type: 'refresh_token', refresh_token: refreshToken, ...clientFields(client) },
+        definition, companyId, actor, url: definition.auth.tokenUrl, hide: [client.clientSecret, refreshToken], basic: basicOf(definition, client),
+        form: { grant_type: 'refresh_token', refresh_token: refreshToken, ...clientFields(definition, client) },
     });
 };
 
