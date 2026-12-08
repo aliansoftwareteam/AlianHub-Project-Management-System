@@ -378,6 +378,17 @@ describe('the request to save', () => {
 });
 
 describe('a project made from a template', () => {
+    it.each([
+        [undefined, 'diamond'],
+        ['circle', 'circle'],
+    ])('uses %s from a saved template to set the Epic shape to %s', async (statusShape, expected) => {
+        const source = rowsOf(SCHEMA_TYPE.PROJECTS).find((row) => String(row._id) === launch.id);
+        source.taskTypeCounts.push({ key: 5, value: 'epic', name: 'Epic', statusShape });
+        const template = await saved();
+        const made = madeFrom(await use(template._id));
+        expect(byName(made.project.taskTypeCounts, 'Epic').statusShape).toBe(expected);
+    });
+
     it('has the folder, the subfolder, a list in each and the three task levels', async () => {
         seedTree(launch);
         const template = await saved({ include: WITH_TASKS });

@@ -25,3 +25,6 @@ None. Once, in chat, the reminder asked as a follow-up got no choice; run again 
 ### 2026-11-30
 - Read task 3 of `CONNECTOR_MODULE_FEATURE.md` and reference commit `65f9d3ed2` on `feat/task-112-connectors-ask-which-app` (read only).
 - Number 117: 116 is taken by the role connect policy.
+
+### 2026-12-05 — released
+- Merged into `staging` in PR #1858 (build 14.47.0-beta.11) and released in v14.47.0.

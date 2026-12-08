@@ -163,6 +163,37 @@ describe('a project', () => {
         const { projectDoc } = generator.buildProjectDoc({ plan: { project: { ProjectName: 'Launch', taskTypeCounts: [] } }, context, companyId: C, uid: MEMBER, projectCode: 'LCH' });
         expect(projectDoc.ProjectCurrency).toEqual(RUPEE);
     });
+
+    it('sets a diamond status shape on Epic task types created by AI', async () => {
+        const context = await generator.loadCompanyContext(C);
+        const plan = { project: { ProjectName: 'Launch', taskTypeCounts: [{ name: 'Epic' }, { name: 'Bug' }] } };
+        const { projectDoc } = generator.buildProjectDoc({ plan, context, companyId: C, uid: MEMBER, projectCode: 'LCH' });
+        expect(projectDoc.taskTypeCounts).toMatchObject([
+            { name: 'Epic', statusShape: 'diamond' },
+            { name: 'Bug', statusShape: 'circle' },
+        ]);
+    });
+
+    it('keeps an explicit template shape and supplies a default for an unconfigured Epic', async () => {
+        const templateId = '6f0000000000000000000f01';
+        mockDb.seed(SCHEMA_TYPE.PROJECT_TEMPLATES, {
+            _id: templateId,
+            apps: [],
+            projectStatusData: [{ type: 'default_active', value: 'open' }],
+            taskStatusData: [],
+            TemplateRequiredComponent: [],
+            TemplateTaskType: [
+                { name: 'Epic', value: 'epic', key: 5 },
+                { name: 'Bug', value: 'bug', key: 6, statusShape: 'diamond' },
+            ],
+        });
+
+        const project = await made({ TemplateId: templateId, useTemplateProj: 'withoutcategory' });
+        expect(project.taskTypeCounts).toMatchObject([
+            { key: 5, statusShape: 'diamond' },
+            { key: 6, statusShape: 'diamond' },
+        ]);
+    });
 });
 
 describe('a goal', () => {

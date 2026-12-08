@@ -6973,6 +6973,10 @@ export default {
         "choose_people": "Choose people",
         "list_of_project_status": "Lista degli Stati del Progetto",
         "list_of_task_type": "Lista dei Tipi di Attività",
+        "list_status_shape": "List status shape",
+        "list_status_shape_for": "List status shape for {name}",
+        "status_shape_circle": "Circle",
+        "status_shape_diamond": "Diamond",
         "list_of_task_status": "Lista degli Stati delle Attività",
         "list_cc": "Lista cc",
         "category_list": "Lista Categorie",
@@ -12116,7 +12120,8 @@ export default {
         "done_title": "All set",
         "done_lead": "Taking you to your workspace…",
         "err_required": "Required.",
-        "err_invalid": "That does not look right."
+        "err_invalid": "That does not look right.",
+        "update_check_notice": "This instance periodically checks for updates by contacting the AlianHub Registry or GitHub with its unique id, app version, Node version and OS type. No personal data is included. You can turn this off any time under Settings › Instance."
     },
     "Providers": {
         "nav": "AI providers",
@@ -12574,6 +12579,7 @@ export default {
         "group_auth": "Sign-in",
         "group_calling": "Calling",
         "group_security": "Security",
+        "group_updates": "Updates",
         "test": "Test",
         "test_ok": "Test passed.",
         "test_connection": "Test connection",

@@ -168,7 +168,9 @@ const {
     storageUsageSchema,
     platformStateSchema,
     platformAuditSchema,
-    mailQueueSchema
+    mailQueueSchema,
+    systemSchema,
+    updateHistorySchema
 } = require('./createSchema');
 
 
@@ -502,6 +504,10 @@ exports.checkType = (type) => {
             return platformAuditSchema
         case SCHEMA_TYPE.MAIL_QUEUE:
             return mailQueueSchema
+        case SCHEMA_TYPE.SYSTEM:
+            return systemSchema
+        case SCHEMA_TYPE.UPDATE_HISTORY:
+            return updateHistorySchema
         default:
             return ""
     }
@@ -838,6 +844,10 @@ exports.tableType = (type) => {
                 return `${dbCollections.PLATFORM_AUDIT}`
         case SCHEMA_TYPE.MAIL_QUEUE:
                 return `${dbCollections.MAIL_QUEUE}`
+        case SCHEMA_TYPE.SYSTEM:
+                return `${dbCollections.SYSTEM}`
+        case SCHEMA_TYPE.UPDATE_HISTORY:
+                return `${dbCollections.UPDATE_HISTORY}`
         default:
             return ""
     }

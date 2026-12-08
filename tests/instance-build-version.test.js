@@ -16,6 +16,10 @@ jest.mock('../Modules/Instance/settingsCatalog', () => ({ GROUPS: [], validateSe
 jest.mock('../Modules/Instance/probes', () => ({ PROBES: {}, STORAGE_ROOT: '/tmp' }));
 jest.mock('../Modules/Instance/backups', () => ({}));
 jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn() }));
+jest.mock('../Modules/Instance/updateChecker', () => ({
+    checkForUpdate: jest.fn(async () => ({ updateAvailable: true, latestVersion: '14.36.0', releaseUrl: 'https://r', highlights: [] })),
+    clearCache: jest.fn(),
+}));
 jest.mock('../migrations', () => ({ migrationStatus: jest.fn(async () => ({ applied: [], pending: [], failed: [] })), liveDeps: jest.fn() }));
 
 const ctrl = require('../Modules/Instance/controller');

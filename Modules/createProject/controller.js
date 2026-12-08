@@ -8,6 +8,7 @@ const { addSprintFun } = require("../Sprints/controller")
 const config = require("../../Config/config");
 const { getCachedGlobalTemplateData } = require("../../utils/enterpriseHelper");
 const { removeCache } = require('../../utils/commonFunctions');
+const { templateTaskTypeStatusShape } = require('../../utils/templateTaskTypeStatusShape');
 const { announceProject } = require('../Project/helpers/projectEvents');
 const { tenantOf } = require("../../Config/tenant");
 const { fieldKeptFromNewProject, withoutStartingFields } = require("../../Config/projectAccess");
@@ -440,7 +441,8 @@ exports.createProject = async (req) => {
                                                     name:item.name,
                                                     iconType: valueItem.iconType || 'upload',
                                                     iconValue: valueItem.iconValue || '',
-                                                    iconColor: valueItem.iconColor || null
+                                                    iconColor: valueItem.iconColor || null,
+                                                    statusShape: templateTaskTypeStatusShape({ ...valueItem, ...item })
                                                 }
                                             );
                                         }else{
@@ -455,7 +457,8 @@ exports.createProject = async (req) => {
                                                         key:incrementTaskType,
                                                         iconType: item.iconType || 'upload',
                                                         iconValue: item.iconValue || '',
-                                                        iconColor: item.iconColor || null
+                                                        iconColor: item.iconColor || null,
+                                                        statusShape: templateTaskTypeStatusShape(item)
                                                     }
                                                 );
                                                 updateTaskTypeStatus.totalStatus = incrementTaskType;
@@ -519,7 +522,10 @@ exports.createProject = async (req) => {
 
                                     createProjectObject.projectStatusData = res.projectStatusData;
                                     createProjectObject.taskStatusData = res.taskStatusData;
-                                    createProjectObject.taskTypeCounts = res.TemplateTaskType;
+                                    createProjectObject.taskTypeCounts = (res.TemplateTaskType || []).map((type) => ({
+                                        ...type,
+                                        statusShape: templateTaskTypeStatusShape(type),
+                                    }));
                                     createProjectObject.apps = appTempArray;
                                     createProjectObject.ProjectRequiredComponent = res.TemplateRequiredComponent;
                                     createProjectObject.status = createProjectObject.projectStatusData.filter((x) => x.type === 'default_active')[0].value

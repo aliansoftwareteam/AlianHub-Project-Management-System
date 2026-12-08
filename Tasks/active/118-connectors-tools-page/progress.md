@@ -2,17 +2,17 @@
 
 ## Status
 
-**Current:** planned, waiting for the user's confirmation
+**Current:** built and released in v14.47.0 (PR #1858); later changes from 2026-12-01 are marked not tested in the log
 **Last updated:** 2026-11-30
 
 ## Checklist
 
-- [ ] Backend: `GET /api/v2/connectors/catalog/:provider`, tool descriptions, tests
-- [ ] Route and `ConnectorPage.vue`: header, connection card, right column
-- [ ] `ConnectorTools.vue`: list, search, filters, permission select
-- [ ] Open the page from the Connectors tab and custom apps; remove the drawer
-- [ ] i18n, style check, frontend tests
-- [ ] Check in the running app
+- [x] Backend: `GET /api/v2/connectors/catalog/:provider`, tool descriptions, tests
+- [x] Route and `ConnectorPage.vue`: header, connection card, right column
+- [x] `ConnectorTools.vue`: list, search, filters, permission select
+- [x] Open the page from the Connectors tab and custom apps; remove the drawer
+- [x] i18n, style check, frontend tests
+- [x] Check in the running app
 
 ## Last step
 
@@ -65,3 +65,6 @@ Confirmation of the plan.
 - Fixed: a message from an earlier action stayed beside a newer one (Tools list refreshed beside Could not copy the link, and beside a tool's saved message). Share now clears the old message, and saving a tool clears the page's message and error. connectorPage spec 17 passes.
 - 2026-12-01, the user's request: the group level dropdown shows an icon beside each choice (`ConnectorLevelMenu.vue`, in place of the native select, which cannot draw icons). connectorPage spec 17 passes; seen in the running app.
 - 2026-12-02, the user's request: a custom app shows the picture its address shows the world in its tile (initials when none). `customIcon.js` asks `/favicon.ico`, then the page's icon link, on the server's host and then its parent, through safeFetch (public addresses only), keeps a small PNG/GIF/JPEG/WebP/ICO or a script-free SVG as a data address on the row (`icon`, `iconCheckedAt`), and a server with none is asked again after a week. Added apps are looked at once on the next list. `safeFetch` returns `buffer` only when asked. Not run: the user said they test it themselves; `tests/connector-custom-icon.test.js` (14) passed once before that.
+
+### 2026-12-05 — released
+- Merged into `staging` in PR #1858 (build 14.47.0-beta.11) and released in v14.47.0. Search and filters on the Permissions tab were dropped at the user's request; the running-app check is the 2026-12-01 test round.

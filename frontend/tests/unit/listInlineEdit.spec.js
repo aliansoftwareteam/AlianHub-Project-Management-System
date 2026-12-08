@@ -215,6 +215,18 @@ describe('the status circle', () => {
         expect(wrapper.find('.picker-stub').exists()).toBe(false);
     });
 
+    it('opens the same status picker from the diamond with the existing accessible name', async () => {
+        const wrapper = mountCircle({ diamond: true });
+        const button = wrapper.get('button.lv2__status');
+        expect(button.get('.lv2__status-dot').classes()).toContain('lv2__status-dot--diamond');
+        expect(button.attributes('title')).toBe('In Progress');
+        expect(button.attributes('aria-label')).toBe('Status: In Progress, change');
+        await button.trigger('click');
+        expect(button.attributes('aria-expanded')).toBe('true');
+        await wrapper.findAll('.picker-option').find((b) => b.text() === 'In Review').trigger('click');
+        expect(wrapper.emitted('change')[0][0]).toMatchObject({ key: 4, name: 'In Review' });
+    });
+
     it('picking the current status changes nothing', async () => {
         const wrapper = mountCircle();
         await wrapper.find('button.lv2__status').trigger('click');

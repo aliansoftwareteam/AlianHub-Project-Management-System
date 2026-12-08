@@ -7,11 +7,11 @@ const { allowlistError } = require('../Webhooks/helpers/privateHostAllowlist');
 const { baseUrlError } = require('../AICore/llmProvider/compatibleClient');
 const { prefixProblem } = require('../../common-storage/s3Config');
 
-const GROUPS = ['general', 'mail', 'storage', 'ai', 'auth', 'calling', 'security'];
+const GROUPS = ['general', 'mail', 'storage', 'ai', 'auth', 'calling', 'security', 'updates'];
 
 /* Who sets a group on a hosted instance (HOSTING_MODE=managed); a field's own `owner` overrides
  * its group. Self-hosted, the owner sets everything and this is not consulted. */
-const GROUP_OWNER = Object.freeze({ general: 'platform', mail: 'platform', storage: 'platform', ai: 'customer', auth: 'customer', calling: 'customer', security: 'platform' });
+const GROUP_OWNER = Object.freeze({ general: 'platform', mail: 'platform', storage: 'platform', ai: 'customer', auth: 'customer', calling: 'customer', security: 'platform', updates: 'customer' });
 const OWNERS = ['platform', 'customer'];
 
 const taintDefaultOn = (env) => {
@@ -37,7 +37,6 @@ const CATALOG = [
     field('WEBURL', 'general', 'text', { label: 'Public web URL', help: 'The address people open in the browser; used in emails and OAuth callbacks.' }),
     field('APIURL', 'general', 'text', { label: 'Public API URL', help: 'Usually the web URL with a trailing slash.' }),
     field('CRON_TZ', 'general', 'timezone', { default: 'UTC', label: 'Scheduler time zone', restart: true, owner: 'customer', validate: timeZoneError }),
-
     field('NODEMAILER_HOST', 'mail', 'text', { label: 'SMTP host' }),
     field('NODEMAILER_PORT', 'mail', 'number', { default: '587', label: 'SMTP port', help: '587 (STARTTLS) or 465 (TLS).' }),
     field('NODEMAILER_USER', 'mail', 'text', { label: 'SMTP username', help: 'Only when the login differs from the from address, e.g. an Amazon SES Mail Manager endpoint ID.' }),
@@ -183,6 +182,10 @@ const CATALOG = [
         help: 'Older entries are pruned each night. Empty keeps the built-in window.',
         owner: 'customer',
     }),
+
+    field('UPDATE_AUTO_CHECK', 'updates', 'boolean', { default: 'true', label: 'Check for updates automatically', help: 'Periodically contact the AlianHub Registry or GitHub to see whether a newer version is available. The check sends the instance id, app version, Node version and OS. No personal data is included.' }),
+    field('UPDATE_CHECK_INTERVAL_HOURS', 'updates', 'number', { default: '12', label: 'Hours between checks', help: 'How often the server checks for a new version (minimum 1).' }),
+    field('UPDATE_CHANNEL', 'updates', 'select', { default: 'stable', options: ['stable', 'beta'], label: 'Update channel', help: 'Stable receives only final releases. Beta also receives pre-release builds.' }),
 ];
 
 const byKey = new Map(CATALOG.map((f) => [f.key, f]));
