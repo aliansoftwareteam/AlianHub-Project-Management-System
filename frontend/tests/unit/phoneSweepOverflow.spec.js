@@ -32,7 +32,7 @@ describe('Connectors on a phone', () => {
     const page = read('views/Ai/CustomizePage.vue');
 
     test('a card column is never wider than the screen', () => {
-        expect(ruleBody(tab, '.cx-grid')).toMatch(/minmax\(min\(240px,\s*100%\),\s*1fr\)/);
+        expect(ruleBody(tab, '.cx-grid')).toMatch(/minmax\(min\(290px,\s*100%\),\s*1fr\)/);
     });
 
     test('the search and the category take the whole row', () => {

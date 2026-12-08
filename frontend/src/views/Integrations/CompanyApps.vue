@@ -257,7 +257,7 @@ const rows = new Map();
 const keepRow = (provider, el) => { if (el) rows.set(provider, el); else rows.delete(provider); };
 
 const goToChosen = async () => {
-    const provider = String(route.query.app || "");
+    const provider = String(route?.query?.app || "");
     if (!provider || !catalog.value.length) return;
     const item = catalog.value.find((entry) => entry.provider === provider);
     const query = { ...route.query };
@@ -272,7 +272,8 @@ const goToChosen = async () => {
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     el.querySelector("input")?.focus({ preventScroll: true });
 };
-watch([() => route.query.app, () => catalog.value.length], goToChosen, { immediate: true });
+// Mounted outside a router (the Integrations hub tests), there is no app to go to.
+watch([() => route?.query?.app, () => catalog.value.length], goToChosen, { immediate: true });
 </script>
 
 <style scoped>

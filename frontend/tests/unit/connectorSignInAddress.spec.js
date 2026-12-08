@@ -84,6 +84,6 @@ describe('the sign-in dialog for an app with its own address', () => {
         document.querySelector('[data-test="cx-signin-oauth"]').click();
         await flushPromises();
         expect(posted()).toEqual([['/azure_devops/connect', { products: ['devops'], vars: { organization: 'contoso' } }]]);
-        expect(goToConsent).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/login\.microsoftonline\.com\//));
+        expect(goToConsent).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/login\.microsoftonline\.com\//), 'azure_devops');
     });
 });

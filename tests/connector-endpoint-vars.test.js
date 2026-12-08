@@ -116,7 +116,7 @@ describe('a definition with an address per connection, no sign-in or a key', () 
     it('refuses a secret address on a connection that signs in, and a no-sign-in provider that declares a sign-in', () => {
         const orgsso = fixture('orgsso');
         expect(validate({ ...orgsso, mcp: { url: '{address}', vars: { address: { url: true, secret: true } } }, egressHosts: ['*.org.test', 'auth.org.test'] }))
-            .toContain('a secret mcp.vars entry needs auth.none or auth.personalToken');
+            .toContain('a secret mcp.vars entry needs auth.none, auth.personalToken or auth.discover');
         expect(validate({ ...fixture('openplain'), auth: { none: true, authorizeUrl: 'https://mcp.open.test/authorize' } })).toContain('auth.none leaves out auth.authorizeUrl');
     });
 

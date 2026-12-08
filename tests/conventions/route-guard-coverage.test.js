@@ -88,6 +88,8 @@ const PUBLIC_ROUTES = [
     'GET /api/v1/github-connect/callback',
     // The redirect for every registry provider's person connection: it exchanges nothing, and the signed-in page completes it.
     'GET /api/v1/connector-oauth/:provider/callback',
+    // The client metadata document a provider fetches to learn this server's OAuth client; it names no person or workspace.
+    'GET /api/v1/connector-oauth/client-metadata.json',
     // Slack slash command: checked against the workspace's Slack verification token.
     'POST /api/v1/slack/command/:companyId',
     // Progress streams: EventSource cannot send a token, and they carry only step numbers.
