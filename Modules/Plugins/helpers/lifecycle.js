@@ -178,7 +178,12 @@ async function updatePluginConfig(companyId, pluginId, config) {
     return result;
 }
 
+const seededCompanies = new Set();
+
 async function seedBundled(companyId) {
+    if (seededCompanies.has(companyId)) return;
+    seededCompanies.add(companyId);
+
     const bundledDir = path.join(__dirname, '..', 'bundled');
     if (!fs.existsSync(bundledDir)) return;
 

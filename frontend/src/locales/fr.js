@@ -1518,7 +1518,9 @@ export default {
         "app_no_url": "This app is not yet available.",
         "app_coming_soon": "The developer has not published a URL for this app yet.",
         "cat_tools": "Tools",
-        "widgets": "Widgets"
+        "widgets": "Widgets",
+        "plugin_detail_title": "Plugin Detail",
+        "plugin_page_title": "Plugin"
     },
     "Palette": {
         "title": "Command palette",

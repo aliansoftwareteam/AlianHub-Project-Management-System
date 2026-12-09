@@ -3,7 +3,7 @@ export default [
         path: '/:cid/marketplace',
         name: 'Marketplace',
         meta: {
-            title: "App Marketplace",
+            titleKey: "Marketplace.title",
             requiresAuth: true
         },
         component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/MarketplacePage.vue'),
@@ -12,7 +12,7 @@ export default [
         path: '/:cid/marketplace/:pluginId',
         name: 'PluginDetail',
         meta: {
-            title: "Plugin Detail",
+            titleKey: "Marketplace.plugin_detail_title",
             requiresAuth: true
         },
         component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/PluginDetail.vue'),
@@ -21,7 +21,7 @@ export default [
         path: '/:cid/app/:pluginId',
         name: 'PluginPage',
         meta: {
-            title: "Plugin",
+            titleKey: "Marketplace.plugin_page_title",
             requiresAuth: true
         },
         component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/PluginPage.vue'),

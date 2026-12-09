@@ -31,16 +31,15 @@ const plugins = computed(() =>
 const toggleState = ref({});
 
 async function fetchToggles() {
-    const results = {};
-    for (const p of plugins.value) {
+    const entries = await Promise.all(plugins.value.map(async (p) => {
         try {
             const res = await apiRequest('get', `/api/v2/plugins/${p.pluginId}/projects/${props.projectId}`);
-            results[p.pluginId] = res?.data?.data?.enabled !== false;
+            return [p.pluginId, res?.data?.data?.enabled !== false];
         } catch {
-            results[p.pluginId] = true;
+            return [p.pluginId, true];
         }
-    }
-    toggleState.value = results;
+    }));
+    toggleState.value = Object.fromEntries(entries);
 }
 
 async function toggle(pluginId, enabled) {

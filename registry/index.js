@@ -1,4 +1,5 @@
 const { SEED_PLUGINS } = require('./seed');
+const { validateManifest } = require('../Modules/Plugins/helpers/manifest');
 
 let catalog = [...SEED_PLUGINS];
 
@@ -28,7 +29,12 @@ function getPluginById(pluginId) {
 }
 
 function publishPlugin(manifest) {
-    const existing = catalog.findIndex((p) => p.pluginId === manifest.pluginId);
+    const { valid, errors } = validateManifest(manifest);
+    if (!valid) {
+        throw Object.assign(new Error(`Invalid manifest: ${errors.join('; ')}`), { statusCode: 400 });
+    }
+
+    const existing = catalog.findIndex((p) => p.pluginId === (manifest.pluginId || manifest.id));
     const entry = {
         pluginId: manifest.pluginId || manifest.id,
         name: manifest.name,
@@ -44,6 +50,12 @@ function publishPlugin(manifest) {
         projectToggle: Boolean(manifest.projectToggle),
         featured: Boolean(manifest.featured),
         tags: manifest.tags || [],
+        pluginType: manifest.pluginType || 'feature',
+        hooks: manifest.hooks || [],
+        appUrl: manifest.appUrl || '',
+        sidebar: manifest.sidebar || null,
+        settingsPanel: manifest.settingsPanel || null,
+        widgets: manifest.widgets || [],
     };
     if (existing >= 0) {
         catalog[existing] = { ...catalog[existing], ...entry };

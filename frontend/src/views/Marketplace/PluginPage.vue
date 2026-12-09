@@ -191,8 +191,13 @@ async function fetchData() {
     loading.value = false;
 }
 
+function iframeOrigin() {
+    try { return plugin.value?.appUrl ? new URL(plugin.value.appUrl).origin : null; } catch { return null; }
+}
+
 function onIframeLoad() {
     if (!appFrame.value?.contentWindow || !plugin.value) return;
+    const origin = iframeOrigin();
     appFrame.value.contentWindow.postMessage({
         type: 'alianhub:init',
         pluginId: plugin.value.pluginId,
@@ -200,19 +205,22 @@ function onIframeLoad() {
         config: plugin.value.config || {},
         theme: document.documentElement.getAttribute('data-theme') || 'light',
         locale: document.documentElement.getAttribute('lang') || 'en',
-    }, '*');
+    }, origin || '*');
 }
 
 function handleThemeChange() {
     if (!appFrame.value?.contentWindow) return;
+    const origin = iframeOrigin();
     appFrame.value.contentWindow.postMessage({
         type: 'alianhub:theme',
         theme: document.documentElement.getAttribute('data-theme') || 'light',
-    }, '*');
+    }, origin || '*');
 }
 
 function handlePluginMessage(event) {
     if (!event.data?.type?.startsWith('alianhub-plugin:')) return;
+    const origin = iframeOrigin();
+    if (origin && event.origin !== origin) return;
     const action = event.data.type.replace('alianhub-plugin:', '');
     if (action === 'navigate') {
         router.push(event.data.route);
