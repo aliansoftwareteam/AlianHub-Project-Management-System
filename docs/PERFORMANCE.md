@@ -82,7 +82,7 @@ npm run -s scale:seed -- --token         # a one-hour session token for the owne
 npm run scale:seed -- --drop             # remove the company and nothing else
 ```
 
-Run them with Node 20 from the checkout the server runs from, so the storage folder lands where the server reads it. Seeding 10,000 tasks takes about ten seconds and 16 MB of data.
+Run them with Node 24 from the checkout the server runs from, so the storage folder lands where the server reads it. Seeding 10,000 tasks takes about ten seconds and 16 MB of data.
 
 - Running the seed twice creates nothing new. A smaller `--tasks` than what is stored is refused; drop first.
 - The owner signs in without a password: `--token` mints a session the way a password login does (the same approach as `npm run demo:token`, see [QA-DEMO-TEAM.md](QA-DEMO-TEAM.md)). The seeded passwords are random and are never shown or stored.

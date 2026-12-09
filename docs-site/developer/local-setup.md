@@ -4,7 +4,7 @@ Run AlianHub on your own machine for development: the API with reload on port 40
 
 ## What you need
 
-- **Node 20** (`"engines": { "node": "20.x" }` in `package.json`).
+- **Node 24** (`"engines": { "node": "24.x" }` in `package.json`).
 - **A MongoDB you can reach.** A local `mongod` on port 27017 is fine. The e2e suite runs its own on 27018 (see [Testing](./testing)).
 - **Git**, and Docker only if you run the browser tests or the Docker install.
 

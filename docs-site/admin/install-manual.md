@@ -1,10 +1,10 @@
 # Install on a server (Node + MongoDB)
 
-Run AlianHub straight on a Linux, macOS or Windows host without Docker: Node.js 20 runs the app, MongoDB holds the data, and a process manager keeps it running. Use this when Docker is not an option, on shared hosting with cPanel, or to work on the code.
+Run AlianHub straight on a Linux, macOS or Windows host without Docker: Node.js 24 runs the app, MongoDB holds the data, and a process manager keeps it running. Use this when Docker is not an option, on shared hosting with cPanel, or to work on the code.
 
 ## Prerequisites
 
-- Node.js 20 (`node -v` prints `v20.x`) and npm.
+- Node.js 24 (`node -v` prints `v24.x`) and npm.
 - MongoDB 6 or 7 reachable from the host, local or hosted (Atlas works with `mongodb+srv://`).
 - Git, or a copy of the source.
 - About 6 GB of free memory for the one-time web app build (webpack). See [Requirements](./requirements).
@@ -122,7 +122,7 @@ Hosts that offer **Setup Node.js App** in cPanel (CloudLinux with Phusion Passen
 
    | Field | Value |
    |---|---|
-   | Node.js version | 20.x |
+   | Node.js version | 24.x |
    | Application mode | Production |
    | Application root | a folder in your home directory, such as `alianhub` |
    | Application URL | the domain or subdomain it should answer on |

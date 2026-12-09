@@ -4,7 +4,7 @@ How to run, test and change AlianHub. Operators read [ADMIN-GUIDE.md](ADMIN-GUID
 
 ## Run it
 
-Node 20 (`engines` in `package.json`) and a MongoDB you can reach.
+Node 24 (`engines` in `package.json`) and a MongoDB you can reach.
 
 ```bash
 npm ci && (cd frontend && npm ci)
