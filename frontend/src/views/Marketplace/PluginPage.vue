@@ -6,17 +6,86 @@
             </button>
             <h1 class="pp-title">{{ plugin?.name || $t('Marketplace.loading') }}</h1>
             <span v-if="plugin" class="pp-status-badge" :class="plugin.status">{{ plugin.status }}</span>
+            <div v-if="plugin" class="pp-topbar-actions">
+                <button v-if="isApp && activeTab !== 'app'" class="mp-btn mp-btn--sm" @click="activeTab = 'app'">
+                    {{ $t('Marketplace.open_app') }}
+                </button>
+                <button v-if="hasSettings" class="mp-btn mp-btn--outline mp-btn--sm" :class="{ active: activeTab === 'settings' }" @click="activeTab = activeTab === 'settings' ? (isApp ? 'app' : 'about') : 'settings'">
+                    {{ $t('Marketplace.settings') }}
+                </button>
+            </div>
         </div>
 
         <div v-if="!plugin && !loading" class="pp-empty">{{ $t('Marketplace.plugin_not_found') }}</div>
         <div v-else-if="loading" class="pp-loading">{{ $t('Marketplace.loading') }}</div>
 
+        <!-- Standalone app: iframe shell -->
+        <div v-else-if="isApp && activeTab === 'app'" class="pp-app-shell">
+            <div v-if="plugin.appUrl" class="pp-iframe-wrap">
+                <iframe
+                    ref="appFrame"
+                    :src="plugin.appUrl"
+                    class="pp-iframe"
+                    sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
+                    :title="plugin.name"
+                    @load="onIframeLoad"
+                ></iframe>
+            </div>
+            <div v-else class="pp-app-placeholder">
+                <span class="material-icons pp-app-placeholder-icon">{{ plugin.icon || 'extension' }}</span>
+                <h2 class="pp-app-placeholder-title">{{ plugin.name }}</h2>
+                <p class="pp-app-placeholder-desc">{{ $t('Marketplace.app_no_url') }}</p>
+                <p class="pp-app-placeholder-hint">{{ $t('Marketplace.app_coming_soon') }}</p>
+            </div>
+        </div>
+
+        <!-- Settings panel -->
+        <div v-else-if="activeTab === 'settings'" class="pp-body">
+            <div class="pp-settings">
+                <div class="pp-card">
+                    <h3 class="pp-card-title">{{ plugin.settingsPanel?.label ? $t(plugin.settingsPanel.label) : $t('Marketplace.settings') }}</h3>
+                    <div class="pp-config-grid">
+                        <div v-for="(value, key) in pluginConfig" :key="key" class="pp-config-row">
+                            <label class="pp-config-label">{{ key }}</label>
+                            <input class="ah-input pp-config-input" :value="value" @change="updateConfigField(key, $event.target.value)" />
+                        </div>
+                        <div v-if="!Object.keys(pluginConfig).length" class="pp-config-empty">
+                            {{ $t('Marketplace.no_config') }}
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="plugin.hooks?.length" class="pp-card">
+                    <h3 class="pp-card-title">{{ $t('Marketplace.event_hooks') }}</h3>
+                    <div class="pp-hooks-list">
+                        <span v-for="hook in plugin.hooks" :key="hook" class="pp-hook-badge">{{ hook }}</span>
+                    </div>
+                </div>
+
+                <div class="pp-card pp-actions-card">
+                    <button class="mp-btn" @click="saveConfig">{{ $t('Marketplace.save_settings') }}</button>
+                    <button v-if="plugin.status === 'active'" class="mp-btn mp-btn--outline" @click="handleDeactivate">
+                        {{ $t('Marketplace.deactivate') }}
+                    </button>
+                    <button v-else class="mp-btn" @click="handleActivate">
+                        {{ $t('Marketplace.activate') }}
+                    </button>
+                    <button class="mp-btn mp-btn--outline mp-btn--danger" @click="handleUninstall">
+                        {{ $t('Marketplace.uninstall') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feature plugin: about page (default) -->
         <div v-else class="pp-body">
             <div class="pp-hero">
                 <span class="pp-icon material-icons">{{ plugin.icon || 'extension' }}</span>
                 <div class="pp-hero-info">
                     <h2 class="pp-name">{{ plugin.name }}</h2>
                     <p class="pp-desc">{{ plugin.description }}</p>
+                    <span v-if="isApp" class="pp-type-badge app">{{ $t('Marketplace.type_app') }}</span>
+                    <span v-else class="pp-type-badge feature">{{ $t('Marketplace.type_feature') }}</span>
                 </div>
             </div>
 
@@ -52,6 +121,16 @@
                 </ul>
             </div>
 
+            <div v-if="plugin.widgets?.length" class="pp-card">
+                <h3 class="pp-card-title">{{ $t('Marketplace.widgets') }}</h3>
+                <div class="pp-widgets-list">
+                    <div v-for="w in plugin.widgets" :key="w.key" class="pp-widget-item">
+                        <span class="material-icons pp-widget-icon">widgets</span>
+                        <span>{{ w.label }}</span>
+                    </div>
+                </div>
+            </div>
+
             <div class="pp-card pp-actions-card">
                 <button v-if="plugin.status === 'active'" class="mp-btn mp-btn--outline" @click="handleDeactivate">
                     {{ $t('Marketplace.deactivate') }}
@@ -68,7 +147,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
@@ -83,6 +162,17 @@ const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).
 
 const loading = ref(true);
 const plugin = ref(null);
+const appFrame = ref(null);
+const activeTab = ref('about');
+const pendingConfig = ref({});
+
+const isApp = computed(() => plugin.value?.pluginType === 'app');
+const hasSettings = computed(() => !!plugin.value?.settingsPanel);
+const pluginConfig = computed(() => ({ ...plugin.value?.config, ...pendingConfig.value }));
+
+watch(() => plugin.value, (p) => {
+    if (p?.pluginType === 'app') activeTab.value = 'app';
+}, { immediate: true });
 
 function goBack() {
     router.push({ name: 'Marketplace', params: { cid: cid.value } });
@@ -93,10 +183,54 @@ async function fetchData() {
     try {
         const res = await apiRequest('get', `/api/v2/plugins/${pluginId.value}`);
         plugin.value = res?.data?.data || null;
+        pendingConfig.value = {};
     } catch {
         plugin.value = null;
     }
     loading.value = false;
+}
+
+function onIframeLoad() {
+    if (!appFrame.value?.contentWindow || !plugin.value) return;
+    appFrame.value.contentWindow.postMessage({
+        type: 'alianhub:init',
+        pluginId: plugin.value.pluginId,
+        companyId: cid.value,
+        config: plugin.value.config || {},
+        theme: document.documentElement.getAttribute('data-theme') || 'light',
+        locale: document.documentElement.getAttribute('lang') || 'en',
+    }, '*');
+}
+
+function handleThemeChange() {
+    if (!appFrame.value?.contentWindow) return;
+    appFrame.value.contentWindow.postMessage({
+        type: 'alianhub:theme',
+        theme: document.documentElement.getAttribute('data-theme') || 'light',
+    }, '*');
+}
+
+function handlePluginMessage(event) {
+    if (!event.data?.type?.startsWith('alianhub-plugin:')) return;
+    const action = event.data.type.replace('alianhub-plugin:', '');
+    if (action === 'navigate') {
+        router.push(event.data.route);
+    } else if (action === 'config-update') {
+        saveConfig(event.data.config);
+    }
+}
+
+function updateConfigField(key, value) {
+    pendingConfig.value = { ...pendingConfig.value, [key]: value };
+}
+
+async function saveConfig(configOverride) {
+    const config = configOverride || pluginConfig.value;
+    try {
+        await apiRequest('put', `/api/v2/plugins/${pluginId.value}/config`, { config });
+        await fetchData();
+        store.dispatch('plugins/fetchPlugins');
+    } catch { /* toast */ }
 }
 
 async function handleActivate() {
@@ -104,7 +238,7 @@ async function handleActivate() {
         await apiRequest('post', `/api/v2/plugins/${pluginId.value}/activate`);
         await fetchData();
         store.dispatch('plugins/fetchPlugins');
-    } catch { /* handled by toast */ }
+    } catch { /* toast */ }
 }
 
 async function handleDeactivate() {
@@ -112,7 +246,7 @@ async function handleDeactivate() {
         await apiRequest('post', `/api/v2/plugins/${pluginId.value}/deactivate`);
         await fetchData();
         store.dispatch('plugins/fetchPlugins');
-    } catch { /* handled by toast */ }
+    } catch { /* toast */ }
 }
 
 async function handleUninstall() {
@@ -120,31 +254,59 @@ async function handleUninstall() {
         await apiRequest('post', `/api/v2/plugins/${pluginId.value}/uninstall`);
         store.dispatch('plugins/fetchPlugins');
         router.push({ name: 'Marketplace', params: { cid: cid.value } });
-    } catch { /* handled by toast */ }
+    } catch { /* toast */ }
 }
 
-onMounted(fetchData);
+let themeObserver;
+onMounted(() => {
+    fetchData();
+    window.addEventListener('message', handlePluginMessage);
+    themeObserver = new MutationObserver(handleThemeChange);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('message', handlePluginMessage);
+    if (themeObserver) themeObserver.disconnect();
+});
 </script>
 
 <style scoped>
 .pp-wrap { display: flex; flex-direction: column; height: 100%; background: var(--surface); }
-.pp-topbar { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--border); }
+.pp-topbar { display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-bottom: 1px solid var(--border); }
 .pp-back { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; border-radius: 8px; background: var(--surface-raised); cursor: pointer; }
 .pp-back .ah-mask-icon { width: 16px; height: 16px; background: var(--ink-muted); }
 .pp-title { font-size: 18px; font-weight: 600; color: var(--ink); margin: 0; }
 .pp-status-badge { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; text-transform: capitalize; }
 .pp-status-badge.active { background: var(--success-faint); color: var(--success); }
 .pp-status-badge.inactive { background: var(--surface-raised); color: var(--ink-muted); }
+.pp-topbar-actions { margin-left: auto; display: flex; gap: 8px; }
 
 .pp-loading, .pp-empty { text-align: center; color: var(--ink-muted); padding: 60px 24px; }
 
+/* App shell */
+.pp-app-shell { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.pp-iframe-wrap { flex: 1; position: relative; }
+.pp-iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: var(--surface); }
+
+.pp-app-placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 40px; }
+.pp-app-placeholder-icon { font-size: 64px; color: var(--brand); opacity: 0.6; }
+.pp-app-placeholder-title { font-size: 20px; font-weight: 600; color: var(--ink); margin: 0; }
+.pp-app-placeholder-desc { font-size: 14px; color: var(--ink-muted); margin: 0; }
+.pp-app-placeholder-hint { font-size: 13px; color: var(--ink-muted); opacity: 0.6; margin: 0; }
+
+/* About page */
 .pp-body { flex: 1; overflow-y: auto; padding: 24px; max-width: 720px; }
 
 .pp-hero { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
 .pp-icon { font-size: 48px; color: var(--brand); }
 .pp-hero-info { flex: 1; }
 .pp-name { font-size: 20px; font-weight: 600; color: var(--ink); margin: 0 0 4px; }
-.pp-desc { font-size: 14px; color: var(--ink-muted); line-height: 1.5; margin: 0; }
+.pp-desc { font-size: 14px; color: var(--ink-muted); line-height: 1.5; margin: 0 0 8px; }
+
+.pp-type-badge { font-size: 11px; font-weight: 500; padding: 2px 10px; border-radius: 10px; }
+.pp-type-badge.app { background: var(--brand-faint); color: var(--brand); }
+.pp-type-badge.feature { background: var(--surface-raised); color: var(--ink-muted); }
 
 .pp-card { background: var(--surface-raised); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
 .pp-card-title { font-size: 13px; font-weight: 600; color: var(--ink); margin: 0 0 12px; text-transform: uppercase; letter-spacing: 0.5px; }
@@ -162,12 +324,29 @@ onMounted(fetchData);
 .pp-perms { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .pp-perms li { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-muted); border: 1px solid var(--border); }
 
+.pp-widgets-list { display: flex; flex-direction: column; gap: 8px; }
+.pp-widget-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); padding: 8px 12px; background: var(--surface); border-radius: 8px; }
+.pp-widget-icon { font-size: 18px; color: var(--brand); }
+
+/* Settings panel */
+.pp-settings { max-width: 600px; }
+.pp-config-grid { display: flex; flex-direction: column; gap: 12px; }
+.pp-config-row { display: flex; flex-direction: column; gap: 4px; }
+.pp-config-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); text-transform: capitalize; }
+.pp-config-input { font-size: 13px; }
+.pp-config-empty { font-size: 13px; color: var(--ink-muted); padding: 8px 0; }
+
+.pp-hooks-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp-hook-badge { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-muted); border: 1px solid var(--border); font-family: var(--font-mono); }
+
 .pp-actions-card { display: flex; gap: 8px; }
 .mp-btn { padding: 6px 14px; font-size: 13px; font-weight: 500; border: none; border-radius: 6px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
 .mp-btn:hover { opacity: 0.9; }
 .mp-btn--outline { background: none; border: 1px solid var(--border); color: var(--ink-muted); }
 .mp-btn--outline:hover { border-color: var(--ink); color: var(--ink); }
+.mp-btn--outline.active { border-color: var(--brand); color: var(--brand); }
 .mp-btn--danger:hover { border-color: var(--danger); color: var(--danger); }
+.mp-btn--sm { padding: 4px 10px; font-size: 12px; }
 
 @media (max-width: 767px) {
     .pp-meta-grid { grid-template-columns: 1fr; }

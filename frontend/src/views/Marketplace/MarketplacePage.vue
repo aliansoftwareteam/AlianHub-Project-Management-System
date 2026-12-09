@@ -34,6 +34,7 @@
                                 <h3 class="mp-card-name">{{ plugin.name }}</h3>
                                 <span class="mp-card-author">{{ plugin.author }}</span>
                             </div>
+                            <span v-if="plugin.pluginType === 'app'" class="mp-badge app-type">{{ $t('Marketplace.type_app') }}</span>
                             <span v-if="isBundled(plugin.pluginId)" class="mp-badge bundled">{{ $t('Marketplace.bundled') }}</span>
                             <span v-else-if="isInstalled(plugin.pluginId)" class="mp-badge installed">{{ $t('Marketplace.installed') }}</span>
                             <span v-else class="mp-badge">v{{ plugin.latestVersion }}</span>
@@ -82,6 +83,7 @@ const categories = [
     { key: 'development' },
     { key: 'analytics' },
     { key: 'automation' },
+    { key: 'tools' },
     { key: 'other' },
 ];
 
@@ -136,6 +138,7 @@ async function handleInstall(plugin) {
                 author: plugin.author,
                 icon: plugin.icon,
                 category: plugin.category,
+                pluginType: plugin.pluginType || 'feature',
                 permissions: plugin.permissions,
                 entryPoints: plugin.entryPoints,
                 projectToggle: plugin.projectToggle,
@@ -143,6 +146,8 @@ async function handleInstall(plugin) {
                 sidebar: plugin.sidebar || null,
                 settingsPanel: plugin.settingsPanel || null,
                 widgets: plugin.widgets || [],
+                hooks: plugin.hooks || [],
+                appUrl: plugin.appUrl || '',
             },
         });
         await fetchData();
@@ -201,6 +206,7 @@ onMounted(fetchData);
 .mp-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--surface); color: var(--ink-muted); white-space: nowrap; }
 .mp-badge.installed { background: var(--success-faint); color: var(--success); }
 .mp-badge.bundled { background: var(--brand-faint); color: var(--brand); }
+.mp-badge.app-type { background: var(--info-faint, var(--brand-faint)); color: var(--info, var(--brand)); }
 
 .mp-card-desc { font-size: 13px; color: var(--ink-muted); line-height: 1.5; margin: 0 0 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 

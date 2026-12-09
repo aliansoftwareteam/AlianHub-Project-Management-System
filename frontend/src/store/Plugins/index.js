@@ -10,14 +10,28 @@ export default {
         allPlugins: (state) => state.list,
         activePlugins: (state) => state.list.filter((p) => p.status === 'active'),
         pluginById: (state) => (id) => state.list.find((p) => p.pluginId === id) || null,
+        featurePlugins: (state) => state.list.filter((p) => p.status === 'active' && (p.pluginType || 'feature') === 'feature'),
+        appPlugins: (state) => state.list.filter((p) => p.status === 'active' && p.pluginType === 'app'),
         sidebarItems: (state) => state.list
             .filter((p) => p.status === 'active' && p.sidebar)
             .map((p) => ({
                 pluginId: p.pluginId,
+                pluginType: p.pluginType || 'feature',
                 icon: p.sidebar.icon || p.icon || 'extension',
                 label: p.sidebar.label || p.name,
                 name: p.name,
             })),
+        appSidebarItems: (_state, getters) => getters.sidebarItems.filter((p) => p.pluginType === 'app'),
+        featureSidebarItems: (_state, getters) => getters.sidebarItems.filter((p) => p.pluginType !== 'app'),
+        widgetPlugins: (state) => state.list
+            .filter((p) => p.status === 'active' && p.widgets?.length)
+            .flatMap((p) => p.widgets.map((w) => ({
+                pluginId: p.pluginId,
+                pluginName: p.name,
+                pluginIcon: p.icon,
+                ...w,
+            }))),
+        settingsPlugins: (state) => state.list.filter((p) => p.status === 'active' && p.settingsPanel),
         loaded: (state) => state.loaded,
     },
     mutations: {

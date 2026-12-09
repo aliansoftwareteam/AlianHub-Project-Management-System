@@ -6,6 +6,7 @@
     "author": "AlianHub",
     "icon": "schedule",
     "category": "productivity",
+    "pluginType": "feature",
     "permissions": [
         "tasks:read",
         "projects:read",

@@ -10,9 +10,19 @@ const VALID_PERMISSIONS = [
     'settings:read',
 ];
 
+const VALID_PLUGIN_TYPES = ['feature', 'app'];
+
 const VALID_CATEGORIES = [
     'productivity', 'reporting', 'integrations', 'communication',
-    'design', 'development', 'analytics', 'automation', 'other',
+    'design', 'development', 'analytics', 'automation', 'tools', 'other',
+];
+
+const VALID_HOOK_EVENTS = [
+    'task.created', 'task.status_changed', 'task.assignee_changed',
+    'task.priority_changed', 'task.due_date_changed', 'task.updated',
+    'project.created', 'project.updated', 'project.archived',
+    'comment.created', 'comment.updated',
+    'page.created', 'page.updated',
 ];
 
 function validateManifest(manifest) {
@@ -44,6 +54,25 @@ function validateManifest(manifest) {
     }
     if (manifest.category && !VALID_CATEGORIES.includes(manifest.category)) {
         errors.push(`category must be one of: ${VALID_CATEGORIES.join(', ')}`);
+    }
+    if (manifest.pluginType && !VALID_PLUGIN_TYPES.includes(manifest.pluginType)) {
+        errors.push(`pluginType must be one of: ${VALID_PLUGIN_TYPES.join(', ')}`);
+    }
+    if (manifest.pluginType === 'app') {
+        if (!manifest.sidebar) {
+            errors.push('Standalone apps must declare a sidebar entry');
+        }
+        if (manifest.appUrl && typeof manifest.appUrl !== 'string') {
+            errors.push('appUrl must be a string URL');
+        }
+    }
+    if (manifest.hooks) {
+        if (!Array.isArray(manifest.hooks)) {
+            errors.push('hooks must be an array');
+        } else {
+            const invalid = manifest.hooks.filter((h) => !VALID_HOOK_EVENTS.includes(h));
+            if (invalid.length) errors.push(`Unknown hook events: ${invalid.join(', ')}`);
+        }
     }
     if (manifest.entryPoints && typeof manifest.entryPoints !== 'object') {
         errors.push('entryPoints must be an object');
@@ -91,4 +120,4 @@ function isCompatible(minAppVersion, currentVersion) {
     return semver.gte(clean, min);
 }
 
-module.exports = { validateManifest, isCompatible, VALID_PERMISSIONS, VALID_CATEGORIES };
+module.exports = { validateManifest, isCompatible, VALID_PERMISSIONS, VALID_CATEGORIES, VALID_PLUGIN_TYPES, VALID_HOOK_EVENTS };

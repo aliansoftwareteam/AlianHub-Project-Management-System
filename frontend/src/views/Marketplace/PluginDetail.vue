@@ -62,9 +62,17 @@
                         <span class="pd-meta-label">{{ $t('Marketplace.min_version') }}</span>
                         <span class="pd-meta-value">{{ plugin.minAppVersion }}</span>
                     </div>
+                    <div class="pd-meta-row">
+                        <span class="pd-meta-label">{{ $t('Marketplace.plugin_type') }}</span>
+                        <span class="pd-meta-value">{{ (plugin.pluginType || 'feature') === 'app' ? $t('Marketplace.type_app') : $t('Marketplace.type_feature') }}</span>
+                    </div>
                     <div v-if="plugin.projectToggle" class="pd-meta-row">
                         <span class="pd-meta-label">{{ $t('Marketplace.project_toggle') }}</span>
                         <span class="pd-meta-value">{{ $t('Marketplace.yes') }}</span>
+                    </div>
+                    <div v-if="plugin.hooks?.length" class="pd-meta-row">
+                        <span class="pd-meta-label">{{ $t('Marketplace.event_hooks') }}</span>
+                        <span class="pd-meta-value">{{ plugin.hooks.length }}</span>
                     </div>
                 </div>
             </aside>
@@ -121,6 +129,7 @@ async function handleInstall() {
                 author: plugin.value.author,
                 icon: plugin.value.icon,
                 category: plugin.value.category,
+                pluginType: plugin.value.pluginType || 'feature',
                 permissions: plugin.value.permissions,
                 entryPoints: plugin.value.entryPoints,
                 projectToggle: plugin.value.projectToggle,
@@ -128,6 +137,8 @@ async function handleInstall() {
                 sidebar: plugin.value.sidebar || null,
                 settingsPanel: plugin.value.settingsPanel || null,
                 widgets: plugin.value.widgets || [],
+                hooks: plugin.value.hooks || [],
+                appUrl: plugin.value.appUrl || '',
             },
         });
         await fetchData();

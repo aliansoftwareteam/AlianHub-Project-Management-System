@@ -78,6 +78,7 @@ async function installPlugin(companyId, manifest, userId) {
         author: manifest.author || '',
         icon: manifest.icon || '',
         category: manifest.category || 'other',
+        pluginType: manifest.pluginType || 'feature',
         permissions: manifest.permissions || [],
         entryPoints: manifest.entryPoints || {},
         projectToggle: Boolean(manifest.projectToggle),
@@ -91,6 +92,8 @@ async function installPlugin(companyId, manifest, userId) {
         sidebar: manifest.sidebar || null,
         settingsPanel: manifest.settingsPanel || null,
         widgets: manifest.widgets || [],
+        hooks: manifest.hooks || [],
+        appUrl: manifest.appUrl || '',
     };
 
     await MongoDbCrudOpration(companyId, {

@@ -5816,6 +5816,7 @@ const schema = {
         author: { type: String, required: false, default: '' },
         icon: { type: String, required: false, default: '' },
         category: { type: String, required: false, default: 'other' },
+        pluginType: { type: String, required: false, default: 'feature', enum: ['feature', 'app'] },
         permissions: { type: [String], required: false, default: [] },
         entryPoints: { type: mongoose.Schema.Types.Mixed, required: false, default: {} },
         projectToggle: { type: Boolean, required: false, default: false },
@@ -5829,6 +5830,8 @@ const schema = {
         sidebar: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
         settingsPanel: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
         widgets: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
+        hooks: { type: [String], required: false, default: [] },
+        appUrl: { type: String, required: false, default: '' },
     },
     pluginSettings: {
         pluginId: { type: String, required: true },
@@ -5843,6 +5846,7 @@ const schema = {
         author: { type: String, required: false, default: '' },
         icon: { type: String, required: false, default: '' },
         category: { type: String, required: false, default: 'other' },
+        pluginType: { type: String, required: false, default: 'feature', enum: ['feature', 'app'] },
         latestVersion: { type: String, required: true },
         minAppVersion: { type: String, required: false, default: '' },
         installCount: { type: Number, required: false, default: 0 },
@@ -5851,6 +5855,8 @@ const schema = {
         projectToggle: { type: Boolean, required: false, default: false },
         featured: { type: Boolean, required: false, default: false },
         tags: { type: [String], required: false, default: [] },
+        hooks: { type: [String], required: false, default: [] },
+        appUrl: { type: String, required: false, default: '' },
     }
 }
 
