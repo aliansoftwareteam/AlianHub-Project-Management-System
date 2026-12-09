@@ -12,7 +12,7 @@
 - [x] One manual connection per app (2026-12-09, all 7)
 
 ## Last step
-Seven providers shipped (Gmail, Google Docs, Sheets, Slides, Tasks, Vercel, Render) with logos; Zoom removed (2026-12-09). Slack's PKCE sign-in and a real connection to each of the 7 apps confirmed live (2026-12-09). Review of PR 1877 answered (2026-12-09). Real sign-ins remain (owner, with real accounts).
+Seven providers shipped (Gmail, Google Docs, Sheets, Slides, Tasks, Vercel, Render) with logos; Zoom removed (2026-12-09). Slack's PKCE sign-in and a real connection to each of the 7 apps confirmed live (2026-12-09). Merged into `staging` in PR 1877 (build 11, 2026-12-09).
 
 ## Blockers
 - Real sign-ins need real Google and Vercel accounts.
@@ -146,3 +146,6 @@ Seven providers shipped (Gmail, Google Docs, Sheets, Slides, Tasks, Vercel, Rend
 ### 2026-12-09 (live Slack sign-in)
 - The owner connected Slack with PKCE on the local dev server (API 4000, web 8080) to a real Slack workspace: the sign-in window, the token exchange (with `client_secret`) and the hand-back all worked, and Your connectors lists Slack as a built-in connector with the workspace name.
 - The owner then connected all 7 apps with real accounts: Gmail, Google Docs, Google Sheets, Google Slides, Google Tasks, Vercel and Render. Your connectors lists each as a built-in connector, none needing attention.
+
+### 2026-12-09 (merged)
+- PR 1877 merged into `staging` as build 11 (`15.0.0-beta.11`), merge commit `511263de2`. All 7 apps and the live Slack PKCE sign-in are confirmed.

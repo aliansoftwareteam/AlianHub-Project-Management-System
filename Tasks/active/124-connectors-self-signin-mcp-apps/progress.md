@@ -55,3 +55,6 @@ Live check done: all 19 reach the vendor sign-in. Gamma moved to 125. Open: smal
 ### 2026-12-09 (real connections)
 - The owner connected 17 of the 19 apps with real accounts on the local dev server (API 4000, web 8080): Granola, Fireflies.ai, Miro, Lucid, GitLab, Railway, Cloudflare, Webflow, Neon, Postman, Hugging Face, Wix, PostHog, Amplitude, Klaviyo, Ahrefs, Jotform. Your connectors lists each as a built-in connector, none needing attention.
 - Not tested yet: Mixpanel and Attio.
+
+### 2026-12-09 (merged)
+- PR 1877 merged into `staging` as build 11 (`15.0.0-beta.11`), merge commit `511263de2`. The task stays active until Mixpanel and Attio are connected.
