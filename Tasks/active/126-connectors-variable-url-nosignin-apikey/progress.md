@@ -80,3 +80,6 @@ Core, 9 provider folders, connect dialog, tests and docs done; Azure DevOps and 
 ### 2026-12-09 (real connections)
 - The owner connected 8 of the 9 apps with real accounts on the local dev server (API 4000, web 8080): Microsoft Learn and Context7 (no sign-in), Zapier, Make, Exa, Firecrawl, and Zoho Mail and Zoho CRM (pasted address, then Zoho's sign-in). Your connectors lists each as a built-in connector, none needing attention.
 - Not tested yet: n8n.
+
+### 2026-12-09 (merged)
+- PR 1877 merged into `staging` as build 11 (`15.0.0-beta.11`), merge commit `511263de2`. The task stays active until n8n is connected.
