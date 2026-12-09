@@ -10,7 +10,7 @@ working copy.
 
 ## Before you start
 
-- Node 20 or newer — `node -v`
+- Node 24 or newer — `node -v`
 - A MongoDB connection string you can point at a **fresh, empty** database host
 - Port 4000 free
 - Nothing else needed. No storage account, no Firebase, no AI key, no mail server — that is part of

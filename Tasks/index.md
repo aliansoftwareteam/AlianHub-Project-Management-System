@@ -122,3 +122,4 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 124 | Connectors — 19 MCP apps that sign in by themselves | active | high | 095 | active/124-connectors-self-signin-mcp-apps |
 | 125 | Connectors — MCP apps that need a registered OAuth app or a key | active | medium | 124 | active/125-connectors-registered-app-mcp-apps |
 | 126 | Connectors — URL per connection, no sign-in and API keys, plus MCP apps | active | medium | 124 | active/126-connectors-variable-url-nosignin-apikey |
+| 127 | Move the runtime from Node 20 to Node 24 LTS | active | high | — | active/127-node-24-runtime |

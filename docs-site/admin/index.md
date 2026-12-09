@@ -21,9 +21,9 @@ Inviting people, roles and workspace settings are done by a workspace owner or a
 
 ## Two ways to install
 
-| | Docker (recommended) | On a server (Node 20 + MongoDB) |
+| | Docker (recommended) | On a server (Node 24 + MongoDB) |
 |---|---|---|
-| What you install | Docker with Compose | Node.js 20, MongoDB 6 or 7, a process manager |
+| What you install | Docker with Compose | Node.js 24, MongoDB 6 or 7, a process manager |
 | Commands to a running app | three | `npm run setup`, then `npm start` under pm2 or systemd |
 | Database | MongoDB 7 in a container, on a private network | your own MongoDB, local or hosted |
 | Upgrades | `docker compose pull && docker compose up -d` | `git pull`, install, rebuild the web app, restart |
