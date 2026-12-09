@@ -64,3 +64,6 @@ None.
 - Member flow, live (akku signs in, the admin decides from another browser): a member's new custom app (Linear test) shows "Waiting for an admin's approval" with no Connect; approved, it offers Connect and akku's Inbox says it was approved; a second one (Sentry decline test) declined is removed from akku's list. Approving the same app twice is refused with 409.
 - Fixed: the add dialog told a member "members can connect their accounts now" for an app still waiting; it now says an admin is asked to approve it. By person could show the last app's people under a newly picked app when the earlier answer came late; it now shows only the picked app's list.
 - Not finished live: GitHub set to Needs approval for akku did not reach the server (an akku entry for Add custom apps was saved instead, likely picked before GitHub), so a connect request and its Inbox approval were not tried this round. Test entries to put back: akku's Add custom apps entry.
+
+### 2026-12-05 — released
+- Merged into `staging` in PR #1858 (build 14.47.0-beta.11) and released in v14.47.0. The flows listed above as not tried or not finished live are still untried.

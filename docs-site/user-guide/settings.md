@@ -100,7 +100,7 @@ A few connections belong to you alone, not to the workspace:
 
 | Where | What |
 |---|---|
-| **AI**, **Customize**, **Connectors** | Connect your own Google, Slack, Outlook, GitHub, Dropbox and other accounts, for AlianHub's AI and for attaching files from Google Drive or Dropbox. Only you can use them. See [Connectors](./connectors). |
+| **AI**, **Customize**, **Connectors** | Connect your own Google, Slack, GitHub, Dropbox and other accounts, for AlianHub's AI and for attaching files from Google Drive or Dropbox. Only you can use them. See [Connectors](./connectors). |
 | **AI**, **Customize**, **Connect your AI**, and **AI**, **Accounts** | Connect Claude, ChatGPT or another AI app to AlianHub, and see or end its access. See [Connect your AI app](/ai/connect). |
 
 ## Workspace settings (owners and admins)

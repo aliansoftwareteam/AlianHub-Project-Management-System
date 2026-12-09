@@ -14,8 +14,9 @@ Direct messages and group DMs are never listed, read or posted to. The Slack sla
 2. Under **OAuth & Permissions** › **User Token Scopes**, add `channels:read`, `groups:read`, `channels:history`, `groups:history` and `chat:write`. Add no bot token scopes.
 3. On the same page, turn on **Token Rotation**. Slack sends no refresh token without it, and AlianHub refuses a connection that has none. Token rotation cannot be turned off again later.
 4. Under **Redirect URLs**, add `<APIURL>/api/v1/connector-oauth/slack/callback`, for example `https://pm.example.com/api/v1/connector-oauth/slack/callback`.
-5. To let people from other workspaces connect, open **Manage Distribution** and choose **Activate Public Distribution**. This needs no Slack Marketplace review.
-6. Copy the **Client ID** and the **Client Secret** from **Basic Information**.
+5. On the same page, turn on **PKCE**. AlianHub sends a PKCE challenge with every Slack sign-in, and an app with PKCE on accepts a `http://localhost` Redirect URL. Slack does not let PKCE be turned off again.
+6. To let people from other workspaces connect, open **Manage Distribution** and choose **Activate Public Distribution**. This needs no Slack Marketplace review.
+7. Copy the **Client ID** and the **Client Secret** from **Basic Information**.
 
 ## 2. Configure AlianHub
 
@@ -31,9 +32,9 @@ AGENT_TAINT_ROUTING=on
 
 A workspace owner or admin can set the company's own Slack app instead (`PUT /api/v2/connectors/apps/slack`). It then replaces the instance app for that workspace. If `AGENT_EGRESS_ALLOWLIST` is on and the workspace has a host list, add `slack.com` to that list.
 
-## 3. Local development needs a tunnel
+## 3. Local development
 
-Slack accepts only an `https` Redirect URL, and localhost does not work. Run a tunnel to the dev server (port 4000), for example `cloudflared tunnel --url http://localhost:4000` or `ngrok http 4000`. Set `APIURL` to the tunnel's https address, and register that address's callback as the Redirect URL. Slack also accepts any `redirect_uri` below a registered Redirect URL, so registering the tunnel's host once covers the callback path.
+With PKCE on (step 5), register `http://localhost:4000/api/v1/connector-oauth/slack/callback` and keep `APIURL="http://localhost:4000/"`. An app without PKCE accepts only an `https` Redirect URL: run a tunnel to the dev server (port 4000), for example `cloudflared tunnel --url http://localhost:4000` or `ngrok http 4000`. Set `APIURL` to the tunnel's https address, and register that address's callback as the Redirect URL. Slack also accepts any `redirect_uri` below a registered Redirect URL, so registering the tunnel's host once covers the callback path.
 
 ## 4. The old workspace bot
 

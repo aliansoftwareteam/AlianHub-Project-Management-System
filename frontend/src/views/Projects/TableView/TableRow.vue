@@ -22,7 +22,19 @@
                 @click.stop="$emit('toggle-subtasks')"
             >{{ expanded ? '▾' : '▸' }}</button>
             <span v-else class="tv2__disclose tv2__disclose--none" aria-hidden="true"></span>
-            <button type="button" class="tv2__name" data-cell-primary :title="data.TaskName" @click.stop="$emit('open', data)">{{ data.TaskName }}</button>
+            <component
+                :is="taskHref ? 'a' : 'button'"
+                class="tv2__name"
+                role="button"
+                :type="taskHref ? undefined : 'button'"
+                :href="taskHref || undefined"
+                :title="data.TaskName"
+                data-cell-primary
+                draggable="false"
+                @click.stop.exact.prevent="$emit('open', data)"
+                @keydown.space.prevent
+                @keyup.space.exact.prevent="$emit('open', data)"
+            >{{ data.TaskName }}</component>
             <TaskFlagMark :task="data" />
             <TaskHomeMark v-if="!depth" :task="data" :list="viewedList" />
             <TaskAgentMark :task-id="String(data._id)" />
@@ -156,6 +168,7 @@ const rowRef = ref(null);
 let observer = null;
 
 const edit = inject("listRowEdit", null);
+const taskHref = computed(() => edit?.taskHref?.(props.data) || "");
 const viewedList = inject("viewedList", ref(null));
 const rights = computed(() => edit?.rights.value || {});
 const injectedColumns = inject("tableColumns", null);

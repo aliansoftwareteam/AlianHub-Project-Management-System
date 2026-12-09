@@ -214,6 +214,8 @@
 .tv2__sub-count { flex: none; font: var(--text-data); color: var(--ink-label); }
 .tv2__tags { min-width: 0; }
 .tv2__name {
+    text-decoration: none;
+    align-content: center;
     background: none; border: 0; padding: 0;
     min-width: 0;
     min-height: var(--hit-min);

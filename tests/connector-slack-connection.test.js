@@ -31,7 +31,7 @@ const { resolveConnection, CODE } = require('../Modules/Connectors/resolveConnec
 
 /* The real Slack definition through the real connect, refresh and disconnect lifecycle, against a fake Slack that
  * behaves as docs.slack.dev describes: user tokens under authed_user, refusals as 200 with ok:false, a refresh token
- * used once, auth.revoke taking only an access token, and a code_verifier refused when the consent sent no challenge. */
+ * used once, auth.revoke taking only an access token, and a code_verifier checked against the consent's challenge. */
 
 const C = '6f0000000000000000000c01';
 const MEMBER = '6f0000000000000000000a03';
@@ -78,7 +78,9 @@ const fakeSlack = () => {
         const grant = s.codes.get(form.code);
         s.codes.delete(form.code);
         if (!grant) return slackNo('invalid_code');
-        if (form.code_verifier) return slackNo('pkce_not_allowed');
+        if (!grant.asked.code_challenge) {
+            if (form.code_verifier) return slackNo('invalid_code_verifier');
+        } else if (!form.code_verifier || crypto.createHash('sha256').update(form.code_verifier).digest('base64url') !== grant.asked.code_challenge) return slackNo('invalid_code_verifier');
         if (form.redirect_uri !== grant.asked.redirect_uri) return slackNo('bad_redirect_uri');
         const t = issue();
         return slackOk({
@@ -142,28 +144,39 @@ beforeEach(() => {
 afterAll(() => Object.entries(before).forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; }));
 
 describe('connecting Slack', () => {
-    it('sends the person to Slack with user scopes only, comma-separated, and no PKCE challenge', async () => {
+    it('sends the person to Slack with user scopes only, comma-separated, and a PKCE challenge', async () => {
         const started = await start();
         expect(started.code).toBe(200);
         const url = new URL(started.body.data.url);
         expect(`${url.origin}${url.pathname}`).toBe('https://slack.com/oauth/v2/authorize');
         expect(Object.fromEntries(url.searchParams)).toMatchObject({ client_id: CLIENT_ID, redirect_uri: CALLBACK, user_scope: 'channels:read,groups:read,channels:history,groups:history,chat:write' });
         expect(url.searchParams.has('scope')).toBe(false);
-        expect(url.searchParams.has('code_challenge')).toBe(false);
+        expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     });
 
-    it('completes without a code_verifier, keeps the user token from authed_user and names the account by workspace', async () => {
+    it('completes with the code_verifier, keeps the user token from authed_user and names the account by workspace', async () => {
         const out = await connect({ scope: 'channels:read,channels:history,chat:write' });
         expect(out.code).toBe(200);
         expect(out.body.data).toMatchObject({ provider: 'slack', connected: true, account: { label: 'Acme' }, scopes: ['channels:read', 'channels:history', 'chat:write'] });
         const sent = slack.calls.find((c) => c.method === 'oauth.v2.access');
         expect(sent.form).toMatchObject({ grant_type: 'authorization_code', redirect_uri: CALLBACK });
-        expect(sent.form.code_verifier).toBeUndefined();
+        expect(typeof sent.form.code_verifier).toBe('string');
         const row = rowOf();
         expect(row.account).toEqual({ id: 'T0ACME0001:U0MAYA0001', label: 'Acme' });
         expect(await store.resolve({ companyId: C, handle: row.handles.access })).toBe('xoxe.xoxp-1-1');
         expect(await store.resolve({ companyId: C, handle: row.handles.refresh })).toBe('xoxe-1-1');
         expect(new Date(row.accessExpiresAt).getTime()).toBeGreaterThan(Date.now() + 11 * 3600 * 1000);
+    });
+
+    it('completes an attempt begun before Slack asked with PKCE without sending a verifier', async () => {
+        const started = await start();
+        delete rowOf().oauth.challenged;
+        const url = new URL(started.body.data.url);
+        url.searchParams.delete('code_challenge');
+        url.searchParams.delete('code_challenge_method');
+        const out = await complete(slack.consent(url.href));
+        expect(out.code).toBe(200);
+        expect(slack.calls.find((c) => c.method === 'oauth.v2.access').form.code_verifier).toBeUndefined();
     });
 
     it('refuses an app without token rotation, and keeps no token', async () => {

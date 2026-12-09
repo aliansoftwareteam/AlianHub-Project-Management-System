@@ -19,7 +19,7 @@ This page lists every integration in AlianHub, where to set it up, and who can d
 | GitHub pull requests | Link pull requests to tasks and move tasks on merge | **Integrations**, **GitHub** | Owners and admins |
 | Embedded apps | Show an outside tool as a panel inside AlianHub | **Integrations**, **Apps** | Owners and admins |
 | Google Drive and Dropbox | Attach files straight from your cloud storage | **AI**, **Customize**, **Connectors** | Anyone, for themselves |
-| Your own accounts for AI | Google, Slack, Outlook, GitHub, Notion and more, read by AI when you ask | **AI**, **Customize**, **Connectors** | Anyone, for themselves |
+| Your own accounts for AI | Google, Slack, GitHub, Notion and more, read by AI when you ask | **AI**, **Customize**, **Connectors** | Anyone, for themselves |
 | Your own AI app | Claude, ChatGPT or another AI app works in AlianHub for you | **AI**, **Customize**, **Connect your AI** | Anyone, for themselves |
 | Importers | Bring work in from ClickUp, Jira, Trello, Asana, Monday.com or CSV | **Settings**, **Import & export** | Owners and admins |
 
@@ -151,8 +151,8 @@ Connect Claude, ChatGPT, Claude Code or any AI app that supports MCP, so it can 
 
 ## Good to know
 
-- The **Marketplace** in **Integrations** also lists Microsoft Teams, Zapier, GitLab and two-way Google Calendar sync. You can save their details, but they do not send or sync anything yet. Use outgoing webhooks for chat updates, and the calendar feed for due dates.
-- Your own Google, Slack, Outlook or GitHub account for AI is a connector, not an integration. See [Connectors](./connectors).
+- The **Marketplace** in **Integrations** also lists Microsoft Teams, Zapier, GitLab and two-way Google Calendar sync. You can save their details, but they do not send or sync anything yet (for your own Zapier or GitLab account in AI, see [Connectors](./connectors)). Use outgoing webhooks for chat updates, and the calendar feed for due dates.
+- Your own Google, Slack or GitHub account for AI is a connector, not an integration. See [Connectors](./connectors).
 - An agent can use a connected app only if that app is ticked on the agent. Connecting an app does not give agents access.
 - The **Automations** category in **Integrations** holds simple bulk rules, such as "bump all low-priority tasks in a project to high". For full rules that run when something happens, see [Rules (automations)](./rules).
 

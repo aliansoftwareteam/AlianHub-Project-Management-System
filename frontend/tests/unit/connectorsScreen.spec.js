@@ -15,7 +15,7 @@ vi.mock('@/views/Integrations/connectorApi', async (original) => ({ ...(await or
 
 import ConnectorsTab from '@/views/Integrations/ConnectorsTab.vue';
 import {
-    ALL_CATEGORIES, asksBeforeConnect, categoryOf, connectorRows, filterBrowse, groupTools, initialsOf, needsAttention, PERMISSIONS, sortMine,
+    ALL_CATEGORIES, asksBeforeConnect, categoryOf, connectorRows, filterBrowse, groupBrowse, groupOf, groupTools, initialsOf, needsAttention, PERMISSIONS, sortMine,
 } from '@/views/Integrations/connectorCatalog';
 import en from '@/locales/en.js';
 import { forgetConnectors } from '@/views/Integrations/connectorCache';
@@ -132,6 +132,16 @@ describe('sorting and filtering the connectors', () => {
         expect(categoryOf('a-provider-added-later')).toBe('other');
     });
 
+    it('groups apps into the sections of the connector list, in its order, and closes with the rest', () => {
+        const list = ['notion', 'neon', 'gmail', 'custom_6f01', 'gitlab', 'google', 'exa'].map((provider) => ({ provider }));
+        const groups = groupBrowse(list);
+        expect(groups.map((group) => group.key)).toEqual(['google', 'development', 'research', 'more']);
+        expect(groups[0].rows.map((row) => row.provider)).toEqual(['gmail', 'google']);
+        expect(groups[1].rows.map((row) => row.provider)).toEqual(['gitlab', 'neon']);
+        expect(groups[3].rows.map((row) => row.provider)).toEqual(['custom_6f01', 'notion']);
+        expect(groupOf('a-provider-added-later')).toBe('more');
+    });
+
     it('asks first only for products to pick or a token to paste', () => {
         expect(asksBeforeConnect({ products: ['calendar', 'meet'], signIn: ['oauth'] })).toBe(true);
         expect(asksBeforeConnect({ products: ['repos'], signIn: ['token'] })).toBe(true);
@@ -154,13 +164,44 @@ describe('sorting and filtering the connectors', () => {
 describe('your connectors', () => {
     it('lists the person\'s own connections, the one needing attention first with Reconnect', async () => {
         const wrapper = await open();
-        const rows = wrapper.findAll('.cx-row');
+        const rows = wrapper.findAll('.yc-row');
         expect(rows.map((row) => row.attributes('data-test'))).toEqual(['cx-mine-slack', 'cx-mine-google']);
         expect(rows[0].find('[data-test="cx-reconnect-slack"]').exists()).toBe(true);
         expect(rows[0].text()).toContain(t('Connectors.conn.status_broken'));
         expect(rows[1].find('[data-test="cx-reconnect-google"]').exists()).toBe(false);
         expect(rows[1].find('[data-test="cx-account"]').text()).toBe('maya@google.test');
-        expect(rows[1].text()).toContain(t('Connectors.conn.never_used'));
+        expect(rows[1].text()).toContain(t('Connectors.yours.source_builtin'));
+        expect(wrapper.find('[data-test="cx-show-all"]').attributes('data-to')).toBe('AiYourConnectors');
+        expect(wrapper.find('[data-test="cx-yours-more"]').exists()).toBe(false);
+    });
+
+    it('names the next connectors past the first four and counts the rest, linking to the full list', async () => {
+        const ids = ['asana', 'box', 'canva', 'dropbox', 'figma', 'gitlab', 'hubspot', 'jira', 'linear'];
+        const many = { providers: ids.map((provider) => ({ provider, products: [], signIn: ['oauth'] })), connections: ids.map((provider) => connection(provider)), unavailable: [] };
+        const wrapper = await open({ answers: { 'get ': () => ok(many) } });
+        expect(wrapper.findAll('.yc-row')).toHaveLength(4);
+        const more = wrapper.find('[data-test="cx-yours-more"]');
+        expect(more.attributes('data-to')).toBe('AiYourConnectors');
+        expect(more.text()).toMatch(/ and 2 /);
+    });
+
+    it('opens a row menu that refreshes the tools list and asks before it disconnects', async () => {
+        const wrapper = await open({ answers: {
+            'get /connections/conn-google/tools?fresh=1': () => listing(GOOGLE_TOOLS),
+            'delete /connections/conn-google': () => ok({}),
+        } });
+        await wrapper.find('[data-test="yc-more-google"]').trigger('click');
+        expect(wrapper.find('[data-test="yc-remove-google"]').exists()).toBe(false);
+        await wrapper.find('[data-test="yc-refresh-google"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-test="cx-notice"]').text()).toBe(t('Connectors.page.tools_refreshed'));
+        await wrapper.find('[data-test="yc-more-google"]').trigger('click');
+        await wrapper.find('[data-test="yc-disconnect-google"]').trigger('click');
+        expect(apiRequest.mock.calls.some(([method]) => method === 'delete')).toBe(false);
+        await new DOMWrapper(document.body).find('[data-test="yc-confirm-ok"]').trigger('click');
+        await flushPromises();
+        expect(apiRequest.mock.calls.some(([method, url]) => method === 'delete' && url === `${BASE}/connections/conn-google`)).toBe(true);
+        expect(wrapper.find('[data-test="cx-notice"]').text()).toBe(t('Connectors.screen.disconnected', { provider: 'Google' }));
     });
 
     it('reconnects a single-product app straight through its sign-in', async () => {
@@ -168,7 +209,7 @@ describe('your connectors', () => {
         await wrapper.find('[data-test="cx-reconnect-slack"]').trigger('click');
         await flushPromises();
         expect(callsTo('post')).toEqual([['/slack/connect', { products: ['messages'] }]]);
-        expect(goToConsent).toHaveBeenCalledWith('https://slack.test/consent');
+        expect(goToConsent).toHaveBeenCalledWith('https://slack.test/consent', 'slack');
     });
 
     it('finishes a sign-in that came back, under this session, and takes the keys out of the address', async () => {
@@ -183,20 +224,21 @@ describe('your connectors', () => {
     });
 
     it.each(['access_denied', 'consent_required'])('names the admin route when the provider answers %s', async (reason) => {
-        const wrapper = await open({ query: { connector: 'outlook', result: 'error', reason, tab: 'connectors' } });
+        const wrapper = await open({ query: { connector: 'slack', result: 'error', reason, tab: 'connectors' } });
         expect(callsTo('post')).toEqual([]);
         expect(router.replace).toHaveBeenCalledWith({ query: { tab: 'connectors' } });
-        expect(wrapper.find('[data-test="cx-notice"]').text()).toBe(t('Connectors.conn.return_consent', { provider: 'Outlook' }));
+        expect(wrapper.find('[data-test="cx-notice"]').text()).toBe(t('Connectors.conn.return_consent', { provider: 'Slack' }));
     });
 });
 
 describe('browse', () => {
-    it('shows every app not yet connected, with its line and category, and one this install cannot sign in to', async () => {
+    it('shows every app not yet connected under its section, with its line, and one this install cannot sign in to', async () => {
         const wrapper = await open();
         expect(cardNames(wrapper)).toEqual(['Canva', 'GitHub', 'HubSpot', 'Notion']);
-        const github = wrapper.find('[data-test="cx-card-github"]');
-        expect(github.text()).toContain(t('Connectors.catalog.github_line'));
-        expect(github.text()).toContain(t('Connectors.catalog.category_development'));
+        const development = wrapper.find('[data-test="cx-group-development"]');
+        expect(development.find('h4').text()).toContain(t('Connectors.catalog.group_development'));
+        expect(development.find('[data-test="cx-card-github"]').text()).toContain(t('Connectors.catalog.github_line'));
+        expect(wrapper.find('[data-test="cx-group-more"] [data-test="cx-card-notion"]').exists()).toBe(true);
     });
 
     it('narrows the cards by search and by category', async () => {
@@ -228,7 +270,7 @@ describe('browse', () => {
         await flushPromises();
         expect(wrapper.find('[data-test="cx-signin"]').exists()).toBe(false);
         expect(callsTo('post')).toEqual([['/notion/connect', { products: ['workspace'] }]]);
-        expect(goToConsent).toHaveBeenCalledWith('https://notion.test/consent');
+        expect(goToConsent).toHaveBeenCalledWith('https://notion.test/consent', 'notion');
     });
 
     it('shows the server\'s refusal on the card', async () => {
@@ -291,7 +333,7 @@ describe('the sign-in dialog', () => {
         await dialog.find('[data-test="cx-signin-oauth"]').trigger('click');
         await flushPromises();
         expect(callsTo('post')).toEqual([['/google/connect', { products: ['calendar', 'drive'] }]]);
-        expect(goToConsent).toHaveBeenCalledWith('https://accounts.google.test/consent');
+        expect(goToConsent).toHaveBeenCalledWith('https://accounts.google.test/consent', 'google');
     });
 
     it('offers both ways for an app that takes a token, posts the token and never shows it again', async () => {

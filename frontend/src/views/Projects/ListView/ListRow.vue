@@ -32,6 +32,7 @@
             <span v-else-if="isSub" class="lv2__disclose lv2__disclose--none" aria-hidden="true"></span>
             <ListStatusCircle
                 :task="data"
+                :diamond="usesDiamondStatus"
                 :statuses="statuses"
                 :editable="rights.status"
                 @change="(status) => edit.setStatus(data, status, { row: rowEl })"
@@ -49,7 +50,19 @@
                 @keydown.esc.stop.prevent="cancelRename"
                 @blur="saveRename"
             />
-            <button v-else type="button" class="lv2__name" :title="data.TaskName" @click.stop="open">{{ data.TaskName }}</button>
+            <component
+                :is="taskHref ? 'a' : 'button'"
+                v-else
+                class="lv2__name"
+                role="button"
+                :type="taskHref ? undefined : 'button'"
+                :href="taskHref || undefined"
+                :title="data.TaskName"
+                draggable="false"
+                @click.stop.exact.prevent="open"
+                @keydown.space.prevent
+                @keyup.space.exact.prevent="open"
+            >{{ data.TaskName }}</component>
             <span v-if="!renaming && metaText" class="lv2__key">{{ metaText }}</span>
             <TaskFlagMark v-if="!renaming" :task="data" />
             <TaskHomeMark v-if="!renaming && !isSub" :task="data" :list="viewedList" />
@@ -62,7 +75,7 @@
             <ListRowActions
                 v-if="edit && !renaming"
                 :task="data"
-                :href="edit.taskHref(data)"
+                :href="taskHref"
                 :items="menuItems"
                 @choose="runMenu"
             />
@@ -172,6 +185,7 @@ const { t } = useI18n();
 
 const NO_RIGHTS = { status: false, assignee: false, due: false, priority: false, rename: false, subtask: false, estimate: false, points: false, customField: false, template: false };
 const edit = inject("listRowEdit", null);
+const taskHref = computed(() => edit?.taskHref?.(props.data) || "");
 const rights = computed(() => edit?.rights.value || NO_RIGHTS);
 const menu = inject("listRowMenu", null);
 const menuRights = computed(() => ({ rename: rights.value.rename, subtask: rights.value.subtask, template: rights.value.template, ...menu?.rights.value }));
@@ -181,6 +195,15 @@ const canNest = computed(() => level.value < MAX_DEPTH);
 const viewedList = inject("viewedList", ref(null));
 const menuItems = computed(() => taskMenuItems(props.data, menuRights.value, { isSub: props.isSub, canNest: canNest.value, listId: viewedList.value?.sprintId }));
 const statuses = computed(() => edit?.statuses.value || []);
+const project = inject("selectedProject", ref(null));
+const usesDiamondStatus = computed(() => {
+    const key = props.data.TaskTypeKey;
+    const home = props.data.ProjectID;
+    const activeProject = project.value;
+    if (key == null || !activeProject || (home && String(home) !== String(activeProject._id))) return false;
+    const type = activeProject.taskTypeCounts?.find((entry) => String(entry.key) === String(key));
+    return type?.statusShape === "diamond";
+});
 const showPriority = computed(() => (edit ? edit.showPriority.value : true));
 const rowEl = ref(null);
 const injectedColumns = inject("listColumns", null);

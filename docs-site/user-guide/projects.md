@@ -153,7 +153,7 @@ Open **Settings**, then **Projects**. Each project is a card. You need both the 
 | **Owner** | The project's lead |
 | **Share With** | **Everyone** or **Private** |
 | **Project Status** | The project's list of statuses |
-| **Task Type** | The task types the project uses |
+| **Task Type** | The task types the project uses and their [status marker shapes in List](./views/list#choose-a-status-shape) |
 | **Task Status** | The statuses tasks move through |
 | **Apps** | Switch apps on or off |
 | **Required views** | The views that are created for you in this project. At least one stays on. |

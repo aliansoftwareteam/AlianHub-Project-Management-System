@@ -25,8 +25,11 @@ const appOf = async (companyId, row) => {
 /* An MCP server that signs clients up itself is asked once per workspace, and every member and session reuses that
  * client: registering per member or per session leaves the server holding orphaned grants and signs people out.
  * The server checks the callback against the one registered, so a changed APIURL registers again. */
+/* A server found at a pasted address keeps its own clients, so its registration is filed under that server. */
+const keyOf = (definition) => definition.registrationKey || definition.id;
+
 const resolve = async ({ companyId, definition, redirectUri, actor }) => {
-    const existing = await find(companyId, definition.id);
+    const existing = await find(companyId, keyOf(definition));
     if (existing && existing.redirectUri === redirectUri) {
         const app = await appOf(companyId, existing);
         if (app) return { ok: true, app };
@@ -42,10 +45,10 @@ const resolve = async ({ companyId, definition, redirectUri, actor }) => {
         : '';
     if (existing && existing.secretHandle) await secrets.retire({ companyId: String(companyId), handle: existing.secretHandle, actor: who }).catch(() => {});
     const fields = {
-        companyId: String(companyId), provider: definition.id, clientId, secretHandle, method: METHOD.DCR, redirectUri,
+        companyId: String(companyId), provider: keyOf(definition), clientId, secretHandle, method: METHOD.DCR, redirectUri,
         registeredBy: who.id, registeredAt: new Date(),
     };
-    const saved = plain(await db(companyId, [{ companyId: String(companyId), provider: definition.id }, { $set: fields }, { upsert: true, returnDocument: 'after' }], 'findOneAndUpdate'));
+    const saved = plain(await db(companyId, [{ companyId: String(companyId), provider: keyOf(definition) }, { $set: fields }, { upsert: true, returnDocument: 'after' }], 'findOneAndUpdate'));
     audit(companyId, who.id, 'connector.app_registered', definition, { method: METHOD.DCR });
     return { ok: true, app: { source: 'registered', appId: String(saved._id), clientId, clientSecret: secret } };
 };
@@ -53,7 +56,7 @@ const resolve = async ({ companyId, definition, redirectUri, actor }) => {
 /* A server that no longer knows our client answers invalid_client; the registration is dropped so the next connect
  * registers once more instead of failing for good. */
 const forget = async ({ companyId, definition, actor }) => {
-    const existing = await find(companyId, definition.id);
+    const existing = await find(companyId, keyOf(definition));
     if (!existing) return false;
     const who = { id: String(actor || 'system') };
     if (existing.secretHandle) await secrets.retire({ companyId: String(companyId), handle: existing.secretHandle, actor: who }).catch(() => {});

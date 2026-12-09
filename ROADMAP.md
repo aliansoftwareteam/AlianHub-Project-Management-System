@@ -10,7 +10,7 @@ Everything that works in AlianHub today — and everything marked _planned_ belo
 
 ### Always free
 
-- **All project views** — List, Board (Kanban), Table, Calendar, Workload — and the upcoming **Gantt / timeline**
+- **All project views** — List, Board (Kanban), Table, Calendar, Gantt and Workload
 - **Time tracking** — timesheets plus optional screenshots / activity capture, and the desktop tracker
 - **Custom fields**, **custom roles**, and per-company **RBAC**
 - **Dashboards & widgets**
@@ -42,7 +42,6 @@ This is direction, not a dated commitment. For what *just* shipped, see [CHANGEL
 - Platform integration surface (webhooks, API tokens, public REST API)
 
 ### 🛠 Next
-- **Gantt / timeline view** with dependencies and milestones — the most-requested missing view
 - Velocity & cumulative-flow reports on top of sprints
 - More first-class integrations (Slack/Discord presets, n8n)
 

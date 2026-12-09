@@ -30,7 +30,7 @@
                             <ConnectorConfirmDialog
                                 :open="confirming"
                                 :title="$t('Connectors.custom.disconnect_title', { name })"
-                                :body="$t('Connectors.custom.disconnect_body', { name })"
+                                :body="$t(signsInNone ? 'Connectors.custom.disconnect_body_open' : 'Connectors.custom.disconnect_body', { name })"
                                 :confirm-label="$t('Connectors.conn.disconnect')"
                                 :busy-label="$t('Connectors.conn.disconnecting')"
                                 :cancel-label="$t('Connectors.conn.cancel')"
@@ -185,6 +185,7 @@ const row = computed(() => ({
     provider: detail.value.provider,
     products: detail.value.products,
     signIn: detail.value.signIn,
+    vars: detail.value.vars || [],
     connection: connected.value ? detail.value.connection : null
 }));
 const attention = computed(() => needsAttention(row.value));
@@ -262,6 +263,7 @@ const step = async (by) => {
     tabButtons.value[next]?.focus();
 };
 
+const signsInNone = computed(() => detail.value?.connection?.signIn === "no_sign_in");
 const editsProducts = computed(() => connected.value && !detail.value.custom && detail.value.products.length > 1
     && detail.value.connection.signIn !== "personal_token" && takesOauth(detail.value));
 const productsChanged = computed(() => {
@@ -295,7 +297,7 @@ const startOauth = async (products) => {
         const out = await connectorApi.connect(detail.value.provider, detail.value.custom ? [] : products);
         if (!out?.url) throw new Error("");
         rememberReturn(detail.value.provider);
-        goToConsent(out.url);
+        if (goToConsent(out.url, detail.value.provider)) busy.value = "";
     } catch (e) {
         error.value = e.message || t("Connectors.conn.connect_failed");
         busy.value = "";
@@ -363,7 +365,7 @@ const saveProducts = async () => {
         const out = await connectorApi.setProducts(detail.value.connection.connectionId, picked.value);
         if (!out?.url) throw new Error("");
         rememberReturn(detail.value.provider);
-        goToConsent(out.url);
+        if (goToConsent(out.url, detail.value.provider)) busy.value = "";
     } catch (e) {
         error.value = e.message || t("Connectors.conn.connect_failed");
         busy.value = "";

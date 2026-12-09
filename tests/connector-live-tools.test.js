@@ -107,7 +107,7 @@ afterAll(() => Object.entries(before).forEach(([k, v]) => { if (v === undefined)
 describe('a built-in MCP app ships no tools of its own', () => {
     it('has no tools.js in any MCP provider folder', () => {
         const dir = path.join(__dirname, '..', 'Modules', 'Connectors', 'providers');
-        const mcpFolders = fs.readdirSync(dir).filter((id) => require(path.join(dir, id, 'index.js')).transport === 'mcp');
+        const mcpFolders = fs.readdirSync(dir).filter((id) => fs.statSync(path.join(dir, id)).isDirectory()).filter((id) => require(path.join(dir, id, 'index.js')).transport === 'mcp');
         expect(mcpFolders.length).toBeGreaterThan(0);
         expect(mcpFolders.filter((id) => fs.existsSync(path.join(dir, id, 'tools.js')))).toEqual([]);
     });

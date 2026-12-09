@@ -36,12 +36,53 @@
                         <p v-if="!picked.length" class="ah-field__hint">{{ $t('Connectors.signin.pick_one') }}</p>
                     </fieldset>
 
+                    <div v-for="spec in fields" :key="spec.name" class="cx-signin__way">
+                        <label class="ah-field__label" :for="`${uid}-var-${spec.name}`">{{ varText('label', spec.name) }}</label>
+                        <select
+                            v-if="spec.kind === 'choice'"
+                            :id="`${uid}-var-${spec.name}`"
+                            v-model="values[spec.name]"
+                            class="ah-input"
+                            :aria-describedby="`${uid}-var-${spec.name}-hint`"
+                            :disabled="Boolean(busy)"
+                            :data-test="`cx-signin-var-${spec.name}`"
+                        >
+                            <option value="" disabled>{{ $t('Connectors.signin.var_pick') }}</option>
+                            <option v-for="choice in spec.choices" :key="choice" :value="choice">{{ choice }}</option>
+                        </select>
+                        <input
+                            v-else
+                            :id="`${uid}-var-${spec.name}`"
+                            v-model="values[spec.name]"
+                            class="ah-input"
+                            :type="spec.secret ? 'password' : 'text'"
+                            autocomplete="off"
+                            spellcheck="false"
+                            :aria-describedby="`${uid}-var-${spec.name}-hint`"
+                            :disabled="Boolean(busy)"
+                            :data-test="`cx-signin-var-${spec.name}`"
+                        />
+                        <p :id="`${uid}-var-${spec.name}-hint`" class="ah-field__hint">{{ varText('hint', spec.name) }}</p>
+                    </div>
+                    <p v-if="fields.length && !filled" class="ah-field__hint">{{ $t('Connectors.signin.var_missing') }}</p>
+
+                    <section v-if="open" class="cx-signin__way">
+                        <p class="ah-small cx-signin__text">{{ $t('Connectors.signin.none_lead', { provider: name }) }}</p>
+                        <button
+                            type="button"
+                            class="ah-btn ah-btn--primary ah-btn--sm cx-signin__go"
+                            :disabled="Boolean(busy) || !filled"
+                            data-test="cx-signin-none"
+                            @click="connectOpen"
+                        >{{ busy === 'none' ? $t('Connectors.signin.checking') : $t('Connectors.signin.none_go', { provider: name }) }}</button>
+                    </section>
+
                     <section v-if="oauth" class="cx-signin__way">
                         <p class="ah-small cx-signin__text">{{ $t('Connectors.signin.oauth_lead', { provider: name }) }}</p>
                         <button
                             type="button"
                             class="ah-btn ah-btn--primary ah-btn--sm cx-signin__go"
-                            :disabled="Boolean(busy) || (choosesProducts && !picked.length)"
+                            :disabled="Boolean(busy) || (choosesProducts && !picked.length) || !filled"
                             data-test="cx-signin-oauth"
                             @click="startOauth"
                         >{{ busy === 'oauth' ? $t('Connectors.conn.connecting') : $t('Connectors.signin.continue', { provider: name }) }}</button>
@@ -67,7 +108,7 @@
                             type="submit"
                             class="ah-btn ah-btn--sm cx-signin__go"
                             :class="oauth ? 'ah-btn--secondary' : 'ah-btn--primary'"
-                            :disabled="Boolean(busy) || !tokenText.trim()"
+                            :disabled="Boolean(busy) || !tokenText.trim() || !filled"
                             data-test="cx-signin-token-save"
                         >{{ busy === 'token' ? $t('Connectors.signin.checking') : $t('Connectors.signin.token_save') }}</button>
                     </form>
@@ -87,7 +128,7 @@ import { useFocusTrap } from "@/composable/useFocusTrap";
 import ConnectorTile from "./ConnectorTile.vue";
 import { connectorApi, goToConsent } from "./connectorApi";
 import { productLabel } from "./connectorLabels";
-import { takesOauth, takesToken } from "./connectorCatalog";
+import { takesNone, takesOauth, takesToken } from "./connectorCatalog";
 
 defineOptions({ name: "ConnectorSignIn" });
 
@@ -110,6 +151,21 @@ const tokenText = ref("");
 
 const oauth = computed(() => takesOauth(props.row));
 const token = computed(() => takesToken(props.row));
+const open = computed(() => takesNone(props.row));
+
+/* The address of the person's own server (task 126). A value already held is offered again, except a secret one,
+ * which the server never sends back. */
+const fields = computed(() => (props.row.vars || []).filter((spec) => !spec.known));
+const heldVars = (props.row.connection && props.row.connection.vars) || {};
+const values = ref(Object.fromEntries(fields.value.map((spec) => [spec.name, spec.secret ? "" : String(heldVars[spec.name] || "")])));
+const filled = computed(() => fields.value.every((spec) => String(values.value[spec.name] || "").trim()));
+const varsGiven = () => Object.fromEntries(fields.value.map((spec) => [spec.name, String(values.value[spec.name] || "").trim()]));
+const varText = (part, varName) => {
+    const key = `Connectors.signin.var_${part}_${varName}`;
+    if (te(key)) return t(key);
+    // A field with no wording of its own still needs a label to be filled in; a hint may stay empty.
+    return part === "label" ? varName : "";
+};
 const choosesProducts = computed(() => oauth.value && props.row.products.length > 1);
 const held = props.row.connection && props.row.connection.products && props.row.connection.products.length ? props.row.connection.products : props.row.products;
 const picked = ref([...held]);
@@ -131,11 +187,28 @@ const startOauth = async () => {
     busy.value = "oauth";
     error.value = "";
     try {
-        const out = await connectorApi.connect(props.row.provider, choosesProducts.value ? picked.value : props.row.products);
+        const out = await connectorApi.connect(props.row.provider, choosesProducts.value ? picked.value : props.row.products, varsGiven());
         if (!out?.url) throw new Error("");
-        goToConsent(out.url);
+        if (goToConsent(out.url, props.row.provider)) {
+            busy.value = "";
+            emit("close");
+        }
     } catch (e) {
         error.value = e.message || t("Connectors.conn.connect_failed");
+        busy.value = "";
+    }
+};
+
+const connectOpen = async () => {
+    busy.value = "none";
+    error.value = "";
+    try {
+        const out = await connectorApi.connect(props.row.provider, props.row.products, varsGiven());
+        if (!out?.connection) throw new Error("");
+        emit("connected", out.connection);
+    } catch (e) {
+        error.value = e.message || t("Connectors.conn.connect_failed");
+    } finally {
         busy.value = "";
     }
 };
@@ -148,7 +221,7 @@ const saveToken = async () => {
     error.value = "";
     tokenText.value = "";
     try {
-        const view = await connectorApi.saveToken(props.row.provider, given);
+        const view = await connectorApi.saveToken(props.row.provider, given, varsGiven());
         emit("connected", view);
     } catch (e) {
         error.value = e.message || t("Connectors.signin.token_failed");
@@ -158,7 +231,8 @@ const saveToken = async () => {
 };
 
 onMounted(() => {
-    const first = box.value?.querySelector(token.value && !oauth.value ? "input[type=password]" : "button.cx-signin__go, input[type=checkbox]");
+    const firstField = fields.value.length ? "select, input:not([type=checkbox])" : "";
+    const first = box.value?.querySelector(firstField || (token.value && !oauth.value ? "input[type=password]" : "button.cx-signin__go, input[type=checkbox]"));
     first?.focus();
 });
 </script>

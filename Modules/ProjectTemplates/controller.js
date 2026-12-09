@@ -6,6 +6,7 @@ const { myCache } = require('../../Config/config');
 const { getProvider } = require('../AICore/llmProvider');
 const { FEATURES } = require('../AICore/features');
 const { removeCache } = require('../../utils/commonFunctions');
+const { templateTaskTypeStatusShape } = require('../../utils/templateTaskTypeStatusShape');
 const logger = require('../../Config/loggerConfig');
 const { status } = require('migrate-mongo');
 
@@ -327,7 +328,10 @@ exports.createTemplateWithAI = async (req, res) => {
 
         const result = {
             ...AIContent,
-            TemplateTaskType: finalTaskTypeData,
+            TemplateTaskType: finalTaskTypeData.map((type) => ({
+                ...type,
+                statusShape: templateTaskTypeStatusShape(type),
+            })),
             taskStatusData: finalTaskStatusData,
             projectStatusData: finalProjectsStatusData,
             finalTemplateTaskStatusData: AIContent["taskStatusData"]?.map(item => {

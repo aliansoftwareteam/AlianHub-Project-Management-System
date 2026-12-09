@@ -15,7 +15,7 @@
 - [x] Delete asks in a designed dialog (`AskDeleteDialog.vue`) instead of the browser's `confirm`
 - [x] Shortcuts (`ask` group in `composable/shortcuts.js`): F focus, Ctrl+Shift+O new, Ctrl+Shift+S sidebar, ↑/↓/Enter in the sidebar, F2 rename, Ctrl+D delete on a row, Esc stop; the box takes the focus when Ask opens (not on touch screens)
 - [x] Tests run 2026-12-02 (related only): frontend 29 spec files, backend 11 files, 8 convention files
-- [ ] Rule 4: the PUT body changed, so `npm run api:doc` goes in the docs PR after merge
+- [x] Rule 4: the PUT body changed, so `npm run api:doc` goes in the docs PR after merge
 - [ ] Live check in the browser
 
 ## Last step
@@ -36,3 +36,6 @@
 - Tests updated for the change, not for a bug: the `?` sheet group list (+ask), the thread list shape (+pinnedAt), and the stream tests that took the last event as `done` (the test model now returns no name). New: 9 backend tests (naming, pin, limit), 2 frontend keyboard tests.
 - Not ours: `tests/conventions/plain-words.test.js` fails here because `core.autocrlf=true` checks the baseline out with CRLF.
 - Pin did not work for the user: the API on port 4000 had run since 09:12 and `askThreads.js` changed at 10:06, so the old handler answered `title_required`. It needs a restart.
+
+### 2026-12-05 — released
+- Merged into `staging` in PR #1858 (build 14.47.0-beta.11) and released in v14.47.0. `api:doc` went in PR #1864. Still open: the live check in the browser.

@@ -33,3 +33,6 @@ None.
 - Web: shared `TaskFlagDialog` mounted in the shell; rows and cards only touch `taskFlagState.js`, so they need no store. Mark tooltip shows the reason; the detail banner also names who flagged.
 - "Flagged" pill saved with the view (`flagged` added to view settings).
 - Tests: `tests/task-flag.test.js`, `frontend/tests/unit/taskFlag.spec.js`; menu specs updated. Failing on this machine before and after: `boardTableTokens`, `dashboardTokens`, `listSearchPlainText` (Windows paths/CRLF), `process-guards`.
+
+### 2026-12-05 — released
+- Merged into `staging` in PR #1862 (build 14.47.0-beta.12) and released in v14.47.0. Issue #1849 is closed. Still open: the running-app check (List and Board were demoed on the PR; Table, detail, filter and live update were not).
