@@ -1,6 +1,7 @@
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 import { forgetConnectors } from "./connectorCache";
+import { openConsent } from "./consentPopup";
 
 export class ConnectorRequestError extends Error {
     constructor(message, code) {
@@ -26,13 +27,14 @@ const send = async (method, url, body) => {
 };
 
 const base = () => env.CONNECTORS;
+const withVars = (vars) => (vars && Object.keys(vars).length ? { vars } : {});
 
 export const connectorApi = {
     list: () => send("get", base()),
     detail: (provider) => send("get", `${base()}/catalog/${encodeURIComponent(provider)}`),
-    connect: (provider, products) => send("post", `${base()}/${provider}/connect`, { products }),
+    connect: (provider, products, vars = {}) => send("post", `${base()}/${provider}/connect`, { products, ...withVars(vars) }),
     complete: (provider, state, code) => send("post", `${base()}/${provider}/complete`, { state, code }),
-    saveToken: (provider, token) => send("post", `${base()}/${provider}/token`, { token }),
+    saveToken: (provider, token, vars = {}) => send("post", `${base()}/${provider}/token`, { token, ...withVars(vars) }),
     setProducts: (connectionId, products) => send("put", `${base()}/connections/${connectionId}/products`, { products }),
     disconnect: (connectionId) => send("delete", `${base()}/connections/${connectionId}`),
     connectionTools: (connectionId, fresh = false) => send("get", `${base()}/connections/${connectionId}/tools${fresh ? "?fresh=1" : ""}`),
@@ -56,7 +58,11 @@ export const seenOf = (name, key) => {
     return hit && hit.key === key ? hit.value : null;
 };
 export const keepSeen = (name, key, value) => {
-    seen.set(name, { key, value });
+    seen.set(name, { key, value, at: Date.now() });
+};
+export const seenWithin = (name, key, ms) => {
+    const hit = seen.get(name);
+    return Boolean(hit && hit.key === key && Date.now() - hit.at < ms);
 };
 
 /* The provider sends the browser back to the Connectors tab; this names the connector page to go on to. */
@@ -68,4 +74,17 @@ export const takeReturn = () => {
     return provider;
 };
 
-export const goToConsent = (url) => { if (url) window.location.assign(url); };
+export const goToConsent = (url, provider) => openConsent(url, provider);
+
+/* What the server registered, so no screen calls a route this install does not have. */
+export const readCatalogFlags = async (key) => {
+    const res = await apiRequest("get", `${env.INTEGRATIONS}/catalog`);
+    const body = res?.data || {};
+    const fresh = {
+        registry: body.status === true && body.registryConnectors === true,
+        limits: body.status === true && body.connectorLimits === true,
+        requested: body.status === true && Array.isArray(body.connectors) ? body.connectors : []
+    };
+    keepSeen("catalog", key, fresh);
+    return fresh;
+};

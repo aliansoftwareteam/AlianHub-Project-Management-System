@@ -51,7 +51,4 @@ const toLimits = () => {
 .cx-ws__lead { margin: 0; font: var(--text-body); color: var(--ink-2); }
 .cx-ws__limits { outline: none; scroll-margin-top: 12px; }
 .cx-ws :deep(.ac), .cx-ws :deep(.ca), .cx-ws :deep(.cq) { margin-bottom: 0; }
-.cx-ws :deep(.ac), .cx-ws :deep(.ca) { flex: none; height: min(480px, 70vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.cx-ws :deep(.ac::-webkit-scrollbar), .cx-ws :deep(.ca::-webkit-scrollbar) { display: none; }
-.cx-ws :deep(.ac > *), .cx-ws :deep(.ca > *) { flex-shrink: 0; }
 </style>

@@ -27,7 +27,7 @@ describe('every registered MCP tool maps to one scope', () => {
         process.env.MCP_TOOLS_MANAGE = 'on';
         process.env.MCP_TOOLS_WORK = 'on';
         process.env.APP_CONNECTIONS = 'on';
-        process.env.CONNECTORS = 'google,slack,outlook';
+        process.env.CONNECTORS = 'google,slack';
         process.env.AGENT_TAINT_ROUTING = 'on';
         // Custom apps' tools are registered only while tokens can be kept by handle.
         process.env.SECRETS_STORE = 'true';

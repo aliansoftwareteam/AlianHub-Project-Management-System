@@ -43,9 +43,10 @@ const resolveConnection = async ({ companyId, userId, provider } = {}) => {
         connectionId: String(row._id),
         scopes: [...(row.scopes || [])],
         toolPermissions: (row.toolPermissions || []).map(({ key, permission }) => ({ key: String(key), permission: String(permission) })),
+        // A server that needs no sign-in answers no token and no reason: its calls go without Authorization.
         getAccessToken: async () => {
             const { token, reason } = await connection.accessTokenFor({ companyId: String(companyId), userId: String(userId), provider });
-            if (token) return token;
+            if (token || reason === '') return token || null;
             if (CODE_OF[reason]) throw new ConnectorError(CODE_OF[reason], String(provider || ''));
             throw Object.assign(new Error(`a fresh access token for ${provider} could not be obtained (${reason})`), { code: reason });
         },

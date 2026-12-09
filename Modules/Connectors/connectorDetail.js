@@ -1,5 +1,6 @@
 const { named } = require('../Agents/connectors/flag');
 const registry = require('./registry');
+const endpoint = require('./endpoint');
 const apps = require('./apps');
 const connection = require('./connection');
 const connectPolicy = require('./connectPolicy');
@@ -56,8 +57,10 @@ const read = async ({ companyId, userId, provider }) => {
         name: definition.name,
         custom: Boolean(definition.custom),
         offered: await connection.isOffered(companyId, definition.id),
-        source: { url: (definition.mcp && definition.mcp.url) || '', hosts: [...(definition.egressHosts || [])] },
+        // A whole-address variable has no address to show until a member gives theirs.
+        source: { url: endpoint.publicVars(definition).some((spec) => spec.kind === endpoint.KIND.URL) ? '' : (definition.mcp && definition.mcp.url) || '', hosts: [...(definition.egressHosts || [])] },
         signIn: await signInsOf(companyId, definition),
+        ...(await connection.publicVarsFor({ companyId, userId, definition })),
         products: Object.keys(definition.products),
         connection: held,
         allowed: await connectPolicy.stateFor({ companyId, userId, provider: definition.id }),

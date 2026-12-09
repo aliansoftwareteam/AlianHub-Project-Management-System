@@ -31,6 +31,8 @@ The same connection backs the **attachment picker**. With Drive ticked, a member
 2. Under **Authorized redirect URIs**, add `<APIURL>/api/v1/connector-oauth/google/callback`, for example `https://pm.example.com/api/v1/connector-oauth/google/callback`. Google accepts `http://localhost:4000/...` for local development.
 3. Copy the **Client ID** and the **Client secret**.
 
+Google shows its consent screen on every connect and reconnect, not only the first (AlianHub asks with `prompt=consent`). Google sends a refresh token only on a consent, and a connection without one cannot last, so members see the screen each time.
+
 Use a separate client from the sign-in one. Never reuse `GOOGLE_CLIENT_ID`: the sign-in exchange answers to the browser, and connector tokens must never leave the server.
 
 ## 3. Picker key and project number

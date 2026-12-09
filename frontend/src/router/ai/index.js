@@ -1,5 +1,5 @@
 import { BLUEPRINT_WELCOME_PATH, BLUEPRINT_WELCOME_ROUTE, CONNECT_AI_ROUTE, CONNECT_AI_WELCOME_PATH, CONNECT_AI_WELCOME_ROUTE } from './connect';
-import { CONNECTOR_PATH, CONNECTOR_ROUTE, CUSTOMIZE_PATH, CUSTOMIZE_ROUTE, CUSTOMIZE_TAB, toCustomize } from './customize';
+import { CONNECTOR_PATH, CONNECTOR_ROUTE, CUSTOMIZE_PATH, CUSTOMIZE_ROUTE, CUSTOMIZE_TAB, YOURS_PATH, YOURS_ROUTE, toCustomize } from './customize';
 
 export default [
     { path: '/:cid/ai', redirect: { name: 'AiAsk' } },
@@ -112,6 +112,12 @@ export default [
         path: CONNECTOR_PATH,
         name: CONNECTOR_ROUTE,
         component: () => import(/* webpackChunkName: "ai" */ '@/views/Integrations/ConnectorPage.vue'),
+        meta: { title: 'Customize', requiresAuth: true }
+    },
+    {
+        path: YOURS_PATH,
+        name: YOURS_ROUTE,
+        component: () => import(/* webpackChunkName: "ai" */ '@/views/Integrations/YourConnectorsPage.vue'),
         meta: { title: 'Customize', requiresAuth: true }
     },
     { path: '/:cid/ai/connect', name: CONNECT_AI_ROUTE, redirect: toCustomize(CUSTOMIZE_TAB.CONNECT_AI) },

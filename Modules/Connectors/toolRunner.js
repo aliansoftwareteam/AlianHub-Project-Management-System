@@ -5,6 +5,7 @@ const egressContext = require('../Agents/engine/egressContext');
 const agentFetch = require('../Agents/engine/agentFetch');
 const limits = require('../Agents/connectors/readLimits');
 const connections = require('./resolveConnection');
+const endpoint = require('./endpoint');
 const tools = require('./tools');
 const quotas = require('./quotas');
 const rateLimits = require('./rateLimits');
@@ -176,11 +177,14 @@ const mcpCallerFor = (call, writing = false) => async (name, args) => {
         ? { live: true, onListed: (shape) => connectionTools.noteCalled({ companyId, connectionId: connection.connectionId, definition: tool.definition, tool: name, shape }) }
         : { shape: tool.mcp.shape };
     const token = await connection.getAccessToken().catch(spoken(tool, companyId, userId));
+    const at = await endpoint.fixedOr(tool.definition, { companyId, connectionId: connection.connectionId }).catch((e) => {
+        throw e && e.name === 'ConnectionError' ? refusal('provider_refused', e.message) : e;
+    });
     trace.called = true;
     let result;
     try {
         result = await mcpClient.callTool({
-            provider: tool.provider, url: tool.definition.mcp.url, hosts: tool.definition.egressHosts, token,
+            provider: tool.provider, url: at.url, hosts: at.hosts, token,
             name, args, ...checked, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES,
         });
     } catch (error) {

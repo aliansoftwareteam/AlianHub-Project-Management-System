@@ -34,7 +34,7 @@
                             :available="flags.registry"
                             :guest="isGuest"
                             :privileged="privileged"
-                            @open-workspace="choose(CUSTOMIZE_TAB.WORKSPACE)"
+                            @open-workspace="openApp"
                         />
                         <ConnectYourAi v-else-if="tab === CUSTOMIZE_TAB.CONNECT_AI" embedded />
                         <ConnectorsWorkspace
@@ -54,8 +54,6 @@
 import { computed, inject, nextTick, onMounted, reactive, ref, unref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useStore } from "vuex";
-import { apiRequest } from "@/services";
-import * as env from "@/config/env";
 import { isOwnerOrAdmin, ROLE_GUEST } from "@/utils/roles";
 import { CUSTOMIZE_TAB } from "@/router/ai/customize";
 import AiSidebar from "./AiSidebar.vue";
@@ -63,7 +61,7 @@ import ConnectYourAi from "./ConnectYourAi.vue";
 import { useAgentAccess } from "./agentAccess";
 import ConnectorsTab from "@/views/Integrations/ConnectorsTab.vue";
 import ConnectorsWorkspace from "@/views/Integrations/ConnectorsWorkspace.vue";
-import { keepSeen, seenOf } from "@/views/Integrations/connectorApi";
+import { readCatalogFlags, seenOf } from "@/views/Integrations/connectorApi";
 
 defineOptions({ name: "CustomizePage" });
 
@@ -99,7 +97,15 @@ const tabButtons = ref([]);
 const choose = (key) => {
     if (key === tab.value) return;
     const query = { ...route.query, tab: key };
+    delete query.app;
     if (key === CUSTOMIZE_TAB.CONNECTORS) delete query.tab;
+    router.replace({ query });
+};
+
+/* "Set up" on a card names its app, so the Workspace tab opens on that app's box. */
+const openApp = (provider) => {
+    const query = { ...route.query, tab: CUSTOMIZE_TAB.WORKSPACE };
+    if (provider) query.app = String(provider);
     router.replace({ query });
 };
 
@@ -134,15 +140,7 @@ onMounted(async () => {
         flagsKnown.value = true;
     }
     try {
-        const res = await apiRequest("get", `${env.INTEGRATIONS}/catalog`);
-        const body = res?.data || {};
-        const fresh = {
-            registry: body.status === true && body.registryConnectors === true,
-            limits: body.status === true && body.connectorLimits === true,
-            requested: body.status === true && Array.isArray(body.connectors) ? body.connectors : []
-        };
-        applyFlags(fresh);
-        keepSeen("catalog", key, fresh);
+        applyFlags(await readCatalogFlags(key));
     } catch (e) {
         if (!last) flags.registry = false;
     } finally {

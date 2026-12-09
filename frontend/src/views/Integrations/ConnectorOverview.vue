@@ -42,7 +42,7 @@
                         </div>
                         <div class="co__fact">
                             <dt>{{ $t('Connectors.detail.signed_in_with') }}</dt>
-                            <dd>{{ detail.connection.signIn === 'personal_token' ? $t('Connectors.detail.sign_in_token') : $t('Connectors.detail.sign_in_oauth') }}</dd>
+                            <dd>{{ $t(`Connectors.detail.${signedInKey(detail.connection.signIn)}`) }}</dd>
                         </div>
                         <div v-if="detail.connection.connectedAt" class="co__fact">
                             <dt>{{ $t('Connectors.conn.col_connected') }}</dt>
@@ -72,8 +72,8 @@
                 </div>
                 <div v-if="detail.signIn.length">
                     <dt>{{ $t('Connectors.page.authorization') }}</dt>
-                    <dd>{{ $t('Connectors.page.sign_in_required') }}</dd>
-                    <dd v-for="way in detail.signIn" :key="way" class="ah-small">{{ way === 'token' ? $t('Connectors.detail.sign_in_token') : $t('Connectors.detail.sign_in_oauth') }}</dd>
+                    <dd v-if="signsIn">{{ $t('Connectors.page.sign_in_required') }}</dd>
+                    <dd v-for="way in detail.signIn" :key="way" class="ah-small">{{ $t(`Connectors.detail.${wayKey(way)}`) }}</dd>
                 </div>
                 <div v-if="!detail.custom">
                     <dt>{{ $t('Connectors.screen.category_label') }}</dt>
@@ -106,11 +106,16 @@ const props = defineProps({
 });
 
 const SHOWN_PER_GROUP = 6;
+const SIGNED_IN_KEY = Object.freeze({ personal_token: "sign_in_token", no_sign_in: "sign_in_none" });
+const WAY_KEY = Object.freeze({ token: "sign_in_token", none: "sign_in_none" });
+const signedInKey = (signIn) => SIGNED_IN_KEY[signIn] || "sign_in_oauth";
+const wayKey = (way) => WAY_KEY[way] || "sign_in_oauth";
 
 const { t } = useI18n();
 const allTools = ref(false);
 const copied = ref(false);
 
+const signsIn = computed(() => props.detail.signIn.some((way) => way !== "none"));
 const attention = computed(() => needsAttention({ connection: props.detail.connection.connected ? props.detail.connection : null }));
 
 const grouped = computed(() => {

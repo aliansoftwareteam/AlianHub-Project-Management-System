@@ -92,7 +92,7 @@ describe('the Slack provider definition', () => {
         const url = new URL(providerApi.consentUrl({ definition: slack, clientId: 'cid', redirectUri: 'https://pm.test/cb', scopes: ['channels:read', 'chat:write'], state: 's', challenge: 'c' }));
         expect(url.searchParams.get('user_scope')).toBe('channels:read,chat:write');
         expect(url.searchParams.has('scope')).toBe(false);
-        expect(url.searchParams.has('code_challenge')).toBe(false);
+        expect(url.searchParams.get('code_challenge')).toBe('c');
     });
 
     it('reads the user token from authed_user, and the account as workspace and user', () => {

@@ -13,7 +13,9 @@ const accountOf = (idToken) => {
 };
 
 /* Scopes and limits are the ones confirmed in task 061 (056 resources/research-matrix.md). Meet stays on
- * meeting spaces: recordings and transcripts need restricted Drive scopes. */
+ * meeting spaces: recordings and transcripts need restricted Drive scopes. Google sends a refresh token only when it
+ * shows the consent screen, which it skips once a client is approved, so a reconnect would get none without
+ * `prompt=consent`. */
 module.exports = {
     id: 'google',
     name: 'Google',
@@ -22,7 +24,7 @@ module.exports = {
         tokenUrl: 'https://oauth2.googleapis.com/token',
         revokeUrl: 'https://oauth2.googleapis.com/revoke',
         pkce: 'S256',
-        extraParams: { access_type: 'offline' },
+        extraParams: { access_type: 'offline', prompt: 'consent' },
         baseScopes: ['openid', 'email'],
     },
     products: {

@@ -31,48 +31,24 @@
 
             <template v-else>
                 <section class="cx-section" :aria-labelledby="`${uid}-mine`" data-test="cx-mine">
-                    <h3 :id="`${uid}-mine`" class="ah-label">{{ $t('Connectors.screen.yours_title') }}</h3>
-                    <p v-if="!mine.length" class="ah-empty" data-test="cx-mine-empty">{{ $t('Connectors.screen.yours_empty') }}</p>
-                    <ul v-else class="ah-card cx-mine" role="list">
-                        <li
-                            v-for="row in mine"
-                            :key="row.provider"
-                            class="cx-row"
-                            :class="{ 'cx-row--attention': needsAttention(row) }"
-                            :data-test="`cx-mine-${row.provider}`"
-                        >
-                            <button type="button" class="cx-row__open" :aria-label="$t('Connectors.screen.open_detail', { provider: name(row.provider) })" :data-test="`cx-open-${row.provider}`" @click="openDetail(row)">
-                                <ConnectorTile :provider="row.provider" :name="name(row.provider)" />
-                                <span class="cx-row__text">
-                                    <span class="cx-row__name">{{ name(row.provider) }}</span>
-                                    <span v-if="row.connection.account && row.connection.account.label" class="cx-row__account" data-test="cx-account">{{ row.connection.account.label }}</span>
-                                </span>
-                            </button>
-                            <span class="cx-row__meta">
-                                <span class="cx-row__status" :data-test="`cx-status-${row.provider}`">
-                                    <span class="ah-dot" :class="statusDot(row)" aria-hidden="true"></span>
-                                    <span>{{ statusText(row) }}</span>
-                                </span>
-                                <span class="ah-small">{{ usedText(row) }}</span>
-                            </span>
-                            <button
-                                v-if="needsAttention(row)"
-                                type="button"
-                                class="ah-btn ah-btn--primary ah-btn--sm cx-row__action"
-                                :disabled="busy === row.provider"
-                                :data-test="`cx-reconnect-${row.provider}`"
-                                @click="reconnect(row)"
-                            >{{ busy === row.provider ? $t('Connectors.conn.connecting') : $t('Connectors.conn.reconnect') }}</button>
-                            <button
-                                v-else
-                                type="button"
-                                class="ah-btn ah-btn--ghost ah-btn--sm cx-row__action"
-                                :aria-label="$t('Connectors.screen.open_detail', { provider: name(row.provider) })"
-                                @click="openDetail(row)"
-                            >{{ $t('Connectors.screen.manage') }}</button>
-                            <p v-if="errors[row.provider]" class="ah-field__error cx-row__error" role="alert">{{ errors[row.provider] }}</p>
-                        </li>
-                    </ul>
+                    <div class="cx-section__head">
+                        <h3 :id="`${uid}-mine`" class="cx-yours__title">{{ $t('Connectors.screen.yours_title') }}</h3>
+                        <router-link v-if="yours.length" class="cx-yours__all" :to="{ name: YOURS_ROUTE, params: { cid: route.params.cid } }" data-test="cx-show-all">
+                            {{ $t('Connectors.yours.show_all') }}<ShellIcon name="arrowRight" :size="16" />
+                        </router-link>
+                    </div>
+                    <p v-if="!yours.length" class="ah-empty" data-test="cx-mine-empty">{{ $t('Connectors.screen.yours_empty') }}</p>
+                    <YourConnectorsList
+                        v-else
+                        :items="yours.slice(0, YOURS_ON_TAB)"
+                        :busy-key="busy"
+                        @open="openDetail"
+                        @reconnect="reconnectItem"
+                        @changed="refreshYours"
+                        @notice="showNotice"
+                    />
+                    <router-link v-if="moreText" class="cx-yours__more" :to="{ name: YOURS_ROUTE, params: { cid: route.params.cid } }" data-test="cx-yours-more">{{ moreText }}</router-link>
+                    <p v-for="item in yours.slice(0, YOURS_ON_TAB).filter((entry) => errors[entry.provider])" :key="item.key" class="ah-field__error" role="alert">{{ errors[item.provider] }}</p>
                 </section>
 
                 <section class="cx-section" :aria-labelledby="`${uid}-browse`" data-test="cx-browse">
@@ -88,61 +64,72 @@
                                 <span class="ah-sr-only">{{ $t('Connectors.screen.category_label') }}</span>
                                 <select v-model="category" class="ah-input" data-test="cx-category">
                                     <option :value="ALL_CATEGORIES">{{ $t('Connectors.screen.category_all') }}</option>
-                                    <option v-for="key in categories" :key="key" :value="key">{{ categoryName(key) }}</option>
+                                    <option v-for="group in groups" :key="group.key" :value="group.key">{{ groupName(group.key) }}</option>
                                 </select>
                             </label>
                         </div>
                     </div>
 
                     <p v-if="!browseAll.length" class="ah-empty" data-test="cx-browse-empty">{{ mine.length ? $t('Connectors.screen.browse_all_connected') : $t('Connectors.conn.my_empty') }}</p>
-                    <p v-else-if="!shown.length" class="ah-empty" data-test="cx-browse-none">{{ $t('Connectors.screen.browse_no_match') }}</p>
-                    <ul v-else class="cx-grid" role="list">
-                        <li v-for="row in shown" :key="row.provider" class="ah-card cx-card" :class="{ 'cx-card--off': row.unavailable }" :data-test="`cx-card-${row.provider}`">
-                            <button type="button" class="cx-card__top" :aria-label="$t('Connectors.screen.open_detail', { provider: name(row.provider) })" :data-test="`cx-open-${row.provider}`" @click="openDetail(row)">
-                                <ConnectorTile :provider="row.provider" :name="name(row.provider)" />
-                                <span class="cx-card__id">
-                                    <span class="cx-card__name">{{ name(row.provider) }}</span>
-                                    <span class="ah-chip ah-chip--sm cx-card__category">{{ categoryName(categoryOf(row.provider)) }}</span>
-                                </span>
-                            </button>
-                            <p class="cx-card__line">{{ line(row.provider) }}</p>
-                            <div class="cx-card__foot">
-                                <template v-if="row.unavailable">
-                                    <p class="ah-small cx-card__why" :data-test="`cx-why-${row.provider}`">
-                                        {{ privileged ? $t('Connectors.screen.setup_admin', { provider: name(row.provider) }) : $t('Connectors.screen.setup_member', { provider: name(row.provider) }) }}
-                                    </p>
-                                    <button
-                                        v-if="privileged"
-                                        type="button"
-                                        class="ah-btn ah-btn--secondary ah-btn--sm"
-                                        :data-test="`cx-setup-${row.provider}`"
-                                        @click="emit('open-workspace')"
-                                    >{{ $t('Connectors.screen.setup') }}</button>
-                                </template>
-                                <p v-else-if="connectStateOf(row.allowed) === 'blocked'" class="ah-small cx-card__why" :data-test="`cx-blocked-${row.provider}`">{{ $t('Connectors.policy.not_allowed') }}</p>
-                                <p v-else-if="connectStateOf(row.allowed) === 'requested'" class="ah-small cx-card__why" :data-test="`cx-requested-${row.provider}`">{{ $t('Connectors.policy.request_sent') }}</p>
-                                <button
-                                    v-else-if="connectStateOf(row.allowed) === 'request'"
-                                    type="button"
-                                    class="ah-btn ah-btn--secondary ah-btn--sm"
-                                    :disabled="busy === row.provider"
-                                    :aria-label="$t('Connectors.policy.request_named', { provider: name(row.provider) })"
-                                    :data-test="`cx-request-${row.provider}`"
-                                    @click="requestConnect(row)"
-                                >{{ $t('Connectors.policy.request') }}</button>
-                                <button
-                                    v-else
-                                    type="button"
-                                    class="ah-btn ah-btn--secondary ah-btn--sm"
-                                    :disabled="busy === row.provider"
-                                    :aria-label="$t('Connectors.screen.connect_named', { provider: name(row.provider) })"
-                                    :data-test="`cx-connect-${row.provider}`"
-                                    @click="connect(row)"
-                                >{{ busy === row.provider ? $t('Connectors.conn.connecting') : $t('Connectors.conn.connect') }}</button>
-                            </div>
-                            <p v-if="errors[row.provider]" class="ah-field__error" role="alert">{{ errors[row.provider] }}</p>
-                        </li>
-                    </ul>
+                    <p v-else-if="!shownGroups.length" class="ah-empty" data-test="cx-browse-none">{{ $t('Connectors.screen.browse_no_match') }}</p>
+                    <TransitionGroup v-else tag="div" name="cx-fade" class="cx-groups">
+                        <section v-for="group in shownGroups" :key="group.key" class="cx-group" :aria-labelledby="`${uid}-group-${group.key}`" :data-test="`cx-group-${group.key}`">
+                            <h4 :id="`${uid}-group-${group.key}`" class="cx-group__title">
+                                <span>{{ groupName(group.key) }}</span>
+                                <span class="cx-group__count">{{ group.rows.length }}</span>
+                            </h4>
+                            <ul class="cx-grid" role="list">
+                                <li v-for="row in group.rows" :key="row.provider" class="cx-card" :class="{ 'cx-card--off': row.unavailable }" :title="row.unavailable ? whyText(row) : null" :data-test="`cx-card-${row.provider}`">
+                                    <button type="button" class="cx-card__top" :aria-label="$t('Connectors.screen.open_detail', { provider: name(row.provider) })" :data-test="`cx-open-${row.provider}`" @click="openDetail(row)">
+                                        <ConnectorTile :provider="row.provider" :name="name(row.provider)" />
+                                        <span class="cx-card__id">
+                                            <span class="cx-card__name-row">
+                                                <span class="cx-card__name">{{ name(row.provider) }}</span>
+                                                <span v-if="row.unavailable" class="ah-chip ah-chip--sm cx-card__tag">{{ $t('Connectors.screen.needs_app') }}</span>
+                                            </span>
+                                            <span class="cx-card__line">{{ line(row.provider) }}</span>
+                                        </span>
+                                    </button>
+                                    <div class="cx-card__action">
+                                        <template v-if="row.unavailable">
+                                            <button
+                                                v-if="privileged"
+                                                type="button"
+                                                class="ah-btn ah-btn--secondary ah-btn--sm"
+                                                :data-test="`cx-setup-${row.provider}`"
+                                                @click="emit('open-workspace', row.provider)"
+                                            >{{ $t('Connectors.screen.setup') }}</button>
+                                        </template>
+                                        <button
+                                            v-else-if="connectStateOf(row.allowed) === 'request'"
+                                            type="button"
+                                            class="ah-btn ah-btn--secondary ah-btn--sm"
+                                            :disabled="busy === row.provider"
+                                            :aria-label="$t('Connectors.policy.request_named', { provider: name(row.provider) })"
+                                            :data-test="`cx-request-${row.provider}`"
+                                            @click="requestConnect(row)"
+                                        >{{ $t('Connectors.policy.request') }}</button>
+                                        <button
+                                            v-else-if="connectStateOf(row.allowed) === 'connect'"
+                                            type="button"
+                                            class="ah-btn ah-btn--secondary ah-btn--sm cx-card__connect"
+                                            :disabled="busy === row.provider"
+                                            :aria-label="$t('Connectors.screen.connect_named', { provider: name(row.provider) })"
+                                            :data-test="`cx-connect-${row.provider}`"
+                                            @click="connect(row)"
+                                        >
+                                            <ShellIcon v-if="busy !== row.provider" name="plus" :size="14" />
+                                            <span>{{ busy === row.provider ? $t('Connectors.conn.connecting') : $t('Connectors.conn.connect') }}</span>
+                                        </button>
+                                    </div>
+                                    <p v-if="row.unavailable" class="ah-sr-only" :data-test="`cx-why-${row.provider}`">{{ whyText(row) }}</p>
+                                    <p v-else-if="connectStateOf(row.allowed) === 'blocked'" class="ah-small cx-card__why" :data-test="`cx-blocked-${row.provider}`">{{ $t('Connectors.policy.not_allowed') }}</p>
+                                    <p v-else-if="connectStateOf(row.allowed) === 'requested'" class="ah-small cx-card__why" :data-test="`cx-requested-${row.provider}`">{{ $t('Connectors.policy.request_sent') }}</p>
+                                    <p v-if="errors[row.provider]" class="ah-field__error cx-card__why" role="alert">{{ errors[row.provider] }}</p>
+                                </li>
+                            </ul>
+                        </section>
+                    </TransitionGroup>
                 </section>
             </template>
 
@@ -154,18 +141,20 @@
 </template>
 
 <script setup>
-import { computed, inject, onActivated, onMounted, reactive, ref, unref, useId } from "vue";
+import { computed, inject, onActivated, onMounted, reactive, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
 import ConnectorTile from "./ConnectorTile.vue";
 import ConnectorSignIn from "./ConnectorSignIn.vue";
 import CustomServers from "./CustomServers.vue";
-import { CONNECTOR_ROUTE } from "@/router/ai/customize";
+import YourConnectorsList from "./YourConnectorsList.vue";
+import { CONNECTOR_ROUTE, YOURS_ROUTE } from "@/router/ai/customize";
+import { YOURS_ON_TAB, yourItems } from "./yourConnectors";
 import { connectorApi, goToConsent, keepSeen, seenOf, takeReturn } from "./connectorApi";
-import { formatDate, isCustomProvider, providerLabel, statusLabel } from "./connectorLabels";
+import { isCustomProvider, providerLabel } from "./connectorLabels";
 import {
-    ALL_CATEGORIES, asksBeforeConnect, categoriesIn, categoryOf, connectorRows, connectStateOf, filterBrowse, needsAttention, sortMine, statusDot, takesOauth
+    ALL_CATEGORIES, asksBeforeConnect, connectorRows, connectStateOf, filterBrowse, groupBrowse, sortMine, takesOauth
 } from "./connectorCatalog";
 
 defineOptions({ name: "ConnectorsTab" });
@@ -177,7 +166,7 @@ const props = defineProps({
 });
 const emit = defineEmits(["open-workspace"]);
 
-const { t, te } = useI18n();
+const { t, te, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const uid = `cx-${useId()}`;
@@ -195,14 +184,21 @@ const customServers = ref(null);
 const mayAddCustom = ref(false);
 
 const customNames = ref({});
+const customList = ref([]);
 const name = (provider) => customNames.value[provider] || providerLabel(t, te, provider);
 const customReady = (ready) => {
     mayAddCustom.value = ready.mayAdd;
     customNames.value = ready.names || {};
+    customList.value = ready.servers || [];
+    keepSeen("servers", seenKey(), { servers: customList.value, mayAdd: ready.mayAdd });
 };
 
 /* Said by key, so a custom app's name, which arrives with the custom apps' list, replaces "Custom app" once known. */
 const said = ref(null);
+const showNotice = (text) => {
+    said.value = null;
+    notice.value = text;
+};
 const tell = (key, provider) => {
     notice.value = "";
     said.value = { key, provider };
@@ -217,15 +213,26 @@ const line = (provider) => {
     const key = `Connectors.catalog.${provider}_line`;
     return te(key) ? t(key) : t("Connectors.catalog.default_line", { provider: name(provider) });
 };
-const categoryName = (key) => t(`Connectors.catalog.category_${key}`);
-const statusText = (row) => (needsAttention(row) ? statusLabel(t, te, row.connection.status) : t("Connectors.conn.status_connected"));
-const usedText = (row) => (row.connection.lastUsedAt ? t("Connectors.conn.last_used", { date: formatDate(row.connection.lastUsedAt) }) : t("Connectors.conn.never_used"));
+const groupName = (key) => t(`Connectors.catalog.group_${key}`);
+const whyText = (row) => t(props.privileged ? "Connectors.screen.setup_admin" : "Connectors.screen.setup_member", { provider: name(row.provider) });
 
 const mine = computed(() => sortMine(rows.value.mine, name));
-const browseAll = computed(() => [...rows.value.browse, ...rows.value.unavailable.map((row) => ({ ...row, unavailable: true }))]
-    .sort((a, b) => name(a.provider).localeCompare(name(b.provider))));
-const categories = computed(() => categoriesIn(browseAll.value));
-const shown = computed(() => filterBrowse(browseAll.value, { query: query.value, category: category.value }, (row) => [name(row.provider), line(row.provider), categoryName(categoryOf(row.provider))]));
+const yours = computed(() => yourItems({ mine: mine.value, servers: customList.value, nameOf: name }));
+const MORE_NAMED = 3;
+const moreText = computed(() => {
+    const hidden = yours.value.slice(YOURS_ON_TAB);
+    if (!hidden.length) return "";
+    const named = hidden.slice(0, MORE_NAMED).map((item) => item.name);
+    const rest = hidden.length - MORE_NAMED;
+    if (rest <= 0) return new Intl.ListFormat(locale.value, { type: "conjunction" }).format(named);
+    return t("Connectors.yours.more_line", { names: new Intl.ListFormat(locale.value, { type: "unit" }).format(named), n: rest }, rest);
+});
+const browseAll = computed(() => [...rows.value.browse, ...rows.value.unavailable.map((row) => ({ ...row, unavailable: true }))]);
+const groups = computed(() => groupBrowse(browseAll.value, name));
+const shownGroups = computed(() => groups.value
+    .filter((group) => category.value === ALL_CATEGORIES || group.key === category.value)
+    .map((group) => ({ ...group, rows: filterBrowse(group.rows, { query: query.value }, (row) => [name(row.provider), line(row.provider), groupName(group.key)]) }))
+    .filter((group) => group.rows.length));
 
 const userId = inject("$userId", "");
 const seenKey = () => `${route.params.cid}:${unref(userId)}`;
@@ -256,7 +263,7 @@ const startOauth = async (row, products) => {
     try {
         const out = await connectorApi.connect(row.provider, products);
         if (!out?.url) throw new Error("");
-        goToConsent(out.url);
+        if (goToConsent(out.url, row.provider)) busy.value = "";
     } catch (e) {
         errors[row.provider] = e.message || t("Connectors.conn.connect_failed");
         busy.value = "";
@@ -287,6 +294,16 @@ const reconnect = (row) => {
     else startOauth(row, held);
 };
 
+const reconnectItem = (item) => {
+    if (item.custom) openDetail(item);
+    else reconnect(item.row);
+};
+
+const refreshYours = async () => {
+    await load({ quiet: true });
+    customServers.value?.reload();
+};
+
 const onTokenConnected = async () => {
     const provider = signingIn.value && signingIn.value.provider;
     takeReturn();
@@ -311,6 +328,7 @@ const CONSENT_REFUSED = ["access_denied", "consent_required"];
 const handleReturn = async () => {
     const { connector, state, code, result, reason } = route.query || {};
     if (!connector) return;
+    signingIn.value = null;
     const provider = String(connector);
     const startedOnPage = takeReturn() === provider;
     if (state && code) {
@@ -346,6 +364,13 @@ onMounted(async () => {
     await load({ quiet: Boolean(last) });
 });
 
+// A sign-in window answers while this tab is already open, so its answer arrives as a change of address.
+watch(() => route.query && route.query.connector, async (connector) => {
+    if (!connector || !props.available || props.guest) return;
+    await handleReturn();
+    await load({ quiet: true });
+});
+
 // The tab is kept alive while another tab shows, so opening it again only refreshes the list behind what is shown.
 let firstShown = true;
 onActivated(() => {
@@ -370,19 +395,13 @@ onActivated(() => {
 .cx-section__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .cx-section .ah-empty { margin: 0; }
 
-.cx-mine { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.cx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-top: 1px solid var(--hairline); }
-.cx-row:first-child { border-top: 0; }
-.cx-row--attention { background: var(--warn-bg); }
-.cx-row__open { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; color: var(--ink); border-radius: var(--r-input); }
-.cx-row__open:focus-visible { outline: none; box-shadow: var(--focus); }
-.cx-row__text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cx-row__name { font: 600 13.5px/1.3 var(--font-ui); color: var(--ink); }
-.cx-row__account { font: var(--text-small); color: var(--ink-2); overflow-wrap: anywhere; }
-.cx-row__meta { display: flex; flex-direction: column; gap: 2px; min-width: 140px; }
-.cx-row__status { display: inline-flex; align-items: center; gap: 6px; font: var(--text-small); color: var(--ink); }
-.cx-row__action { flex: none; }
-.cx-row__error { width: 100%; margin: 0; }
+.cx-yours__title { margin: 0; font: var(--text-h3); color: var(--ink); }
+.cx-yours__all { display: inline-flex; align-items: center; gap: 6px; font: var(--text-body); color: var(--ink); text-decoration: none; border-radius: var(--r-input); }
+.cx-yours__all:hover { color: var(--brand); }
+.cx-yours__all:focus-visible { outline: none; box-shadow: var(--focus); }
+.cx-yours__more { align-self: flex-start; padding: 2px 4px; margin-left: 50px; font: var(--text-body); color: var(--ink-2); text-decoration: none; border-radius: var(--r-input); }
+.cx-yours__more:hover { color: var(--ink); text-decoration: underline; }
+.cx-yours__more:focus-visible { outline: none; box-shadow: var(--focus); }
 
 .cx-filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .cx-search { position: relative; display: flex; align-items: center; }
@@ -390,22 +409,41 @@ onActivated(() => {
 .cx-search__input { width: 220px; padding-left: 30px; }
 .cx-category .ah-input { width: auto; min-width: 160px; }
 
-.cx-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; }
-.cx-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; }
-.cx-card__top { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: var(--r-input); }
+.cx-groups { display: flex; flex-direction: column; gap: 22px; }
+.cx-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cx-group__title { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--text-h3); color: var(--ink); }
+.cx-group__count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px; border-radius: var(--r-chip); background: var(--surface-2); font: var(--text-small); color: var(--ink-2); }
+
+.cx-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 10px; }
+.cx-card {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; min-width: 0; min-height: 64px;
+    padding: 10px 12px; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card);
+    transition: border-color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease);
+}
+.cx-card:hover, .cx-card:focus-within { border-color: var(--brand-border); background: var(--surface-hover); box-shadow: var(--shadow-card); }
+.cx-card__top { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: var(--r-input); color: var(--ink); }
 .cx-card__top:focus-visible { outline: none; box-shadow: var(--focus); }
-.cx-card__id { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
-.cx-card__name { font: 600 13.5px/1.3 var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
-.cx-card__line { flex: 1; margin: 0; font: var(--text-small); color: var(--ink-2); }
-.cx-card__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cx-card__why { margin: 0; flex: 1 1 100%; }
-.cx-card--off .cx-card__top { opacity: .7; }
+.cx-card__id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cx-card__name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cx-card__name { font: 600 13.5px/1.3 var(--font-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-card__tag { flex: none; color: var(--ink-2); }
+.cx-card__line { font: var(--text-small); color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cx-card__action { display: flex; align-items: center; justify-content: flex-end; }
+.cx-card__connect { display: inline-flex; align-items: center; gap: 4px; }
+.cx-card__why { grid-column: 1 / -1; margin: 0; color: var(--ink-2); }
+.cx-card--off .cx-card__top { opacity: .72; }
+
+.cx-fade-enter-active, .cx-fade-leave-active { transition: opacity var(--motion-base) var(--ease-out); }
+.cx-fade-enter-from, .cx-fade-leave-to { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+    .cx-card, .cx-fade-enter-active, .cx-fade-leave-active { transition: none; }
+}
 
 @media (max-width: 640px) {
     .cx__add { align-items: flex-start; }
     .cx-filters, .cx-search, .cx-category { width: 100%; }
     .cx-search__input, .cx-category .ah-input { width: 100%; }
-    .cx-row__meta { min-width: 0; flex: 1 1 auto; }
-    .cx-row .ah-btn, .cx-card__foot .ah-btn { min-height: 40px; }
+    .cx-card__action .ah-btn { min-height: 40px; }
 }
 </style>
