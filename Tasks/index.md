@@ -118,3 +118,4 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 120 | Ask — approve or decline a connected app change inside the chat | active | high | 115, 119 | active/120-ask-approval-in-chat |
 | 121 | Ask — thread sidebar with short AI titles | active | medium | 119 | active/121-ask-thread-sidebar |
 | 122 | Flag a task with a reason (Jira-style) | active | medium | — | active/122-task-flags |
+| 123 | Clear the high-severity npm advisories | backlog | high | — | backlog/123-high-severity-dependency-fixes |
