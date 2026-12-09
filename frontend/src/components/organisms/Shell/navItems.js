@@ -51,13 +51,25 @@ export function useNavItems(companyId) {
         { key: "time", label: "Shell.time", icon: "time", to: timesheetRoute.value ? to(timesheetRoute.value) : null, match: (r) => String(r.name || "").includes("Timesheet"), show: !!timesheetRoute.value }
     ].filter((i) => i.show));
 
+    const PLUGIN_ICON_MAP = {
+        timer: "time", schedule: "schedule", bar_chart: "barChart", trending_down: "trendDown",
+        chat: "chat", code: "codeIcon", receipt: "receiptIcon", extension: "extension",
+        av_timer: "avTimer", draw: "drawIcon", swap_horiz: "swapHoriz", widgets: "widgets",
+        settings: "settings", home: "home", layers: "layers", inbox: "inbox",
+        star: "star", link: "link", lock: "lock", globe: "globe",
+        mail: "mail", eye: "eye", users: "users", book: "book",
+        target: "target", alert: "alert", flag: "flag", bell: "bell",
+        edit: "edit", search: "search", file: "file", calendar: "calendar", monitor: "monitor",
+    };
+    const mapIcon = (name) => PLUGIN_ICON_MAP[name] || "extension";
+
     const featurePluginSidebar = computed(() => getters["plugins/featureSidebarItems"] || []);
     const appPluginSidebar = computed(() => getters["plugins/appSidebarItems"] || []);
     const featurePluginNavItems = computed(() =>
         featurePluginSidebar.value.map((p) => ({
             key: `plugin-${p.pluginId}`,
             label: p.label,
-            icon: p.icon,
+            icon: mapIcon(p.icon),
             to: to("PluginPage", { params: { pluginId: p.pluginId } }),
             match: (r) => r.name === "PluginPage" && r.params.pluginId === p.pluginId,
             show: true,
@@ -67,7 +79,7 @@ export function useNavItems(companyId) {
         appPluginSidebar.value.map((p) => ({
             key: `app-${p.pluginId}`,
             label: p.label,
-            icon: p.icon,
+            icon: mapIcon(p.icon),
             to: to("PluginPage", { params: { pluginId: p.pluginId } }),
             match: (r) => r.name === "PluginPage" && r.params.pluginId === p.pluginId,
             show: true,

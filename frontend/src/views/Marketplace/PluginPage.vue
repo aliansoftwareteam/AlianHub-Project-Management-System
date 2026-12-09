@@ -32,7 +32,7 @@
                 ></iframe>
             </div>
             <div v-else class="pp-app-placeholder">
-                <span class="material-icons pp-app-placeholder-icon">{{ plugin.icon || 'extension' }}</span>
+                <PluginIcon :icon="plugin.icon || 'extension'" size="xl" colored />
                 <h2 class="pp-app-placeholder-title">{{ plugin.name }}</h2>
                 <p class="pp-app-placeholder-desc">{{ $t('Marketplace.app_no_url') }}</p>
                 <p class="pp-app-placeholder-hint">{{ $t('Marketplace.app_coming_soon') }}</p>
@@ -80,7 +80,7 @@
         <!-- Feature plugin: about page (default) -->
         <div v-else class="pp-body">
             <div class="pp-hero">
-                <span class="pp-icon material-icons">{{ plugin.icon || 'extension' }}</span>
+                <PluginIcon :icon="plugin.icon || 'extension'" size="xl" colored />
                 <div class="pp-hero-info">
                     <h2 class="pp-name">{{ plugin.name }}</h2>
                     <p class="pp-desc">{{ plugin.description }}</p>
@@ -125,7 +125,7 @@
                 <h3 class="pp-card-title">{{ $t('Marketplace.widgets') }}</h3>
                 <div class="pp-widgets-list">
                     <div v-for="w in plugin.widgets" :key="w.key" class="pp-widget-item">
-                        <span class="material-icons pp-widget-icon">widgets</span>
+                        <PluginIcon icon="widgets" size="sm" />
                         <span>{{ w.label }}</span>
                     </div>
                 </div>
@@ -152,6 +152,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import { maskOf } from '@/utils/iconMask';
+import PluginIcon from './PluginIcon.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -290,7 +291,7 @@ onBeforeUnmount(() => {
 .pp-iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: var(--surface); }
 
 .pp-app-placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 40px; }
-.pp-app-placeholder-icon { font-size: 64px; color: var(--brand); opacity: 0.6; }
+.pp-app-placeholder :deep(.pi) { opacity: 0.6; }
 .pp-app-placeholder-title { font-size: 20px; font-weight: 600; color: var(--ink); margin: 0; }
 .pp-app-placeholder-desc { font-size: 14px; color: var(--ink-muted); margin: 0; }
 .pp-app-placeholder-hint { font-size: 13px; color: var(--ink-muted); opacity: 0.6; margin: 0; }
@@ -299,7 +300,7 @@ onBeforeUnmount(() => {
 .pp-body { flex: 1; overflow-y: auto; padding: 24px; max-width: 720px; }
 
 .pp-hero { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
-.pp-icon { font-size: 48px; color: var(--brand); }
+.pp-hero :deep(.pi) { flex-shrink: 0; }
 .pp-hero-info { flex: 1; }
 .pp-name { font-size: 20px; font-weight: 600; color: var(--ink); margin: 0 0 4px; }
 .pp-desc { font-size: 14px; color: var(--ink-muted); line-height: 1.5; margin: 0 0 8px; }
@@ -326,7 +327,7 @@ onBeforeUnmount(() => {
 
 .pp-widgets-list { display: flex; flex-direction: column; gap: 8px; }
 .pp-widget-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); padding: 8px 12px; background: var(--surface); border-radius: 8px; }
-.pp-widget-icon { font-size: 18px; color: var(--brand); }
+.pp-widget-item :deep(.pi) { flex-shrink: 0; }
 
 /* Settings panel */
 .pp-settings { max-width: 600px; }

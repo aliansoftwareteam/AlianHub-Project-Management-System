@@ -29,7 +29,7 @@
                 <div v-else class="mp-grid">
                     <div v-for="plugin in filtered" :key="plugin.pluginId" class="mp-card" @click="openDetail(plugin)">
                         <div class="mp-card-header">
-                            <span class="mp-card-icon material-icons">{{ plugin.icon || 'extension' }}</span>
+                            <PluginIcon :icon="plugin.icon || 'extension'" size="lg" colored />
                             <div class="mp-card-info">
                                 <h3 class="mp-card-name">{{ plugin.name }}</h3>
                                 <span class="mp-card-author">{{ plugin.author }}</span>
@@ -62,6 +62,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { apiRequest } from '@/services';
 import { useStore } from 'vuex';
 import { maskOf } from '@/utils/iconMask';
+import PluginIcon from './PluginIcon.vue';
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -198,7 +199,7 @@ onMounted(fetchData);
 .mp-card:hover { box-shadow: 0 2px 8px var(--shadow); }
 
 .mp-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.mp-card-icon { font-size: 28px; color: var(--brand); flex-shrink: 0; }
+.mp-card-header :deep(.pi) { flex-shrink: 0; }
 .mp-card-info { flex: 1; min-width: 0; }
 .mp-card-name { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mp-card-author { font-size: 12px; color: var(--ink-muted); }

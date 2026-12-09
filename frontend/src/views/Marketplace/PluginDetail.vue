@@ -14,7 +14,7 @@
         <div v-else class="pd-body">
             <div class="pd-main">
                 <div class="pd-hero">
-                    <span class="pd-icon material-icons">{{ plugin.icon || 'extension' }}</span>
+                    <PluginIcon :icon="plugin.icon || 'extension'" size="xl" colored />
                     <div class="pd-hero-info">
                         <h2 class="pd-name">{{ plugin.name }}</h2>
                         <span class="pd-author">{{ $t('Marketplace.by') }} {{ plugin.author }}</span>
@@ -86,6 +86,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import { maskOf } from '@/utils/iconMask';
+import PluginIcon from './PluginIcon.vue';
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -186,7 +187,7 @@ onMounted(fetchData);
 .pd-main { flex: 1; min-width: 0; }
 
 .pd-hero { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
-.pd-icon { font-size: 48px; color: var(--brand); }
+.pd-hero :deep(.pi) { flex-shrink: 0; }
 .pd-hero-info { flex: 1; }
 .pd-name { font-size: 22px; font-weight: 600; color: var(--ink); margin: 0; }
 .pd-author { font-size: 13px; color: var(--ink-muted); margin-right: 12px; }

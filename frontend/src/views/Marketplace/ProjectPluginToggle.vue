@@ -3,7 +3,7 @@
         <h3 class="pt-title">{{ $t('Marketplace.manage_plugins') }}</h3>
         <div class="pt-list">
             <div v-for="p in plugins" :key="p.pluginId" class="pt-row">
-                <span class="material-icons pt-icon">{{ p.icon || 'extension' }}</span>
+                <PluginIcon :icon="p.icon || 'extension'" size="sm" colored />
                 <span class="pt-name">{{ p.name }}</span>
                 <label class="pt-toggle" :title="toggleState[p.pluginId] ? $t('Marketplace.enabled_for_project') : $t('Marketplace.disabled_for_project')">
                     <input type="checkbox" :checked="toggleState[p.pluginId] !== false" @change="toggle(p.pluginId, $event.target.checked)" />
@@ -18,6 +18,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
+import PluginIcon from './PluginIcon.vue';
 
 const props = defineProps({
     projectId: { type: String, required: true },
@@ -59,7 +60,7 @@ onMounted(fetchToggles);
 .pt-title { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 12px; }
 .pt-list { display: flex; flex-direction: column; gap: 8px; }
 .pt-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; }
-.pt-icon { font-size: 20px; color: var(--brand); }
+.pt-row :deep(.pi) { flex-shrink: 0; }
 .pt-name { flex: 1; font-size: 13px; font-weight: 500; color: var(--ink); }
 .pt-toggle { position: relative; display: inline-block; width: 36px; height: 20px; cursor: pointer; }
 .pt-toggle input { opacity: 0; width: 0; height: 0; }
