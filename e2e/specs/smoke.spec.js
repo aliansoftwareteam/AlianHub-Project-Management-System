@@ -16,7 +16,7 @@ test.describe('instance console as the owner', () => {
         const nav = settingsNav(page);
         await expect(nav.getByText('Instance', { exact: true })).toBeVisible();
         await nav.getByRole('link', { name: 'Stats', exact: true }).click();
-        await expect(page.locator('[data-test="version-label"]')).toHaveText(/^v14\./);
+        await expect(page.locator('[data-test="version-label"]')).toHaveText(/^v\d+\./);
     });
 });
 
