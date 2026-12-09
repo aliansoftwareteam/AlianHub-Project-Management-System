@@ -16,6 +16,55 @@ from [Conventional Commits](https://www.conventionalcommits.org/) on `main`.
 
 ---
 
+## [15.0.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v14.47.1...v15.0.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **connectors:** the Outlook connector is removed. Existing Outlook connections are closed and their tokens retired by migration 091; members remove the app at account.microsoft.com.
+
+### 🚀 Features
+
+* **connectors:** add new MCP connectors and a Your connectors page ([5d8e92e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/5d8e92e72871eb8752faeead2a8770d3547d3c3c))
+* **list:** use a diamond shape for the status indicator ([c14ede2](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/c14ede2fa92dea81890c5666c082110b32298fc6))
+* **tasks:** open tasks in a new tab with middle click ([#1876](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/issues/1876)) ([1669723](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/1669723b65e0cdb984322094af7ac8cb680fdcaa))
+
+
+### 🐛 Bug Fixes
+
+* **connectors:** answer the review of the new connectors ([6bec6ac](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/6bec6ace00698c6fb013bd226eb112ffb38191ce))
+* **connectors:** pass CI for the new connector routes, keys and pages ([4954805](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/4954805b62e39974a1d577ac527f6a2fa6bba36c))
+* **connectors:** remove Zoom and leave a late sign-in answer to the window ([eb8b722](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/eb8b7225ca92c417cd9fbdc7216b7d61c5053280))
+* **connectors:** renumber the connector tasks and require a secret for a new client id ([27ccc0a](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/27ccc0a201785a1e06c0fff9f9d80a380b325772))
+* **connectors:** retire abandoned sign-in addresses and finish the Your connectors page ([c1e64f5](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/c1e64f5da8672ffae1d0c7b03274f47046df7ddf))
+* **db:** put the database name before the options in MONGODB_URL ([4f09e5f](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/4f09e5fc29ed33ff17b2bbebb2ce2d7eeefd97b9))
+* **deps:** clear cross-spawn and websocket-driver critical CVEs from the image ([8476b84](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/8476b843166ba3a7bed5f58aea89e229a361313c))
+* **deps:** clear the critical npm advisories on staging ([924c12a](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/924c12a44d50643e92bc7890fd684db0b53cd97b))
+* **deps:** clear the web app's critical protobufjs and websocket-driver advisories ([abcdb56](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/abcdb56155aaf0d9f5731f21c17ee2cc022d7835))
+* **list:** configure status shape per task type ([bb64551](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/bb64551f05bb4d692b984e4cef9326f07d0fd945))
+* **tests:** accept any major version in the version smoke checks ([314a1f6](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/314a1f603329f70881c6230edb2cb37660226672))
+* **tests:** accept any major version in the version smoke checks ([2767c19](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/2767c191764e9cd7ecbdeb1064e09d6d1512fdf3))
+
+
+### 📘 Documentation
+
+* add first-contribution guide and mark Gantt as shipped ([#1883](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/issues/1883)) ([c811e07](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/c811e07b07ffbfe6ef333f7ee57663c66ae27d1b))
+* beta log to build 11 (15.0.0-beta.11) after PR 1877 ([20a3269](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/20a32695f4c09dc56473e3f0e5a751a9606c7d37))
+* beta log to build 11 (15.0.0-beta.11) after PR 1877 ([13fa8ea](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/13fa8ea98b323f12a58d007b980a48094e4e6c65))
+* beta log to build 3 (14.48.0-beta.3) after PR 1861 ([c0fa2fb](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/c0fa2fb8e877d989441b2f09fd028ce0d4e5876f))
+* beta log to build 3 (14.48.0-beta.3) after PR 1861 ([be3829e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/be3829e6a73ffd48728857e86ee238a464011845))
+* **list:** explain task type status shapes ([8a5e5c5](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/8a5e5c52b7559c8d22839b9bd86b87191f2358ed))
+* **list:** explain task type status shapes ([2c5992f](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/2c5992f4cc41d8b11e873bda8bcb66d2bf25fdd7))
+* **tasks:** plan the high-severity dependency fixes as task 123 ([786fd7d](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/786fd7d14fc98d1601c4e255d89b85583b85d68d))
+
+## [14.47.1](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v14.47.0...v14.47.1) (2026-12-05)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** clear cross-spawn and websocket-driver critical CVEs from the image ([e6bb3ac](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/e6bb3ac8b5a0e4569962b2f10a5659179064c4c0))
+* **deps:** clear cross-spawn and websocket-driver critical CVEs from the image ([2e45973](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/2e459733893d11dd3c2f2efd2d9b08feca37688e))
+
 ## [14.47.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v14.46.3...v14.47.0) (2026-12-05)
 
 
