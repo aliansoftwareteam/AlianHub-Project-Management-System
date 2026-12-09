@@ -5,6 +5,7 @@ const config = require('../../Config/config.js');
 const { mongoTimeoutOptions } = require('../../Modules/Agents/engine/timeouts');
 const { onFatal } = require('../../Config/processGuards');
 const { isDatabaseName } = require('../../middlewares/mongoConnector/databaseName');
+const { databaseUrl } = require('./databaseUrl');
 
 // A connection closes asynchronously, so its last lifecycle events land after
 // the Jest suite that opened it has torn down; a console write there fails the
@@ -48,11 +49,7 @@ exports.connect = (db) => {
             return;
         }
         try {
-            const baseMongoUrl = MONGODB_URL.replace(/\/+$/, ''); // strip trailing slashes
-            // Note: do NOT append ?authSource=admin for mongodb+srv — Atlas SRV TXT records handle auth
-            const connStr = baseMongoUrl.startsWith('mongodb+srv')
-                ? `${baseMongoUrl}/${db}`
-                : `${baseMongoUrl}/${db}?authSource=admin`;
+            const connStr = databaseUrl(MONGODB_URL, db);
             // Phase 1 perf tuning (SOCKET-PERFORMANCE-PLAN #6, #13):
             //   - maxPoolSize 3 -> 10 (env-overridable). The previous cap of 3
             //     queued any 4th concurrent query per tenant; task-heavy flows
@@ -65,7 +62,7 @@ exports.connect = (db) => {
             //     surfaces the real problem instead of pinning a request
             //     worker for 30s.
             const connection = await mongoose.createConnection(
-                connStr, // CONNECTION STRING
+                connStr,
                 {
                     waitQueueTimeoutMS: Number(process.env.MONGO_WAIT_QUEUE_TIMEOUT_MS) || 5000,
                     maxPoolSize: Number(process.env.MONGO_POOL_SIZE) || 10,
