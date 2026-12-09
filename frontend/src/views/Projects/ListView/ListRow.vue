@@ -50,7 +50,19 @@
                 @keydown.esc.stop.prevent="cancelRename"
                 @blur="saveRename"
             />
-            <button v-else type="button" class="lv2__name" :title="data.TaskName" @click.stop="open">{{ data.TaskName }}</button>
+            <component
+                :is="taskHref ? 'a' : 'button'"
+                v-else
+                class="lv2__name"
+                role="button"
+                :type="taskHref ? undefined : 'button'"
+                :href="taskHref || undefined"
+                :title="data.TaskName"
+                draggable="false"
+                @click.stop.exact.prevent="open"
+                @keydown.space.prevent
+                @keyup.space.exact.prevent="open"
+            >{{ data.TaskName }}</component>
             <span v-if="!renaming && metaText" class="lv2__key">{{ metaText }}</span>
             <TaskFlagMark v-if="!renaming" :task="data" />
             <TaskHomeMark v-if="!renaming && !isSub" :task="data" :list="viewedList" />
@@ -63,7 +75,7 @@
             <ListRowActions
                 v-if="edit && !renaming"
                 :task="data"
-                :href="edit.taskHref(data)"
+                :href="taskHref"
                 :items="menuItems"
                 @choose="runMenu"
             />
@@ -173,6 +185,7 @@ const { t } = useI18n();
 
 const NO_RIGHTS = { status: false, assignee: false, due: false, priority: false, rename: false, subtask: false, estimate: false, points: false, customField: false, template: false };
 const edit = inject("listRowEdit", null);
+const taskHref = computed(() => edit?.taskHref?.(props.data) || "");
 const rights = computed(() => edit?.rights.value || NO_RIGHTS);
 const menu = inject("listRowMenu", null);
 const menuRights = computed(() => ({ rename: rights.value.rename, subtask: rights.value.subtask, template: rights.value.template, ...menu?.rights.value }));
