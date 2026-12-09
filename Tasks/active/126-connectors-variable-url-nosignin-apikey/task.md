@@ -32,12 +32,12 @@ Shipped: Zoho Mail and Zoho CRM (address per connection), n8n (instance address 
 - Changes to custom MCP servers (task 096), beyond sharing code.
 
 ## Acceptance criteria
-- [ ] A provider with a URL variable connects only to hosts that match its declared pattern; any other host is refused
-- [ ] A no-sign-in provider connects without a token and lists its tools
-- [ ] An API-key provider checks the key before saving and never logs it
-- [ ] Existing providers and their tests are unchanged, except the decisions recorded in 125 (Google `prompt=consent`, Slack PKCE)
-- [ ] New tests cover the URL variable, no-sign-in and API-key paths
-- [ ] Each shipped app has a provider folder, logo, category, i18n keys and test-list entry; scoped tests pass
+- [x] A provider with a URL variable connects only to hosts that match its declared pattern; any other host is refused
+- [x] A no-sign-in provider connects without a token and lists its tools
+- [x] An API-key provider checks the key before saving and never logs it
+- [x] Existing providers and their tests are unchanged, except the decisions recorded in 125 (Google `prompt=consent`, Slack PKCE) and the Outlook connector the owner removed (migration 091)
+- [x] New tests cover the URL variable, no-sign-in and API-key paths
+- [x] Each shipped app has a provider folder, logo, category, i18n keys and test-list entry; scoped tests pass
 - [ ] One manual connection per app noted in progress, or the reason it could not be tested
 
 ## Constraints & notes

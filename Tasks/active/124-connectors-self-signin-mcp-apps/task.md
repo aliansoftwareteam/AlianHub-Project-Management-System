@@ -35,11 +35,11 @@ Nineteen more apps reach the AI as built-in connectors. Each has a fixed MCP URL
 - GitLab self-managed instances (task 126, URL variable).
 
 ## Acceptance criteria
-- [ ] Each app is added by its provider folder alone: no route, collection or core code change
-- [ ] Each definition passes `validate.js` and appears when named in `CONNECTORS`
-- [ ] Each app has a logo, a catalog category and i18n keys; `npm run i18n:check` and `npm run style:check` pass
-- [ ] `tests/connector-mcp-apps.test.js` and `frontend/tests/unit/connectorTile.spec.js` include every new id and pass
-- [ ] Writes reach the user as approvals, as for every MCP connector (task 115 levels apply)
+- [x] Each app is added by its provider folder alone: no route, collection or core code change (Ahrefs also needed `auth.noRefresh`, built in 126)
+- [x] Each definition passes `validate.js` and appears when named in `CONNECTORS`
+- [x] Each app has a logo, a catalog category and i18n keys; `npm run i18n:check` and `npm run style:check` pass
+- [x] `tests/connector-mcp-apps.test.js` and `frontend/tests/unit/connectorTile.spec.js` include every new id and pass
+- [x] Writes reach the user as approvals, as for every MCP connector (task 115 levels apply)
 - [ ] One manual connection per app noted in progress, or the reason it could not be tested
 
 ## Constraints & notes

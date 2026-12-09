@@ -194,13 +194,14 @@ describe('your connectors', () => {
         expect(wrapper.find('[data-test="yc-remove-google"]').exists()).toBe(false);
         await wrapper.find('[data-test="yc-refresh-google"]').trigger('click');
         await flushPromises();
-        expect(wrapper.find('[data-test="yc-notice"]').text()).toBe(t('Connectors.page.tools_refreshed'));
+        expect(wrapper.find('[data-test="cx-notice"]').text()).toBe(t('Connectors.page.tools_refreshed'));
         await wrapper.find('[data-test="yc-more-google"]').trigger('click');
         await wrapper.find('[data-test="yc-disconnect-google"]').trigger('click');
         expect(apiRequest.mock.calls.some(([method]) => method === 'delete')).toBe(false);
         await new DOMWrapper(document.body).find('[data-test="yc-confirm-ok"]').trigger('click');
         await flushPromises();
         expect(apiRequest.mock.calls.some(([method, url]) => method === 'delete' && url === `${BASE}/connections/conn-google`)).toBe(true);
+        expect(wrapper.find('[data-test="cx-notice"]').text()).toBe(t('Connectors.screen.disconnected', { provider: 'Google' }));
     });
 
     it('reconnects a single-product app straight through its sign-in', async () => {

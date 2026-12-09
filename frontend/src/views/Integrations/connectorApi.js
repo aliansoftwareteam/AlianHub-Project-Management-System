@@ -75,3 +75,16 @@ export const takeReturn = () => {
 };
 
 export const goToConsent = (url, provider) => openConsent(url, provider);
+
+/* What the server registered, so no screen calls a route this install does not have. */
+export const readCatalogFlags = async (key) => {
+    const res = await apiRequest("get", `${env.INTEGRATIONS}/catalog`);
+    const body = res?.data || {};
+    const fresh = {
+        registry: body.status === true && body.registryConnectors === true,
+        limits: body.status === true && body.connectorLimits === true,
+        requested: body.status === true && Array.isArray(body.connectors) ? body.connectors : []
+    };
+    keepSeen("catalog", key, fresh);
+    return fresh;
+};

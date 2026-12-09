@@ -8,6 +8,7 @@ const WIDTH = 520;
 const HEIGHT = 680;
 // A provider's sign-in state lives ten minutes, so an older mark is from a window that was closed halfway.
 const MARK_TTL_MS = 10 * 60 * 1000;
+const ACK_WAIT_MS = 1000;
 
 let listening = null;
 
@@ -45,6 +46,7 @@ export const openConsent = (url, provider) => {
     listening = new window.BroadcastChannel(CHANNEL);
     listening.onmessage = (event) => {
         if (!event.data || event.data.connector !== provider || typeof event.data.hash !== "string") return;
+        listening.postMessage({ ack: event.data.id });
         stopListening();
         window.focus();
         window.location.hash = event.data.hash;
@@ -56,7 +58,9 @@ export const openConsent = (url, provider) => {
 const RETURN_KEYS = ["connector", "state", "code", "result", "reason"];
 
 /* Run before the app mounts: in the sign-in window it hands the provider's answer to the tab that opened it and
- * closes. If the browser keeps the window open, it reloads without the answer so the code is not spent twice. */
+ * closes. If the browser keeps the window open, it reloads without the answer so the code is not spent twice.
+ * False when this is no sign-in window; otherwise a promise of whether the opener took the answer. When the opener
+ * has gone, the answer stays in the address and this window mounts the app to finish the sign-in itself. */
 export const answerConsentPopup = () => {
     const hash = window.location.hash || "";
     const at = hash.indexOf("?");
@@ -65,13 +69,24 @@ export const answerConsentPopup = () => {
     const provider = params.get("connector");
     if (!provider || markedProvider() !== provider || typeof window.BroadcastChannel !== "function") return false;
     window.localStorage.removeItem(MARK);
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const channel = new window.BroadcastChannel(CHANNEL);
-    channel.postMessage({ connector: provider, hash });
-    channel.close();
-    RETURN_KEYS.forEach((key) => params.delete(key));
-    const left = params.toString();
-    window.history.replaceState(null, "", `${hash.slice(0, at)}${left ? `?${left}` : ""}`);
-    window.close();
-    window.setTimeout(() => { if (!window.closed) window.location.reload(); }, 500);
-    return true;
+    return new Promise((resolve) => {
+        const timer = window.setTimeout(() => {
+            channel.close();
+            resolve(false);
+        }, ACK_WAIT_MS);
+        channel.onmessage = (event) => {
+            if (!event.data || event.data.ack !== id) return;
+            window.clearTimeout(timer);
+            channel.close();
+            RETURN_KEYS.forEach((key) => params.delete(key));
+            const left = params.toString();
+            window.history.replaceState(null, "", `${hash.slice(0, at)}${left ? `?${left}` : ""}`);
+            window.close();
+            window.setTimeout(() => { if (!window.closed) window.location.reload(); }, 500);
+            resolve(true);
+        };
+        channel.postMessage({ connector: provider, hash, id });
+    });
 };

@@ -23,7 +23,7 @@ Open **AI** in the left bar, then **Customize**. **Connectors** is the first tab
 
 The page has two parts:
 
-- **Your connectors**: the apps you have connected.
+- **Your connectors**: the apps you have connected. The tab shows the first few; select **Show all** to open the full list on its own page. There you can search, filter by **Built-in** or **Custom**, pick **Created by you**, and see apps that need attention at the top.
 - **Browse**: every app your workspace offers. Search by name, or pick a **Category**.
 
 ::: info Switched on by your server
@@ -34,7 +34,7 @@ Connectors appear only when the person who runs your server has switched them on
 
 1. Under **Browse**, select the app.
 2. If the app asks what AlianHub may use, tick what you want. For Google you choose **Calendar**, **Meet** and **Drive**.
-3. Select **Continue to** and the app's name. You sign in on the app's own page and come straight back.
+3. Select **Continue to** and the app's name. The app's sign-in opens in a small window; when you are done it closes and the connection appears. If your browser blocks pop-up windows, the sign-in opens in this tab instead and brings you back here.
 4. Some apps also take a **Personal token** instead. Make the token in the app's own settings, paste it, and select **Connect with this token**. AlianHub checks it once, keeps it safe and never shows it again.
 5. Some apps ask where your account is first: your n8n Cloud instance name or the server address from the Zoho MCP console. A Zoho address works like a password, so AlianHub keeps it safe and never shows it again. Zoho then asks you to sign in to Zoho in a small window.
 6. Microsoft Learn and Context7 need no sign-in. Select **Connect** and the app's name; AlianHub checks the app answers, then connects it.
@@ -82,6 +82,15 @@ The app moves to **Your connectors**. If a card says your admin needs to set the
 | Vercel | See your projects, deploys and preview links |
 | Zoom | Schedule meetings, and read their recordings and notes |
 | Render | See your services, deploys and logs |
+| Zapier | Run the actions you set up in Zapier MCP |
+| Make | Run your Make scenarios |
+| n8n | Find and run your n8n workflows |
+| Zoho Mail | Read your mail and turn it into tasks |
+| Zoho CRM | Read your deals and client contacts |
+| Exa | Search the web, with sources |
+| Firecrawl | Read web pages and pull out what matters |
+| Microsoft Learn | Answer from Microsoft's official docs. Needs no sign-in |
+| Context7 | Read up-to-date docs for code libraries. Needs no sign-in |
 
 The **Tools** list of each connection shows exactly what is available on your server. Your workspace may also have its own [custom apps](#custom-apps).
 
@@ -89,7 +98,9 @@ Anything that changes something in the app is a proposal. It waits in your **Inb
 
 ## Manage a connection
 
-Select **Manage** on a connected app to open its details:
+Select a connected app's row to open its details. The **⋯** button on the row also has **Refresh tools list** and **Disconnect**, and, for a custom app, **Remove**. Disconnect and Remove ask you to confirm first.
+
+The details page shows:
 
 - **Signed in with** shows whether you used the app's own sign-in or a personal token.
 - **What AlianHub may use** lets you change what you ticked. Saving takes you to the app to agree to the change.
@@ -142,7 +153,7 @@ The **Workspace** tab, next to **Connectors**, holds the settings for the whole 
 |---|---|
 | **Everyone's connections** | Who has connected what, and what each connection may do. You can end a member's connection, but never use it, and their account details stay private |
 | **Tools to review** | Tools an app changed since they were checked. AlianHub stopped using them. **Approve** uses a tool as the app describes it now; **Keep off** leaves it off |
-| **Company OAuth apps** | The app members sign in through for each connector: the one your server provides, or your company's own. Members reconnect when you switch |
+| **Company OAuth apps** | The app members sign in through for each connector: the one your server provides, or your company's own. Members reconnect when you switch. The **Client secret** is never shown again: to change only the **Client ID** of the same app, leave the secret blank and the saved one is kept; when you enter a different client ID, enter its secret too |
 | **Limits for connected apps** | How many reads each person and each agent may make per day, and how many changes each person may propose. Each day starts at midnight UTC |
 
 When an app changes one of its tools, owners and admins are told in the Inbox.

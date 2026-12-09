@@ -151,7 +151,7 @@ Connect Claude, ChatGPT, Claude Code or any AI app that supports MCP, so it can 
 
 ## Good to know
 
-- The **Marketplace** in **Integrations** also lists Microsoft Teams, Zapier, GitLab and two-way Google Calendar sync. You can save their details, but they do not send or sync anything yet. Use outgoing webhooks for chat updates, and the calendar feed for due dates.
+- The **Marketplace** in **Integrations** also lists Microsoft Teams, Zapier, GitLab and two-way Google Calendar sync. You can save their details, but they do not send or sync anything yet (for your own Zapier or GitLab account in AI, see [Connectors](./connectors)). Use outgoing webhooks for chat updates, and the calendar feed for due dates.
 - Your own Google, Slack or GitHub account for AI is a connector, not an integration. See [Connectors](./connectors).
 - An agent can use a connected app only if that app is ticked on the agent. Connecting an app does not give agents access.
 - The **Automations** category in **Integrations** holds simple bulk rules, such as "bump all low-priority tasks in a project to high". For full rules that run when something happens, see [Rules (automations)](./rules).

@@ -15265,7 +15265,7 @@ export default {
         },
         yours: {
             show_all: "Show all",
-            more_line: "{names} and {n} more",
+            more_line: "{names} and {n} more | {names} and {n} more",
             source_builtin: "Built-in connector",
             source_custom: "Custom connector",
             more_named: "More actions for {provider}",

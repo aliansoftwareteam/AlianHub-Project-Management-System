@@ -1,6 +1,6 @@
 # Apps reached through their own MCP servers
 
-Notion, GitHub, Supabase, Upwork, Wispr Flow, Dropbox (AI tools), HubSpot, Canva, the apps of tasks 124 to 126 each run an MCP server. AlianHub calls it as the member, with that member's own token, and offers the tools that server lists for that member's connection right now. The member sets how AI may use each tool. Google ([google.md](google.md)) and Slack ([slack.md](slack.md)) are built connectors and have their own pages.
+Notion, GitHub, Supabase, Upwork, Wispr Flow, Dropbox (AI tools), HubSpot, Canva, the apps of tasks 124 to 126 each run an MCP server. AlianHub calls it as the member, with that member's own token (Microsoft Learn and Context7 need no sign-in, so no token is sent), and offers the tools that server lists for that member's connection right now. The member sets how AI may use each tool. Google ([google.md](google.md)) and Slack ([slack.md](slack.md)) are built connectors and have their own pages.
 
 ## What an install sets
 
@@ -18,7 +18,7 @@ Notion, GitHub, Supabase, Upwork, Wispr Flow, Dropbox (AI tools), HubSpot, Canva
 | Fireflies.ai | `fireflies` | Nothing | Registers itself; reads transcripts and AskFred |
 | Miro | `miro` | Nothing | Registers itself, as a confidential client |
 | Lucid | `lucid` | Nothing | Registers itself |
-| GitLab | `gitlab` | Nothing | Registers itself, as a confidential client; gitlab.com only (self-managed is task 126); a group owner must allow the MCP server |
+| GitLab | `gitlab` | Nothing | Registers itself, as a confidential client; gitlab.com only (self-managed GitLab is not supported yet); a group owner must allow the MCP server |
 | Railway | `railway` | Nothing | Registers itself; sign-in runs on backboard.railway.com |
 | Cloudflare | `cloudflare` | Nothing | Registers itself; account and user read scopes |
 | Webflow | `webflow` | Nothing | Registers itself |

@@ -9,9 +9,11 @@
             </div>
 
             <div class="yp__body ah-scroll">
-                <h1 class="ah-h1 yp__title">{{ $t('Connectors.screen.yours_title') }}</h1>
+                <h1 ref="heading" class="ah-h1 yp__title" tabindex="-1" data-test="yc-title">{{ $t('Connectors.screen.yours_title') }}</h1>
 
-                <div class="yp__bar">
+                <p v-if="notice" class="yp__notice" role="status" data-test="yc-notice">{{ notice }}</p>
+
+                <div v-if="usable" class="yp__bar">
                     <label class="yp__search">
                         <span class="ah-sr-only">{{ $t('Connectors.screen.search_label') }}</span>
                         <ShellIcon name="search" :size="16" class="yp__search-icon" />
@@ -29,12 +31,12 @@
                             @click="kind = value"
                         >{{ $t(`Connectors.yours.kind_${value}`) }}</button>
                     </div>
-                    <div class="yp__pop" @keydown.esc.stop="openMenu = ''" @focusout="onPopBlur">
+                    <div class="yp__pop" @keydown.esc.stop="closePop('filter')" @focusout="onPopBlur">
                         <button
+                            ref="filterButton"
                             type="button"
                             class="ah-btn ah-btn--secondary yp__icon-btn"
                             :class="{ 'is-on': addedByMe }"
-                            aria-haspopup="menu"
                             :aria-expanded="openMenu === 'filter' ? 'true' : 'false'"
                             :aria-label="$t('Connectors.yours.filter')"
                             :title="$t('Connectors.yours.filter')"
@@ -43,12 +45,11 @@
                         >
                             <ShellIcon name="filter" :size="16" />
                         </button>
-                        <div v-if="openMenu === 'filter'" class="ah-card yp__menu" role="menu">
+                        <div v-if="openMenu === 'filter'" class="ah-card yp__menu">
                             <button
                                 type="button"
-                                role="menuitemcheckbox"
                                 class="yp__item"
-                                :aria-checked="addedByMe ? 'true' : 'false'"
+                                :aria-pressed="addedByMe ? 'true' : 'false'"
                                 data-test="yc-filter-mine"
                                 @click="addedByMe = !addedByMe"
                             >
@@ -57,32 +58,34 @@
                             </button>
                         </div>
                     </div>
-                    <div class="yp__pop" @keydown.esc.stop="openMenu = ''" @focusout="onPopBlur">
+                    <div class="yp__pop" @keydown.esc.stop="closePop('add')" @focusout="onPopBlur">
                         <button
+                            ref="addButton"
                             type="button"
                             class="ah-btn ah-btn--primary yp__add"
-                            aria-haspopup="menu"
                             :aria-expanded="openMenu === 'add' ? 'true' : 'false'"
                             data-test="yc-add"
                             @click="toggle('add')"
                         >
                             {{ $t('Connectors.page.add') }}<ShellIcon name="chevronDown" :size="14" />
                         </button>
-                        <div v-if="openMenu === 'add'" class="ah-card yp__menu" role="menu">
-                            <button type="button" role="menuitem" class="yp__item" data-test="yc-add-browse" @click="browse">{{ $t('Connectors.yours.browse') }}</button>
-                            <button v-if="mayAdd" type="button" role="menuitem" class="yp__item" data-test="yc-add-custom" @click="startAdd">{{ $t('Connectors.screen.add_custom') }}</button>
+                        <div v-if="openMenu === 'add'" class="ah-card yp__menu">
+                            <button type="button" class="yp__item" data-test="yc-add-browse" @click="browse">{{ $t('Connectors.yours.browse') }}</button>
+                            <button v-if="mayAdd" type="button" class="yp__item" data-test="yc-add-custom" @click="startAdd">{{ $t('Connectors.screen.add_custom') }}</button>
                         </div>
                     </div>
                 </div>
 
-                <p v-if="loading" class="ah-small" data-test="yc-loading">{{ $t('Connectors.screen.loading') }}</p>
+                <p v-if="guest" class="ah-empty" data-test="yc-guest">{{ $t('Connectors.screen.guest') }}</p>
+                <p v-else-if="off" class="ah-empty" data-test="yc-off">{{ $t('Connectors.conn.my_empty') }}</p>
+                <p v-else-if="loading" class="ah-small" data-test="yc-loading">{{ $t('Connectors.screen.loading') }}</p>
                 <p v-else-if="loadError" class="ah-field__error" role="alert" data-test="yc-load-error">{{ loadError }}</p>
                 <p v-else-if="!items.length" class="ah-empty" data-test="yc-empty">{{ $t('Connectors.screen.yours_empty') }}</p>
                 <p v-else-if="!shown.length" class="ah-empty" data-test="yc-none">{{ $t('Connectors.yours.no_match') }}</p>
                 <template v-else>
                     <section v-for="section in sections" :key="section.key" class="yp__section" :data-test="`yc-section-${section.key}`">
                         <h2 class="yp__section-title">{{ $t(`Connectors.yours.section_${section.key}`) }}</h2>
-                        <YourConnectorsList :items="section.items" @open="openDetail" @reconnect="openDetail" @changed="load({ quiet: true })" />
+                        <YourConnectorsList :items="section.items" @open="openDetail" @reconnect="openDetail" @changed="load({ quiet: true })" @notice="notice = $event" />
                     </section>
                 </template>
             </div>
@@ -93,9 +96,11 @@
 </template>
 
 <script setup>
-import { computed, inject, onMounted, ref, unref } from "vue";
+import { computed, inject, nextTick, onMounted, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { useStore } from "vuex";
+import { ROLE_GUEST } from "@/utils/roles";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 import AiSidebar from "@/views/Ai/AiSidebar.vue";
@@ -103,7 +108,7 @@ import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
 import { CONNECTOR_ROUTE, CUSTOMIZE_ROUTE } from "@/router/ai/customize";
 import YourConnectorsList from "./YourConnectorsList.vue";
 import AddCustomConnector from "./AddCustomConnector.vue";
-import { connectorApi, keepSeen, seenOf, seenWithin } from "./connectorApi";
+import { connectorApi, keepSeen, readCatalogFlags, seenOf, seenWithin } from "./connectorApi";
 import { connectorRows } from "./connectorCatalog";
 import { providerLabel } from "./connectorLabels";
 import { filterYours, KIND, yourItems } from "./yourConnectors";
@@ -116,6 +121,14 @@ const FRESH_MS = 60 * 1000;
 const { t, te } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const { getters } = useStore();
+const guest = computed(() => Number(getters["settings/companyUserDetail"]?.roleType) === ROLE_GUEST);
+const off = ref(false);
+const usable = computed(() => !guest.value && !off.value);
+const notice = ref("");
+const heading = ref(null);
+const filterButton = ref(null);
+const addButton = ref(null);
 
 const loading = ref(true);
 const loadError = ref("");
@@ -134,6 +147,10 @@ const sections = computed(() => [
 ].filter((section) => section.items.length));
 
 const toggle = (name) => { openMenu.value = openMenu.value === name ? "" : name; };
+const closePop = (name) => {
+    openMenu.value = "";
+    (name === "filter" ? filterButton : addButton).value?.focus();
+};
 const onPopBlur = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) openMenu.value = "";
 };
@@ -194,7 +211,30 @@ const onAdded = () => {
     load({ quiet: true });
 };
 
-onMounted(loadFirst);
+/* The Connectors tab read the install's flags a moment ago; opened directly, the page reads them itself. */
+const registryOn = async () => {
+    const last = seenOf("catalog", seenKey());
+    if (last) return last.registry === true;
+    try {
+        return (await readCatalogFlags(seenKey())).registry === true;
+    } catch (e) {
+        return false;
+    }
+};
+
+onMounted(async () => {
+    nextTick(() => heading.value?.focus());
+    if (guest.value) {
+        loading.value = false;
+        return;
+    }
+    if (!(await registryOn())) {
+        off.value = true;
+        loading.value = false;
+        return;
+    }
+    await loadFirst();
+});
 </script>
 
 <style>
@@ -208,6 +248,8 @@ onMounted(loadFirst);
 .yp__body { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px 32px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; }
 .yp__body > * { width: 100%; max-width: 1080px; }
 .yp__title { margin: 0; }
+.yp__title:focus { outline: none; }
+.yp__notice { margin: 0; padding: 10px 14px; border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--hairline); font: var(--text-body); color: var(--ink); }
 .yp__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .yp__search { position: relative; flex: 1 1 260px; display: flex; align-items: center; min-width: 0; }
 .yp__search-icon { position: absolute; left: 12px; color: var(--ink-2); pointer-events: none; }

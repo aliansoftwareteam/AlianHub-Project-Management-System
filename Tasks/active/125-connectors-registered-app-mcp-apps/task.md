@@ -32,10 +32,10 @@ Shipped: Gmail, Google Docs, Google Sheets, Google Slides, Google Tasks, Zoom (r
 - Apps that need a URL per company, region or instance, no sign-in, or an API key (task 126).
 
 ## Acceptance criteria
-- [ ] Each app is added by its provider folder alone, with its OAuth app read from env or a company app
-- [ ] Each app is offered only when its OAuth app is configured
-- [ ] Each has a setup page and documented env variables; env-doc tests pass
-- [ ] Logos, categories, i18n keys and test lists as in 124; scoped tests pass
+- [x] Each app is added by its provider folder alone, with its OAuth app read from env or a company app
+- [x] Each app is offered only when its OAuth app is configured
+- [x] Each has a setup page and documented env variables; env-doc tests pass
+- [x] Logos, categories, i18n keys and test lists as in 124; scoped tests pass
 - [ ] Vendor approval status for Zoom noted in progress
 - [ ] One manual connection per app noted in progress, or the reason it could not be tested
 

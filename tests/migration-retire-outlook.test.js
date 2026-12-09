@@ -46,6 +46,17 @@ describe('091-retire-outlook-connector', () => {
         expect(rows(T).find((r) => r._id === 'slack')).toMatchObject({ handles: { refresh: 'sec_s' }, deletedStatusKey: 0 });
     });
 
+    it('records a company that fails and still retires the next one', async () => {
+        const OTHER = '6f00000000000000000000c2';
+        mockDb.seed(T, { _id: 'other-live', companyId: OTHER, provider: 'outlook', userId: 'u9', handles: { refresh: 'sec_o' }, status: 'connected', deletedStatusKey: 0 });
+        store.retire.mockImplementationOnce(async () => { throw new Error('store down'); });
+        const run = buildContext({ MongoDbCrudOpration: mockDb.crud, SCHEMA_TYPE, logger: quiet, listCompanies: async () => [{ _id: C }, { _id: OTHER }] });
+        await migration.up(run).catch(() => {});
+        expect(run.companies[C]).toMatchObject({ ok: false });
+        expect(run.companies[OTHER]).toMatchObject({ ok: true });
+        expect(store.retire.mock.calls.map(([arg]) => arg.companyId)).toContain(OTHER);
+    });
+
     it('changes nothing on a second run', async () => {
         await migration.retireCompany(ctx(), C);
         jest.clearAllMocks();

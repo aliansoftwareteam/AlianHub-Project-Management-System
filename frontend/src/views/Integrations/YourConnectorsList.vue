@@ -1,6 +1,5 @@
 <template>
     <div class="yc">
-        <p v-if="notice" class="yc__notice" role="status" data-test="yc-notice">{{ notice }}</p>
         <ul class="yc__list" role="list">
             <li
                 v-for="item in items"
@@ -35,7 +34,6 @@
                         :ref="(el) => keepButton(item.key, el)"
                         type="button"
                         class="ah-btn ah-btn--ghost ah-btn--sm yc-row__more-btn"
-                        aria-haspopup="menu"
                         :aria-expanded="menuFor === item.key ? 'true' : 'false'"
                         :aria-label="$t('Connectors.yours.more_named', { provider: item.name })"
                         :data-test="`yc-more-${item.provider}`"
@@ -43,11 +41,11 @@
                     >
                         <ShellIcon name="more" :size="16" />
                     </button>
-                    <div v-if="menuFor === item.key" class="ah-card yc-menu" role="menu">
-                        <button type="button" role="menuitem" class="yc-menu__item" :data-test="`yc-refresh-${item.provider}`" @click="refresh(item)">{{ $t('Connectors.page.refresh_tools') }}</button>
+                    <div v-if="menuFor === item.key" class="ah-card yc-menu">
+                        <button type="button" class="yc-menu__item" :data-test="`yc-refresh-${item.provider}`" @click="refresh(item)">{{ $t('Connectors.page.refresh_tools') }}</button>
                         <hr class="yc-menu__rule" />
-                        <button type="button" role="menuitem" class="yc-menu__item" :data-test="`yc-disconnect-${item.provider}`" @click="ask('disconnect', item)">{{ $t('Connectors.conn.disconnect') }}</button>
-                        <button v-if="item.mayRemove" type="button" role="menuitem" class="yc-menu__item yc-menu__item--danger" :data-test="`yc-remove-${item.provider}`" @click="ask('remove', item)">{{ $t('Connectors.custom.remove') }}</button>
+                        <button type="button" class="yc-menu__item" :data-test="`yc-disconnect-${item.provider}`" @click="ask('disconnect', item)">{{ $t('Connectors.conn.disconnect') }}</button>
+                        <button v-if="item.mayRemove" type="button" class="yc-menu__item yc-menu__item--danger" :data-test="`yc-remove-${item.provider}`" @click="ask('remove', item)">{{ $t('Connectors.custom.remove') }}</button>
                     </div>
                 </div>
                 <p v-if="errors[item.key]" class="ah-field__error yc-row__error" role="alert">{{ errors[item.key] }}</p>
@@ -65,13 +63,13 @@
             :busy="Boolean(asking) && working === asking.item.key"
             ok-test="yc-confirm-ok"
             @confirm="confirmAsked"
-            @cancel="asking = null"
+            @cancel="stopAsking"
         />
     </div>
 </template>
 
 <script setup>
-import { reactive, ref } from "vue";
+import { nextTick, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
@@ -88,11 +86,10 @@ defineProps({
     items: { type: Array, required: true },
     busyKey: { type: String, default: "" }
 });
-const emit = defineEmits(["open", "reconnect", "changed"]);
+const emit = defineEmits(["open", "reconnect", "changed", "notice"]);
 
 const { t, te } = useI18n();
 
-const notice = ref("");
 const errors = reactive({});
 const menuFor = ref("");
 const asking = ref(null);
@@ -115,7 +112,6 @@ const onMenuBlur = (event) => {
 const run = async (item, work, failKey) => {
     working.value = item.key;
     errors[item.key] = "";
-    notice.value = "";
     try {
         await work();
         return true;
@@ -130,13 +126,19 @@ const run = async (item, work, failKey) => {
 const refresh = async (item) => {
     closeMenu();
     if (await run(item, () => connectorApi.connectionTools(item.connectionId, true), "Connectors.yours.refresh_failed")) {
-        notice.value = t("Connectors.page.tools_refreshed");
+        emit("notice", t("Connectors.page.tools_refreshed"));
     }
 };
 
 const ask = (kind, item) => {
     menuFor.value = "";
     asking.value = { kind, item };
+};
+// The row's own button takes focus back when the dialog closes; a row that went away leaves it to the page.
+const stopAsking = () => {
+    const key = asking.value && asking.value.item.key;
+    asking.value = null;
+    nextTick(() => buttons.get(key)?.focus());
 };
 
 const removeServer = async (serverId) => {
@@ -149,17 +151,16 @@ const confirmAsked = async () => {
     const done = kind === "remove"
         ? await run(item, () => removeServer(item.serverId), "Connectors.custom.remove_failed")
         : await run(item, () => connectorApi.disconnect(item.connectionId), "Connectors.conn.disconnect_failed");
-    asking.value = null;
+    stopAsking();
     if (!done) return;
     forgetConnectors();
-    notice.value = kind === "remove" ? t("Connectors.yours.removed", { provider: item.name }) : t("Connectors.screen.disconnected", { provider: item.name });
+    emit("notice", kind === "remove" ? t("Connectors.yours.removed", { provider: item.name }) : t("Connectors.screen.disconnected", { provider: item.name }));
     emit("changed");
 };
 </script>
 
 <style scoped>
 .yc { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.yc__notice { margin: 0; padding: 10px 14px; border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--hairline); font: var(--text-body); color: var(--ink); }
 .yc__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .yc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 4px; border-top: 1px solid var(--hairline); }
 .yc-row:first-child { border-top: 0; }

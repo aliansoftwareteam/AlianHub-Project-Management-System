@@ -45,6 +45,7 @@
                         @open="openDetail"
                         @reconnect="reconnectItem"
                         @changed="refreshYours"
+                        @notice="showNotice"
                     />
                     <router-link v-if="moreText" class="cx-yours__more" :to="{ name: YOURS_ROUTE, params: { cid: route.params.cid } }" data-test="cx-yours-more">{{ moreText }}</router-link>
                     <p v-for="item in yours.slice(0, YOURS_ON_TAB).filter((entry) => errors[entry.provider])" :key="item.key" class="ah-field__error" role="alert">{{ errors[item.provider] }}</p>
@@ -165,7 +166,7 @@ const props = defineProps({
 });
 const emit = defineEmits(["open-workspace"]);
 
-const { t, te } = useI18n();
+const { t, te, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const uid = `cx-${useId()}`;
@@ -194,6 +195,10 @@ const customReady = (ready) => {
 
 /* Said by key, so a custom app's name, which arrives with the custom apps' list, replaces "Custom app" once known. */
 const said = ref(null);
+const showNotice = (text) => {
+    said.value = null;
+    notice.value = text;
+};
 const tell = (key, provider) => {
     notice.value = "";
     said.value = { key, provider };
@@ -217,9 +222,10 @@ const MORE_NAMED = 3;
 const moreText = computed(() => {
     const hidden = yours.value.slice(YOURS_ON_TAB);
     if (!hidden.length) return "";
-    const names = hidden.slice(0, MORE_NAMED).map((item) => item.name).join(", ");
+    const named = hidden.slice(0, MORE_NAMED).map((item) => item.name);
     const rest = hidden.length - MORE_NAMED;
-    return rest > 0 ? t("Connectors.yours.more_line", { names, n: rest }) : names;
+    if (rest <= 0) return new Intl.ListFormat(locale.value, { type: "conjunction" }).format(named);
+    return t("Connectors.yours.more_line", { names: new Intl.ListFormat(locale.value, { type: "unit" }).format(named), n: rest }, rest);
 });
 const browseAll = computed(() => [...rows.value.browse, ...rows.value.unavailable.map((row) => ({ ...row, unavailable: true }))]);
 const groups = computed(() => groupBrowse(browseAll.value, name));

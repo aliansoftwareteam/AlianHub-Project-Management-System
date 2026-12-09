@@ -1,10 +1,11 @@
-# Progress: Connectors — URL per connection, no sign-in and API keys, plus 13 MCP apps
+# Progress: Connectors — URL per connection, no sign-in and API keys, plus 9 MCP apps
 
 ## Checklist
 - [x] Core: URL variables per connection, with strict egress (`Modules/Connectors/endpoint.js`)
 - [x] Core: no-sign-in providers (`auth: { none: true }`, `connection.connectOpen`)
 - [x] Core: API-key providers (`auth: { personalToken: true }` with no sign-in address; checked by one tool listing)
-- [x] URL variable apps: Azure DevOps, Datadog, Zoho Mail, Zoho CRM, n8n (Cloud)
+- [x] URL variable apps: Zoho Mail, Zoho CRM, n8n (Cloud)
+- [x] Azure DevOps and Datadog removed on the owner's word (2026-12-07)
 - [ ] URL variable apps: Microsoft 365 — deferred, see Decisions
 - [x] Fixed-URL apps that register themselves: Zapier, Make, Exa, Firecrawl
 - [x] No-sign-in apps: Microsoft Learn, Context7
@@ -14,7 +15,7 @@
 - [ ] One manual connection per app (see Live test)
 
 ## Last step
-Core, 11 provider folders, connect dialog, tests and docs done. Live test at module level passed; a full UI test waits for the dev server (see Blockers).
+Core, 9 provider folders, connect dialog, tests and docs done; Azure DevOps and Datadog removed (2026-12-07); Zoho signs in through its server's own metadata (`auth.discover`). Live test at module level passed; a full UI test waits for the dev server (see Blockers).
 
 ## Blockers
 - The dev server on 4000/8080 belongs to another session (task 125) working in the same folder; the new ids are not in `.env` `CONNECTORS` yet, so the UI does not offer them until `CONNECTORS` gets the 11 ids and the server restarts.
@@ -55,3 +56,24 @@ Core, 11 provider folders, connect dialog, tests and docs done. Live test at mod
 - Zoho: the Zoho MCP console's servers are on `zohomcp.in` and `zohomcp.eu` as well as `zohomcp.com` (each redirects to zoho.com/mcp); all three are accepted.
 - Zoho: a live server answered 401 and asked for OAuth through its own metadata, so the address alone could not connect. New `auth.discover`: `discovery.js` reads the server's protected-resource and authorization-server metadata at the pasted address, admits only endpoints on hosts the definition names (`mcp.zoho.com/.in/.eu`), and signs in with PKCE. The client is registered once per workspace per server (`registrationKey`), the address rides on the attempt as a secrets-store handle and becomes the connection's endpoint handle. Grants are kept without a refresh token when none is issued (`auth.noRefresh`, also used by Ahrefs, which issues none).
 - Zoho Mail and Zoho CRM now sign in this way (`signIns` → oauth, no app to set).
+
+### 2026-12-07 (connectors removed on the owner's word)
+- Azure DevOps and Datadog removed from backend, frontend, i18n, env docs, docs and tests (with Figma, Gamma, PagerDuty and Outlook in 125). 9 provider folders ship.
+
+### 2026-12-08 (review of PR 1877, first rounds)
+- Slack signs in with PKCE (`pkce: 'S256'`): a Slack app with PKCE on treats a localhost redirect as a desktop one and refuses it without a challenge. The attempt records whether a challenge was sent, so an attempt begun before the change still completes.
+- Your connectors: the tab shows the first few connections and **Show all** opens `YourConnectorsPage` (search, Built-in/Custom, Created by you, Needs attention first); each row has a ⋯ menu with Refresh tools list, Disconnect and, for a custom app, Remove.
+- A provider's sign-in opens in a small window (`consentPopup.js`), handed back over a BroadcastChannel; a blocked window falls back to the whole page.
+- Company OAuth apps: the client secret is write-only. Saving the same client id with no secret keeps the saved one; a new client id needs its secret.
+- Migration `091-retire-outlook-connector`: retires Outlook tokens, closes Outlook connections, deletes the company Outlook app, audits each.
+- The Client ID Metadata Document support (`clientMetadata.js`) was taken out of this PR with PagerDuty, its only user.
+
+### 2026-12-09 (review of PR 1877, harmit001)
+- An attempt at a pasted address (Zoho) retires the address it kept when it is cancelled at the provider, refused before the exchange, closed with the member, or disconnected while pending (`connection.js` `dropAttempt`, `close` parks it). `tests/connector-discovered-signin.test.js` covers each, a full sign-in, a reconnect to another account, shared-address reuse and a broken sibling, and a no-refresh grant that expires.
+- Listing a shared address checks the sibling's stored address with `store.describe`, never decrypting it, and skips a sibling that is not connected.
+- Your connectors page: guest and connectors-off messages as on the tab; heading focused on open; Escape in its menus and the end of a Disconnect/Remove give focus back; the notice is held by the parent so it survives the last row going. The menus are plain buttons (no `role="menu"`).
+- The sign-in window waits a second for the opener to acknowledge; with no opener it keeps the answer and mounts the app to finish the sign-in itself.
+- The "and N more" line uses `Intl.ListFormat` in the current locale and a plural key.
+- Docs: user guide (Show all, ⋯ menu, popup, missing apps, write-only secret), admin guide (missing apps, Slack PKCE, Outlook upgrade note, write-only secret), Slack, Google (`prompt=consent`) and MCP apps pages.
+- Branch and test names keep the old task numbers (122–124); the tasks were renumbered to 124–126 after the branch was cut.
+- Not done here: real connections per app and a live Slack PKCE sign-in (owner, with real accounts).

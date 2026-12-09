@@ -4903,7 +4903,7 @@
     "Connectors.yours.kind_builtin": "Built-in",
     "Connectors.yours.kind_custom": "Custom",
     "Connectors.yours.kind_label": "Show connectors",
-    "Connectors.yours.more_line": "{names} and {n} more",
+    "Connectors.yours.more_line": "{names} and {n} more | {names} and {n} more",
     "Connectors.yours.more_named": "More actions for {provider}",
     "Connectors.yours.no_match": "No connector matches your search.",
     "Connectors.yours.refresh_failed": "Could not refresh the tools list. Try again in a moment.",

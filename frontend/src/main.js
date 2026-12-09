@@ -46,9 +46,9 @@ import "@/assets/css/index.css";
 import "@/assets/css/alerts.css";
 import "@/assets/css/driver.css";
 
-const answeredSignIn = answerConsentPopup();
+const handingBackSignIn = answerConsentPopup();
 
-if (!answeredSignIn) startSignInLanding(router.resolve(router.options.history.location), {
+if (!handingBackSignIn) startSignInLanding(router.resolve(router.options.history.location), {
   storage: localStorage,
   forgetAccount: () => useAuth().removeLocalValue({ withOutRefresh: true }),
 });
@@ -93,8 +93,10 @@ const mountApp = () => {
 };
 
 // The first paint waits for the stored language's file; English alone needs no wait.
-// The sign-in window only hands back the provider's answer, so it never shows the app.
-if (!answeredSignIn) applyStoredLocale().then(mountApp);
+// A sign-in window shows the app only when no tab took the provider's answer.
+const firstPaint = () => applyStoredLocale().then(mountApp);
+if (!handingBackSignIn) firstPaint();
+else handingBackSignIn.then((answered) => { if (!answered) firstPaint(); });
 
 /* A scope holds one worker, and "/" belongs to the app shell's (sw.js). The push worker goes under the
  * scope the Firebase SDK registers it with when it asks for a token, so both calls name the same one.

@@ -1,23 +1,21 @@
-# Progress: Connectors — 11 MCP apps that need a registered OAuth app
+# Progress: Connectors — 8 MCP apps that need a registered OAuth app
 
 ## Checklist
 - [ ] Google Cloud project with Gmail, Docs, Sheets, Slides, Tasks MCP APIs enabled (install-side, documented)
 - [x] Google: Gmail, Google Docs, Google Sheets, Google Slides, Google Tasks
 - [x] Zoom provider, with `auth.tokenAuth: 'client_secret_basic'` in core (owner approved)
-- [ ] Figma and Vercel client approval (vendor-side)
-- [x] Gamma moved in from 124 as a registered app
-- [ ] Gamma client from Gamma (vendor-side)
-- [x] PagerDuty and Render moved in from 124 (they had been left out of this task)
-- [x] Provider folders, catalog, i18n (logos still to add)
+- [x] Vercel registers itself; Figma, Gamma and PagerDuty removed on the owner's word (2026-12-07)
+- [x] Render moved in from 124
+- [x] Provider folders, catalog, i18n, logos
 - [x] Setup pages and env docs
 - [x] Test lists updated, scoped tests pass
 - [ ] One manual connection per app
 
 ## Last step
-All eight providers built and live-tested on the local app up to the provider's sign-in page. Logos and real sign-ins remain.
+Eight providers shipped (Gmail, Google Docs, Sheets, Slides, Tasks, Zoom, Vercel, Render) with logos. Review of PR 1877 answered (2026-12-09). Real sign-ins remain (owner, with real accounts).
 
 ## Blockers
-- **Logos**: downloading the 8 SVGs needs the owner's OK; tiles show initials until then. `connectorTile.spec.js` `CATALOG` lists only apps with a logo, so it is unchanged.
+- Real sign-ins need real Google, Zoom and Vercel accounts.
 
 ## Log
 
@@ -122,3 +120,21 @@ All eight providers built and live-tested on the local app up to the provider's 
 - Removed from backend, frontend, i18n (all locales and pending files), env docs, docs and tests: Figma, Gamma, PagerDuty, Azure DevOps, Datadog and the built Outlook connector (its tools, tests and `fakeMicrosoft` fixture too).
 - The Client ID Metadata Document support stays in core with no provider using it; its tests now use a stand-in definition built from Vercel's.
 - Not run: tests and checks (owner said not to). Database rows for the removed providers (a Figma company app, pending connections) left as they are.
+
+### 2026-12-08 (review of PR 1877, first rounds)
+- Slack signs in with PKCE (`pkce: 'S256'`): a Slack app with PKCE on treats a localhost redirect as a desktop one and refuses it without a challenge. The attempt records whether a challenge was sent, so an attempt begun before the change still completes.
+- Your connectors: the tab shows the first few connections and **Show all** opens `YourConnectorsPage` (search, Built-in/Custom, Created by you, Needs attention first); each row has a ⋯ menu with Refresh tools list, Disconnect and, for a custom app, Remove.
+- A provider's sign-in opens in a small window (`consentPopup.js`), handed back over a BroadcastChannel; a blocked window falls back to the whole page.
+- Company OAuth apps: the client secret is write-only. Saving the same client id with no secret keeps the saved one; a new client id needs its secret.
+- Migration `091-retire-outlook-connector`: retires Outlook tokens, closes Outlook connections, deletes the company Outlook app, audits each.
+- The Client ID Metadata Document support (`clientMetadata.js`) was taken out of this PR with PagerDuty, its only user.
+
+### 2026-12-09 (review of PR 1877, harmit001)
+- An attempt at a pasted address (Zoho) retires the address it kept when it is cancelled at the provider, refused before the exchange, closed with the member, or disconnected while pending (`connection.js` `dropAttempt`, `close` parks it). `tests/connector-discovered-signin.test.js` covers each, a full sign-in, a reconnect to another account, shared-address reuse and a broken sibling, and a no-refresh grant that expires.
+- Listing a shared address checks the sibling's stored address with `store.describe`, never decrypting it, and skips a sibling that is not connected.
+- Your connectors page: guest and connectors-off messages as on the tab; heading focused on open; Escape in its menus and the end of a Disconnect/Remove give focus back; the notice is held by the parent so it survives the last row going. The menus are plain buttons (no `role="menu"`).
+- The sign-in window waits a second for the opener to acknowledge; with no opener it keeps the answer and mounts the app to finish the sign-in itself.
+- The "and N more" line uses `Intl.ListFormat` in the current locale and a plural key.
+- Docs: user guide (Show all, ⋯ menu, popup, missing apps, write-only secret), admin guide (missing apps, Slack PKCE, Outlook upgrade note, write-only secret), Slack, Google (`prompt=consent`) and MCP apps pages.
+- Branch and test names keep the old task numbers (122–124); the tasks were renumbered to 124–126 after the branch was cut.
+- Not done here: real connections per app and a live Slack PKCE sign-in (owner, with real accounts).

@@ -92,14 +92,17 @@ const signInFor = async ({ companyId, actor, definition, row }) => (definition &
     : definition);
 /* Apps served by one server (Zoho Mail and Zoho CRM on one Zoho MCP server) name the same `mcp.sharedAddress`, so a
  * person who connected one of them is not asked for the address again: it is copied from that connection. */
-const sharedAddressOf = async ({ companyId, userId, definition }) => {
+const sharedSiblingsOf = async ({ companyId, userId, definition }) => {
     const group = definition && definition.mcp && definition.mcp.sharedAddress;
-    if (!group) return null;
+    if (!group) return [];
     const siblings = registry.list().filter((other) => other.id !== definition.id && other.mcp && other.mcp.sharedAddress === group);
-    for (const sibling of siblings) {
-        // eslint-disable-next-line no-await-in-loop
-        const row = await find(companyId, userId, sibling.id);
-        if (!holdsToken(row) || !row.handles.endpoint) continue;
+    const rows = await Promise.all(siblings.map((sibling) => find(companyId, userId, sibling.id)));
+    // A broken or expired sibling may hold an address that no longer works, so it is asked for again.
+    return rows.filter((row) => holdsToken(row) && row.status === STATUS.CONNECTED && row.handles.endpoint);
+};
+
+const sharedAddressOf = async ({ companyId, userId, definition }) => {
+    for (const row of await sharedSiblingsOf({ companyId, userId, definition })) {
         // eslint-disable-next-line no-await-in-loop
         const kept = await store.resolve({ companyId, handle: row.handles.endpoint }).catch(() => null);
         try {
@@ -112,10 +115,16 @@ const sharedAddressOf = async ({ companyId, userId, definition }) => {
     return null;
 };
 
+/* Listing connectors only marks a shared address as known, so the stored address is looked up, never decrypted. */
 const publicVarsFor = async ({ companyId, userId, definition }) => {
     if (!endpoint.hasVars(definition)) return {};
-    const shared = await sharedAddressOf({ companyId, userId, definition });
-    return { vars: endpoint.publicVars(definition).map((spec) => (shared && shared[spec.name] ? { ...spec, known: true } : spec)) };
+    let sibling = null;
+    for (const row of await sharedSiblingsOf({ companyId, userId, definition })) {
+        // eslint-disable-next-line no-await-in-loop
+        if (await store.describe({ companyId, handle: row.handles.endpoint }).then(() => true, () => false)) { sibling = row; break; }
+    }
+    const known = (spec) => Boolean(sibling) && (spec.secret || Boolean((sibling.vars || {})[spec.name]));
+    return { vars: endpoint.publicVars(definition).map((spec) => (known(spec) ? { ...spec, known: true } : spec)) };
 };
 
 const nameOf = (provider, definition) => (definition || definitionOf(provider) || {}).name || String(provider);
@@ -247,6 +256,17 @@ const scopesForProducts = (definition, products) => registry.scopesIn(definition
 /* The state names the workspace, the person and the provider and is signed; what makes it single-use and ties it
  * to one session is the row, which keeps a hash of its id, the session that asked and the PKCE verifier. Starting
  * again replaces the earlier attempt. The app that will issue the token is recorded now (FR-6). */
+/* An attempt at a pasted address holds that address in the secrets store. Once the attempt is spent, abandoned or
+ * closed, a handle the connection does not also hold is retired. */
+const attemptEndpointOf = (row) => {
+    const handle = row && row.oauth && row.oauth.endpoint;
+    return handle && handle !== (row.handles && row.handles.endpoint) ? handle : null;
+};
+const dropAttempt = async (companyId, row, actor) => {
+    const handle = attemptEndpointOf(row);
+    if (handle) await store.retire({ companyId, handle, actor }).catch(() => {});
+};
+
 const beginConsent = async ({ companyId, userId, sessionId, provider, definition, products, origin, app, scopes, vars = {}, endpointHandle = null }) => {
     const jti = crypto.randomBytes(32).toString('hex');
     const verifier = crypto.randomBytes(48).toString('base64url');
@@ -255,8 +275,7 @@ const beginConsent = async ({ companyId, userId, sessionId, provider, definition
         ...(endpointHandle ? { endpoint: endpointHandle } : {}),
     };
     const existing = await find(companyId, userId, provider);
-    const abandoned = existing && existing.oauth && existing.oauth.endpoint;
-    if (abandoned) await store.retire({ companyId, handle: abandoned, actor: { id: String(userId) } }).catch(() => {});
+    await dropAttempt(companyId, existing, { id: String(userId) });
     // The products the person ticked ride on the attempt; a live connection keeps its own until `complete` applies them.
     const set = { oauth, provider: String(provider), app: { source: app.source, appId: app.appId } };
     if (existing) await update(companyId, existing, { $set: set });
@@ -363,7 +382,7 @@ const returnFor = async ({ provider, state, code, error }) => {
     const target = { origin: (row.oauth && row.oauth.origin) || fallbackOrigin(), path: `/${claims.companyId}/connections` };
     const given = typeof code === 'string' && code && code.length <= MAX_CODE_LENGTH ? code : '';
     if (error || !given) {
-        await consume(claims);
+        await dropAttempt(claims.companyId, await consume(claims), { id: String(claims.userId) });
         // The provider's error is reflected to the page, so clamp it to a code's shape as the token call does.
         const reason = error ? (ERROR_CODE.test(String(error)) ? String(error) : 'provider_error') : 'no_code';
         return { ...target, query: { connector: provider, result: 'error', reason } };
@@ -520,14 +539,13 @@ const complete = async ({ companyId, userId, sessionId, provider, state, code, a
     const row = await consume(claims);
     if (!row) throw refused('state_used');
     const pending = row.oauth || {};
-    if (!sessionId || pending.sessionId !== String(sessionId)) throw refused();
-    if (definition.auth.pkce === 'S256' && !pending.verifier) throw refused('no_verifier');
-    await refuseByPolicy(companyId, userId, provider);
-
     const who = actor || { id: String(userId) };
     const endpointHandle = pending.endpoint || (row.handles && row.handles.endpoint) || null;
     const asSent = { ...row, vars: pending.vars || row.vars || {}, handles: { ...(row.handles || {}), ...(endpointHandle ? { endpoint: endpointHandle } : {}) } };
     try {
+        if (!sessionId || pending.sessionId !== String(sessionId)) throw refused();
+        if (definition.auth.pkce === 'S256' && !pending.verifier) throw refused('no_verifier');
+        await refuseByPolicy(companyId, userId, provider);
         const signedInWith = await signInFor({ companyId, actor: userId, definition, row: asSent });
         return await completeWith({ companyId, userId, provider, row, pending, given, who, definition: signedInWith, endpointHandle });
     } catch (error) {
@@ -603,7 +621,9 @@ const completeWith = async ({ companyId, userId, provider, row, pending, given, 
 /* Closes the row only while it still holds the handles it was read with, so a token written since is never
  * closed over unseen; the handles it takes are parked for the revoke in the same write. Null when it lost a race. */
 const close = async (companyId, row, by, actor) => {
+    const attempt = attemptEndpointOf(row);
     const handles = handlesOf(row);
+    const parked = attempt ? { ...handles, attempt } : handles;
     return plain(await MongoDbCrudOpration(companyId, { type: T, data: [
         {
             _id: row._id, deletedStatusKey: { $ne: 1 },
@@ -612,7 +632,7 @@ const close = async (companyId, row, by, actor) => {
         {
             $set: {
                 status: STATUS.REVOKED, handles: {}, deletedStatusKey: 1, disconnectedAt: new Date(), disconnectedBy: by, updatedBy: String(actorOf(actor).id || ''),
-                ...(Object.keys(handles).length ? { revokeRetry: pendingRevoke(handles, by) } : {}),
+                ...(Object.keys(parked).length ? { revokeRetry: pendingRevoke(parked, by) } : {}),
             },
             $unset: { oauth: 1 },
         },
@@ -647,7 +667,7 @@ const endRow = async ({ companyId, row, actor, by }) => {
 
 const disconnect = async ({ companyId, userId, provider, connectionId, actor, by = BY.SELF }) => {
     const row = await find(companyId, userId, provider);
-    if (!row || (!Object.keys(handlesOf(row)).length && !holdsToken(row))) throw new ConnectionError(404, 'There is no connection to end.', 'not_connected');
+    if (!row || (!Object.keys(handlesOf(row)).length && !holdsToken(row) && !attemptEndpointOf(row))) throw new ConnectionError(404, 'There is no connection to end.', 'not_connected');
     if (connectionId && String(row._id) !== String(connectionId)) throw new ConnectionError(404, 'There is no such connection.', 'not_connected');
     await endRow({ companyId, row, actor, by });
     return view(provider, null);

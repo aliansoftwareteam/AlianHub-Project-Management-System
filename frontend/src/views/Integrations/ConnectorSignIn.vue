@@ -162,7 +162,9 @@ const filled = computed(() => fields.value.every((spec) => String(values.value[s
 const varsGiven = () => Object.fromEntries(fields.value.map((spec) => [spec.name, String(values.value[spec.name] || "").trim()]));
 const varText = (part, varName) => {
     const key = `Connectors.signin.var_${part}_${varName}`;
-    return te(key) ? t(key) : "";
+    if (te(key)) return t(key);
+    // A field with no wording of its own still needs a label to be filled in; a hint may stay empty.
+    return part === "label" ? varName : "";
 };
 const choosesProducts = computed(() => oauth.value && props.row.products.length > 1);
 const held = props.row.connection && props.row.connection.products && props.row.connection.products.length ? props.row.connection.products : props.row.products;

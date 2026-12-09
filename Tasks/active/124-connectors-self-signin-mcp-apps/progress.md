@@ -48,3 +48,6 @@ Live check done: all 19 reach the vendor sign-in. Gamma moved to 125. Open: smal
   - Mixpanel, Webflow and Wix logos are wide wordmarks (about 3:1 to 4:1) and read very small in the 22px tile.
 - Gamma moved to task 125 (owner's choice): its registration accepts only redirect addresses Gamma allowlisted, so it needs a client from Gamma.
 - 2026-12-07: PagerDuty and Render had not reached 125; built there now (PagerDuty as a registered app, Render by API key).
+
+### 2026-12-09
+- Review of PR 1877 answered; details in 125 and 126 progress. Branch and test names keep the old task numbers (122–124).
