@@ -203,6 +203,7 @@
 .kanban-board .card-title-row { display: flex; align-items: flex-start; flex: 1; min-width: 0; }
 .kanban-board .kanban-card .card-title:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-sm, 4px); }
 .kanban-board .kanban-card .card-title {
+    text-decoration: none;
     color: var(--ink);
     font: var(--fw-strong, 500) var(--kb-title-size)/var(--kb-title-line) var(--font-ui);
     flex: 1;

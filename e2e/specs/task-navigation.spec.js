@@ -64,6 +64,46 @@ test.describe('task detail navigation', () => {
         await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
     });
 
+    test('middle-click opens a task in a new tab from List, Board and Table', async ({ page, state, loginAs }) => {
+        const owner = await loginAs('owner');
+        const project = await createProject(owner.api, { name: `Task links ${uniqueSuffix()}`, assigneeIds: [owner.uid], createdBy: owner.uid });
+        const name = 'Review the purchase workflow';
+        const task = await createTask(owner.api, { project, name, user: state.users.owner, companyOwnerId: owner.uid });
+        const listPath = `/#/${state.companyId}/project/${project._id}/s/${task.sprintId}`;
+        const title = page.locator('.lv2__name, .card-title, .tv2__name').filter({ hasText: name });
+        const dialog = page.getByRole('dialog', { name: 'Task detail' });
+
+        await page.goto(listPath);
+        await title.click();
+        await expect(dialog).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`[?&]task=${task._id}`));
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+
+        const views = { List: 'ProjectListView', Board: 'ProjectKanban', Table: 'TableView' };
+        for (const [view, viewKey] of Object.entries(views)) {
+            if (view === 'Table') {
+                await page.getByRole('button', { name: 'Add View', exact: true }).click();
+                await page.getByRole('button', { name: /^Table/ }).click();
+            }
+            if (view !== 'List') await page.getByRole('button', { name: view, exact: true }).click();
+            await expect(page).toHaveURL(new RegExp(`[?&]tab=${viewKey}(?:&|$)`));
+            await expect(title).toBeVisible();
+            const originalUrl = page.url();
+
+            const [tab] = await Promise.all([
+                page.context().waitForEvent('page', { timeout: 5000 }),
+                title.click({ button: 'middle' }),
+            ]);
+
+            await expect(tab).toHaveURL(new RegExp(`/s/${task.sprintId}/${task._id}(?:[?&#]|$)`));
+            await expect(tab.getByRole('heading', { name, exact: true })).toBeVisible();
+            await expect(page).toHaveURL(originalUrl);
+            await expect(dialog).toBeHidden();
+            await tab.close();
+        }
+    });
+
     test('a task opened from Inbox-style links has no arrows', async ({ page, state }) => {
         const task = state.tasks[0];
         await page.goto(`/#/${state.companyId}/inbox?task=${task._id}`);
