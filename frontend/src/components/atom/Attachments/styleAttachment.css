@@ -76,16 +76,6 @@
     cursor: pointer;
 }
 
-.vue-pdf-embed canvas {
-    /* height: fit-content !important; */
-    width: 80% !important;
-    margin: 0 auto;
-}
-.vue-pdf-embed > div {
-    margin-bottom: 8px;
-    box-shadow: none;
-}
-
 .app-header-wrapper {
     margin: 16px;
     box-shadow: 0 2px 8px 4px rgba(0, 0, 0, 0.1);
