@@ -51,10 +51,21 @@ describe('the sign-in window hand-back', () => {
         vi.useFakeTimers();
         markPopup();
         const answered = answerConsentPopup();
-        await vi.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(3000);
         await expect(answered).resolves.toBe(false);
         expect(window.location.hash).toContain('code=c');
         expect(window.close).not.toHaveBeenCalled();
+    });
+
+    it('leaves a late answer to the window, so the opener and the window never both spend the code', () => {
+        vi.spyOn(window, 'open').mockReturnValue({ focus: vi.fn() });
+        expect(openConsent('https://provider.example/authorize', 'custom_a')).toBe(true);
+        const before = window.location.hash;
+        const opener = [...open][0];
+        opener.onmessage({ data: { connector: 'custom_a', hash: '#/c1/ai/customize?connector=custom_a&code=late', id: 'slow', sentAt: Date.now() - 1500 } });
+        expect(posted).toEqual([]);
+        expect(window.location.hash).toBe(before);
+        expect(open.has(opener)).toBe(true);
     });
 
     it('treats a page as the app, not a sign-in window, when the mark is older than a sign-in can take', () => {

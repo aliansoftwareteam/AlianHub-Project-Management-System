@@ -8,7 +8,10 @@ const WIDTH = 520;
 const HEIGHT = 680;
 // A provider's sign-in state lives ten minutes, so an older mark is from a window that was closed halfway.
 const MARK_TTL_MS = 10 * 60 * 1000;
-const ACK_WAIT_MS = 1000;
+// The opener takes an answer only while it is fresh, and the window waits well past that for the ack, so a slow
+// opener leaves the sign-in to the window instead of both spending the same code.
+const ANSWER_FRESH_MS = 1000;
+const ACK_WAIT_MS = 3000;
 
 let listening = null;
 
@@ -46,6 +49,7 @@ export const openConsent = (url, provider) => {
     listening = new window.BroadcastChannel(CHANNEL);
     listening.onmessage = (event) => {
         if (!event.data || event.data.connector !== provider || typeof event.data.hash !== "string") return;
+        if (!(Date.now() - Number(event.data.sentAt) < ANSWER_FRESH_MS)) return;
         listening.postMessage({ ack: event.data.id });
         stopListening();
         window.focus();
@@ -87,6 +91,6 @@ export const answerConsentPopup = () => {
             window.setTimeout(() => { if (!window.closed) window.location.reload(); }, 500);
             resolve(true);
         };
-        channel.postMessage({ connector: provider, hash, id });
+        channel.postMessage({ connector: provider, hash, id, sentAt: Date.now() });
     });
 };

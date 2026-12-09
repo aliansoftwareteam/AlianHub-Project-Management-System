@@ -80,7 +80,6 @@ The app moves to **Your connectors**. If a card says your admin needs to set the
 | Google Slides | Read your presentations and update them |
 | Google Tasks | Read your task lists and add or complete tasks |
 | Vercel | See your projects, deploys and preview links |
-| Zoom | Schedule meetings, and read their recordings and notes |
 | Render | See your services, deploys and logs |
 | Zapier | Run the actions you set up in Zapier MCP |
 | Make | Run your Make scenarios |

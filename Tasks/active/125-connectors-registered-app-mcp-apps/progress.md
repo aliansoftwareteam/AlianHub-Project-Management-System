@@ -1,21 +1,21 @@
-# Progress: Connectors — 8 MCP apps that need a registered OAuth app
+# Progress: Connectors — 7 MCP apps that need a registered OAuth app
 
 ## Checklist
 - [ ] Google Cloud project with Gmail, Docs, Sheets, Slides, Tasks MCP APIs enabled (install-side, documented)
 - [x] Google: Gmail, Google Docs, Google Sheets, Google Slides, Google Tasks
-- [x] Zoom provider, with `auth.tokenAuth: 'client_secret_basic'` in core (owner approved)
+- [x] Zoom removed on the owner's word (2026-12-09); `auth.tokenAuth: 'client_secret_basic'` stays in core as a generic option
 - [x] Vercel registers itself; Figma, Gamma and PagerDuty removed on the owner's word (2026-12-07)
 - [x] Render moved in from 124
 - [x] Provider folders, catalog, i18n, logos
 - [x] Setup pages and env docs
 - [x] Test lists updated, scoped tests pass
-- [ ] One manual connection per app
+- [x] One manual connection per app (2026-12-09, all 7)
 
 ## Last step
-Eight providers shipped (Gmail, Google Docs, Sheets, Slides, Tasks, Zoom, Vercel, Render) with logos. Review of PR 1877 answered (2026-12-09). Real sign-ins remain (owner, with real accounts).
+Seven providers shipped (Gmail, Google Docs, Sheets, Slides, Tasks, Vercel, Render) with logos; Zoom removed (2026-12-09). Slack's PKCE sign-in and a real connection to each of the 7 apps confirmed live (2026-12-09). Review of PR 1877 answered (2026-12-09). Real sign-ins remain (owner, with real accounts).
 
 ## Blockers
-- Real sign-ins need real Google, Zoom and Vercel accounts.
+- Real sign-ins need real Google and Vercel accounts.
 
 ## Log
 
@@ -138,3 +138,11 @@ Eight providers shipped (Gmail, Google Docs, Sheets, Slides, Tasks, Zoom, Vercel
 - Docs: user guide (Show all, ⋯ menu, popup, missing apps, write-only secret), admin guide (missing apps, Slack PKCE, Outlook upgrade note, write-only secret), Slack, Google (`prompt=consent`) and MCP apps pages.
 - Branch and test names keep the old task numbers (122–124); the tasks were renumbered to 124–126 after the branch was cut.
 - Not done here: real connections per app and a live Slack PKCE sign-in (owner, with real accounts).
+
+### 2026-12-09 (Zoom removed)
+- Removed on the owner's word: `providers/zoom`, its logo and credit, `flag.js` instance app, catalog category and the meetings group, the `provider_zoom`, `zoom_about` and `zoom_line` keys in every locale and pending file, `CONNECTOR_ZOOM_*` in `.env.example`, `docs/ENV.md` and `scripts/env-doc.meta.json`, `docs/connectors/zoom.md` and the docs rows. Zoom never reached staging, so no migration.
+- `auth.tokenAuth: 'client_secret_basic'` stays: `connector-mcp-apps.test.js` now checks it on a test definition.
+
+### 2026-12-09 (live Slack sign-in)
+- The owner connected Slack with PKCE on the local dev server (API 4000, web 8080) to a real Slack workspace: the sign-in window, the token exchange (with `client_secret`) and the hand-back all worked, and Your connectors lists Slack as a built-in connector with the workspace name.
+- The owner then connected all 7 apps with real accounts: Gmail, Google Docs, Google Sheets, Google Slides, Google Tasks, Vercel and Render. Your connectors lists each as a built-in connector, none needing attention.

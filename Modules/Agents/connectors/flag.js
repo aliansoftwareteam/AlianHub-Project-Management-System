@@ -32,12 +32,11 @@ const INSTANCE_APP = Object.freeze({
     googleslides: () => [process.env.CONNECTOR_GOOGLESLIDES_CLIENT_ID, process.env.CONNECTOR_GOOGLESLIDES_CLIENT_SECRET],
     googletasks: () => [process.env.CONNECTOR_GOOGLETASKS_CLIENT_ID, process.env.CONNECTOR_GOOGLETASKS_CLIENT_SECRET],
     vercel: () => [process.env.CONNECTOR_VERCEL_CLIENT_ID, process.env.CONNECTOR_VERCEL_CLIENT_SECRET],
-    zoom: () => [process.env.CONNECTOR_ZOOM_CLIENT_ID, process.env.CONNECTOR_ZOOM_CLIENT_SECRET],
 });
 const APP_NAME = Object.freeze({
     slack: 'Slack app', google: 'Google app', dropbox: 'Dropbox app',
     gmail: 'Google Cloud OAuth client', googledocs: 'Google Cloud OAuth client', googlesheets: 'Google Cloud OAuth client',
-    googleslides: 'Google Cloud OAuth client', googletasks: 'Google Cloud OAuth client', vercel: 'Vercel app', zoom: 'Zoom app',
+    googleslides: 'Google Cloud OAuth client', googletasks: 'Google Cloud OAuth client', vercel: 'Vercel app',
 });
 const selfRegisters = (name) => require('../../Connectors/registry').signsUpItself(name);
 const lacksInstanceApp = (name) => !INSTANCE_APP[name]().every((value) => String(value || '').trim())

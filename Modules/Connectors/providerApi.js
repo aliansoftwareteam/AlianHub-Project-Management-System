@@ -59,7 +59,7 @@ const consentUrl = ({ definition, clientId, redirectUri, scopes, state, challeng
 };
 
 /* A client a server registered without a secret proves itself with PKCE alone; an empty secret is left out. A token
- * endpoint that takes only `client_secret_basic` (Zoom) gets the client in the header and nothing of it in the form. */
+ * endpoint that takes only `client_secret_basic` gets the client in the header and nothing of it in the form. */
 const sendsBasic = (definition, client) => definition.auth.tokenAuth === 'client_secret_basic' && !!client.clientSecret;
 const clientFields = (definition, client) => (sendsBasic(definition, client)
     ? {}

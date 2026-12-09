@@ -51,7 +51,6 @@ import granola from "@/assets/images/connectors/granola.svg";
 import jotform from "@/assets/images/connectors/jotform.png";
 import klaviyo from "@/assets/images/connectors/klaviyo.png";
 import vercel from "@/assets/images/connectors/vercel.svg";
-import zoom from "@/assets/images/connectors/zoom.svg";
 import { initialsOf } from "./connectorCatalog";
 
 defineOptions({ name: "ConnectorTile" });
@@ -62,7 +61,7 @@ const LOGOS = Object.freeze({
     amplitude, cloudflare, gitlab, huggingface, lucid, miro, mixpanel, neon, posthog, postman, railway, webflow, wix,
     context7, exa, firecrawl, make, microsoft_learn: microsoftLearn, n8n, zapier, zoho_mail: zoho, zoho_crm: zoho,
     render,
-    ahrefs, attio, fireflies, gmail, googledocs, googlesheets, googleslides, googletasks, granola, jotform, klaviyo, vercel, zoom,
+    ahrefs, attio, fireflies, gmail, googledocs, googlesheets, googleslides, googletasks, granola, jotform, klaviyo, vercel,
 });
 
 const props = defineProps({

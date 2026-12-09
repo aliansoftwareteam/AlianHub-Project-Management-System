@@ -18,7 +18,7 @@ const endpoint = require('../Modules/Connectors/endpoint');
 
 const TASK_122_APPS = ['granola', 'fireflies', 'miro', 'lucid', 'gitlab', 'railway', 'cloudflare', 'webflow', 'neon', 'postman',
     'huggingface', 'wix', 'posthog', 'mixpanel', 'amplitude', 'attio', 'klaviyo', 'ahrefs', 'jotform'];
-const TASK_123_APPS = ['gmail', 'googledocs', 'googlesheets', 'googleslides', 'googletasks', 'vercel', 'zoom'];
+const TASK_123_APPS = ['gmail', 'googledocs', 'googlesheets', 'googleslides', 'googletasks', 'vercel'];
 const TASK_123_KEY_ONLY = ['render'];
 const TASK_124_SELF_REGISTERING = ['zapier', 'make', 'exa', 'firecrawl'];
 const TASK_124_NO_SIGN_IN = ['microsoft_learn', 'context7'];
@@ -124,14 +124,17 @@ describe('how each app signs in', () => {
         });
     });
 
-    it('sends Zoom its app as HTTP Basic, and nothing of it in the form, since its token endpoint takes nothing else', async () => {
-        const client = { clientId: 'zoom id', clientSecret: 'zoom:secret' };
-        const basic = `Basic ${Buffer.from('zoom%20id:zoom%3Asecret').toString('base64')}`;
-        await providerApi.exchange({ definition: registry.get('zoom'), companyId: '6f0000000000000000000c41', actor: 'u', client, code: 'c', verifier: 'v', redirectUri: 'https://hub.example.test/cb' });
-        await providerApi.refresh({ definition: registry.get('zoom'), companyId: '6f0000000000000000000c41', actor: 'u', client, refreshToken: 'rt' });
+    const withTokenAuth = (tokenAuth) => ({ ...registry.get('gmail'), auth: { ...registry.get('gmail').auth, tokenAuth } });
+
+    it('sends an app whose token endpoint takes only HTTP Basic its client in the header, and nothing of it in the form', async () => {
+        const definition = withTokenAuth('client_secret_basic');
+        const client = { clientId: 'app id', clientSecret: 'app:secret' };
+        const basic = `Basic ${Buffer.from('app%20id:app%3Asecret').toString('base64')}`;
+        await providerApi.exchange({ definition, companyId: '6f0000000000000000000c41', actor: 'u', client, code: 'c', verifier: 'v', redirectUri: 'https://hub.example.test/cb' });
+        await providerApi.refresh({ definition, companyId: '6f0000000000000000000c41', actor: 'u', client, refreshToken: 'rt' });
         safeFetch.mock.calls.forEach(([url, opts]) => {
             const form = new URLSearchParams(opts.data);
-            expect(url).toBe('https://zoom.us/oauth/token');
+            expect(url).toBe(definition.auth.tokenUrl);
             expect(opts.headers.Authorization).toBe(basic);
             expect(form.has('client_id') || form.has('client_secret')).toBe(false);
         });
@@ -146,8 +149,7 @@ describe('how each app signs in', () => {
     });
 
     it('refuses a token auth it does not know', () => {
-        const definition = { ...registry.get('zoom'), auth: { ...registry.get('zoom').auth, tokenAuth: 'private_key_jwt' } };
-        expect(validate(definition)).toEqual(['auth.tokenAuth must be client_secret_post or client_secret_basic']);
+        expect(validate(withTokenAuth('private_key_jwt'))).toEqual(['auth.tokenAuth must be client_secret_post or client_secret_basic']);
     });
 
     it('signs AlianHub up with Vercel as a public client bound by PKCE, so nothing need be set', async () => {

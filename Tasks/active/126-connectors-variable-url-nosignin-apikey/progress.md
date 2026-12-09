@@ -12,14 +12,13 @@
 - [ ] API-key app: Razorpay — deferred, see Decisions
 - [x] Logos, catalog, i18n, docs
 - [x] Tests for the core paths and test lists; scoped tests pass
-- [ ] One manual connection per app (see Live test)
+- [ ] One manual connection per app (see Live test): 8 of 9 done 2026-12-09; n8n not tested yet
 
 ## Last step
-Core, 9 provider folders, connect dialog, tests and docs done; Azure DevOps and Datadog removed (2026-12-07); Zoho signs in through its server's own metadata (`auth.discover`). Live test at module level passed; a full UI test waits for the dev server (see Blockers).
+Core, 9 provider folders, connect dialog, tests and docs done; Azure DevOps and Datadog removed (2026-12-07); Zoho signs in through its server's own metadata (`auth.discover`). Live test at module level passed; on 2026-12-09 the dev server on 4000/8080 offered the 126 apps on the Connectors page (n8n under Automation platforms). 8 of 9 apps connected with real accounts the same day; n8n remains (see Blockers).
 
 ## Blockers
-- The dev server on 4000/8080 belongs to another session (task 125) working in the same folder; the new ids are not in `.env` `CONNECTORS` yet, so the UI does not offer them until `CONNECTORS` gets the 11 ids and the server restarts.
-- Real accounts are needed for the signed-in connections (Datadog, n8n, Zoho, Azure DevOps, Zapier, Make, Exa, Firecrawl).
+- A real n8n Cloud account is needed to test n8n.
 
 ## Decisions
 - Research (2026-12-05, official docs + published OAuth metadata) changed how several apps connect:
@@ -77,3 +76,7 @@ Core, 9 provider folders, connect dialog, tests and docs done; Azure DevOps and 
 - Docs: user guide (Show all, ⋯ menu, popup, missing apps, write-only secret), admin guide (missing apps, Slack PKCE, Outlook upgrade note, write-only secret), Slack, Google (`prompt=consent`) and MCP apps pages.
 - Branch and test names keep the old task numbers (122–124); the tasks were renumbered to 124–126 after the branch was cut.
 - Not done here: real connections per app and a live Slack PKCE sign-in (owner, with real accounts).
+
+### 2026-12-09 (real connections)
+- The owner connected 8 of the 9 apps with real accounts on the local dev server (API 4000, web 8080): Microsoft Learn and Context7 (no sign-in), Zapier, Make, Exa, Firecrawl, and Zoho Mail and Zoho CRM (pasted address, then Zoho's sign-in). Your connectors lists each as a built-in connector, none needing attention.
+- Not tested yet: n8n.

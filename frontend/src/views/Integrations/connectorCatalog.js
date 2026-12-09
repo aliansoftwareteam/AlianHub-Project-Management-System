@@ -40,7 +40,6 @@ export const CATEGORY_OF = Object.freeze({
     googletasks: "productivity",
     vercel: "development",
     render: "development",
-    zoom: "communication",
     microsoft_learn: "development",
     context7: "development",
     n8n: "automation",
@@ -60,7 +59,7 @@ export const MORE_GROUP = "more";
 export const BROWSE_GROUPS = Object.freeze([
     { key: "google", providers: ["gmail", "googledocs", "googlesheets", "googleslides", "googletasks", "google"] },
     { key: "microsoft", providers: ["microsoft_learn"] },
-    { key: "meetings", providers: ["zoom", "zoho_mail", "granola", "fireflies", "slack", "wisprflow"] },
+    { key: "meetings", providers: ["zoho_mail", "granola", "fireflies", "slack", "wisprflow"] },
     { key: "design", providers: ["miro", "lucid", "canva"] },
     { key: "development", providers: ["gitlab", "vercel", "railway", "cloudflare", "webflow", "neon", "postman", "context7", "huggingface", "render", "wix", "github", "supabase"] },
     { key: "analytics", providers: ["posthog", "mixpanel", "amplitude"] },

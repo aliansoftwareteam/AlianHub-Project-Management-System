@@ -13,7 +13,7 @@ Each logo is the trademark of its owner and is shown only to identify that app o
 | `microsoft_learn.svg`, `n8n.svg`, `zapier.svg`, `zoho.svg`, `exa.svg`, `firecrawl.svg` | [SVG Logos](https://github.com/gilbarbara/logos) by Gil Barbara | CC0-1.0 |
 | `make.svg` (filled with Make's brand purple) | [theSVG](https://github.com/glincker/thesvg) by thesvg.org | MIT (below) |
 | `context7.svg` | [vscode-icons](https://github.com/vscode-icons/vscode-icons) | MIT |
-| `gmail.svg`, `vercel.svg`, `zoom.svg` | [SVG Logos](https://github.com/gilbarbara/logos) by Gil Barbara | CC0-1.0 |
+| `gmail.svg`, `vercel.svg` | [SVG Logos](https://github.com/gilbarbara/logos) by Gil Barbara | CC0-1.0 |
 | `googledocs.svg`, `googlesheets.svg`, `googleslides.svg`, `googletasks.svg`, `granola.svg`, `attio.svg`, `ahrefs.svg` | [theSVG](https://github.com/glincker/thesvg) by thesvg.org | MIT (below) |
 | `fireflies.png` | The app icon Fireflies.ai publishes on [fireflies.ai](https://fireflies.ai) | Fireflies.ai's own |
 | `klaviyo.png` | The app icon Klaviyo publishes on [klaviyo.com](https://www.klaviyo.com) | Klaviyo's own |

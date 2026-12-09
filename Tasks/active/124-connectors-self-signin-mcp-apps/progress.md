@@ -13,10 +13,10 @@
 - [x] Test lists updated, scoped tests pass
 - [x] Docs updated
 - [x] Live check up to the vendor sign-in (all 19)
-- [ ] One manual connection per app (needs an account at each)
+- [ ] One manual connection per app (needs an account at each): 17 of 19 done 2026-12-09; Mixpanel and Attio not tested yet
 
 ## Last step
-Live check done: all 19 reach the vendor sign-in. Gamma moved to 125. Open: small wordmark logos, manual connections.
+Live check done: all 19 reach the vendor sign-in. Gamma moved to 125. Open: small wordmark logos; manual connections for Mixpanel and Attio (17 of 19 connected live on 2026-12-09).
 
 ## Blockers
 - Manual runs: an account at each app.
@@ -51,3 +51,7 @@ Live check done: all 19 reach the vendor sign-in. Gamma moved to 125. Open: smal
 
 ### 2026-12-09
 - Review of PR 1877 answered; details in 125 and 126 progress. Branch and test names keep the old task numbers (122–124).
+
+### 2026-12-09 (real connections)
+- The owner connected 17 of the 19 apps with real accounts on the local dev server (API 4000, web 8080): Granola, Fireflies.ai, Miro, Lucid, GitLab, Railway, Cloudflare, Webflow, Neon, Postman, Hugging Face, Wix, PostHog, Amplitude, Klaviyo, Ahrefs, Jotform. Your connectors lists each as a built-in connector, none needing attention.
+- Not tested yet: Mixpanel and Attio.

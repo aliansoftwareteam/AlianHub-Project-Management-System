@@ -10,7 +10,7 @@ A **connector** links your own app account to AlianHub. Once connected, the user
 
 All 43 connectors are added by **MCP URL**.
 
-**Status (2026-12-09):** 36 shipped as built-in connectors (19 in task 124, 8 in 125, 9 in 126), 5 dropped by the owner on 2026-12-07 (Azure DevOps, Datadog, Figma, Gamma, PagerDuty) and 2 deferred (Microsoft 365, Razorpay). The **Status** column of each table says which.
+**Status (2026-12-09):** 35 shipped as built-in connectors (19 in task 124, 7 in 125, 9 in 126), 6 dropped by the owner (Azure DevOps, Datadog, Figma, Gamma, PagerDuty on 2026-12-07; Zoom on 2026-12-09) and 2 deferred (Microsoft 365, Razorpay). The **Status** column of each table says which.
 
 | By category | Count |
 | --- | --- |
@@ -53,7 +53,7 @@ All 43 connectors are added by **MCP URL**.
 
 | App | Method | How it helps the user | Status |
 | --- | --- | --- | --- |
-| **Zoom** | MCP URL | Schedule a Zoom call from a task and bring the recording and notes back to it. Action items from the call can become subtasks. | Shipped (125) |
+| **Zoom** | MCP URL | Schedule a Zoom call from a task and bring the recording and notes back to it. Action items from the call can become subtasks. | Dropped by the owner (2026-12-09) |
 | **Zoho Mail** | MCP URL | Turn a client email into a task with the mail attached, and send task updates by mail. Teams on Zoho get the same flow as Gmail and Outlook. | Shipped (126) |
 | **Granola** | MCP URL | Bring AI meeting notes into the task or project they belong to. Decisions and action items become tasks without retyping. | Shipped (124) |
 | **Fireflies.ai** | MCP URL | Search meeting transcripts from AlianHub and turn action items into tasks. The team can ask "what did the client agree to last week?" | Shipped (124) |

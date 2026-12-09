@@ -7,7 +7,7 @@ const CATALOG = ['canva', 'dropbox', 'github', 'google', 'hubspot', 'notion', 's
     'amplitude', 'cloudflare', 'gitlab', 'huggingface', 'lucid', 'miro', 'mixpanel', 'neon', 'posthog', 'postman', 'railway', 'webflow', 'wix',
     'microsoft_learn', 'context7', 'n8n', 'zapier', 'make', 'exa', 'firecrawl', 'render',
     'ahrefs', 'attio', 'fireflies', 'gmail', 'googledocs', 'googlesheets', 'googleslides', 'googletasks',
-    'granola', 'jotform', 'klaviyo', 'vercel', 'zoom'];
+    'granola', 'jotform', 'klaviyo', 'vercel'];
 
 describe('the connector tile', () => {
     it.each(['zoho_mail', 'zoho_crm'])('shows the Zoho logo for %s', (provider) => {

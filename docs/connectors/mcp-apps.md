@@ -36,7 +36,6 @@ Notion, GitHub, Supabase, Upwork, Wispr Flow, Dropbox (AI tools), HubSpot, Canva
 | Gmail, Google Docs, Google Sheets, Google Slides, Google Tasks | `gmail`, `googledocs`, `googlesheets`, `googleslides`, `googletasks` | A Google Cloud OAuth client, which all five may share | Each product's MCP API enabled; set `CONNECTOR_<NAME>_CLIENT_ID` and `_SECRET` per app; see [google-workspace.md](google-workspace.md) |
 | Vercel | `vercel` | Nothing, or your own Sign in with Vercel app | Registers itself as a public client; an app set as `CONNECTOR_VERCEL_CLIENT_ID` and `_SECRET` wins; see [vercel.md](vercel.md) |
 | Render | `render` | Nothing | Each member pastes a Render API key, sent as a Bearer token; Render's OAuth admits only its own plugins |
-| Zoom | `zoom` | A General app in the Zoom App Marketplace | Set `CONNECTOR_ZOOM_CLIENT_ID` and `_SECRET`; Zoom takes the secret only as HTTP Basic; see [zoom.md](zoom.md) |
 | Zapier | `zapier` | Nothing | Registers itself; the member's Zapier MCP actions |
 | Make | `make` | Nothing | Registers itself, as a confidential client; one sign-in for every zone; Make no longer takes API keys |
 | Exa | `exa` | Nothing | Registers itself |
