@@ -19,6 +19,9 @@
         <div v-if="!plugin && !loading" class="pp-empty">{{ $t('Marketplace.plugin_not_found') }}</div>
         <div v-else-if="loading" class="pp-loading">{{ $t('Marketplace.loading') }}</div>
 
+        <!-- First-party app: PDF Tools -->
+        <PdfToolsApp v-else-if="isApp && activeTab === 'app' && pluginId === 'alianhub-pdf-tools'" />
+
         <!-- Standalone app: iframe shell -->
         <div v-else-if="isApp && activeTab === 'app'" class="pp-app-shell">
             <div v-if="plugin.appUrl" class="pp-iframe-wrap">
@@ -153,6 +156,7 @@ import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import { maskOf } from '@/utils/iconMask';
 import PluginIcon from './PluginIcon.vue';
+import PdfToolsApp from './PdfTools/PdfToolsApp.vue';
 
 const route = useRoute();
 const router = useRouter();

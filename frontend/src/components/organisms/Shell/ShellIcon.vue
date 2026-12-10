@@ -98,6 +98,7 @@ const paths = {
     arrowLeft: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
+    filePdf: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><text x="12" y="17" text-anchor="middle" fill="currentColor" stroke="none" font-size="6" font-weight="700">PDF</text>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     checkSquare: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.5 2.5 2.5 5-5"/>',
     wifiOff: '<path d="M3 3l18 18"/><path d="M5 12.5a11 11 0 0 1 4.3-2.6M2 9a15 15 0 0 1 5.4-3.3M12 16.5h.01"/><path d="M8.5 15.5a5 5 0 0 1 4.6-1.3M15.5 12.5a11 11 0 0 1 3.5 0M22 9a15 15 0 0 0-8-3.8"/>',
