@@ -11,3 +11,4 @@
 | 2026-12-03 | B2 — Marketplace UI | Done | `MarketplacePage.vue`, `PluginDetail.vue`, router, navItems, i18n (31 keys, all locales backfilled) |
 | 2026-12-03 | B3 — Time Tracking PoC plugin | Done | Bundled manifest `Modules/Plugins/bundled/time-tracking.json`, auto-seed on first list |
 | 2026-12-03 | Checks | Done | `i18n:backfill` ✓, `i18n:check` 14432/14432 ✓, `style:check` 0 findings on new files ✓ |
+| 2026-12-10 | Backend tests | Done | 6 suites, 76 tests: plugin-manifest (17), plugin-lifecycle (14), plugin-api (8), plugin-controller (13), plugin-project-toggle (6), plugin-registry (12) |

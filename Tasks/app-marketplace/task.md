@@ -55,6 +55,7 @@ registry; third-party publishing comes later.
 8. All user-visible strings go through i18n (`en.js` keys under `Plugins.*` / `Marketplace.*`).
 9. All colours use tokens; `style:check` passes.
 10. `i18n:backfill` runs clean; `i18n:check` passes.
+11. Backend unit tests cover manifest validation, lifecycle, plugin API permissions, controllers, project toggle and registry (64+ tests).
 
 ---
 
@@ -161,3 +162,4 @@ The `plugin:` prefix distinguishes marketplace plugins from built-in app keys.
 10. Time Tracking PoC plugin (bundled manifest + adapter).
 11. i18n keys + backfill.
 12. Style tokens + style:check.
+13. Backend unit tests (manifest validation, lifecycle, plugin API, controller, project toggle, registry).
