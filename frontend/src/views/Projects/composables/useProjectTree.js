@@ -106,12 +106,22 @@ export function useProjectTree(projectData) {
     /* Open the project the URL names; fall back to the first one and say so, since a
        silent fallback made every stale deep link look like it had opened what was clicked.
        The message must not tell a member whether a private project they cannot see exists. */
+    /* The route keeps the stale id until the fallback push settles (and after a workspace switch,
+       until the reload), while the project list updates many times as it loads. Each run would
+       toast and push again, so a missing id is handled once. */
+    let handledMissingId = null;
     function resolveRouteProject() {
         if (!projects.value?.length) return;
         const wanted = route.params?.id;
         if (wanted && String(projectData.value?._id) === String(wanted)) return;
         const routed = wanted ? (byId(projects.value, wanted) || storeProject(wanted)) : null;
-        if (wanted && !routed) $toast.info(t('Toast.project_not_available'), { position: 'top-right' });
+        if (wanted && !routed) {
+            if (handledMissingId === String(wanted) && projectData.value?._id) return;
+            handledMissingId = String(wanted);
+            $toast.info(t('Toast.project_not_available'), { position: 'top-right' });
+        } else {
+            handledMissingId = null;
+        }
         selectProject(routed || projects.value[0], !routed);
     }
 
