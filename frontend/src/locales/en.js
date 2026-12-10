@@ -1586,6 +1586,7 @@ export default {
         pdf_copy: "Copy Text",
         pdf_protect_notice: "Full AES-256 encryption requires a server-side library. This version strips metadata for a lighter protection. Full encryption is coming in Phase 2.",
         pdf_all_pages: "All pages (leave empty)",
+        pdf_output_name: "Output filename",
         type_app: "Standalone App",
         type_feature: "Feature Plugin",
         plugin_type: "Type",

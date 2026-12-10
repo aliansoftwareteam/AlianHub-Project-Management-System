@@ -43,7 +43,7 @@ async function run() {
     processing.value = true;
     try {
         const data = await extractPages(file.value, parsePages(pages.value));
-        emit('done', { data, filename: 'extracted.pdf' });
+        emit('done', { data, filename: file.value.name.replace('.pdf', '_extracted.pdf') });
     } finally { processing.value = false; }
 }
 </script>

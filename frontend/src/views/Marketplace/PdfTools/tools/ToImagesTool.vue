@@ -10,7 +10,7 @@
             <div v-if="images.length" class="img-grid">
                 <div v-for="(img, i) in images" :key="i" class="img-thumb">
                     <img :src="img.url" :alt="'Page ' + (i + 1)" />
-                    <a :href="img.url" :download="'page_' + (i + 1) + '.png'" class="img-dl">{{ $t('Marketplace.pdf_download') }}</a>
+                    <a :href="img.url" :download="file.name.replace(/\.pdf$/i, '') + '_page_' + (i + 1) + '.png'" class="img-dl">{{ $t('Marketplace.pdf_download') }}</a>
                 </div>
             </div>
             <div v-if="!processing && !images.length" class="tool-actions">
@@ -23,6 +23,7 @@
 <script setup>
 import { ref } from 'vue';
 import FileDropZone from '../FileDropZone.vue';
+import { getPdfjs } from '../pdfjs';
 
 const file = ref(null);
 const images = ref([]);
@@ -31,8 +32,7 @@ const processing = ref(false);
 async function run() {
     processing.value = true;
     try {
-        const pdfjsLib = await import('pdfjs-dist');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = '';
+        const pdfjsLib = await getPdfjs();
         const data = new Uint8Array(await file.value.arrayBuffer());
         const pdf = await pdfjsLib.getDocument({ data }).promise;
         const results = [];

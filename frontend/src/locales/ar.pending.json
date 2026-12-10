@@ -8078,6 +8078,7 @@
     "Marketplace.pdf_merge": "Merge PDF",
     "Marketplace.pdf_merge_desc": "Combine multiple PDFs into one document.",
     "Marketplace.pdf_of": "of",
+    "Marketplace.pdf_output_name": "Output filename",
     "Marketplace.pdf_page": "Page",
     "Marketplace.pdf_page_numbers": "Add Page Numbers",
     "Marketplace.pdf_page_numbers_desc": "Number pages with chosen format and position.",

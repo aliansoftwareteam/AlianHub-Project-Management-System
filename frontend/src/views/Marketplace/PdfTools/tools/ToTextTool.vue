@@ -19,6 +19,7 @@
 <script setup>
 import { ref } from 'vue';
 import FileDropZone from '../FileDropZone.vue';
+import { getPdfjs } from '../pdfjs';
 
 const file = ref(null);
 const text = ref('');
@@ -28,8 +29,7 @@ const copied = ref(false);
 async function run() {
     processing.value = true;
     try {
-        const pdfjsLib = await import('pdfjs-dist');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = '';
+        const pdfjsLib = await getPdfjs();
         const data = new Uint8Array(await file.value.arrayBuffer());
         const pdf = await pdfjsLib.getDocument({ data }).promise;
         const lines = [];
