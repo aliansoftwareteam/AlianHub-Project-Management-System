@@ -336,7 +336,7 @@ describe('the project detail cards at phone width', () => {
     test('the bordered cards keep the page gutter instead of touching the edge', () => {
         const css = read('views/Projects/ProjectDetail/theme.css');
         const phone = css.slice(css.indexOf('@media (max-width: 767px)'));
-        const card = rules(phone).find((rule) => /\.pm\b/.test(rule.selector) && /\.pdt\b/.test(rule.selector) && /\.arc\b/.test(rule.selector));
+        const card = rules(phone).find((rule) => /\.pd-switch\b/.test(rule.selector) && /\.pd-setup\b/.test(rule.selector));
         expect(card).toBeTruthy();
         expect(card.body).toMatch(/margin-(left|inline):\s*var\(--page-pad-x, 16px\)/);
         expect(card.body).toMatch(/margin-(right|inline):\s*var\(--page-pad-x, 16px\)/);

@@ -93,6 +93,11 @@
 .projectRightside .skills-select__chip { background: var(--brand-tint); color: var(--brand); }
 @media (min-width: 768px) {
     .projectRightside__details { padding-bottom: 5px; border-bottom: 1px solid var(--hairline); }
+    /* !important: the shared value classes set their own margins and padding with it. */
+    .projectRightside__details .project-right-side-label { min-height: 36px; margin-bottom: 2px; }
+    .projectRightside__details .project-right-side-label > h4 { flex: 0 0 38%; margin: 0 !important; }
+    .projectRightside__details .project-right-side-label > :not(h4) { margin-top: 0; margin-bottom: 0 !important; min-width: 0; }
+    .projectRightside__details .project-right-side-label > h4 + * { padding-left: 10px !important; margin-left: 0 !important; }
 }
 @media(max-width: 767px){
     .projectRightside {max-width: 100%; border-left: 0; box-sizing: border-box;}

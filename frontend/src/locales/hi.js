@@ -6502,6 +6502,12 @@ export default {
         "Company": "कंपनी"
     },
     "ProjectDetails": {
+        "sections": "Project detail sections",
+        "section_overview": "Overview",
+        "section_setup": "Setup & AI",
+        "group_tasks": "Task setup",
+        "group_connections": "Connections",
+        "group_agents": "AI and agents",
         "select_project_category": "प्रोजेक्ट श्रेणी चुनें",
         "select_currency": "मुद्रा चुनें",
         "description": "विवरण",
