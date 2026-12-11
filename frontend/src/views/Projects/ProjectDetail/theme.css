@@ -29,9 +29,41 @@
 
 @media (max-width: 767px) {
     .project__detail-component .sticky_item-wrapper { background-color: var(--surface); }
-    /* The page drops its own padding at this width, for the blocks that run edge to edge. The bordered cards are not such blocks. */
-    .project__detail-component.showProjectDetailRight > :is(.pm, .pdt, .pap, .plim, .psa, .pmc, .arc) {
+    /* The page drops its own padding at this width, for the blocks that run edge to edge. The section switch and the setup cards are not such blocks. */
+    .project__detail-component.showProjectDetailRight > :is(.pd-switch, .pd-setup) {
         margin-left: var(--page-pad-x, 16px);
         margin-right: var(--page-pad-x, 16px);
     }
 }
+
+.project__detail-component .pd-switch { margin-bottom: 16px; }
+.project__detail-component .pd-setup { display: flex; flex-direction: column; gap: 24px; max-width: 760px; }
+.project__detail-component .pd-group { display: flex; flex-direction: column; gap: 12px; }
+.project__detail-component .pd-group__title { margin: 0; font: 700 15px/1.3 var(--font-ui); color: var(--ink); }
+.project__detail-component .pd-group > :is(.pm, .pdt, .pgh, .pap, .plim, .psa, .pmc, .pdc, .arc) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-card);
+    background: var(--surface);
+}
+.project__detail-component .pd-group:not(:has(> :not(.pd-group__title))) { display: none; }
+
+.project__detail-component .drag-and-drop-attchement {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 72px;
+    margin-top: 12px;
+    border: 1px dashed var(--border);
+    border-radius: var(--r-card);
+}
+/* The empty slider is what opens the file picker, so it lies over the drop box. */
+.project__detail-component .drag-and-drop-attchement + .slider-main { height: 72px; margin-top: -72px; }
+.project__detail-component .drag-and-drop-attchement ~ .see__all { display: none !important; }

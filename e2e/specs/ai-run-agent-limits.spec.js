@@ -11,7 +11,7 @@ test.describe('project details: limits on agents', () => {
     async function openCard({ page, state, loginAs }) {
         const owner = await loginAs('owner');
         const project = await createProject(owner.api, { name: `AGENT LIMITS ${uniqueSuffix()}`, assigneeIds: [owner.uid], createdBy: owner.uid });
-        const url = `/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail`;
+        const url = `/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail&section=setup`;
         await page.goto(url);
         const card = page.getByRole('region', { name: 'Agents working at the same time' });
         await expect(card).toBeVisible();

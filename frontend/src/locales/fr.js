@@ -6502,6 +6502,12 @@ export default {
         "Company": "Entreprise"
     },
     "ProjectDetails": {
+        "sections": "Project detail sections",
+        "section_overview": "Overview",
+        "section_setup": "Setup & AI",
+        "group_tasks": "Task setup",
+        "group_connections": "Connections",
+        "group_agents": "AI and agents",
         "select_project_category": "Sélectionner la catégorie de projet",
         "select_currency": "Sélectionner la devise",
         "description": "Description",

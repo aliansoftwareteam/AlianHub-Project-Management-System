@@ -6559,6 +6559,12 @@ export default {
         Company: "Company",
     },
     ProjectDetails: {
+        sections: "Project detail sections",
+        section_overview: "Overview",
+        section_setup: "Setup & AI",
+        group_tasks: "Task setup",
+        group_connections: "Connections",
+        group_agents: "AI and agents",
         select_project_category: "Select Project Category",
         select_currency: "Select Currency",
         description: "Description",

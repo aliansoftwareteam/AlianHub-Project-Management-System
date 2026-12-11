@@ -10,109 +10,113 @@
             />
         </div>
         <template v-else>
-            <Description
-                ref="editorRef"
-                v-if="checkPermission('project.project_description',projectData.isGlobalPermission) !== null"
-                :editPermission="checkPermission('project.project_description',projectData.isGlobalPermission) === true"
-                :description="projectData?.descriptionBlock ? projectData?.descriptionBlock : projectData?.description"
-                :minlength="10"
-                :projectData="projectData"
-                :from="'project'"
-            />
-            <ProjectMemoryCard
-                v-if="checkPermission('project.project_details',projectData.isGlobalPermission) !== null && projectData?._id"
-                :projectId="String(projectData._id)"
-            />
-            <ProjectDefaultTemplateCard
-                v-if="checkPermission('project.project_details',projectData.isGlobalPermission) === true && projectData?._id && !projectData.isPersonal"
-                :projectId="String(projectData._id)"
-            />
-            <ProjectGithubCard
-                v-if="checkPermission('project.project_details',projectData.isGlobalPermission) !== null && projectData?._id && !projectData.isPersonal"
-                :projectId="String(projectData._id)"
-            />
-            <ProjectAgentPolicyCard
-                v-if="checkPermission('project.project_details',projectData.isGlobalPermission) !== null && projectData?._id && !projectData.isPersonal"
-                :projectId="String(projectData._id)"
-            />
-            <ProjectAgentLimitsCard
-                v-if="checkPermission('project.project_details',projectData.isGlobalPermission) !== null && projectData?._id && !projectData.isPersonal"
-                :projectId="String(projectData._id)"
-            />
-            <ProjectStandingApprovalsCard
-                v-if="checkPermission('project.project_details',projectData.isGlobalPermission) !== null && projectData?._id && !projectData.isPersonal"
-                :projectId="String(projectData._id)"
-            />
-            <ProjectManagerCard
-                v-if="checkPermission('project.project_details',projectData.isGlobalPermission) !== null && projectData?._id && !projectData.isPersonal"
-                :projectId="String(projectData._id)"
-            />
-            <ProjectDispatcherCard
-                v-if="checkPermission('project.project_details',projectData.isGlobalPermission) !== null && projectData?._id && !projectData.isPersonal"
-                :projectId="String(projectData._id)"
-                :canEdit="checkPermission('project.project_details',projectData.isGlobalPermission) === true"
-                :choices="dispatcherChoices"
-            />
-            <AssignmentRulesCard
-                v-if="checkPermission('project.project_details',projectData.isGlobalPermission) !== null && projectData?._id && !projectData.isPersonal"
-                :projectId="String(projectData._id)"
-                :candidates="assignmentCandidates"
-                :canEdit="checkPermission('project.project_details',projectData.isGlobalPermission) === true"
-            />
-            <CheckListComponent
-                v-if="checkPermission('project.project_checklist',projectData.isGlobalPermission) !== null"
-                :data="checkList"
-                :permission="checkPermission('project.project_checklist',projectData?.isGlobalPermission) === true"
-                :planCondition="currentCompany?.planFeature?.checkList ?? currentCompany?.planFeature?.taskCheckList"
-            />
-            <Attachments
-                class="mt-20px"
-                v-if="checkPermission('project.project_attachments',projectData.isGlobalPermission) !== null"
-                :permission="checkPermission('project.project_attachments',projectData.isGlobalPermission)"
-                :extensions="fileExtentions"
-                :attachments="projectData.attachments"
-                @update:add="(files) => newAttachments(files)"
-                @update:cloud-add="(payload) => newCloudAttachments(payload)"
-                @update:delete="(file) => deleteAttachments(file)"
-                :isSpinner="isSpinner"
-                :selectedData="projectData"
-                @seAll="(val)=>{openSeeAll(val)}"
-                @updateProjectAttachment="(val) => handleAttachment(val)"
-                :isMainSpinner="isAttachmentSpinner"
-            />
-            <div class="milestone__fixhourly-wrapper" v-if="checkApps('Milestones')">
-                <h5 v-if="projectData.ProjectType === 'Fix' && checkPermission('project.project_milestone',projectData.isGlobalPermission) !== null ||
-                    projectData.ProjectType === 'Hourly' && checkPermission('project.project_milestone',projectData.isGlobalPermission) !== null" class="milestone_font">
-                    {{$t("Milestone.milestone")}}
-                </h5>
-                <FixMilestone
-                    v-if="projectData.ProjectType === 'Fix' && checkPermission('project.project_milestone',projectData.isGlobalPermission) !== null"
-                    :permissionData="checkPermission('project.project_milestone',projectData.isGlobalPermission)"
-                    :currency="projectData.ProjectCurrency"
-                    :projectId="projectData._id"
-                    :ProjectName="projectData.ProjectName"
-                    :planCondition="currentCompany?.planFeature?.milestone"
-                    :currencyValue="projectData?.ProjectCurrency?.symbol || ''"
-                    @updateTotalDifference="updateTotalDifference"
+            <div v-if="hasSetup" class="pd-switch ah-tabs" role="group" :aria-label="$t('ProjectDetails.sections')">
+                <button
+                    v-for="section in SECTIONS"
+                    :key="section.id"
+                    type="button"
+                    class="ah-tab"
+                    :class="{ 'is-active': activeSection === section.id }"
+                    :aria-pressed="activeSection === section.id"
+                    :data-section="section.id"
+                    @click="showSection(section.id)"
+                >{{ $t(section.label) }}</button>
+            </div>
+            <div v-show="activeSection === 'overview'" class="pd-overview">
+                <Description
+                    ref="editorRef"
+                    v-if="checkPermission('project.project_description',projectData.isGlobalPermission) !== null"
+                    :editPermission="checkPermission('project.project_description',projectData.isGlobalPermission) === true"
+                    :description="projectData?.descriptionBlock ? projectData?.descriptionBlock : projectData?.description"
+                    :minlength="10"
+                    :projectData="projectData"
+                    :from="'project'"
                 />
+                <CheckListComponent
+                    v-if="checkPermission('project.project_checklist',projectData.isGlobalPermission) !== null"
+                    :data="checkList"
+                    :permission="checkPermission('project.project_checklist',projectData?.isGlobalPermission) === true"
+                    :planCondition="currentCompany?.planFeature?.checkList ?? currentCompany?.planFeature?.taskCheckList"
+                />
+                <Attachments
+                    class="mt-20px"
+                    v-if="checkPermission('project.project_attachments',projectData.isGlobalPermission) !== null"
+                    :permission="checkPermission('project.project_attachments',projectData.isGlobalPermission)"
+                    :extensions="fileExtentions"
+                    :attachments="projectData.attachments"
+                    @update:add="(files) => newAttachments(files)"
+                    @update:cloud-add="(payload) => newCloudAttachments(payload)"
+                    @update:delete="(file) => deleteAttachments(file)"
+                    :isSpinner="isSpinner"
+                    :selectedData="projectData"
+                    @seAll="(val)=>{openSeeAll(val)}"
+                    @updateProjectAttachment="(val) => handleAttachment(val)"
+                    :isMainSpinner="isAttachmentSpinner"
+                />
+                <div class="milestone__fixhourly-wrapper" v-if="checkApps('Milestones')">
+                    <h5 v-if="projectData.ProjectType === 'Fix' && checkPermission('project.project_milestone',projectData.isGlobalPermission) !== null ||
+                        projectData.ProjectType === 'Hourly' && checkPermission('project.project_milestone',projectData.isGlobalPermission) !== null" class="milestone_font">
+                        {{$t("Milestone.milestone")}}
+                    </h5>
+                    <FixMilestone
+                        v-if="projectData.ProjectType === 'Fix' && checkPermission('project.project_milestone',projectData.isGlobalPermission) !== null"
+                        :permissionData="checkPermission('project.project_milestone',projectData.isGlobalPermission)"
+                        :currency="projectData.ProjectCurrency"
+                        :projectId="projectData._id"
+                        :ProjectName="projectData.ProjectName"
+                        :planCondition="currentCompany?.planFeature?.milestone"
+                        :currencyValue="projectData?.ProjectCurrency?.symbol || ''"
+                        @updateTotalDifference="updateTotalDifference"
+                    />
 
-                <HourlyMilestone
-                    v-if="projectData.ProjectType === 'Hourly' && checkPermission('project.project_milestone',projectData.isGlobalPermission) !== null"
-                    :currency="projectData.ProjectCurrency"
-                    :projectDataMilestone="projectData"
-                    :permissionData="checkPermission('project.project_milestone',projectData.isGlobalPermission)"
-                    :billingPeriodHourly="billingPeriodPro"
-                    :startDate="startDateProject"
-                    :planCondition="currentCompany?.planFeature?.milestone"
-                    :currencyValue="projectData?.ProjectCurrency?.symbol || ''"
-                    @updateTotalDifference="updateTotalDifference"
-                />
+                    <HourlyMilestone
+                        v-if="projectData.ProjectType === 'Hourly' && checkPermission('project.project_milestone',projectData.isGlobalPermission) !== null"
+                        :currency="projectData.ProjectCurrency"
+                        :projectDataMilestone="projectData"
+                        :permissionData="checkPermission('project.project_milestone',projectData.isGlobalPermission)"
+                        :billingPeriodHourly="billingPeriodPro"
+                        :startDate="startDateProject"
+                        :planCondition="currentCompany?.planFeature?.milestone"
+                        :currencyValue="projectData?.ProjectCurrency?.symbol || ''"
+                        @updateTotalDifference="updateTotalDifference"
+                    />
+                </div>
+                <!-- Milestones app available on the plan but not switched on for this project: representational teaser. -->
+                <div class="milestone__fixhourly-wrapper" v-else-if="getAppState('Milestones', projectData) === 'disabled' && checkPermission('project.project_milestone',projectData.isGlobalPermission) !== null">
+                    <AppTeaserBlock appKey="Milestones" />
+                </div>
             </div>
-            <!-- Milestones app available on the plan but not switched on for this project: representational teaser. -->
-            <div class="milestone__fixhourly-wrapper" v-else-if="getAppState('Milestones', projectData) === 'disabled' && checkPermission('project.project_milestone',projectData.isGlobalPermission) !== null">
-                <AppTeaserBlock appKey="Milestones" />
+            <div v-if="hasSetup" v-show="activeSection === 'setup'" class="pd-setup">
+                <section v-if="canSetUpTasks" class="pd-group">
+                    <h4 class="pd-group__title">{{ $t('ProjectDetails.group_tasks') }}</h4>
+                    <ProjectDefaultTemplateCard v-if="canEditProject" :projectId="String(projectData._id)" />
+                    <AssignmentRulesCard
+                        :projectId="String(projectData._id)"
+                        :candidates="assignmentCandidates"
+                        :canEdit="canEditProject"
+                    />
+                </section>
+                <section v-if="canSetUpTasks" class="pd-group">
+                    <h4 class="pd-group__title">{{ $t('ProjectDetails.group_connections') }}</h4>
+                    <ProjectGithubCard :projectId="String(projectData._id)" />
+                </section>
+                <section class="pd-group">
+                    <h4 class="pd-group__title">{{ $t('ProjectDetails.group_agents') }}</h4>
+                    <ProjectMemoryCard :projectId="String(projectData._id)" />
+                    <template v-if="canSetUpTasks">
+                        <ProjectManagerCard :projectId="String(projectData._id)" />
+                        <ProjectDispatcherCard
+                            :projectId="String(projectData._id)"
+                            :canEdit="canEditProject"
+                            :choices="dispatcherChoices"
+                        />
+                        <ProjectAgentPolicyCard :projectId="String(projectData._id)" />
+                        <ProjectAgentLimitsCard :projectId="String(projectData._id)" />
+                        <ProjectStandingApprovalsCard :projectId="String(projectData._id)" />
+                    </template>
+                </section>
             </div>
-            <ProjectDetailRightSide v-if="activeTab === 'ProjectDetail' && clientWidth <= 767 && activeTab !== 'Calendar'" :projectData="projectData" @rightSideBarEmit="rightSideBarEmit" @description="handleDescription" />
+            <ProjectDetailRightSide v-show="activeSection === 'overview'" v-if="activeTab === 'ProjectDetail' && clientWidth <= 767 && activeTab !== 'Calendar'" :projectData="projectData" @rightSideBarEmit="rightSideBarEmit" @description="handleDescription" />
         </template>
     </div>
 </template>
@@ -120,6 +124,7 @@
 <script setup>
     import { defineProps , inject , computed,watch, ref} from 'vue';
     import { useStore } from 'vuex';
+    import { useRoute, useRouter } from 'vue-router';
     import { useToast } from 'vue-toast-notification';
     import Description  from '@/components/atom/Description/Description.vue';
     import ProjectMemoryCard from './ProjectMemoryCard.vue';
@@ -184,6 +189,24 @@
         priority: priorityChoices(getters["settings/companyPriority"]),
     }));
     const currentCompany = computed(() => getters["settings/selectedCompany"])
+    const SECTIONS = [
+        { id: 'overview', label: 'ProjectDetails.section_overview' },
+        { id: 'setup', label: 'ProjectDetails.section_setup' },
+    ];
+    const route = useRoute();
+    const router = useRouter();
+    /* "github" is what the header chip and the GitHub sign-in return link ask for. */
+    const sectionFromRoute = () => (['setup', 'github'].includes(route?.query?.section) ? 'setup' : 'overview');
+    const activeSection = ref(sectionFromRoute());
+    watch(() => route?.query?.section, () => { activeSection.value = sectionFromRoute(); });
+    const showSection = (id) => {
+        activeSection.value = id;
+        router?.replace({ query: { ...route.query, section: id === 'setup' ? id : undefined } });
+    };
+    const projectPermission = computed(() => checkPermission('project.project_details', projectData.value?.isGlobalPermission));
+    const hasSetup = computed(() => projectPermission.value !== null && Boolean(projectData.value?._id));
+    const canSetUpTasks = computed(() => !projectData.value?.isPersonal);
+    const canEditProject = computed(() => projectPermission.value === true);
     const clientWidth = inject("$clientWidth");
     const emit = defineEmits(["openSeeAllProject","rightSideBarEmit","description"])
     const billingPeriodPro = ref('');
@@ -199,6 +222,7 @@
       () => projectData.value._id,(newVal,oldVal) => {
         if (oldVal !== newVal) {
           isSpinner.value = false;
+          activeSection.value = sectionFromRoute();
         }
       }
     );
