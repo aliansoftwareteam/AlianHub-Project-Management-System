@@ -40,6 +40,7 @@ const renderScale = ref(props.scale);
 
 let pdfDoc = null;
 let renderTask = null;
+let renderGen = 0;
 
 async function loadPdf() {
     if (!props.file) return;
@@ -58,11 +59,15 @@ async function loadPdf() {
 
 async function renderPage() {
     if (!pdfDoc || !canvas.value) return;
+    const gen = ++renderGen;
     if (renderTask) {
         renderTask.cancel();
+        try { await renderTask.promise; } catch (_) { void _; }
         renderTask = null;
     }
+    if (gen !== renderGen) return;
     const page = await pdfDoc.getPage(currentPage.value);
+    if (gen !== renderGen) return;
     const viewport = page.getViewport({ scale: props.scale });
     pageWidth.value = viewport.width;
     pageHeight.value = viewport.height;
@@ -75,7 +80,7 @@ async function renderPage() {
     } catch (e) {
         if (e.name !== 'RenderingCancelledException') throw e;
     } finally {
-        renderTask = null;
+        if (gen === renderGen) renderTask = null;
     }
 }
 
