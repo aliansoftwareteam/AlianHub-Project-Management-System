@@ -62,9 +62,10 @@ export async function reorderPages(file, newOrder) {
     return doc.save();
 }
 
-export async function addWatermark(file, text, { opacity = 0.3, fontSize = 50, rotation = -45 } = {}) {
+export async function addWatermark(file, text, { opacity = 0.3, fontSize = 50, rotation = -45, color: hexColor } = {}) {
     const doc = await PDFDocument.load(await file.arrayBuffer());
     const font = await doc.embedFont(StandardFonts.Helvetica);
+    const c = parseHexColor(hexColor || '#888888');
     const pages = doc.getPages();
     for (const page of pages) {
         const { width, height } = page.getSize();
@@ -74,7 +75,7 @@ export async function addWatermark(file, text, { opacity = 0.3, fontSize = 50, r
             y: height / 2,
             size: fontSize,
             font,
-            color: rgb(0.5, 0.5, 0.5),
+            color: rgb(c.r, c.g, c.b),
             opacity,
             rotate: degrees(rotation),
         });
@@ -82,18 +83,19 @@ export async function addWatermark(file, text, { opacity = 0.3, fontSize = 50, r
     return doc.save();
 }
 
-export async function addPageNumbers(file, { format = '{n}', position = 'bottom-center', fontSize = 12, startFrom = 1 } = {}) {
+export async function addPageNumbers(file, { format = '{n}', position = 'bottom-center', fontSize = 12, startNum = 1, skipFirst = false } = {}) {
     const doc = await PDFDocument.load(await file.arrayBuffer());
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const pages = doc.getPages();
-    const total = pages.length;
-    for (let i = 0; i < total; i++) {
+    const numberedTotal = pages.length - (skipFirst ? 1 : 0);
+    for (let i = 0; i < pages.length; i++) {
+        if (skipFirst && i === 0) continue;
         const page = pages[i];
-        const num = i + startFrom;
-        const label = format.replace('{n}', num).replace('{total}', total);
-        const { width } = page.getSize();
+        const num = startNum + i - (skipFirst ? 1 : 0);
+        const label = format.replace('{n}', num).replace('{total}', numberedTotal);
+        const { width, height } = page.getSize();
         const textWidth = font.widthOfTextAtSize(label, fontSize);
-        const pos = getNumberPosition(position, width, textWidth);
+        const pos = getNumberPosition(position, width, textWidth, height);
         page.drawText(label, { x: pos.x, y: pos.y, size: fontSize, font, color: rgb(0.3, 0.3, 0.3) });
     }
     return doc.save();
@@ -157,15 +159,24 @@ function parseRange(range, total) {
     return indices;
 }
 
-function getNumberPosition(position, pageWidth, textWidth) {
+function getNumberPosition(position, pageWidth, textWidth, pageHeight = 842) {
     const margin = 40;
     const positions = {
         'bottom-left': { x: margin, y: margin },
         'bottom-center': { x: pageWidth / 2 - textWidth / 2, y: margin },
         'bottom-right': { x: pageWidth - textWidth - margin, y: margin },
-        'top-left': { x: margin, y: 800 },
-        'top-center': { x: pageWidth / 2 - textWidth / 2, y: 800 },
-        'top-right': { x: pageWidth - textWidth - margin, y: 800 },
+        'top-left': { x: margin, y: pageHeight - margin },
+        'top-center': { x: pageWidth / 2 - textWidth / 2, y: pageHeight - margin },
+        'top-right': { x: pageWidth - textWidth - margin, y: pageHeight - margin },
     };
     return positions[position] || positions['bottom-center'];
+}
+
+function parseHexColor(hex) {
+    const h = hex.replace('#', '');
+    return {
+        r: parseInt(h.substring(0, 2), 16) / 255,
+        g: parseInt(h.substring(2, 4), 16) / 255,
+        b: parseInt(h.substring(4, 6), 16) / 255,
+    };
 }

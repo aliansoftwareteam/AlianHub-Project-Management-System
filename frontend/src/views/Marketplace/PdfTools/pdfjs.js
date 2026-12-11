@@ -9,3 +9,8 @@ export async function getPdfjs() {
     _lib = pdfjsLib;
     return pdfjsLib;
 }
+
+export async function getDocument(opts) {
+    const lib = await getPdfjs();
+    return lib.getDocument(opts);
+}
