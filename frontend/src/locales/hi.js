@@ -1669,6 +1669,7 @@ export default {
         "docs": "Docs",
         "dash": "Dash",
         "time": "Time",
+        "pdf_tools": "PDF Tools",
         "more": "More",
         "work": "Work",
         "tools": "Tools",
