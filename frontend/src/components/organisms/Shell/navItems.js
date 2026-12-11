@@ -59,7 +59,7 @@ export function useNavItems(companyId) {
         star: "star", link: "link", lock: "lock", globe: "globe",
         mail: "mail", eye: "eye", users: "users", book: "book",
         target: "target", alert: "alert", flag: "flag", bell: "bell",
-        edit: "edit", search: "search", file: "file", file_pdf: "filePdf", calendar: "calendar", monitor: "monitor",
+        edit: "edit", search: "search", file: "file", file_pdf: "filePdf", pdf_tools: "pdfTools", calendar: "calendar", monitor: "monitor",
     };
     const mapIcon = (name) => PLUGIN_ICON_MAP[name] || "extension";
 

@@ -1521,7 +1521,7 @@ export default {
         apps: "Apps",
         plugin_about: "About",
         plugin_pdf_tools: "PDF Tools",
-        pdf_subtitle: "Merge, split, compress, convert and secure PDFs — no uploads needed.",
+        pdf_subtitle: "Merge, split, compress, convert and secure PDFs — all processing happens in your browser.",
         pdf_cat_organize: "Organize",
         pdf_cat_convert: "Convert",
         pdf_cat_edit: "Edit",

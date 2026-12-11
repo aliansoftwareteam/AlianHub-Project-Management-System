@@ -47,6 +47,7 @@ const ICON_MAP = {
     search: 'search',
     file: 'file',
     file_pdf: 'filePdf',
+    pdf_tools: 'pdfTools',
     calendar: 'calendar',
     monitor: 'monitor',
 };
