@@ -6,7 +6,7 @@ If you run an instance rather than change it, read the [Admin guide](/admin/). I
 
 ## The repository at a glance
 
-AlianHub is one repository: a Node 20 / Express / MongoDB / Socket.io backend, a Vue 3 web app, and an Electron desktop time tracker.
+AlianHub is one repository: a Node 24 / Express / MongoDB / Socket.io backend, a Vue 3 web app, and an Electron desktop time tracker.
 
 | Folder | What lives there |
 |---|---|

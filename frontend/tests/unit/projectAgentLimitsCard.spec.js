@@ -214,6 +214,7 @@ describe('ProjectAgentLimitsCard', () => {
         expect(style).not.toMatch(/bg-white/);
         expect(style).toMatch(/flex-wrap:\s*wrap/);
         expect(style).toMatch(/min-height:\s*(3[2-9]|4\d)px/);
-        expect(DETAIL).toMatch(/<ProjectAgentPolicyCard[\s\S]*?\/>\s*<ProjectAgentLimitsCard\s+v-if="checkPermission\('project\.project_details',projectData\.isGlobalPermission\) !== null && projectData\?\._id && !projectData\.isPersonal"/);
+        expect(DETAIL).toMatch(/<ProjectAgentPolicyCard[\s\S]*?\/>\s*<ProjectAgentLimitsCard\s/);
+        expect(DETAIL).toMatch(/<template v-if="canSetUpTasks">[\s\S]*?<ProjectAgentLimitsCard\s/);
     });
 });

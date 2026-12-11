@@ -65,7 +65,7 @@ const SCREENS = [
         name: 'project details with the agent cards',
         async open(page, { state, owner }) {
             const project = await createProject(owner.api, { name: `A11Y AGENT CARDS ${uniqueSuffix()}`, assigneeIds: [owner.uid], createdBy: owner.uid });
-            await page.goto(`/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail`);
+            await page.goto(`/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail&section=setup`);
             await expect(page.getByRole('region', { name: 'Agents in this project' })).toBeVisible();
             await expect(page.getByRole('region', { name: 'Always do this' })).toBeVisible();
         },

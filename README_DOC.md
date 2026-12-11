@@ -209,7 +209,7 @@ Alian Hub is an open-source, project and team management platform designed to st
 
 Kindly navigate to your project's folder.
 
-1. You must verify that **Npm (v10.2.4)** and **Node (v20.11.1)** are installed for the relevant version. If you're not sure about the version, try to run the given command in the command prompt: <mark style="color:red;">**npm run check-version**</mark>&#x20;
+1. You must verify that **npm (v11)** and **Node (v24.x)** are installed for the relevant version. If you're not sure about the version, try to run the given command in the command prompt: <mark style="color:red;">**npm run check-version**</mark>&#x20;
 2.  If both the **Node** and **Npm versions** match, then the screen will display the output as shown below:
 
 <figure style="text-align: center;"><img src="https://help.alianhub.com/~gitbook/image?url=https%3A%2F%2F756612007-files.gitbook.io%2F%7E%2Ffiles%2Fv0%2Fb%2Fgitbook-x-prod.appspot.com%2Fo%2Fspaces%252FfAZK2jZ3mL4ir3caZa0b%252Fuploads%252FXgzJHGaQpP25B6dOu3X4%252Fimage199.png%3Falt%3Dmedia%26token%3Dcf6062a8-c630-4ea3-8e10-c95e7bfd06c5&width=768&dpr=4&quality=100&sign=71ce933e&sv=2" alt=""><figcaption></figcaption></figure>
@@ -222,7 +222,7 @@ Kindly check if Node is pre-installed in your system. If not, then you need to i
 
 ### Reference to Node Installation:&#x20;
 
-1. [_**Node.js Official Website**_](https://nodejs.org/download/release/v20.11.1/)&#x20;
+1. [_**Node.js Official Website**_](https://nodejs.org/download/release/latest-v24.x/)&#x20;
 2. Using NVM [_**https://github.com/nvm-sh/nvm?tab=readme-ov-file#installing-and-updating**_](https://github.com/nvm-sh/nvm?tab=readme-ov-file#installing-and-updating)
 
 ### 1.2 Vue CLI install
@@ -299,7 +299,7 @@ Before setting up the Time Tracker, ensure that **AlianHub** is already configur
 
 Please verify that the following tools are installed with the specified versions:
 
-* [**Node.js**](https://nodejs.org/en/download)**:** v20.19.0 or higher
+* [**Node.js**](https://nodejs.org/en/download)**:** v24 or higher
 * **npm:** v9.6.7 or higher
 * [**Python**](https://www.python.org/downloads/)**:**  v3.13.5 or higher
 * [**Git**](https://git-scm.com/install/windows)**:** v2.52.0 or higher

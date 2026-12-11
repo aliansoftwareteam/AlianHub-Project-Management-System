@@ -225,7 +225,7 @@ test.describe('Project Details: limits on agents', () => {
         const suffix = uniqueSuffix();
         const owner = await loginAs('owner');
         const project = await createProject(owner.api, { name: `LIMITS ${suffix}`, assigneeIds: [owner.uid], createdBy: owner.uid });
-        const url = `/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail`;
+        const url = `/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail&section=setup`;
         const card = () => page.getByRole('region', { name: 'Agents working at the same time' });
         const controls = [
             () => card().getByRole('combobox', { name: 'Agents at work at once' }),

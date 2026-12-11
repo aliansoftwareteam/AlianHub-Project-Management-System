@@ -84,6 +84,18 @@ describe('useProjectTree', () => {
         expect(push).toHaveBeenCalledWith({ name: 'Project', params: { cid: 'company-1', id: 'p1' }, query: { tab: 'ProjectListView' } });
     });
 
+    it('toasts and redirects once for a stale id while the project list keeps updating (1871)', async () => {
+        projects.value = [alpha, beta];
+        routeParams.id = 'from-the-other-workspace';
+        mountTree();
+        for (let i = 0; i < 5; i++) {
+            projects.value = [...projects.value, { ...beta, _id: `extra-${i}` }];
+            await flushPromises();
+        }
+        expect(toast.info).toHaveBeenCalledTimes(1);
+        expect(push).toHaveBeenCalledTimes(1);
+    });
+
     it('selectProject keeps the current tab when the project has it, else its default', () => {
         projects.value = [alpha, beta];
         routeParams.id = 'p1';

@@ -6,7 +6,7 @@ What a host needs to run AlianHub, and how big it should be. The numbers below c
 
 | Piece | Version | Notes |
 |---|---|---|
-| Node.js | 20.x | `package.json` pins `"engines": { "node": "20.x" }`. The Docker image uses Node 20 on Alpine. Not needed on the host when you use Docker. |
+| Node.js | 24.x | `package.json` pins `"engines": { "node": "24.x" }`. The Docker image uses Node 24 on Alpine. Not needed on the host when you use Docker. |
 | MongoDB | 6 or 7 | The compose file runs `mongo:7`. Any MongoDB you can reach with a connection string works, including a replica set or MongoDB Atlas (`mongodb+srv://`). |
 | Docker (optional) | Docker Engine with the Compose plugin (`docker compose`) | The compose file uses `env_file` with `required: false`, which needs a recent Compose v2. |
 | A reverse proxy (production) | Caddy, nginx, Traefik or any proxy that forwards WebSockets | Terminates HTTPS. See [HTTPS and reverse proxy](./https). |

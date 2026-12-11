@@ -99,6 +99,6 @@ See [`commitlint.config.js`](commitlint.config.js) for the full configuration. R
 
 
 ## Code of Conduct
-By participating, you agree to follow the project's **[Code of Conduct](../../CODE_OF_CONDUCT.md)**.
+By participating, you agree to follow the project's **[Code of Conduct](CODE_OF_CONDUCT.md)**.
 
 Thank you for helping make this project better 🚀

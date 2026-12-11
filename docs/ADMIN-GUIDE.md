@@ -24,7 +24,7 @@ What the compose file gives you:
 
 | Piece | Purpose |
 |---|---|
-| `app` | AlianHub (Node 20, the built web app served by the API) |
+| `app` | AlianHub (Node 24, the built web app served by the API) |
 | `mongo` | MongoDB 7 on the internal network only |
 | volume `<project>_alianhub_mongo_data` | the databases |
 | volume `<project>_alianhub_storage` | uploaded files when `STORAGE_TYPE=server` (the default in the image) |
@@ -39,7 +39,7 @@ Anything else (mail, storage, AI, sign-in providers) is configured later from th
 
 A second copy on the same host (staging next to production, a restore drill) needs only its own folder with its own `.env`, a project name and a free port: `APP_PORT=4001 docker compose -p staging up -d`. It gets its own containers, volumes and network.
 
-### Bare metal (Node 20 + MongoDB)
+### Bare metal (Node 24 + MongoDB)
 
 ```bash
 git clone https://github.com/aliansoftwareteam/AlianHub-Project-Management-System.git
@@ -49,7 +49,7 @@ npm run setup
 
 `npm run setup` installs dependencies, writes `.env` with random secrets, a local `MONGODB_URL` and `STORAGE_TYPE=server`, builds the web app once (2–3 minutes), starts the server and opens `http://localhost:4000/#/setup`. Afterwards, `npm start` is all you need. Run it under a process manager (pm2, systemd) in production.
 
-Prerequisites: Node.js 20, MongoDB 6 or 7 reachable at `MONGODB_URL`.
+Prerequisites: Node.js 24, MongoDB 6 or 7 reachable at `MONGODB_URL`.
 
 ---
 

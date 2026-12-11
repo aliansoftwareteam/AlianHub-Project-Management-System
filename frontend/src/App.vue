@@ -122,6 +122,7 @@ import { aiAvailability, loadAiAvailability, trackAiAssistant, trackAiPlan } fro
 import { AI_RIGHT, aiRightOf, isWritable } from '@/composable/aiRights';
 import { AI_GATE, aiGateFor } from '@/router/ai/gate';
 import { opensWithoutWorkspace } from '@/router/withoutWorkspace';
+import { workspaceSwitchRoute } from '@/utils/workspaceSwitchRoute';
 const {tabSync} = tabSyncHelper();
 const mainTour = ref();
 
@@ -572,12 +573,7 @@ async function changeCompany(cid) {
             commit("settings/mutateSelectedCompany", companyId.value);
 
             localStorage.setItem('selectedCompany', companyId.value);
-            let routeObj = {name: route.name, params: {cid: ""}};
-            if(route?.params?.cid) {
-                routeObj.params.cid = cid;
-                routeObj.params.id = route?.params?.id || "";
-            }
-            router.replace(routeObj)
+            router.replace(workspaceSwitchRoute(route, cid))
             .then(async() => {
                 try {
                     await apiRequest("post",env.CACHECLEAR,{cacheKey: `UserProjectData:${cid}:${uid}`});

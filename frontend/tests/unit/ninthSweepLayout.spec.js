@@ -242,7 +242,7 @@ describe('Start timer in the dark theme', () => {
 
 describe('Project Details on a phone', () => {
     it('gives every card the page gutter', () => {
-        expect(phoneBlock(read('views/Projects/ProjectDetail/theme.css'))).toMatch(/> :is\(\.pm, \.pdt, \.pap, \.plim, \.psa, \.pmc, \.arc\)/);
+        expect(phoneBlock(read('views/Projects/ProjectDetail/theme.css'))).toMatch(/> :is\(\.pd-switch, \.pd-setup\)/);
     });
 
     it('keeps the details column inside the window', () => {
