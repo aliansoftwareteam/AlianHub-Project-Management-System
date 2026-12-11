@@ -16,6 +16,24 @@ from [Conventional Commits](https://www.conventionalcommits.org/) on `main`.
 
 ---
 
+## [15.0.1](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.0.0...v15.0.1) (2026-12-11)
+
+
+### 🐛 Bug Fixes
+
+* **projects:** split project details into Overview and Setup & AI ([ce6671e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ce6671e22b5adb2e393da3a85283c76a65e76a0d))
+* **projects:** split project details into Overview and Setup & AI ([d7f5eb9](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d7f5eb92c00318a1a42f1cf8f1261e000a707ac8))
+* **projects:** stop the toast loop when switching workspace from an open project ([c9317ab](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/c9317aba9adafa93ca21fea360e828921a7286ff))
+* **projects:** stop the toast loop when switching workspace from an open project ([5624844](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/562484411d7f74642e9bc762a899fb717a5cb35b))
+
+
+### 📘 Documentation
+
+* **contributing:** fix Code of Conduct link ([9621c99](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/9621c9984bd6a1fc53eea717e973b00eefbe19a8))
+* **contributing:** fix Code of Conduct link ([9138654](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/91386542f725b0c122aa1e50683aa8df8d035409))
+* log build 3 in the beta log ([448d5a3](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/448d5a389e23e0a68f460f0fae868c133cfac9a4))
+* log build 3 in the beta log ([0c2ac19](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/0c2ac19ec3c56c21fd78da5f616f5097b26f9faa))
+
 ## [15.0.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v14.47.1...v15.0.0) (2026-12-09)
 
 
