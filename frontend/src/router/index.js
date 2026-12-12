@@ -20,7 +20,8 @@ import automations from './automations';
 import workflows from './workflows';
 import billing from './billing';
 import team from './team';
-import trash from './trash';
+import trash from './trash'
+import marketplace from './marketplace';
 
 import { useCustomComposable } from '@/composable'
 import { i18n } from '@/locales/main'
@@ -97,6 +98,9 @@ const routes = [
 
 	// TEAM BOARD (handoff 13h)
 	...team,
+
+	// APP MARKETPLACE
+	...marketplace,
 
 	// CHANGELOG / WHAT'S NEW ROUTE
 	{

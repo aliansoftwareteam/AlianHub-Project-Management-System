@@ -166,6 +166,7 @@ function initializeControllers() {
     require('./Modules/UserId/init').init(app);
     require('./Modules/settings/Members/init').init(app);
     require('./Modules/Apps/init').init(app)
+    require('./Modules/Plugins/init').init(app)
     require('./Modules/projectTabs/init').init(app)
     require('./Modules/Comments/init').init(app);
     require('./Modules/TimeSheet/init').init(app);
