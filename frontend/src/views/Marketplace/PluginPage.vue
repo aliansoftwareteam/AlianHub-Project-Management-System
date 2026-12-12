@@ -10,6 +10,9 @@
                 <button v-if="isApp && activeTab !== 'app'" class="mp-btn mp-btn--sm" @click="activeTab = 'app'">
                     {{ $t('Marketplace.open_app') }}
                 </button>
+                <button v-if="plugin.status === 'active' && isApp" class="mp-btn mp-btn--outline mp-btn--sm" :class="{ active: isPinned }" @click="togglePin" :title="isPinned ? $t('Marketplace.unpin_sidebar') : $t('Marketplace.pin_sidebar')">
+                    {{ isPinned ? $t('Marketplace.pinned_sidebar') : $t('Marketplace.pin_sidebar') }}
+                </button>
                 <button v-if="hasSettings" class="mp-btn mp-btn--outline mp-btn--sm" :class="{ active: activeTab === 'settings' }" @click="activeTab = activeTab === 'settings' ? (isApp ? 'app' : 'about') : 'settings'">
                     {{ $t('Marketplace.settings') }}
                 </button>
@@ -155,6 +158,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import { maskOf } from '@/utils/iconMask';
+import { isPluginPinned, togglePluginPin } from '@/components/organisms/Shell/shellState';
 import PluginIcon from './PluginIcon.vue';
 import PdfToolsApp from './PdfTools/PdfToolsApp.vue';
 
@@ -174,6 +178,8 @@ const pendingConfig = ref({});
 const isApp = computed(() => plugin.value?.pluginType === 'app');
 const hasSettings = computed(() => !!plugin.value?.settingsPanel);
 const pluginConfig = computed(() => ({ ...plugin.value?.config, ...pendingConfig.value }));
+const isPinned = computed(() => isPluginPinned(pluginId.value));
+function togglePin() { togglePluginPin(pluginId.value); }
 
 watch(() => plugin.value, (p) => {
     if (p?.pluginType === 'app') activeTab.value = 'app';

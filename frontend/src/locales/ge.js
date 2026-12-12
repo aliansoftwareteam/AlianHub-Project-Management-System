@@ -1610,7 +1610,10 @@ export default {
         "cat_tools": "Tools",
         "widgets": "Widgets",
         "plugin_detail_title": "Plugin Detail",
-        "plugin_page_title": "Plugin"
+        "plugin_page_title": "Plugin",
+        "pin_sidebar": "Pin to sidebar",
+        "pinned_sidebar": "Pinned",
+        "unpin_sidebar": "Unpin from sidebar"
     },
     "Palette": {
         "title": "Command palette",

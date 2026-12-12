@@ -15,6 +15,7 @@ const VARIANT_OFF = "off";
 const ACCENT_KEY = "ah.accent";
 const NAV_KEY = "ah.nav";
 const NAV_SAVE_DELAY_MS = 800;
+const PLUGIN_PINS_KEY = "ah.pluginPins";
 
 const signedInUserId = () => localStorage.getItem("userId") || "";
 
@@ -28,6 +29,10 @@ function localPinsOf(userId) {
     } catch {
         return [];
     }
+}
+
+function loadPluginPins() {
+    try { return JSON.parse(localStorage.getItem(PLUGIN_PINS_KEY) || "{}"); } catch { return {}; }
 }
 
 function localModeOf(userId) {
@@ -53,6 +58,7 @@ export const shellState = reactive({
     variant: "",
     accent: DEFAULT_ACCENT,
     nav: { pinned: localPinsOf(signedInUserId()), mode: localModeOf(signedInUserId()) },
+    pluginPins: loadPluginPins(),
     agentsRunning: 0
 });
 
@@ -228,6 +234,16 @@ export function openPanel(name) {
     shellState.moreOpen = false;
     shellState.profileOpen = false;
     shellState[name] = true;
+}
+
+export function isPluginPinned(pluginId) {
+    return shellState.pluginPins[pluginId] !== false;
+}
+
+export function togglePluginPin(pluginId) {
+    const pinned = shellState.pluginPins[pluginId] !== false;
+    shellState.pluginPins = { ...shellState.pluginPins, [pluginId]: !pinned };
+    localStorage.setItem(PLUGIN_PINS_KEY, JSON.stringify(shellState.pluginPins));
 }
 
 export function closePopovers() {
