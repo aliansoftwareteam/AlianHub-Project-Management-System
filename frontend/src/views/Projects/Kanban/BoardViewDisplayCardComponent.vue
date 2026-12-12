@@ -35,22 +35,28 @@
                             @keydown.esc.stop.prevent="endRename"
                             @blur="saveRename"
                         />
-                        <div
+                        <component
+                            :is="taskHref && !showArchiveVar ? 'a' : 'div'"
                             v-else
                             ref="titleEl"
                             class="card-title"
+                            :href="!showArchiveVar && taskHref ? taskHref : undefined"
                             :title="element.TaskName"
                             role="button"
                             tabindex="0"
-                            @keydown.enter.self.prevent="!showArchiveVar ? toggleTaskDetail(element) : ''"
-                            @keydown.space.self.prevent="!showArchiveVar ? toggleTaskDetail(element) : ''"
+                            draggable="false"
+                            @click.stop.exact.prevent="!showArchiveVar && toggleTaskDetail(element)"
+                            @keydown.enter.self.exact.prevent="!showArchiveVar && toggleTaskDetail(element)"
+                            @keydown.space.self.prevent
+                            @keyup.space.self.exact.prevent="!showArchiveVar && toggleTaskDetail(element)"
                         >
                             <span v-if="taskKey" class="card-key">{{ taskKey }}</span>
+                            <TaskFlagMark :task="element" />
                             <TaskHomeMark v-if="!isSubTask" :task="element" :list="viewedList" />
                             <img v-if="element.deletedStatusKey === 2" :src="inventoryIcon" alt="inventory" class="card-title__state" />
                             <img v-if="element.deletedStatusKey === 1" :src="deleteIcon" alt="delete" class="card-title__state" />
                             {{ element.TaskName }}
-                        </div>
+                        </component>
                     </div>
                     <div v-show="!renaming" class="option-list" id="modelListComponent">
                         <TaskMenuPopup
@@ -241,6 +247,8 @@
     import TaskMenuPopup from '@/views/Projects/components/taskMenu/TaskMenuPopup.vue';
     import { taskMenuItems } from '@/views/Projects/composables/taskMenu';
     import TaskHomeMark from '@/views/Projects/components/TaskHomeMark.vue';
+    import TaskFlagMark from '@/views/Projects/components/TaskFlagMark.vue';
+    import { openFlagDialog, requestUnflag } from '@/views/Projects/composables/taskFlagState';
     import { taskUrl } from '@/views/Projects/composables/taskLink';
     import { openTemplateDialog } from '@/components/molecules/TaskTemplates/taskTemplates';
     import CalenderCompo from '@/components/atom/CalenderCompo/CalenderCompo.vue';
@@ -593,9 +601,9 @@
         endRename();
         boardMenu.rename(element.value, renameDraft.value);
     }
+    const taskHref = computed(() => taskUrl(router, { companyId: companyId.value, project: projectData.value, task: element.value }));
     function openInNewTab() {
-        const href = taskUrl(router, { companyId: companyId.value, project: projectData.value, task: element.value });
-        if (href) window.open(href, "_blank", "noopener");
+        if (taskHref.value) window.open(taskHref.value, "_blank", "noopener");
     }
     function confirmRemoval(archiving) {
         archive.value = archiving;
@@ -614,6 +622,8 @@
             "new-tab": openInNewTab,
             open: () => toggleTaskDetail(element.value),
             "save-template": () => openTemplateDialog({ mode: "save", task: element.value, project: projectData.value }),
+            flag: () => openFlagDialog(element.value),
+            unflag: () => requestUnflag(element.value),
             "convert-subtask": viaSidebar,
             "convert-list": viaSidebar,
             move: viaSidebar,

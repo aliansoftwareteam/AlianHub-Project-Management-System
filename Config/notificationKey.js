@@ -58,6 +58,10 @@ const Notification_key = {
   CONNECTOR_BROKEN:"connector_broken",
   CONNECTOR_SLACK_BOT_RETIRED:"connector_slack_bot_retired",
   CONNECTOR_TOOL_CHANGED:"connector_tool_changed",
+  CONNECTOR_CONNECT_REQUEST:"connector_connect_request",
+  CONNECTOR_CONNECT_DECIDED:"connector_connect_decided",
+  CONNECTOR_CUSTOM_APP_REQUEST:"connector_custom_app_request",
+  CONNECTOR_CUSTOM_APP_DECIDED:"connector_custom_app_decided",
 }
 const TemplateType = {
  CREATE:'create',

@@ -198,7 +198,7 @@ Access findings and their state are in `~/.claude/projects/-Users-mevil-Alian-Hu
 ## Handy commands
 
 ```bash
-npm run nodemon             # backend on :4000 under Node 20
+npm run nodemon             # backend on :4000 under Node 24
 npm run version:show
 npm run version:log         # after merges, then commit docs/BETA-LOG.md
 npm run api:doc             # after merges that add or change a route

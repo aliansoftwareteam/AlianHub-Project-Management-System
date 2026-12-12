@@ -12,7 +12,7 @@ test.describe('project detail as an owner', () => {
         const owner = await loginAs('owner');
         const project = await createProject(owner.api, { name: `AGENT CARDS ${uniqueSuffix()}`, assigneeIds: [owner.uid], createdBy: owner.uid });
 
-        await page.goto(`/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail`);
+        await page.goto(`/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail&section=setup`);
 
         const settings = page.getByRole('region', { name: 'Agents in this project' });
         await expect(settings).toBeVisible();

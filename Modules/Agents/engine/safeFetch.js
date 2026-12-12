@@ -301,7 +301,7 @@ async function safeFetch(url, opts = {}) {
 
         const body = await readCapped(res.data, { maxBytes, remainingMs: remaining() });
         const finalUrl = `${target.url.protocol}//${target.url.host}${target.url.pathname}`;
-        return { status: res.status, headers: res.headers, body: body.toString('utf8'), bytes: body.length, url: target.url.toString(), finalUrl, hops };
+        return { status: res.status, headers: res.headers, body: body.toString('utf8'), bytes: body.length, url: target.url.toString(), finalUrl, hops, ...(opts.buffer ? { buffer: body } : {}) };
     }
 }
 

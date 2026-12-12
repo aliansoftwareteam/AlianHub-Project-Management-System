@@ -36,10 +36,32 @@ const headers = () => {
     };
 };
 
+/* The thread's name comes after `done`, so it is read on its own once the answer has been handed back. */
+const titleIn = (events) => events.find((event) => event.event === "title" && event.title);
+const named = (event) => ({ threadId: String(event.threadId || ""), title: String(event.title) });
+
+const readTitle = async (reader, decoder, buffer, onTitle) => {
+    let rest = buffer;
+    try {
+        for (;;) {
+            // eslint-disable-next-line no-await-in-loop
+            const { done, value } = await reader.read();
+            if (value) rest += decoder.decode(value, { stream: !done });
+            const read = readSse(done ? `${rest}\n\n` : rest);
+            rest = read.rest || "";
+            const title = titleIn(read.events);
+            if (title) return onTitle(named(title));
+            if (done) return undefined;
+        }
+    } catch {
+        return undefined;
+    }
+};
+
 /* Resolves to { kind: 'done' | 'error', payload } for a streamed answer, or { kind: 'json', payload, status }
  * when the server answered without a model call (a refusal, no provider, nothing matched). An abort rejects
  * with the AbortError fetch raises. */
-export async function streamAsk({ body, signal, onToken }) {
+export async function streamAsk({ body, signal, onToken, onTitle }) {
     const response = await fetch(`${env.API_URI}${env.AI_ASK_STREAM}`, {
         method: "POST",
         headers: headers(),
@@ -66,9 +88,17 @@ export async function streamAsk({ body, signal, onToken }) {
         if (value) buffer += decoder.decode(value, { stream: !done });
         const { events, rest } = readSse(done ? `${buffer}\n\n` : buffer);
         buffer = rest || "";
-        for (const event of events) {
+        for (const [index, event] of events.entries()) {
             if (event.event === "token") onToken(String(event.text || ""));
-            else if (event.event === "done" || event.event === "error") return { kind: event.event, payload: event };
+            else if (event.event === "error") return { kind: "error", payload: event };
+            else if (event.event === "done") {
+                const title = titleIn(events.slice(index + 1));
+                if (typeof onTitle === "function") {
+                    if (title) onTitle(named(title));
+                    else if (!done) readTitle(reader, decoder, buffer, onTitle);
+                }
+                return { kind: "done", payload: event };
+            }
         }
         if (done) return { kind: "error", payload: { event: "error", code: "stream_ended" } };
     }

@@ -209,7 +209,7 @@ useTaskSequenceSource(viewRoot);
 const project = inject('selectedProject');
 const { start: watchAgents } = useProjectAgents();
 watch(() => project.value?._id, (id) => { if (id) watchAgents(id); }, { immediate: true });
-const tagsOn = computed(() => checkApps('tags') && checkPermission('task.task_tag', project.value?.isGlobalPermission) !== null);
+const tagsOn = computed(() => Boolean(checkApps('tags')) && checkPermission('task.task_tag', project.value?.isGlobalPermission) !== null);
 const companyId = inject('$companyId');
 const searchedTask = inject('searchedTask');
 const showArchiveVar = inject("showArchived");
@@ -222,7 +222,7 @@ provide('listRowEdit', rowEdit);
 const catalogue = computed(() => columnCatalogue('table', {
     tagsOn: tagsOn.value,
     priorityOn: rowEdit.showPriority.value,
-    estimateOn: checkApps('TimeEstimates') && checkPermission('task.task_estimated_hours', project.value?.isGlobalPermission) !== null,
+    estimateOn: Boolean(checkApps('TimeEstimates')) && checkPermission('task.task_estimated_hours', project.value?.isGlobalPermission) !== null,
     startOn: checkPermission('task.task_start_date', project.value?.isGlobalPermission) !== null,
     fields: rowEdit.fields.defs.value
 }));

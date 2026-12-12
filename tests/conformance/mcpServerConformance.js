@@ -10,8 +10,8 @@ const { authorizeWithSdk, memoryProvider } = require('../support/mcpOAuthClient'
 
 /* Runs the official MCP conformance suite in server mode against /mcp with MCP_OAUTH=both on a throwaway
  * database. The suite's server scenarios send no credentials, so a pass-through proxy adds the bearer
- * token a real OAuth client would hold; everything else reaches the app untouched. The suite needs Node
- * 22 (fs.globSync), so it is installed on its own and run with CONFORMANCE_NODE, the path to a Node 22. */
+ * token a real OAuth client would hold; everything else reaches the app untouched. The suite is installed
+ * on its own and needs Node 22 or newer (fs.globSync); CONFORMANCE_NODE points it at another Node binary. */
 
 const SUITE = '@modelcontextprotocol/conformance';
 const SUITE_VERSION = '0.1.16';

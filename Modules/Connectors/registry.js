@@ -2,11 +2,11 @@ const fs = require('fs');
 const path = require('path');
 const logger = require('../../Config/loggerConfig');
 const { named } = require('../Agents/connectors/flag');
-const { validate } = require('./validate');
+const { validate, isTokenOnly } = require('./validate');
 const hosted = require('./hostedSignIn');
 
 const LOG = '[connectors]';
-const SIGN_IN = Object.freeze({ OAUTH: 'oauth', TOKEN: 'token' });
+const SIGN_IN = Object.freeze({ OAUTH: 'oauth', TOKEN: 'token', NONE: 'none' });
 const PROVIDERS_DIR = path.join(__dirname, 'providers');
 
 const instanceApp = (id) => {
@@ -68,12 +68,23 @@ const createRegistry = ({ dir = PROVIDERS_DIR } = {}) => {
     const get = (id) => definitions().get(String(id || '')) || null;
 
     /* How a person can sign in to this provider on this install: through an OAuth app (the company's, the instance's,
-     * or one the server registers for itself), or by pasting a token of their own. */
+     * or one the server registers for itself), by pasting a token of their own, or not at all. */
+    const signsUpItself = (id) => {
+        const definition = get(id);
+        return Boolean(definition && definition.auth.registration === 'dynamic');
+    };
     const signIns = (id, { companyApps = [] } = {}) => {
         const definition = get(id);
         if (!definition) return [];
-        const oauth = instanceApp(id) || companyApps.includes(id) || hosted.offers(id) || definition.auth.registration === 'dynamic';
+        if (definition.auth.none === true) return [SIGN_IN.NONE];
+        const oauth = !isTokenOnly(definition.auth)
+            && (instanceApp(id) || companyApps.includes(id) || hosted.offers(id) || signsUpItself(id) || definition.auth.discover === true);
         return [...(oauth ? [SIGN_IN.OAUTH] : []), ...(definition.auth.personalToken === true ? [SIGN_IN.TOKEN] : [])];
+    };
+    // A server that needs no sign-in, or takes a pasted key alone, has nothing an OAuth app could be set for.
+    const takesApp = (id) => {
+        const definition = get(id);
+        return Boolean(definition) && definition.auth.none !== true && definition.auth.discover !== true && !isTokenOnly(definition.auth);
     };
     const isOffered = (id, options) => !!get(id) && named().includes(id) && signIns(id, options).length > 0;
     const offered = (options) => list().filter((definition) => isOffered(definition.id, options));
@@ -86,7 +97,7 @@ const createRegistry = ({ dir = PROVIDERS_DIR } = {}) => {
         return scopesIn(definition, products);
     };
 
-    return { list, get, isOffered, offered, switchedOn, scopesFor, scopesIn, signIns, SIGN_IN };
+    return { list, get, isOffered, offered, switchedOn, scopesFor, scopesIn, signIns, signsUpItself, takesApp, SIGN_IN };
 };
 
 module.exports = { ...createRegistry(), createRegistry, scopesIn, SIGN_IN };

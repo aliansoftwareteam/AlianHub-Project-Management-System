@@ -135,6 +135,7 @@
                                 <template v-else>
                                     <strong v-if="actorName(it)">{{ actorName(it) }}</strong>
                                     <span v-else-if="it.taskName" class="ibx__strong">{{ it.taskName }}</span>
+                                    <span v-if="requesterEmail(it)" class="ibx__sub" data-test="inbox-requester-email">{{ requesterEmail(it) }}</span>
                                 </template>
                             </span>
                             <span v-if="it.agent" class="ah-chip ah-chip--agent ibx__agent">{{ $t('Inbox.agent_tag') }}</span>
@@ -192,6 +193,10 @@
                                 <template v-if="it.kind === 'approval'">
                                     <button type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy" @click="decide(it, 'approved')">{{ $t('Inbox.approve') }}</button>
                                     <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" :disabled="busy" @click="decide(it, 'rejected')">{{ $t('Inbox.decline') }}</button>
+                                </template>
+                                <template v-else-if="isConnectRequest(it) && it.unread">
+                                    <button type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy" data-test="inbox-connect-approve" @click="decideConnect(it, 'approve')">{{ $t('Inbox.approve') }}</button>
+                                    <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" :disabled="busy" data-test="inbox-connect-decline" @click="decideConnect(it, 'decline')">{{ $t('Inbox.decline') }}</button>
                                 </template>
                                 <template v-else-if="it.kind === 'reminder'">
                                     <button v-if="it.unread" type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy" @click="markDone(it)">{{ $t('Inbox.done') }}</button>
@@ -301,6 +306,7 @@ import { noticeTextOf } from '@/views/Ai/rateAlerts';
 import { escapeHtml } from '@/utils/notificationHtml';
 import { clockText, dayText, fullText } from '@/utils/clockText';
 import { renderNotice } from './renderNotice';
+import { connectorApi } from '@/views/Integrations/connectorApi';
 import { SNOOZE_PRESETS, formatWhen, resolveTimeZone, snoozeTarget, toZonedInput } from './snoozePresets';
 import { laterStorageKey, migrateLegacyLater } from './laterMigration';
 import { wakeTimer } from './snoozeWake';
@@ -787,6 +793,39 @@ const decide = async (it, status) => {
     );
 };
 
+/* A member's request to connect an app (task 116): an admin answers it here, and the notice is done either way. */
+const isCustomAppRequest = (it) => it.changeType === 'connector_custom_app_request' && Boolean(it.changeData?.serverId);
+const isConnectRequest = (it) => isCustomAppRequest(it)
+    || (it.changeType === 'connector_connect_request' && Boolean(it.changeData?.requestId || (it.changeData?.userId && it.changeData?.provider)));
+const requesterEmail = (it) => (isConnectRequest(it) ? String(it.changeData?.email || actorOf(it)?.Employee_Email || '') : '');
+// A notice sent before it carried the request's id finds the request by the member and the app.
+const connectRequestId = async (data) => {
+    if (data.requestId) return String(data.requestId);
+    const { requests = [] } = (await connectorApi.connectRequests()) || {};
+    const found = requests.find((r) => r.userId === String(data.userId) && r.provider === String(data.provider));
+    if (!found) throw Object.assign(new Error(''), { code: 'request_decided' });
+    return found.id;
+};
+const decideConnect = async (it, decision) => {
+    busy.value = true;
+    const app = it.changeData?.name || '';
+    try {
+        if (isCustomAppRequest(it)) await connectorApi.decideServer(String(it.changeData.serverId), decision);
+        else await connectorApi.decideRequest(await connectRequestId(it.changeData), decision);
+        showUndo(t(decision === 'approve' ? 'Inbox.connect_request_approved' : 'Inbox.connect_request_declined', { who: actorName(it) || t('Inbox.someone'), app }));
+    } catch (e) {
+        if (e?.code !== 'request_decided') {
+            $toast.error(e?.message || t('Inbox.action_failed'), { position: 'top-right' });
+            return;
+        }
+        $toast.info(t('Inbox.connect_request_already'), { position: 'top-right' });
+    } finally {
+        busy.value = false;
+    }
+    await markDone(it);
+    loadCounts();
+};
+
 const setReplyRef = (it, el) => { if (isExpanded(it)) replyEl = el; };
 const openReply = async (it) => {
     expanded.value = rowKey(it);
@@ -870,8 +909,8 @@ const open = (it) => {
         router.push({ name: 'Goal', params: { cid: companyId?.value, goalId: String(it.changeData.goalId) } }).catch(() => {});
         return;
     }
-    if (['connector_slack_bot_retired', 'connector_tool_changed'].includes(it.changeType) && router.hasRoute(CUSTOMIZE_ROUTE)) {
-        const query = it.changeType === 'connector_tool_changed' ? { tab: CUSTOMIZE_TAB.WORKSPACE } : {};
+    if (['connector_slack_bot_retired', 'connector_tool_changed', 'connector_connect_request', 'connector_connect_decided', 'connector_custom_app_request', 'connector_custom_app_decided'].includes(it.changeType) && router.hasRoute(CUSTOMIZE_ROUTE)) {
+        const query = ['connector_tool_changed', 'connector_connect_request', 'connector_custom_app_request'].includes(it.changeType) ? { tab: CUSTOMIZE_TAB.WORKSPACE } : {};
         router.push({ name: CUSTOMIZE_ROUTE, params: { cid: companyId?.value }, query }).catch(() => {});
         return;
     }
@@ -1097,6 +1136,7 @@ onUnmounted(() => {
 .ibx__what { font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ibx__what strong, .ibx__strong { font-weight: 600; color: var(--ink); }
 .ibx__dim { color: var(--ink-2); font-weight: 400; }
+.ibx__sub { display: block; color: var(--ink-2); font-weight: 400; font: var(--text-small); }
 .ibx__agent { height: 16px; padding: 0 4px; font-size: var(--fs-2xs, 8.5px); letter-spacing: .04em; text-transform: uppercase; }
 .ibx__when { margin-left: auto; font: 400 var(--fs-sm, 10px)/1 var(--font-ui); color: var(--ink-2); flex: none; }
 .ibx__body { color: var(--ink-label); line-height: 1.45; overflow-wrap: anywhere; }

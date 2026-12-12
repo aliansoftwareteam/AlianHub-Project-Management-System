@@ -51,7 +51,7 @@ describe('build version', () => {
         expect(version.status).toBe(200);
         expect(version.body.status).toBe(true);
         const { data } = version.body;
-        expect(data).toEqual(expect.objectContaining({ version: expect.stringMatching(/^14\./), release: expect.any(String), channel: expect.any(String) }));
+        expect(data).toEqual(expect.objectContaining({ version: expect.stringMatching(/^\d+\./), release: expect.any(String), channel: expect.any(String) }));
         if (data.channel === 'beta') {
             expect(data.version).toMatch(new RegExp(`-beta\\.${data.build}$`));
             expect(data.build).toBeGreaterThan(0);

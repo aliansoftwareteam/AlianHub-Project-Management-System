@@ -96,7 +96,6 @@ Use Resend in production for reliability. Nodemailer for development or self-hos
 |---------|---------|---------|
 | **Luxon** | 3.5.0 | Timezone-aware date/time handling |
 | **html-to-text** | 9.0.5 | Extract text from HTML |
-| **extract-zip** | 2.0.1 | Unzip files |
 
 ---
 

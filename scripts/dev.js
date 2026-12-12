@@ -69,8 +69,8 @@ process.on('unhandledRejection', err => {
 // ─── Stage 1 : Pre-flight ─────────────────────────────────────────────────────
 function checkNode() {
   const major = Number(process.version.match(/^v(\d+)/)[1]);
-  if (major < 20) {
-    fatal(`Node.js v20+ required — found ${process.version}.\nInstall from https://nodejs.org or use nvm.`);
+  if (major < 24) {
+    fatal(`Node.js v24+ required — found ${process.version}.\nInstall from https://nodejs.org or use nvm.`);
   }
   tick(`Node.js ${process.version}`);
 }

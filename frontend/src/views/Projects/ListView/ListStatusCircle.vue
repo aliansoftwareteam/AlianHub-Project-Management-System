@@ -21,7 +21,9 @@
         aria-haspopup="dialog"
         :aria-expanded="open ? 'true' : 'false'"
         @click.stop="open = true"
-    ><span class="lv2__status-dot" aria-hidden="true"></span></button>
+    >
+        <span class="lv2__status-dot" :class="{ 'lv2__status-dot--diamond': diamond }" aria-hidden="true"></span>
+    </button>
     <span
         v-else
         class="lv2__status"
@@ -30,7 +32,9 @@
         role="img"
         :aria-label="t('List.cell_value', { field: t('List.status'), value: name })"
         :title="name"
-    ><span class="lv2__status-dot" aria-hidden="true"></span></span>
+    >
+        <span class="lv2__status-dot" :class="{ 'lv2__status-dot--diamond': diamond }" aria-hidden="true"></span>
+    </span>
     <Sidebar
         v-if="editable"
         v-model:visible="open"
@@ -56,6 +60,7 @@ defineOptions({ name: "ListStatusCircle" });
 
 const props = defineProps({
     task: { type: Object, required: true },
+    diamond: { type: Boolean, default: false },
     statuses: { type: Array, default: () => [] },
     editable: { type: Boolean, default: false },
     chip: { type: Boolean, default: false }

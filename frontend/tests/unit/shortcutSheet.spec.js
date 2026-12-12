@@ -91,7 +91,7 @@ describe('the ? sheet', () => {
         expect(dialog.getAttribute('aria-modal')).toBe('true');
         expect(dialog.contains(document.activeElement)).toBe(true);
         const groups = Array.from(dialog.querySelectorAll('.ksh__group-title')).map((el) => el.textContent.trim());
-        expect(groups).toEqual(['general', 'navigation', 'task', 'inbox', 'create', 'palette', 'docs'].map((g) => `Shortcuts.group_${g}`));
+        expect(groups).toEqual(['general', 'navigation', 'task', 'inbox', 'create', 'palette', 'docs', 'ask'].map((g) => `Shortcuts.group_${g}`));
         expect(dialog.querySelectorAll('kbd.ah-kbd').length).toBeGreaterThanOrEqual(SHORTCUTS.length - 2);
     });
 

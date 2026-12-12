@@ -65,6 +65,10 @@ export default {
     ...en,
     Projects: {
         ...en.Projects,
+        list_status_shape: "Formato do status na lista",
+        list_status_shape_for: "Formato do status na lista para {name}",
+        status_shape_circle: "Círculo",
+        status_shape_diamond: "Losango",
         tasks: "Tarefas",
         save: "Salvar",
         cancel: "Cancelar",

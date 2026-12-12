@@ -21,7 +21,7 @@ Open `http://<host>:4000`. A fresh database sends you to the setup page; see [Fi
 
 | Piece | Purpose |
 |---|---|
-| `app` | AlianHub: `ghcr.io/aliansoftwareteam/alianhub:${ALIANHUB_VERSION:-latest}` (Node 20, the built web app served by the API) |
+| `app` | AlianHub: `ghcr.io/aliansoftwareteam/alianhub:${ALIANHUB_VERSION:-latest}` (Node 24, the built web app served by the API) |
 | `mongo` | MongoDB 7, on the project network only (not published on the host) |
 | `coturn` | Optional TURN relay for calls, only with `--profile calling` |
 | volume `<project>_alianhub_mongo_data` | the databases (`/data/db`) |

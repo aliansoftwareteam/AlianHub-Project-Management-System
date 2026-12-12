@@ -425,6 +425,8 @@ const connectorRegistrationsSchema = new Schema(schema.connectorRegistrations, {
 connectorRegistrationsSchema.index({ companyId: 1, provider: 1 }, { unique: true, name: 'one_per_provider' });
 const connectorToolsSchema = new Schema(schema.connectorTools, {strict: true, timestamps: false});
 connectorToolsSchema.index({ companyId: 1, provider: 1, tool: 1 }, { unique: true, name: 'one_per_tool' });
+const connectionToolsSchema = new Schema(schema.connectionTools, {strict: true, timestamps: false});
+connectionToolsSchema.index({ companyId: 1, connectionId: 1, tool: 1 }, { unique: true, name: 'one_per_connection_tool' });
 const connectorServersSchema = new Schema(schema.connectorServers, {strict: true, timestamps: false});
 connectorServersSchema.index({ companyId: 1, url: 1 }, { unique: true, name: 'one_per_address' });
 const connectorQuotasSchema = new Schema(schema.connectorQuotas, {strict: true, timestamps: false});
@@ -483,6 +485,8 @@ const platformAuditSchema = new Schema(schema.platformAudit, {strict: true, time
 platformAuditSchema.index({ at: 1 }, { expireAfterSeconds: 400 * 24 * 60 * 60, name: 'kept_400_days' });
 const mailQueueSchema = new Schema(schema.mailQueue, {strict: true, timestamps: false, minimize: false});
 mailQueueSchema.index({ sendAfter: 1 });
+const systemSchema = new Schema(schema.system, {strict: true, timestamps: false});
+const updateHistorySchema = new Schema(schema.updateHistory, {strict: true, timestamps: false});
 
 const cspReportsSchema = new Schema(schema.cspReports, {strict: true, timestamps: false});
 cspReportsSchema.index({ day: 1, directive: 1, blockedHost: 1, documentPath: 1 }, { unique: true, name: 'report_key' });
@@ -675,6 +679,7 @@ module.exports = {
     connectorQuotasSchema,
     connectorRegistrationsSchema,
     connectorToolsSchema,
+    connectionToolsSchema,
     connectorServersSchema,
     instructionPatternsSchema,
     agentSessionsSchema,
@@ -752,5 +757,7 @@ module.exports = {
     refferalmapping,
     globalSettingsSchema,
     schemaVersionsSchema,
-    instanceSettingsSchema
+    instanceSettingsSchema,
+    systemSchema,
+    updateHistorySchema
 };

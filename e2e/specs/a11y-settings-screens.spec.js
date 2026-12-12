@@ -59,7 +59,7 @@ const SCREENS = [
         name: 'Project details',
         async open(page, { state, owner }) {
             const project = await createProject(owner.api, { name: `A11Y SETTINGS ${uniqueSuffix()}`, assigneeIds: [owner.uid], createdBy: owner.uid });
-            await page.goto(`/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail`);
+            await page.goto(`/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail&section=setup`);
             await expect(page.getByRole('region', { name: 'Agents in this project' })).toBeVisible();
             await page.waitForLoadState('networkidle');
         },

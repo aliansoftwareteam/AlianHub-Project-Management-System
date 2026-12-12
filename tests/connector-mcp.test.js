@@ -52,7 +52,6 @@ beforeEach(() => {
     Object.assign(process.env, ENV);
     Object.keys(mockDb.store).forEach((k) => { mockDb.store[k].length = 0; });
     jest.clearAllMocks();
-    mcpClient.forget();
     server = fakeMcpServer.create();
     safeFetch.mockImplementation((url, opts) => server.handle(url, opts));
     connected();
@@ -137,10 +136,10 @@ describe('a read through the app\'s MCP server', () => {
         expect((await read()).text).toContain('Found 2 notes');
     });
 
-    it('lists the server\'s tools once per provider for a while, not on every call', async () => {
+    it('lists the server\'s tools again on every call, so nothing is kept between them', async () => {
         await read();
         await read({ query: 'board' });
-        expect(rpcs().filter((r) => r === 'tools/list')).toHaveLength(1);
+        expect(rpcs().filter((r) => r === 'tools/list')).toHaveLength(2);
         expect(server.calls).toHaveLength(2);
     });
 
@@ -236,5 +235,21 @@ describe('the egress path of an MCP request', () => {
 
     it('is refused outside a workspace', async () => {
         await expect(agentFetch.callMcp(fakeMcpServer.URL, { hosts: [fakeMcpServer.HOST] })).rejects.toMatchObject({ code: 'no_workspace' });
+    });
+});
+
+describe('what a server says about itself', () => {
+    it('takes its description, else the first paragraph of its instructions without headings', () => {
+        expect(mcpClient.overviewOf({ description: ' Search and edit  your pages. ', instructions: 'ignored' })).toBe('Search and edit your pages.');
+        expect(mcpClient.overviewOf({ instructions: '# Notes\n\nUse these tools to read notes.\nThey are fast.\n\nSecond paragraph.' })).toBe('Use these tools to read notes. They are fast.');
+        expect(mcpClient.overviewOf({})).toBe('');
+        expect(mcpClient.overviewOf()).toBe('');
+    });
+
+    it('strips control characters and cuts a long text at a word', () => {
+        expect(mcpClient.overviewOf({ description: 'a\u0000b\u0007c' })).toBe('abc');
+        const long = mcpClient.overviewOf({ description: 'word '.repeat(200) });
+        expect(long.length).toBeLessThanOrEqual(401);
+        expect(long.endsWith('word…')).toBe(true);
     });
 });

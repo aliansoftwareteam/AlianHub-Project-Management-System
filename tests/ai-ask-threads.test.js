@@ -91,8 +91,11 @@ const seedThread = (over = {}) => db(over.companyId || C).seed(THREADS, {
     ...over,
 });
 
+// The naming call after a first answer gets no name back here, so the thread keeps its question as its title;
+// naming has its own tests below.
 const answering = (content, { deltas } = {}) => {
     const chat = jest.fn(async (opts) => {
+        if (opts.maxTokens === threads.LIMITS.NAME_TOKENS) return { content: '', totalTokens: 1, model: 'm-1' };
         if (deltas && typeof opts.onText === 'function') deltas.forEach((delta) => opts.onText(delta));
         return { content, totalTokens: 42, model: 'm-1' };
     });
@@ -141,7 +144,7 @@ describe('thread routes are private to their owner', () => {
 
         expect(res.body.status).toBe(true);
         expect(res.body.data.threads.map((t) => t.title)).toEqual(['newer', 'older']);
-        expect(res.body.data.threads[0]).toEqual({ id: expect.any(String), title: 'newer', turns: 1, lastTurnAt: expect.any(Date) });
+        expect(res.body.data.threads[0]).toEqual({ id: expect.any(String), title: 'newer', turns: 1, lastTurnAt: expect.any(Date), pinnedAt: null });
     });
 
     it('never shows, renames or deletes another person\'s thread, admins included', async () => {
@@ -150,7 +153,7 @@ describe('thread routes are private to their owner', () => {
         require('../Config/permissionGuard').getRoleType.mockResolvedValue(1);
 
         expect((await call(threads.getThread, { params: { id } })).statusCode).toBe(404);
-        expect((await call(threads.renameThread, { params: { id }, body: { title: 'mine now' } })).statusCode).toBe(404);
+        expect((await call(threads.updateThread, { params: { id }, body: { title: 'mine now' } })).statusCode).toBe(404);
         const removed = await call(threads.deleteThread, { params: { id } });
         expect(removed.statusCode).toBe(404);
         expect(removed.body).toMatchObject({ status: false, code: 'thread_not_found' });
@@ -165,9 +168,9 @@ describe('thread routes are private to their owner', () => {
         expect(opened.body.data).toMatchObject({ id, title: 'What is the budget?' });
         expect(opened.body.data.turns[0]).toMatchObject({ turnId: '6f00000000000000000000f1', question: 'What is the budget?', answer: 'It is 12k [OPS-1].', model: 'm-1' });
 
-        expect((await call(threads.renameThread, { params: { id }, body: { title: '  Budget  ' } })).body.status).toBe(true);
+        expect((await call(threads.updateThread, { params: { id }, body: { title: '  Budget  ' } })).body.status).toBe(true);
         expect(stored()[0].title).toBe('Budget');
-        expect((await call(threads.renameThread, { params: { id }, body: { title: '  ' } })).body).toMatchObject({ status: false, code: 'title_required' });
+        expect((await call(threads.updateThread, { params: { id }, body: { title: '  ' } })).body).toMatchObject({ status: false, code: 'title_required' });
 
         expect((await call(threads.deleteThread, { params: { id } })).body.status).toBe(true);
         expect(stored()).toEqual([]);
@@ -209,7 +212,7 @@ describe('a token narrowed to projects cannot read threads', () => {
     it('is refused by every thread handler', async () => {
         const mine = seedThread();
         const id = String(mine._id);
-        for (const [handler, params] of [[threads.listThreads, {}], [threads.getThread, { id }], [threads.deleteThread, { id }], [threads.renameThread, { id }]]) {
+        for (const [handler, params] of [[threads.listThreads, {}], [threads.getThread, { id }], [threads.deleteThread, { id }], [threads.updateThread, { id }]]) {
             const res = await call(handler, { params, apiToken: narrowed, body: { title: 'x' } });
             expect(res.statusCode).toBe(403);
             expect(res.body).toMatchObject({ status: false, code: 'token_limited_to_projects' });
@@ -417,6 +420,113 @@ describe('follow-ups', () => {
         expect(mine.map((t) => t.title)).not.toContain('t0');
         expect(mine.map((t) => t.title)).toContain('budget');
         expect(stored().some((t) => t.title === 'bobs')).toBe(true);
+    });
+});
+
+describe('a thread names itself', () => {
+    const naming = (answer, name) => {
+        const chat = jest.fn(async (opts) => (opts.maxTokens === threads.LIMITS.NAME_TOKENS
+            ? { content: name, totalTokens: 5, model: 'm-1' }
+            : { content: answer, totalTokens: 42, model: 'm-1' }));
+        getProvider.mockReturnValue({ chat });
+        return chat;
+    };
+
+    it('cleans what the model sends: a label, quotes, a full stop and citation marks', () => {
+        expect(threads.cleanName('Title: "Budget review."')).toBe('Budget review');
+        expect(threads.cleanName('Budget owner [OPS-1].\nMore text')).toBe('Budget owner');
+        expect(threads.cleanName('  ')).toBe('');
+    });
+
+    it('takes a short model title after its first answer and sends it after done', async () => {
+        seedTask(OPS);
+        const chat = naming('Budget is 12k [OPS-1].', 'Title: "Budget review."');
+
+        const events = eventsOf(await stream({ body: { question: 'what is the budget for the ops team this quarter' } }));
+
+        expect(events.map((e) => e.event).slice(-2)).toEqual(['done', 'title']);
+        const done = events.find((e) => e.event === 'done');
+        expect(events[events.length - 1]).toEqual({ event: 'title', threadId: done.threadId, title: 'Budget review' });
+        expect(stored()[0]).toMatchObject({ title: 'Budget review', titleBy: 'model' });
+        expect(chat.mock.calls[1][0].spend).toEqual({ feature: FEATURES.ASK, companyId: C, userId: ALICE });
+    });
+
+    it('keeps the question as the title when naming fails, and tries again on the next question', async () => {
+        seedTask(OPS);
+        getProvider.mockReturnValue({ chat: jest.fn(async (opts) => {
+            if (opts.maxTokens === threads.LIMITS.NAME_TOKENS) throw new Error('out of credit');
+            return { content: 'Budget is 12k [OPS-1].', totalTokens: 42, model: 'm-1' };
+        }) });
+
+        const first = eventsOf(await stream({ body: { question: 'what is the budget' } }));
+        expect(first.some((e) => e.event === 'title')).toBe(false);
+        expect(stored()[0]).toMatchObject({ title: 'what is the budget', titleBy: 'question' });
+
+        naming('Alice owns it [OPS-1].', 'Budget owner');
+        const threadId = first.find((e) => e.event === 'done').threadId;
+        await stream({ body: { question: 'who owns it', threadId } });
+        expect(stored()[0]).toMatchObject({ title: 'Budget owner', titleBy: 'model' });
+    });
+
+    it('never renames a thread again once named, nor replaces a name the person gave', async () => {
+        seedTask(OPS);
+        const named = seedThread({ title: 'My budget', titleBy: 'person' });
+        const chat = naming('Alice [OPS-1].', 'Something else');
+
+        const events = eventsOf(await stream({ body: { question: 'who owns it', threadId: String(named._id) } }));
+
+        expect(events.some((e) => e.event === 'title')).toBe(false);
+        expect(chat).toHaveBeenCalledTimes(1);
+        expect(stored()[0].title).toBe('My budget');
+    });
+});
+
+describe('pinning and renaming a thread', () => {
+    it('pins one to the top, the latest pin first, and unpins it back into date order', async () => {
+        const old = seedThread({ title: 'old', lastTurnAt: new Date('2026-09-01T00:00:00Z') });
+        seedThread({ title: 'new', lastTurnAt: new Date('2026-09-10T00:00:00Z') });
+        const mid = seedThread({ title: 'mid', lastTurnAt: new Date('2026-09-05T00:00:00Z') });
+        const titles = async () => (await call(threads.listThreads)).body.data.threads.map((t) => t.title);
+
+        const pinned = await call(threads.updateThread, { params: { id: String(old._id) }, body: { pinned: true } });
+        expect(pinned.body).toMatchObject({ status: true, data: { id: String(old._id), pinnedAt: expect.any(Date) } });
+        expect(await titles()).toEqual(['old', 'new', 'mid']);
+
+        await new Promise((resolve) => { setTimeout(resolve, 5); });
+        await call(threads.updateThread, { params: { id: String(mid._id) }, body: { pinned: true } });
+        expect(await titles()).toEqual(['mid', 'old', 'new']);
+
+        await call(threads.updateThread, { params: { id: String(mid._id) }, body: { pinned: false } });
+        expect(await titles()).toEqual(['old', 'new', 'mid']);
+        expect((await call(threads.listThreads)).body.data.threads[2].pinnedAt).toBeNull();
+    });
+
+    it('refuses a change that names nothing, and a pinned that is not true or false', async () => {
+        const id = String(seedThread()._id);
+        expect((await call(threads.updateThread, { params: { id }, body: {} })).body).toMatchObject({ status: false, code: 'nothing_to_change' });
+        expect((await call(threads.updateThread, { params: { id }, body: { pinned: 'yes' } })).body).toMatchObject({ status: false, code: 'pinned_not_boolean' });
+        expect(stored()[0].pinnedAt).toBeUndefined();
+    });
+
+    it('marks a rename as the person\'s own, and leaves the pin alone', async () => {
+        const id = String(seedThread({ pinnedAt: new Date('2026-09-01T00:00:00Z') })._id);
+        await call(threads.updateThread, { params: { id }, body: { title: 'Budget' } });
+        expect(stored()[0]).toMatchObject({ title: 'Budget', titleBy: 'person', pinnedAt: new Date('2026-09-01T00:00:00Z') });
+    });
+
+    it('keeps a new thread even when every older one is pinned, dropping the oldest pin instead', async () => {
+        seedTask(OPS);
+        for (let i = 0; i < threads.LIMITS.THREADS; i += 1) {
+            seedThread({ title: `p${i}`, lastTurnAt: new Date(2026, 0, 1 + i), pinnedAt: new Date(2026, 1, 1 + i) });
+        }
+        answering('Budget [OPS-1].');
+
+        await stream({ body: { question: 'budget' } });
+
+        const mine = stored().filter((t) => t.ownerId === ALICE);
+        expect(mine).toHaveLength(threads.LIMITS.THREADS);
+        expect(mine.some((t) => !t.pinnedAt)).toBe(true);
+        expect(mine.map((t) => t.title)).not.toContain('p0');
     });
 });
 

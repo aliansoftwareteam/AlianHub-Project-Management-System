@@ -4,7 +4,7 @@ How to run, test and change AlianHub. Operators read [ADMIN-GUIDE.md](ADMIN-GUID
 
 ## Run it
 
-Node 20 (`engines` in `package.json`) and a MongoDB you can reach.
+Node 24 (`engines` in `package.json`) and a MongoDB you can reach.
 
 ```bash
 npm ci && (cd frontend && npm ci)
@@ -230,6 +230,8 @@ The web app can be installed (`frontend/public/manifest.webmanifest`, icons draw
 **Withdrawing it.** `APP_SHELL_WORKER=off` makes `/sw.js` answer with a worker that deletes every cache of the address, unregisters itself and handles no request (`Config/appShellWorker.js`), and with an `X-App-Shell-Worker: withdrawn` header. Each browser installs that worker on its next page load; the app asks for the header (one `HEAD /sw.js` per load) before it registers, and when it is there removes the registration and the caches itself and does not register again. Unset the variable to bring the worker back.
 
 **Why it cannot loop.** A worker shipped in June 2026 (`/service-worker.js`) was withdrawn after a reload loop: registered from `index.html` in every environment, it answered every same-origin GET from its cache, the dev server's unhashed bundles included. This one is registered by production builds only, answers by exact name only files whose names carry a content hash, and never reloads a page. The two reloads the app does on its own account are the Reload button of the notice, and the offline start screen (`components/offline/OfflineStart.vue`), which reloads only after `GET /version` has answered.
+
+**Installing.** The app never shows an install pop-up of its own. `frontend/src/serviceWorker/installPrompt.js` (started from `main.js`) keeps the browser's `beforeinstallprompt` event instead of letting it show, and offers it in three places that share that one event: the profile menu (`components/organisms/Shell/InstallAppItem.vue`), the **Install app** section of My settings (`views/Settings/MySettings/InstallAppSection.vue`) and a button in the My settings header (`#top_section`). Only Chromium browsers fire that event, and only on a secure address, outside incognito, when the app is not installed. Where there is no event, `installState()` picks the line the section shows: `standalone` (running as the installed app, `display-mode: standalone` or `navigator.standalone`), `installed` (`appinstalled` fired in this tab), `insecure`, `ios` (any iOS browser, iPadOS Safari included through `maxTouchPoints`: Share → Add to Home Screen), `firefoxAndroid` (⋮ → Install), `firefox`, `chromium` (no offer: already installed or dismissed), `safari` (File → Add to Dock, Safari 17+) or `unsupported`. Safari and Firefox cannot be asked from the page, and no browser lets a page uninstall the app. Tests: `frontend/tests/unit/installAppSection.spec.js` and the header block in `agentPreferences.spec.js`.
 
 **Push.** The Firebase push worker keeps its own scope (`/firebase-cloud-messaging-push-scope`); a scope holds one worker, and `/` is the shell's.
 

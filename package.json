@@ -1,6 +1,6 @@
 {
   "name": "alian-hub-v3",
-  "version": "14.46.3",
+  "version": "15.0.1",
   "description": "AlianHub — the open-source, self-hosted project management system. Multi-tenant, real-time, customizable. An open-source alternative to Jira, Asana, Monday, Linear, and ClickUp.",
   "keywords": [
     "project-management",
@@ -39,11 +39,10 @@
   },
   "main": "index.js",
   "engines": {
-    "node": "20.x"
+    "node": "24.x"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.96.0",
-    "@aws-sdk/client-iam": "3.864.0",
     "@aws-sdk/client-s3": "3.864.0",
     "@aws-sdk/client-ses": "^3.1045.0",
     "@aws-sdk/s3-request-presigner": "3.864.0",
@@ -60,16 +59,13 @@
     "@opentelemetry/sdk-node": "0.222.0",
     "@socket.io/admin-ui": "^0.5.1",
     "archiver": "7.0.1",
-    "atob": "2.1.2",
     "axios": "^1.12.2",
     "bcrypt": "6.0.0",
     "body-parser": "1.20.3",
-    "chargebee": "2.19.0",
     "cors": "2.8.5",
     "dotenv": "16.4.7",
     "express": "4.21.2",
     "express-rate-limit": "^7.4.1",
-    "extract-zip": "2.0.1",
     "firebase-admin": "13.0.1",
     "helmet": "^8.0.0",
     "html-to-text": "9.0.5",

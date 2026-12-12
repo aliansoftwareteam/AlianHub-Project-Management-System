@@ -16,7 +16,7 @@ test.describe('agent settings as a member', () => {
 
         try {
             await signInThroughForm(page, { email, password: state.password, companyId: state.companyId });
-            await page.goto(`/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail`);
+            await page.goto(`/#/${state.companyId}/project/${project._id}/p?tab=ProjectDetail&section=setup`);
             await expect(page.getByText(project.ProjectName).first()).toBeVisible();
             await page.waitForLoadState('networkidle');
 

@@ -15,6 +15,19 @@ Tasks sit in rows. If the project has several lists, each list has a heading. Op
 - Tick the box beside tasks to change many at once. A bar shows how many are selected.
 - A group that has more tasks than fit shows **Load more**.
 
+## Choose a status shape
+
+Use a diamond to make a task type such as **Epic** easy to spot in List. Both shapes show the task's current status colour. If you can change the task's status, select the marker to open the status picker.
+
+1. Open **Settings**, then **Projects**.
+2. On the project's card, select **Task Type**.
+3. In **List status shape**, choose **Circle** or **Diamond** for each type you want to change.
+4. Select **Submit**.
+
+The shape is set separately from the task type icon. Types you add by hand, including **Epic**, start with **Circle**. Projects created from templates or generated with AI use **Diamond** for Epic types by default and keep any shape already set.
+
+The setting applies to List rows in the task's home project. Rows linked from another project and status markers in other views use the standard circle.
+
 ## Good to know
 
 - Only one sort works at a time, and it sorts the tasks that are loaded. When some tasks are still waiting to load, the List says "Only the (number) loaded tasks are sorted."

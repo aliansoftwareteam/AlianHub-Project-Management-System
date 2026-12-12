@@ -7,16 +7,18 @@ jest.mock('../utils/commonFunctions', () => ({ removeCache: jest.fn() }));
 jest.mock('../Modules/AICore/llmProvider', () => ({ getProvider: jest.fn() }));
 
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { settingsCollectionDocs } = require('../Config/collections');
 const { removeCache } = require('../utils/commonFunctions');
-const { createTemplate } = require('../Modules/ProjectTemplates/controller');
+const { getProvider } = require('../Modules/AICore/llmProvider');
+const { createTemplate, createTemplateWithAI } = require('../Modules/ProjectTemplates/controller');
 
 const COMPANY = '6f00000000000000000cd001';
 
-const run = async (body) => {
+const run = async (body, handler = createTemplate) => {
     const res = { statusCode: 200 };
     res.status = (code) => { res.statusCode = code; return res; };
     res.json = (payload) => { res.body = payload; return res; };
-    await createTemplate({ body, headers: { companyid: COMPANY } }, res);
+    await handler({ body, headers: { companyid: COMPANY } }, res);
     return res;
 };
 
@@ -62,5 +64,33 @@ describe('creating a custom project template with bad input (PRJ-06)', () => {
         expect(res.body).toEqual(expect.objectContaining({ status: true, data: { _id: 't1', TemplateName: 'Complete' } }));
         expect(mockCrud).toHaveBeenCalledWith(COMPANY, { type: SCHEMA_TYPE.PROJECT_TEMPLATES, data: { TemplateName: 'Complete' } }, 'save');
         expect(removeCache).toHaveBeenCalledWith(`project_template_${COMPANY}`);
+    });
+});
+
+describe('generating a project template with AI', () => {
+    test.each([
+        [[], 'diamond'],
+        [[{ key: 5, name: 'Epic', value: 'epic', statusShape: 'circle' }], 'circle'],
+    ])('uses existing settings %j for the Epic shape %s', async (settings, shape) => {
+        mockCrud.mockResolvedValueOnce([
+            { name: settingsCollectionDocs.TASK_TYPE, settings },
+            { name: settingsCollectionDocs.TASK_STATUS, settings: [] },
+            { name: settingsCollectionDocs.PROJECT_STATUS, settings: [] },
+        ]);
+        getProvider.mockReturnValueOnce({
+            chat: async () => ({ content: JSON.stringify({
+                TemplateTaskType: [{ name: 'Epic', value: 'epic' }, { name: 'Bug', value: 'bug' }],
+                taskStatusData: [{ name: 'Open', type: 'default_active' }],
+                projectStatusData: [{ value: 'open', type: 'default_active' }],
+            }) }),
+        });
+
+        const res = await run({ category: 'Engineering' }, createTemplateWithAI);
+
+        expect(res.statusCode).toBe(200);
+        expect(res.body.data.TemplateTaskType).toMatchObject([
+            { name: 'Epic', statusShape: shape },
+            { name: 'Bug', statusShape: 'circle' },
+        ]);
     });
 });

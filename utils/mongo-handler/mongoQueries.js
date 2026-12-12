@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const { handleConnection } = require("../../middlewares/mongoConnector/mongoConnection")
 const { connections, checkConnectionExists, closeConnection } = require("../../middlewares/mongoConnector/helper")
 const { markRetiring, clearRetiring } = require("../../middlewares/mongoConnector/retiring")
+const { databaseUrl } = require("./databaseUrl")
 const {
     timeSheetSchema,
     historySchema,
@@ -145,6 +146,7 @@ const {
     connectorQuotasSchema,
     connectorRegistrationsSchema,
     connectorToolsSchema,
+    connectionToolsSchema,
     connectorServersSchema,
     instructionPatternsSchema,
     agentSessionsSchema,
@@ -169,7 +171,9 @@ const {
     mailQueueSchema,
     pluginsSchema,
     pluginSettingsSchema,
-    pluginRegistrySchema
+    pluginRegistrySchema,
+    systemSchema,
+    updateHistorySchema
 } = require('./createSchema');
 
 
@@ -457,6 +461,8 @@ exports.checkType = (type) => {
             return connectorRegistrationsSchema
         case SCHEMA_TYPE.CONNECTOR_TOOLS:
             return connectorToolsSchema
+        case SCHEMA_TYPE.CONNECTION_TOOLS:
+            return connectionToolsSchema
         case SCHEMA_TYPE.CONNECTOR_SERVERS:
             return connectorServersSchema
         case SCHEMA_TYPE.INSTRUCTION_PATTERNS:
@@ -507,6 +513,10 @@ exports.checkType = (type) => {
             return pluginSettingsSchema
         case SCHEMA_TYPE.PLUGIN_REGISTRY:
             return pluginRegistrySchema
+        case SCHEMA_TYPE.SYSTEM:
+            return systemSchema
+        case SCHEMA_TYPE.UPDATE_HISTORY:
+            return updateHistorySchema
         default:
             return ""
     }
@@ -797,6 +807,8 @@ exports.tableType = (type) => {
                 return `${dbCollections.CONNECTOR_REGISTRATIONS}`
         case SCHEMA_TYPE.CONNECTOR_TOOLS:
                 return `${dbCollections.CONNECTOR_TOOLS}`
+        case SCHEMA_TYPE.CONNECTION_TOOLS:
+                return `${dbCollections.CONNECTION_TOOLS}`
         case SCHEMA_TYPE.CONNECTOR_SERVERS:
                 return `${dbCollections.CONNECTOR_SERVERS}`
         case SCHEMA_TYPE.INSTRUCTION_PATTERNS:
@@ -847,6 +859,10 @@ exports.tableType = (type) => {
                 return `${dbCollections.PLUGIN_SETTINGS}`
         case SCHEMA_TYPE.PLUGIN_REGISTRY:
                 return `${dbCollections.PLUGIN_REGISTRY}`
+        case SCHEMA_TYPE.SYSTEM:
+                return `${dbCollections.SYSTEM}`
+        case SCHEMA_TYPE.UPDATE_HISTORY:
+                return `${dbCollections.UPDATE_HISTORY}`
         default:
             return ""
     }
@@ -890,9 +906,7 @@ exports.dropCompanyDatabase = async (companyId) => {
             await settleSchemaInit(pooled.connection);
             closeConnection(companyId);
         }
-        const baseUrl = String(process.env.MONGODB_URL || '').replace(/\/+$/, '');
-        const connStr = baseUrl.startsWith('mongodb+srv') ? `${baseUrl}/${companyId}` : `${baseUrl}/${companyId}?authSource=admin`;
-        const connection = await mongoose.createConnection(connStr).asPromise();
+        const connection = await mongoose.createConnection(databaseUrl(process.env.MONGODB_URL, companyId)).asPromise();
         try {
             await connection.dropDatabase();
         } finally {

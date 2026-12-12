@@ -162,6 +162,7 @@
 .lv2__c-select, .lv2__c-title { justify-self: stretch; }
 .lv2__c-tags { justify-self: stretch; min-width: 0; }
 .lv2__row:hover { --lv2-row-tint: var(--surface-hover); background: var(--lv2-row-tint); }
+.lv2__row.is-flagged { --lv2-row-tint: var(--danger-bg); background: var(--lv2-row-tint); box-shadow: inset 3px 0 0 var(--danger); }
 .lv2__row.is-selected { --lv2-row-tint: var(--brand-tint); background: var(--lv2-row-tint); }
 .lv2__row.is-agent { box-shadow: inset 0 0 0 1.5px var(--rail); }
 .lv2__row.is-sub {
@@ -184,6 +185,7 @@
 }
 .lv2__disclose--none { visibility: hidden; }
 .lv2__name {
+    text-decoration: none;
     background: none; border: 0; padding: 0;
     font: var(--fw-strong, 600) var(--row-font)/var(--lh-snug, 1.3) var(--font-ui);
     color: var(--ink);
@@ -313,6 +315,13 @@ span.lv2__status { cursor: inherit; }
     border: 2px solid var(--lv2-status);
     background: transparent;
     transition: background var(--t-state) var(--ease);
+}
+.lv2__status-dot--diamond {
+    /* The rotated square matches the circle's 18px outer size. */
+    box-sizing: border-box;
+    width: 12.75px; height: 12.75px;
+    border-radius: 0;
+    transform: rotate(45deg);
 }
 .lv2__status.is-done .lv2__status-dot { background: var(--lv2-status); }
 button.lv2__status:hover .lv2__status-dot { background: color-mix(in srgb, var(--lv2-status) 25%, transparent); }

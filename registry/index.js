@@ -1,70 +1,23 @@
-const { SEED_PLUGINS } = require('./seed');
-const { validateManifest } = require('../Modules/Plugins/helpers/manifest');
+const express = require('express');
+const mongoose = require('mongoose');
+const rateLimit = require('express-rate-limit');
+const update = require('./routes/update');
 
-let catalog = [...SEED_PLUGINS];
+const PORT = process.env.REGISTRY_PORT || 3500;
+const MONGO_URL = process.env.REGISTRY_MONGO_URL || 'mongodb://localhost:27017/alianhub-registry';
 
-function searchPlugins(query = {}) {
-    let results = [...catalog];
+const app = express();
 
-    if (query.search) {
-        const q = query.search.toLowerCase();
-        results = results.filter((p) =>
-            p.name.toLowerCase().includes(q) ||
-            p.description.toLowerCase().includes(q) ||
-            (p.tags || []).some((t) => t.includes(q))
-        );
-    }
-    if (query.category) {
-        results = results.filter((p) => p.category === query.category);
-    }
-    if (query.featured) {
-        results = results.filter((p) => p.featured);
-    }
+app.use(express.json({ limit: '16kb' }));
+app.use(rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false }));
 
-    return results;
-}
+app.use('/v1/update', update);
 
-function getPluginById(pluginId) {
-    return catalog.find((p) => p.pluginId === pluginId) || null;
-}
+app.get('/health', (req, res) => res.json({ ok: true }));
 
-function publishPlugin(manifest) {
-    const { valid, errors } = validateManifest(manifest);
-    if (!valid) {
-        throw Object.assign(new Error(`Invalid manifest: ${errors.join('; ')}`), { statusCode: 400 });
-    }
-
-    const existing = catalog.findIndex((p) => p.pluginId === (manifest.pluginId || manifest.id));
-    const entry = {
-        pluginId: manifest.pluginId || manifest.id,
-        name: manifest.name,
-        description: manifest.description || '',
-        author: manifest.author || '',
-        icon: manifest.icon || '',
-        category: manifest.category || 'other',
-        latestVersion: manifest.version || manifest.latestVersion || '1.0.0',
-        minAppVersion: manifest.minAppVersion || '',
-        installCount: 0,
-        permissions: manifest.permissions || [],
-        entryPoints: manifest.entryPoints || {},
-        projectToggle: Boolean(manifest.projectToggle),
-        featured: Boolean(manifest.featured),
-        tags: manifest.tags || [],
-        pluginType: manifest.pluginType || 'feature',
-        hooks: manifest.hooks || [],
-        appUrl: manifest.appUrl || '',
-        sidebar: manifest.sidebar || null,
-        settingsPanel: manifest.settingsPanel || null,
-        widgets: manifest.widgets || [],
-    };
-    if (existing >= 0) {
-        catalog[existing] = { ...catalog[existing], ...entry };
-    } else {
-        catalog.push(entry);
-    }
-    return entry;
-}
-
-function getCatalog() { return catalog; }
-
-module.exports = { searchPlugins, getPluginById, publishPlugin, getCatalog };
+mongoose.connect(MONGO_URL).then(() => {
+    app.listen(PORT, () => console.log(`Registry listening on ${PORT}`));
+}).catch((err) => {
+    console.error(`Registry could not connect to MongoDB: ${err.message}`);
+    process.exit(1);
+});

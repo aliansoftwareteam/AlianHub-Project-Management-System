@@ -65,17 +65,21 @@ const handleApps = (what, statusText, run) => async (req, res) => {
     }
 };
 
-/* The providers a company app can be set for, with the display name, whether the instance already has an app,
- * whether this company has set one, and the exact redirect URI to register at the provider. Read-only: the screen
- * (072) cannot be drawn without it, and no write path reads it. */
+/* The providers that need a company app before anyone can connect, with the display name, whether this company has
+ * set one, and the exact redirect URI to register at the provider. An app that already signs in without one (an
+ * instance or hosted app, or one that signs AlianHub up itself) is left out unless this company set its own, so the
+ * list holds only work still to do. Read-only: the screen (072) cannot be drawn without it, and no write path reads it. */
 const appCatalog = (configured) => {
     const set = new Set(configured.map((app) => app.provider));
+    const ready = (id) => registry.signIns(id, { companyApps: [] }).includes(registry.SIGN_IN.OAUTH);
     return registry.list()
-        .filter((definition) => flag.named().includes(definition.id))
+        .filter((definition) => flag.named().includes(definition.id) && registry.takesApp(definition.id))
+        .filter((definition) => set.has(definition.id) || !ready(definition.id))
         .map((definition) => ({
             provider: definition.id,
             name: definition.name,
             hasInstanceApp: Boolean(apps.instanceApp(definition.id)),
+            selfRegisters: registry.signsUpItself(definition.id),
             companyAppSet: set.has(definition.id),
             redirectUri: connection.redirectUri(definition.id),
         }));

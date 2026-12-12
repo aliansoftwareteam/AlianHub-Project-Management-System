@@ -11,7 +11,7 @@ Neither layer runs in `npm test`, which stays unit + conventions only. CI runs b
 
 ## Running locally
 
-Requirements: Node 20, Docker, and a frontend build (the server serves `frontend/dist`).
+Requirements: Node 24, Docker, and a frontend build (the server serves `frontend/dist`).
 
 A fresh checkout has neither `@playwright/test` nor Chromium: run `npm install` (root and `frontend/`) and `npx playwright install chromium` before the first Playwright run.
 

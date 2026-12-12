@@ -61,6 +61,7 @@ const TASK_ACTIONS = Object.freeze({
     updateAttachments: entry([write('task.task_attachments')], { tasks: TASK_ID }),
     updateTaskCustomField: entry([write('task.task_custom_field')], { tasks: TASK_ID }),
     updateMarkAsFavourite: entry([VISIBLE], { tasks: TASK_ID }),
+    updateFlag: entry([write('task.task_status')], { tasks: TASK_ID }),
     // The web app sends this only for direct-message previews, which Chat.vue offers behind this key.
     updateLastMessageTime: entry([write('chat.one_to_one_chat')], { tasks: TASK_ID }),
     updateQueueList: entry([write('task.queue_list')], { tasks: TASK_ID }),

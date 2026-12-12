@@ -104,7 +104,8 @@
           "tagsArray",
           "checklistArray",
           "points",
-          "totalEstimatedTime"
+          "totalEstimatedTime",
+          "flagged"
         ],
         "permission": {
           "byField": {
@@ -117,7 +118,8 @@
             "tagsArray": "task.task_tag",
             "checklistArray": "task.task_checklist",
             "points": "task.task_estimated_hours",
-            "totalEstimatedTime": "task.task_estimated_hours"
+            "totalEstimatedTime": "task.task_estimated_hours",
+            "flagged": "task.task_status"
           }
         }
       },
@@ -395,7 +397,8 @@
           "tagsArray",
           "checklistArray",
           "points",
-          "totalEstimatedTime"
+          "totalEstimatedTime",
+          "flagged"
         ],
         "permission": {
           "byField": {
@@ -408,7 +411,8 @@
             "tagsArray": "task.task_tag",
             "checklistArray": "task.task_checklist",
             "points": "task.task_estimated_hours",
-            "totalEstimatedTime": "task.task_estimated_hours"
+            "totalEstimatedTime": "task.task_estimated_hours",
+            "flagged": "task.task_status"
           }
         },
         "rating": {

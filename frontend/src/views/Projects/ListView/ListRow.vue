@@ -4,7 +4,7 @@
         class="lv2__row"
         role="row"
         v-bind="taskNavAttrs(data)"
-        :class="{ 'is-selected': selected, 'is-sub': isSub, 'is-done': done, 'is-agent': !!run }"
+        :class="{ 'is-selected': selected, 'is-sub': isSub, 'is-done': done, 'is-agent': !!run, 'is-flagged': data.flagged === true }"
         @click="open"
     >
         <span class="lv2__select lv2__c-select" role="cell" @click.stop>
@@ -32,6 +32,7 @@
             <span v-else-if="isSub" class="lv2__disclose lv2__disclose--none" aria-hidden="true"></span>
             <ListStatusCircle
                 :task="data"
+                :diamond="usesDiamondStatus"
                 :statuses="statuses"
                 :editable="rights.status"
                 @change="(status) => edit.setStatus(data, status, { row: rowEl })"
@@ -49,8 +50,21 @@
                 @keydown.esc.stop.prevent="cancelRename"
                 @blur="saveRename"
             />
-            <button v-else type="button" class="lv2__name" :title="data.TaskName" @click.stop="open">{{ data.TaskName }}</button>
+            <component
+                :is="taskHref ? 'a' : 'button'"
+                v-else
+                class="lv2__name"
+                role="button"
+                :type="taskHref ? undefined : 'button'"
+                :href="taskHref || undefined"
+                :title="data.TaskName"
+                draggable="false"
+                @click.stop.exact.prevent="open"
+                @keydown.space.prevent
+                @keyup.space.exact.prevent="open"
+            >{{ data.TaskName }}</component>
             <span v-if="!renaming && metaText" class="lv2__key">{{ metaText }}</span>
+            <TaskFlagMark v-if="!renaming" :task="data" />
             <TaskHomeMark v-if="!renaming && !isSub" :task="data" :list="viewedList" />
             <TaskUnreadMark v-if="!renaming" :task="data" @open="open" />
             <span v-if="tracking" class="lv2__timer" :title="$t('List.tracking_now')">● {{ timerText }}</span>
@@ -61,7 +75,7 @@
             <ListRowActions
                 v-if="edit && !renaming"
                 :task="data"
-                :href="edit.taskHref(data)"
+                :href="taskHref"
                 :items="menuItems"
                 @choose="runMenu"
             />
@@ -146,6 +160,8 @@ import { defaultColumns, listColumnClass } from "@/views/Projects/composables/vi
 import { taskMenuItems } from "@/views/Projects/composables/taskMenu";
 import TaskHomeMark from "@/views/Projects/components/TaskHomeMark.vue";
 import TaskAgentMark from "@/views/Projects/components/TaskAgentMark.vue";
+import TaskFlagMark from "@/views/Projects/components/TaskFlagMark.vue";
+import { openFlagDialog, requestUnflag } from "@/views/Projects/composables/taskFlagState";
 import TaskUnreadMark from "@/views/Projects/components/TaskUnreadMark.vue";
 import { MAX_DEPTH } from "@taskTreeRules";
 
@@ -169,6 +185,7 @@ const { t } = useI18n();
 
 const NO_RIGHTS = { status: false, assignee: false, due: false, priority: false, rename: false, subtask: false, estimate: false, points: false, customField: false, template: false };
 const edit = inject("listRowEdit", null);
+const taskHref = computed(() => edit?.taskHref?.(props.data) || "");
 const rights = computed(() => edit?.rights.value || NO_RIGHTS);
 const menu = inject("listRowMenu", null);
 const menuRights = computed(() => ({ rename: rights.value.rename, subtask: rights.value.subtask, template: rights.value.template, ...menu?.rights.value }));
@@ -178,6 +195,15 @@ const canNest = computed(() => level.value < MAX_DEPTH);
 const viewedList = inject("viewedList", ref(null));
 const menuItems = computed(() => taskMenuItems(props.data, menuRights.value, { isSub: props.isSub, canNest: canNest.value, listId: viewedList.value?.sprintId }));
 const statuses = computed(() => edit?.statuses.value || []);
+const project = inject("selectedProject", ref(null));
+const usesDiamondStatus = computed(() => {
+    const key = props.data.TaskTypeKey;
+    const home = props.data.ProjectID;
+    const activeProject = project.value;
+    if (key == null || !activeProject || (home && String(home) !== String(activeProject._id))) return false;
+    const type = activeProject.taskTypeCounts?.find((entry) => String(entry.key) === String(key));
+    return type?.statusShape === "diamond";
+});
 const showPriority = computed(() => (edit ? edit.showPriority.value : true));
 const rowEl = ref(null);
 const injectedColumns = inject("listColumns", null);
@@ -266,6 +292,8 @@ function runMenu(id) {
         "copy-key": () => edit.copyKey?.(task),
         open,
         "save-template": () => openTemplateDialog({ mode: "save", task }),
+        flag: () => openFlagDialog(task),
+        unflag: () => requestUnflag(task),
         "convert-subtask": viaSidebar,
         "convert-list": viaSidebar,
         move: props.isSub ? viaSidebar : () => menu.startMove(task),

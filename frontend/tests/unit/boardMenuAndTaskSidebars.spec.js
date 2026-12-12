@@ -60,7 +60,7 @@ const ruleBody = (css, selector) => {
 const english = (key) => key.split('.').reduce((node, part) => node?.[part], en);
 
 const LIVE_TASK_MENU = ['rename', 'subtask', 'copy-link', 'copy-key', 'new-tab', 'open', 'save-template',
-    'convert-subtask', 'convert-list', 'move', 'duplicate', 'merge', 'archive', 'delete'];
+    'flag', 'convert-subtask', 'convert-list', 'move', 'duplicate', 'merge', 'archive', 'delete'];
 
 const task = (overrides = {}) => ({
     _id: 't1', TaskName: 'Write the brief', TaskKey: 'QAS-16', ProjectID: 'p1', sprintId: 's1',
@@ -130,7 +130,7 @@ afterEach(() => {
 });
 
 describe('the Board card menu', () => {
-    it('is the themed popup of the List row, with all fourteen actions of an open task', async () => {
+    it('is the themed popup of the List row, with all fifteen actions of an open task', async () => {
         const { wrapper } = mountBoard();
         expect(taskMenuItems(task(), taskMenuRights(check)).map((item) => item.id)).toEqual(LIVE_TASK_MENU);
         expect(menu()).toBe(null);

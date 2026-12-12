@@ -67,6 +67,16 @@ const phone = (component, props) => mount(component, {
     }
 });
 
+describe('project detail sections', () => {
+    it('shows the content first and the setup cards only on their own section', async () => {
+        const wrapper = phone(ProjectDetail, { billingPeriod: '', activeTab: 'ProjectDetail' });
+        const shown = (selector) => wrapper.find(selector).element.style.display !== 'none';
+        expect([shown('.pd-overview'), shown('.pd-setup')]).toEqual([true, false]);
+        await wrapper.find('[data-section="setup"]').trigger('click');
+        expect([shown('.pd-overview'), shown('.pd-setup')]).toEqual([false, true]);
+    });
+});
+
 describe('phone task and project panels', () => {
     it('the task panel opens on its content, with no "Scroll to Bottom" link at the top', () => {
         const wrapper = phone(TaskDetailTab, { task: { _id: 't1', sprintId: 's1', TaskName: 'Task', AssigneeUserId: [] } });

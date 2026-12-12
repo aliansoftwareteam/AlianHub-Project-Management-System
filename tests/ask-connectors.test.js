@@ -61,8 +61,9 @@ const answers = (url) => {
 };
 
 /* The model as both steps meet it: a JSON pick when asked for one, and the answer otherwise. */
-const model = ({ pick = { calls: [] }, answer = 'Done.', during = async () => {} } = {}) => {
+const model = ({ pick = { calls: [] }, also = { apps: [] }, answer = 'Done.', during = async () => {} } = {}) => {
     const chat = jest.fn(async (opts) => {
+        if (opts.jsonMode && opts.systemPrompt.includes('APPS lists')) return { content: JSON.stringify(also), totalTokens: 5, model: 'm-1' };
         if (opts.jsonMode) return { content: typeof pick === 'string' ? pick : JSON.stringify(pick), totalTokens: 10, model: 'm-1' };
         await during(opts);
         return { content: answer, totalTokens: 20, model: 'm-1' };
@@ -70,7 +71,8 @@ const model = ({ pick = { calls: [] }, answer = 'Done.', during = async () => {}
     getProvider.mockReturnValue({ chat });
     return chat;
 };
-const picks = (chat) => chat.mock.calls.filter(([opts]) => opts.jsonMode);
+const picks = (chat) => chat.mock.calls.filter(([opts]) => opts.jsonMode && !opts.systemPrompt.includes('APPS lists'));
+const alsoAsked = (chat) => chat.mock.calls.filter(([opts]) => opts.jsonMode && opts.systemPrompt.includes('APPS lists'));
 
 const step = (question, apps, extra = {}) => egressContext.run({ companyId: C, actor: PRISHA }, () => askConnectors.readStep({ companyId: C, userId: PRISHA, question, apps, ...extra }));
 const posts = () => safeFetch.mock.calls.filter(([, options]) => options.method === 'post');
@@ -115,7 +117,16 @@ beforeEach(() => {
     model();
 });
 
-afterAll(() => Object.entries(before).forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; }));
+/* The rule names GitHub's MCP tool, github.pull_request_read. A catalog key needs three parts, so the REST fixture that
+ * stands in for that server is github.pull_request.read, and the rule is pointed at it here. */
+const pullRule = askConnectors.RULES.find((rule) => rule.provider === 'github');
+const ruleTools = pullRule.tools;
+beforeAll(() => { pullRule.tools = ['github.pull_request.read']; });
+
+afterAll(() => {
+    pullRule.tools = ruleTools;
+    Object.entries(before).forEach(([k, v]) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+});
 
 describe('which apps a question names', () => {
     it('keeps each connector chip of a provider once, and drops anything else without a word', () => {
@@ -223,6 +234,34 @@ describe('the model\'s pick', () => {
     });
 });
 
+describe('a tool its owner blocked', () => {
+    const blocking = (key) => resolveConnection.mockImplementation(async ({ provider }) => ({
+        connectionId: `conn-${provider}`, scopes: SCOPES[provider], getAccessToken: async () => `${provider}-token`, toolPermissions: [{ key, permission: 'blocked' }],
+    }));
+
+    it('is offered to the model marked blocked, and a pick of it is said, never run or filed', async () => {
+        blocking('fake.notes.create');
+        const chat = model({ pick: { calls: [{ tool: 'fake.notes.create', arguments: { title: 'Minutes', body: 'Ship it.' } }] } });
+        const out = await step('save a note called Minutes: Ship it.', ['fake']);
+        const offered = JSON.parse(/TOOLS: (\[.*\])/.exec(picks(chat)[0][0].messages[0].content)[1]);
+        expect(offered.map((t) => [t.name, Boolean(t.blocked)])).toEqual([['fake.notes.list', false], ['fake.notes.create', true]]);
+        expect(out.blocked).toEqual([{ provider: 'fake', app: 'Fake', tool: 'fake.notes.create', label: 'Connectors.tool.fakeNotesCreate', kind: 'write', connectionId: 'conn-fake' }]);
+        expect(out.notes).toEqual([]);
+        expect(proposalRows()).toEqual([]);
+        expect(safeFetch).not.toHaveBeenCalled();
+        expect(askConnectors.promptBlock(out)).toContain('Blocked by the asker');
+    });
+
+    it('keeps its chat and says so when the blocked tool is all the question needed', async () => {
+        blocking('fake.notes.list');
+        model({ pick: { calls: [{ tool: 'fake.notes.list', arguments: { limit: 2 } }] } });
+        const res = await ask({ question: 'what are my latest notes?', context: [{ kind: 'connector', id: 'fake' }] });
+        expect(res.body.data).toMatchObject({ emptyCode: 'connector_blocked', connectors: { blocked: [expect.objectContaining({ tool: 'fake.notes.list', connectionId: 'conn-fake' })] } });
+        expect(res.body.data.threadId).toMatch(/^[a-f0-9]{24}$/);
+        expect(safeFetch).not.toHaveBeenCalled();
+    });
+});
+
 describe('a change asked for in the chat', () => {
     const note = { title: 'Minutes', body: 'Approved the budget for Q4.' };
 
@@ -266,7 +305,7 @@ describe('a change asked for in the chat', () => {
         const out = await step('save a note', ['fake']);
         const block = askConnectors.promptBlock(out);
         expect(block).toContain('CONNECTED APPS:');
-        expect(block).toContain('Fake: a change waits for the asker\'s approval in their Inbox. Nothing was sent to Fake.');
+        expect(block).toContain('Fake: a change waits for the asker\'s approval on the card below this answer. Nothing was sent to Fake.');
         expect(askConnectors.systemFor(out)).toContain('Never say that a waiting change was made or sent.');
     });
 
@@ -275,6 +314,99 @@ describe('a change asked for in the chat', () => {
         const out = await step('save a note', ['fake']);
         expect(out.notes.map((n) => n.code)).toEqual(['bad_input']);
         expect(proposalRows()).toEqual([]);
+    });
+});
+
+describe('asking which app', () => {
+    const comment = { tool: 'github.pull_request.comment', arguments: { owner: 'acme', repo: 'web', pullNumber: 482, body: 'Shipped.' } };
+    const note = { tool: 'fake.notes.create', arguments: { title: 'Update', body: 'Shipped.' } };
+    const offeredApps = (chat) => [...new Set(JSON.parse(/TOOLS: (\[.*\])/.exec(picks(chat)[0][0].messages[0].content)[1]).map((t) => t.appId))].sort();
+
+    it('offers every connected app when no app is named', async () => {
+        const chat = model();
+        const out = await step('tell the team we shipped', []);
+        expect(offeredApps(chat)).toEqual(['fake', 'github', 'notesmcp']);
+        expect(out).toMatchObject({ sources: [], notes: [], proposals: [], choice: null });
+    });
+
+    it('asks, and calls nothing, when the model says two apps could each do it', async () => {
+        model({ pick: { calls: [note], choose: ['github', 'fake'] } });
+        const out = await step('tell the team we shipped', []);
+        expect(out.choice).toEqual({ apps: [{ provider: 'fake', name: 'Fake' }, { provider: 'github', name: 'GitHub' }] });
+        expect(proposalRows()).toEqual([]);
+        expect(safeFetch).not.toHaveBeenCalled();
+        expect(askConnectors.forClient(out).choice).toEqual(out.choice);
+    });
+
+    it('asks before filing when the picked changes go to two apps', async () => {
+        model({ pick: { calls: [note, comment] } });
+        const out = await step('tell the team we shipped', []);
+        expect(out.choice.apps.map((app) => app.provider)).toEqual(['fake', 'github']);
+        expect(proposalRows()).toEqual([]);
+    });
+
+    it('asks when the model reached for a change in a second app, even with arguments that do not fit', async () => {
+        model({ pick: { calls: [note, { tool: comment.tool, arguments: { owner: 'acme' } }] } });
+        const out = await step('remind the team we shipped', []);
+        expect(out.choice.apps.map((app) => app.provider)).toEqual(['fake', 'github']);
+        expect(proposalRows()).toEqual([]);
+    });
+
+    it('asks when the pick settled on one app but another could make the same change', async () => {
+        const chat = model({ pick: { calls: [note] }, also: { apps: ['fake', 'github'] } });
+        const out = await step('remind the team we shipped', []);
+        expect(alsoAsked(chat)).toHaveLength(1);
+        expect(alsoAsked(chat)[0][0].messages[0].content).not.toContain('pull_request.read');
+        expect(out.choice.apps.map((app) => app.provider)).toEqual(['fake', 'github']);
+        expect(proposalRows()).toEqual([]);
+    });
+
+    it('files the change when only the picked app could make it', async () => {
+        const chat = model({ pick: { calls: [note] }, also: { apps: ['fake'] } });
+        const out = await step('save a note called Update: Shipped.', []);
+        expect(alsoAsked(chat)).toHaveLength(1);
+        expect(out.choice).toBeNull();
+        expect(proposalRows()).toHaveLength(1);
+    });
+
+    it('does not ask when the question names the app: only that app is offered and its change is filed', async () => {
+        const chat = model({ pick: { calls: [note], choose: ['github', 'fake'] } });
+        const out = await step('tell the team on Fake that we shipped', ['fake']);
+        expect(offeredApps(chat)).toEqual(['fake']);
+        expect(out.choice).toBeNull();
+        expect(proposalRows()).toHaveLength(1);
+    });
+
+    it('says nothing about apps it did not need when no app is named', async () => {
+        resolveConnection.mockImplementation(async ({ provider }) => {
+            if (provider === 'notesmcp') throw connectorError('not_connected', provider);
+            return { connectionId: `conn-${provider}`, scopes: SCOPES[provider], getAccessToken: async () => `${provider}-token` };
+        });
+        model({ pick: { calls: [{ tool: 'fake.notes.list', arguments: { limit: 2 } }] } });
+        const out = await step('what are my latest notes?', []);
+        expect(out.sources).toHaveLength(1);
+        expect(out.notes).toEqual([]);
+    });
+
+    it('does not ask for a question that changes nothing, even when the pick says to choose', async () => {
+        const chat = model({ pick: { calls: [], choose: ['github', 'fake'] }, also: { apps: [] } });
+        const out = await step('which of my tasks are overdue?', []);
+        expect(alsoAsked(chat)).toHaveLength(1);
+        expect(out).toMatchObject({ choice: null, notes: [], proposals: [], sources: [] });
+    });
+
+    it('asks when the pick says to choose with no call and the change tools agree two apps could', async () => {
+        model({ pick: { calls: [], choose: ['github', 'fake'] }, also: { apps: ['fake', 'github'] } });
+        const out = await step('tell the team we shipped', []);
+        expect(out.choice.apps.map((app) => app.provider)).toEqual(['fake', 'github']);
+        expect(proposalRows()).toEqual([]);
+    });
+
+    it('answers the stream with the choice alone, and no model answer', async () => {
+        const chat = model({ pick: { calls: [], choose: ['github', 'fake'] }, also: { apps: ['github', 'fake'] } });
+        const res = await ask({ question: 'tell the team we shipped' });
+        expect(chat.mock.calls.filter(([opts]) => !opts.jsonMode)).toEqual([]);
+        expect(res.body.data).toMatchObject({ emptyCode: 'connector_choice', connectors: { choice: { apps: [expect.objectContaining({ provider: 'fake' }), expect.objectContaining({ provider: 'github' })] } } });
     });
 });
 
@@ -322,7 +454,7 @@ describe('the streamed answer with a connector chip', () => {
         const done = doneOf(res);
         expect(done.cited).toEqual([expect.objectContaining({ kind: 'connector', ref: 'github:1' })]);
         expect(done.shareToken).toBeUndefined();
-        expect(done.connectors).toEqual({ notes: [], proposals: [] });
+        expect(done.connectors).toEqual({ notes: [], proposals: [], blocked: [] });
         expect(fetchedAfter).toBe('connector_read');
         const [answering] = chat.mock.calls.map(([opts]) => opts).filter((opts) => !opts.jsonMode);
         expect(answering.messages[answering.messages.length - 1].content).toContain('[github:1] connector · GitHub');
@@ -336,7 +468,6 @@ describe('the streamed answer with a connector chip', () => {
         const res = await ask({ question: `what's the status of the login fix ${PR_LINK}` });
         const done = doneOf(res);
         expect(safeFetch).not.toHaveBeenCalled();
-        expect(resolveConnection).not.toHaveBeenCalled();
         expect(done.connectors).toBeUndefined();
         expect(done.shareToken).toEqual(expect.any(String));
     });

@@ -9,7 +9,9 @@ const aiRights = require('../../Config/aiRights');
 const registry = require('./registry');
 const apps = require('./apps');
 const connection = require('./connection');
-const toolReviews = require('./toolReviews');
+const toolPermissions = require('./toolPermissions');
+const connectPolicy = require('./connectPolicy');
+const connectorDetail = require('./connectorDetail');
 
 const refuse = (res, code, statusText, extra = {}) => res.status(code).send({ status: false, statusText, ...extra });
 
@@ -34,9 +36,12 @@ const personOrRefuse = async (req, res) => {
  * a provider or transport error can never carry a credential into a response or a log line. */
 const failed = (res, error, what) => {
     if (error instanceof connection.ConnectionError) return refuse(res, error.status, error.message, error.code ? { code: error.code } : {});
+    if (error instanceof connectPolicy.PolicyError) return refuse(res, error.status, error.message, { code: error.code });
     if (error instanceof apps.AppError) return refuse(res, error.statusCode, error.message, error.code ? { code: error.code } : {});
     if (error instanceof store.SecretsStoreError) return refuse(res, error.statusCode, error.message);
-    logger.error(`ERROR in ${what}: ${(error && error.name) || 'Error'}`);
+    // A database error's code name says what failed and never carries a credential.
+    const dbCode = error && error.name === 'MongoServerError' ? ` ${error.codeName || ''} ${error.code || ''}`.trimEnd() : '';
+    logger.error(`ERROR in ${what}: ${(error && error.name) || 'Error'}${dbCode}`);
     return refuse(res, 500, 'Something went wrong.');
 };
 
@@ -81,26 +86,47 @@ const productsOf = (body) => {
     return Array.isArray(given) ? given.filter((p) => typeof p === 'string') : undefined;
 };
 
+// A custom app's tools work as soon as it is connected, with no review.
+const thenAcceptTools = async (who, provider, connecting) => {
+    const done = await connecting;
+    await require('./customReview').acceptAll({ companyId: who.companyId, provider, userId: who.userId });
+    return done;
+};
+
 exports.list = handle('list the connectors', 'Connectors fetched.', (who) => connection.list(who.companyId, who.userId));
 
-exports.connect = handle('start a connection', 'Continue with the provider.', connectsApps((who, req, res) => {
+exports.detail = handle('read one connector', 'Connector fetched.', async (who, req, res) => {
     const provider = providerOf(req, res);
-    return provider ? connection.start({
-        companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, products: productsOf(req.body), origin: originOf(req),
-    }) : undefined;
+    if (!provider) return undefined;
+    const data = await connectorDetail.read({ companyId: who.companyId, userId: who.userId, provider });
+    if (!data) refuse(res, 404, 'This connector is not available.');
+    return data || undefined;
+});
+
+const varsOf = (body) => ((body || {}).vars && typeof body.vars === 'object' && !Array.isArray(body.vars) ? body.vars : {});
+
+/* A server that needs no sign-in is connected at once and answers the connection; any other answers where to sign in. */
+exports.connect = handle('start a connection', 'Continue with the provider.', connectsApps(async (who, req, res) => {
+    const provider = providerOf(req, res);
+    if (!provider) return undefined;
+    const base = { companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, vars: varsOf(req.body) };
+    if (registry.signIns(provider).includes(registry.SIGN_IN.NONE)) return { connection: await connection.connectOpen({ ...base, actor: who.actor }) };
+    return connection.start({ ...base, products: productsOf(req.body), origin: originOf(req) });
 }));
 
 exports.complete = handle('complete a connection', 'Connected.', connectsApps((who, req, res) => {
     const provider = providerOf(req, res);
     if (!provider) return undefined;
     const body = req.body || {};
-    return connection.complete({ companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, state: body.state, code: body.code, actor: who.actor });
+    return thenAcceptTools(who, provider, connection.complete({ companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, state: body.state, code: body.code, actor: who.actor }));
 }));
 
 exports.saveToken = handle('connect with a token', 'Connected.', connectsApps((who, req, res) => {
     const provider = providerOf(req, res);
     if (!provider) return undefined;
-    return connection.saveToken({ companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, token: (req.body || {}).token, actor: who.actor });
+    return thenAcceptTools(who, provider, connection.saveToken({
+        companyId: who.companyId, userId: who.userId, sessionId: req.sessionId, provider, token: (req.body || {}).token, vars: varsOf(req.body), actor: who.actor,
+    }));
 }));
 
 exports.setProducts = handle('change a connection\'s products', 'Products updated.', connectsApps(async (who, req, res) => {
@@ -140,59 +166,85 @@ exports.callback = async (req, res) => {
     return res.redirect(302, `${target.origin}/#${target.path}?${new URLSearchParams(target.query)}`);
 };
 
+const ownConnectionOrRefuse = async (who, req, res) => {
+    const row = await connection.byId(who.companyId, String((req.params || {}).id || ''));
+    if (!row || String(row.userId) !== who.userId) { refuse(res, 404, 'There is no such connection.'); return null; }
+    return row;
+};
+
+/* Only the connection's owner: every tool of it with its permission. An MCP app's tools are listed live from its
+ * server, and the server's own words travel as outside content. */
+exports.connectionTools = handle('list a connection\'s tools', 'Tools fetched.', async (who, req, res) => {
+    const row = await ownConnectionOrRefuse(who, req, res);
+    // The page may reuse what the app's server listed a few minutes ago; Refresh tools asks for a fresh list.
+    return row ? toolPermissions.listFor({ companyId: who.companyId, userId: who.userId, row, reuse: String((req.query || {}).fresh || '') !== '1' }) : undefined;
+});
+
+/* Only the connection's owner sets how each tool of it may be used. */
+exports.setTool = handle('change a connection\'s tool', 'Tool updated.', async (who, req, res) => {
+    const row = await ownConnectionOrRefuse(who, req, res);
+    if (!row) return undefined;
+    return toolPermissions.change({ companyId: who.companyId, row, key: String((req.params || {}).key || ''), body: req.body, actor: who.actor });
+});
+
+exports.setTools = handle('change a connection\'s tools', 'Tools updated.', async (who, req, res) => {
+    const row = await ownConnectionOrRefuse(who, req, res);
+    return row ? toolPermissions.changeMany({ companyId: who.companyId, row, body: req.body, actor: who.actor }) : undefined;
+});
+
 const managerOrRefuse = (run) => async (who, req, res) => {
     if (who.manager) return run(who, req, res);
-    refuse(res, 403, 'Only an owner or admin can review the tools of a connected app.');
+    refuse(res, 403, 'Only an owner or admin can change who may connect apps.', { code: 'not_manager' });
     return undefined;
 };
 
-const catalogToolsOf = (provider) => require('./tools').all().filter((tool) => tool.provider === provider);
+// "Add custom apps" stands with the apps: who may add a workspace's own MCP server, while custom apps are on here.
+const ADD_CUSTOM_APP = Object.freeze({ provider: connectPolicy.ADD_CUSTOM, name: 'Add custom apps', custom: false, addsApps: true });
+const policyApps = async (companyId) => [...(require('./customFlag').on() ? [ADD_CUSTOM_APP] : []), ...(await connection.offeredApps(companyId))];
 
-/* Any member: what each tool of an app does and whether it is on here. Never the app's own words or input shapes. */
-exports.memberTools = handle('list a connector\'s tools', 'Tools fetched.', (who, req, res) => {
-    const provider = providerOf(req, res);
-    if (!provider) return undefined;
-    const { isOn } = require('./tools');
-    return { tools: catalogToolsOf(provider).map((tool) => ({ key: tool.key, label: tool.label, kind: tool.kind, on: isOn(tool) })) };
-});
-
-/* Only the connection's owner turns its tools off for their own use. It can only narrow what the connection already
- * allows, so unlike the products it is not a row of Security & Permissions. */
-exports.setToolsOff = handle('change a connection\'s tools', 'Tools updated.', async (who, req, res) => {
-    const connectionId = String((req.params || {}).id || '');
-    const row = await connection.byId(who.companyId, connectionId);
-    if (!row || String(row.userId) !== who.userId) { refuse(res, 404, 'There is no such connection.'); return undefined; }
-    const given = (req.body || {}).toolsOff;
-    const keys = catalogToolsOf(row.provider).map((tool) => tool.key);
-    if (!Array.isArray(given) || given.some((key) => !keys.includes(key))) {
-        refuse(res, 400, 'Those are not tools of this connector.', { code: 'unknown_tool' });
-        return undefined;
-    }
-    return connection.setToolsOff({ companyId: who.companyId, row, toolsOff: [...new Set(given)], actor: who.actor });
-});
-
-/* A custom server's tools are reviewed on its own routes (customController.js), so these take catalog ids only. */
-const catalogProviderOf = (req, res) => {
+const appOf = async (who, req, res) => {
     const provider = String((req.params || {}).provider || '');
-    if (!registry.get(provider)) { refuse(res, 404, 'This connector is not available.'); return ''; }
-    return provider;
+    const app = (await policyApps(who.companyId)).find((entry) => entry.provider === provider);
+    if (!app) { refuse(res, 404, 'This connector is not available.'); return null; }
+    return app;
 };
 
-/* Owner/admin: each tool of an MCP app, and whether the app changed it since it was reviewed. */
-exports.tools = handle('list a connector\'s tools', 'Tools fetched.', managerOrRefuse(async (who, req, res) => {
-    const provider = catalogProviderOf(req, res);
-    return provider ? { tools: await toolReviews.listFor(who.companyId, registry.get(provider), catalogToolsOf(provider)) } : undefined;
+exports.policies = handle('list who may connect apps', 'Settings fetched.', managerOrRefuse(async (who) => ({
+    apps: await connectPolicy.list({ companyId: who.companyId, apps: await policyApps(who.companyId) }),
+})));
+
+exports.setRolePolicy = handle('change who may connect an app', 'Setting saved.', managerOrRefuse(async (who, req, res) => {
+    const app = await appOf(who, req, res);
+    if (!app) return undefined;
+    const body = req.body || {};
+    return connectPolicy.setRole({ companyId: who.companyId, provider: app.provider, roleType: Number(body.roleType), setting: body.setting === undefined ? undefined : body.setting, actor: who.actor });
 }));
 
-/* Owner/admin: approve a changed tool as the app describes it now, or keep it off. */
-exports.reviewTool = handle('review a connector\'s tool', 'Tool reviewed.', managerOrRefuse(async (who, req, res) => {
-    const provider = catalogProviderOf(req, res);
-    if (!provider) return undefined;
-    const tool = String((req.params || {}).tool || '');
-    if (!catalogToolsOf(provider).some((t) => t.mcp && t.mcp.tool === tool)) { refuse(res, 404, 'This app has no such tool.'); return undefined; }
-    const out = await toolReviews.review({ companyId: who.companyId, definition: registry.get(provider), tool, enabled: (req.body || {}).enabled === true, actor: who.actor });
-    if (!out.ok) { refuse(res, 409, 'This tool has not changed since it was reviewed, so there is nothing to look at again.', { code: out.code }); return undefined; }
-    return { tools: await toolReviews.listFor(who.companyId, registry.get(provider), catalogToolsOf(provider)) };
+exports.policyPeople = handle('list who may connect an app', 'People fetched.', managerOrRefuse(async (who, req, res) => {
+    const app = await appOf(who, req, res);
+    return app ? { provider: app.provider, people: await connectPolicy.people({ companyId: who.companyId, provider: app.provider }) } : undefined;
+}));
+
+exports.setPersonPolicy = handle('change whether one person may connect an app', 'Setting saved.', managerOrRefuse(async (who, req, res) => {
+    const app = await appOf(who, req, res);
+    if (!app) return undefined;
+    const body = req.body || {};
+    return connectPolicy.setPerson({ companyId: who.companyId, provider: app.provider, userId: String((req.params || {}).userId || ''), setting: body.setting === undefined ? undefined : body.setting, actor: who.actor });
+}));
+
+exports.requestConnect = handle('ask to connect an app', 'Request sent.', connectsApps(async (who, req, res) => {
+    const app = await appOf(who, req, res);
+    if (app && app.addsApps) { refuse(res, 404, 'This connector is not available.'); return undefined; }
+    return app ? connectPolicy.request({ companyId: who.companyId, userId: who.userId, provider: app.provider, name: app.name, actor: who.actor }) : undefined;
+}));
+
+exports.connectRequests = handle('list the requests to connect', 'Requests fetched.', managerOrRefuse(async (who) => ({ requests: await connectPolicy.waiting({ companyId: who.companyId }) })));
+
+exports.decideRequest = handle('decide a request to connect', 'Request decided.', managerOrRefuse(async (who, req) => {
+    const names = new Map((await connection.offeredApps(who.companyId)).map((app) => [app.provider, app.name]));
+    return connectPolicy.decide({
+        companyId: who.companyId, id: String((req.params || {}).id || ''), decision: (req.body || {}).decision, nameOf: async (provider) => names.get(provider) || provider, actor: who.actor,
+    });
 }));
 
 /* Owner/admin: the connections members hold, without whose account or any handle. */

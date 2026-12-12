@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 
 jest.mock('../Config/loggerConfig', () => ({ info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() }));
 jest.mock('../Modules/Agents/engine/safeFetch', () => ({
@@ -13,15 +11,26 @@ const registry = require('../Modules/Connectors/registry');
 const connectorTools = require('../Modules/Connectors/tools');
 const providerApi = require('../Modules/Connectors/providerApi');
 const { accountFromToken } = require('../Modules/Connectors/tokenAccount');
+const endpoint = require('../Modules/Connectors/endpoint');
 
 /* The apps reached through their own MCP servers (tasks 075, 094, 095): each a folder of data that validates, whose
- * tools stay off until a shape is pinned, and that signs in the way its server allows. */
+ * tools each connection lists from the server, and that signs in the way its server allows. */
 
-const MCP_APPS = ['notion', 'github', 'supabase', 'upwork', 'wisprflow', 'dropbox', 'hubspot', 'canva'];
-const SELF_REGISTERING = ['notion', 'supabase', 'upwork', 'wisprflow', 'canva'];
-const ENV_KEYS = ['CONNECTORS', 'AGENT_TAINT_ROUTING', 'CONNECTOR_GITHUB_CLIENT_ID', 'CONNECTOR_GITHUB_CLIENT_SECRET', 'HOSTING_MODE'];
+const TASK_122_APPS = ['granola', 'fireflies', 'miro', 'lucid', 'gitlab', 'railway', 'cloudflare', 'webflow', 'neon', 'postman',
+    'huggingface', 'wix', 'posthog', 'mixpanel', 'amplitude', 'attio', 'klaviyo', 'ahrefs', 'jotform'];
+const TASK_123_APPS = ['gmail', 'googledocs', 'googlesheets', 'googleslides', 'googletasks', 'vercel'];
+const TASK_123_KEY_ONLY = ['render'];
+const TASK_124_SELF_REGISTERING = ['zapier', 'make', 'exa', 'firecrawl'];
+const TASK_124_NO_SIGN_IN = ['microsoft_learn', 'context7'];
+const TASK_124_DISCOVERED = ['zoho_mail', 'zoho_crm'];
+const TASK_124_KEY_ONLY = ['n8n'];
+const TASK_124_ADDRESS_PER_CONNECTION = ['n8n', 'zoho_mail', 'zoho_crm'];
+const TASK_124_APPS = [...new Set([...TASK_124_SELF_REGISTERING, ...TASK_124_NO_SIGN_IN, ...TASK_124_DISCOVERED, ...TASK_124_KEY_ONLY, ...TASK_124_ADDRESS_PER_CONNECTION])];
+const MCP_APPS = ['notion', 'github', 'supabase', 'upwork', 'wisprflow', 'dropbox', 'hubspot', 'canva', ...TASK_122_APPS, ...TASK_123_APPS, ...TASK_123_KEY_ONLY, ...TASK_124_APPS];
+const TASK_123_SELF_REGISTERING = ['vercel'];
+const SELF_REGISTERING = ['notion', 'supabase', 'upwork', 'wisprflow', 'canva', ...TASK_122_APPS, ...TASK_123_SELF_REGISTERING, ...TASK_124_SELF_REGISTERING];
+const ENV_KEYS = ['CONNECTORS', 'AGENT_TAINT_ROUTING', 'CONNECTOR_GITHUB_CLIENT_ID', 'CONNECTOR_GITHUB_CLIENT_SECRET', 'HOSTING_MODE', 'APIURL'];
 const before = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-const en = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'src', 'locales', 'en.js'), 'utf8');
 
 beforeEach(() => {
     process.env.CONNECTORS = MCP_APPS.join(',');
@@ -40,35 +49,42 @@ describe('every app reached through its MCP server', () => {
             const definition = registry.get(id);
             expect({ id, problems: definition ? validate(definition) : ['missing'] }).toEqual({ id, problems: [] });
             expect(definition.transport).toBe('mcp');
-            expect(definition.egressHosts).toContain(new URL(definition.mcp.url).hostname);
+            if (TASK_124_ADDRESS_PER_CONNECTION.includes(id)) expect(endpoint.publicVars(definition).length).toBeGreaterThan(0);
+            else expect(definition.egressHosts).toContain(new URL(definition.mcp.url).hostname);
         });
     });
 
-    it('has tools that load, each with words on screen, and none on before a shape is pinned', () => {
-        const tools = connectorTools.all().filter((tool) => MCP_APPS.includes(tool.provider));
-        expect(tools.length).toBeGreaterThanOrEqual(MCP_APPS.length * 2);
-        tools.forEach((tool) => {
-            expect(en).toContain(`${tool.label.replace('Connectors.tool.', '')}: "`);
-            expect(tool.mcp).toEqual({ tool: expect.any(String), shape: null });
-            expect(connectorTools.isOn(tool)).toBe(false);
-        });
-    });
-
-    it('gives the AI chat\'s pull request rule the input it sends', () => {
-        const read = connectorTools.get('github.pull_request.read');
-        expect(Object.keys(read.input.properties).sort()).toEqual(['owner', 'pullNumber', 'repo']);
-        expect(read.input.required.sort()).toEqual(['owner', 'pullNumber', 'repo']);
-    });
-
-    it('keeps writing out of the apps where only reads were asked for', () => {
-        const writes = connectorTools.all().filter((tool) => MCP_APPS.includes(tool.provider) && tool.kind === 'write').map((tool) => tool.key);
-        expect(writes.sort()).toEqual(['github.issue.comment', 'notion.page.create']);
+    it('ships no catalog tools: each connection lists its own from the server', () => {
+        expect(connectorTools.all().filter((tool) => MCP_APPS.includes(tool.provider))).toEqual([]);
     });
 });
 
 describe('how each app signs in', () => {
     it('offers the apps that register themselves with nothing set for them', () => {
         SELF_REGISTERING.forEach((id) => expect({ id, signIn: registry.signIns(id, { companyApps: [] }) }).toEqual({ id, signIn: ['oauth'] }));
+    });
+
+    it('offers Render by a pasted API key alone, since its sign-in admits only its own plugins', () => {
+        TASK_123_KEY_ONLY.forEach((id) => expect({ id, signIn: registry.signIns(id, { companyApps: [] }) }).toEqual({ id, signIn: ['token'] }));
+    });
+
+    it('offers the task 126 apps with no sign-in or a pasted key alone', () => {
+        TASK_124_NO_SIGN_IN.forEach((id) => expect({ id, signIn: registry.signIns(id, { companyApps: [] }) }).toEqual({ id, signIn: ['none'] }));
+        TASK_124_KEY_ONLY.forEach((id) => expect({ id, signIn: registry.signIns(id, { companyApps: [id] }) }).toEqual({ id, signIn: ['token'] }));
+    });
+
+    it('signs in to Zoho at the sign-in its pasted server names, with no app to set', () => {
+        TASK_124_DISCOVERED.forEach((id) => {
+            expect({ id, signIn: registry.signIns(id, { companyApps: [] }) }).toEqual({ id, signIn: ['oauth'] });
+            expect({ id, takesApp: registry.takesApp(id) }).toEqual({ id, takesApp: false });
+        });
+    });
+
+    it('reaches each address-per-connection app only on the hosts it names', () => {
+        expect(endpoint.resolve(registry.get('n8n'), { instance: 'acme' }).url).toBe('https://acme.app.n8n.cloud/mcp-server/http');
+        expect(() => endpoint.resolve(registry.get('n8n'), { instance: 'acme.example' })).toThrow(endpoint.EndpointError);
+        expect(() => endpoint.resolve(registry.get('zoho_crm'), { address: 'https://mcp.example.test/mcp?key=x' })).toThrow(endpoint.EndpointError);
+        expect(endpoint.resolve(registry.get('zoho_mail'), { address: 'https://server-1.zohomcp.in/mcp/k/message' }).hosts).toEqual(['server-1.zohomcp.in']);
     });
 
     it('offers GitHub by personal token alone until a GitHub App is set, then both', () => {
@@ -81,6 +97,66 @@ describe('how each app signs in', () => {
     it('does not offer HubSpot until an app is set for it, at the instance or the company', () => {
         expect(registry.isOffered('hubspot', { companyApps: [] })).toBe(false);
         expect(registry.isOffered('hubspot', { companyApps: ['hubspot'] })).toBe(true);
+    });
+
+    it('does not offer the task 125 apps until an app is set for each, at the instance or the company', () => {
+        process.env.APIURL = 'http://localhost:4000/';
+        TASK_123_APPS.filter((id) => !TASK_123_SELF_REGISTERING.includes(id)).forEach((id) => {
+            const prefix = `CONNECTOR_${id.toUpperCase()}_CLIENT_`;
+            expect({ id, offered: registry.isOffered(id, { companyApps: [] }) }).toEqual({ id, offered: false });
+            expect({ id, offered: registry.isOffered(id, { companyApps: [id] }) }).toEqual({ id, offered: true });
+            process.env[`${prefix}ID`] = 'client-id';
+            process.env[`${prefix}SECRET`] = 'client-secret';
+            try {
+                expect({ id, offered: registry.isOffered(id, { companyApps: [] }) }).toEqual({ id, offered: true });
+            } finally {
+                delete process.env[`${prefix}ID`];
+                delete process.env[`${prefix}SECRET`];
+            }
+        });
+    });
+
+    it('asks Google for a refresh token on every sign-in, since the five Workspace apps may share one client', () => {
+        ['gmail', 'googledocs', 'googlesheets', 'googleslides', 'googletasks'].forEach((id) => {
+            const url = new URL(providerApi.consentUrl({ definition: registry.get(id), clientId: 'c', redirectUri: 'https://hub.example.test/cb', scopes: registry.scopesFor(id, Object.keys(registry.get(id).products)), state: 's', challenge: 'x' }));
+            expect({ id, offline: url.searchParams.get('access_type'), prompt: url.searchParams.get('prompt') }).toEqual({ id, offline: 'offline', prompt: 'consent' });
+            expect(url.searchParams.get('scope').split(' ')).toEqual(expect.arrayContaining(['openid', 'email']));
+        });
+    });
+
+    const withTokenAuth = (tokenAuth) => ({ ...registry.get('gmail'), auth: { ...registry.get('gmail').auth, tokenAuth } });
+
+    it('sends an app whose token endpoint takes only HTTP Basic its client in the header, and nothing of it in the form', async () => {
+        const definition = withTokenAuth('client_secret_basic');
+        const client = { clientId: 'app id', clientSecret: 'app:secret' };
+        const basic = `Basic ${Buffer.from('app%20id:app%3Asecret').toString('base64')}`;
+        await providerApi.exchange({ definition, companyId: '6f0000000000000000000c41', actor: 'u', client, code: 'c', verifier: 'v', redirectUri: 'https://hub.example.test/cb' });
+        await providerApi.refresh({ definition, companyId: '6f0000000000000000000c41', actor: 'u', client, refreshToken: 'rt' });
+        safeFetch.mock.calls.forEach(([url, opts]) => {
+            const form = new URLSearchParams(opts.data);
+            expect(url).toBe(definition.auth.tokenUrl);
+            expect(opts.headers.Authorization).toBe(basic);
+            expect(form.has('client_id') || form.has('client_secret')).toBe(false);
+        });
+        expect(new URLSearchParams(safeFetch.mock.calls[0][1].data).get('code_verifier')).toBe('v');
+    });
+
+    it('keeps the app in the form for every other app', async () => {
+        await providerApi.exchange({ definition: registry.get('gmail'), companyId: '6f0000000000000000000c41', actor: 'u', client: { clientId: 'f', clientSecret: 's' }, code: 'c', verifier: 'v', redirectUri: 'https://hub.example.test/cb' });
+        const [, opts] = safeFetch.mock.calls[0];
+        expect(opts.headers.Authorization).toBeUndefined();
+        expect(Object.fromEntries(new URLSearchParams(opts.data))).toMatchObject({ client_id: 'f', client_secret: 's' });
+    });
+
+    it('refuses a token auth it does not know', () => {
+        expect(validate(withTokenAuth('private_key_jwt'))).toEqual(['auth.tokenAuth must be client_secret_post or client_secret_basic']);
+    });
+
+    it('signs AlianHub up with Vercel as a public client bound by PKCE, so nothing need be set', async () => {
+        await providerApi.register({ definition: registry.get('vercel'), companyId: '6f0000000000000000000c41', actor: 'u', redirectUri: 'https://hub.example.test/api/v1/connector-oauth/vercel/callback' });
+        const [url, opts] = safeFetch.mock.calls[0];
+        expect(url).toBe('https://api.vercel.com/login/oauth/register');
+        expect(JSON.parse(opts.data)).toMatchObject({ token_endpoint_auth_method: 'none', redirect_uris: ['https://hub.example.test/api/v1/connector-oauth/vercel/callback'] });
     });
 
     it('asks Supabase for a confidential client, since its token endpoint takes no public one', async () => {

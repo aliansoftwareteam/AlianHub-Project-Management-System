@@ -6,6 +6,7 @@ const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 vi.mock('@/services', () => ({ apiRequest }));
 
 import CompanyApps from '@/views/Integrations/CompanyApps.vue';
+import { forgetWorkspace } from '@/views/Integrations/workspaceCache';
 import en from '@/locales/en.js';
 
 const i18n = config.global.plugins[0];
@@ -48,6 +49,7 @@ const open = async ({ roleType = OWNER, ...served } = {}) => {
 const callsTo = (method) => apiRequest.mock.calls.filter(([m]) => m === method).map(([, url, body]) => [url.slice(BASE.length), body]);
 
 beforeEach(() => {
+    forgetWorkspace();
     apiRequest.mockReset();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
@@ -67,6 +69,15 @@ describe('who can manage the company OAuth apps', () => {
         expect(row.find('[data-test="ca-source-google"]').text()).toBe(t('Connectors.conn.source_instance'));
         expect(row.text()).toContain('https://api.example.com/api/v1/connector-oauth/google/callback');
     });
+
+    it('says an app that signs itself up needs no app, and one that does not cannot be used without one', async () => {
+        const wrapper = await open({ catalog: [
+            ...catalogOf({ provider: 'ahrefs', name: 'Ahrefs', hasInstanceApp: false, selfRegisters: true }),
+            ...catalogOf({ provider: 'gmail', name: 'Gmail', hasInstanceApp: false, selfRegisters: false }),
+        ] });
+        expect(wrapper.find('[data-test="ca-source-ahrefs"]').text()).toBe(t('Connectors.conn.source_self'));
+        expect(wrapper.find('[data-test="ca-source-gmail"]').text()).toBe(t('Connectors.conn.source_none'));
+    });
 });
 
 describe('setting and removing a company app', () => {
@@ -85,6 +96,33 @@ describe('setting and removing a company app', () => {
         const wrapper = await open();
         await wrapper.find('[data-test="ca-edit-google"]').trigger('click');
         await wrapper.find('[data-test="ca-client-id-google"]').setValue('cid-123');
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+        expect(callsTo('put')).toEqual([]);
+        expect(wrapper.find('[data-test="ca-error-google"]').text()).toBe(t('Connectors.conn.client_secret_required'));
+    });
+
+    it('never shows a set secret, and keeps it when a replace leaves the field blank', async () => {
+        const answers = { 'put /apps/google': () => ok({}) };
+        const wrapper = await open({ apps: [{ provider: 'google', clientId: 'cid-old' }], catalog: catalogOf({ companyAppSet: true }), answers });
+        await wrapper.find('[data-test="ca-edit-google"]').trigger('click');
+        const secret = wrapper.find('[data-test="ca-client-secret-google"]');
+        expect(secret.element.value).toBe('');
+        expect(secret.attributes('type')).toBe('password');
+        expect(secret.attributes('placeholder')).toBe(t('Connectors.conn.client_secret_kept'));
+        expect(wrapper.find('[data-test="ca-secret-eye-google"]').exists()).toBe(false);
+        await wrapper.find('[data-test="ca-client-id-google"]').setValue('cid-old');
+        serve({ catalog: catalogOf({ companyAppSet: true }), answers });
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+        expect(callsTo('put')).toEqual([['/apps/google', { clientId: 'cid-old', clientSecret: '' }]]);
+    });
+
+    it('asks for a new secret when the client id changes', async () => {
+        const wrapper = await open({ apps: [{ provider: 'google', clientId: 'cid-old' }], catalog: catalogOf({ companyAppSet: true }) });
+        await wrapper.find('[data-test="ca-edit-google"]').trigger('click');
+        await wrapper.find('[data-test="ca-client-id-google"]').setValue('cid-new');
+        expect(wrapper.find('[data-test="ca-client-secret-google"]').attributes('placeholder')).toBeFalsy();
         await wrapper.find('form').trigger('submit');
         await flushPromises();
         expect(callsTo('put')).toEqual([]);

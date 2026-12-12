@@ -6,6 +6,18 @@ We welcome contributions of all kinds — bug reports, features, refactors, and 
 Please read this guide carefully before submitting issues or pull requests.
 
 
+## Your first contribution
+
+New here? Start small:
+
+1. Look for an open issue labeled [good first issue](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Each one names the files to change and what "done" looks like.
+2. Say hello or ask a question in [GitHub Discussions](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/discussions), in the Q&A category.
+3. Comment on the issue to say you are working on it, so two people do not pick the same one.
+4. Follow the pull request steps below: branch from `staging`, open the PR against `staging`, and use a Conventional Commit title.
+
+Documentation fixes and tests are welcome first contributions too.
+
+
 ## How to Contribute
 
 ### 1. Reporting Bugs
@@ -87,6 +99,6 @@ See [`commitlint.config.js`](commitlint.config.js) for the full configuration. R
 
 
 ## Code of Conduct
-By participating, you agree to follow the project's **[Code of Conduct](../../CODE_OF_CONDUCT.md)**.
+By participating, you agree to follow the project's **[Code of Conduct](CODE_OF_CONDUCT.md)**.
 
 Thank you for helping make this project better 🚀

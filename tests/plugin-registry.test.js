@@ -1,4 +1,4 @@
-const { searchPlugins, getPluginById, publishPlugin, getCatalog } = require('../registry');
+const { searchPlugins, getPluginById, publishPlugin, getCatalog } = require('../registry/pluginCatalog');
 
 beforeEach(() => {
     const catalog = getCatalog();

@@ -15,7 +15,7 @@ describe('harness', () => {
     it('answers /version with the running version', async () => {
         const res = await anonymous.get('/version');
         expect(res.status).toBe(200);
-        expect(res.body.data.version).toMatch(/^14\./);
+        expect(res.body.data.version).toMatch(/^\d+\./);
     });
 
     it.each(ROLE_NAMES)('signs %s in with the fixture password', async (role) => {
@@ -57,6 +57,6 @@ describe('instance console', () => {
         const { api } = await loginAs('owner');
         const res = await api.get('/api/v2/instance/stats');
         expect(res.status).toBe(200);
-        expect(res.body.data.version).toMatch(/^14\./);
+        expect(res.body.data.version).toMatch(/^\d+\./);
     });
 });

@@ -59,7 +59,7 @@
                         :emptyInsertThreshold="24"
                     >
                         <template #item="{ element }">
-                            <div class="kanban-card" :class="{ 'is-agent-run': !!runFor(element._id) }" :data-task-type="element.TaskTypeKey" v-bind="taskNavAttrs(element)">
+                            <div class="kanban-card" :class="{ 'is-agent-run': !!runFor(element._id), 'is-flagged': element.flagged === true }" :data-task-type="element.TaskTypeKey" v-bind="taskNavAttrs(element)">
                                 <BoardViewDisplayCardComponent
                                     :data="element"
                                     :itemData="column"

@@ -1,6 +1,8 @@
 /* Scopes and limits are the ones read in task 074 (056 resources/research-matrix.md, section 9). User scopes only,
  * and the Slack app must have token rotation on: without it Slack sends no refresh token and the connection is
- * refused. No im:* or mpim:* scope, so no direct message is ever listed or read. */
+ * refused. No im:* or mpim:* scope, so no direct message is ever listed or read. PKCE is sent because an app with
+ * PKCE turned on (which Slack never lets it turn off) treats a localhost redirect as a desktop one and refuses it
+ * without a challenge; an app without it ignores the challenge. */
 module.exports = {
     id: 'slack',
     name: 'Slack',
@@ -11,6 +13,7 @@ module.exports = {
         scopeParam: 'user_scope',
         scopeSeparator: ',',
         revokeWith: 'access',
+        pkce: 'S256',
         tokenAnswer: (body) => (body && body.authed_user && body.authed_user.access_token ? body.authed_user : body),
     },
     products: {

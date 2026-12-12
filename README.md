@@ -383,7 +383,7 @@ Migrations run automatically at boot, before the server starts listening, and ea
 <summary><b>Install from source (for developers)</b></summary>
 <br/>
 
-Requires Node.js 20.x (`engines` in `package.json`) and MongoDB 7 running on `mongodb://localhost:27017`. If you don't have it: `docker run -d -p 27017:27017 mongo:7` or download from [mongodb.com](https://www.mongodb.com/try/download/community).
+Requires Node.js 24.x (`engines` in `package.json`) and MongoDB 7 running on `mongodb://localhost:27017`. If you don't have it: `docker run -d -p 27017:27017 mongo:7` or download from [mongodb.com](https://www.mongodb.com/try/download/community).
 
 ```bash
 git clone https://github.com/aliansoftwareteam/AlianHub-Project-Management-System.git

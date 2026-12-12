@@ -6,7 +6,14 @@
         <p v-if="loadError" class="ah-field__error" data-test="ca-load-error">{{ loadError }}</p>
         <p v-else-if="!catalog.length && !loading" class="ah-small" data-test="ca-empty">{{ $t('Connectors.conn.apps_empty') }}</p>
 
-        <article v-for="item in catalog" :key="item.provider" class="ca__row" :data-test="`ca-row-${item.provider}`">
+        <article
+            v-for="item in catalog"
+            :key="item.provider"
+            :ref="(el) => keepRow(item.provider, el)"
+            class="ca__row"
+            :class="{ 'is-chosen': marked === item.provider }"
+            :data-test="`ca-row-${item.provider}`"
+        >
             <div class="ca__head">
                 <strong class="ca__name">{{ item.name }}</strong>
                 <span class="ah-small ca__source" :data-test="`ca-source-${item.provider}`">{{ source(item) }}</span>
@@ -30,7 +37,15 @@
                 </label>
                 <label class="ca__field">
                     <span class="ah-field__label">{{ $t('Connectors.conn.client_secret') }}</span>
-                    <input v-model="draft.clientSecret" class="ah-input" type="password" autocomplete="off" :data-test="`ca-client-secret-${item.provider}`" @input="problem = ''" />
+                    <input
+                        v-model="draft.clientSecret"
+                        class="ah-input"
+                        type="password"
+                        autocomplete="new-password"
+                        :placeholder="item.companyAppSet && configuredApp(item.provider)?.clientId === draft.clientId.trim() ? $t('Connectors.conn.client_secret_kept') : ''"
+                        :data-test="`ca-client-secret-${item.provider}`"
+                        @input="problem = ''"
+                    />
                 </label>
                 <p v-if="problem" class="ah-field__error" role="alert" :data-test="`ca-error-${item.provider}`">{{ problem }}</p>
                 <div class="ca__actions">
@@ -62,20 +77,23 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useStore } from "vuex";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 import { isOwnerOrAdmin } from "@/utils/roles";
+import { isLoaded, keptRef, markLoaded } from "./workspaceCache";
+import { forgetConnectors } from "./connectorCache";
 
 defineOptions({ name: "CompanyApps" });
 
 const { t } = useI18n();
 const { getters } = useStore();
 
-const catalog = ref([]);
-const apps = ref([]);
+const catalog = keptRef("apps.catalog", []);
+const apps = keptRef("apps.list", []);
 const loading = ref(false);
 const loadError = ref("");
 const editing = ref("");
@@ -94,6 +112,7 @@ const privileged = computed(() => isOwnerOrAdmin(Number(getters["settings/compan
 const source = (item) => {
     if (item.companyAppSet) return t("Connectors.conn.source_company");
     if (item.hasInstanceApp) return t("Connectors.conn.source_instance");
+    if (item.selfRegisters) return t("Connectors.conn.source_self");
     return t("Connectors.conn.source_none");
 };
 const configuredApp = (provider) => apps.value.find((app) => app.provider === provider) || null;
@@ -106,6 +125,7 @@ const load = async () => {
         if (!res?.data?.status) { loadError.value = res?.data?.statusText || t("Connectors.conn.apps_load_failed"); return; }
         apps.value = res.data.data?.apps || [];
         catalog.value = res.data.data?.catalog || [];
+        markLoaded("apps");
     } catch (e) {
         loadError.value = e?.response?.data?.statusText || t("Connectors.conn.apps_load_failed");
     } finally {
@@ -122,7 +142,12 @@ const open = (item) => {
     draft.clientId = existing?.clientId || "";
     draft.clientSecret = "";
 };
-const close = () => { editing.value = ""; problem.value = ""; };
+const close = () => {
+    editing.value = "";
+    chosen.value = "";
+    problem.value = "";
+    draft.clientSecret = "";
+};
 
 const copy = async (item) => {
     try {
@@ -138,12 +163,14 @@ const save = async (item) => {
     const clientId = draft.clientId.trim();
     const clientSecret = draft.clientSecret.trim();
     if (!clientId) { problem.value = t("Connectors.conn.client_id_required"); return; }
-    if (!clientSecret) { problem.value = t("Connectors.conn.client_secret_required"); return; }
+    const sameClient = item.companyAppSet && configuredApp(item.provider)?.clientId === clientId;
+    if (!clientSecret && !sameClient) { problem.value = t("Connectors.conn.client_secret_required"); return; }
     busy.value = true;
     problem.value = "";
     try {
         const res = await apiRequest("put", `${env.CONNECTORS}/apps/${item.provider}`, { clientId, clientSecret });
         if (!res?.data?.status) { problem.value = res?.data?.statusText || t("Connectors.conn.app_save_failed"); return; }
+        forgetConnectors();
         close();
         rowNotice.value = item.provider;
         rowNoticeText.value = t("Connectors.conn.app_saved");
@@ -164,6 +191,7 @@ const remove = async (item) => {
     try {
         const res = await apiRequest("delete", `${env.CONNECTORS}/apps/${item.provider}`);
         if (!res?.data?.status) { rowError.value = item.provider; rowErrorText.value = res?.data?.statusText || t("Connectors.conn.app_remove_failed"); return; }
+        forgetConnectors();
         rowNotice.value = item.provider;
         rowNoticeText.value = t("Connectors.conn.app_removed");
         await load();
@@ -176,15 +204,46 @@ const remove = async (item) => {
     }
 };
 
-watch(privileged, (isPrivileged) => { if (isPrivileged && !catalog.value.length) load(); }, { immediate: true });
+watch(privileged, (isPrivileged) => { if (isPrivileged && !isLoaded("apps")) load(); }, { immediate: true });
+
+/* Opened from an app's "Set up" (?app=<provider>): its box is scrolled to, marked and, when it has no app yet, its
+ * form opened. The address is cleared after, so the next "Set up" on the same app works again. */
+const route = useRoute();
+const router = useRouter();
+const chosen = ref("");
+// The box whose form is open is the one marked; with none open, the one "Set up" pointed at.
+const marked = computed(() => editing.value || chosen.value);
+const rows = new Map();
+const keepRow = (provider, el) => { if (el) rows.set(provider, el); else rows.delete(provider); };
+
+const goToChosen = async () => {
+    const provider = String(route?.query?.app || "");
+    if (!provider || !catalog.value.length) return;
+    const item = catalog.value.find((entry) => entry.provider === provider);
+    const query = { ...route.query };
+    delete query.app;
+    await router.replace({ query });
+    if (!item) return;
+    chosen.value = provider;
+    if (!item.companyAppSet) open(item);
+    await nextTick();
+    const el = rows.get(provider);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.querySelector("input")?.focus({ preventScroll: true });
+};
+// Mounted outside a router (the Integrations hub tests), there is no app to go to.
+watch([() => route?.query?.app, () => catalog.value.length], goToChosen, { immediate: true });
 </script>
 
 <style scoped>
 .ca { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; max-width: 900px; margin-bottom: 14px; background: var(--surface); }
 .ca__title { font: 600 13px/1.2 var(--font-ui); color: var(--ink); }
 .ca__lead { margin: 0; color: var(--ink-2); }
-.ca__row { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--hairline); }
-.ca__row:first-of-type { border-top: 0; }
+.ca__row { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); scroll-margin: 24px; transition: border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease); }
+.ca__row:hover { border-color: var(--brand-border); }
+.ca__row.is-chosen { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-tint); }
+@media (prefers-reduced-motion: reduce) { .ca__row { transition: none; } }
 .ca__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .ca__name { font: 600 13px/1.2 var(--font-ui); color: var(--ink); }
 .ca__source { color: var(--ink-2); }

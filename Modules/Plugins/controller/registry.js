@@ -1,4 +1,4 @@
-const registry = require('../../../registry');
+const registry = require('../../../registry/pluginCatalog');
 
 exports.browse = async (req, res) => {
     try {

@@ -6,6 +6,7 @@ const meetingNotes = require('./meetingNotes');
 const askController = require('./ask');
 const askStream = require('./askStream');
 const askThreads = require('./askThreads');
+const askApprovals = require('./askApprovals');
 const askMentions = require('./askMentions');
 const askCard = require('./askCard');
 const askPost = require('./askPost');
@@ -66,8 +67,9 @@ exports.init = (app) => {
     app.post('/api/v1/ai/ask/plan', askedByPeople, assistant, askPlan.plan);
     app.get('/api/v1/ai/ask/threads', askThreads.listThreads);
     app.get('/api/v1/ai/ask/threads/:id', askThreads.getThread);
-    app.put('/api/v1/ai/ask/threads/:id', askThreads.renameThread);
+    app.put('/api/v1/ai/ask/threads/:id', askThreads.updateThread);
     app.delete('/api/v1/ai/ask/threads/:id', askThreads.deleteThread);
+    app.get('/api/v1/ai/ask/approvals/:id', askApprovals.getApproval);
     app.get('/api/v1/ai/ask/card/:dashboardId/:cardUid', askCard.readAnswer);
     app.post('/api/v1/ai/ask/card/:dashboardId/:cardUid', askedByPeople, assistant, askCard.askAnswer);
     app.get('/api/v1/ai/ask/post/targets', askPost.targets);
