@@ -11,7 +11,7 @@
 
                     <div class="wm-field">
                         <label class="tool-label">{{ $t('Marketplace.pdf_watermark_text') }}</label>
-                        <input v-model="text" class="ah-input tool-input" placeholder="CONFIDENTIAL" />
+                        <input v-model="text" class="ah-input tool-input" :placeholder="$t('Marketplace.pdf_watermark_placeholder')" />
                     </div>
 
                     <div class="wm-field">
@@ -26,7 +26,7 @@
                         <label class="tool-label">{{ $t('Marketplace.pdf_watermark_size') }}</label>
                         <div class="wm-range-row">
                             <input type="range" v-model.number="fontSize" min="10" max="120" step="2" class="tool-range" />
-                            <span class="tool-range-val">{{ fontSize }}px</span>
+                            <span class="tool-range-val">{{ `${fontSize}px` }}</span>
                         </div>
                     </div>
 

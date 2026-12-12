@@ -52,7 +52,7 @@ async function run() {
 .delete-count { font-weight: 500; color: var(--danger); }
 .tool-actions { display: flex; align-items: center; gap: 8px; }
 .tool-btn { padding: 10px 24px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
-.tool-btn-danger { background: var(--danger); color: white; }
+.tool-btn-danger { background: var(--danger); color: var(--on-brand); }
 .tool-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .tool-warn { font-size: 12px; color: var(--danger); }
 </style>

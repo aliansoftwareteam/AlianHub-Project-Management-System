@@ -11,12 +11,15 @@ function bufferFromArg(input) {
     return buf;
 }
 
+const VIS = { visibility: 'none', visibilityReason: 'Operates on raw PDF bytes the caller passes in, not project-scoped data.' };
+
 const TOOLS = [
     {
         name: 'pdf.info',
         action: 'pdf.info',
         description: 'Returns page count, dimensions and metadata of a PDF. Changes nothing.',
         input: { type: 'object', properties: { content: { type: 'string', description: 'Base64-encoded PDF file' } }, required: ['content'] },
+        ...VIS,
         run: async (_ctx, args) => pdfOps.getPdfInfo(bufferFromArg(args.content)),
     },
     {
@@ -24,6 +27,7 @@ const TOOLS = [
         action: 'pdf.merge',
         description: 'Merges multiple PDFs into one. Returns the merged PDF as base64.',
         input: { type: 'object', properties: { files: { type: 'array', items: { type: 'string' }, description: 'Array of base64-encoded PDF files' } }, required: ['files'] },
+        ...VIS,
         run: async (_ctx, args) => {
             if (!Array.isArray(args.files) || args.files.length < 2) throw new Error('Provide at least two files to merge.');
             const buffers = args.files.map((f) => bufferFromArg(f));
@@ -35,6 +39,7 @@ const TOOLS = [
         name: 'pdf.split',
         action: 'pdf.split',
         description: 'Splits a PDF by page ranges. Returns an array of base64-encoded PDFs.',
+        ...VIS,
         input: {
             type: 'object',
             properties: {
@@ -52,6 +57,7 @@ const TOOLS = [
         name: 'pdf.rotate',
         action: 'pdf.rotate',
         description: 'Rotates pages of a PDF. Returns the modified PDF as base64.',
+        ...VIS,
         input: {
             type: 'object',
             properties: {
@@ -70,6 +76,7 @@ const TOOLS = [
         name: 'pdf.watermark',
         action: 'pdf.watermark',
         description: 'Adds a diagonal text watermark to every page of a PDF. Returns the modified PDF as base64.',
+        ...VIS,
         input: {
             type: 'object',
             properties: {
@@ -91,6 +98,7 @@ const TOOLS = [
         name: 'pdf.page_numbers',
         action: 'pdf.page_numbers',
         description: 'Adds page numbers to a PDF. Returns the modified PDF as base64.',
+        ...VIS,
         input: {
             type: 'object',
             properties: {

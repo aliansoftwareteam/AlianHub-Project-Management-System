@@ -128,7 +128,7 @@ async function run() {
 .merge-card.dragging { opacity: 0.4; }
 
 .merge-thumb-wrap { position: relative; flex-shrink: 0; }
-.merge-thumb { width: 48px; height: auto; border-radius: 4px; border: 1px solid var(--border); background: white; }
+.merge-thumb { width: 48px; height: auto; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); }
 .merge-num {
     position: absolute; top: -6px; left: -6px;
     display: flex; align-items: center; justify-content: center;

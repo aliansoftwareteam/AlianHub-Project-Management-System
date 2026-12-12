@@ -16,6 +16,12 @@ const TOOL_SCOPES = Object.freeze({
     'timelog.stop': 'time:write',
     'docs.read': 'docs:read',
     'performance.read': 'time:read',
+    'pdf.info': 'docs:read',
+    'pdf.merge': 'docs:read',
+    'pdf.split': 'docs:read',
+    'pdf.rotate': 'docs:read',
+    'pdf.watermark': 'docs:read',
+    'pdf.page_numbers': 'docs:read',
 });
 
 const DISCOVERY_SCOPES = mcpOAuth.READ_SCOPES;

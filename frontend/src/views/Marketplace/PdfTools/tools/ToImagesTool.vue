@@ -10,17 +10,13 @@
                 <div class="ti-field">
                     <label class="tool-label">{{ $t('Marketplace.pdf_format') }}</label>
                     <select v-model="imgFormat" class="ah-input tool-input-sm">
-                        <option value="png">PNG</option>
-                        <option value="jpeg">JPEG</option>
-                        <option value="webp">WebP</option>
+                        <option v-for="f in imgFormats" :key="f.value" :value="f.value">{{ f.label }}</option>
                     </select>
                 </div>
                 <div class="ti-field">
-                    <label class="tool-label">DPI</label>
+                    <label class="tool-label">{{ $t('Marketplace.pdf_dpi') }}</label>
                     <select v-model.number="dpi" class="ah-input tool-input-sm">
-                        <option :value="72">72 (screen)</option>
-                        <option :value="150">150 (standard)</option>
-                        <option :value="300">300 (high)</option>
+                        <option v-for="d in dpiOptions" :key="d.value" :value="d.value">{{ d.label }}</option>
                     </select>
                 </div>
                 <div v-if="imgFormat === 'jpeg'" class="ti-field">
@@ -53,6 +49,8 @@ import { ref } from 'vue';
 import FileDropZone from '../FileDropZone.vue';
 import { getDocument } from '../pdfjs';
 
+const imgFormats = [{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPEG' }, { value: 'webp', label: 'WebP' }];
+const dpiOptions = [{ value: 72, label: '72 (screen)' }, { value: 150, label: '150 (standard)' }, { value: 300, label: '300 (high)' }];
 const file = ref(null);
 const pageCount = ref(0);
 const images = ref([]);

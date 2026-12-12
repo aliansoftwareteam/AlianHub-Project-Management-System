@@ -35,7 +35,7 @@
                         <div class="sign-size-row">
                             <label class="tool-label">{{ $t('Marketplace.pdf_size') }}</label>
                             <input type="range" v-model.number="sigSize" min="50" max="300" step="10" class="tool-range" />
-                            <span class="tool-range-val">{{ sigSize }}px</span>
+                            <span class="tool-range-val">{{ `${sigSize}px` }}</span>
                         </div>
                     </div>
 

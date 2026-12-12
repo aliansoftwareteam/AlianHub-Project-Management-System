@@ -12,10 +12,7 @@
                     <div class="pn-field">
                         <label class="tool-label">{{ $t('Marketplace.pdf_format') }}</label>
                         <select v-model="format" class="ah-input tool-input">
-                            <option value="{n}">{n}</option>
-                            <option value="{n} / {total}">{n} / {total}</option>
-                            <option value="Page {n}">Page {n}</option>
-                            <option value="- {n} -">- {n} -</option>
+                            <option v-for="f in formats" :key="f" :value="f">{{ f }}</option>
                         </select>
                     </div>
 
@@ -34,7 +31,7 @@
                         <label class="tool-label">{{ $t('Marketplace.pdf_watermark_size') }}</label>
                         <div class="pn-range-row">
                             <input type="range" v-model.number="fontSize" min="8" max="24" step="1" class="tool-range" />
-                            <span class="tool-range-val">{{ fontSize }}px</span>
+                            <span class="tool-range-val">{{ `${fontSize}px` }}</span>
                         </div>
                     </div>
 
@@ -80,6 +77,7 @@ const file = ref(null);
 const previewPage = ref(1);
 const previewRef = ref(null);
 const pageCount = ref(0);
+const formats = ['{n}', '{n} / {total}', 'Page {n}', '- {n} -'];
 const format = ref('{n}');
 const position = ref('bottom-center');
 const fontSize = ref(12);

@@ -74,6 +74,12 @@ const OUTSIDE_EVERY_PROJECT = {
         'POST /mcp', 'POST /api/v2/agents/proposals', 'POST /api/v2/agents/runs', 'POST /api/v2/agents/draft', 'POST /api/v2/agents/chat/direct',
         'POST /api/v2/agents/alerts/evaluate', 'POST /api/v2/agents/skills/:key/dry-run',
     ],
+    'installs, configures or publishes a plugin for the company, guarded by requireCompanyAdmin': [
+        'POST /api/v2/plugins/:pluginId/activate', 'POST /api/v2/plugins/:pluginId/deactivate',
+        'POST /api/v2/plugins/:pluginId/uninstall', 'POST /api/v2/plugins/install',
+        'POST /api/v2/registry/plugins',
+        'PUT /api/v2/plugins/:pluginId/config', 'PUT /api/v2/plugins/:pluginId/projects/:projectId',
+    ],
     'stores or reads a file under the bucket\'s own rule; a task route attaches it': [
         'PATCH /api/v1/updateBucket/:bucketId', 'POST /api/v1/createBucket', 'POST /api/v1/getTaskTypeImage', 'POST /api/v1/getUserProfile',
         'POST /api/v1/storage/uploadFile', 'POST /api/v1/storage/uploadFileBase64', 'POST /api/v1/admin/wasabi/retriveObject', 'POST /api/v1/wasabi/retriveObject',

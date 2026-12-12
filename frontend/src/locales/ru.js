@@ -1553,6 +1553,7 @@ export default {
         "pdf_watermark_text": "Watermark text",
         "pdf_watermark_opacity": "Opacity",
         "pdf_watermark_size": "Font size",
+        "pdf_watermark_placeholder": "CONFIDENTIAL",
         "pdf_position": "Position",
         "pdf_format": "Format",
         "pdf_quality": "Quality",
@@ -2719,7 +2720,13 @@ export default {
         "pull_request_get": "Read a GitHub pull request",
         "person_place": "Check where the person is working",
         "queue_list": "List the work queue",
-        "screen_link": "Get a link to a screen"
+        "screen_link": "Get a link to a screen",
+        "pdf_info": "Read PDF details",
+        "pdf_merge": "Merge PDFs",
+        "pdf_split": "Split a PDF",
+        "pdf_rotate": "Rotate PDF pages",
+        "pdf_watermark": "Add a watermark to a PDF",
+        "pdf_page_numbers": "Number the pages of a PDF"
     },
     "TaskPanel": {
         "dialog_label": "Task detail",

@@ -97,6 +97,7 @@ module.exports = defineConfig({
     });
     // pdfjs-dist ships pre-compiled modern JS with private class methods;
     // skip Babel so the missing plugin-transform-private-methods doesn't block the build.
-    config.module.rule('js').exclude.add(/node_modules[\\/]pdfjs-dist/);
+    const jsRule = config.module?.rule('js');
+    if (jsRule) jsRule.exclude.add(/node_modules[\\/]pdfjs-dist/);
   }
 });

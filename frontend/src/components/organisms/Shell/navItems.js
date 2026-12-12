@@ -49,7 +49,7 @@ export function useNavItems(companyId) {
         { key: "docs", label: "Shell.docs", icon: "docs", to: to("Pages"), match: (r) => r.name === "Pages", show: ready.value },
         { key: "dash", label: "Shell.dash", icon: "dash", to: to("Dashboards"), match: (r) => r.name === "Dashboards", show: exists("Dashboards") && allowed("project.project_list") },
         { key: "time", label: "Shell.time", icon: "time", to: timesheetRoute.value ? to(timesheetRoute.value) : null, match: (r) => String(r.name || "").includes("Timesheet"), show: !!timesheetRoute.value },
-        { key: "pdfTools", label: "Shell.pdf_tools", icon: "pdfTools", to: to("PluginPage", { params: { pluginId: "alianhub-pdf-tools" } }), match: (r) => r.name === "PluginPage" && r.params.pluginId === "alianhub-pdf-tools", show: !!(getters["plugins/pluginById"]("alianhub-pdf-tools")?.status === "active") && shellState.pluginPins["alianhub-pdf-tools"] !== false }
+        { key: "pdfTools", label: "Shell.pdf_tools", icon: "pdfTools", to: to("PluginPage", { params: { pluginId: "alianhub-pdf-tools" } }), match: (r) => r.name === "PluginPage" && r.params.pluginId === "alianhub-pdf-tools", show: !!(typeof getters["plugins/pluginById"] === "function" && getters["plugins/pluginById"]("alianhub-pdf-tools")?.status === "active") && shellState.pluginPins["alianhub-pdf-tools"] !== false }
     ].filter((i) => i.show));
 
     const PLUGIN_ICON_MAP = {

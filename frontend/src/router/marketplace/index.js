@@ -18,6 +18,16 @@ export default [
         component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/PluginDetail.vue'),
     },
     {
+        path: '/:cid/project/:projectId/plugins',
+        name: 'ProjectPlugins',
+        meta: {
+            titleKey: "Marketplace.manage_plugins",
+            requiresAuth: true
+        },
+        component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/ProjectPluginToggle.vue'),
+        props: true,
+    },
+    {
         path: '/:cid/app/:pluginId',
         name: 'PluginPage',
         meta: {

@@ -109,7 +109,7 @@ onBeforeUnmount(() => { pdfDoc = null; });
 .pp-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .pp-nav-label { font-size: 13px; font-weight: 500; color: var(--ink-muted); min-width: 60px; text-align: center; }
 
-.pp-canvas-wrap { position: relative; display: inline-block; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: white; }
+.pp-canvas-wrap { position: relative; display: inline-block; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--surface); }
 .pp-canvas { display: block; max-width: 100%; height: auto; }
 .pp-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
 .pp-overlay > :deep(*) { pointer-events: auto; }
