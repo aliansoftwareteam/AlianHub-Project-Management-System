@@ -5,7 +5,7 @@ const NAV_ITEM_IDS = [
     'milestone', 'variance', 'custom', 'capacity', 'audit',
     'notepad', 'clips', 'reminders', 'talk', 'tour',
     'members', 'settings', 'trash', 'help', 'changelog',
-    'marketplace',
+    'marketplace', 'pdfTools',
 ];
 const MAX_PINNED = NAV_ITEM_IDS.length;
 
