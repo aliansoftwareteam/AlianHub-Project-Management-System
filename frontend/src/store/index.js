@@ -8,6 +8,7 @@ import brandSettingTab from './brandSettings'
 import taskSelection from './TaskSelection';
 import everything from './Everything';
 import goals from './Goals';
+import plugins from './Plugins';
 
 const socketInstanceWatcher = (store) => {
     let previousSocketInstance = store.state.settings.socketInstance;
@@ -40,7 +41,8 @@ export default createStore({
         brandSettingTab,
         taskSelection,
         everything,
-        goals
+        goals,
+        plugins
     },
     plugins: [socketInstanceWatcher]
 })

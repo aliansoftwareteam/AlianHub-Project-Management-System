@@ -103,6 +103,8 @@ const paths = {
     arrowLeft: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
+    filePdf: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><text x="12" y="17" text-anchor="middle" fill="currentColor" stroke="none" font-size="6" font-weight="700">PDF</text>',
+    pdfTools: '<path d="M5 2h8l4 4v14H5z"/><path d="M13 2v4h4"/><path d="M8 9h5M8 12h3"/><circle cx="18" cy="18" r="3"/><path d="M18 16.5v3M16.5 18h3"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     checkSquare: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.5 2.5 2.5 5-5"/>',
     wifiOff: '<path d="M3 3l18 18"/><path d="M5 12.5a11 11 0 0 1 4.3-2.6M2 9a15 15 0 0 1 5.4-3.3M12 16.5h.01"/><path d="M8.5 15.5a5 5 0 0 1 4.6-1.3M15.5 12.5a11 11 0 0 1 3.5 0M22 9a15 15 0 0 0-8-3.8"/>',
@@ -138,6 +140,16 @@ const paths = {
     palette: '<path d="M12 3a9 9 0 0 0 0 18c1 0 1.7-.7 1.7-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.7 1.7-1.7H17a4 4 0 0 0 4-4C21 6.8 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="10" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/>',
     xCircle: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
     merge: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 8c0 3 2.5 4 6 4h4"/>',
-    archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>'
+    archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+    extension: '<path d="M8 3h3v3a2.5 2.5 0 0 0 5 0V3h3a2 2 0 0 1 2 2v3h-3a2.5 2.5 0 0 0 0 5h3v3a2 2 0 0 1-2 2h-3v-3a2.5 2.5 0 0 0-5 0v3H8a2 2 0 0 1-2-2v-3H3a2.5 2.5 0 0 1 0-5h3V5a2 2 0 0 1 2-2z"/>',
+    schedule: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+    barChart: '<path d="M5 20V12M10 20V4M15 20v-6M20 20v-9"/>',
+    codeIcon: '<path d="m8 6-6 6 6 6M16 6l6 6-6 6"/>',
+    trendDown: '<path d="M21 17H15l-3-6-5 11M3 7l4 4"/>',
+    receiptIcon: '<path d="M4 3v18l3-2 3 2 3-2 3 2 3-2V3H4z"/><path d="M8 8h8M8 12h6"/>',
+    avTimer: '<circle cx="12" cy="13" r="8"/><path d="M12 5V2M10 2h4M12 9v4l2.5 1.5"/>',
+    drawIcon: '<path d="M3 20c3-3 3-5 6-6s3-5 6-6 3-5 6-6"/><path d="m18 2 4 4-11 11-4 1 1-4z"/>',
+    swapHoriz: '<path d="M4 8h14M14 4l4 4-4 4"/><path d="M20 16H6M10 12l-4 4 4 4"/>',
+    widgets: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>'
 };
 </script>

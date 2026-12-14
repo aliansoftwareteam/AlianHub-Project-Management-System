@@ -125,6 +125,7 @@ const CATALOG = [
     field('MCP_TOOLS_DATA', 'ai', 'boolean', { default: 'true', normalise: onOff, label: 'AI data tools', help: 'Projects, lists, docs, comments and time for a connected AI.' }),
     field('MCP_TOOLS_MANAGE', 'ai', 'boolean', { default: 'true', normalise: onOff, label: 'AI management tools', help: 'Changing, moving and archiving tasks and writing docs, for a connection given the manage permission.' }),
     field('MCP_TOOLS_WORK', 'ai', 'boolean', { default: 'true', normalise: onOff, label: 'AI everyday work tools', help: 'Tags, links, lists, doc comments, goals and project setup for a connected AI.' }),
+    field('MCP_TOOLS_PDF', 'ai', 'boolean', { default: 'true', normalise: onOff, label: 'AI PDF tools', help: 'Info, merge, split, rotate, watermark and page-number tools for PDFs passed by a connected AI.' }),
 
     field('GOOGLE_LOGIN_ENABLED', 'auth', 'boolean', { default: 'false', label: 'Google sign-in' }),
     field('GOOGLE_CLIENT_ID', 'auth', 'text', { label: 'Google client id', public: true }),

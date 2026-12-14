@@ -363,7 +363,8 @@ const verifyJWTTokenWithCRoute = [
     // the list now filtered by owner, that would have been a way to read someone else's
     // integrations rather than merely to mislabel one.
     '/api/v2/webhooks',
-    // Workspace secrets by handle (Modules/Secrets): owner or admin only, never an API token; metadata only.
+    '/api/v2/plugins',
+    '/api/v2/registry/plugins',
     '/api/v2/secrets',
     // Workspace provider keys by handle (Modules/ProviderKeys): owner or admin only, never an API token; metadata only.
     '/api/v2/provider-keys',

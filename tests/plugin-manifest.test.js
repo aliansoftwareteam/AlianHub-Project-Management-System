@@ -1,0 +1,113 @@
+const { validateManifest, isCompatible, VALID_PERMISSIONS, VALID_CATEGORIES } = require('../Modules/Plugins/helpers/manifest');
+
+const base = () => ({
+    id: 'test-plugin',
+    name: 'Test Plugin',
+    version: '1.0.0',
+});
+
+describe('validateManifest', () => {
+    it('accepts a minimal valid manifest', () => {
+        const { valid, errors } = validateManifest(base());
+        expect(valid).toBe(true);
+        expect(errors).toHaveLength(0);
+    });
+
+    it('rejects null', () => {
+        const { valid, errors } = validateManifest(null);
+        expect(valid).toBe(false);
+        expect(errors).toContain('Manifest must be a JSON object');
+    });
+
+    it('rejects a missing id', () => {
+        const m = base();
+        delete m.id;
+        expect(validateManifest(m).valid).toBe(false);
+    });
+
+    it('rejects an id with uppercase letters', () => {
+        expect(validateManifest({ ...base(), id: 'Bad-Name' }).valid).toBe(false);
+    });
+
+    it('rejects an invalid semver version', () => {
+        expect(validateManifest({ ...base(), version: 'nope' }).valid).toBe(false);
+    });
+
+    it('rejects an invalid minAppVersion', () => {
+        expect(validateManifest({ ...base(), minAppVersion: 'nope' }).valid).toBe(false);
+    });
+
+    it('rejects unknown permissions', () => {
+        const { valid, errors } = validateManifest({ ...base(), permissions: ['fly:high'] });
+        expect(valid).toBe(false);
+        expect(errors[0]).toMatch(/Unknown permissions/);
+    });
+
+    it('accepts all known permissions', () => {
+        expect(validateManifest({ ...base(), permissions: VALID_PERMISSIONS }).valid).toBe(true);
+    });
+
+    it('rejects an unknown category', () => {
+        expect(validateManifest({ ...base(), category: 'magic' }).valid).toBe(false);
+    });
+
+    it('accepts all known categories', () => {
+        VALID_CATEGORIES.forEach((c) => {
+            expect(validateManifest({ ...base(), category: c }).valid).toBe(true);
+        });
+    });
+
+    it('rejects pluginType "app" without a sidebar entry', () => {
+        const { valid, errors } = validateManifest({ ...base(), pluginType: 'app' });
+        expect(valid).toBe(false);
+        expect(errors).toContain('Standalone apps must declare a sidebar entry');
+    });
+
+    it('accepts pluginType "app" with a valid sidebar', () => {
+        const m = { ...base(), pluginType: 'app', sidebar: { label: 'Tools', icon: 'wrench' } };
+        expect(validateManifest(m).valid).toBe(true);
+    });
+
+    it('rejects unknown hook events', () => {
+        const { valid, errors } = validateManifest({ ...base(), hooks: ['user.deleted'] });
+        expect(valid).toBe(false);
+        expect(errors[0]).toMatch(/Unknown hook events/);
+    });
+
+    it('rejects sidebar missing label', () => {
+        expect(validateManifest({ ...base(), sidebar: { icon: 'x' } }).valid).toBe(false);
+    });
+
+    it('rejects widgets missing key or label', () => {
+        const { valid, errors } = validateManifest({ ...base(), widgets: [{ key: 'w1' }] });
+        expect(valid).toBe(false);
+        expect(errors[0]).toMatch(/widgets\[0\].label is required/);
+    });
+
+    it('collects multiple errors at once', () => {
+        const { errors } = validateManifest({ version: 'bad' });
+        expect(errors.length).toBeGreaterThanOrEqual(2);
+    });
+});
+
+describe('isCompatible', () => {
+    it('returns true when no minAppVersion is set', () => {
+        expect(isCompatible(undefined, '14.36.0')).toBe(true);
+    });
+
+    it('returns true when the app meets the minimum', () => {
+        expect(isCompatible('14.0.0', '14.36.0')).toBe(true);
+    });
+
+    it('returns true for an exact match', () => {
+        expect(isCompatible('14.36.0', '14.36.0')).toBe(true);
+    });
+
+    it('returns false when the app is below the minimum', () => {
+        expect(isCompatible('15.0.0', '14.36.0')).toBe(false);
+    });
+
+    it('handles pre-release versions via coerce', () => {
+        expect(isCompatible('14.0.0', '14.36.0-beta.59')).toBe(true);
+    });
+});

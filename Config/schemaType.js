@@ -166,6 +166,9 @@ const SCHEMA_TYPE = {
     ASSIGNMENT_DECISIONS: "assignment_decisions",
     DISPATCH_DECISIONS: "dispatch_decisions",
     AI_PROFILES: "ai_profiles",
+    PLUGINS: "plugins",
+    PLUGIN_REGISTRY: "plugin_registry",
+    PLUGIN_SETTINGS: "plugin_settings",
     SYSTEM: "_system",
     UPDATE_HISTORY: "update_history",
 }

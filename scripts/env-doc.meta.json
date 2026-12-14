@@ -1271,6 +1271,12 @@
     "default": "on",
     "managed": "customer"
   },
+  "MCP_TOOLS_PDF": {
+    "group": "ai",
+    "description": "MCP PDF tools: \"on\" registers and offers pdf.info, pdf.merge, pdf.split, pdf.rotate, pdf.watermark and pdf.page_numbers (all reads). Each transforms a base64-encoded PDF the caller passes in and returns the result. None reads from or writes to the database, and none needs a manage grant — a token with the docs:read scope is enough. Unset means on for a new install; set it to off (false, 0 or no) to turn the tools off.",
+    "default": "on",
+    "managed": "customer"
+  },
   "MCP_TOOLS_V2": {
     "group": "ai",
     "description": "MCP tools v2: \"on\" puts human names and a ref next to the ids in tool results (only names the caller may see), pages every list tool with an opaque cursor (default 25, at most 100 per page), annotates every tool with readOnlyHint, destructiveHint, idempotentHint and openWorldHint from its action rating, and turns a destructive call (an irreversible or workspace-scope write) into a proposal a person approves in the Inbox instead of acting. Default \"off\" keeps the tool list and result shapes as they were.",
