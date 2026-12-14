@@ -81,6 +81,7 @@
     "nodemailer": "6.9.16",
     "openid-client": "^5.7.0",
     "otplib": "^12.0.1",
+    "pdf-lib": "^1.17.1",
     "pdf-parse": "^2.4.5",
     "pdfmake": "^0.2.7",
     "qrcode": "^1.5.4",

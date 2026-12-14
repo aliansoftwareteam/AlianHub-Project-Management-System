@@ -1,5 +1,6 @@
 const { defineConfig } = require('@vue/cli-service');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
+const CopyPlugin = require('copy-webpack-plugin');
 const path = require('path');
 const webpack = require('webpack');
 const { FIRST_PAINT_BUDGET_BYTES } = require('./firstPaintBudget');
@@ -76,6 +77,12 @@ module.exports = defineConfig({
       }),
       // The dev server gets no sw.js, and the app does not register one there.
       // "login" is the webpackChunkName of the sign-in page in src/router/auth: it has to open with no network.
+      new CopyPlugin({
+        patterns: [{
+          from: path.resolve(__dirname, 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs'),
+          to: 'pdf.worker.min.mjs'
+        }]
+      }),
       ...(process.env.NODE_ENV === 'production' ? [new ShellWorkerPlugin({ firstPaintChunks: ['login'] })] : [])
     ]
   },
@@ -88,5 +95,9 @@ module.exports = defineConfig({
       args[0].__INTLIFY_JIT_COMPILATION__ = JSON.stringify(true);
       return args;
     });
+    // pdfjs-dist ships pre-compiled modern JS with private class methods;
+    // skip Babel so the missing plugin-transform-private-methods doesn't block the build.
+    const jsRule = config.module?.rule('js');
+    if (jsRule) jsRule.exclude.add(/node_modules[\\/]pdfjs-dist/);
   }
 });

@@ -1,0 +1,74 @@
+const lifecycle = require('../helpers/lifecycle');
+
+exports.list = async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'];
+        await lifecycle.seedBundled(companyId);
+        const plugins = await lifecycle.listPlugins(companyId);
+        return res.json({ status: true, statusText: 'Plugins fetched.', data: plugins });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
+    }
+};
+
+exports.detail = async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'];
+        const plugin = await lifecycle.getPlugin(companyId, req.params.pluginId);
+        if (!plugin) return res.status(404).json({ status: false, statusText: 'Plugin not found.' });
+        return res.json({ status: true, statusText: 'Plugin fetched.', data: plugin });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
+    }
+};
+
+exports.install = async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'];
+        const manifest = req.body.manifest || req.body;
+        const plugin = await lifecycle.installPlugin(companyId, manifest, req.uid);
+        return res.json({ status: true, statusText: 'Plugin installed.', data: plugin });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
+    }
+};
+
+exports.activate = async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'];
+        const plugin = await lifecycle.activatePlugin(companyId, req.params.pluginId);
+        return res.json({ status: true, statusText: 'Plugin activated.', data: plugin });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
+    }
+};
+
+exports.deactivate = async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'];
+        const plugin = await lifecycle.deactivatePlugin(companyId, req.params.pluginId);
+        return res.json({ status: true, statusText: 'Plugin deactivated.', data: plugin });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
+    }
+};
+
+exports.uninstall = async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'];
+        const result = await lifecycle.uninstallPlugin(companyId, req.params.pluginId);
+        return res.json({ status: true, statusText: 'Plugin uninstalled.', data: result });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
+    }
+};
+
+exports.updateConfig = async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'];
+        const plugin = await lifecycle.updatePluginConfig(companyId, req.params.pluginId, req.body.config || {});
+        return res.json({ status: true, statusText: 'Plugin config updated.', data: plugin });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
+    }
+};

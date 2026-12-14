@@ -7,7 +7,7 @@ const isOn = (value) => text(value) === '' || ON.includes(text(value));
 
 const isSet = (value) => text(value) !== '';
 
-const TOOL_FLAGS = Object.freeze(['MCP_TOOLS_DATA', 'MCP_TOOLS_MANAGE', 'MCP_TOOLS_WORK']);
+const TOOL_FLAGS = Object.freeze(['MCP_TOOLS_DATA', 'MCP_TOOLS_MANAGE', 'MCP_TOOLS_WORK', 'MCP_TOOLS_PDF']);
 
 const anyToolOn = (env = process.env) => TOOL_FLAGS.some((key) => isOn(env[key]));
 

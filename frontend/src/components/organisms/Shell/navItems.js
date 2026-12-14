@@ -16,7 +16,8 @@ const PROJECT_ROUTE_PREFIX = "Project";
 export function useNavItems(companyId) {
     const route = useRoute();
     const router = useRouter();
-    const { getters } = useStore();
+    const store = useStore();
+    const { getters } = store;
     const { checkPermission } = useCustomComposable();
 
     const rules = computed(() => getters["settings/rules"]);
@@ -47,8 +48,44 @@ export function useNavItems(companyId) {
         { key: "ai", label: "Shell.ai", icon: "ai", to: to("AiAsk"), match: (r) => isAiSectionRoute(r.name), show: exists("AiAsk") && aiReachable.value },
         { key: "docs", label: "Shell.docs", icon: "docs", to: to("Pages"), match: (r) => r.name === "Pages", show: ready.value },
         { key: "dash", label: "Shell.dash", icon: "dash", to: to("Dashboards"), match: (r) => r.name === "Dashboards", show: exists("Dashboards") && allowed("project.project_list") },
-        { key: "time", label: "Shell.time", icon: "time", to: timesheetRoute.value ? to(timesheetRoute.value) : null, match: (r) => String(r.name || "").includes("Timesheet"), show: !!timesheetRoute.value }
+        { key: "time", label: "Shell.time", icon: "time", to: timesheetRoute.value ? to(timesheetRoute.value) : null, match: (r) => String(r.name || "").includes("Timesheet"), show: !!timesheetRoute.value },
+        { key: "pdfTools", label: "Shell.pdf_tools", icon: "pdfTools", to: to("PluginPage", { params: { pluginId: "alianhub-pdf-tools" } }), match: (r) => r.name === "PluginPage" && r.params.pluginId === "alianhub-pdf-tools", show: !!(typeof getters["plugins/pluginById"] === "function" && getters["plugins/pluginById"]("alianhub-pdf-tools")?.status === "active") && shellState.pluginPins["alianhub-pdf-tools"] !== false }
     ].filter((i) => i.show));
+
+    const PLUGIN_ICON_MAP = {
+        timer: "time", schedule: "schedule", bar_chart: "barChart", trending_down: "trendDown",
+        chat: "chat", code: "codeIcon", receipt: "receiptIcon", extension: "extension",
+        av_timer: "avTimer", draw: "drawIcon", swap_horiz: "swapHoriz", widgets: "widgets",
+        settings: "settings", home: "home", layers: "layers", inbox: "inbox",
+        star: "star", link: "link", lock: "lock", globe: "globe",
+        mail: "mail", eye: "eye", users: "users", book: "book",
+        target: "target", alert: "alert", flag: "flag", bell: "bell",
+        edit: "edit", search: "search", file: "file", file_pdf: "filePdf", pdf_tools: "pdfTools", calendar: "calendar", monitor: "monitor",
+    };
+    const mapIcon = (name) => PLUGIN_ICON_MAP[name] || "extension";
+
+    const featurePluginSidebar = computed(() => getters["plugins/featureSidebarItems"] || []);
+    const appPluginSidebar = computed(() => getters["plugins/appSidebarItems"] || []);
+    const featurePluginNavItems = computed(() =>
+        featurePluginSidebar.value.map((p) => ({
+            key: `plugin-${p.pluginId}`,
+            label: p.label,
+            icon: mapIcon(p.icon),
+            to: to("PluginPage", { params: { pluginId: p.pluginId } }),
+            match: (r) => r.name === "PluginPage" && r.params.pluginId === p.pluginId,
+            show: true,
+        }))
+    );
+    const appPluginNavItems = computed(() =>
+        appPluginSidebar.value.map((p) => ({
+            key: `app-${p.pluginId}`,
+            label: p.label,
+            icon: mapIcon(p.icon),
+            to: to("PluginPage", { params: { pluginId: p.pluginId } }),
+            match: (r) => r.name === "PluginPage" && r.params.pluginId === p.pluginId,
+            show: true,
+        }))
+    );
 
     const menu = computed(() => {
         const groups = [
@@ -60,7 +97,8 @@ export function useNavItems(companyId) {
                     { key: "approvals", label: "Time.approvals", icon: "checkSquare", to: to("Approvals"), match: (r) => r.name === "Approvals", show: ready.value && exists("Approvals") && canApprove(companyUser.value) },
                     { key: "integrations", label: "Header.Integrations", icon: "integrations", to: to("IntegrationsHub"), match: (r) => r.name === "IntegrationsHub", show: ready.value && exists("IntegrationsHub") },
                     { key: "connections", label: "Connectors.screen.connectors_title", icon: "key", to: to(CUSTOMIZE_ROUTE), match: (r) => [CUSTOMIZE_ROUTE, CONNECTOR_ROUTE].includes(r.name), show: ready.value && exists(CUSTOMIZE_ROUTE) },
-                    { key: "externalData", label: "Provenance.nav_external_data", icon: "globe", to: to("ExternalData"), match: (r) => r.name === "ExternalData", show: ready.value && exists("ExternalData") }
+                    { key: "externalData", label: "Provenance.nav_external_data", icon: "globe", to: to("ExternalData"), match: (r) => r.name === "ExternalData", show: ready.value && exists("ExternalData") },
+                    { key: "marketplace", label: "Marketplace.nav_title", icon: "extension", to: to("Marketplace"), match: (r) => r.name === "Marketplace" || r.name === "PluginDetail", show: ready.value && exists("Marketplace") }
                 ]
             },
             {
@@ -94,6 +132,12 @@ export function useNavItems(companyId) {
                 ]
             }
         ];
+        if (appPluginNavItems.value.length) {
+            groups.splice(1, 0, { label: "Marketplace.standalone_apps", items: appPluginNavItems.value });
+        }
+        if (featurePluginNavItems.value.length) {
+            groups.splice(1, 0, { label: "Marketplace.apps", items: featurePluginNavItems.value });
+        }
         return groups.map((g) => ({ ...g, items: g.items.filter((i) => i.show) })).filter((g) => g.items.length);
     });
 
