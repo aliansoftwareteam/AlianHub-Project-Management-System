@@ -16,6 +16,29 @@ from [Conventional Commits](https://www.conventionalcommits.org/) on `main`.
 
 ---
 
+## [15.1.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.0.1...v15.1.0) (2026-12-14)
+
+
+### 🚀 Features
+
+* **plugins:** add App Marketplace with plugin architecture and PDF Tools ([d250c53](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d250c53b7e17401bab0f0022740f9ca33f2cd7c1))
+* **plugins:** add pin/unpin toggle for sidebar plugin placement ([d2c708e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d2c708ef992f22e17ec9a57e9f963126a1c85f8f))
+
+
+### 🐛 Bug Fixes
+
+* **deps:** sync frontend lockfile with pdf-lib dependencies ([2784951](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/278495125a48a1885bfb0663a4819616f5bc1fb4))
+* **plugins:** add pdfTools to nav IDs and MCP_TOOLS_PDF to settings catalog ([80d753b](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/80d753b1131c942ae39415b958c08be3e44c730e))
+* **plugins:** resolve all CI test failures for marketplace + PDF tools ([0d09790](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/0d09790f8584c9b9e3b001bc6197876dae37d376))
+* **plugins:** resolve merge conflicts with staging ([d6493c9](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d6493c9037f700c58b0c19afdb371e39811ea308))
+* **plugins:** simplify pdfTools icon for better sidebar visibility ([f969179](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/f9691797a4ea65c7d3c66985ab2f391a28048296))
+
+
+### 📘 Documentation
+
+* beta log, API docs and marketplace progress after PR 1898 ([ee5002c](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ee5002c9bd31411ad88c0a495f2ffb6f78460b65))
+* beta log, API docs and marketplace progress after PR 1898 ([ca5c9a0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ca5c9a01bea0ae6f40397eea1e50e309c0d42119))
+
 ## [15.0.1](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.0.0...v15.0.1) (2026-12-11)
 
 
