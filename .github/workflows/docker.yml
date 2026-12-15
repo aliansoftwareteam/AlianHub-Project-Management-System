@@ -34,7 +34,8 @@ name: Docker
 # For hosting (task 065 T4), after the per-arch builds:
 #   • scan           — Trivy fails the run, before any tag is applied, on a
 #                      CRITICAL CVE that has a fix. Repo variable
-#                      TRIVY_ENFORCE=false turns it into a report.
+#                      TRIVY_ENFORCE=false turns it into a report;
+#                      .trivyignore lists dated exceptions.
 #   • sign           — cosign keyless signature (GitHub OIDC) on the
 #                      manifest list digest. IMAGE_SIGNING=false skips it.
 #   • mirror         — copies the same digest, with its signatures, to
@@ -176,6 +177,12 @@ jobs:
           name: digests-linux-amd64
           path: ${{ runner.temp }}/digests
 
+      - name: Check out the ignore file
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .trivyignore
+          sparse-checkout-cone-mode: false
+
       - name: Trivy
         env:
           TRIVY_USERNAME: ${{ github.actor }}
@@ -184,8 +191,10 @@ jobs:
         run: |
           ref="${REGISTRY_GHCR}/${IMAGE_NAME}@sha256:$(ls "${{ runner.temp }}/digests")"
           echo "Scanning $ref"
-          docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD aquasec/trivy:0.69.0 image \
-            --severity CRITICAL --ignore-unfixed --exit-code "$EXIT_CODE" --no-progress "$ref"
+          docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD \
+            -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:0.69.0 image \
+            --severity CRITICAL --ignore-unfixed --ignorefile /.trivyignore \
+            --exit-code "$EXIT_CODE" --no-progress "$ref"
 
   # ── Stitch the per-arch digests into one manifest list + apply tags ──
   merge:
