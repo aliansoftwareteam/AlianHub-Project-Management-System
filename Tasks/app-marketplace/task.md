@@ -1,65 +1,37 @@
-# App Marketplace
+# App Marketplace — Full PRD
 
 ## Goal
 
-Add a plugin/app marketplace to AlianHub so that admins can browse, install, configure
-and uninstall plugins from a central registry — and project owners can enable/disable
-them per project, the same way built-in apps (Priority, Time Tracking, AI, …) are
-toggled today.
-
-The first release is **team-published only**: the AlianHub team publishes plugins to the
-registry; third-party publishing comes later.
+Build a production-grade plugin marketplace for AlianHub where admins can discover,
+install, configure, and manage first-party and (eventually) third-party plugins — and
+where project owners can enable or disable them per project. The marketplace is a core
+platform capability, not a side feature: it is how AlianHub ships optional functionality
+without bloating the core product.
 
 ---
 
-## Scope
+## Current state (Phase 0 — done, PR #1898)
 
-### Sub-phase A — Plugin Architecture
+What already exists on branch `fix/app-marketplace-hardening`:
 
-| # | Deliverable | Detail |
-|---|-------------|--------|
-| A1 | **Plugin manifest spec** (`plugin.json`) | JSON schema every plugin must satisfy: `id`, `name`, `version`, `minAppVersion`, `author`, `description`, `permissions[]`, `entryPoints` (backend / frontend / settings), `icon`, `category`, `projectToggle` flag. |
-| A2 | **Plugins module** (`Modules/Plugins/`) | CRUD lifecycle: install → activate → deactivate → uninstall. Stores plugin metadata in a `plugins` collection (company-scoped). Validates manifest, extracts package to `plugins/<pluginId>/`, registers/unregisters routes under `/api/v2/plugins/:pluginId/`. |
-| A3 | **Extension points** | Backend: route registration, middleware hooks, Socket.io listeners, cron jobs. Frontend: sidebar nav items, project-settings tabs, task-detail panels, dashboard widgets. Data: plugin-scoped collections `plugin_<pluginId>_<collection>` (always company-scoped). |
-| A4 | **Plugin API** | Sandboxed helper that plugins call to access AlianHub data (tasks, projects, users, settings). Every call checks the caller's `permissions[]` from its manifest. |
-| A5 | **Per-project toggle** | Same UX as `ProjectAppsList` — project settings show installed plugins with on/off toggle, stored in the project's `apps` array alongside built-in app keys. |
-
-### Sub-phase B — Marketplace UI
-
-| # | Deliverable | Detail |
-|---|-------------|--------|
-| B1 | **Registry endpoints** (`registry/`) | `GET /v1/plugins` (list/search), `GET /v1/plugins/:id` (detail + versions), `GET /v1/plugins/:id/download` (package tarball), `POST /v1/plugins` (admin publish). Initially a local Express sub-app sharing the same process; can be split to a separate service later. |
-| B2 | **Marketplace admin page** | New route `/:cid/marketplace`. Card grid: icon, name, short description, install count, version badge. Search + category filter. Per-plugin detail modal with permissions, screenshots, install/uninstall/update actions. |
-| B3 | **Plugin settings page** | Per-installed-plugin settings form, loaded from the plugin's `entryPoints.settings` component. Reachable from the marketplace card and from workspace settings. |
-| B4 | **Time Tracking PoC plugin** | Convert the existing Time Tracking toggle into a **bundled default plugin** that uses the new manifest + lifecycle. It stays shipped with AlianHub (not downloaded from the registry), but proves the architecture works. |
-
-### Out of scope
-
-- Third-party plugin publishing / developer portal.
-- Plugin sandboxing / VM isolation (plugins run in the same Node process).
-- Plugin versioning migration framework.
-- Billing / paid plugins.
-- Plugin review / approval workflow.
+| Area | What's built |
+|------|-------------|
+| **Plugin manifest** | JSON validation: id format, semver, permissions whitelist, categories, hooks, sidebar/settingsPanel/widgets shape. `minAppVersion` compatibility check. |
+| **Lifecycle engine** | install → activate → deactivate → uninstall, with soft-delete for bundled plugins, cache invalidation, socket event emission. |
+| **Plugin API** | Sandboxed read-only helpers (tasks, projects, users, comments, settings) with manifest permission checks. |
+| **Backend routes** | 13 endpoints under `/api/v2/plugins/` and `/api/v2/registry/` — CRUD, project toggle, catalog browse. Admin guard on all writes. |
+| **Registry catalog** | In-memory catalog seeded from `registry/seed.js`. One plugin: PDF Tools. Search by name/description/tags/category/featured. |
+| **Marketplace UI** | Browse page (card grid, search, category filter), plugin detail page, installed-plugin app page (with iframe sandbox and first-party renderer), per-project toggle page. |
+| **PDF Tools plugin** | 16 browser-side PDF tools (merge, split, rotate, watermark, sign, etc.) using pdf-lib + pdfjs-dist. 6 MCP tools for AI agents. Full sidebar integration with pin/unpin. |
+| **Frontend state** | Vuex `plugins` module with getters for active/feature/app/sidebar/widget plugins. |
+| **Sidebar integration** | Hardcoded PDF Tools nav entry + dynamic plugin entries in "More" overflow. Pin/unpin via localStorage. |
+| **Database** | 3 collections: `plugins` (company-scoped), `pluginSettings` (per-project toggles + hook logs), `pluginRegistry` (unused — catalog is in-memory). |
+| **Tests** | 6 unit test suites, 76+ tests. No e2e. |
+| **i18n** | 31 keys under `Marketplace.*`, backfilled to all locales. |
 
 ---
 
-## Acceptance criteria
-
-1. `plugin.json` manifest schema is defined and validated on install.
-2. Admin can browse the marketplace page, see available plugins, and install one.
-3. Installed plugin's backend routes are reachable under `/api/v2/plugins/:pluginId/`.
-4. Installed plugin's frontend extension points render (sidebar item, settings tab).
-5. Admin can deactivate / uninstall a plugin; routes and UI disappear.
-6. Project owner can toggle a `projectToggle: true` plugin on/off per project.
-7. Time Tracking appears as a bundled plugin and continues to work for existing users.
-8. All user-visible strings go through i18n (`en.js` keys under `Plugins.*` / `Marketplace.*`).
-9. All colours use tokens; `style:check` passes.
-10. `i18n:backfill` runs clean; `i18n:check` passes.
-11. Backend unit tests cover manifest validation, lifecycle, plugin API permissions, controllers, project toggle and registry (64+ tests).
-
----
-
-## Phase 1 — Hardening & polish
+## Phase 1 — Hardening & polish (done, PR #1906)
 
 | # | Deliverable | Acceptance |
 |---|-------------|------------|
@@ -72,107 +44,474 @@ registry; third-party publishing comes later.
 | 1.7 | Install counts | Install and uninstall move `installCount` (floor 0); cards and the detail page show it. |
 | 1.8 | E2E coverage | `e2e/specs/marketplace.spec.js` covers browse, install, plugin page, deactivate, per-project toggle, uninstall and the member view. |
 
+---
+
+## Phase 2 — Make Plugins Work End-to-End
+
+**Goal**: Close the three gaps that prevent plugins from actually functioning: app-type plugins
+can't communicate with AlianHub (no runtime bridge), there's no way to update an installed
+plugin, and the settings tab shows raw config keys instead of a proper form. After Phase 2,
+a third-party app plugin can run in its iframe, receive workspace context, call the Plugin API,
+get updated when a new version lands, and be configured through a generated form.
+
+### 2.1 App runtime bridge (postMessage SDK)
+
+The iframe on `PluginPage.vue` currently shows "This app is not yet available" for any
+plugin with an `appUrl`. It needs a bidirectional postMessage protocol so the iframe gets
+workspace context and can call the Plugin API with its manifest permissions enforced server-side.
+
+**Protocol** — versioned envelope: `{ type: 'alianhub:v1:<action>', payload }`.
+
+**Host → iframe (outbound)**:
+- `alianhub:v1:init` — sent once on iframe load. Payload:
+  `{ companyId, projectId (if in project context), userId, locale, theme, pluginId, permissions[], appVersion }`.
+- `alianhub:v1:context-changed` — sent when the user navigates to a different project or the
+  theme changes. Same shape as init minus one-time fields.
+
+**Iframe → host (inbound)**:
+- `alianhub:v1:api` — Plugin API call. Payload: `{ requestId, method, args }`.
+  Host forwards to `pluginApi.*`, scoped to the calling plugin's manifest permissions.
+  Response: `alianhub:v1:api-response` with `{ requestId, result?, error? }`.
+- `alianhub:v1:navigate` — Ask the host to navigate to an AlianHub route (e.g., open a task).
+  Host validates the route is within the app before navigating.
+- `alianhub:v1:resize` — Request iframe height change (for plugins that want auto-height
+  instead of scrolling). Host caps at a configurable max.
+
+**Security**:
+- Origin check: `event.origin` must match the plugin's declared `appUrl` origin.
+  Reject any message from a different origin.
+- Keep the existing `sandbox="allow-scripts allow-forms allow-same-origin"` on the iframe.
+  Do NOT add `allow-top-navigation`. Full origin isolation (serving from a subdomain) is
+  Phase 4 / developer platform scope.
+- Server-side: API calls from the bridge go through the same `pluginApi` with manifest
+  permission checks. No new server endpoints — the bridge handler calls existing helpers.
+
+**Files**:
+- `frontend/src/views/Marketplace/PluginPage.vue` — replace "not available" with the
+  postMessage host, add `window.addEventListener('message', handler)`.
+- `frontend/src/views/Marketplace/pluginBridge.js` (new) — host-side message handler:
+  validate origin, dispatch API calls, send responses.
+- `Modules/Plugins/helpers/pluginApi.js` — no changes needed if the bridge calls the
+  existing helpers. May need a thin HTTP proxy endpoint if the iframe needs to call the
+  server directly (alternative: all API calls go through the host bridge via postMessage).
+
+**Tests**: Unit tests for `pluginBridge.js` (message validation, origin check, permission
+enforcement). Manual test: load a simple test plugin (a static HTML page with a script that
+sends `alianhub:v1:api` messages) and verify it receives init context and can call the API.
+
+### 2.2 Plugin update mechanism
+
+No "Update available" badge exists, and no update action. The registry schema has
+`latestVersion` but nothing compares it against the installed version.
+
+**Version check**:
+- On plugin list fetch (or a periodic background check every 30 minutes), compare each
+  installed plugin's `version` against the registry's `latestVersion` using semver.
+- If `latestVersion > installed version` AND `minAppVersion` is satisfied, mark it
+  as `updateAvailable: true` on the Vuex plugin object.
+
+**Update flow** (admin only):
+1. Admin clicks "Update" on the plugin detail or marketplace card.
+2. Frontend fetches the new manifest from the registry.
+3. **Permission diff**: if the new version requests more scopes than the current version,
+   show a dialog: "This update requests additional permissions: [new scopes]. Continue?"
+4. Re-validate the manifest (`helpers/manifest.js`).
+5. Check `minAppVersion` against the running app version (`helpers/version.js`).
+6. Update the installed plugin document: merge new manifest fields, preserve existing
+   `config` values (new config keys get their defaults), update `version`.
+7. Emit socket event so other tabs see the update.
+8. Show changelog for the new version if available.
+
+**UI**:
+- "Update available" badge (dot) on the plugin card in MarketplacePage.
+- "Update" button on PluginDetail page (replaces "Installed" indicator when update exists).
+- Global indicator on the Marketplace nav item when any plugin has an update.
+- After update, show a brief "Updated to vX.Y.Z" toast with a link to the changelog.
+
+**Files**:
+- `Modules/Plugins/helpers/lifecycle.js` — add `updatePlugin(companyId, pluginId)` function.
+- `Modules/Plugins/controller/index.js` — add `update` handler.
+- `Modules/Plugins/routes.js` — add `POST /api/v2/plugins/:pluginId/update`.
+- `frontend/src/store/Plugins/index.js` — add `updateAvailable` computed per plugin,
+  add `updatePlugin` action.
+- `frontend/src/views/Marketplace/PluginDetail.vue` — update button, permission diff dialog,
+  changelog display after update.
+- `frontend/src/views/Marketplace/MarketplacePage.vue` — update badge on cards.
+
+**Tests**: Unit tests for version comparison logic, permission diff computation, config
+merge (new keys get defaults, existing keys preserved). E2e: bump the seed registry entry's
+`latestVersion`, verify badge appears and update flow completes.
+
+### 2.3 Typed settings form
+
+The plugin settings tab (`PluginPage.vue` Settings tab) currently lists raw config keys.
+The manifest already supports `settingsPanel.fields` with typed field definitions, but
+nothing renders a form from them.
+
+**Form renderer**:
+- Read `settingsPanel.fields` from the installed plugin document.
+- Each field has: `key`, `type`, `label` (i18n key or plain text), `default`, `help`,
+  `required`, `options` (for select/multiselect), `min`, `max`, `pattern`.
+- Supported types: `text`, `number`, `boolean` (toggle), `select`, `multiselect`, `color`.
+- Render a form using AlianHub's existing form components (find them in `frontend/src/components/`).
+- On save, PUT to `/api/v2/plugins/:pluginId/config` with the form values.
+- Validation: required fields, min/max for numbers, pattern for text. Show inline errors.
+
+**Fallback**: If a plugin has no `settingsPanel.fields` but has `config` keys, show the
+current raw key-value editor as a fallback (don't remove it).
+
+**Files**:
+- `frontend/src/views/Marketplace/PluginSettingsForm.vue` (new) — generic form renderer.
+- `frontend/src/views/Marketplace/PluginPage.vue` — replace raw config display with
+  `PluginSettingsForm` when `settingsPanel.fields` exists.
+- Update PDF Tools seed manifest to include `settingsPanel.fields` for its `MCP_TOOLS_PDF`
+  toggle (a simple boolean field as a proof of concept).
+
+**Tests**: Unit test for form rendering with each field type. E2e: open PDF Tools settings,
+toggle the boolean field, save, reload, verify it persisted.
+
+### Acceptance criteria (Phase 2)
+1. An app plugin with an `appUrl` loads in the iframe and receives `alianhub:v1:init` with
+   workspace context (companyId, projectId, userId, locale, theme).
+2. The iframe can call Plugin API methods via postMessage and receives responses, scoped
+   to its manifest permissions. Messages from non-matching origins are rejected.
+3. Outdated plugins show an "Update available" badge on marketplace cards and detail page.
+4. Update flow validates `minAppVersion`, shows a permission diff for new scopes, preserves
+   existing config, and emits a socket event.
+5. Plugin settings render as a typed form from `settingsPanel.fields`, with validation.
+6. Plugins without `settingsPanel.fields` still show the raw config editor.
+
+---
+
+## Phase 3 — Ecosystem & Marketplace Polish
+
+**Goal**: Make plugins reactive (webhooks) and renderable (dashboard widgets), add a second
+bundled plugin (Time Tracking), and polish the marketplace UX (categories, screenshots, search).
+
+### 3.1 Webhook delivery
+- Complete `pluginHooks.js` to deliver signed webhooks, not just log events.
+- Plugin manifest declares `hooks.events` (e.g., `task.created`, `task.statusChanged`,
+  `comment.created`) and `hooks.webhookUrl`.
+- On domain event match, POST a signed payload (HMAC-SHA256 with per-installation secret)
+  to the webhook URL.
+- Retry with exponential backoff (3 attempts, 1s/5s/30s).
+- Hook delivery log viewable in plugin settings ("Webhook History" tab).
+- Secret management: generate a webhook secret per plugin installation, stored encrypted.
+
+### 3.2 Dashboard widgets
+- Plugins with `widgets` manifest entries can render on the company dashboard.
+- Widget types: `iframe` (URL), `counter` (number + label), `chart` (data + chart type).
+- Dashboard "Add Widget" menu includes installed plugin widgets.
+- Widgets receive the same `alianhub:v1:init` postMessage as app iframes (from 2.1).
+
+### 3.3 Time Tracking as bundled plugin
+- Extract Time Tracking into a bundled plugin manifest in `Modules/Plugins/bundled/`.
+- The existing Time Tracking module stays as-is — the plugin manifest just wires it into
+  the sidebar and settings via the plugin system (like PDF Tools, it's a first-party plugin).
+- Proves the plugin system can wrap core features, not just new tools.
+
+### 3.4 Marketplace UX polish
+- **Categories**: `PLUGIN_CATEGORIES` constant with key, label (i18n), icon, description.
+  Marketplace sidebar shows category list with counts. Category page route.
+- **Screenshots**: `screenshots: [{ url, caption }]` on registry entries. Carousel on
+  detail page, hero image on cards.
+- **Search**: Full-text across name/description/tags/author. Sort by relevance/newest/
+  most installed/alphabetical. "Featured" and "New" sections on marketplace home.
+- **Changelogs**: "What's New" section on plugin detail from `changelog` array.
+
+### 3.5 Plugin data storage
+- Key-value store via Plugin API: `pluginApi.getData(key)`, `setData(key, value)`,
+  `deleteData(key)`.
+- `pluginData` collection: `{companyId, pluginId, key, value}`, compound unique index.
+- Quota: configurable (default 1000 keys, 1 MB per key).
+- Data deleted on uninstall (confirmation dialog warns about this).
+
+### 3.6 Task detail panel extension
+- Plugins declare `entryPoints.taskPanel` in their manifest.
+- An extra tab on the task detail view for active plugins with a task panel.
+- Panel content: iframe or first-party component, receives task context via postMessage.
+
+### Acceptance criteria (Phase 3)
+1. Webhook payloads are signed and delivered with retry on failure.
+2. Webhook history is viewable in plugin settings.
+3. Dashboard widgets from plugins render alongside built-in cards.
+4. Time Tracking appears as a bundled plugin in the marketplace.
+5. Categories, screenshots, and search work on the marketplace.
+6. Plugins can store/retrieve namespaced data via Plugin API.
+7. Task detail shows plugin panels as extra tabs.
+
+---
+
+## Phase 4 — Developer Platform
+
+**Goal**: Open the marketplace to third-party developers. Publishing workflow, review, and developer tools.
+
+### 4.1 Developer portal
+- `/marketplace/developer` section in the UI.
+- API key management: generate, revoke, view usage.
+- Plugin submission form: upload manifest + package, description, screenshots.
+- Submission status tracker: draft → submitted → in review → published / rejected.
+
+### 4.2 Review and approval workflow
+- Admin review queue for submitted plugins.
+- Automated checks: manifest validation, permission audit, security scan (no eval, no raw DB access).
+- Manual review notes and approve/reject with reason.
+- Notification to developer on status change.
+
+### 4.3 Plugin SDK and documentation
+- npm package `@alianhub/plugin-sdk` with:
+  - TypeScript types for manifest, Plugin API, hook events, postMessage protocol.
+  - CLI scaffolding: `npx create-alianhub-plugin`.
+  - Local development server with hot-reload and mock AlianHub context.
+- Developer documentation site section on docs.alianhub.com.
+
+### 4.4 Ratings and reviews
+- Users can rate (1-5 stars) and review installed plugins.
+- Schema: `pluginReviews` collection with `{companyId, pluginId, userId, rating, text, createdAt}`.
+- Aggregate rating shown on marketplace cards and detail pages.
+- Author can reply to reviews.
+
+### 4.5 Plugin analytics
+- Developer dashboard showing install count, active installs, uninstall rate.
+- Usage metrics: hook deliveries, API calls, error rate.
+- Crash reporting: errors from plugin iframes are captured and aggregated.
+
+### 4.6 Paid plugins and licensing (future)
+- Pricing model per plugin: free, one-time, subscription (monthly/yearly).
+- License key validation on install.
+- Trial periods with auto-deactivation.
+- Revenue sharing model for developers.
+- Integration with AlianHub billing (Chargebee).
+
+### Acceptance criteria (Phase 4)
+1. Developer can submit a plugin via the portal with API key auth.
+2. Admin can review, test, and approve/reject submissions.
+3. SDK scaffolds a working plugin with one command.
+4. Users can rate and review installed plugins.
+5. Developer dashboard shows install and usage analytics.
+
+---
+
+## Out of scope (all phases)
+
+- Server-side plugin code execution sandbox (VM isolation) — plugins are either first-party or iframe-based.
+- Cross-company plugin sharing (company A's plugin visible to company B) — registry is global.
+- Plugin dependency resolution (plugin A requires plugin B).
+- Plugin marketplace on the mobile app (web only for now).
+- Offline plugin installation from file upload.
+
+---
+
 ## Data model
 
 ### `plugins` collection (company-scoped)
-
 ```
-{
-  pluginId:       String,     // "alianhub-time-tracking"
-  name:           String,     // "Time Tracking"
-  version:        String,     // "1.0.0"
-  description:    String,
-  author:         String,
-  icon:           String,     // relative path or data URI
-  category:       String,     // "productivity" | "reporting" | "integrations" | …
-  permissions:    [String],   // ["tasks:read", "projects:read"]
-  entryPoints:    Object,     // { backend, frontend, settings }
-  projectToggle:  Boolean,
-  status:         String,     // "active" | "inactive" | "error"
-  installedAt:    Date,
-  updatedAt:      Date,
-  installedBy:    ObjectId,   // userId
-  config:         Object,     // plugin-specific settings (admin-editable)
-  bundled:        Boolean,    // true for shipped-with plugins
-  registryMeta:   Object      // cached registry metadata (installCount, latest version)
-}
-```
-
-### `plugin_registry` collection (instance-level, not company-scoped)
-
-Cached catalog from the registry. Refreshed on marketplace page load.
-
-```
-{
-  pluginId:      String,
-  name:          String,
-  description:   String,
-  author:        String,
-  icon:          String,
-  category:      String,
-  latestVersion: String,
-  minAppVersion: String,
-  installCount:  Number,
-  permissions:   [String],
-  createdAt:     Date,
-  updatedAt:     Date
-}
+pluginId        String required
+name            String required
+version         String required
+description     String
+author          String
+icon            String
+category        String, default 'other'
+pluginType      String, enum ['feature', 'app'], default 'feature'
+permissions     [String]
+entryPoints     Mixed
+projectToggle   Boolean
+status          String, enum ['active', 'inactive', 'error', 'uninstalled'], default 'inactive'
+installedAt     Date
+installedBy     String (userId)
+config          Mixed
+bundled         Boolean
+registryMeta    Mixed
+minAppVersion   String
+sidebar         Mixed    { icon, label }
+settingsPanel   Mixed    { fields: [{ key, type, label, default, ... }] }
+widgets         [Mixed]  [{ id, label, type, url, ... }]
+hooks           [String] event names this plugin subscribes to
+appUrl          String   URL for iframe-based app plugins
+screenshots     [Mixed]  [{ url, caption }]
+changelog       [Mixed]  [{ version, date, changes }]
 ```
 
-### Project `apps` array extension
+### `pluginSettings` collection (company-scoped)
+```
+pluginId        String required
+projectId       String required
+enabled         Boolean required, default true
+config          Mixed
+```
 
-Existing: `["Priority", "TimeTracking", "AI"]`
-Extended: also accepts plugin IDs like `"plugin:alianhub-time-tracking"`.
-The `plugin:` prefix distinguishes marketplace plugins from built-in app keys.
+### `pluginRegistry` collection (instance-scoped)
+```
+pluginId        String required, unique
+name            String required
+description     String
+author          String
+icon            String
+category        String
+pluginType      String
+latestVersion   String
+minAppVersion   String
+installCount    Number, default 0
+permissions     [String]
+entryPoints     Mixed
+projectToggle   Boolean
+featured        Boolean
+tags            [String]
+hooks           [String]
+appUrl          String
+screenshots     [Mixed]
+changelog       [Mixed]
+sidebar         Mixed
+settingsPanel   Mixed
+widgets         [Mixed]
+createdAt       Date
+updatedAt       Date
+```
+
+### `pluginReviews` collection (Phase 4, company-scoped)
+```
+pluginId        String required
+userId          String required
+rating          Number, 1-5
+text            String
+reply           String (author response)
+repliedAt       Date
+createdAt       Date
+```
+
+### `pluginData` collection (Phase 3, company-scoped)
+```
+pluginId        String required
+key             String required
+value           Mixed
+updatedAt       Date
+```
+Compound unique index: `{companyId, pluginId, key}`.
 
 ---
 
 ## API endpoints
 
-### Plugin management (Modules/Plugins)
+### Existing (Phase 0)
 
-| Method | Path | Purpose |
-|--------|------|---------|
-| GET | `/api/v2/plugins` | List installed plugins for the company |
-| GET | `/api/v2/plugins/:pluginId` | Plugin detail + config |
-| POST | `/api/v2/plugins/install` | Install from registry |
-| POST | `/api/v2/plugins/:pluginId/activate` | Activate |
-| POST | `/api/v2/plugins/:pluginId/deactivate` | Deactivate |
-| POST | `/api/v2/plugins/:pluginId/uninstall` | Uninstall |
-| PUT | `/api/v2/plugins/:pluginId/config` | Update plugin settings |
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/v2/plugins` | User | List installed plugins |
+| GET | `/api/v2/plugins/:pluginId` | User | Plugin detail + config |
+| POST | `/api/v2/plugins/install` | Admin | Install from registry |
+| POST | `/api/v2/plugins/:pluginId/activate` | Admin | Activate |
+| POST | `/api/v2/plugins/:pluginId/deactivate` | Admin | Deactivate |
+| POST | `/api/v2/plugins/:pluginId/uninstall` | Admin | Uninstall |
+| PUT | `/api/v2/plugins/:pluginId/config` | Admin | Update config |
+| GET | `/api/v2/plugins/:pluginId/projects/:projectId` | User | Project toggle state |
+| PUT | `/api/v2/plugins/:pluginId/projects/:projectId` | Admin | Set project toggle |
+| GET | `/api/v2/registry/plugins` | User | Browse catalog |
+| GET | `/api/v2/registry/plugins/:id` | User | Catalog detail |
+| POST | `/api/v2/registry/plugins` | Admin | Publish to catalog |
 
-### Registry (registry/)
+### Phase 2 additions
 
-| Method | Path | Purpose |
-|--------|------|---------|
-| GET | `/api/v2/registry/plugins` | Browse / search catalog |
-| GET | `/api/v2/registry/plugins/:id` | Plugin detail |
-| GET | `/api/v2/registry/plugins/:id/download` | Download package |
-| POST | `/api/v2/registry/plugins` | Publish (admin-only) |
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/v2/plugins/:pluginId/update` | Admin | Update to latest version |
+
+### Phase 3 additions
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/v2/plugins/:pluginId/hooks/history` | Admin | Webhook delivery log |
+| POST | `/api/v2/plugins/:pluginId/hooks/test` | Admin | Test webhook delivery |
+| GET | `/api/v2/plugins/:pluginId/data` | Plugin API | List data keys |
+| GET | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Get value |
+| PUT | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Set value |
+| DELETE | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Delete value |
+| GET | `/api/v2/registry/categories` | User | List categories with counts |
+| GET | `/api/v2/registry/featured` | User | Featured plugins |
+
+### Phase 4 additions
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/v2/registry/plugins/:id/submit` | Developer | Submit for review |
+| POST | `/api/v2/registry/plugins/:id/review` | Admin | Approve/reject |
+| GET | `/api/v2/plugins/:pluginId/reviews` | User | List reviews |
+| POST | `/api/v2/plugins/:pluginId/reviews` | User | Submit review |
+| POST | `/api/v2/plugins/:pluginId/reviews/:id/reply` | Author | Reply to review |
+| GET | `/api/v2/developer/plugins` | Developer | My submitted plugins |
+| GET | `/api/v2/developer/analytics` | Developer | Install/usage stats |
 
 ---
 
 ## Frontend routes
 
-| Path | Name | Component |
-|------|------|-----------|
-| `/:cid/marketplace` | `Marketplace` | `views/Marketplace/MarketplacePage.vue` |
-| `/:cid/marketplace/:pluginId` | `PluginDetail` | `views/Marketplace/PluginDetail.vue` |
+| Path | Name | Phase | Component |
+|------|------|-------|-----------|
+| `/:cid/marketplace` | `Marketplace` | 0 | `MarketplacePage.vue` |
+| `/:cid/marketplace/:pluginId` | `PluginDetail` | 0 | `PluginDetail.vue` |
+| `/:cid/app/:pluginId` | `PluginPage` | 0 | `PluginPage.vue` |
+| `/:cid/project/:projectId/plugins` | `ProjectPlugins` | 0 | `ProjectPluginToggle.vue` |
+| `/:cid/marketplace/category/:category` | `MarketplaceCategory` | 3 | `MarketplaceCategoryPage.vue` |
+| `/:cid/marketplace/developer` | `DeveloperPortal` | 4 | `DeveloperPortal.vue` |
+| `/:cid/marketplace/developer/:pluginId` | `DeveloperPluginDetail` | 4 | `DeveloperPluginDetail.vue` |
 
 ---
 
 ## Implementation order
 
-1. Schema types + migration for `plugins` / `plugin_registry` collections.
-2. Plugin manifest validation (`Modules/Plugins/helpers/manifest.js`).
-3. Plugin lifecycle manager (`Modules/Plugins/helpers/lifecycle.js`).
-4. Plugin API (sandboxed data access helper).
-5. Backend extension point registration (route mounting, Socket.io hooks).
-6. Plugins module routes + controllers.
-7. Registry sub-app (`registry/`) with seed data.
-8. Frontend: marketplace page + plugin detail + router.
-9. Frontend: project-settings plugin toggle (extend `ProjectAppsList`).
-10. Time Tracking PoC plugin (bundled manifest + adapter).
-11. i18n keys + backfill.
-12. Style tokens + style:check.
-13. Backend unit tests (manifest validation, lifecycle, plugin API, controller, project toggle, registry).
+### Phase 1 (hardening) — done
+1. Role-based UI gating on action buttons.
+2. Socket.io wiring for real-time plugin updates.
+3. Uninstall confirmation dialog.
+4. Loading skeletons + error states + empty states.
+5. Bundled plugin seeding from `Modules/Plugins/bundled/`.
+6. Remove hardcoded PDF Tools nav entry — use dynamic system.
+7. Move catalog to `pluginRegistry` MongoDB collection.
+8. Install count tracking.
+9. E2E tests (Playwright).
+
+### Phase 2 (make plugins work) — target: sprint after Phase 1
+1. App runtime bridge (postMessage SDK + origin checking).
+2. Plugin update mechanism (version check, permission diff, config merge).
+3. Typed settings form renderer from manifest definition.
+
+### Phase 3 (ecosystem + polish) — target: 2-3 sprints after Phase 2
+1. Webhook delivery engine with retry + signing.
+2. Dashboard widget rendering.
+3. Time Tracking as bundled plugin.
+4. Categories, screenshots, search, changelogs (marketplace UX).
+5. Plugin data storage (key-value).
+6. Task detail panel extensions.
+
+### Phase 4 (developer platform) — target: separate initiative
+1. Developer portal UI.
+2. API key management.
+3. Submission and review workflow.
+4. Plugin SDK + CLI.
+5. Ratings and reviews.
+6. Developer analytics.
+7. Paid plugins (requires billing integration).
+
+---
+
+## Risk register
+
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| Iframe plugin crashes take down the shell | High | Error boundary + `sandbox` attribute + crash monitoring |
+| postMessage origin spoofing | High | Strict origin check against plugin's declared `appUrl`; reject all mismatches |
+| Webhook storms from chatty plugins | Medium | Rate limit per plugin (100 deliveries/min), circuit breaker |
+| Plugin API permission escalation | High | Whitelist-only permissions, server-side validation, no raw DB access |
+| Plugin update breaks config | Medium | Config merge preserves existing values; new keys get defaults; permission diff shown |
+| Registry data grows unbounded | Low | Pagination, index on `category` + `featured`, TTL on delivery logs |
+| Bundled plugin seeding races on multi-instance | Medium | Upsert with `pluginId` unique index, idempotent seed |
+| Third-party plugin code injection via iframe | High | `sandbox` attribute, CSP header, no `allow-top-navigation`, postMessage origin check |
+
+---
+
+## Dependencies
+
+- **Phase 1**: No external dependencies. All within existing AlianHub codebase.
+- **Phase 2**: No external dependencies. postMessage SDK is frontend-only; update mechanism uses existing lifecycle helpers.
+- **Phase 3**: Webhook delivery needs outbound HTTP client (axios already in deps). Screenshots may need image storage (Wasabi S3 or local — existing infra).
+- **Phase 4**: Developer portal needs email notifications (existing SES setup). Paid plugins need Chargebee integration (task 084).
