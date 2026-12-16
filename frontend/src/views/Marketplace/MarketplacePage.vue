@@ -56,7 +56,8 @@
                                 <span class="mp-card-author">{{ plugin.author }}</span>
                             </div>
                             <span v-if="plugin.pluginType === 'app'" class="mp-badge app-type">{{ $t('Marketplace.type_app') }}</span>
-                            <span v-if="isBundled(plugin.pluginId)" class="mp-badge bundled">{{ $t('Marketplace.bundled') }}</span>
+                            <span v-if="canManage && updateOf(plugin.pluginId)" class="mp-badge update" data-test="mp-update-badge">{{ $t('Marketplace.update_available') }}</span>
+                            <span v-else-if="isBundled(plugin.pluginId)" class="mp-badge bundled">{{ $t('Marketplace.bundled') }}</span>
                             <span v-else-if="isInstalled(plugin.pluginId)" class="mp-badge installed">{{ $t('Marketplace.installed') }}</span>
                             <span v-else class="mp-badge">v{{ plugin.latestVersion }}</span>
                         </div>
@@ -140,6 +141,8 @@ const filtered = computed(() => {
     }
     return list;
 });
+
+const updateOf = (pluginId) => store.getters['plugins/updateFor'](pluginId)?.compatible;
 
 function isInstalled(pluginId) {
     return installedPlugins.value.some((p) => p.pluginId === pluginId);
@@ -227,6 +230,7 @@ onMounted(fetchData);
 .mp-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--surface); color: var(--ink-2); white-space: nowrap; }
 .mp-badge.installed { background: var(--ok-bg); color: var(--ok); }
 .mp-badge.bundled { background: var(--brand-tint); color: var(--brand); }
+.mp-badge.update { background: var(--warn-bg); color: var(--warn); }
 .mp-badge.app-type { background: var(--brand-tint); color: var(--brand); }
 
 .mp-card-desc { font-size: 13px; color: var(--ink-2); line-height: 1.5; margin: 0 0 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

@@ -12,6 +12,7 @@ exports.init = (app) => {
     app.post('/api/v2/plugins/:pluginId/deactivate', requireCompanyAdmin(), ctrl.deactivate);
     app.post('/api/v2/plugins/:pluginId/uninstall', requireCompanyAdmin(), ctrl.uninstall);
     app.put('/api/v2/plugins/:pluginId/config', requireCompanyAdmin(), ctrl.updateConfig);
+    app.post('/api/v2/plugins/:pluginId/update', requireCompanyAdmin(), ctrl.update);
     app.post('/api/v2/plugins/:pluginId/bridge', bridge.call);
 
     app.get('/api/v2/plugins/:pluginId/projects/:projectId', projectToggle.getProjectToggle);

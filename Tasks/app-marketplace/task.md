@@ -114,6 +114,14 @@ No "Update available" badge exists, and no update action. The registry schema ha
 - If `latestVersion > installed version` AND `minAppVersion` is satisfied, mark it
   as `updateAvailable: true` on the Vuex plugin object.
 
+**As built**: the list endpoint adds `update: { latestVersion, minAppVersion, compatible,
+addedPermissions, changelog }` (or `null`) to each installed plugin, read from the registry on
+every list rather than on a timer. The update route takes `acceptedPermissions` and refuses with
+409 `permissions_changed` unless every added scope is named there, so an update republished after
+the dialog opened cannot widen access unseen. `changelog` is `[{ version, date, changes }]`; the
+dialog shows the entries newer than the installed version. The installed row keeps
+`previousVersion` and `updatedAt`.
+
 **Update flow** (admin only):
 1. Admin clicks "Update" on the plugin detail or marketplace card.
 2. Frontend fetches the new manifest from the registry.

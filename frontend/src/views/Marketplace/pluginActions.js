@@ -22,6 +22,7 @@ export function usePluginActions() {
             return true;
         } catch (error) {
             $toast.error(error?.response?.data?.statusText || t('Marketplace.action_failed'), { position: 'top-right' });
+            if (kind === 'update') store.dispatch('plugins/fetchPlugins');
             return false;
         } finally {
             busy.value = '';
@@ -34,6 +35,10 @@ export function usePluginActions() {
         activate: (pluginId) => run('activate', () => apiRequest('post', `/api/v2/plugins/${pluginId}/activate`), upsert),
         deactivate: (pluginId) => run('deactivate', () => apiRequest('post', `/api/v2/plugins/${pluginId}/deactivate`), upsert),
         uninstall: (pluginId) => run('uninstall', () => apiRequest('post', `/api/v2/plugins/${pluginId}/uninstall`), () => store.commit('plugins/REMOVE_PLUGIN', pluginId)),
+        update: (pluginId, acceptedPermissions) => run('update', () => apiRequest('post', `/api/v2/plugins/${pluginId}/update`, { acceptedPermissions }), ({ plugin }) => {
+            upsert({ ...plugin, update: null });
+            $toast.success(t('Marketplace.updated_to', { version: plugin.version }), { position: 'top-right' });
+        }),
         saveConfig: (pluginId, config) => run('config', () => apiRequest('put', `/api/v2/plugins/${pluginId}/config`, { config }), upsert),
     };
 }

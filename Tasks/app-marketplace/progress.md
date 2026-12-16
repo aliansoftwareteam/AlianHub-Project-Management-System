@@ -35,7 +35,7 @@
 | Date | Step | Status | Notes |
 |------|------|--------|-------|
 | 2026-12-16 | 2.1 App runtime bridge | Done | `pluginBridge.js` (alianhub:v1 envelopes, origin + source check, permission precheck, in-app navigate, capped resize); `POST /api/v2/plugins/:pluginId/bridge` reads through `Mcp/visibility` scope with named-field filters and safe fields; appUrl must be https (http on localhost); `e2e/specs/marketplace-bridge.spec.js` |
-| — | 2.2 Plugin update mechanism | Pending | Version check, permission diff, config merge, minAppVersion |
+| 2026-12-16 | 2.2 Plugin update mechanism | Done | `GET /api/v2/plugins` marks each plugin with `update` (registry `latestVersion`, minAppVersion, added permissions, changelog entries since the installed version); `POST /api/v2/plugins/:pluginId/update` refuses (409 `permissions_changed`) until added permissions are named in `acceptedPermissions`; config merged with settings defaults; card badge, detail Update button + dialog, rail counter for admins; `e2e/specs/marketplace-update.spec.js` |
 | — | 2.3 Typed settings form | Pending | Generic renderer from settingsPanel.fields, validation |
 
 ## Phase 3 — Ecosystem & Marketplace Polish

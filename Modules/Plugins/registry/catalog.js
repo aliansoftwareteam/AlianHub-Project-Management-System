@@ -32,6 +32,7 @@ const entryOf = (manifest) => ({
     sidebar: manifest.sidebar || null,
     settingsPanel: manifest.settingsPanel || null,
     widgets: manifest.widgets || [],
+    changelog: manifest.changelog || [],
 });
 
 /* installCount is only ever moved by installs, so a re-seed or a republish leaves it alone. */
@@ -69,6 +70,12 @@ async function searchPlugins(query = {}) {
 async function getPluginById(pluginId) {
     await ensureSeeded();
     return plain(await registry([{ pluginId: { $eq: String(pluginId) } }], 'findOne')) || null;
+}
+
+async function entriesFor(pluginIds) {
+    await ensureSeeded();
+    const rows = await registry([{ pluginId: { $in: pluginIds.map(String) } }], 'find');
+    return (rows || []).map(plain);
 }
 
 async function publishPlugin(manifest) {
@@ -112,7 +119,8 @@ function manifestOf(entry) {
         widgets: entry.widgets || [],
         hooks: entry.hooks || [],
         appUrl: entry.appUrl || '',
+        changelog: entry.changelog || [],
     };
 }
 
-module.exports = { searchPlugins, getPluginById, publishPlugin, adjustInstallCount, manifestOf, ensureSeeded };
+module.exports = { searchPlugins, getPluginById, entriesFor, publishPlugin, adjustInstallCount, manifestOf, ensureSeeded };

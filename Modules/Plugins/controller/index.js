@@ -13,7 +13,7 @@ exports.list = async (req, res) => {
     try {
         const companyId = req.headers['companyid'];
         await lifecycle.seedBundled(companyId);
-        const plugins = await lifecycle.listPlugins(companyId);
+        const plugins = await lifecycle.withUpdates(await lifecycle.listPlugins(companyId));
         return res.json({ status: true, statusText: 'Plugins fetched.', data: plugins });
     } catch (error) {
         return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
@@ -80,5 +80,17 @@ exports.updateConfig = async (req, res) => {
         return res.json({ status: true, statusText: 'Plugin config updated.', data: plugin });
     } catch (error) {
         return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
+    }
+};
+
+exports.update = async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'];
+        const accepted = req.body?.acceptedPermissions;
+        const acceptedPermissions = Array.isArray(accepted) ? accepted.filter((permission) => typeof permission === 'string') : [];
+        const result = await lifecycle.updatePlugin(companyId, req.params.pluginId, { acceptedPermissions });
+        return res.json({ status: true, statusText: 'Plugin updated.', data: result });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message, code: error.code, data: error.data });
     }
 };

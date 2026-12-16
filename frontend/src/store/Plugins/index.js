@@ -33,6 +33,8 @@ export default {
                 pluginIcon: p.icon,
                 ...w,
             }))),
+        updateAvailable: (state) => state.list.filter((p) => p.status !== 'uninstalled' && p.update?.compatible),
+        updateFor: (state) => (id) => state.list.find((p) => p.pluginId === id)?.update || null,
         settingsPlugins: (state) => state.list.filter((p) => p.status === 'active' && p.settingsPanel),
         loaded: (state) => state.loaded,
         loadFailed: (state) => state.loadFailed,
@@ -51,7 +53,8 @@ export default {
         UPSERT_PLUGIN(state, plugin) {
             const idx = state.list.findIndex((p) => p.pluginId === plugin.pluginId);
             if (idx >= 0) {
-                state.list.splice(idx, 1, plugin);
+                // Write routes answer with the bare row; the update the list was told about still stands.
+                state.list.splice(idx, 1, 'update' in plugin ? plugin : { ...plugin, update: state.list[idx].update ?? null });
             } else {
                 state.list.push(plugin);
             }

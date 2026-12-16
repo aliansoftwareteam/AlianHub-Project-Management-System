@@ -36,9 +36,10 @@
                     <div class="pd-hero-info">
                         <h2 class="pd-name">{{ plugin.name }}</h2>
                         <span class="pd-author">{{ $t('Marketplace.by') }} {{ plugin.author }}</span>
-                        <span class="pd-version">v{{ plugin.latestVersion || plugin.version }}</span>
+                        <span class="pd-version" data-test="pd-version">v{{ installedData?.version || plugin.latestVersion || plugin.version }}</span>
                     </div>
                     <div v-if="canManage" class="pd-hero-actions">
+                        <button v-if="update?.compatible" class="mp-btn" data-test="pd-update" @click="updating = true">{{ $t('Marketplace.update_to', { version: update.latestVersion }) }}</button>
                         <button v-if="installed" class="mp-btn mp-btn--outline" @click="confirming = plugin">{{ $t('Marketplace.uninstall') }}</button>
                         <button v-else class="mp-btn" @click="handleInstall">{{ $t('Marketplace.install') }}</button>
                     </div>
@@ -47,6 +48,12 @@
                 <p v-if="!canManage" class="pd-notice" data-test="pd-admin-only">{{ $t('Marketplace.admin_only') }}</p>
 
                 <p class="pd-desc">{{ plugin.description }}</p>
+
+                <div v-if="update" class="pd-section pd-update" data-test="pd-update-section">
+                    <h3>{{ $t('Marketplace.update_whats_new', { version: update.latestVersion }) }}</h3>
+                    <PluginChangelog v-if="update.changelog?.length" :entries="update.changelog" />
+                    <p v-if="!update.compatible" class="pd-notice">{{ $t('Marketplace.update_needs_app', { version: update.minAppVersion }) }}</p>
+                </div>
 
                 <div v-if="plugin.permissions?.length" class="pd-section">
                     <h3>{{ $t('Marketplace.permissions') }}</h3>
@@ -74,8 +81,12 @@
                         <span class="pd-meta-label">{{ $t('Marketplace.category') }}</span>
                         <span class="pd-meta-value">{{ $t('Marketplace.cat_' + (plugin.category || 'other')) }}</span>
                     </div>
+                    <div v-if="installedData" class="pd-meta-row">
+                        <span class="pd-meta-label">{{ $t('Marketplace.installed_version') }}</span>
+                        <span class="pd-meta-value">{{ installedData.version }}</span>
+                    </div>
                     <div class="pd-meta-row">
-                        <span class="pd-meta-label">{{ $t('Marketplace.version') }}</span>
+                        <span class="pd-meta-label">{{ installedData ? $t('Marketplace.latest_version') : $t('Marketplace.version') }}</span>
                         <span class="pd-meta-value">{{ plugin.latestVersion || plugin.version }}</span>
                     </div>
                     <div class="pd-meta-row">
@@ -101,6 +112,7 @@
                 </div>
             </aside>
         </div>
+        <UpdateConfirm v-if="updating && update" :plugin="plugin" :update="update" :busy="busy === 'update'" @confirm="confirmUpdate" @cancel="updating = false" />
         <UninstallConfirm v-if="confirming" :plugin="confirming" :busy="busy === 'uninstall'" @confirm="confirmUninstall" @cancel="confirming = null" />
     </div>
 </template>
@@ -117,6 +129,8 @@ import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
 import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
 import UninstallConfirm from './UninstallConfirm.vue';
+import UpdateConfirm from './UpdateConfirm.vue';
+import PluginChangelog from './PluginChangelog.vue';
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -134,6 +148,8 @@ const loadFailed = computed(() => registryFailed.value || store.getters['plugins
 const plugin = ref(null);
 const installedData = computed(() => store.getters['plugins/pluginById'](pluginId.value));
 const installed = computed(() => Boolean(installedData.value));
+const update = computed(() => installedData.value?.update || null);
+const updating = ref(false);
 
 function goBack() {
     router.push({ name: 'Marketplace', params: { cid: cid.value } });
@@ -158,6 +174,10 @@ async function fetchData() {
 const handleInstall = () => actions.install(plugin.value);
 async function confirmUninstall() {
     if (await actions.uninstall(pluginId.value)) confirming.value = null;
+}
+async function confirmUpdate() {
+    await actions.update(pluginId.value, update.value.addedPermissions);
+    updating.value = false;
 }
 const handleActivate = () => actions.activate(pluginId.value);
 const handleDeactivate = () => actions.deactivate(pluginId.value);
@@ -196,6 +216,8 @@ onMounted(fetchData);
 
 .pd-section { margin-bottom: 24px; }
 .pd-section h3 { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 8px; }
+.pd-update { padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; }
+.pd-update .pd-notice { margin: 8px 0 0; }
 .pd-perms { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .pd-perms li { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--border); }
 

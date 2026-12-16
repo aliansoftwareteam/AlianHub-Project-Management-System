@@ -7,12 +7,36 @@ const socketEmitter = require('../../../event/socketEventEmitter');
 const path = require('path');
 const fs = require('fs');
 const logger = require('../../../Config/loggerConfig');
-const { adjustInstallCount } = require('../registry/catalog');
+const catalog = require('../registry/catalog');
+const { adjustInstallCount } = catalog;
+const { mergeConfig, updateOf } = require('./updates');
 
 const BUNDLED_DIR = path.join(__dirname, '..', 'bundled');
 const CACHE_PREFIX = 'plugins';
 const cacheKey = (companyId) => `${CACHE_PREFIX}:${companyId}`;
 const clearPluginCache = (companyId) => myCache.del(cacheKey(companyId));
+const plain = (row) => (row && typeof row.toObject === 'function' ? row.toObject() : row);
+const failure = (message, statusCode, extra = {}) => Object.assign(new Error(message), { statusCode, ...extra });
+
+/* The parts of a plugin row that come from its manifest, so an update replaces exactly what an install wrote. */
+const manifestFields = (manifest) => ({
+    name: manifest.name,
+    version: manifest.version,
+    description: manifest.description || '',
+    author: manifest.author || '',
+    icon: manifest.icon || '',
+    category: manifest.category || 'other',
+    pluginType: manifest.pluginType || 'feature',
+    permissions: manifest.permissions || [],
+    entryPoints: manifest.entryPoints || {},
+    projectToggle: Boolean(manifest.projectToggle),
+    minAppVersion: manifest.minAppVersion || '',
+    sidebar: manifest.sidebar || null,
+    settingsPanel: manifest.settingsPanel || null,
+    widgets: manifest.widgets || [],
+    hooks: manifest.hooks || [],
+    appUrl: manifest.appUrl || '',
+});
 
 function emitPluginEvent(companyId, data) {
     socketEmitter.emit('update', {
@@ -85,28 +109,13 @@ async function installPlugin(companyId, manifest, userId) {
 
     const doc = {
         pluginId: manifest.id,
-        name: manifest.name,
-        version: manifest.version,
-        description: manifest.description || '',
-        author: manifest.author || '',
-        icon: manifest.icon || '',
-        category: manifest.category || 'other',
-        pluginType: manifest.pluginType || 'feature',
-        permissions: manifest.permissions || [],
-        entryPoints: manifest.entryPoints || {},
-        projectToggle: Boolean(manifest.projectToggle),
+        ...manifestFields(manifest),
         status: 'active',
         installedAt: new Date(),
         installedBy: userId,
-        config: {},
+        config: mergeConfig({}, manifest.settingsPanel),
         bundled: Boolean(manifest.bundled),
         registryMeta: manifest.registryMeta || {},
-        minAppVersion: manifest.minAppVersion || '',
-        sidebar: manifest.sidebar || null,
-        settingsPanel: manifest.settingsPanel || null,
-        widgets: manifest.widgets || [],
-        hooks: manifest.hooks || [],
-        appUrl: manifest.appUrl || '',
     };
 
     await MongoDbCrudOpration(companyId, {
@@ -194,6 +203,62 @@ async function updatePluginConfig(companyId, pluginId, config) {
     return result;
 }
 
+/* Added permissions must be named in acceptedPermissions, so an update the admin did not see cannot widen access. */
+async function updatePlugin(companyId, pluginId, { acceptedPermissions = [] } = {}) {
+    const plugin = plain(await getPlugin(companyId, pluginId));
+    if (!plugin || plugin.status === 'uninstalled') throw failure('Plugin not found', 404);
+    const entry = await catalog.getPluginById(pluginId);
+    if (!entry) throw failure('Plugin not found in registry.', 404);
+
+    const manifest = catalog.manifestOf(entry);
+    const { valid, errors } = validateManifest(manifest);
+    if (!valid) throw failure(`Invalid manifest: ${errors.join('; ')}`, 400);
+
+    const appVersion = getAppVersion();
+    const update = updateOf(plugin, entry, appVersion);
+    if (!update) throw failure('Plugin is already up to date.', 409, { code: 'up_to_date' });
+    if (!update.compatible) {
+        throw failure(`Plugin requires AlianHub ${update.minAppVersion}+, running ${appVersion}`, 400, { code: 'incompatible' });
+    }
+    if (update.addedPermissions.some((permission) => !acceptedPermissions.includes(permission))) {
+        throw failure('This update requests additional permissions.', 409, { code: 'permissions_changed', data: { addedPermissions: update.addedPermissions } });
+    }
+
+    const changes = {
+        ...manifestFields(manifest),
+        config: mergeConfig(plugin.config, manifest.settingsPanel),
+        previousVersion: plugin.version,
+        updatedAt: new Date(),
+    };
+    await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.PLUGINS,
+        data: [{ pluginId }, { $set: changes }],
+    }, 'updateOne');
+
+    clearPluginCache(companyId);
+    const result = { ...plugin, ...changes };
+    emitPluginEvent(companyId, { action: 'updated', plugin: result });
+    return { plugin: result, changelog: update.changelog };
+}
+
+/* A registry that cannot be read leaves the list as it is: the update badge is a nicety, the list is not. */
+async function withUpdates(plugins) {
+    if (!plugins?.length) return plugins || [];
+    let entries;
+    try {
+        entries = await catalog.entriesFor(plugins.map((plugin) => plugin.pluginId));
+    } catch (err) {
+        logger.warn(`Plugin update check skipped: ${err.message}`);
+        return plugins;
+    }
+    const byId = new Map(entries.map((entry) => [entry.pluginId, entry]));
+    const appVersion = getAppVersion();
+    return plugins.map((plugin) => {
+        const row = plain(plugin);
+        return { ...row, update: updateOf(row, byId.get(row.pluginId), appVersion) };
+    });
+}
+
 let bundledCache;
 
 function bundledManifests() {
@@ -245,6 +310,8 @@ module.exports = {
     deactivatePlugin,
     uninstallPlugin,
     updatePluginConfig,
+    updatePlugin,
+    withUpdates,
     clearPluginCache,
     bundledManifests,
     seedBundled,

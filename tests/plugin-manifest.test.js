@@ -98,6 +98,13 @@ describe('validateManifest', () => {
         }
     });
 
+    it('accepts a changelog of versioned entries and refuses anything else', () => {
+        expect(validateManifest({ ...base(), changelog: [{ version: '1.0.0', date: '2026-12-01', changes: 'First release.' }] }).valid).toBe(true);
+        for (const changelog of ['notes', [{ version: 'one', changes: 'x' }], [{ version: '1.0.0' }], [{ version: '1.0.0', changes: 'x', date: 5 }], [null]]) {
+            expect(validateManifest({ ...base(), changelog }).valid).toBe(false);
+        }
+    });
+
     it('collects multiple errors at once', () => {
         const { errors } = validateManifest({ version: 'bad' });
         expect(errors.length).toBeGreaterThanOrEqual(2);

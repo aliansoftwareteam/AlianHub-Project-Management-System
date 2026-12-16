@@ -5880,6 +5880,8 @@ const schema = {
         widgets: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
         hooks: { type: [String], required: false, default: [] },
         appUrl: { type: String, required: false, default: '' },
+        previousVersion: { type: String, required: false },
+        updatedAt: { type: Date, required: false },
     },
     pluginSettings: {
         pluginId: { type: String, required: true },
@@ -5909,6 +5911,7 @@ const schema = {
         sidebar: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
         settingsPanel: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
         widgets: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
+        changelog: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
     },
     system: {
         _id: { type: String, required: true },

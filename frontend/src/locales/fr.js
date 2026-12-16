@@ -1639,7 +1639,19 @@ export default {
         "status_inactive": "Inactive",
         "status_error": "Error",
         "status_uninstalled": "Uninstalled",
-        "cat_design": "Design"
+        "cat_design": "Design",
+        "update": "Update",
+        "update_to": "Update to v{version}",
+        "update_available": "Update available",
+        "updates_available": "Plugin updates available: {n}",
+        "update_title": "Update {name} to v{version}?",
+        "update_keeps_settings": "Your settings are kept, and new settings start at their defaults.",
+        "update_new_permissions": "This update requests additional permissions:",
+        "update_whats_new": "What's new in v{version}",
+        "update_needs_app": "This update needs AlianHub {version} or later.",
+        "updated_to": "Updated to v{version}",
+        "installed_version": "Installed version",
+        "latest_version": "Latest version"
     },
     "Palette": {
         "title": "Command palette",

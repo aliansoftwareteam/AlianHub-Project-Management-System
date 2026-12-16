@@ -26,6 +26,8 @@ const VALID_HOOK_EVENTS = [
 ];
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+const MAX_CHANGELOG_ENTRIES = 50;
+const MAX_CHANGES = 2000;
 
 /* An app runs in an iframe beside the user's session: a javascript: or data: URL would run as AlianHub itself. */
 function isAppUrl(value) {
@@ -76,6 +78,17 @@ function validateManifest(manifest) {
     }
     if (manifest.appUrl && !isAppUrl(manifest.appUrl)) {
         errors.push('appUrl must be an https URL (http only on localhost)');
+    }
+    if (manifest.changelog !== undefined) {
+        if (!Array.isArray(manifest.changelog) || manifest.changelog.length > MAX_CHANGELOG_ENTRIES) {
+            errors.push(`changelog must be an array of at most ${MAX_CHANGELOG_ENTRIES} entries`);
+        } else {
+            manifest.changelog.forEach((entry, i) => {
+                if (!entry || typeof entry !== 'object' || !semver.valid(entry.version)) errors.push(`changelog[${i}].version must be valid semver`);
+                else if (typeof entry.changes !== 'string' || !entry.changes || entry.changes.length > MAX_CHANGES) errors.push(`changelog[${i}].changes must be text of at most ${MAX_CHANGES} characters`);
+                else if (entry.date !== undefined && typeof entry.date !== 'string') errors.push(`changelog[${i}].date must be a string`);
+            });
+        }
     }
     if (manifest.hooks) {
         if (!Array.isArray(manifest.hooks)) {
@@ -131,4 +144,4 @@ function isCompatible(minAppVersion, currentVersion) {
     return semver.gte(clean, min);
 }
 
-module.exports = { validateManifest, isCompatible, isAppUrl,VALID_PERMISSIONS, VALID_CATEGORIES, VALID_PLUGIN_TYPES, VALID_HOOK_EVENTS };
+module.exports = { validateManifest, isCompatible, isAppUrl, VALID_PERMISSIONS, VALID_CATEGORIES, VALID_PLUGIN_TYPES, VALID_HOOK_EVENTS };
