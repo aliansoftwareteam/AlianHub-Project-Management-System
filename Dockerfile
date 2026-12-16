@@ -59,6 +59,7 @@ COPY Modules/Tasks/helpers/taskExtraListsRules.js /app/Modules/Tasks/helpers/tas
 COPY Modules/Tasks/helpers/descriptionBlock.js /app/Modules/Tasks/helpers/descriptionBlock.js
 COPY Modules/Tasks/helpers/richTextAllowlist.js /app/Modules/Tasks/helpers/richTextAllowlist.js
 COPY Modules/Forms/helpers/formLogic.js /app/Modules/Forms/helpers/formLogic.js
+COPY Modules/Plugins/helpers/settingsFields.js /app/Modules/Plugins/helpers/settingsFields.js
 
 # Build the SPA bundle. webpack needs more than Node's default ~2 GB heap for
 # this bundle (same setting as ci.yml).

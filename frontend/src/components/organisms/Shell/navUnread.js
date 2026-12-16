@@ -15,7 +15,7 @@ export function useNavUnread() {
     const byKey = computed(() => ({
         inbox: { n: inbox.unread.value, label: "Shell.inbox_unread" },
         chat: { n: chat.unread.value, label: "Shell.chat_unread" },
-        marketplace: { n: canManagePlugins.value ? store.getters["plugins/updateAvailable"].length : 0, label: "Marketplace.updates_available" },
+        marketplace: { n: canManagePlugins.value ? (store.getters["plugins/updateAvailable"] || []).length : 0, label: "Marketplace.updates_available" },
     }));
 
     const counterOf = (key) => {
