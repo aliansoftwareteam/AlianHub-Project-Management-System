@@ -109,27 +109,27 @@ function handleResult({ data, filename }) {
 .pdf-home { flex: 1; overflow-y: auto; padding: 32px; max-width: 960px; margin: 0 auto; width: 100%; }
 .pdf-header { margin-bottom: 32px; }
 .pdf-title { font-size: 24px; font-weight: 700; color: var(--ink); margin: 0 0 4px; }
-.pdf-subtitle { font-size: 14px; color: var(--ink-muted); margin: 0 0 12px; }
-.pdf-local-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--success); background: var(--success-faint); padding: 4px 10px; border-radius: 12px; }
+.pdf-subtitle { font-size: 14px; color: var(--ink-2); margin: 0 0 12px; }
+.pdf-local-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ok); background: var(--ok-bg); padding: 4px 10px; border-radius: 12px; }
 
 .pdf-category { margin-bottom: 28px; }
-.pdf-cat-title { font-size: 13px; font-weight: 600; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px; }
+.pdf-cat-title { font-size: 13px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px; }
 .pdf-tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 
 .pdf-tool-card {
     display: flex; flex-direction: column; gap: 4px;
     padding: 16px; border-radius: 10px; border: 1px solid var(--border);
-    background: var(--surface-raised); cursor: pointer; text-align: left;
+    background: var(--surface); cursor: pointer; text-align: left;
     transition: border-color 0.15s, box-shadow 0.15s;
 }
-.pdf-tool-card:hover { border-color: var(--brand); box-shadow: 0 2px 8px var(--shadow-sm); }
+.pdf-tool-card:hover { border-color: var(--brand); box-shadow: 0 2px 8px var(--shadow-ink); }
 .pdf-tool-icon { font-size: 20px; margin-bottom: 4px; }
 .pdf-tool-name { font-size: 14px; font-weight: 600; color: var(--ink); }
-.pdf-tool-desc { font-size: 12px; color: var(--ink-muted); line-height: 1.4; }
+.pdf-tool-desc { font-size: 12px; color: var(--ink-2); line-height: 1.4; }
 
 .pdf-workspace { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 .pdf-ws-topbar { display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-bottom: 1px solid var(--border); }
-.pdf-ws-back { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; border-radius: 8px; background: var(--surface-raised); cursor: pointer; color: var(--ink-muted); }
+.pdf-ws-back { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; border-radius: 8px; background: var(--surface); cursor: pointer; color: var(--ink-2); }
 .pdf-ws-back:hover { background: var(--border); }
 .pdf-ws-title { font-size: 16px; font-weight: 600; color: var(--ink); margin: 0; }
 

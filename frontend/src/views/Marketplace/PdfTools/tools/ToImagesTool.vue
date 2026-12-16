@@ -97,20 +97,20 @@ async function run() {
 
 <style scoped>
 .tool-body { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
+.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
 .tool-link { border: none; background: none; color: var(--brand); cursor: pointer; font-size: 13px; }
 .ti-options { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
 .ti-field { display: flex; flex-direction: column; gap: 4px; }
-.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
 .tool-input-sm { font-size: 14px; min-width: 100px; }
 .ti-range-row { display: flex; align-items: center; gap: 8px; }
 .tool-range { width: 100px; }
-.tool-range-val { font-size: 11px; color: var(--ink-muted); }
-.ti-progress { font-size: 13px; color: var(--ink-muted); display: flex; flex-direction: column; gap: 4px; }
-.ti-bar { height: 4px; background: var(--surface-sunken); border-radius: 2px; overflow: hidden; }
+.tool-range-val { font-size: 11px; color: var(--ink-2); }
+.ti-progress { font-size: 13px; color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; }
+.ti-bar { height: 4px; background: var(--fill); border-radius: 2px; overflow: hidden; }
 .ti-bar-fill { height: 100%; background: var(--brand); border-radius: 2px; transition: width 0.2s; }
 .img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
-.img-thumb { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-raised); }
+.img-thumb { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
 .img-thumb img { width: 100%; height: auto; display: block; }
 .img-dl { text-align: center; padding: 6px; font-size: 12px; color: var(--brand); text-decoration: none; }
 .tool-actions { display: flex; gap: 8px; }

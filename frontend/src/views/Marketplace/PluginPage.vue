@@ -325,12 +325,12 @@ onBeforeUnmount(() => {
 <style scoped>
 .pp-wrap { display: flex; flex-direction: column; height: 100%; background: var(--surface); }
 .pp-topbar { display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-bottom: 1px solid var(--border); }
-.pp-back { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; border-radius: 8px; background: var(--surface-raised); cursor: pointer; }
-.pp-back .ah-mask-icon { width: 16px; height: 16px; background: var(--ink-muted); }
+.pp-back { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; border-radius: 8px; background: var(--surface); cursor: pointer; }
+.pp-back .ah-mask-icon { width: 16px; height: 16px; background: var(--ink-2); }
 .pp-title { font-size: 18px; font-weight: 600; color: var(--ink); margin: 0; }
 .pp-status-badge { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; text-transform: capitalize; }
-.pp-status-badge.active { background: var(--success-faint); color: var(--success); }
-.pp-status-badge.inactive { background: var(--surface-raised); color: var(--ink-muted); }
+.pp-status-badge.active { background: var(--ok-bg); color: var(--ok); }
+.pp-status-badge.inactive { background: var(--surface); color: var(--ink-2); }
 .pp-topbar-actions { margin-left: auto; display: flex; gap: 8px; }
 
 
@@ -341,8 +341,8 @@ onBeforeUnmount(() => {
 .pp-app-placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 40px; }
 .pp-app-placeholder :deep(.pi) { opacity: 0.6; }
 .pp-app-placeholder-title { font-size: 20px; font-weight: 600; color: var(--ink); margin: 0; }
-.pp-app-placeholder-desc { font-size: 14px; color: var(--ink-muted); margin: 0; }
-.pp-app-placeholder-hint { font-size: 13px; color: var(--ink-muted); opacity: 0.6; margin: 0; }
+.pp-app-placeholder-desc { font-size: 14px; color: var(--ink-2); margin: 0; }
+.pp-app-placeholder-hint { font-size: 13px; color: var(--ink-2); opacity: 0.6; margin: 0; }
 
 .pp-body { flex: 1; overflow-y: auto; padding: 24px; max-width: 720px; }
 
@@ -350,26 +350,26 @@ onBeforeUnmount(() => {
 .pp-hero :deep(.pi) { flex-shrink: 0; }
 .pp-hero-info { flex: 1; }
 .pp-name { font-size: 20px; font-weight: 600; color: var(--ink); margin: 0 0 4px; }
-.pp-desc { font-size: 14px; color: var(--ink-muted); line-height: 1.5; margin: 0 0 8px; }
+.pp-desc { font-size: 14px; color: var(--ink-2); line-height: 1.5; margin: 0 0 8px; }
 
 .pp-type-badge { font-size: 11px; font-weight: 500; padding: 2px 10px; border-radius: 10px; }
-.pp-type-badge.app { background: var(--brand-faint); color: var(--brand); }
-.pp-type-badge.feature { background: var(--surface-raised); color: var(--ink-muted); }
+.pp-type-badge.app { background: var(--brand-tint); color: var(--brand); }
+.pp-type-badge.feature { background: var(--surface); color: var(--ink-2); }
 
-.pp-card { background: var(--surface-raised); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.pp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
 .pp-card-title { font-size: 13px; font-weight: 600; color: var(--ink); margin: 0 0 12px; text-transform: uppercase; letter-spacing: 0.5px; }
 
 .pp-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pp-meta-item { display: flex; flex-direction: column; gap: 2px; }
-.pp-meta-label { font-size: 11px; color: var(--ink-muted); }
+.pp-meta-label { font-size: 11px; color: var(--ink-2); }
 .pp-meta-value { font-size: 13px; color: var(--ink); font-weight: 500; display: flex; align-items: center; gap: 6px; }
 
 .pp-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.pp-dot.active { background: var(--success); }
-.pp-dot.inactive { background: var(--ink-muted); }
+.pp-dot.active { background: var(--ok); }
+.pp-dot.inactive { background: var(--ink-2); }
 
 .pp-perms { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.pp-perms li { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-muted); border: 1px solid var(--border); }
+.pp-perms li { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--border); }
 
 .pp-widgets-list { display: flex; flex-direction: column; gap: 8px; }
 .pp-widget-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); padding: 8px 12px; background: var(--surface); border-radius: 8px; }
@@ -378,17 +378,17 @@ onBeforeUnmount(() => {
 .pp-settings { max-width: 600px; }
 .pp-config-grid { display: flex; flex-direction: column; gap: 12px; }
 .pp-config-row { display: flex; flex-direction: column; gap: 4px; }
-.pp-config-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); text-transform: capitalize; }
+.pp-config-label { font-size: 12px; font-weight: 500; color: var(--ink-2); text-transform: capitalize; }
 .pp-config-input { font-size: 13px; }
-.pp-config-empty { font-size: 13px; color: var(--ink-muted); padding: 8px 0; }
+.pp-config-empty { font-size: 13px; color: var(--ink-2); padding: 8px 0; }
 
 .pp-hooks-list { display: flex; flex-wrap: wrap; gap: 6px; }
-.pp-hook-badge { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-muted); border: 1px solid var(--border); font-family: var(--font-mono); }
+.pp-hook-badge { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--border); font-family: var(--font-mono); }
 
 .pp-actions-card { display: flex; gap: 8px; }
 .mp-btn { padding: 6px 14px; font-size: 13px; font-weight: 500; border: none; border-radius: 6px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
 .mp-btn:hover { opacity: 0.9; }
-.mp-btn--outline { background: none; border: 1px solid var(--border); color: var(--ink-muted); }
+.mp-btn--outline { background: none; border: 1px solid var(--border); color: var(--ink-2); }
 .mp-btn--outline:hover { border-color: var(--ink); color: var(--ink); }
 .mp-btn--outline.active { border-color: var(--brand); color: var(--brand); }
 .mp-btn--danger:hover { border-color: var(--danger); color: var(--danger); }

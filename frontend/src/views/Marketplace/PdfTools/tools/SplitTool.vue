@@ -110,21 +110,21 @@ async function run() {
 <style scoped>
 .tool-body { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 .tool-topbar { display: flex; flex-direction: column; gap: 10px; }
-.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
+.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
 .tool-link { border: none; background: none; color: var(--brand); cursor: pointer; font-size: 13px; }
 
-.split-modes { display: flex; gap: 2px; background: var(--surface-sunken); border-radius: 8px; padding: 2px; }
-.split-mode { flex: 1; padding: 6px 10px; font-size: 12px; font-weight: 500; border: none; border-radius: 6px; background: none; color: var(--ink-muted); cursor: pointer; }
-.split-mode.active { background: var(--surface-raised); color: var(--ink); box-shadow: 0 1px 2px var(--shadow-sm); }
+.split-modes { display: flex; gap: 2px; background: var(--fill); border-radius: 8px; padding: 2px; }
+.split-mode { flex: 1; padding: 6px 10px; font-size: 12px; font-weight: 500; border: none; border-radius: 6px; background: none; color: var(--ink-2); cursor: pointer; }
+.split-mode.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px var(--shadow-ink); }
 
-.split-pick-hint { font-size: 12px; color: var(--ink-muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.split-pick-hint { font-size: 12px; color: var(--ink-2); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .split-quick-btns { display: flex; gap: 8px; }
 
 .split-range-input, .split-every-input { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
 .tool-input { font-size: 14px; flex: 1; min-width: 120px; }
 .tool-input-sm { width: 70px; font-size: 14px; }
-.tool-hint { font-size: 11px; color: var(--ink-muted); }
+.tool-hint { font-size: 11px; color: var(--ink-2); }
 
 .tool-actions { display: flex; gap: 8px; }
 .tool-btn { padding: 10px 24px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px; cursor: pointer; background: var(--brand); color: var(--on-brand); }

@@ -94,15 +94,15 @@ watch(() => [props.projectId, store.getters['plugins/projectToggleTick'], plugin
 .pt-wrap { padding: 16px 24px; max-width: 640px; }
 .pt-title { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 12px; }
 .pt-list { display: flex; flex-direction: column; gap: 8px; }
-.pt-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; }
+.pt-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
 .pt-row :deep(.pi) { flex-shrink: 0; }
 .pt-name { flex: 1; font-size: 13px; font-weight: 500; color: var(--ink); }
 .pt-toggle { position: relative; display: inline-block; width: 36px; height: 20px; cursor: pointer; }
 .pt-toggle input { opacity: 0; width: 0; height: 0; }
 .pt-slider { position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; transition: background 0.2s; }
-.pt-slider::before { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: var(--ink-muted); border-radius: 50%; transition: transform 0.2s, background 0.2s; }
-.pt-toggle input:checked + .pt-slider { background: var(--success-faint); border-color: var(--success); }
+.pt-slider::before { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: var(--ink-2); border-radius: 50%; transition: transform 0.2s, background 0.2s; }
+.pt-toggle input:checked + .pt-slider { background: var(--ok-bg); border-color: var(--ok); }
 .pt-toggle input:disabled + .pt-slider { opacity: 0.5; cursor: not-allowed; }
-.pt-notice { margin: 12px 0 0; font-size: 12px; color: var(--ink-muted); }
-.pt-toggle input:checked + .pt-slider::before { transform: translateX(16px); background: var(--success); }
+.pt-notice { margin: 12px 0 0; font-size: 12px; color: var(--ink-2); }
+.pt-toggle input:checked + .pt-slider::before { transform: translateX(16px); background: var(--ok); }
 </style>

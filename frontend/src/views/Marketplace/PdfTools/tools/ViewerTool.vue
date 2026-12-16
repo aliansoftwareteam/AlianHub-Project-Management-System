@@ -117,8 +117,8 @@ async function renderAll() {
 .viewer-zoom { display: flex; align-items: center; gap: 4px; }
 .viewer-zoom-val { font-size: 12px; min-width: 36px; text-align: center; }
 .tool-link { border: none; background: none; color: var(--brand); cursor: pointer; font-size: 13px; flex-shrink: 0; }
-.viewer-loading { padding: 24px; font-size: 13px; color: var(--ink-muted); }
+.viewer-loading { padding: 24px; font-size: 13px; color: var(--ink-2); }
 .viewer-error { padding: 10px 24px; font-size: 12px; color: var(--danger); }
-.viewer-scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; background: var(--surface-sunken); }
-.viewer-page { max-width: 100%; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 1px 4px var(--shadow-sm); }
+.viewer-scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; background: var(--fill); }
+.viewer-page { max-width: 100%; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 1px 4px var(--shadow-ink); }
 </style>

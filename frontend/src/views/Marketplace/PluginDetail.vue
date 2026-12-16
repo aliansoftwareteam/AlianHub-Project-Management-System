@@ -174,8 +174,8 @@ onMounted(fetchData);
 <style scoped>
 .pd-wrap { display: flex; flex-direction: column; height: 100%; background: var(--surface); }
 .pd-topbar { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--border); }
-.pd-back { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; border-radius: 8px; background: var(--surface-raised); cursor: pointer; }
-.pd-back .ah-mask-icon { width: 16px; height: 16px; background: var(--ink-muted); }
+.pd-back { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; border-radius: 8px; background: var(--surface); cursor: pointer; }
+.pd-back .ah-mask-icon { width: 16px; height: 16px; background: var(--ink-2); }
 .pd-title { font-size: 18px; font-weight: 600; color: var(--ink); margin: 0; }
 
 
@@ -186,35 +186,35 @@ onMounted(fetchData);
 .pd-hero :deep(.pi) { flex-shrink: 0; }
 .pd-hero-info { flex: 1; }
 .pd-name { font-size: 22px; font-weight: 600; color: var(--ink); margin: 0; }
-.pd-author { font-size: 13px; color: var(--ink-muted); margin-right: 12px; }
-.pd-version { font-size: 12px; color: var(--ink-muted); background: var(--surface); padding: 2px 8px; border-radius: 10px; }
+.pd-author { font-size: 13px; color: var(--ink-2); margin-right: 12px; }
+.pd-version { font-size: 12px; color: var(--ink-2); background: var(--surface); padding: 2px 8px; border-radius: 10px; }
 
 .pd-hero-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
-.pd-notice { margin: 0 0 20px; padding: 10px 14px; font-size: 13px; color: var(--ink-muted); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; }
+.pd-notice { margin: 0 0 20px; padding: 10px 14px; font-size: 13px; color: var(--ink-2); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
 .pd-desc { font-size: 14px; color: var(--ink); line-height: 1.6; margin-bottom: 24px; }
 
 .pd-section { margin-bottom: 24px; }
 .pd-section h3 { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 8px; }
 .pd-perms { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.pd-perms li { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-muted); border: 1px solid var(--border); }
+.pd-perms li { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--border); }
 
 .pd-status-row { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); }
 .pd-status-dot { width: 8px; height: 8px; border-radius: 50%; }
-.pd-status-dot.active { background: var(--success); }
-.pd-status-dot.inactive { background: var(--ink-muted); }
+.pd-status-dot.active { background: var(--ok); }
+.pd-status-dot.inactive { background: var(--ink-2); }
 .pd-status-dot.error { background: var(--danger); }
 
 .pd-sidebar { width: 260px; min-width: 260px; }
-.pd-meta { background: var(--surface-raised); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.pd-meta { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
 .pd-meta-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .pd-meta-row:last-child { border-bottom: none; }
-.pd-meta-label { font-size: 12px; color: var(--ink-muted); }
+.pd-meta-label { font-size: 12px; color: var(--ink-2); }
 .pd-meta-value { font-size: 12px; color: var(--ink); font-weight: 500; text-transform: capitalize; }
 
 .mp-btn { padding: 6px 14px; font-size: 13px; font-weight: 500; border: none; border-radius: 6px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
 .mp-btn:hover { opacity: 0.9; }
-.mp-btn--outline { background: none; border: 1px solid var(--border); color: var(--ink-muted); }
+.mp-btn--outline { background: none; border: 1px solid var(--border); color: var(--ink-2); }
 .mp-btn--outline:hover { border-color: var(--danger); color: var(--danger); }
 .mp-btn--sm { padding: 4px 10px; font-size: 12px; }
 

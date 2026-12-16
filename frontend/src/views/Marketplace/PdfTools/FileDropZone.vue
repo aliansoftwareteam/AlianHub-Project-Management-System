@@ -49,9 +49,9 @@ function onDrop(e) {
     min-height: 160px; border: 2px dashed var(--border); border-radius: 12px;
     background: var(--surface); cursor: pointer; transition: border-color 0.15s, background 0.15s;
 }
-.fdz:hover, .fdz--over { border-color: var(--brand); background: var(--brand-faint); }
+.fdz:hover, .fdz--over { border-color: var(--brand); background: var(--brand-tint); }
 .fdz-input { display: none; }
 .fdz-content { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px; }
 .fdz-icon { font-size: 32px; }
-.fdz-label { font-size: 14px; color: var(--ink-muted); text-align: center; }
+.fdz-label { font-size: 14px; color: var(--ink-2); text-align: center; }
 </style>

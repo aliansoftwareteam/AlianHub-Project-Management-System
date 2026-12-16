@@ -141,18 +141,18 @@ async function run() {
 .tool-link { border: none; background: none; color: var(--brand); cursor: pointer; font-size: 13px; }
 
 .pn-field { display: flex; flex-direction: column; gap: 4px; }
-.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
 .tool-input { font-size: 14px; }
 .tool-input-sm { width: 70px; font-size: 14px; }
 
 .pn-pos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .pn-pos-btn { padding: 6px; font-size: 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; }
-.pn-pos-btn.active { border-color: var(--brand); background: var(--brand-faint); }
+.pn-pos-btn.active { border-color: var(--brand); background: var(--brand-tint); }
 .pn-pos-btn:hover { border-color: var(--brand); }
 
 .pn-range-row { display: flex; align-items: center; gap: 8px; }
 .tool-range { flex: 1; }
-.tool-range-val { font-size: 11px; color: var(--ink-muted); min-width: 40px; }
+.tool-range-val { font-size: 11px; color: var(--ink-2); min-width: 40px; }
 
 .pn-check { font-size: 13px; color: var(--ink); display: flex; align-items: center; gap: 6px; cursor: pointer; }
 
@@ -160,7 +160,7 @@ async function run() {
 .tool-btn { width: 100%; padding: 10px 20px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
 .tool-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.pn-preview { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 16px; overflow-y: auto; background: var(--surface-sunken); }
+.pn-preview { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 16px; overflow-y: auto; background: var(--fill); }
 
 .pn-number-overlay { font-family: serif; font-weight: 400; user-select: none; }
 
