@@ -90,5 +90,12 @@ test.describe('an admin adds plugin widgets to a dashboard', () => {
 
         await page.reload();
         await expect(page.locator('.dcard', { hasText: `Board ${suffix}` }).frameLocator('iframe').locator('#status')).toHaveText(/widget board/);
+
+        const owner = await signIn('owner');
+        assertOk(await owner.api.post(`/api/v2/plugins/${PLUGIN.id}/deactivate`), 'deactivate');
+        await page.reload();
+        await expect(page.locator('[data-test="dash-hidden-plugin-cards"]')).toContainText('2 cards come from plugins that are not active');
+        await expect(page.locator('.dcard', { hasText: `Board ${suffix}` })).toHaveCount(0);
+        assertOk(await owner.api.post(`/api/v2/plugins/${PLUGIN.id}/activate`), 'activate again');
     });
 });

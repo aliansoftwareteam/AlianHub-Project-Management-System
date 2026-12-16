@@ -4859,6 +4859,7 @@ export default {
         "empty_dashboard": "This dashboard has no cards yet.",
         "add_first_card": "Add your first card",
         "hidden_cards": "{n} saved cards are not part of the new card set yet, so they are not shown here.",
+        "hidden_plugin_cards": "{n} cards come from plugins that are not active, so they are hidden until an admin turns them back on.",
         "no_access": "You do not have access to this dashboard.",
         "load_failed": "That could not be loaded.",
         "save_failed": "That could not be saved.",

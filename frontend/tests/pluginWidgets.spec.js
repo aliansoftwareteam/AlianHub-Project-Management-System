@@ -62,6 +62,7 @@ describe('PluginWidgetCard', () => {
         expect(wrapper.find('[data-test="plugin-widget-counter"]').text()).toContain('1,234');
         expect(wrapper.find('.pwc__trend--down').exists()).toBe(true);
         expect(meta.state).toBe('ready');
+        expect(meta.updatedAt).toBe(Date.parse('2026-12-16T10:00:00Z'));
     });
 
     it('draws a chart series per label set', async () => {

@@ -120,7 +120,8 @@ async function load() {
     try {
         const res = await apiRequest('get', `/api/v2/plugins/${encodeURIComponent(plugin.value.pluginId)}/widgets/${encodeURIComponent(widget.value.key)}/data`);
         data.value = res?.data?.data || null;
-        meta.updatedAt = data.value?.fetchedAt || null;
+        const fetchedAt = Date.parse(data.value?.fetchedAt || '');
+        meta.updatedAt = Number.isFinite(fetchedAt) ? fetchedAt : Date.now();
         meta.state = data.value ? 'ready' : 'empty';
     } catch (error) {
         data.value = null;

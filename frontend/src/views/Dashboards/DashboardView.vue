@@ -141,6 +141,7 @@
             </div>
 
             <p v-if="hiddenCount" class="dash__hidden">{{ $t('Dash.hidden_cards', { n: hiddenCount }) }}</p>
+            <p v-if="hiddenPluginCount" class="dash__hidden" data-test="dash-hidden-plugin-cards">{{ $t('Dash.hidden_plugin_cards', { n: hiddenPluginCount }) }}</p>
         </div>
 
         <CardPicker
@@ -254,6 +255,7 @@ const projects = computed(() => {
 const dashboard = ref({ title: '', canEdit: false, visibility: 'private', ownerName: '' });
 const cards = ref([]);
 const hiddenCount = ref(0);
+const hiddenPluginCount = ref(0);
 const loading = ref(true);
 const loadError = ref('');
 const locked = ref(true);
@@ -509,7 +511,8 @@ const load = async () => {
         const all = Array.isArray(doc && doc.cards) ? doc.cards : [];
         /* A widget whose plugin was deactivated or uninstalled is hidden, like a card this build does not have. */
         const renderable = all.filter((c) => cardComponent(c.componentId) && (!isWidgetCardKey(c.componentId) || widgetEntries.value.some((w) => w.key === c.componentId)));
-        hiddenCount.value = all.length - renderable.length;
+        hiddenPluginCount.value = all.filter((c) => isWidgetCardKey(c.componentId) && !renderable.includes(c)).length;
+        hiddenCount.value = all.length - renderable.length - hiddenPluginCount.value;
         cards.value = renderable.map(toLayoutItem);
     } catch (e) {
         if (isStale()) return;
@@ -525,6 +528,7 @@ const showAnotherDashboard = () => {
     dashboard.value = { title: '', canEdit: false, visibility: 'private', ownerName: '' };
     cards.value = [];
     hiddenCount.value = 0;
+    hiddenPluginCount.value = 0;
     locked.value = true;
     moving.value = false;
     menuOpen.value = false;

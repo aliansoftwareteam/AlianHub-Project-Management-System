@@ -4873,6 +4873,7 @@
     "Dash.free_note": "today, approved leave excluded",
     "Dash.free_rule": "free = under {planned}h planned and at most {logged}h logged today",
     "Dash.hidden_cards": "{n} saved cards are not part of the new card set yet, so they are not shown here.",
+    "Dash.hidden_plugin_cards": "{n} cards come from plugins that are not active, so they are hidden until an admin turns them back on.",
     "Dash.link_agents": "Agents",
     "Dash.link_ask": "Ask",
     "Dash.link_capacity": "Capacity",
