@@ -119,8 +119,52 @@ describe('uninstallPlugin', () => {
         expect(deleteCall[2]).toBe('deleteOne');
     });
 
+    it('keeps the row of a shipped plugin that was installed from the registry, so seeding does not bring it back', async () => {
+        MongoDbCrudOpration
+            .mockResolvedValueOnce({ pluginId: 'alianhub-pdf-tools', bundled: false })
+            .mockResolvedValueOnce({ modifiedCount: 1 })
+            .mockResolvedValueOnce({ deletedCount: 0 });
+        await lifecycle.uninstallPlugin(C, 'alianhub-pdf-tools');
+        expect(MongoDbCrudOpration.mock.calls[1][1].data).toEqual([{ pluginId: 'alianhub-pdf-tools' }, { $set: { status: 'uninstalled' } }]);
+        expect(MongoDbCrudOpration.mock.calls[1][2]).toBe('updateOne');
+    });
+
     it('throws 404 for missing plugin', async () => {
         await expect(lifecycle.uninstallPlugin(C, 'gone')).rejects.toThrow(/not found/);
+    });
+});
+
+describe('bundled plugins', () => {
+    const OTHER = '6f0000000000000000000c02';
+    const THIRD = '6f0000000000000000000c03';
+    const saves = () => MongoDbCrudOpration.mock.calls.filter(([, , method]) => method === 'save');
+
+    it('ships PDF Tools as a valid app manifest with a sidebar entry', () => {
+        const { validateManifest } = require('../Modules/Plugins/helpers/manifest');
+        const pdf = lifecycle.bundledManifests().find((m) => m.id === 'alianhub-pdf-tools');
+        expect(pdf).toMatchObject({ pluginType: 'app', bundled: true, sidebar: { icon: 'pdf_tools', label: 'Marketplace.plugin_pdf_tools' } });
+        expect(validateManifest(pdf)).toEqual({ valid: true, errors: [] });
+    });
+
+    it('installs each shipped plugin a company does not have yet, once', async () => {
+        await Promise.all([lifecycle.seedBundled(C), lifecycle.seedBundled(C)]);
+        await lifecycle.seedBundled(C);
+        expect(saves()).toHaveLength(lifecycle.bundledManifests().length);
+        expect(saves()[0][1].data).toMatchObject({ pluginId: 'alianhub-pdf-tools', bundled: true, status: 'active', installedBy: 'system' });
+    });
+
+    it('leaves a plugin the company already has, uninstalled ones included', async () => {
+        MongoDbCrudOpration.mockResolvedValue({ pluginId: 'alianhub-pdf-tools', status: 'uninstalled' });
+        await lifecycle.seedBundled(OTHER);
+        expect(saves()).toHaveLength(0);
+    });
+
+    it('tries again on the next list when the first run failed', async () => {
+        MongoDbCrudOpration.mockRejectedValueOnce(new Error('db down'));
+        await lifecycle.seedBundled(THIRD);
+        expect(saves()).toHaveLength(0);
+        await lifecycle.seedBundled(THIRD);
+        expect(saves()).toHaveLength(1);
     });
 });
 

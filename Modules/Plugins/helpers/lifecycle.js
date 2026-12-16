@@ -8,6 +8,7 @@ const path = require('path');
 const fs = require('fs');
 const logger = require('../../../Config/loggerConfig');
 
+const BUNDLED_DIR = path.join(__dirname, '..', 'bundled');
 const CACHE_PREFIX = 'plugins';
 const cacheKey = (companyId) => `${CACHE_PREFIX}:${companyId}`;
 const clearPluginCache = (companyId) => myCache.del(cacheKey(companyId));
@@ -151,7 +152,8 @@ async function uninstallPlugin(companyId, pluginId) {
     const plugin = await getPlugin(companyId, pluginId);
     if (!plugin) throw Object.assign(new Error('Plugin not found'), { statusCode: 404 });
 
-    if (plugin.bundled) {
+    // A bundled plugin's row is kept as uninstalled, or the next seed would install it again.
+    if (plugin.bundled || bundledManifests().some((manifest) => manifest.id === pluginId)) {
         await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.PLUGINS,
             data: [{ pluginId }, { $set: { status: 'uninstalled' } }],
@@ -188,27 +190,46 @@ async function updatePluginConfig(companyId, pluginId, config) {
     return result;
 }
 
-const seededCompanies = new Set();
+let bundledCache;
 
-async function seedBundled(companyId) {
-    if (seededCompanies.has(companyId)) return;
-    seededCompanies.add(companyId);
-
-    const bundledDir = path.join(__dirname, '..', 'bundled');
-    if (!fs.existsSync(bundledDir)) return;
-
-    const files = fs.readdirSync(bundledDir).filter(f => f.endsWith('.json'));
-    for (const file of files) {
+function bundledManifests() {
+    if (bundledCache) return bundledCache;
+    if (!fs.existsSync(BUNDLED_DIR)) {
+        bundledCache = [];
+        return bundledCache;
+    }
+    bundledCache = fs.readdirSync(BUNDLED_DIR).filter((file) => file.endsWith('.json')).flatMap((file) => {
         try {
-            const manifest = JSON.parse(fs.readFileSync(path.join(bundledDir, file), 'utf-8'));
+            return [{ ...JSON.parse(fs.readFileSync(path.join(BUNDLED_DIR, file), 'utf-8')), bundled: true }];
+        } catch (err) {
+            logger.warn(`Bundled plugin ${file} is not valid JSON: ${err.message}`);
+            return [];
+        }
+    });
+    return bundledCache;
+}
+
+const seeding = new Map();
+
+async function seedCompany(companyId) {
+    let failed = false;
+    for (const manifest of bundledManifests()) {
+        try {
             const existing = await getPlugin(companyId, manifest.id);
             if (existing) continue;
-            manifest.bundled = true;
             await installPlugin(companyId, manifest, 'system');
         } catch (err) {
-            logger.warn(`Failed to seed bundled plugin ${file}: ${err.message}`);
+            if (err.statusCode !== 409) failed = true;
+            logger.warn(`Failed to seed bundled plugin ${manifest.id}: ${err.message}`);
         }
     }
+    if (failed) seeding.delete(companyId);
+}
+
+/* Once per company per process; concurrent first lists share one run, and a failed run is tried again next time. */
+function seedBundled(companyId) {
+    if (!seeding.has(companyId)) seeding.set(companyId, seedCompany(companyId));
+    return seeding.get(companyId);
 }
 
 module.exports = {
@@ -221,5 +242,6 @@ module.exports = {
     uninstallPlugin,
     updatePluginConfig,
     clearPluginCache,
+    bundledManifests,
     seedBundled,
 };

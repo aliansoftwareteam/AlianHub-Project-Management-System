@@ -8,6 +8,9 @@ const NAV_ITEM_IDS = [
     'marketplace', 'pdfTools',
 ];
 const MAX_PINNED = NAV_ITEM_IDS.length;
+// An installed app joins the rail as app-<pluginId>, and a plugin id follows the manifest's id rule.
+const PLUGIN_NAV_ID = /^app-[a-z0-9-]{1,64}$/;
+const isNavItemId = (id) => typeof id === 'string' && (NAV_ITEM_IDS.includes(id) || PLUGIN_NAV_ID.test(id));
 
 const NAV_MODES = ['simple', 'full'];
 const FIELDS = ['pinned', 'mode'];
@@ -17,7 +20,7 @@ const refuse = (error) => ({ ok: false, error });
 const pinnedProblem = (pinned) => {
     if (!Array.isArray(pinned)) return 'pinned must be a list.';
     if (pinned.length > MAX_PINNED) return `At most ${MAX_PINNED} items can be pinned.`;
-    if (!pinned.every((id) => typeof id === 'string' && NAV_ITEM_IDS.includes(id))) return 'pinned names an unknown nav item.';
+    if (!pinned.every(isNavItemId)) return 'pinned names an unknown nav item.';
     if (new Set(pinned).size !== pinned.length) return 'pinned lists an item twice.';
     return '';
 };

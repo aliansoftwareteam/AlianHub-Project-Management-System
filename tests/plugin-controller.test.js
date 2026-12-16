@@ -7,6 +7,7 @@ jest.mock('../Modules/Plugins/helpers/version', () => ({ getAppVersion: () => '1
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const { myCache } = require('../Config/config');
 const controller = require('../Modules/Plugins/controller');
+const lifecycle = require('../Modules/Plugins/helpers/lifecycle');
 
 const C = '6f0000000000000000000c01';
 const USER = '6f0000000000000000000001';
@@ -30,6 +31,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     myCache.get.mockReturnValue(undefined);
     MongoDbCrudOpration.mockResolvedValue(null);
+    jest.spyOn(lifecycle, 'seedBundled').mockResolvedValue();
 });
 
 describe('list', () => {
