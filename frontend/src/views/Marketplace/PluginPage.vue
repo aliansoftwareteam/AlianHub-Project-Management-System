@@ -74,7 +74,8 @@
             <div class="pp-settings">
                 <div class="pp-card">
                     <h3 class="pp-card-title">{{ plugin.settingsPanel?.label ? $t(plugin.settingsPanel.label) : $t('Marketplace.settings') }}</h3>
-                    <div class="pp-config-grid">
+                    <PluginSettingsForm v-if="typedSettings" :plugin="plugin" :busy="busy === 'config'" @save="saveTypedConfig" />
+                    <div v-else class="pp-config-grid">
                         <div v-for="(value, key) in pluginConfig" :key="key" class="pp-config-row">
                             <label class="pp-config-label">{{ key }}</label>
                             <input class="ah-input pp-config-input" :value="value" @change="updateConfigField(key, $event.target.value)" />
@@ -93,7 +94,7 @@
                 </div>
 
                 <div class="pp-card pp-actions-card">
-                    <button class="mp-btn" @click="saveConfig">{{ $t('Marketplace.save_settings') }}</button>
+                    <button v-if="!typedSettings" class="mp-btn" @click="saveConfig">{{ $t('Marketplace.save_settings') }}</button>
                     <button v-if="plugin.status === 'active'" class="mp-btn mp-btn--outline" @click="handleDeactivate">
                         {{ $t('Marketplace.deactivate') }}
                     </button>
@@ -190,6 +191,8 @@ import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
 import UninstallConfirm from './UninstallConfirm.vue';
 import { createPluginBridge } from './pluginBridge';
+import PluginSettingsForm from './PluginSettingsForm.vue';
+import { settingsFieldsOf } from '@pluginSettings';
 import { apiRequest } from '@/services';
 import { useI18n } from 'vue-i18n';
 import { useAppVersion } from '@/composable/useAppVersion';
@@ -221,6 +224,7 @@ const projectId = computed(() => (OBJECT_ID.test(String(route.query.projectId ||
 
 const isApp = computed(() => plugin.value?.pluginType === 'app');
 const hasSettings = computed(() => !!plugin.value?.settingsPanel);
+const typedSettings = computed(() => settingsFieldsOf(plugin.value).length > 0);
 const pluginConfig = computed(() => ({ ...plugin.value?.config, ...pendingConfig.value }));
 const isPinned = computed(() => isPluginPinned(pluginId.value));
 function togglePin() { togglePluginPin(pluginId.value); }
@@ -309,6 +313,8 @@ function updateConfigField(key, value) {
 async function saveConfig() {
     if (await actions.saveConfig(pluginId.value, pluginConfig.value)) pendingConfig.value = {};
 }
+
+const saveTypedConfig = (config) => actions.saveConfig(pluginId.value, config);
 
 const handleActivate = () => actions.activate(pluginId.value);
 const handleDeactivate = () => actions.deactivate(pluginId.value);

@@ -41,7 +41,8 @@ export default defineConfig({
             '@taskExtraListsRules': path.resolve(__dirname, '../Modules/Tasks/helpers/taskExtraListsRules.js'),
             '@descriptionBlock': path.resolve(__dirname, '../Modules/Tasks/helpers/descriptionBlock.js'),
             '@richTextAllowlist': path.resolve(__dirname, '../Modules/Tasks/helpers/richTextAllowlist.js'),
-            '@formLogic': path.resolve(__dirname, '../Modules/Forms/helpers/formLogic.js')
+            '@formLogic': path.resolve(__dirname, '../Modules/Forms/helpers/formLogic.js'),
+            '@pluginSettings': path.resolve(__dirname, '../Modules/Plugins/helpers/settingsFields.js')
         }
     },
     test: {

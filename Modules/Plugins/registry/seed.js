@@ -8,7 +8,7 @@ const SEED_PLUGINS = [
         icon: 'pdf_tools',
         category: 'tools',
         pluginType: 'app',
-        latestVersion: '1.0.0',
+        latestVersion: '1.1.0',
         minAppVersion: '14.36.0',
         permissions: ['tasks:read'],
         entryPoints: { frontend: true, backend: true },
@@ -16,7 +16,15 @@ const SEED_PLUGINS = [
         featured: true,
         tags: ['pdf', 'merge', 'split', 'compress', 'convert', 'sign', 'watermark', 'encrypt', 'rotate', 'tools', 'documents'],
         sidebar: { icon: 'pdf_tools', label: 'Marketplace.plugin_pdf_tools' },
-        settingsPanel: null,
+        settingsPanel: {
+            label: 'Marketplace.plugin_pdf_tools',
+            fields: [
+                { key: 'MCP_TOOLS_PDF', type: 'boolean', label: 'Marketplace.pdf_agent_access', help: 'Marketplace.pdf_agent_access_help', default: true },
+            ],
+        },
+        changelog: [
+            { version: '1.1.0', date: '2026-12-16', changes: 'A setting to choose whether AI agents may use PDF Tools in this workspace.' },
+        ],
         widgets: [],
         hooks: [],
         appUrl: '',

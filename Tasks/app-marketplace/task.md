@@ -169,6 +169,15 @@ nothing renders a form from them.
 - On save, PUT to `/api/v2/plugins/:pluginId/config` with the form values.
 - Validation: required fields, min/max for numbers, pattern for text. Show inline errors.
 
+**As built**: the field rules live in `Modules/Plugins/helpers/settingsFields.js`, which has no
+requires so the form imports it as `@pluginSettings` (like `@formLogic`). A manifest's fields are
+validated on publish (key, type, label, options, min/max, pattern, a default that fits). The config
+route refuses a value that breaks its field with 400 `invalid_config` and `data.errors` by key;
+`pattern` is checked only in the form, because a publisher's regular expression must not run on
+the server's shared thread. Keys the fields do not name are kept. PDF Tools ships 1.1.0 with an
+`MCP_TOOLS_PDF` boolean (default on); its agent tools refuse in a workspace that turned it off or
+deactivated the plugin, and existing workspaces get the field through the 2.2 update.
+
 **Fallback**: If a plugin has no `settingsPanel.fields` but has `config` keys, show the
 current raw key-value editor as a fallback (don't remove it).
 

@@ -36,7 +36,7 @@
 |------|------|--------|-------|
 | 2026-12-16 | 2.1 App runtime bridge | Done | `pluginBridge.js` (alianhub:v1 envelopes, origin + source check, permission precheck, in-app navigate, capped resize); `POST /api/v2/plugins/:pluginId/bridge` reads through `Mcp/visibility` scope with named-field filters and safe fields; appUrl must be https (http on localhost); `e2e/specs/marketplace-bridge.spec.js` |
 | 2026-12-16 | 2.2 Plugin update mechanism | Done | `GET /api/v2/plugins` marks each plugin with `update` (registry `latestVersion`, minAppVersion, added permissions, changelog entries since the installed version); `POST /api/v2/plugins/:pluginId/update` refuses (409 `permissions_changed`) until added permissions are named in `acceptedPermissions`; config merged with settings defaults; card badge, detail Update button + dialog, rail counter for admins; `e2e/specs/marketplace-update.spec.js` |
-| — | 2.3 Typed settings form | Pending | Generic renderer from settingsPanel.fields, validation |
+| 2026-12-16 | 2.3 Typed settings form | Done | `PluginSettingsForm.vue` renders text/number/boolean/select/multiselect/color with inline errors; rules shared with the server via `@pluginSettings` (`helpers/settingsFields.js`); manifests' `settingsPanel.fields` validated on publish; `PUT …/config` refuses values that break a field (400 `invalid_config`, patterns form-only); PDF Tools 1.1.0 adds `MCP_TOOLS_PDF`, which now gates its agent tools per workspace; `e2e/specs/marketplace-settings.spec.js` |
 
 ## Phase 3 — Ecosystem & Marketplace Polish
 

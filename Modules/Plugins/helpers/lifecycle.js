@@ -10,6 +10,7 @@ const logger = require('../../../Config/loggerConfig');
 const catalog = require('../registry/catalog');
 const { adjustInstallCount } = catalog;
 const { mergeConfig, updateOf } = require('./updates');
+const { checkConfig, settingsFieldsOf } = require('./settingsFields');
 
 const BUNDLED_DIR = path.join(__dirname, '..', 'bundled');
 const CACHE_PREFIX = 'plugins';
@@ -189,8 +190,11 @@ async function uninstallPlugin(companyId, pluginId) {
 }
 
 async function updatePluginConfig(companyId, pluginId, config) {
+    if (!config || typeof config !== 'object' || Array.isArray(config)) throw failure('config must be an object.', 400, { code: 'invalid_config' });
     const plugin = await getPlugin(companyId, pluginId);
     if (!plugin) throw Object.assign(new Error('Plugin not found'), { statusCode: 404 });
+    const errors = checkConfig(settingsFieldsOf(plugin), config, { patterns: false });
+    if (Object.keys(errors).length) throw failure('Some settings are not valid.', 400, { code: 'invalid_config', data: { errors } });
 
     await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.PLUGINS,

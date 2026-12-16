@@ -1,4 +1,5 @@
 const semver = require('semver');
+const { validateFields } = require('./settingsFields');
 
 const VALID_PERMISSIONS = [
     'tasks:read', 'tasks:write',
@@ -120,6 +121,7 @@ function validateManifest(manifest) {
             if (!manifest.settingsPanel.label || typeof manifest.settingsPanel.label !== 'string') {
                 errors.push('settingsPanel.label is required and must be a string');
             }
+            errors.push(...validateFields(manifest.settingsPanel.fields));
         }
     }
     if (manifest.widgets) {

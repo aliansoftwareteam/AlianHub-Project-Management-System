@@ -59,6 +59,7 @@ module.exports = defineConfig({
         '@descriptionBlock': path.resolve(__dirname, '../Modules/Tasks/helpers/descriptionBlock.js'),
         '@richTextAllowlist': path.resolve(__dirname, '../Modules/Tasks/helpers/richTextAllowlist.js'),
         '@formLogic': path.resolve(__dirname, '../Modules/Forms/helpers/formLogic.js'),
+        '@pluginSettings': path.resolve(__dirname, '../Modules/Plugins/helpers/settingsFields.js'),
       },
     },
     // A production build fails once the files a first paint downloads outgrow the budget. Only that

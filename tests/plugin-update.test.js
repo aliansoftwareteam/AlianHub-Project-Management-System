@@ -40,7 +40,11 @@ const entry = (overrides = {}) => ({
         { version: '1.1.0', changes: 'Faster board.' },
         { version: '2.0.0', changes: 'Not out yet.' },
     ],
-    settingsPanel: { label: 'Board', fields: [{ key: 'theme', type: 'select', default: 'light' }, { key: 'compact', type: 'boolean', default: false }, { key: 'note', type: 'text' }] },
+    settingsPanel: { label: 'Board', fields: [
+        { key: 'theme', type: 'select', label: 'Theme', options: ['light', 'dark'], default: 'light' },
+        { key: 'compact', type: 'boolean', label: 'Compact', default: false },
+        { key: 'note', type: 'text', label: 'Note' },
+    ] },
     ...overrides,
 });
 

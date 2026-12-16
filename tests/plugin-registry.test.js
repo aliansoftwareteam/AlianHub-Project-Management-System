@@ -108,7 +108,7 @@ describe('manifestOf', () => {
     it('turns a registry entry into a manifest the validator accepts', async () => {
         const { validateManifest } = require('../Modules/Plugins/helpers/manifest');
         const manifest = catalog.manifestOf(await catalog.getPluginById('alianhub-pdf-tools'));
-        expect(manifest).toMatchObject({ id: 'alianhub-pdf-tools', version: '1.0.0', pluginType: 'app' });
+        expect(manifest).toMatchObject({ id: 'alianhub-pdf-tools', version: '1.1.0', pluginType: 'app' });
         expect(validateManifest(manifest).valid).toBe(true);
     });
 });

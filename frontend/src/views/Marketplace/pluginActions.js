@@ -39,6 +39,9 @@ export function usePluginActions() {
             upsert({ ...plugin, update: null });
             $toast.success(t('Marketplace.updated_to', { version: plugin.version }), { position: 'top-right' });
         }),
-        saveConfig: (pluginId, config) => run('config', () => apiRequest('put', `/api/v2/plugins/${pluginId}/config`, { config }), upsert),
+        saveConfig: (pluginId, config) => run('config', () => apiRequest('put', `/api/v2/plugins/${pluginId}/config`, { config }), (plugin) => {
+            upsert(plugin);
+            $toast.success(t('Marketplace.settings_saved'), { position: 'top-right' });
+        }),
     };
 }

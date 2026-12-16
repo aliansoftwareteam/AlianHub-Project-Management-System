@@ -76,10 +76,10 @@ exports.uninstall = async (req, res) => {
 exports.updateConfig = async (req, res) => {
     try {
         const companyId = req.headers['companyid'];
-        const plugin = await lifecycle.updatePluginConfig(companyId, req.params.pluginId, req.body.config || {});
+        const plugin = await lifecycle.updatePluginConfig(companyId, req.params.pluginId, req.body?.config ?? {});
         return res.json({ status: true, statusText: 'Plugin config updated.', data: plugin });
     } catch (error) {
-        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
+        return res.status(error.statusCode || 500).json({ status: false, statusText: error.message, code: error.code, data: error.data });
     }
 };
 

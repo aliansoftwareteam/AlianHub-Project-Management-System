@@ -1651,7 +1651,17 @@ export default {
         "update_needs_app": "This update needs AlianHub {version} or later.",
         "updated_to": "Updated to v{version}",
         "installed_version": "Installed version",
-        "latest_version": "Latest version"
+        "latest_version": "Latest version",
+        "pdf_agent_access": "Let AI agents use PDF Tools",
+        "pdf_agent_access_help": "When this is off, agents in this workspace cannot merge, split or edit PDFs.",
+        "settings_saved": "Settings saved",
+        "setting_error_required": "This setting is required.",
+        "setting_error_type": "Enter a valid value.",
+        "setting_error_min": "Use {min} or more.",
+        "setting_error_max": "Use {max} or less.",
+        "setting_error_pattern": "This doesn't match the expected format.",
+        "setting_error_option": "Choose from the listed options.",
+        "setting_error_color": "Use a colour like #3366ff."
     },
     "Palette": {
         "title": "Command palette",
