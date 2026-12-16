@@ -1,3 +1,4 @@
+import { timeTrackingGuard } from '@/plugins/timeTracking';
 import CustomFieldRouter from "../../plugins/customFieldView/router.js";
 export default [
     {
@@ -233,6 +234,7 @@ export default [
             {
                 path: "time-tracking",
                 name: "Time Tracking",
+                beforeEnter: timeTrackingGuard,
                 meta: {
                     title: "Time Tracking",
                     requiresAuth: true

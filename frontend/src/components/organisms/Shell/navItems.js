@@ -24,6 +24,7 @@ export function useNavItems(companyId) {
     const ready = computed(() => !!(rules.value && Object.keys(rules.value).length));
     const companyUser = computed(() => getters["settings/companyUserDetail"] || {});
     const isOwnerOrAdmin = computed(() => isOwnerOrAdminRole(companyUser.value?.roleType));
+    const timeOn = computed(() => getters["plugins/timeTrackingOn"] !== false);
 
     const allowed = (key) => ready.value && checkPermission(key) !== null && checkPermission(key) !== undefined;
     const exists = (name) => router.hasRoute(name);
@@ -48,7 +49,7 @@ export function useNavItems(companyId) {
         { key: "ai", label: "Shell.ai", icon: "ai", to: to("AiAsk"), match: (r) => isAiSectionRoute(r.name), show: exists("AiAsk") && aiReachable.value },
         { key: "docs", label: "Shell.docs", icon: "docs", to: to("Pages"), match: (r) => r.name === "Pages", show: ready.value },
         { key: "dash", label: "Shell.dash", icon: "dash", to: to("Dashboards"), match: (r) => r.name === "Dashboards", show: exists("Dashboards") && allowed("project.project_list") },
-        { key: "time", label: "Shell.time", icon: "time", to: timesheetRoute.value ? to(timesheetRoute.value) : null, match: (r) => String(r.name || "").includes("Timesheet"), show: !!timesheetRoute.value },
+        { key: "time", label: "Shell.time", icon: "time", to: timesheetRoute.value ? to(timesheetRoute.value) : null, match: (r) => String(r.name || "").includes("Timesheet"), show: !!timesheetRoute.value && timeOn.value },
         ...appPluginNavItems.value.filter((item) => isPluginPinned(item.pluginId))
     ].filter((i) => i.show));
 
@@ -95,7 +96,7 @@ export function useNavItems(companyId) {
                 items: [
                     { key: "portfolio", label: "Header.Portfolio", icon: "portfolio", to: to("Portfolio"), match: (r) => r.name === "Portfolio", show: ready.value },
                     { key: "automations", label: "Automations.title", icon: "automations", to: to("Automations"), match: (r) => r.name === "Automations", show: ready.value && exists("Automations") },
-                    { key: "approvals", label: "Time.approvals", icon: "checkSquare", to: to("Approvals"), match: (r) => r.name === "Approvals", show: ready.value && exists("Approvals") && canApprove(companyUser.value) },
+                    { key: "approvals", label: "Time.approvals", icon: "checkSquare", to: to("Approvals"), match: (r) => r.name === "Approvals", show: ready.value && exists("Approvals") && canApprove(companyUser.value) && timeOn.value },
                     { key: "integrations", label: "Header.Integrations", icon: "integrations", to: to("IntegrationsHub"), match: (r) => r.name === "IntegrationsHub", show: ready.value && exists("IntegrationsHub") },
                     { key: "connections", label: "Connectors.screen.connectors_title", icon: "key", to: to(CUSTOMIZE_ROUTE), match: (r) => [CUSTOMIZE_ROUTE, CONNECTOR_ROUTE].includes(r.name), show: ready.value && exists(CUSTOMIZE_ROUTE) },
                     { key: "externalData", label: "Provenance.nav_external_data", icon: "globe", to: to("ExternalData"), match: (r) => r.name === "ExternalData", show: ready.value && exists("ExternalData") },

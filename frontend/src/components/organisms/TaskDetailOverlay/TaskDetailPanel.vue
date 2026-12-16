@@ -267,7 +267,7 @@
                     </div>
                 </section>
 
-                <div v-if="isMobile && task._id" class="ah-detail__mobile-timer">
+                <div v-if="isMobile && task._id && getters['plugins/timeTrackingOn'] !== false" class="ah-detail__mobile-timer">
                     <TaskTimerChip :task="task" :project="projectData" :canStart="canTrack" :showLabel="true" @logged="refreshLogged" />
                 </div>
             </div>

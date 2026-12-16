@@ -258,6 +258,28 @@ envelope with `widgetKey` added. A card whose plugin is deactivated or removed i
   the sidebar and settings via the plugin system (like PDF Tools, it's a first-party plugin).
 - Proves the plugin system can wrap core features, not just new tools.
 
+Decided 2026-12-16:
+- **Bundled** as `alianhub-time-tracking` (pluginType `feature`), seeded active in every
+  workspace, so nothing changes until an admin acts. The rail's Time item is its sidebar
+  entry; the manifest declares no second one.
+- **Deactivate or uninstall turns it off everywhere**, and reactivating or reinstalling
+  brings it all back; logged time is never deleted.
+  - Backend: one path gate in front of every module refuses the time routes
+    (`/api/v[234]/timetracker/*`, manual log time, `/api/v1/timesheet/*`,
+    `/api/v2/timesheet-approval/*`, `/api/v2/tracker/*`, tracker user permissions) with
+    403 `time_tracking_off`; agent and MCP time actions (`timelog.*`, `timesheet.*`) are
+    refused in `perform`/`authorizeRead`; the daily time reminder skips the workspace.
+  - Frontend: Time and Approvals leave the rail and menus, the command palette and the
+    settings nav; time routes open the plugin's page; the task time section, timers and
+    the project-apps toggle are hidden; the My time and Logged vs estimate dashboard cards
+    are hidden with the plugin-cards note.
+  - Out: estimates (`/api/v1/estimatedTime`) stay, being planning rather than tracking;
+    the desktop tracker build catalogue (`/api/v1/tracker`) is instance content and stays.
+- **Uninstall allowed**, like PDF Tools: the bundled row is kept as uninstalled so the
+  next seed does not reinstall it.
+- **Settings panel** of its own: `MCP_TOOLS_TIME` (agents may log and read time, default
+  on). The desktop app and tracker seats stay on Settings → Time Tracking.
+
 ### 3.4 Marketplace UX polish
 - **Categories**: `PLUGIN_CATEGORIES` constant with key, label (i18n), icon, description.
   Marketplace sidebar shows category list with counts. Category page route.

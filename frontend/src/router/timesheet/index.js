@@ -1,3 +1,5 @@
+import { timeTrackingGuard } from '@/plugins/timeTracking';
+
 export default [
     {
         path: '/:cid/timesheet/user',
@@ -6,6 +8,7 @@ export default [
             title: "Time Sheet",
             requiresAuth: true
         },
+        beforeEnter: timeTrackingGuard,
         component: () => import(/* webpackChunkName: "UserTimesheet" */ '@/views/Timesheet/UserTimeSheet/UserTimesheet.vue'),
     },
     {
@@ -15,6 +18,7 @@ export default [
             title: "Workload Sheet",
             requiresAuth: true
         },
+        beforeEnter: timeTrackingGuard,
         component: () => import(/* webpackChunkName: "UserTimesheet" */ '@/views/Timesheet/WorkloadTimesheet/WorkloadTimesheet.vue'),
     },
     {
@@ -24,6 +28,7 @@ export default [
             title: "Project Time Sheet",
             requiresAuth: true
         },
+        beforeEnter: timeTrackingGuard,
         component: () => import(/* webpackChunkName: "ProjectTimesheet" */ '@/views/Timesheet/ProjectTimesheet/ProjectTimesheet.vue'),
     },
     {
@@ -33,6 +38,7 @@ export default [
             title: "Tracker TimeSheet",
             requiresAuth: true
         },
+        beforeEnter: timeTrackingGuard,
         component: () => import(/* webpackChunkName: "ProjectTimesheet" */ '@/views/Timesheet/TrackerTimeSheet/TrackerTimesheet.vue'),
     },
     {
@@ -42,6 +48,7 @@ export default [
             title: "Log time",
             requiresAuth: true
         },
+        beforeEnter: timeTrackingGuard,
         component: () => import(/* webpackChunkName: "LogTimeSheet" */ '@/views/TimeLog/LogTimeSheet.vue'),
     },
     {
@@ -51,6 +58,7 @@ export default [
             title: "Approvals",
             requiresAuth: true
         },
+        beforeEnter: timeTrackingGuard,
         component: () => import(/* webpackChunkName: "Approvals" */ '@/views/Approvals/Approvals.vue'),
     },
 ]

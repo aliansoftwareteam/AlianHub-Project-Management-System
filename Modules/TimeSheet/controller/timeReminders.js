@@ -9,6 +9,7 @@ const { isPrivileged } = require('../../../Config/roleTypes');
 const { ACTIVE_SEAT } = require('../../../Config/seatStatus');
 const { companyWorkingDays } = require('../../Company/helpers/companyWeek');
 const { activeMemberIds } = require('../../notification/activeMembers');
+const timeTracking = require('../../Plugins/helpers/timeTracking');
 
 // TIME-06 — time-entry reminders. A daily nudge (prod cron) to members who
 // haven't logged time today; the /send-reminders endpoint runs the same path
@@ -37,6 +38,7 @@ const loggedUserIdsInWindow = async (companyId, startSec, endSec) => {
 // is OFF by default, and when ON it targets only the explicitly chosen users.
 const sendTimeRemindersForCompany = async (companyId, now = new Date()) => {
     if (!companyId) return { reminded: 0, total: 0, users: [], skipped: 'no-company' };
+    if (!(await timeTracking.isOn(companyId))) return { reminded: 0, total: 0, users: [], skipped: 'time-tracking-off' };
 
     // Opt-in gate. A company must explicitly enable the reminder; disabled is
     // the default so no mail goes out until an owner turns it on.

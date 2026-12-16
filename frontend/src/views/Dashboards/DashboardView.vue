@@ -226,6 +226,7 @@ import { showUndoToast } from '@/composable/useUndoToast';
 import { CARD_CATALOG, CARD_FAMILIES, PERIOD_OPTIONS } from '@/plugins/dashboard/cardCatalog';
 import { cardComponent } from '@/plugins/dashboard/cardRegistry';
 import { PLUGIN_FAMILY, pluginWidgetEntries, isWidgetCardKey } from '@/plugins/dashboard/pluginWidgets';
+import { isTimeDashCard } from '@/plugins/timeTracking';
 import { useLookLength } from '@/utils/lookTokens';
 import {
     fetchDashboard, patchDashboard, saveDashboardCards, duplicateDashboard, removeDashboard, makeCardUid,
@@ -309,7 +310,9 @@ const toCardDoc = (item) => ({
 });
 
 const widgetEntries = computed(() => pluginWidgetEntries(getters['plugins/activePlugins']));
-const catalog = computed(() => [...CARD_CATALOG, ...widgetEntries.value]);
+const timeOn = computed(() => getters['plugins/timeTrackingOn'] !== false);
+const catalog = computed(() => [...CARD_CATALOG.filter((entry) => timeOn.value || !isTimeDashCard(entry.key)), ...widgetEntries.value]);
+const fromOffPlugin = (key) => (isWidgetCardKey(key) && !widgetEntries.value.some((w) => w.key === key)) || (isTimeDashCard(key) && !timeOn.value);
 const families = computed(() => (widgetEntries.value.length ? [...CARD_FAMILIES, PLUGIN_FAMILY] : CARD_FAMILIES));
 
 const componentFor = (item) => cardComponent(item.componentId);
@@ -510,8 +513,8 @@ const load = async () => {
         dashboard.value = doc || {};
         const all = Array.isArray(doc && doc.cards) ? doc.cards : [];
         /* A widget whose plugin was deactivated or uninstalled is hidden, like a card this build does not have. */
-        const renderable = all.filter((c) => cardComponent(c.componentId) && (!isWidgetCardKey(c.componentId) || widgetEntries.value.some((w) => w.key === c.componentId)));
-        hiddenPluginCount.value = all.filter((c) => isWidgetCardKey(c.componentId) && !renderable.includes(c)).length;
+        const renderable = all.filter((c) => cardComponent(c.componentId) && !fromOffPlugin(c.componentId));
+        hiddenPluginCount.value = all.filter((c) => fromOffPlugin(c.componentId)).length;
         hiddenCount.value = all.length - renderable.length - hiddenPluginCount.value;
         cards.value = renderable.map(toLayoutItem);
     } catch (e) {

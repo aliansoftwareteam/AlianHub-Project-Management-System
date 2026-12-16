@@ -450,6 +450,7 @@ exports.setPlanGuards = (app) => {
     const { lifecycleGuard, trackerGate } = require('../Modules/Entitlements');
     app.use(lifecycleGuard);
     app.use(trackerGate);
+    app.use(require('../Modules/Plugins/helpers/timeTracking').gate);
 };
 
 /**
