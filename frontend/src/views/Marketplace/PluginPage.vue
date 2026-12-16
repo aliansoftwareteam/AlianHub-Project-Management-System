@@ -19,14 +19,39 @@
             </div>
         </div>
 
-        <div v-if="!plugin && !loading" class="pp-empty">{{ $t('Marketplace.plugin_not_found') }}</div>
-        <div v-else-if="loading" class="pp-loading">{{ $t('Marketplace.loading') }}</div>
+        <div v-if="loading" class="pp-body" aria-busy="true" data-test="pp-loading"><CardSkeleton :rows="6" /></div>
 
-        <!-- First-party app: PDF Tools -->
-        <PdfToolsApp v-else-if="isApp && activeTab === 'app' && pluginId === 'alianhub-pdf-tools'" />
+        <EmptyState
+            v-else-if="!plugin && loadFailed"
+            data-test="pp-load-failed"
+            :title="$t('Marketplace.load_failed_title')"
+            :message="$t('Marketplace.load_failed_body')"
+            :action-label="$t('Marketplace.retry')"
+            @action="retryLoad"
+        />
 
-        <!-- Standalone app: iframe shell -->
-        <div v-else-if="isApp && activeTab === 'app'" class="pp-app-shell">
+        <EmptyState
+            v-else-if="!plugin"
+            illustration="search"
+            :title="$t('Marketplace.plugin_not_found')"
+            :action-label="$t('Marketplace.back')"
+            @action="goBack"
+        />
+
+        <EmptyState
+            v-else-if="crashed"
+            data-test="pp-crashed"
+            :title="$t('Marketplace.app_crashed_title', { name: plugin.name })"
+            :message="$t('Marketplace.app_crashed_body')"
+            :action-label="$t('Marketplace.reload')"
+            :secondary-label="canManage && plugin.status === 'active' ? $t('Marketplace.deactivate') : ''"
+            @action="reloadApp"
+            @secondary="deactivateCrashed"
+        />
+
+        <PdfToolsApp v-else-if="isApp && activeTab === 'app' && pluginId === 'alianhub-pdf-tools'" :key="appKey" />
+
+        <div v-else-if="isApp && activeTab === 'app'" :key="appKey" class="pp-app-shell">
             <div v-if="plugin.appUrl" class="pp-iframe-wrap">
                 <iframe
                     ref="appFrame"
@@ -45,7 +70,6 @@
             </div>
         </div>
 
-        <!-- Settings panel -->
         <div v-else-if="activeTab === 'settings' && canManage" class="pp-body">
             <div class="pp-settings">
                 <div class="pp-card">
@@ -83,7 +107,6 @@
             </div>
         </div>
 
-        <!-- Feature plugin: about page (default) -->
         <div v-else class="pp-body">
             <div class="pp-hero">
                 <PluginIcon :icon="plugin.icon || 'extension'" size="xl" colored />
@@ -154,13 +177,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, onErrorCaptured, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { maskOf } from '@/utils/iconMask';
 import { isPluginPinned, togglePluginPin } from '@/components/organisms/Shell/shellState';
 import PluginIcon from './PluginIcon.vue';
 import PdfToolsApp from './PdfTools/PdfToolsApp.vue';
+import CardSkeleton from '@/components/atom/CardSkeleton/CardSkeleton.vue';
+import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
 import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
 import UninstallConfirm from './UninstallConfirm.vue';
@@ -178,6 +203,9 @@ const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).
 
 const plugin = computed(() => store.getters['plugins/pluginById'](pluginId.value));
 const loading = computed(() => !store.getters['plugins/loaded']);
+const loadFailed = computed(() => store.getters['plugins/loadFailed']);
+const crashed = ref(false);
+const appKey = ref(0);
 const appFrame = ref(null);
 const activeTab = ref('about');
 const pendingConfig = ref({});
@@ -191,7 +219,29 @@ function togglePin() { togglePluginPin(pluginId.value); }
 watch(() => plugin.value?.pluginType, (type) => {
     if (type === 'app') activeTab.value = 'app';
 }, { immediate: true });
-watch(pluginId, () => { pendingConfig.value = {}; });
+watch(pluginId, () => {
+    pendingConfig.value = {};
+    crashed.value = false;
+});
+
+/* Returning false stops a plugin's error at this page instead of reaching the app-wide handler. */
+onErrorCaptured(() => {
+    crashed.value = true;
+    return false;
+});
+
+function reloadApp() {
+    crashed.value = false;
+    appKey.value += 1;
+}
+
+async function deactivateCrashed() {
+    if (!(await actions.deactivate(pluginId.value))) return;
+    crashed.value = false;
+    activeTab.value = 'about';
+}
+
+const retryLoad = () => store.dispatch('plugins/fetchPlugins');
 
 function goBack() {
     router.push({ name: 'Marketplace', params: { cid: cid.value } });
@@ -236,6 +286,8 @@ function handlePluginMessage(event) {
         router.push(event.data.route);
     } else if (action === 'config-update') {
         saveConfig(event.data.config);
+    } else if (action === 'error') {
+        crashed.value = true;
     }
 }
 
@@ -281,9 +333,7 @@ onBeforeUnmount(() => {
 .pp-status-badge.inactive { background: var(--surface-raised); color: var(--ink-muted); }
 .pp-topbar-actions { margin-left: auto; display: flex; gap: 8px; }
 
-.pp-loading, .pp-empty { text-align: center; color: var(--ink-muted); padding: 60px 24px; }
 
-/* App shell */
 .pp-app-shell { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 .pp-iframe-wrap { flex: 1; position: relative; }
 .pp-iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: var(--surface); }
@@ -294,7 +344,6 @@ onBeforeUnmount(() => {
 .pp-app-placeholder-desc { font-size: 14px; color: var(--ink-muted); margin: 0; }
 .pp-app-placeholder-hint { font-size: 13px; color: var(--ink-muted); opacity: 0.6; margin: 0; }
 
-/* About page */
 .pp-body { flex: 1; overflow-y: auto; padding: 24px; max-width: 720px; }
 
 .pp-hero { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
@@ -327,7 +376,6 @@ onBeforeUnmount(() => {
 .pp-widget-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); padding: 8px 12px; background: var(--surface); border-radius: 8px; }
 .pp-widget-item :deep(.pi) { flex-shrink: 0; }
 
-/* Settings panel */
 .pp-settings { max-width: 600px; }
 .pp-config-grid { display: flex; flex-direction: column; gap: 12px; }
 .pp-config-row { display: flex; flex-direction: column; gap: 4px; }

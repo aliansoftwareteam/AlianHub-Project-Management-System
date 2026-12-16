@@ -1,5 +1,7 @@
 import { ref } from 'vue';
 import { useStore } from 'vuex';
+import { useI18n } from 'vue-i18n';
+import { useToast } from 'vue-toast-notification';
 import { apiRequest } from '@/services';
 
 const manifestOf = (entry) => ({
@@ -25,6 +27,8 @@ const manifestOf = (entry) => ({
 /* Each write puts the server's answer straight into the store; other tabs hear of it through pluginsChanged. */
 export function usePluginActions() {
     const store = useStore();
+    const { t } = useI18n();
+    const $toast = useToast();
     const busy = ref('');
 
     const upsert = (plugin) => { if (plugin?.pluginId) store.commit('plugins/UPSERT_PLUGIN', plugin); };
@@ -36,7 +40,8 @@ export function usePluginActions() {
             const res = await request();
             apply(res?.data?.data);
             return true;
-        } catch {
+        } catch (error) {
+            $toast.error(error?.response?.data?.statusText || t('Marketplace.action_failed'), { position: 'top-right' });
             return false;
         } finally {
             busy.value = '';

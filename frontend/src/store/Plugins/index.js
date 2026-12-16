@@ -5,6 +5,7 @@ export default {
     state: () => ({
         list: [],
         loaded: false,
+        loadFailed: false,
         projectToggleTick: 0,
     }),
     getters: {
@@ -34,12 +35,18 @@ export default {
             }))),
         settingsPlugins: (state) => state.list.filter((p) => p.status === 'active' && p.settingsPanel),
         loaded: (state) => state.loaded,
+        loadFailed: (state) => state.loadFailed,
         projectToggleTick: (state) => state.projectToggleTick,
     },
     mutations: {
         SET_PLUGINS(state, plugins) {
             state.list = plugins;
             state.loaded = true;
+            state.loadFailed = false;
+        },
+        SET_LOAD_FAILED(state) {
+            state.loaded = true;
+            state.loadFailed = true;
         },
         UPSERT_PLUGIN(state, plugin) {
             const idx = state.list.findIndex((p) => p.pluginId === plugin.pluginId);
@@ -62,7 +69,7 @@ export default {
                 const res = await apiRequest('get', '/api/v2/plugins');
                 commit('SET_PLUGINS', res?.data?.data || []);
             } catch {
-                commit('SET_PLUGINS', []);
+                commit('SET_LOAD_FAILED');
             }
         },
         handlePluginEvent({ commit, dispatch }, data) {

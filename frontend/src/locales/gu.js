@@ -1618,7 +1618,21 @@ export default {
         "admin_only": "Only workspace owners and admins can install or manage plugins. Contact your admin.",
         "uninstall_title": "Uninstall {name}?",
         "uninstall_body": "This will remove {name} and its settings from all projects. Continue?",
-        "uninstall_projects": "{n} project has its own setting for it. | {n} projects have their own setting for it."
+        "uninstall_projects": "{n} project has its own setting for it. | {n} projects have their own setting for it.",
+        "load_failed_title": "Couldn't load plugins",
+        "load_failed_body": "Check your connection and try again.",
+        "retry": "Try again",
+        "empty_filtered_title": "No plugins match",
+        "empty_filtered_body": "Try another search or category.",
+        "clear_filters": "Clear filters",
+        "empty_catalog_title": "No plugins available yet",
+        "empty_catalog_body": "Plugins published to this AlianHub will appear here.",
+        "action_failed": "That didn't work. Please try again.",
+        "app_crashed_title": "{name} stopped working",
+        "app_crashed_body": "Something went wrong inside this plugin. Reload it, or deactivate it if it keeps failing.",
+        "reload": "Reload",
+        "no_project_plugins": "No active plugins can be turned on or off per project.",
+        "toggle_load_failed": "Couldn't load this project's plugin settings."
     },
     "Palette": {
         "title": "Command palette",

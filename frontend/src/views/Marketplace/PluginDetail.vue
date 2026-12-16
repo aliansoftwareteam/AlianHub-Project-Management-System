@@ -7,9 +7,27 @@
             <h1 class="pd-title">{{ plugin?.name || $t('Marketplace.loading') }}</h1>
         </div>
 
-        <div v-if="loading" class="pd-loading">{{ $t('Marketplace.loading') }}</div>
+        <div v-if="loading" class="pd-body" aria-busy="true" data-test="pd-loading">
+            <div class="pd-main"><CardSkeleton :rows="6" /></div>
+            <aside class="pd-sidebar"><CardSkeleton :rows="4" /></aside>
+        </div>
 
-        <div v-else-if="!plugin" class="pd-empty">{{ $t('Marketplace.plugin_not_found') }}</div>
+        <EmptyState
+            v-else-if="loadFailed"
+            data-test="pd-load-failed"
+            :title="$t('Marketplace.load_failed_title')"
+            :message="$t('Marketplace.load_failed_body')"
+            :action-label="$t('Marketplace.retry')"
+            @action="fetchData"
+        />
+
+        <EmptyState
+            v-else-if="!plugin"
+            illustration="search"
+            :title="$t('Marketplace.plugin_not_found')"
+            :action-label="$t('Marketplace.back')"
+            @action="goBack"
+        />
 
         <div v-else class="pd-body">
             <div class="pd-main">
@@ -90,6 +108,8 @@ import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import { maskOf } from '@/utils/iconMask';
 import PluginIcon from './PluginIcon.vue';
+import CardSkeleton from '@/components/atom/CardSkeleton/CardSkeleton.vue';
+import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
 import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
 import UninstallConfirm from './UninstallConfirm.vue';
@@ -105,6 +125,8 @@ const pluginId = computed(() => route.params.pluginId);
 const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).href;
 
 const loading = ref(true);
+const registryFailed = ref(false);
+const loadFailed = computed(() => registryFailed.value || store.getters['plugins/loadFailed']);
 const plugin = ref(null);
 const installedData = computed(() => store.getters['plugins/pluginById'](pluginId.value));
 const installed = computed(() => Boolean(installedData.value));
@@ -115,14 +137,16 @@ function goBack() {
 
 async function fetchData() {
     loading.value = true;
+    registryFailed.value = false;
     try {
         const [regRes] = await Promise.all([
             apiRequest('get', `/api/v2/registry/plugins/${pluginId.value}`),
-            store.getters['plugins/loaded'] ? null : store.dispatch('plugins/fetchPlugins'),
+            store.getters['plugins/loaded'] && !store.getters['plugins/loadFailed'] ? null : store.dispatch('plugins/fetchPlugins'),
         ]);
         plugin.value = regRes?.data?.data || null;
-    } catch {
+    } catch (error) {
         plugin.value = null;
+        registryFailed.value = error?.response?.status !== 404;
     }
     loading.value = false;
 }
@@ -144,7 +168,6 @@ onMounted(fetchData);
 .pd-back .ah-mask-icon { width: 16px; height: 16px; background: var(--ink-muted); }
 .pd-title { font-size: 18px; font-weight: 600; color: var(--ink); margin: 0; }
 
-.pd-loading, .pd-empty { text-align: center; color: var(--ink-muted); padding: 60px 24px; }
 
 .pd-body { display: flex; flex: 1; overflow-y: auto; padding: 24px; gap: 24px; }
 .pd-main { flex: 1; min-width: 0; }

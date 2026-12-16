@@ -1,25 +1,42 @@
 <template>
-    <div v-if="plugins.length" class="pt-wrap">
+    <div class="pt-wrap">
         <h3 class="pt-title">{{ $t('Marketplace.manage_plugins') }}</h3>
-        <div class="pt-list">
-            <div v-for="p in plugins" :key="p.pluginId" class="pt-row">
-                <PluginIcon :icon="p.icon || 'extension'" size="sm" colored />
-                <span class="pt-name">{{ p.name }}</span>
-                <label class="pt-toggle" :title="toggleState[p.pluginId] ? $t('Marketplace.enabled_for_project') : $t('Marketplace.disabled_for_project')">
-                    <input type="checkbox" :checked="toggleState[p.pluginId] !== false" :disabled="!canManage" @change="toggle(p.pluginId, $event.target.checked)" />
-                    <span class="pt-slider"></span>
-                </label>
+        <CardSkeleton v-if="loading" :rows="3" data-test="pt-loading" />
+        <EmptyState
+            v-else-if="failed"
+            compact
+            data-test="pt-load-failed"
+            :title="$t('Marketplace.load_failed_title')"
+            :message="$t('Marketplace.toggle_load_failed')"
+            :action-label="$t('Marketplace.retry')"
+            @action="retry"
+        />
+        <EmptyState v-else-if="!plugins.length" compact data-test="pt-empty" :message="$t('Marketplace.no_project_plugins')" />
+        <template v-else>
+            <div class="pt-list">
+                <div v-for="p in plugins" :key="p.pluginId" class="pt-row" :data-test="`pt-row-${p.pluginId}`">
+                    <PluginIcon :icon="p.icon || 'extension'" size="sm" colored />
+                    <span class="pt-name">{{ p.name }}</span>
+                    <label class="pt-toggle" :title="toggleState[p.pluginId] !== false ? $t('Marketplace.enabled_for_project') : $t('Marketplace.disabled_for_project')">
+                        <input type="checkbox" :aria-label="$t('Marketplace.toggle_project')" :checked="toggleState[p.pluginId] !== false" :disabled="!canManage" @change="toggle(p.pluginId, $event.target.checked)" />
+                        <span class="pt-slider"></span>
+                    </label>
+                </div>
             </div>
-        </div>
-        <p v-if="!canManage" class="pt-notice">{{ $t('Marketplace.admin_only') }}</p>
+            <p v-if="!canManage" class="pt-notice">{{ $t('Marketplace.admin_only') }}</p>
+        </template>
     </div>
 </template>
 
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useStore } from 'vuex';
+import { useI18n } from 'vue-i18n';
+import { useToast } from 'vue-toast-notification';
 import { apiRequest } from '@/services';
 import PluginIcon from './PluginIcon.vue';
+import CardSkeleton from '@/components/atom/CardSkeleton/CardSkeleton.vue';
+import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
 import { useCanManagePlugins } from './pluginAccess';
 
 const props = defineProps({
@@ -27,30 +44,46 @@ const props = defineProps({
 });
 
 const store = useStore();
+const { t } = useI18n();
+const $toast = useToast();
 const canManage = useCanManagePlugins();
 const plugins = computed(() =>
     store.getters['plugins/activePlugins'].filter((p) => p.projectToggle)
 );
 const toggleState = ref({});
+const fetching = ref(false);
+const togglesFailed = ref(false);
+const loading = computed(() => !store.getters['plugins/loaded'] || (fetching.value && !Object.keys(toggleState.value).length));
+const failed = computed(() => store.getters['plugins/loadFailed'] || togglesFailed.value);
 
 async function fetchToggles() {
-    const entries = await Promise.all(plugins.value.map(async (p) => {
-        try {
+    if (!plugins.value.length) return;
+    fetching.value = true;
+    togglesFailed.value = false;
+    try {
+        const entries = await Promise.all(plugins.value.map(async (p) => {
             const res = await apiRequest('get', `/api/v2/plugins/${p.pluginId}/projects/${props.projectId}`);
             return [p.pluginId, res?.data?.data?.enabled !== false];
-        } catch {
-            return [p.pluginId, true];
-        }
-    }));
-    toggleState.value = Object.fromEntries(entries);
+        }));
+        toggleState.value = Object.fromEntries(entries);
+    } catch {
+        togglesFailed.value = true;
+    }
+    fetching.value = false;
+}
+
+function retry() {
+    if (store.getters['plugins/loadFailed']) store.dispatch('plugins/fetchPlugins');
+    else fetchToggles();
 }
 
 async function toggle(pluginId, enabled) {
     toggleState.value = { ...toggleState.value, [pluginId]: enabled };
     try {
         await apiRequest('put', `/api/v2/plugins/${pluginId}/projects/${props.projectId}`, { enabled });
-    } catch {
+    } catch (error) {
         toggleState.value = { ...toggleState.value, [pluginId]: !enabled };
+        $toast.error(error?.response?.data?.statusText || t('Marketplace.action_failed'), { position: 'top-right' });
     }
 }
 
@@ -58,7 +91,7 @@ watch(() => [props.projectId, store.getters['plugins/projectToggleTick'], plugin
 </script>
 
 <style scoped>
-.pt-wrap { padding: 16px 0; }
+.pt-wrap { padding: 16px 24px; max-width: 640px; }
 .pt-title { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 12px; }
 .pt-list { display: flex; flex-direction: column; gap: 8px; }
 .pt-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; }

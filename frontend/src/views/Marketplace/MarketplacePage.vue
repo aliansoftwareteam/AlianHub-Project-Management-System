@@ -24,9 +24,28 @@
 
                 <p v-if="!canManage" class="mp-notice" data-test="mp-admin-only">{{ $t('Marketplace.admin_only') }}</p>
 
-                <div v-if="loading" class="mp-loading">{{ $t('Marketplace.loading') }}</div>
+                <div v-if="loading" class="mp-grid" aria-busy="true" data-test="mp-loading">
+                    <div v-for="n in 6" :key="n" class="mp-card mp-card--skeleton"><CardSkeleton :rows="3" /></div>
+                </div>
 
-                <div v-else-if="!filtered.length" class="mp-empty">{{ $t('Marketplace.empty') }}</div>
+                <EmptyState
+                    v-else-if="loadFailed"
+                    data-test="mp-load-failed"
+                    :title="$t('Marketplace.load_failed_title')"
+                    :message="$t('Marketplace.load_failed_body')"
+                    :action-label="$t('Marketplace.retry')"
+                    @action="fetchData"
+                />
+
+                <EmptyState
+                    v-else-if="!filtered.length"
+                    data-test="mp-empty"
+                    :illustration="isFiltered ? 'search' : 'generic'"
+                    :title="isFiltered ? $t('Marketplace.empty_filtered_title') : $t('Marketplace.empty_catalog_title')"
+                    :message="isFiltered ? $t('Marketplace.empty_filtered_body') : $t('Marketplace.empty_catalog_body')"
+                    :secondary-label="isFiltered ? $t('Marketplace.clear_filters') : ''"
+                    @secondary="clearFilters"
+                />
 
                 <div v-else class="mp-grid">
                     <div v-for="plugin in filtered" :key="plugin.pluginId" class="mp-card" @click="openDetail(plugin)">
@@ -68,6 +87,8 @@ import { apiRequest } from '@/services';
 import { useStore } from 'vuex';
 import { maskOf } from '@/utils/iconMask';
 import PluginIcon from './PluginIcon.vue';
+import CardSkeleton from '@/components/atom/CardSkeleton/CardSkeleton.vue';
+import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
 import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
 import UninstallConfirm from './UninstallConfirm.vue';
@@ -84,6 +105,9 @@ const homeIcon = new URL('@/assets/images/svg/Home.svg', import.meta.url).href;
 const search = ref('');
 const activeCategory = ref('all');
 const loading = ref(true);
+const registryFailed = ref(false);
+const loadFailed = computed(() => registryFailed.value || store.getters['plugins/loadFailed']);
+const isFiltered = computed(() => Boolean(search.value) || activeCategory.value !== 'all');
 const registryPlugins = ref([]);
 const installedPlugins = computed(() => store.getters['plugins/allPlugins']);
 
@@ -123,16 +147,23 @@ function isBundled(pluginId) {
     return installedPlugins.value.find((p) => p.pluginId === pluginId)?.bundled;
 }
 
+function clearFilters() {
+    search.value = '';
+    activeCategory.value = 'all';
+}
+
 async function fetchData() {
     loading.value = true;
+    registryFailed.value = false;
     try {
         const [regRes] = await Promise.all([
             apiRequest('get', '/api/v2/registry/plugins'),
-            store.getters['plugins/loaded'] ? null : store.dispatch('plugins/fetchPlugins'),
+            store.getters['plugins/loaded'] && !store.getters['plugins/loadFailed'] ? null : store.dispatch('plugins/fetchPlugins'),
         ]);
         registryPlugins.value = regRes?.data?.data || [];
     } catch {
         registryPlugins.value = [];
+        registryFailed.value = true;
     }
     loading.value = false;
 }
@@ -170,7 +201,8 @@ onMounted(fetchData);
 .mp-search { max-width: 360px; }
 .mp-notice { margin: -8px 0 16px; padding: 10px 14px; font-size: 13px; color: var(--ink-muted); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; }
 
-.mp-loading, .mp-empty { color: var(--ink-muted); font-size: 14px; padding: 40px 0; text-align: center; }
+.mp-card--skeleton { padding: 8px; cursor: default; }
+.mp-card--skeleton:hover { box-shadow: none; }
 
 .mp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 
