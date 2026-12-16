@@ -59,6 +59,19 @@ registry; third-party publishing comes later.
 
 ---
 
+## Phase 1 — Hardening & polish
+
+| # | Deliverable | Acceptance |
+|---|-------------|------------|
+| 1.1 | Role-based UI gating | Members see no install, uninstall, activate, deactivate, settings or project-toggle controls, and are told to contact an admin. |
+| 1.2 | Live updates | `plugins:update` reaches other open tabs as `pluginsChanged`; views read the store instead of refetching after each write. |
+| 1.3 | Uninstall confirmation | Every Uninstall asks first and names the projects that keep their own setting. |
+| 1.4 | Loading, error and empty states | Skeletons while loading, retry on a failed read, empty states for no match, a fallback when a plugin's own code fails. |
+| 1.5 | Bundled seeding | PDF Tools ships in `Modules/Plugins/bundled/`; the rail shows active app plugins from the store, with no hardcoded entry. |
+| 1.6 | Registry in MongoDB | The catalog reads and writes `plugin_registry` in the global database, seeded on first read. |
+| 1.7 | Install counts | Install and uninstall move `installCount` (floor 0); cards and the detail page show it. |
+| 1.8 | E2E coverage | `e2e/specs/marketplace.spec.js` covers browse, install, plugin page, deactivate, per-project toggle, uninstall and the member view. |
+
 ## Data model
 
 ### `plugins` collection (company-scoped)
