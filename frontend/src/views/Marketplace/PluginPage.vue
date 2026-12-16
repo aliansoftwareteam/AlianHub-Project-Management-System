@@ -13,7 +13,7 @@
                 <button v-if="plugin.status === 'active' && isApp" class="mp-btn mp-btn--outline mp-btn--sm" :class="{ active: isPinned }" @click="togglePin" :title="isPinned ? $t('Marketplace.unpin_sidebar') : $t('Marketplace.pin_sidebar')">
                     {{ isPinned ? $t('Marketplace.pinned_sidebar') : $t('Marketplace.pin_sidebar') }}
                 </button>
-                <button v-if="hasSettings" class="mp-btn mp-btn--outline mp-btn--sm" :class="{ active: activeTab === 'settings' }" @click="activeTab = activeTab === 'settings' ? (isApp ? 'app' : 'about') : 'settings'">
+                <button v-if="hasSettings && canManage" class="mp-btn mp-btn--outline mp-btn--sm" :class="{ active: activeTab === 'settings' }" @click="activeTab = activeTab === 'settings' ? (isApp ? 'app' : 'about') : 'settings'">
                     {{ $t('Marketplace.settings') }}
                 </button>
             </div>
@@ -46,7 +46,7 @@
         </div>
 
         <!-- Settings panel -->
-        <div v-else-if="activeTab === 'settings'" class="pp-body">
+        <div v-else-if="activeTab === 'settings' && canManage" class="pp-body">
             <div class="pp-settings">
                 <div class="pp-card">
                     <h3 class="pp-card-title">{{ plugin.settingsPanel?.label ? $t(plugin.settingsPanel.label) : $t('Marketplace.settings') }}</h3>
@@ -137,7 +137,7 @@
                 </div>
             </div>
 
-            <div class="pp-card pp-actions-card">
+            <div v-if="canManage" class="pp-card pp-actions-card">
                 <button v-if="plugin.status === 'active'" class="mp-btn mp-btn--outline" @click="handleDeactivate">
                     {{ $t('Marketplace.deactivate') }}
                 </button>
@@ -161,10 +161,12 @@ import { maskOf } from '@/utils/iconMask';
 import { isPluginPinned, togglePluginPin } from '@/components/organisms/Shell/shellState';
 import PluginIcon from './PluginIcon.vue';
 import PdfToolsApp from './PdfTools/PdfToolsApp.vue';
+import { useCanManagePlugins } from './pluginAccess';
 
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
+const canManage = useCanManagePlugins();
 const cid = computed(() => route.params.cid);
 const pluginId = computed(() => route.params.pluginId);
 const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).href;

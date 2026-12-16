@@ -22,6 +22,8 @@
                     <input v-model="search" class="ah-input mp-search" :placeholder="$t('Marketplace.search_placeholder')" />
                 </div>
 
+                <p v-if="!canManage" class="mp-notice" data-test="mp-admin-only">{{ $t('Marketplace.admin_only') }}</p>
+
                 <div v-if="loading" class="mp-loading">{{ $t('Marketplace.loading') }}</div>
 
                 <div v-else-if="!filtered.length" class="mp-empty">{{ $t('Marketplace.empty') }}</div>
@@ -42,12 +44,14 @@
                         <p class="mp-card-desc">{{ plugin.description }}</p>
                         <div class="mp-card-footer">
                             <span class="mp-card-cat">{{ plugin.category }}</span>
-                            <button v-if="isInstalled(plugin.pluginId)" class="mp-btn mp-btn--outline" @click.stop="handleUninstall(plugin)">
-                                {{ $t('Marketplace.uninstall') }}
-                            </button>
-                            <button v-else class="mp-btn" @click.stop="handleInstall(plugin)">
-                                {{ $t('Marketplace.install') }}
-                            </button>
+                            <template v-if="canManage">
+                                <button v-if="isInstalled(plugin.pluginId)" class="mp-btn mp-btn--outline" @click.stop="handleUninstall(plugin)">
+                                    {{ $t('Marketplace.uninstall') }}
+                                </button>
+                                <button v-else class="mp-btn" @click.stop="handleInstall(plugin)">
+                                    {{ $t('Marketplace.install') }}
+                                </button>
+                            </template>
                         </div>
                     </div>
                 </div>
@@ -63,9 +67,11 @@ import { apiRequest } from '@/services';
 import { useStore } from 'vuex';
 import { maskOf } from '@/utils/iconMask';
 import PluginIcon from './PluginIcon.vue';
+import { useCanManagePlugins } from './pluginAccess';
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
+const canManage = useCanManagePlugins();
 const cid = computed(() => route.params.cid);
 const homeIcon = new URL('@/assets/images/svg/Home.svg', import.meta.url).href;
 
@@ -190,6 +196,7 @@ onMounted(fetchData);
 .mp-content { flex: 1; padding: 20px 24px; overflow-y: auto; }
 .mp-toolbar { margin-bottom: 20px; }
 .mp-search { max-width: 360px; }
+.mp-notice { margin: -8px 0 16px; padding: 10px 14px; font-size: 13px; color: var(--ink-muted); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; }
 
 .mp-loading, .mp-empty { color: var(--ink-muted); font-size: 14px; padding: 40px 0; text-align: center; }
 

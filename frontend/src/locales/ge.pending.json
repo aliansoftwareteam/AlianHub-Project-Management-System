@@ -7943,6 +7943,7 @@
     "MainChat.yesterday": "Yesterday",
     "MainChat.you": "You",
     "Marketplace.activate": "Activate",
+    "Marketplace.admin_only": "Only workspace owners and admins can install or manage plugins. Contact your admin.",
     "Marketplace.app_coming_soon": "The developer has not published a URL for this app yet.",
     "Marketplace.app_no_url": "This app is not yet available.",
     "Marketplace.apps": "Apps",

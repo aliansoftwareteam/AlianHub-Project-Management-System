@@ -1638,6 +1638,7 @@ export default {
         pin_sidebar: "Pin to sidebar",
         pinned_sidebar: "Pinned",
         unpin_sidebar: "Unpin from sidebar",
+        admin_only: "Only workspace owners and admins can install or manage plugins. Contact your admin.",
     },
     Palette: {
         title: "Command palette",

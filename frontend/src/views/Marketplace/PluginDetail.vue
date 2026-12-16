@@ -20,13 +20,13 @@
                         <span class="pd-author">{{ $t('Marketplace.by') }} {{ plugin.author }}</span>
                         <span class="pd-version">v{{ plugin.latestVersion || plugin.version }}</span>
                     </div>
-                    <div class="pd-hero-actions">
+                    <div v-if="canManage" class="pd-hero-actions">
                         <button v-if="installed" class="mp-btn mp-btn--outline" @click="handleUninstall">{{ $t('Marketplace.uninstall') }}</button>
-                        <template v-else>
-                            <button class="mp-btn" @click="handleInstall">{{ $t('Marketplace.install') }}</button>
-                        </template>
+                        <button v-else class="mp-btn" @click="handleInstall">{{ $t('Marketplace.install') }}</button>
                     </div>
                 </div>
+
+                <p v-if="!canManage" class="pd-notice" data-test="pd-admin-only">{{ $t('Marketplace.admin_only') }}</p>
 
                 <p class="pd-desc">{{ plugin.description }}</p>
 
@@ -42,8 +42,10 @@
                     <div class="pd-status-row">
                         <span class="pd-status-dot" :class="installedData.status"></span>
                         <span>{{ installedData.status }}</span>
-                        <button v-if="installedData.status === 'active'" class="mp-btn mp-btn--outline mp-btn--sm" @click="handleDeactivate">{{ $t('Marketplace.deactivate') }}</button>
-                        <button v-else class="mp-btn mp-btn--sm" @click="handleActivate">{{ $t('Marketplace.activate') }}</button>
+                        <template v-if="canManage">
+                            <button v-if="installedData.status === 'active'" class="mp-btn mp-btn--outline mp-btn--sm" @click="handleDeactivate">{{ $t('Marketplace.deactivate') }}</button>
+                            <button v-else class="mp-btn mp-btn--sm" @click="handleActivate">{{ $t('Marketplace.activate') }}</button>
+                        </template>
                     </div>
                 </div>
             </div>
@@ -87,9 +89,11 @@ import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import { maskOf } from '@/utils/iconMask';
 import PluginIcon from './PluginIcon.vue';
+import { useCanManagePlugins } from './pluginAccess';
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
+const canManage = useCanManagePlugins();
 const cid = computed(() => route.params.cid);
 const pluginId = computed(() => route.params.pluginId);
 const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).href;
@@ -195,6 +199,7 @@ onMounted(fetchData);
 
 .pd-hero-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
+.pd-notice { margin: 0 0 20px; padding: 10px 14px; font-size: 13px; color: var(--ink-muted); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; }
 .pd-desc { font-size: 14px; color: var(--ink); line-height: 1.6; margin-bottom: 24px; }
 
 .pd-section { margin-bottom: 24px; }

@@ -6,11 +6,12 @@
                 <PluginIcon :icon="p.icon || 'extension'" size="sm" colored />
                 <span class="pt-name">{{ p.name }}</span>
                 <label class="pt-toggle" :title="toggleState[p.pluginId] ? $t('Marketplace.enabled_for_project') : $t('Marketplace.disabled_for_project')">
-                    <input type="checkbox" :checked="toggleState[p.pluginId] !== false" @change="toggle(p.pluginId, $event.target.checked)" />
+                    <input type="checkbox" :checked="toggleState[p.pluginId] !== false" :disabled="!canManage" @change="toggle(p.pluginId, $event.target.checked)" />
                     <span class="pt-slider"></span>
                 </label>
             </div>
         </div>
+        <p v-if="!canManage" class="pt-notice">{{ $t('Marketplace.admin_only') }}</p>
     </div>
 </template>
 
@@ -19,12 +20,14 @@ import { ref, computed, onMounted } from 'vue';
 import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import PluginIcon from './PluginIcon.vue';
+import { useCanManagePlugins } from './pluginAccess';
 
 const props = defineProps({
     projectId: { type: String, required: true },
 });
 
 const store = useStore();
+const canManage = useCanManagePlugins();
 const plugins = computed(() =>
     store.getters['plugins/activePlugins'].filter((p) => p.projectToggle)
 );
@@ -66,5 +69,7 @@ onMounted(fetchToggles);
 .pt-slider { position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; transition: background 0.2s; }
 .pt-slider::before { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: var(--ink-muted); border-radius: 50%; transition: transform 0.2s, background 0.2s; }
 .pt-toggle input:checked + .pt-slider { background: var(--success-faint); border-color: var(--success); }
+.pt-toggle input:disabled + .pt-slider { opacity: 0.5; cursor: not-allowed; }
+.pt-notice { margin: 12px 0 0; font-size: 12px; color: var(--ink-muted); }
 .pt-toggle input:checked + .pt-slider::before { transform: translateX(16px); background: var(--success); }
 </style>
