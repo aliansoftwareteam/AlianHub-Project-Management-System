@@ -5892,6 +5892,7 @@ const schema = {
         name: { type: String, required: true },
         description: { type: String, required: false, default: '' },
         author: { type: String, required: false, default: '' },
+        authorUrl: { type: String, required: false, default: '' },
         icon: { type: String, required: false, default: '' },
         category: { type: String, required: false, default: 'other' },
         pluginType: { type: String, required: false, default: 'feature', enum: ['feature', 'app'] },
@@ -5905,6 +5906,9 @@ const schema = {
         tags: { type: [String], required: false, default: [] },
         hooks: { type: [String], required: false, default: [] },
         appUrl: { type: String, required: false, default: '' },
+        sidebar: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
+        settingsPanel: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
+        widgets: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
     },
     system: {
         _id: { type: String, required: true },

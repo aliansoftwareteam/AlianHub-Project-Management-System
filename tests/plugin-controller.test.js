@@ -3,11 +3,13 @@ jest.mock('../Config/config', () => ({ myCache: { get: jest.fn(), set: jest.fn()
 jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn() }));
 jest.mock('../Config/loggerConfig', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 jest.mock('../Modules/Plugins/helpers/version', () => ({ getAppVersion: () => '14.36.0' }));
+jest.mock('../Modules/Plugins/registry/catalog', () => ({ adjustInstallCount: jest.fn(), getPluginById: jest.fn(), manifestOf: jest.requireActual('../Modules/Plugins/registry/catalog').manifestOf }));
 
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const { myCache } = require('../Config/config');
 const controller = require('../Modules/Plugins/controller');
 const lifecycle = require('../Modules/Plugins/helpers/lifecycle');
+const catalog = require('../Modules/Plugins/registry/catalog');
 
 const C = '6f0000000000000000000c01';
 const USER = '6f0000000000000000000001';
@@ -88,6 +90,21 @@ describe('install', () => {
         }), res);
         expect(res.body.status).toBe(true);
         expect(res.body.data.pluginId).toBe('new-plugin');
+    });
+
+    it('installs a registry plugin by id from the catalog\'s own manifest', async () => {
+        catalog.getPluginById.mockResolvedValueOnce({ pluginId: 'reg-plugin', name: 'Registry', latestVersion: '2.1.0', category: 'tools', permissions: ['tasks:read'], pluginType: 'feature' });
+        const res = reply();
+        await controller.install(req({ body: { pluginId: 'reg-plugin' } }), res);
+        expect(catalog.getPluginById).toHaveBeenCalledWith('reg-plugin');
+        expect(res.body.data).toMatchObject({ pluginId: 'reg-plugin', name: 'Registry', version: '2.1.0', permissions: ['tasks:read'] });
+    });
+
+    it('returns 404 for an id the registry does not list', async () => {
+        catalog.getPluginById.mockResolvedValueOnce(null);
+        const res = reply();
+        await controller.install(req({ body: { pluginId: 'nope' } }), res);
+        expect(res.statusCode).toBe(404);
     });
 
     it('returns 400 for bad manifest', async () => {

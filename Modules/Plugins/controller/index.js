@@ -1,4 +1,13 @@
 const lifecycle = require('../helpers/lifecycle');
+const catalog = require('../registry/catalog');
+
+/* A registry plugin is installed by id, from the catalog's own manifest; a body manifest stays for bundled and test installs. */
+async function manifestToInstall(body) {
+    if (body.manifest || !body.pluginId) return body.manifest || body;
+    const entry = await catalog.getPluginById(body.pluginId);
+    if (!entry) throw Object.assign(new Error('Plugin not found in registry.'), { statusCode: 404 });
+    return catalog.manifestOf(entry);
+}
 
 exports.list = async (req, res) => {
     try {
@@ -26,7 +35,7 @@ exports.detail = async (req, res) => {
 exports.install = async (req, res) => {
     try {
         const companyId = req.headers['companyid'];
-        const manifest = req.body.manifest || req.body;
+        const manifest = await manifestToInstall(req.body || {});
         const plugin = await lifecycle.installPlugin(companyId, manifest, req.uid);
         return res.json({ status: true, statusText: 'Plugin installed.', data: plugin });
     } catch (error) {
