@@ -50,7 +50,7 @@ const textIdFieldsMigration = ({ id, schemaType, fields, noun }) => {
     const updatesOf = ({ from, to, fields: converting }) => converting.map((field) => [
         { _id: { $gte: from, $lte: to }, [field]: hexText },
         [{ $set: { [field]: { $toObjectId: `$${field}` } } }],
-        { timestamps: false },
+        { timestamps: false, updatePipeline: true },
     ]);
 
     async function convertCompany(ctx, companyId) {

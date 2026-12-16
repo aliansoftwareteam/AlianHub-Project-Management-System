@@ -76,7 +76,7 @@ async function updateCompanySettings(companyId, patch, opts = {}) {
         data: [
             { _id: new mongoose.Types.ObjectId(companyId) },
             { $set: setObj },
-            { new: true, useFindAndModify: false },
+            { returnDocument: 'after' },
         ],
     };
     await MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, query, 'findOneAndUpdate');

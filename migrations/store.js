@@ -9,7 +9,7 @@ function createMongoStore({ MongoDbCrudOpration, SCHEMA_TYPE, lockId }) {
             return (rows || []).map(plain);
         },
         async put(doc) {
-            await run([{ _id: doc._id }, { $set: doc }, { upsert: true, new: true }], 'findOneAndUpdate');
+            await run([{ _id: doc._id }, { $set: doc }, { upsert: true, returnDocument: 'after' }], 'findOneAndUpdate');
         },
         async remove(id) {
             if (id === lockId) return;
@@ -24,7 +24,7 @@ function createMongoStore({ MongoDbCrudOpration, SCHEMA_TYPE, lockId }) {
                 await run([
                     { _id: lockId, $or: [{ expiresAt: { $lt: now } }, { expiresAt: null }, { expiresAt: { $exists: false } }] },
                     { $set: { owner, expiresAt: new Date(now.getTime() + ttlMs) } },
-                    { upsert: true, new: true },
+                    { upsert: true, returnDocument: 'after' },
                 ], 'findOneAndUpdate');
                 return true;
             } catch (error) {

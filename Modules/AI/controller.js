@@ -275,7 +275,7 @@ exports.limitCountUpdate = (userId,companyId,usedToken) => {
                             aiTotalRequestedCount: usedToken
                         }
                     },
-                    { new: true, useFindAndModify: false }
+                    { returnDocument: 'after' }
                 ]
             }
             updateCompanyFun(SCHEMA_TYPE.GOLBAL,compObj,"findOneAndUpdate",companyId,true)

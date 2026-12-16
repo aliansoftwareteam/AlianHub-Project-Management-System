@@ -77,7 +77,7 @@ const limitsView = () => ({
 
 const readRow = (companyId, uid) => store(companyId, [{ ownerId: String(uid) }, null, { lean: true }], 'findOne');
 
-const writeRow = (companyId, uid, fields) => store(companyId, [{ ownerId: String(uid) }, { $set: fields }, { upsert: true, new: true, lean: true }], 'findOneAndUpdate');
+const writeRow = (companyId, uid, fields) => store(companyId, [{ ownerId: String(uid) }, { $set: fields }, { upsert: true, returnDocument: 'after', lean: true }], 'findOneAndUpdate');
 
 /* GET /api/v1/ai/memory */
 const getProfile = async (req, res) => {

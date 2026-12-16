@@ -52,7 +52,7 @@ exports.updateProjectStatusSettingTemplate = async (req, res) => {
                 { name: settingsCollectionDocs.PROJECT_STATUS },
                 { $inc: { totalStatus: 1 } },
                 { updatedAt: currentDate },
-                { new: true }
+                { returnDocument: 'after' }
             ]
         };
 

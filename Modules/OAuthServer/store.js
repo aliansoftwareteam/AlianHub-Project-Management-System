@@ -81,7 +81,7 @@ const approvals = {
     transition: async (companyId, clientId, fromStatus, set) => plain(await db(SCHEMA_TYPE.OAUTH_CLIENT_APPROVALS, [
         { companyId: String(companyId), clientId: String(clientId), status: fromStatus },
         { $set: set },
-        { new: true },
+        { returnDocument: 'after' },
     ], 'findOneAndUpdate')),
     countRequestedBy: async (userId, since) => Number(await db(SCHEMA_TYPE.OAUTH_CLIENT_APPROVALS, [
         { requestedBy: String(userId), requestedAt: { $gte: since } },

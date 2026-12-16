@@ -24,7 +24,7 @@ const stepCompanyCounters = (companyId, steps) => {
         data: [
             { _id: new mongoose.Types.ObjectId(String(companyId)) },
             [{ $set: fields }],
-            { returnDocument: 'after' }
+            { returnDocument: 'after', updatePipeline: true }
         ]
     };
 
