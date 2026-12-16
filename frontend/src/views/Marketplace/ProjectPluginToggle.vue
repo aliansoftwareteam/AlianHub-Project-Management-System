@@ -16,7 +16,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import PluginIcon from './PluginIcon.vue';
@@ -54,7 +54,7 @@ async function toggle(pluginId, enabled) {
     }
 }
 
-onMounted(fetchToggles);
+watch(() => [props.projectId, store.getters['plugins/projectToggleTick'], plugins.value.map((p) => p.pluginId).join()], fetchToggles, { immediate: true });
 </script>
 
 <style scoped>

@@ -49,7 +49,7 @@ exports.setProjectToggle = async (req, res) => {
             type: 'update',
             module: 'plugins',
             companyId: String(companyId),
-            data: { pluginId, projectId, enabled: Boolean(enabled) },
+            data: { action: 'project_toggled', pluginId, projectId, enabled: Boolean(enabled) },
         });
 
         return res.json({

@@ -68,10 +68,12 @@ import { useStore } from 'vuex';
 import { maskOf } from '@/utils/iconMask';
 import PluginIcon from './PluginIcon.vue';
 import { useCanManagePlugins } from './pluginAccess';
+import { usePluginActions } from './pluginActions';
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const canManage = useCanManagePlugins();
+const actions = usePluginActions();
 const cid = computed(() => route.params.cid);
 const homeIcon = new URL('@/assets/images/svg/Home.svg', import.meta.url).href;
 
@@ -79,7 +81,7 @@ const search = ref('');
 const activeCategory = ref('all');
 const loading = ref(true);
 const registryPlugins = ref([]);
-const installedPlugins = ref([]);
+const installedPlugins = computed(() => store.getters['plugins/allPlugins']);
 
 const categories = [
     { key: 'all' },
@@ -114,61 +116,25 @@ function isInstalled(pluginId) {
 }
 
 function isBundled(pluginId) {
-    const p = installedPlugins.value.find((p) => p.pluginId === pluginId);
-    return p?.bundled;
+    return installedPlugins.value.find((p) => p.pluginId === pluginId)?.bundled;
 }
 
 async function fetchData() {
     loading.value = true;
     try {
-        const [regRes, instRes] = await Promise.all([
+        const [regRes] = await Promise.all([
             apiRequest('get', '/api/v2/registry/plugins'),
-            apiRequest('get', '/api/v2/plugins'),
+            store.getters['plugins/loaded'] ? null : store.dispatch('plugins/fetchPlugins'),
         ]);
         registryPlugins.value = regRes?.data?.data || [];
-        installedPlugins.value = instRes?.data?.data || [];
     } catch {
         registryPlugins.value = [];
-        installedPlugins.value = [];
     }
     loading.value = false;
 }
 
-async function handleInstall(plugin) {
-    try {
-        await apiRequest('post', '/api/v2/plugins/install', {
-            manifest: {
-                id: plugin.pluginId,
-                name: plugin.name,
-                version: plugin.latestVersion,
-                description: plugin.description,
-                author: plugin.author,
-                icon: plugin.icon,
-                category: plugin.category,
-                pluginType: plugin.pluginType || 'feature',
-                permissions: plugin.permissions,
-                entryPoints: plugin.entryPoints,
-                projectToggle: plugin.projectToggle,
-                minAppVersion: plugin.minAppVersion,
-                sidebar: plugin.sidebar || null,
-                settingsPanel: plugin.settingsPanel || null,
-                widgets: plugin.widgets || [],
-                hooks: plugin.hooks || [],
-                appUrl: plugin.appUrl || '',
-            },
-        });
-        await fetchData();
-        store.dispatch('plugins/fetchPlugins');
-    } catch { /* toast handled by interceptor */ }
-}
-
-async function handleUninstall(plugin) {
-    try {
-        await apiRequest('post', `/api/v2/plugins/${plugin.pluginId}/uninstall`);
-        await fetchData();
-        store.dispatch('plugins/fetchPlugins');
-    } catch { /* toast handled by interceptor */ }
-}
+const handleInstall = (plugin) => actions.install(plugin);
+const handleUninstall = (plugin) => actions.uninstall(plugin.pluginId);
 
 function openDetail(plugin) {
     router.push({ name: 'PluginDetail', params: { cid: cid.value, pluginId: plugin.pluginId } });

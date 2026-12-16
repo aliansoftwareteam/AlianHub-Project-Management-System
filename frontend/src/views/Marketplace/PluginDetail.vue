@@ -90,18 +90,19 @@ import { apiRequest } from '@/services';
 import { maskOf } from '@/utils/iconMask';
 import PluginIcon from './PluginIcon.vue';
 import { useCanManagePlugins } from './pluginAccess';
+import { usePluginActions } from './pluginActions';
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const canManage = useCanManagePlugins();
+const actions = usePluginActions();
 const cid = computed(() => route.params.cid);
 const pluginId = computed(() => route.params.pluginId);
 const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).href;
 
 const loading = ref(true);
 const plugin = ref(null);
-const installedData = ref(null);
-
+const installedData = computed(() => store.getters['plugins/pluginById'](pluginId.value));
 const installed = computed(() => Boolean(installedData.value));
 
 function goBack() {
@@ -111,69 +112,21 @@ function goBack() {
 async function fetchData() {
     loading.value = true;
     try {
-        const [regRes, instRes] = await Promise.all([
+        const [regRes] = await Promise.all([
             apiRequest('get', `/api/v2/registry/plugins/${pluginId.value}`),
-            apiRequest('get', `/api/v2/plugins/${pluginId.value}`).catch(() => null),
+            store.getters['plugins/loaded'] ? null : store.dispatch('plugins/fetchPlugins'),
         ]);
         plugin.value = regRes?.data?.data || null;
-        installedData.value = instRes?.data?.data || null;
     } catch {
         plugin.value = null;
     }
     loading.value = false;
 }
 
-async function handleInstall() {
-    try {
-        await apiRequest('post', '/api/v2/plugins/install', {
-            manifest: {
-                id: plugin.value.pluginId,
-                name: plugin.value.name,
-                version: plugin.value.latestVersion,
-                description: plugin.value.description,
-                author: plugin.value.author,
-                icon: plugin.value.icon,
-                category: plugin.value.category,
-                pluginType: plugin.value.pluginType || 'feature',
-                permissions: plugin.value.permissions,
-                entryPoints: plugin.value.entryPoints,
-                projectToggle: plugin.value.projectToggle,
-                minAppVersion: plugin.value.minAppVersion,
-                sidebar: plugin.value.sidebar || null,
-                settingsPanel: plugin.value.settingsPanel || null,
-                widgets: plugin.value.widgets || [],
-                hooks: plugin.value.hooks || [],
-                appUrl: plugin.value.appUrl || '',
-            },
-        });
-        await fetchData();
-        store.dispatch('plugins/fetchPlugins');
-    } catch { /* toast */ }
-}
-
-async function handleUninstall() {
-    try {
-        await apiRequest('post', `/api/v2/plugins/${pluginId.value}/uninstall`);
-        await fetchData();
-        store.dispatch('plugins/fetchPlugins');
-    } catch { /* toast */ }
-}
-
-async function handleActivate() {
-    try {
-        await apiRequest('post', `/api/v2/plugins/${pluginId.value}/activate`);
-        await fetchData();
-        store.dispatch('plugins/fetchPlugins');
-    } catch { /* toast */ }
-}
-
-async function handleDeactivate() {
-    try {
-        await apiRequest('post', `/api/v2/plugins/${pluginId.value}/deactivate`);
-        await fetchData();
-        store.dispatch('plugins/fetchPlugins');
-    } catch { /* toast */ }
-}
+const handleInstall = () => actions.install(plugin.value);
+const handleUninstall = () => actions.uninstall(pluginId.value);
+const handleActivate = () => actions.activate(pluginId.value);
+const handleDeactivate = () => actions.deactivate(pluginId.value);
 
 onMounted(fetchData);
 </script>

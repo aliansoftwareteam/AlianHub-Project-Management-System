@@ -156,23 +156,24 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
-import { apiRequest } from '@/services';
 import { maskOf } from '@/utils/iconMask';
 import { isPluginPinned, togglePluginPin } from '@/components/organisms/Shell/shellState';
 import PluginIcon from './PluginIcon.vue';
 import PdfToolsApp from './PdfTools/PdfToolsApp.vue';
 import { useCanManagePlugins } from './pluginAccess';
+import { usePluginActions } from './pluginActions';
 
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const canManage = useCanManagePlugins();
+const actions = usePluginActions();
 const cid = computed(() => route.params.cid);
 const pluginId = computed(() => route.params.pluginId);
 const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).href;
 
-const loading = ref(true);
-const plugin = ref(null);
+const plugin = computed(() => store.getters['plugins/pluginById'](pluginId.value));
+const loading = computed(() => !store.getters['plugins/loaded']);
 const appFrame = ref(null);
 const activeTab = ref('about');
 const pendingConfig = ref({});
@@ -183,24 +184,17 @@ const pluginConfig = computed(() => ({ ...plugin.value?.config, ...pendingConfig
 const isPinned = computed(() => isPluginPinned(pluginId.value));
 function togglePin() { togglePluginPin(pluginId.value); }
 
-watch(() => plugin.value, (p) => {
-    if (p?.pluginType === 'app') activeTab.value = 'app';
+watch(() => plugin.value?.pluginType, (type) => {
+    if (type === 'app') activeTab.value = 'app';
 }, { immediate: true });
+watch(pluginId, () => { pendingConfig.value = {}; });
 
 function goBack() {
     router.push({ name: 'Marketplace', params: { cid: cid.value } });
 }
 
-async function fetchData() {
-    loading.value = true;
-    try {
-        const res = await apiRequest('get', `/api/v2/plugins/${pluginId.value}`);
-        plugin.value = res?.data?.data || null;
-        pendingConfig.value = {};
-    } catch {
-        plugin.value = null;
-    }
-    loading.value = false;
+function fetchData() {
+    if (!store.getters['plugins/loaded']) store.dispatch('plugins/fetchPlugins');
 }
 
 function iframeOrigin() {
@@ -246,36 +240,14 @@ function updateConfigField(key, value) {
 }
 
 async function saveConfig(configOverride) {
-    const config = configOverride || pluginConfig.value;
-    try {
-        await apiRequest('put', `/api/v2/plugins/${pluginId.value}/config`, { config });
-        await fetchData();
-        store.dispatch('plugins/fetchPlugins');
-    } catch { /* toast */ }
+    if (await actions.saveConfig(pluginId.value, configOverride || pluginConfig.value)) pendingConfig.value = {};
 }
 
-async function handleActivate() {
-    try {
-        await apiRequest('post', `/api/v2/plugins/${pluginId.value}/activate`);
-        await fetchData();
-        store.dispatch('plugins/fetchPlugins');
-    } catch { /* toast */ }
-}
-
-async function handleDeactivate() {
-    try {
-        await apiRequest('post', `/api/v2/plugins/${pluginId.value}/deactivate`);
-        await fetchData();
-        store.dispatch('plugins/fetchPlugins');
-    } catch { /* toast */ }
-}
+const handleActivate = () => actions.activate(pluginId.value);
+const handleDeactivate = () => actions.deactivate(pluginId.value);
 
 async function handleUninstall() {
-    try {
-        await apiRequest('post', `/api/v2/plugins/${pluginId.value}/uninstall`);
-        store.dispatch('plugins/fetchPlugins');
-        router.push({ name: 'Marketplace', params: { cid: cid.value } });
-    } catch { /* toast */ }
+    if (await actions.uninstall(pluginId.value)) router.push({ name: 'Marketplace', params: { cid: cid.value } });
 }
 
 let themeObserver;

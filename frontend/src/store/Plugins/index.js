@@ -5,6 +5,7 @@ export default {
     state: () => ({
         list: [],
         loaded: false,
+        projectToggleTick: 0,
     }),
     getters: {
         allPlugins: (state) => state.list,
@@ -33,6 +34,7 @@ export default {
             }))),
         settingsPlugins: (state) => state.list.filter((p) => p.status === 'active' && p.settingsPanel),
         loaded: (state) => state.loaded,
+        projectToggleTick: (state) => state.projectToggleTick,
     },
     mutations: {
         SET_PLUGINS(state, plugins) {
@@ -50,6 +52,9 @@ export default {
         REMOVE_PLUGIN(state, pluginId) {
             state.list = state.list.filter((p) => p.pluginId !== pluginId);
         },
+        BUMP_PROJECT_TOGGLES(state) {
+            state.projectToggleTick += 1;
+        },
     },
     actions: {
         async fetchPlugins({ commit }) {
@@ -62,15 +67,15 @@ export default {
         },
         handlePluginEvent({ commit, dispatch }, data) {
             if (!data) return;
-            if (data.action === 'installed' || data.action === 'activated' || data.action === 'config_updated') {
-                if (data.plugin) commit('UPSERT_PLUGIN', data.plugin);
-            } else if (data.action === 'deactivated') {
-                if (data.plugin) commit('UPSERT_PLUGIN', data.plugin);
-            } else if (data.action === 'uninstalled') {
-                if (data.pluginId) commit('REMOVE_PLUGIN', data.pluginId);
-            } else {
-                dispatch('fetchPlugins');
+            if (data.action === 'project_toggled') {
+                commit('BUMP_PROJECT_TOGGLES');
+                return;
             }
+            if (data.action === 'uninstalled' && data.pluginId) {
+                commit('REMOVE_PLUGIN', data.pluginId);
+                return;
+            }
+            return dispatch('fetchPlugins');
         },
     },
 };
