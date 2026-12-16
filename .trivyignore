@@ -1,0 +1,9 @@
+# Read by the scan job in .github/workflows/docker.yml. Every entry needs a
+# reason and an expiry date, so an exception cannot outlive its review.
+
+# MongoDB Node.js driver: SRV validation can redirect database traffic.
+# Fixed only in driver 7.8.0, which Mongoose 8 cannot use; @hokify/agenda and
+# the LangGraph checkpointer bundle their own older copies. Reachable only with
+# a mongodb+srv:// connection string; the shipped docker-compose.yml uses
+# mongodb://. Remove with the Mongoose 9 / driver 7.8 upgrade.
+CVE-2026-126837 exp:2027-03-31
