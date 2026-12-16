@@ -1,6 +1,6 @@
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
-const { validateManifest, isCompatible } = require('./manifest');
+const { validateManifest, isCompatible, hookSpecOf } = require('./manifest');
 const { myCache } = require('../../../Config/config');
 const { getAppVersion } = require('./version');
 const socketEmitter = require('../../../event/socketEventEmitter');
@@ -35,7 +35,8 @@ const manifestFields = (manifest) => ({
     sidebar: manifest.sidebar || null,
     settingsPanel: manifest.settingsPanel || null,
     widgets: manifest.widgets || [],
-    hooks: manifest.hooks || [],
+    hooks: hookSpecOf(manifest).events,
+    webhookUrl: hookSpecOf(manifest).webhookUrl,
     appUrl: manifest.appUrl || '',
 });
 
@@ -54,7 +55,7 @@ async function listPlugins(companyId) {
 
     const plugins = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.PLUGINS,
-        data: [{ status: { $ne: 'uninstalled' } }],
+        data: [{ status: { $ne: 'uninstalled' } }, { webhookSecret: 0 }],
     }, 'find');
 
     myCache.set(cacheKey(companyId), plugins || [], 300);
@@ -64,7 +65,7 @@ async function listPlugins(companyId) {
 async function getPlugin(companyId, pluginId) {
     return MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.PLUGINS,
-        data: [{ pluginId }],
+        data: [{ pluginId }, { webhookSecret: 0 }],
     }, 'findOne');
 }
 
@@ -169,7 +170,7 @@ async function uninstallPlugin(companyId, pluginId) {
     if (plugin.bundled || bundledManifests().some((manifest) => manifest.id === pluginId)) {
         await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.PLUGINS,
-            data: [{ pluginId }, { $set: { status: 'uninstalled' } }],
+            data: [{ pluginId }, { $set: { status: 'uninstalled' }, $unset: { webhookSecret: '' } }],
         }, 'updateOne');
     } else {
         await MongoDbCrudOpration(companyId, {
@@ -182,6 +183,10 @@ async function uninstallPlugin(companyId, pluginId) {
         type: SCHEMA_TYPE.PLUGIN_SETTINGS,
         data: [{ pluginId }],
     }, 'deleteMany').catch((err) => logger.warn(`Plugin settings cleanup for ${pluginId}: ${err.message}`));
+    await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.PLUGIN_HOOK_LOGS,
+        data: [{ pluginId }],
+    }, 'deleteMany').catch((err) => logger.warn(`Plugin webhook history cleanup for ${pluginId}: ${err.message}`));
 
     clearPluginCache(companyId);
     if (plugin.status !== 'uninstalled') await adjustInstallCount(pluginId, -1);

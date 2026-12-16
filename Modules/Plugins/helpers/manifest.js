@@ -39,6 +39,14 @@ function isAppUrl(value) {
     return url.protocol === 'https:' || (url.protocol === 'http:' && LOCAL_HOSTS.includes(url.hostname));
 }
 
+/* A manifest names its hooks as a bare event list (logged, never delivered) or as { events, webhookUrl }. */
+function hookSpecOf(manifest) {
+    const hooks = manifest && manifest.hooks;
+    if (Array.isArray(hooks)) return { events: hooks, webhookUrl: '' };
+    if (hooks && typeof hooks === 'object') return { events: Array.isArray(hooks.events) ? hooks.events : [], webhookUrl: hooks.webhookUrl || '' };
+    return { events: [], webhookUrl: manifest && typeof manifest.webhookUrl === 'string' ? manifest.webhookUrl : '' };
+}
+
 function validateManifest(manifest) {
     const errors = [];
 
@@ -92,11 +100,14 @@ function validateManifest(manifest) {
         }
     }
     if (manifest.hooks) {
-        if (!Array.isArray(manifest.hooks)) {
-            errors.push('hooks must be an array');
+        const hooks = manifest.hooks;
+        if (!Array.isArray(hooks) && (typeof hooks !== 'object' || !Array.isArray(hooks.events))) {
+            errors.push('hooks must be an array of events or { events, webhookUrl }');
         } else {
-            const invalid = manifest.hooks.filter((h) => !VALID_HOOK_EVENTS.includes(h));
+            const { events, webhookUrl } = hookSpecOf(manifest);
+            const invalid = events.filter((h) => !VALID_HOOK_EVENTS.includes(h));
             if (invalid.length) errors.push(`Unknown hook events: ${invalid.join(', ')}`);
+            if (webhookUrl && !isAppUrl(webhookUrl)) errors.push('hooks.webhookUrl must be an https URL (http only on localhost)');
         }
     }
     if (manifest.entryPoints && typeof manifest.entryPoints !== 'object') {
@@ -146,4 +157,4 @@ function isCompatible(minAppVersion, currentVersion) {
     return semver.gte(clean, min);
 }
 
-module.exports = { validateManifest, isCompatible, isAppUrl, VALID_PERMISSIONS, VALID_CATEGORIES, VALID_PLUGIN_TYPES, VALID_HOOK_EVENTS };
+module.exports = { validateManifest, isCompatible, isAppUrl, hookSpecOf, VALID_PERMISSIONS, VALID_CATEGORIES, VALID_PLUGIN_TYPES, VALID_HOOK_EVENTS };

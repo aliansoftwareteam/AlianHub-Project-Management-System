@@ -42,7 +42,7 @@
 
 | Date | Step | Status | Notes |
 |------|------|--------|-------|
-| — | 3.1 Webhook delivery | Pending | Signed payloads, retry, delivery log |
+| 2026-12-16 | 3.1 Webhook delivery | Done | `helpers/pluginHooks.js` delivers domain events to `hooks.webhookUrl`, HMAC-signed with a per-installation secret sealed by `utils/secretField`; retries after 1s/5s/30s on 5xx, 429 and network errors; read scope required per event family; personal lists and conversations never sent; 100/min per plugin; `plugin_hook_logs` (30-day TTL); history, test and secret routes (admin); Webhooks tab on the plugin page; `e2e/specs/marketplace-webhooks.spec.js` |
 | — | 3.2 Dashboard widgets | Pending | iframe/counter/chart types on company dashboard |
 | — | 3.3 Time Tracking as bundled plugin | Pending | Extract existing feature into plugin manifest |
 | — | 3.4 Marketplace UX polish | Pending | Categories, screenshots, search, changelogs |

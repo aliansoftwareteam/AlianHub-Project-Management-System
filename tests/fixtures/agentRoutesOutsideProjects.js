@@ -78,7 +78,7 @@ const OUTSIDE_EVERY_PROJECT = {
     'installs, configures or publishes a plugin for the company, guarded by requireCompanyAdmin': [
         'POST /api/v2/plugins/:pluginId/activate', 'POST /api/v2/plugins/:pluginId/deactivate',
         'POST /api/v2/plugins/:pluginId/uninstall', 'POST /api/v2/plugins/install', 'POST /api/v2/plugins/:pluginId/update',
-        'POST /api/v2/registry/plugins',
+        'POST /api/v2/plugins/:pluginId/hooks/test', 'POST /api/v2/registry/plugins',
         'PUT /api/v2/plugins/:pluginId/config', 'PUT /api/v2/plugins/:pluginId/projects/:projectId',
     ],
     'stores or reads a file under the bucket\'s own rule; a task route attaches it': [

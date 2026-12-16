@@ -219,6 +219,20 @@ bundled plugin (Time Tracking), and polish the marketplace UX (categories, scree
 - Hook delivery log viewable in plugin settings ("Webhook History" tab).
 - Secret management: generate a webhook secret per plugin installation, stored encrypted.
 
+**As built**: `Modules/Plugins/helpers/pluginHooks.js` listens on the domain event bus and posts to
+`hooks.webhookUrl` (https, http only on localhost; a bare `hooks` list is still accepted and never
+delivered). Each body is signed like company webhooks (`X-AlianHub-Signature: sha256=<HMAC of the
+body>`) and carries `X-AlianHub-Delivery`, which stays the same across retries. Delivery goes
+through `safeFetch` with the webhook private-host allowlist and no redirects. A 5xx, 429 or network
+failure is retried after 1s, 5s and 30s (four attempts in all); other 4xx are not. A plugin receives
+an event only when it holds the read scope for it (`tasks:read` for task events, `comments:read` for
+comments, `projects:read` for projects and pages), and never for a task in a personal list or a
+conversation. 100 deliveries a minute per plugin per workspace; the rest are dropped with one warning.
+The secret is made on first use, sealed with `utils/secretField`, kept out of every plugin read, shown
+to admins through `GET …/hooks/secret`, and cleared on uninstall. Attempts go to `plugin_hook_logs`
+(30-day TTL, deleted on uninstall). The Webhooks tab on the plugin page shows the URL, events, secret,
+a test button and the last 50 attempts.
+
 ### 3.2 Dashboard widgets
 - Plugins with `widgets` manifest entries can render on the company dashboard.
 - Widget types: `iframe` (URL), `counter` (number + label), `chart` (data + chart type).
@@ -444,6 +458,7 @@ Compound unique index: `{companyId, pluginId, key}`.
 |--------|------|------|---------|
 | GET | `/api/v2/plugins/:pluginId/hooks/history` | Admin | Webhook delivery log |
 | POST | `/api/v2/plugins/:pluginId/hooks/test` | Admin | Test webhook delivery |
+| GET | `/api/v2/plugins/:pluginId/hooks/secret` | Admin | Reveal the installation's signing secret |
 | GET | `/api/v2/plugins/:pluginId/data` | Plugin API | List data keys |
 | GET | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Get value |
 | PUT | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Set value |

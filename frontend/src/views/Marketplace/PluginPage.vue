@@ -13,6 +13,9 @@
                 <button v-if="plugin.status === 'active' && isApp" class="mp-btn mp-btn--outline mp-btn--sm" :class="{ active: isPinned }" @click="togglePin" :title="isPinned ? $t('Marketplace.unpin_sidebar') : $t('Marketplace.pin_sidebar')">
                     {{ isPinned ? $t('Marketplace.pinned_sidebar') : $t('Marketplace.pin_sidebar') }}
                 </button>
+                <button v-if="hasWebhook && canManage" class="mp-btn mp-btn--outline mp-btn--sm" :class="{ active: activeTab === 'webhooks' }" data-test="pp-webhooks-tab" @click="activeTab = activeTab === 'webhooks' ? (isApp ? 'app' : 'about') : 'webhooks'">
+                    {{ $t('Marketplace.webhooks') }}
+                </button>
                 <button v-if="hasSettings && canManage" class="mp-btn mp-btn--outline mp-btn--sm" :class="{ active: activeTab === 'settings' }" @click="activeTab = activeTab === 'settings' ? (isApp ? 'app' : 'about') : 'settings'">
                     {{ $t('Marketplace.settings') }}
                 </button>
@@ -68,6 +71,10 @@
                 <p class="pp-app-placeholder-desc">{{ $t('Marketplace.app_no_url') }}</p>
                 <p class="pp-app-placeholder-hint">{{ $t('Marketplace.app_coming_soon') }}</p>
             </div>
+        </div>
+
+        <div v-else-if="activeTab === 'webhooks' && canManage && hasWebhook" class="pp-body">
+            <PluginWebhooks :plugin="plugin" />
         </div>
 
         <div v-else-if="activeTab === 'settings' && canManage" class="pp-body">
@@ -192,6 +199,7 @@ import { usePluginActions } from './pluginActions';
 import UninstallConfirm from './UninstallConfirm.vue';
 import { createPluginBridge } from './pluginBridge';
 import PluginSettingsForm from './PluginSettingsForm.vue';
+import PluginWebhooks from './PluginWebhooks.vue';
 import { settingsFieldsOf } from '@pluginSettings';
 import { apiRequest } from '@/services';
 import { useI18n } from 'vue-i18n';
@@ -224,6 +232,7 @@ const projectId = computed(() => (OBJECT_ID.test(String(route.query.projectId ||
 
 const isApp = computed(() => plugin.value?.pluginType === 'app');
 const hasSettings = computed(() => !!plugin.value?.settingsPanel);
+const hasWebhook = computed(() => !!plugin.value?.webhookUrl);
 const typedSettings = computed(() => settingsFieldsOf(plugin.value).length > 0);
 const pluginConfig = computed(() => ({ ...plugin.value?.config, ...pendingConfig.value }));
 const isPinned = computed(() => isPluginPinned(pluginId.value));

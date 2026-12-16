@@ -2,6 +2,7 @@ const ctrl = require('./controller');
 const registry = require('./controller/registry');
 const projectToggle = require('./controller/projectToggle');
 const bridge = require('./controller/bridge');
+const hooks = require('./controller/hooks');
 const { requireCompanyAdmin } = require('../../Config/permissionGuard');
 
 exports.init = (app) => {
@@ -14,6 +15,9 @@ exports.init = (app) => {
     app.put('/api/v2/plugins/:pluginId/config', requireCompanyAdmin(), ctrl.updateConfig);
     app.post('/api/v2/plugins/:pluginId/update', requireCompanyAdmin(), ctrl.update);
     app.post('/api/v2/plugins/:pluginId/bridge', bridge.call);
+    app.get('/api/v2/plugins/:pluginId/hooks/history', requireCompanyAdmin(), hooks.history);
+    app.post('/api/v2/plugins/:pluginId/hooks/test', requireCompanyAdmin(), hooks.test);
+    app.get('/api/v2/plugins/:pluginId/hooks/secret', requireCompanyAdmin(), hooks.secret);
 
     app.get('/api/v2/plugins/:pluginId/projects/:projectId', projectToggle.getProjectToggle);
     app.put('/api/v2/plugins/:pluginId/projects/:projectId', requireCompanyAdmin(), projectToggle.setProjectToggle);

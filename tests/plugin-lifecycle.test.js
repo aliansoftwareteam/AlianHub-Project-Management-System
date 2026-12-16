@@ -127,7 +127,7 @@ describe('uninstallPlugin', () => {
             .mockResolvedValueOnce({ modifiedCount: 1 })
             .mockResolvedValueOnce({ deletedCount: 0 });
         await lifecycle.uninstallPlugin(C, 'alianhub-pdf-tools');
-        expect(MongoDbCrudOpration.mock.calls[1][1].data).toEqual([{ pluginId: 'alianhub-pdf-tools' }, { $set: { status: 'uninstalled' } }]);
+        expect(MongoDbCrudOpration.mock.calls[1][1].data).toEqual([{ pluginId: 'alianhub-pdf-tools' }, { $set: { status: 'uninstalled' }, $unset: { webhookSecret: '' } }]);
         expect(MongoDbCrudOpration.mock.calls[1][2]).toBe('updateOne');
     });
 

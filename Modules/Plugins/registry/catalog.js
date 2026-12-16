@@ -1,7 +1,7 @@
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
 const logger = require('../../../Config/loggerConfig');
-const { validateManifest } = require('../helpers/manifest');
+const { validateManifest, hookSpecOf } = require('../helpers/manifest');
 const { SEED_PLUGINS } = require('./seed');
 
 // The catalog belongs to the instance, not to a company, so it lives in the global database.
@@ -27,7 +27,8 @@ const entryOf = (manifest) => ({
     projectToggle: Boolean(manifest.projectToggle),
     featured: Boolean(manifest.featured),
     tags: manifest.tags || [],
-    hooks: manifest.hooks || [],
+    hooks: hookSpecOf(manifest).events,
+    webhookUrl: hookSpecOf(manifest).webhookUrl,
     appUrl: manifest.appUrl || '',
     sidebar: manifest.sidebar || null,
     settingsPanel: manifest.settingsPanel || null,
@@ -117,7 +118,7 @@ function manifestOf(entry) {
         sidebar: entry.sidebar || null,
         settingsPanel: entry.settingsPanel || null,
         widgets: entry.widgets || [],
-        hooks: entry.hooks || [],
+        hooks: { events: entry.hooks || [], webhookUrl: entry.webhookUrl || '' },
         appUrl: entry.appUrl || '',
         changelog: entry.changelog || [],
     };

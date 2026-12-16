@@ -169,6 +169,7 @@ const SCHEMA_TYPE = {
     PLUGINS: "plugins",
     PLUGIN_REGISTRY: "plugin_registry",
     PLUGIN_SETTINGS: "plugin_settings",
+    PLUGIN_HOOK_LOGS: "plugin_hook_logs",
     SYSTEM: "_system",
     UPDATE_HISTORY: "update_history",
 }
