@@ -76,7 +76,7 @@
                     <button v-else class="mp-btn" @click="handleActivate">
                         {{ $t('Marketplace.activate') }}
                     </button>
-                    <button class="mp-btn mp-btn--outline mp-btn--danger" @click="handleUninstall">
+                    <button class="mp-btn mp-btn--outline mp-btn--danger" @click="confirming = plugin">
                         {{ $t('Marketplace.uninstall') }}
                     </button>
                 </div>
@@ -144,11 +144,12 @@
                 <button v-else class="mp-btn" @click="handleActivate">
                     {{ $t('Marketplace.activate') }}
                 </button>
-                <button class="mp-btn mp-btn--outline mp-btn--danger" @click="handleUninstall">
+                <button class="mp-btn mp-btn--outline mp-btn--danger" @click="confirming = plugin">
                     {{ $t('Marketplace.uninstall') }}
                 </button>
             </div>
         </div>
+        <UninstallConfirm v-if="confirming" :plugin="confirming" :busy="busy === 'uninstall'" @confirm="confirmUninstall" @cancel="confirming = null" />
     </div>
 </template>
 
@@ -162,12 +163,15 @@ import PluginIcon from './PluginIcon.vue';
 import PdfToolsApp from './PdfTools/PdfToolsApp.vue';
 import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
+import UninstallConfirm from './UninstallConfirm.vue';
 
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const canManage = useCanManagePlugins();
 const actions = usePluginActions();
+const { busy } = actions;
+const confirming = ref(null);
 const cid = computed(() => route.params.cid);
 const pluginId = computed(() => route.params.pluginId);
 const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).href;
@@ -246,8 +250,10 @@ async function saveConfig(configOverride) {
 const handleActivate = () => actions.activate(pluginId.value);
 const handleDeactivate = () => actions.deactivate(pluginId.value);
 
-async function handleUninstall() {
-    if (await actions.uninstall(pluginId.value)) router.push({ name: 'Marketplace', params: { cid: cid.value } });
+async function confirmUninstall() {
+    if (!(await actions.uninstall(pluginId.value))) return;
+    confirming.value = null;
+    router.push({ name: 'Marketplace', params: { cid: cid.value } });
 }
 
 let themeObserver;

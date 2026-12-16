@@ -21,7 +21,7 @@
                         <span class="pd-version">v{{ plugin.latestVersion || plugin.version }}</span>
                     </div>
                     <div v-if="canManage" class="pd-hero-actions">
-                        <button v-if="installed" class="mp-btn mp-btn--outline" @click="handleUninstall">{{ $t('Marketplace.uninstall') }}</button>
+                        <button v-if="installed" class="mp-btn mp-btn--outline" @click="confirming = plugin">{{ $t('Marketplace.uninstall') }}</button>
                         <button v-else class="mp-btn" @click="handleInstall">{{ $t('Marketplace.install') }}</button>
                     </div>
                 </div>
@@ -79,6 +79,7 @@
                 </div>
             </aside>
         </div>
+        <UninstallConfirm v-if="confirming" :plugin="confirming" :busy="busy === 'uninstall'" @confirm="confirmUninstall" @cancel="confirming = null" />
     </div>
 </template>
 
@@ -91,11 +92,14 @@ import { maskOf } from '@/utils/iconMask';
 import PluginIcon from './PluginIcon.vue';
 import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
+import UninstallConfirm from './UninstallConfirm.vue';
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const canManage = useCanManagePlugins();
 const actions = usePluginActions();
+const { busy } = actions;
+const confirming = ref(null);
 const cid = computed(() => route.params.cid);
 const pluginId = computed(() => route.params.pluginId);
 const backIcon = new URL('@/assets/images/svg/back_arrow.svg', import.meta.url).href;
@@ -124,7 +128,9 @@ async function fetchData() {
 }
 
 const handleInstall = () => actions.install(plugin.value);
-const handleUninstall = () => actions.uninstall(pluginId.value);
+async function confirmUninstall() {
+    if (await actions.uninstall(pluginId.value)) confirming.value = null;
+}
 const handleActivate = () => actions.activate(pluginId.value);
 const handleDeactivate = () => actions.deactivate(pluginId.value);
 

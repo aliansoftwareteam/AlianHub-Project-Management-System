@@ -45,7 +45,7 @@
                         <div class="mp-card-footer">
                             <span class="mp-card-cat">{{ plugin.category }}</span>
                             <template v-if="canManage">
-                                <button v-if="isInstalled(plugin.pluginId)" class="mp-btn mp-btn--outline" @click.stop="handleUninstall(plugin)">
+                                <button v-if="isInstalled(plugin.pluginId)" class="mp-btn mp-btn--outline" @click.stop="confirming = plugin">
                                     {{ $t('Marketplace.uninstall') }}
                                 </button>
                                 <button v-else class="mp-btn" @click.stop="handleInstall(plugin)">
@@ -57,6 +57,7 @@
                 </div>
             </section>
         </div>
+        <UninstallConfirm v-if="confirming" :plugin="confirming" :busy="busy === 'uninstall'" @confirm="confirmUninstall" @cancel="confirming = null" />
     </div>
 </template>
 
@@ -69,11 +70,14 @@ import { maskOf } from '@/utils/iconMask';
 import PluginIcon from './PluginIcon.vue';
 import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
+import UninstallConfirm from './UninstallConfirm.vue';
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const canManage = useCanManagePlugins();
 const actions = usePluginActions();
+const { busy } = actions;
+const confirming = ref(null);
 const cid = computed(() => route.params.cid);
 const homeIcon = new URL('@/assets/images/svg/Home.svg', import.meta.url).href;
 
@@ -134,7 +138,9 @@ async function fetchData() {
 }
 
 const handleInstall = (plugin) => actions.install(plugin);
-const handleUninstall = (plugin) => actions.uninstall(plugin.pluginId);
+async function confirmUninstall() {
+    if (await actions.uninstall(confirming.value.pluginId)) confirming.value = null;
+}
 
 function openDetail(plugin) {
     router.push({ name: 'PluginDetail', params: { cid: cid.value, pluginId: plugin.pluginId } });

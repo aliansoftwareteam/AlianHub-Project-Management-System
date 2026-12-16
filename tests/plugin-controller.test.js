@@ -51,6 +51,24 @@ describe('detail', () => {
         expect(res.body.data.name).toBe('Alpha');
     });
 
+    it('counts the projects that keep their own setting for a per-project plugin, leaving out the hook log', async () => {
+        MongoDbCrudOpration.mockResolvedValueOnce({ pluginId: 'a', projectToggle: true }).mockResolvedValueOnce(3);
+        const res = reply();
+        await controller.detail(req({ params: { pluginId: 'a' } }), res);
+        expect(res.body.data.projectSettings).toBe(3);
+        expect(MongoDbCrudOpration).toHaveBeenLastCalledWith(C, expect.objectContaining({
+            data: [{ pluginId: 'a', projectId: { $ne: '_hook_log' } }],
+        }), 'countDocuments');
+    });
+
+    it('does not count project settings for a plugin without a per-project toggle', async () => {
+        MongoDbCrudOpration.mockResolvedValueOnce({ pluginId: 'a', projectToggle: false });
+        const res = reply();
+        await controller.detail(req({ params: { pluginId: 'a' } }), res);
+        expect(res.body.data.projectSettings).toBe(0);
+        expect(MongoDbCrudOpration).toHaveBeenCalledTimes(1);
+    });
+
     it('returns 404 for unknown plugin', async () => {
         const res = reply();
         await controller.detail(req({ params: { pluginId: 'nope' } }), res);

@@ -16,7 +16,8 @@ exports.detail = async (req, res) => {
         const companyId = req.headers['companyid'];
         const plugin = await lifecycle.getPlugin(companyId, req.params.pluginId);
         if (!plugin) return res.status(404).json({ status: false, statusText: 'Plugin not found.' });
-        return res.json({ status: true, statusText: 'Plugin fetched.', data: plugin });
+        const projectSettings = plugin.projectToggle ? await lifecycle.countProjectSettings(companyId, req.params.pluginId) : 0;
+        return res.json({ status: true, statusText: 'Plugin fetched.', data: { ...(plugin.toObject ? plugin.toObject() : plugin), projectSettings } });
     } catch (error) {
         return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
     }

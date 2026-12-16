@@ -1615,7 +1615,10 @@ export default {
         "pin_sidebar": "Pin to sidebar",
         "pinned_sidebar": "Pinned",
         "unpin_sidebar": "Unpin from sidebar",
-        "admin_only": "Only workspace owners and admins can install or manage plugins. Contact your admin."
+        "admin_only": "Only workspace owners and admins can install or manage plugins. Contact your admin.",
+        "uninstall_title": "Uninstall {name}?",
+        "uninstall_body": "This will remove {name} and its settings from all projects. Continue?",
+        "uninstall_projects": "{n} project has its own setting for it. | {n} projects have their own setting for it."
     },
     "Palette": {
         "title": "Command palette",

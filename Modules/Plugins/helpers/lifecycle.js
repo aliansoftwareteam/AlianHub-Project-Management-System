@@ -41,6 +41,16 @@ async function getPlugin(companyId, pluginId) {
     }, 'findOne');
 }
 
+const HOOK_LOG_PROJECT = '_hook_log';
+
+async function countProjectSettings(companyId, pluginId) {
+    const count = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.PLUGIN_SETTINGS,
+        data: [{ pluginId, projectId: { $ne: HOOK_LOG_PROJECT } }],
+    }, 'countDocuments');
+    return Number(count) || 0;
+}
+
 async function installPlugin(companyId, manifest, userId) {
     const { valid, errors } = validateManifest(manifest);
     if (!valid) {
@@ -204,6 +214,7 @@ async function seedBundled(companyId) {
 module.exports = {
     listPlugins,
     getPlugin,
+    countProjectSettings,
     installPlugin,
     activatePlugin,
     deactivatePlugin,
