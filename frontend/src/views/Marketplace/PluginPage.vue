@@ -236,6 +236,7 @@ watch(pluginId, () => {
     pendingConfig.value = {};
     crashed.value = false;
     frameHeight.value = 0;
+    activeTab.value = plugin.value?.pluginType === 'app' ? 'app' : 'about';
 });
 
 /* Returning false stops a plugin's error at this page instead of reaching the app-wide handler. */

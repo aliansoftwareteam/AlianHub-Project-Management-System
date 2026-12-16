@@ -82,7 +82,7 @@
         </div>
 
         <div class="psf__actions">
-            <button type="submit" class="mp-btn" :disabled="busy" data-test="plugin-settings-save">{{ busy ? '…' : $t('Marketplace.save_settings') }}</button>
+            <button type="submit" class="ah-btn ah-btn--primary" :disabled="busy" data-test="plugin-settings-save">{{ busy ? '…' : $t('Marketplace.save_settings') }}</button>
         </div>
     </form>
 </template>
@@ -169,7 +169,11 @@ function submit(event) {
 .psf__choices { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .psf__choice { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); cursor: pointer; }
 .psf__color { display: flex; align-items: center; gap: 8px; }
-.psf__swatch { width: 38px; height: 38px; padding: 2px; border: 1.5px solid var(--border); border-radius: var(--r-input); background: var(--surface); cursor: pointer; }
+/* index.css pins every colour input to 12px with !important. */
+.psf__swatch { flex: none; width: 38px !important; height: 38px !important; padding: 3px !important; border: 1.5px solid var(--border); border-radius: var(--r-input); background: var(--surface); cursor: pointer; appearance: none; }
+.psf__swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.psf__swatch::-webkit-color-swatch { border: 0; border-radius: 5px; }
+.psf__swatch::-moz-color-swatch { border: 0; border-radius: 5px; }
 .psf__hex { max-width: 120px; font-family: var(--font-mono); }
 .psf__actions { display: flex; justify-content: flex-start; }
 </style>
