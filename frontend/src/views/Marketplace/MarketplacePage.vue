@@ -63,6 +63,7 @@
                         <p class="mp-card-desc">{{ plugin.description }}</p>
                         <div class="mp-card-footer">
                             <span class="mp-card-cat">{{ plugin.category }}</span>
+                            <span class="mp-card-installs" data-test="mp-install-count">{{ $t('Marketplace.install_count', { n: plugin.installCount || 0 }, plugin.installCount || 0) }}</span>
                             <template v-if="canManage">
                                 <button v-if="isInstalled(plugin.pluginId)" class="mp-btn mp-btn--outline" @click.stop="confirming = plugin">
                                     {{ $t('Marketplace.uninstall') }}
@@ -81,7 +82,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiRequest } from '@/services';
 import { useStore } from 'vuex';
@@ -152,6 +153,11 @@ function clearFilters() {
     activeCategory.value = 'all';
 }
 
+async function refreshCounts() {
+    const res = await apiRequest('get', '/api/v2/registry/plugins').catch(() => null);
+    if (res?.data?.data) registryPlugins.value = res.data.data;
+}
+
 async function fetchData() {
     loading.value = true;
     registryFailed.value = false;
@@ -176,6 +182,8 @@ async function confirmUninstall() {
 function openDetail(plugin) {
     router.push({ name: 'PluginDetail', params: { cid: cid.value, pluginId: plugin.pluginId } });
 }
+
+watch(() => installedPlugins.value.map((p) => p.pluginId).join(), () => { if (!loading.value) refreshCounts(); });
 
 onMounted(fetchData);
 </script>
@@ -224,6 +232,7 @@ onMounted(fetchData);
 
 .mp-card-footer { display: flex; align-items: center; justify-content: space-between; }
 .mp-card-cat { font-size: 11px; color: var(--ink-muted); text-transform: capitalize; }
+.mp-card-installs { margin-left: auto; margin-right: 10px; font-size: 11px; color: var(--ink-muted); }
 
 .mp-btn { padding: 6px 14px; font-size: 13px; font-weight: 500; border: none; border-radius: 6px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
 .mp-btn:hover { opacity: 0.9; }

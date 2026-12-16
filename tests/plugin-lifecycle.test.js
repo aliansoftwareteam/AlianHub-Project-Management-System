@@ -3,11 +3,13 @@ jest.mock('../Config/config', () => ({ myCache: { get: jest.fn(), set: jest.fn()
 jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn() }));
 jest.mock('../Config/loggerConfig', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 jest.mock('../Modules/Plugins/helpers/version', () => ({ getAppVersion: () => '14.36.0' }));
+jest.mock('../Modules/Plugins/registry/catalog', () => ({ adjustInstallCount: jest.fn() }));
 
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const { myCache } = require('../Config/config');
 const socketEmitter = require('../event/socketEventEmitter');
 const lifecycle = require('../Modules/Plugins/helpers/lifecycle');
+const { adjustInstallCount } = require('../Modules/Plugins/registry/catalog');
 
 const C = '6f0000000000000000000c01';
 const USER = '6f0000000000000000000001';
@@ -131,6 +133,29 @@ describe('uninstallPlugin', () => {
 
     it('throws 404 for missing plugin', async () => {
         await expect(lifecycle.uninstallPlugin(C, 'gone')).rejects.toThrow(/not found/);
+    });
+});
+
+describe('install count', () => {
+    it('goes up on an install and on a reinstall', async () => {
+        await lifecycle.installPlugin(C, validManifest(), USER);
+        MongoDbCrudOpration.mockResolvedValueOnce({ pluginId: 'test-plugin', status: 'uninstalled' });
+        await lifecycle.installPlugin(C, validManifest(), USER);
+        expect(adjustInstallCount.mock.calls).toEqual([['test-plugin', 1], ['test-plugin', 1]]);
+    });
+
+    it('goes down on an uninstall, but not for a plugin that was already uninstalled', async () => {
+        MongoDbCrudOpration.mockResolvedValueOnce({ pluginId: 'p', bundled: false, status: 'active' });
+        await lifecycle.uninstallPlugin(C, 'p');
+        MongoDbCrudOpration.mockResolvedValueOnce({ pluginId: 'p', bundled: true, status: 'uninstalled' });
+        await lifecycle.uninstallPlugin(C, 'p');
+        expect(adjustInstallCount.mock.calls).toEqual([['p', -1]]);
+    });
+
+    it('does not move for a refused install', async () => {
+        MongoDbCrudOpration.mockResolvedValueOnce({ pluginId: 'test-plugin', status: 'active' });
+        await expect(lifecycle.installPlugin(C, validManifest(), USER)).rejects.toThrow(/already installed/);
+        expect(adjustInstallCount).not.toHaveBeenCalled();
     });
 });
 

@@ -78,6 +78,10 @@
                         <span class="pd-meta-label">{{ $t('Marketplace.version') }}</span>
                         <span class="pd-meta-value">{{ plugin.latestVersion || plugin.version }}</span>
                     </div>
+                    <div class="pd-meta-row">
+                        <span class="pd-meta-label">{{ $t('Marketplace.installs') }}</span>
+                        <span class="pd-meta-value" data-test="pd-install-count">{{ plugin.installCount || 0 }}</span>
+                    </div>
                     <div v-if="plugin.minAppVersion" class="pd-meta-row">
                         <span class="pd-meta-label">{{ $t('Marketplace.min_version') }}</span>
                         <span class="pd-meta-value">{{ plugin.minAppVersion }}</span>
@@ -102,7 +106,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
@@ -157,6 +161,12 @@ async function confirmUninstall() {
 }
 const handleActivate = () => actions.activate(pluginId.value);
 const handleDeactivate = () => actions.deactivate(pluginId.value);
+
+watch(installed, async () => {
+    if (loading.value || !plugin.value) return;
+    const res = await apiRequest('get', `/api/v2/registry/plugins/${pluginId.value}`).catch(() => null);
+    if (res?.data?.data) plugin.value = res.data.data;
+});
 
 onMounted(fetchData);
 </script>

@@ -1656,6 +1656,8 @@ export default {
         reload: "Reload",
         no_project_plugins: "No active plugins can be turned on or off per project.",
         toggle_load_failed: "Couldn't load this project's plugin settings.",
+        install_count: "{n} install | {n} installs",
+        installs: "Installs",
     },
     Palette: {
         title: "Command palette",

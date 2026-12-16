@@ -7,6 +7,7 @@ const socketEmitter = require('../../../event/socketEventEmitter');
 const path = require('path');
 const fs = require('fs');
 const logger = require('../../../Config/loggerConfig');
+const { adjustInstallCount } = require('../registry/catalog');
 
 const BUNDLED_DIR = path.join(__dirname, '..', 'bundled');
 const CACHE_PREFIX = 'plugins';
@@ -76,6 +77,7 @@ async function installPlugin(companyId, manifest, userId) {
             data: [{ pluginId: manifest.id }, { $set: { status: 'active', installedAt: new Date(), installedBy: userId, version: manifest.version } }],
         }, 'updateOne');
         clearPluginCache(companyId);
+        await adjustInstallCount(manifest.id, 1);
         const reinstalled = { ...existing.toObject ? existing.toObject() : existing, status: 'active' };
         emitPluginEvent(companyId, { action: 'installed', plugin: reinstalled });
         return reinstalled;
@@ -113,6 +115,7 @@ async function installPlugin(companyId, manifest, userId) {
     }, 'save');
 
     clearPluginCache(companyId);
+    await adjustInstallCount(manifest.id, 1);
     emitPluginEvent(companyId, { action: 'installed', plugin: doc });
     return doc;
 }
@@ -171,6 +174,7 @@ async function uninstallPlugin(companyId, pluginId) {
     }, 'deleteMany').catch((err) => logger.warn(`Plugin settings cleanup for ${pluginId}: ${err.message}`));
 
     clearPluginCache(companyId);
+    if (plugin.status !== 'uninstalled') await adjustInstallCount(pluginId, -1);
     emitPluginEvent(companyId, { action: 'uninstalled', pluginId });
     return { removed: true };
 }
