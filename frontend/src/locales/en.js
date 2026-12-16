@@ -1658,6 +1658,11 @@ export default {
         toggle_load_failed: "Couldn't load this project's plugin settings.",
         install_count: "{n} install | {n} installs",
         installs: "Installs",
+        status_active: "Active",
+        status_inactive: "Inactive",
+        status_error: "Error",
+        status_uninstalled: "Uninstalled",
+        cat_design: "Design",
     },
     Palette: {
         title: "Command palette",

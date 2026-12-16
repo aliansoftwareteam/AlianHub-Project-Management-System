@@ -59,7 +59,7 @@
                     <h3>{{ $t('Marketplace.status') }}</h3>
                     <div class="pd-status-row">
                         <span class="pd-status-dot" :class="installedData.status"></span>
-                        <span>{{ installedData.status }}</span>
+                        <span>{{ $t('Marketplace.status_' + installedData.status) }}</span>
                         <template v-if="canManage">
                             <button v-if="installedData.status === 'active'" class="mp-btn mp-btn--outline mp-btn--sm" @click="handleDeactivate">{{ $t('Marketplace.deactivate') }}</button>
                             <button v-else class="mp-btn mp-btn--sm" @click="handleActivate">{{ $t('Marketplace.activate') }}</button>
@@ -72,7 +72,7 @@
                 <div class="pd-meta">
                     <div class="pd-meta-row">
                         <span class="pd-meta-label">{{ $t('Marketplace.category') }}</span>
-                        <span class="pd-meta-value">{{ plugin.category }}</span>
+                        <span class="pd-meta-value">{{ $t('Marketplace.cat_' + (plugin.category || 'other')) }}</span>
                     </div>
                     <div class="pd-meta-row">
                         <span class="pd-meta-label">{{ $t('Marketplace.version') }}</span>

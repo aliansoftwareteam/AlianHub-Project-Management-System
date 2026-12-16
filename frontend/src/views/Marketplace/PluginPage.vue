@@ -5,7 +5,7 @@
                 <span class="ah-mask-icon" :style="maskOf(backIcon)" aria-hidden="true"></span>
             </button>
             <h1 class="pp-title">{{ plugin?.name || $t('Marketplace.loading') }}</h1>
-            <span v-if="plugin" class="pp-status-badge" :class="plugin.status">{{ plugin.status }}</span>
+            <span v-if="plugin" class="pp-status-badge" :class="plugin.status">{{ $t('Marketplace.status_' + plugin.status) }}</span>
             <div v-if="plugin" class="pp-topbar-actions">
                 <button v-if="isApp && activeTab !== 'app'" class="mp-btn mp-btn--sm" @click="activeTab = 'app'">
                     {{ $t('Marketplace.open_app') }}
@@ -125,7 +125,7 @@
                         <span class="pp-meta-label">{{ $t('Marketplace.status') }}</span>
                         <span class="pp-meta-value">
                             <span class="pp-dot" :class="plugin.status"></span>
-                            {{ plugin.status }}
+                            {{ $t('Marketplace.status_' + plugin.status) }}
                         </span>
                     </div>
                     <div class="pp-meta-item">
@@ -134,7 +134,7 @@
                     </div>
                     <div class="pp-meta-item">
                         <span class="pp-meta-label">{{ $t('Marketplace.category') }}</span>
-                        <span class="pp-meta-value pp-capitalize">{{ plugin.category }}</span>
+                        <span class="pp-meta-value">{{ $t('Marketplace.cat_' + (plugin.category || 'other')) }}</span>
                     </div>
                     <div v-if="plugin.author" class="pp-meta-item">
                         <span class="pp-meta-label">{{ $t('Marketplace.by') }}</span>
@@ -363,7 +363,6 @@ onBeforeUnmount(() => {
 .pp-meta-item { display: flex; flex-direction: column; gap: 2px; }
 .pp-meta-label { font-size: 11px; color: var(--ink-muted); }
 .pp-meta-value { font-size: 13px; color: var(--ink); font-weight: 500; display: flex; align-items: center; gap: 6px; }
-.pp-capitalize { text-transform: capitalize; }
 
 .pp-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .pp-dot.active { background: var(--success); }

@@ -62,7 +62,7 @@
                         </div>
                         <p class="mp-card-desc">{{ plugin.description }}</p>
                         <div class="mp-card-footer">
-                            <span class="mp-card-cat">{{ plugin.category }}</span>
+                            <span class="mp-card-cat">{{ $t('Marketplace.cat_' + (plugin.category || 'other')) }}</span>
                             <span class="mp-card-installs" data-test="mp-install-count">{{ $t('Marketplace.install_count', { n: plugin.installCount || 0 }, plugin.installCount || 0) }}</span>
                             <template v-if="canManage">
                                 <button v-if="isInstalled(plugin.pluginId)" class="mp-btn mp-btn--outline" @click.stop="confirming = plugin">
@@ -118,6 +118,7 @@ const categories = [
     { key: 'reporting' },
     { key: 'integrations' },
     { key: 'communication' },
+    { key: 'design' },
     { key: 'development' },
     { key: 'analytics' },
     { key: 'automation' },

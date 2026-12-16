@@ -1634,7 +1634,12 @@ export default {
         "no_project_plugins": "No active plugins can be turned on or off per project.",
         "toggle_load_failed": "Couldn't load this project's plugin settings.",
         "install_count": "{n} install | {n} installs",
-        "installs": "Installs"
+        "installs": "Installs",
+        "status_active": "Active",
+        "status_inactive": "Inactive",
+        "status_error": "Error",
+        "status_uninstalled": "Uninstalled",
+        "cat_design": "Design"
     },
     "Palette": {
         "title": "Command palette",
