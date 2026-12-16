@@ -51,8 +51,8 @@
 
         <PdfToolsApp v-else-if="isApp && activeTab === 'app' && pluginId === 'alianhub-pdf-tools'" :key="appKey" />
 
-        <div v-else-if="isApp && activeTab === 'app'" :key="appKey" class="pp-app-shell">
-            <div v-if="plugin.appUrl" class="pp-iframe-wrap">
+        <div v-else-if="isApp && activeTab === 'app'" :key="appKey" class="pp-app-shell" :class="{ 'pp-app-shell--scroll': frameHeight }">
+            <div v-if="plugin.appUrl" class="pp-iframe-wrap" :class="{ 'pp-iframe-wrap--sized': frameHeight }" :style="frameHeight ? { height: frameHeight + 'px' } : null">
                 <iframe
                     ref="appFrame"
                     :src="plugin.appUrl"
@@ -189,6 +189,10 @@ import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
 import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
 import UninstallConfirm from './UninstallConfirm.vue';
+import { createPluginBridge } from './pluginBridge';
+import { apiRequest } from '@/services';
+import { useI18n } from 'vue-i18n';
+import { useAppVersion } from '@/composable/useAppVersion';
 
 const route = useRoute();
 const router = useRouter();
@@ -209,6 +213,11 @@ const appKey = ref(0);
 const appFrame = ref(null);
 const activeTab = ref('about');
 const pendingConfig = ref({});
+const frameHeight = ref(0);
+const { locale } = useI18n();
+const { version: appVersion } = useAppVersion();
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
+const projectId = computed(() => (OBJECT_ID.test(String(route.query.projectId || '')) ? String(route.query.projectId) : null));
 
 const isApp = computed(() => plugin.value?.pluginType === 'app');
 const hasSettings = computed(() => !!plugin.value?.settingsPanel);
@@ -222,6 +231,7 @@ watch(() => plugin.value?.pluginType, (type) => {
 watch(pluginId, () => {
     pendingConfig.value = {};
     crashed.value = false;
+    frameHeight.value = 0;
 });
 
 /* Returning false stops a plugin's error at this page instead of reaching the app-wide handler. */
@@ -251,52 +261,53 @@ function fetchData() {
     if (!store.getters['plugins/loaded']) store.dispatch('plugins/fetchPlugins');
 }
 
-function iframeOrigin() {
-    try { return plugin.value?.appUrl ? new URL(plugin.value.appUrl).origin : null; } catch { return null; }
+const currentTheme = () => document.documentElement.getAttribute('data-theme') || 'light';
+
+function bridgeContext() {
+    return {
+        companyId: cid.value,
+        projectId: projectId.value,
+        userId: store.getters['settings/companyUserDetail']?.userId || localStorage.getItem('userId') || null,
+        locale: locale.value,
+        theme: currentTheme(),
+        pluginId: plugin.value.pluginId,
+        permissions: [...(plugin.value.permissions || [])],
+        appVersion: appVersion.value,
+    };
 }
+
+function navigateFromApp(path) {
+    const target = router.resolve(path);
+    if (!target.matched.length || String(target.name || '').startsWith('404') || target.params.cid !== cid.value) return false;
+    router.push(target.fullPath);
+    return true;
+}
+
+const bridge = computed(() => (plugin.value?.appUrl ? createPluginBridge({
+    plugin: plugin.value,
+    target: () => appFrame.value?.contentWindow || null,
+    context: bridgeContext,
+    callApi: (method, args) => apiRequest('post', `/api/v2/plugins/${encodeURIComponent(plugin.value.pluginId)}/bridge`, { method, args }).then((res) => res.data.data),
+    navigate: navigateFromApp,
+    resize: (height) => { frameHeight.value = height; },
+    onError: () => { crashed.value = true; },
+}) : null));
 
 function onIframeLoad() {
-    if (!appFrame.value?.contentWindow || !plugin.value) return;
-    const origin = iframeOrigin();
-    appFrame.value.contentWindow.postMessage({
-        type: 'alianhub:init',
-        pluginId: plugin.value.pluginId,
-        companyId: cid.value,
-        config: plugin.value.config || {},
-        theme: document.documentElement.getAttribute('data-theme') || 'light',
-        locale: document.documentElement.getAttribute('lang') || 'en',
-    }, origin || '*');
+    frameHeight.value = 0;
+    bridge.value?.sendInit();
 }
 
-function handleThemeChange() {
-    if (!appFrame.value?.contentWindow) return;
-    const origin = iframeOrigin();
-    appFrame.value.contentWindow.postMessage({
-        type: 'alianhub:theme',
-        theme: document.documentElement.getAttribute('data-theme') || 'light',
-    }, origin || '*');
-}
-
-function handlePluginMessage(event) {
-    if (!event.data?.type?.startsWith('alianhub-plugin:')) return;
-    const origin = iframeOrigin();
-    if (origin && event.origin !== origin) return;
-    const action = event.data.type.replace('alianhub-plugin:', '');
-    if (action === 'navigate') {
-        router.push(event.data.route);
-    } else if (action === 'config-update') {
-        saveConfig(event.data.config);
-    } else if (action === 'error') {
-        crashed.value = true;
-    }
-}
+const handlePluginMessage = (event) => bridge.value?.handleMessage(event);
+const sendContextChanged = () => bridge.value?.sendContextChanged();
+watch([projectId, locale], sendContextChanged);
 
 function updateConfigField(key, value) {
     pendingConfig.value = { ...pendingConfig.value, [key]: value };
 }
 
-async function saveConfig(configOverride) {
-    if (await actions.saveConfig(pluginId.value, configOverride || pluginConfig.value)) pendingConfig.value = {};
+async function saveConfig() {
+    if (await actions.saveConfig(pluginId.value, pluginConfig.value)) pendingConfig.value = {};
 }
 
 const handleActivate = () => actions.activate(pluginId.value);
@@ -312,7 +323,7 @@ let themeObserver;
 onMounted(() => {
     fetchData();
     window.addEventListener('message', handlePluginMessage);
-    themeObserver = new MutationObserver(handleThemeChange);
+    themeObserver = new MutationObserver(sendContextChanged);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 });
 
@@ -336,6 +347,8 @@ onBeforeUnmount(() => {
 
 .pp-app-shell { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 .pp-iframe-wrap { flex: 1; position: relative; }
+.pp-iframe-wrap--sized { flex: none; }
+.pp-app-shell--scroll { overflow-y: auto; }
 .pp-iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: var(--surface); }
 
 .pp-app-placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 40px; }

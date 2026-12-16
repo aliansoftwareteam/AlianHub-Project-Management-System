@@ -83,8 +83,12 @@ workspace context and can call the Plugin API with its manifest permissions enfo
 - Keep the existing `sandbox="allow-scripts allow-forms allow-same-origin"` on the iframe.
   Do NOT add `allow-top-navigation`. Full origin isolation (serving from a subdomain) is
   Phase 4 / developer platform scope.
-- Server-side: API calls from the bridge go through the same `pluginApi` with manifest
-  permission checks. No new server endpoints — the bridge handler calls existing helpers.
+- Server-side: the host relays each call to `POST /api/v2/plugins/:pluginId/bridge`, which runs it
+  through `pluginApi` (manifest permissions) and `Modules/Mcp/visibility` (what the signed-in person
+  can open), with named-field filters only (no operators), safe fields and a capped limit. Settings
+  are not readable over the bridge.
+- `appUrl` must be `https` (`http` only on localhost): a `javascript:` or `data:` URL in the iframe
+  would run as AlianHub itself.
 
 **Files**:
 - `frontend/src/views/Marketplace/PluginPage.vue` — replace "not available" with the
@@ -415,6 +419,7 @@ Compound unique index: `{companyId, pluginId, key}`.
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | POST | `/api/v2/plugins/:pluginId/update` | Admin | Update to latest version |
+| POST | `/api/v2/plugins/:pluginId/bridge` | Member | An app plugin's Plugin API call, relayed by the host bridge; scoped to what the caller can open and to the manifest |
 
 ### Phase 3 additions
 

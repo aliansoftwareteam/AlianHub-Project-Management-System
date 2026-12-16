@@ -12,47 +12,37 @@ function createPluginApi(companyId, plugin) {
         }
     };
 
+    const find = (type, query, projection, options) => MongoDbCrudOpration(companyId, {
+        type,
+        data: projection ? [query, projection, options] : [query],
+    }, 'find');
+
     return {
         pluginId: plugin.pluginId,
 
-        async getTasks(query = {}) {
+        async getTasks(query = {}, projection, options) {
             assert('tasks:read');
-            return MongoDbCrudOpration(companyId, {
-                type: SCHEMA_TYPE.TASKS,
-                data: [query],
-            }, 'find');
+            return find(SCHEMA_TYPE.TASKS, query, projection, options);
         },
 
-        async getProjects(query = {}) {
+        async getProjects(query = {}, projection, options) {
             assert('projects:read');
-            return MongoDbCrudOpration(companyId, {
-                type: SCHEMA_TYPE.PROJECTS,
-                data: [query],
-            }, 'find');
+            return find(SCHEMA_TYPE.PROJECTS, query, projection, options);
         },
 
-        async getUsers(query = {}) {
+        async getUsers(query = {}, projection, options) {
             assert('users:read');
-            return MongoDbCrudOpration(companyId, {
-                type: SCHEMA_TYPE.COMPANY_USERS,
-                data: [query],
-            }, 'find');
+            return find(SCHEMA_TYPE.COMPANY_USERS, query, projection, options);
         },
 
-        async getComments(query = {}) {
+        async getComments(query = {}, projection, options) {
             assert('comments:read');
-            return MongoDbCrudOpration(companyId, {
-                type: SCHEMA_TYPE.COMMENTS,
-                data: [query],
-            }, 'find');
+            return find(SCHEMA_TYPE.COMMENTS, query, projection, options);
         },
 
-        async getSettings(query = {}) {
+        async getSettings(query = {}, projection, options) {
             assert('settings:read');
-            return MongoDbCrudOpration(companyId, {
-                type: SCHEMA_TYPE.SETTINGS,
-                data: [query],
-            }, 'find');
+            return find(SCHEMA_TYPE.SETTINGS, query, projection, options);
         },
 
         getConfig() {

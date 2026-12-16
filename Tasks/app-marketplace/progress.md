@@ -34,7 +34,7 @@
 
 | Date | Step | Status | Notes |
 |------|------|--------|-------|
-| — | 2.1 App runtime bridge | Pending | postMessage SDK: init, context-changed, api calls, origin check |
+| 2026-12-16 | 2.1 App runtime bridge | Done | `pluginBridge.js` (alianhub:v1 envelopes, origin + source check, permission precheck, in-app navigate, capped resize); `POST /api/v2/plugins/:pluginId/bridge` reads through `Mcp/visibility` scope with named-field filters and safe fields; appUrl must be https (http on localhost); `e2e/specs/marketplace-bridge.spec.js` |
 | — | 2.2 Plugin update mechanism | Pending | Version check, permission diff, config merge, minAppVersion |
 | — | 2.3 Typed settings form | Pending | Generic renderer from settingsPanel.fields, validation |
 

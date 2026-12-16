@@ -25,6 +25,17 @@ const VALID_HOOK_EVENTS = [
     'page.created', 'page.updated',
 ];
 
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/* An app runs in an iframe beside the user's session: a javascript: or data: URL would run as AlianHub itself. */
+function isAppUrl(value) {
+    if (typeof value !== 'string') return false;
+    let url;
+    try { url = new URL(value); } catch { return false; }
+    if (url.username || url.password) return false;
+    return url.protocol === 'https:' || (url.protocol === 'http:' && LOCAL_HOSTS.includes(url.hostname));
+}
+
 function validateManifest(manifest) {
     const errors = [];
 
@@ -62,9 +73,9 @@ function validateManifest(manifest) {
         if (!manifest.sidebar) {
             errors.push('Standalone apps must declare a sidebar entry');
         }
-        if (manifest.appUrl && typeof manifest.appUrl !== 'string') {
-            errors.push('appUrl must be a string URL');
-        }
+    }
+    if (manifest.appUrl && !isAppUrl(manifest.appUrl)) {
+        errors.push('appUrl must be an https URL (http only on localhost)');
     }
     if (manifest.hooks) {
         if (!Array.isArray(manifest.hooks)) {
@@ -120,4 +131,4 @@ function isCompatible(minAppVersion, currentVersion) {
     return semver.gte(clean, min);
 }
 
-module.exports = { validateManifest, isCompatible, VALID_PERMISSIONS, VALID_CATEGORIES, VALID_PLUGIN_TYPES, VALID_HOOK_EVENTS };
+module.exports = { validateManifest, isCompatible, isAppUrl,VALID_PERMISSIONS, VALID_CATEGORIES, VALID_PLUGIN_TYPES, VALID_HOOK_EVENTS };

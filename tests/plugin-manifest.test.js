@@ -84,6 +84,20 @@ describe('validateManifest', () => {
         expect(errors[0]).toMatch(/widgets\[0\].label is required/);
     });
 
+    it('accepts an https appUrl, and http only on localhost', () => {
+        for (const appUrl of ['https://apps.example.test/board', 'http://localhost:5173/', 'http://127.0.0.1:4200/app.html']) {
+            expect(validateManifest({ ...base(), appUrl }).valid).toBe(true);
+        }
+    });
+
+    it('rejects an appUrl that would run as AlianHub or leave TLS off', () => {
+        for (const appUrl of ['javascript:alert(1)', 'data:text/html,<script>1</script>', 'http://apps.example.test/', '/relative', 'https://user:pw@apps.example.test/', 42]) {
+            const { valid, errors } = validateManifest({ ...base(), appUrl });
+            expect(valid).toBe(false);
+            expect(errors).toContain('appUrl must be an https URL (http only on localhost)');
+        }
+    });
+
     it('collects multiple errors at once', () => {
         const { errors } = validateManifest({ version: 'bad' });
         expect(errors.length).toBeGreaterThanOrEqual(2);
