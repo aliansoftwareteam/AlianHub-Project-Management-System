@@ -239,6 +239,19 @@ a test button and the last 50 attempts.
 - Dashboard "Add Widget" menu includes installed plugin widgets.
 - Widgets receive the same `alianhub:v1:init` postMessage as app iframes (from 2.1).
 
+**As built**: a manifest's `widgets` are `{ key, label, type, description?, size?: { w, h } }` plus
+`url` for `iframe` or `dataUrl` (and an optional `chartType`) for `counter` and `chart`; both URLs
+follow the appUrl rule, and the rules live in `Modules/Plugins/helpers/widgets.js` (at most 10,
+keys unique, size on the 12-column grid). Counter and chart data come from
+`GET /api/v2/plugins/:pluginId/widgets/:key/data`, open to any workspace member: the server POSTs a
+body signed with the plugin's webhook secret to `dataUrl` (safeFetch, private-host allowlist, no
+redirects, 5s, 64 KB), checks the answer (`{ value, label?, unit?, trend? }`, or `{ chartType?,
+labels, series: [{ name, values }] }` with one number per label, at most 50 labels and 5 series) and
+caches it for 60 seconds per workspace. The dashboard's Add card picker lists active plugins'
+widgets under "From your plugins" as `plugin:<pluginId>:<key>` cards; `PluginWidgetCard.vue` draws
+a counter, an ApexCharts chart in the theme's colours, or a sandboxed iframe that gets the app init
+envelope with `widgetKey` added. A card whose plugin is deactivated or removed is hidden.
+
 ### 3.3 Time Tracking as bundled plugin
 - Extract Time Tracking into a bundled plugin manifest in `Modules/Plugins/bundled/`.
 - The existing Time Tracking module stays as-is — the plugin manifest just wires it into
@@ -463,6 +476,7 @@ Compound unique index: `{companyId, pluginId, key}`.
 | GET | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Get value |
 | PUT | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Set value |
 | DELETE | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Delete value |
+| GET | `/api/v2/plugins/:pluginId/widgets/:key/data` | User | A counter or chart widget's data, from the plugin |
 | GET | `/api/v2/registry/categories` | User | List categories with counts |
 | GET | `/api/v2/registry/featured` | User | Featured plugins |
 

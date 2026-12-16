@@ -1,5 +1,6 @@
 const semver = require('semver');
 const { validateFields } = require('./settingsFields');
+const { validateWidgets } = require('./widgets');
 
 const VALID_PERMISSIONS = [
     'tasks:read', 'tasks:write',
@@ -135,16 +136,7 @@ function validateManifest(manifest) {
             errors.push(...validateFields(manifest.settingsPanel.fields));
         }
     }
-    if (manifest.widgets) {
-        if (!Array.isArray(manifest.widgets)) {
-            errors.push('widgets must be an array');
-        } else {
-            manifest.widgets.forEach((w, i) => {
-                if (!w.key || typeof w.key !== 'string') errors.push(`widgets[${i}].key is required`);
-                if (!w.label || typeof w.label !== 'string') errors.push(`widgets[${i}].label is required`);
-            });
-        }
-    }
+    if (manifest.widgets) errors.push(...validateWidgets(manifest.widgets, isAppUrl));
 
     return { valid: errors.length === 0, errors };
 }

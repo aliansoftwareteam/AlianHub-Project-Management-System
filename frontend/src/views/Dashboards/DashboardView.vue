@@ -145,6 +145,8 @@
 
         <CardPicker
             v-if="pickerOpen"
+            :entries="catalog"
+            :families="families"
             :added="cards.map((c) => c.componentId)"
             @add="addCard"
             @close="pickerOpen = false"
@@ -220,8 +222,9 @@ import CardPicker from './CardPicker.vue';
 import CardSettings from './CardSettings.vue';
 import ConfirmDelete from '@/components/atom/ConfirmDelete/ConfirmDelete.vue';
 import { showUndoToast } from '@/composable/useUndoToast';
-import { catalogEntry, PERIOD_OPTIONS } from '@/plugins/dashboard/cardCatalog';
+import { CARD_CATALOG, CARD_FAMILIES, PERIOD_OPTIONS } from '@/plugins/dashboard/cardCatalog';
 import { cardComponent } from '@/plugins/dashboard/cardRegistry';
+import { PLUGIN_FAMILY, pluginWidgetEntries, isWidgetCardKey } from '@/plugins/dashboard/pluginWidgets';
 import { useLookLength } from '@/utils/lookTokens';
 import {
     fetchDashboard, patchDashboard, saveDashboardCards, duplicateDashboard, removeDashboard, makeCardUid,
@@ -231,7 +234,7 @@ defineOptions({ name: 'DashboardView' });
 
 const route = useRoute();
 const router = useRouter();
-const { getters } = useStore();
+const { getters, dispatch } = useStore();
 const { t } = useI18n();
 const $toast = useToast();
 
@@ -303,10 +306,14 @@ const toCardDoc = (item) => ({
     },
 });
 
+const widgetEntries = computed(() => pluginWidgetEntries(getters['plugins/activePlugins']));
+const catalog = computed(() => [...CARD_CATALOG, ...widgetEntries.value]);
+const families = computed(() => (widgetEntries.value.length ? [...CARD_FAMILIES, PLUGIN_FAMILY] : CARD_FAMILIES));
+
 const componentFor = (item) => cardComponent(item.componentId);
-const entryFor = (item) => catalogEntry(item.componentId);
+const entryFor = (item) => catalog.value.find((c) => c.key === item.componentId) || null;
 const cardTitle = (item) => (item.cardData && item.cardData.fieldName)
-    || (entryFor(item) ? t(entryFor(item).titleKey) : item.componentId);
+    || (entryFor(item) ? entryFor(item).title || t(entryFor(item).titleKey) : item.componentId);
 const projectNameOf = (id) => {
     const found = id ? projects.value.find((p) => String(p._id) === String(id)) : null;
     return (found && found.ProjectName) || '';
@@ -314,6 +321,7 @@ const projectNameOf = (id) => {
 const cardScope = (item) => {
     const entry = entryFor(item);
     if (!entry) return '';
+    if (entry.scope) return entry.scope;
     const onProject = entry.scopeKey === 'Dash.scope_project' ? projectNameOf(item.cardData && item.cardData.projectId) : '';
     return onProject || t(entry.scopeKey);
 };
@@ -492,11 +500,15 @@ const load = async () => {
     loading.value = true;
     loadError.value = '';
     try {
-        const doc = await fetchDashboard(id);
+        const [doc] = await Promise.all([
+            fetchDashboard(id),
+            getters['plugins/loaded'] ? null : Promise.resolve(dispatch('plugins/fetchPlugins')).catch(() => null),
+        ]);
         if (isStale()) return;
         dashboard.value = doc || {};
         const all = Array.isArray(doc && doc.cards) ? doc.cards : [];
-        const renderable = all.filter((c) => cardComponent(c.componentId));
+        /* A widget whose plugin was deactivated or uninstalled is hidden, like a card this build does not have. */
+        const renderable = all.filter((c) => cardComponent(c.componentId) && (!isWidgetCardKey(c.componentId) || widgetEntries.value.some((w) => w.key === c.componentId)));
         hiddenCount.value = all.length - renderable.length;
         cards.value = renderable.map(toLayoutItem);
     } catch (e) {

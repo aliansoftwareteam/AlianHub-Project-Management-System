@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Widget fixture</title></head>
+<body>
+    <p id="status">waiting</p>
+    <script>
+        // A minimal iframe widget: shows which widget and plugin the host's init named.
+        window.addEventListener('message', (event) => {
+            const { type, payload } = event.data || {};
+            if (type !== 'alianhub:v1:init') return;
+            document.getElementById('status').textContent = `widget ${payload.widgetKey} of ${payload.pluginId} in ${payload.locale}`;
+        });
+    </script>
+</body>
+</html>

@@ -226,6 +226,7 @@ module.exports = {
     history,
     sendTest,
     revealSecret,
+    signingSecret,
     RETRY_DELAYS_MS,
     RATE_LIMIT,
     TEST_EVENT,
