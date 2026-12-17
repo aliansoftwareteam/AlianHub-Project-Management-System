@@ -254,6 +254,7 @@
                                             activeTab !== 'ProjectDashboard' &&
                                             activeTab !== 'DocsView' &&
                                             activeTab !== 'FormsView' &&
+                                            activeTab !== 'EpicsView' &&
                                             (clientWidth > 767 || activeTab !== 'ProjectDetail')
                                 },
                                 {'board-veiw-main-parent': activeTab === 'ProjectKanban'}
@@ -303,6 +304,7 @@
                                 @prevMonth="prevMonth"
                                 @nextMonth="nextMonth"
                                 @defaultMonth="defaultMonth"
+                                @openEpics="openEpicsTab"
                             />
                             <SavedViewBar
                                 v-if="viewDirty"
@@ -335,7 +337,7 @@
                             />
                             <component
                                 v-else-if="(clientWidth <= 767 && isVisible == true && isRuleData == false) || (clientWidth > 767 && isRuleData == false)"
-                                :class="[{'showProjectDetailRight':activeTab !== 'ProjectListView' && activeTab !== 'Calendar' && activeTab != 'EmbedViewItem' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'MapView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView'}]"
+                                :class="[{'showProjectDetailRight':activeTab !== 'ProjectListView' && activeTab !== 'Calendar' && activeTab != 'EmbedViewItem' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'MapView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView'}]"
                                 :is="getView(activeTab)"
                                 :data="selectedEmbedView"
                                 :sprints="sprints"
@@ -357,7 +359,7 @@
                                 :sprintLoading="sprintLoading"
                                 :commentType="'project'"
                             />
-                            <ProjectDetailRightSide v-if="activeTab !== 'ProjectListView' && clientWidth > 767 && activeTab !== 'Calendar' && activeTab != 'EmbedView' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView'" :projectData="projectData" @rightSideBarEmit="handleEmitProjectRightSide" @description="handleDescription"/>
+                            <ProjectDetailRightSide v-if="activeTab !== 'ProjectListView' && clientWidth > 767 && activeTab !== 'Calendar' && activeTab != 'EmbedView' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView'" :projectData="projectData" @rightSideBarEmit="handleEmitProjectRightSide" @description="handleDescription"/>
                         </div>
                         <div class="position-ab z-index-1 p-5px border-radius-5-px text-center p0x-15px archived_wrapper" v-if="projectData?.deletedStatusKey === 2">
                             <div>
@@ -497,8 +499,9 @@ const MapViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "proj
 const DashboardViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-dashboard" */ './DashboardView/DashboardView.vue'));
 const DocsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-docs" */ '@/views/Projects/DocsView/DocsView.vue'));
 /* The tabs whose body is the theme canvas; every other tab keeps the legacy light grey until its view is converted. */
-const TOKEN_BODY_TABS = ['ProjectDetail', 'Comments', 'ActivityLog'];
+const TOKEN_BODY_TABS = ['ProjectDetail', 'Comments', 'ActivityLog', 'EpicsView'];
 const FormsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-forms" */ '@/views/Projects/FormsView/FormsView.vue'));
+const EpicsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-epics" */ '@/views/Projects/EpicsView/EpicsView.vue'));
 import NotFound from '../NotFound.vue';
 
 // EXTRACTED PIECES
@@ -765,6 +768,14 @@ const canSaveSharedView = computed(() => ['project.view_list', 'project.project_
 const selectView = (view) => {
     activeTab.value = view.keyName;
     router.replace({ query: { tab: view.keyName, view: viewKeyOf(view) } });
+};
+
+/* The Epics tab opens from the More menu even in a project that has not added it to its tab bar. */
+const openEpicsTab = () => {
+    const added = viewsListArray.value.find((view) => view.keyName === 'EpicsView');
+    if (added) return selectView(added);
+    activeTab.value = 'EpicsView';
+    return router.replace({ query: { tab: 'EpicsView' } });
 };
 
 const savedViews = useSavedViews({
@@ -1287,6 +1298,8 @@ function getView(val) {
             return DocsViewComp;
         case 'FormsView':
             return FormsViewComp;
+        case 'EpicsView':
+            return EpicsViewComp;
         default:
             return NotFound;
     }

@@ -13,6 +13,12 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
   - [x] 0.5 Tokens in `EpicsPanel.vue`, `EpicPicker.vue`; style baseline lowered
   - [x] 0.6 Tests (section 15, PR 0); `npm test`, `npm run lint`
 - [ ] PR 1 `feat(epics): Epics tab with list and archive`
+  - [x] 1.1 Schema fields, `cancelled`, `sortIndex` on create
+  - [x] 1.2 `GET /:id`, list `archived` and sort, archive/restore, 409 on archived writes, audit
+  - [x] 1.3 Catalogue entry, `Projects.vue` lazy chunk `project-epics`, full-width lists, `ViewsDropdown.vue`, icon
+  - [x] 1.4 N1, N2 (moved), N6; C2, C3; `EpicsPanel.vue` removed
+  - [x] 1.5 Convention lists (`agent-rest-route-actions`, `project-view-catalogue`)
+  - [ ] 1.6 Checked in the running app (AC-1.1, 1.3, 1.5, 1.6 dark and 390 px)
 - [ ] PR 2 `feat(epics): filter and column by epic`
 - [ ] PR 3 `feat(epics): epic detail page`
 - [ ] Docs PR into staging for PR 0–3 (`npm run version:log`, `npm run api:doc`)
@@ -23,7 +29,7 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
 
 ## Last step
 
-PR 0 moved, uncommitted, to `feat/epics` (cut from `upstream/staging` on 2026-12-17); all Epics PRs go on this one branch of Prinsa's fork. Next: commit PR 0, then PR 1 (Epics tab with list and archive).
+PR 0 committed on `feat/epics` (`d247c67d4`). PR 1 built and committed on the same branch; not yet checked in the running app, because the local test server (`D:/AlianHub-epics-local`) was in use by another session. Next: that app check, then PR 2 (filter and column by epic).
 
 ## Blockers
 
@@ -62,6 +68,13 @@ Proposed by Claude on 2026-12-14 from the code and the Plane research. Taken as 
 - Manual pass with Prinsa on the local app, tests 1 to 7: create (button, Enter, no dates, blank and space-only names refused), edit of every field kept over a reload, status open → in progress → done → open saved, delete confirm with Cancel and Esc leaving the epic, Delete unlinking its task (task kept, no `epicId`), a second tab following create, rename, delete and a task's epic being deleted, a QA Sandbox task offered none of the Welcome project's epics, 390 px dark fine. All passed.
 
 - PR 0 checked against the PRD, line by line: R1–R5, AC-0.1–0.5, the PR 0 steps in section 14, the section 15 tests and the definition of done all hold. `npm run lint` on every PR 0 file passes. The cross-project assign case (section 15 names `tests/epic-rules.test.js`) lives in `tests/epic-live-updates.test.js`, because the check is in `assignTask`, not in `epicRules.js`. Left for PR 1, as the PR 0 steps do not name it: the `epic.deleted` audit record (section 13 "Audit"), to land with `epic.archived` and `epic.restored`.
+
+- PR 1 backend: `cancelled` status; `memberIds`, `links`, `sortIndex`, `archivedAt`, `archivedBy` in the schema (no migration). A new epic takes the project's lowest `sortIndex` − 1,000; the list sorts by `sortIndex`, then `createdAt`, in JS, so epics stored before the order existed follow the ordered ones (Mongo would sort a missing field first). `GET /:id` reads a live or archived epic with the caller's counts (404 for deleted or another company). `POST /:id/archive` (only `done`/`cancelled`, else 409, per D-3) and `/restore`; archiving or restoring twice changes nothing. `PUT` and assign to an archived epic answer 409 "This epic is archived."; `PUT` now answers 404 for a missing epic. A task may still leave an archived epic (assign with `epicId: null`), so a task is never stuck in one. Archive, restore and delete are recorded as `epic.archived`, `epic.restored`, `epic.deleted` (the delete record was left from PR 0). Agents archive and restore through `epic.update`; delete stays refused.
+- PR 1 frontend: `views/Projects/EpicsView/` (`EpicsView.vue`, `EpicRow.vue`, `EpicForm.vue` moved from `components/molecules/Epics/`, `epicList.js` for sort, filter, drag order and remembered choices). Toolbar: search, status and owner filters, sort (manual, name, progress, due date, newest), Archived switch, New epic; create inline; rows as R8 with a ⋯ menu (Edit, Archive/Restore, Delete). Drag order and the grip's up/down arrow keys work only in manual order with no filter. Sort and filters remembered in `localStorage` under `epics.view.<user>.<project>`. Archive on an open epic is shown greyed and explains the rule. The More-menu "Epics" item opens the tab (`openEpicsTab` in `Projects.vue`); the popup is gone. The task picker shows the name of an archived epic through `GET /:id`.
+- AC-1.1 read as: the Epics view is in every project's "+ View" catalogue and the More menu opens it in any project; it is not written into every project's tab bar, which would need a write to every project. Prinsa to confirm.
+- Tests: `tests/epic-archive.test.js`, `tests/epic-read.test.js` (one fakeMongo per company, so "another company" is a real 404), `tests/epic-list-order.test.js`; shared route caller `tests/fixtures/epicRoutes.js`. `epicList.js` is CommonJS, like `criticalPath.js`, because the root jest does not transform ES modules. `tests/project-view-catalogue.test.js` counts 21 views now.
+- Checks: `jest tests/epic tests/conventions tests/agent-rest-route-actions.test.js tests/project-view-catalogue.test.js` pass; `i18n:check`, `style:check` (every Epics file 0 findings), eslint on the backend and the changed frontend files pass. Production build: the `project-epics` chunk is 7.4 KB gzipped plus 1.3 KB of CSS (budget 40 KB); the build needs `NODE_OPTIONS=--max-old-space-size=8192` on this machine, which is not from this PR.
+- Not checked in the running app yet: the only local-database server (`D:/AlianHub-epics-local`, port 4000) was running for another session, and changing its files would restart it and write to its database.
 
 ### 2026-12-14
 - Task created from the Epics research (`reports/Epics-Gap-Report-Plane-vs-AlianHub.md`) and a check of `Modules/Epics`, `EpicsPanel.vue`, `EpicPicker.vue`, task write fields, filter, group-by, socket relays, Goals archive and project tabs.

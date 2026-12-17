@@ -1,10 +1,25 @@
-// Epic rules. Pure — no I/O — shared by controller and tests.
-
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const MAX_NAME_LENGTH = 120;
-const EPIC_STATUSES = Object.freeze(['open', 'in_progress', 'done']);
+const EPIC_STATUSES = Object.freeze(['open', 'in_progress', 'done', 'cancelled']);
+const ARCHIVABLE_STATUSES = Object.freeze(['done', 'cancelled']);
 const EPIC_PRIORITIES = Object.freeze(['low', 'medium', 'high']);
+const EPIC_STATE = Object.freeze({ LIVE: 0, DELETED: 1, ARCHIVED: 2 });
+const SORT_STEP = 1000;
+
+const isArchivable = (epic) => Boolean(epic) && ARCHIVABLE_STATUSES.includes(epic.status);
+const isSortIndex = (value) => typeof value === 'number' && Number.isFinite(value);
+
+/* A new epic goes on top of the manual order. */
+const sortIndexOnTop = (lowest) => (isSortIndex(lowest) ? lowest : 0) - SORT_STEP;
+
+/* Manual order first; an epic stored before the order existed has no sortIndex and follows, oldest first. */
+const byManualOrder = (a, b) => {
+    const x = isSortIndex(a.sortIndex) ? a.sortIndex : Infinity;
+    const y = isSortIndex(b.sortIndex) ? b.sortIndex : Infinity;
+    if (x !== y) return x < y ? -1 : 1;
+    return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+};
 
 const isObjectIdString = (id) => OBJECT_ID_PATTERN.test(String(id || ''));
 const isHexColor = (color) => HEX_COLOR_PATTERN.test(String(color || ''));
@@ -89,6 +104,12 @@ const parseEpicDates = ({ startDate, dueDate }) => {
 
 module.exports = {
     EPIC_STATUSES,
+    ARCHIVABLE_STATUSES,
+    EPIC_STATE,
+    isArchivable,
+    isSortIndex,
+    sortIndexOnTop,
+    byManualOrder,
     EPIC_PRIORITIES,
     MAX_NAME_LENGTH,
     isObjectIdString,

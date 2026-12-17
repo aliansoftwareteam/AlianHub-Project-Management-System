@@ -16,7 +16,7 @@ const CACHE_KEY = `ProjectTabs:${COMPANY}`;
 const ALL_VIEWS = [
     'ProjectListView', 'ProjectKanban', 'ProjectDetail', 'Comments', 'Calendar', 'ActivityLog', 'Workload',
     'ProjectDashboard', 'TableView', 'Embed', 'Reports', 'GanttView', 'RecurringTasks', 'TimelineView',
-    'MindMapView', 'WhiteboardView', 'CanvasView', 'MapView', 'DocsView', 'FormsView',
+    'MindMapView', 'WhiteboardView', 'CanvasView', 'MapView', 'DocsView', 'FormsView', 'EpicsView',
 ];
 
 /* The owner's workspace on build 519: Dashboard from the old self-heal, List and Gantt View. */
@@ -78,9 +78,9 @@ describe('GET /api/v1/projectTabs heals a partial view catalogue', () => {
         myCache.flushAll();
         const res = await fetchTabs();
 
-        expect(rows()).toHaveLength(20);
-        expect(new Set(keyNames(rows())).size).toBe(20);
-        expect(res.body).toHaveLength(20);
+        expect(rows()).toHaveLength(21);
+        expect(new Set(keyNames(rows())).size).toBe(21);
+        expect(res.body).toHaveLength(21);
     });
 
     it('replaces a partial list already in the 7-day cache instead of serving it', async () => {
@@ -89,9 +89,9 @@ describe('GET /api/v1/projectTabs heals a partial view catalogue', () => {
 
         const res = await fetchTabs();
 
-        expect(res.body).toHaveLength(20);
+        expect(res.body).toHaveLength(21);
         expect(res.headers.FromCache).toBeUndefined();
-        expect(myCache.get(CACHE_KEY)).toHaveLength(20);
+        expect(myCache.get(CACHE_KEY)).toHaveLength(21);
     });
 
     it('serves a complete catalogue from the cache without writing', async () => {
@@ -101,7 +101,7 @@ describe('GET /api/v1/projectTabs heals a partial view catalogue', () => {
         const res = await fetchTabs();
 
         expect(res.headers.FromCache).toBe('true');
-        expect(res.body).toHaveLength(20);
+        expect(res.body).toHaveLength(21);
         expect(writes()).toHaveLength(0);
     });
 
@@ -111,7 +111,7 @@ describe('GET /api/v1/projectTabs heals a partial view catalogue', () => {
 
         await fetchTabs();
 
-        expect(rows()).toHaveLength(22);
+        expect(rows()).toHaveLength(23);
         expect(rows().filter((r) => r.keyName === 'TimelineView')).toHaveLength(1);
         expect(rows().filter((r) => r.keyName === 'Timeline')).toHaveLength(1);
     });

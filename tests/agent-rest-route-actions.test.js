@@ -1139,6 +1139,8 @@ const ASKED_THE_PROJECT = {
     'moving a task up or down its column': ['POST /api/v1/taskIndex', dropped, {}, 'task.reorder'],
     'giving a task its place in a column the first time the column is shown': ['POST /api/v1/updateTaskIndexOnload', { taskUpdate: { data: T_OPEN, item: { indexName: 'groupByStatusIndex', searchKey: 'statusKey', searchValue: 1 } } }, {}, 'task.reorder'],
     'counting the tasks of an epic again': ['POST /api/v2/epics/:id/recount', {}, { id: EPIC }, 'epic.update'],
+    'archiving an epic': ['POST /api/v2/epics/:id/archive', {}, { id: EPIC }, 'epic.update'],
+    'restoring an epic': ['POST /api/v2/epics/:id/restore', {}, { id: EPIC }, 'epic.update'],
     'working out the computed fields of a task': ['POST /api/v2/custom-fields/compute', { taskIds: [T_OPEN] }, {}, 'task.fields.compute'],
     'starring a list': ['PUT /api/v1/project/sprint/:id', { key: '$addToSet', updateObject: { favouriteTasks: { userId: OWNER } } }, { id: L_OPEN }, 'sprint.favourite'],
 };

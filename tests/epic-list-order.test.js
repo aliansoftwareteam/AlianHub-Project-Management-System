@@ -1,0 +1,91 @@
+const { filterEpics, placeAt, prefsKey, readPrefs, sortEpics, writePrefs, NO_OWNER } = require('../frontend/src/views/Projects/EpicsView/epicList');
+
+const epic = (name, extra = {}) => ({ _id: name, name, status: 'open', createdAt: '2026-01-01', ...extra });
+const names = (list) => list.map((row) => row.name);
+
+describe('sorting epics', () => {
+    const list = [
+        epic('Billing', { sortIndex: 2000, taskCount: 4, completedCount: 1, dueDate: '2026-05-01', createdAt: '2026-01-03' }),
+        epic('audit', { sortIndex: 1000, taskCount: 2, completedCount: 2, createdAt: '2026-01-01' }),
+        epic('Checkout', { taskCount: 0, dueDate: '2026-03-01', createdAt: '2026-01-02' }),
+    ];
+
+    it.each([
+        ['manual', ['audit', 'Billing', 'Checkout']],
+        ['name', ['audit', 'Billing', 'Checkout']],
+        ['progress', ['audit', 'Billing', 'Checkout']],
+        ['due', ['Checkout', 'Billing', 'audit']],
+        ['created', ['Billing', 'Checkout', 'audit']],
+    ])('by %s', (sort, expected) => {
+        expect(names(sortEpics(list, sort))).toEqual(expected);
+    });
+
+    it('puts an epic stored before the manual order after the ordered ones, oldest first', () => {
+        const mixed = [epic('Old', { createdAt: '2025-01-01' }), epic('Older', { createdAt: '2024-01-01' }), epic('Placed', { sortIndex: 5 })];
+        expect(names(sortEpics(mixed, 'manual'))).toEqual(['Placed', 'Older', 'Old']);
+    });
+});
+
+describe('filtering epics', () => {
+    const list = [epic('Checkout', { ownerUserId: 'u1', status: 'done' }), epic('Search', { ownerUserId: 'u2' }), epic('Billing')];
+
+    it('by name, status and owner together', () => {
+        expect(names(filterEpics(list, { search: 'CHECK' }))).toEqual(['Checkout']);
+        expect(names(filterEpics(list, { status: 'open' }))).toEqual(['Search', 'Billing']);
+        expect(names(filterEpics(list, { owner: 'u2' }))).toEqual(['Search']);
+        expect(names(filterEpics(list, { owner: NO_OWNER }))).toEqual(['Billing']);
+        expect(names(filterEpics(list, { status: 'open', owner: 'u1' }))).toEqual([]);
+    });
+});
+
+describe('placing an epic in the manual order', () => {
+    const ordered = [epic('A', { sortIndex: 1000 }), epic('B', { sortIndex: 2000 }), epic('C', { sortIndex: 3000 })];
+
+    it('writes one epic between its new neighbours', () => {
+        expect(placeAt(ordered, 'C', 1)).toEqual([{ _id: 'C', sortIndex: 1500 }]);
+        expect(placeAt(ordered, 'A', 2)).toEqual([{ _id: 'A', sortIndex: 4000 }]);
+        expect(placeAt(ordered, 'C', 0)).toEqual([{ _id: 'C', sortIndex: 0 }]);
+    });
+
+    it('writes nothing when the epic stays where it is', () => {
+        expect(placeAt(ordered, 'B', 1)).toEqual([]);
+        expect(placeAt(ordered, 'missing', 0)).toEqual([]);
+    });
+
+    it('numbers the list again when the neighbours leave no room or have no place yet', () => {
+        const tight = [epic('A', { sortIndex: 1 }), epic('B', { sortIndex: 1 }), epic('C', { sortIndex: 1 })];
+        expect(placeAt(tight, 'C', 1)).toEqual([{ _id: 'A', sortIndex: 1000 }, { _id: 'C', sortIndex: 2000 }, { _id: 'B', sortIndex: 3000 }]);
+        const legacy = [epic('A', { sortIndex: 1000 }), epic('B'), epic('C')];
+        expect(placeAt(legacy, 'A', 2)).toEqual([{ _id: 'B', sortIndex: 1000 }, { _id: 'C', sortIndex: 2000 }, { _id: 'A', sortIndex: 3000 }]);
+    });
+
+    it('gives the order the list shows after the writes', () => {
+        const legacy = [epic('A', { sortIndex: 1000 }), epic('B', { createdAt: '2026-01-01' }), epic('C', { createdAt: '2026-01-02' })];
+        const changes = new Map(placeAt(legacy, 'C', 1).map((row) => [row._id, row.sortIndex]));
+        const after = legacy.map((row) => (changes.has(row._id) ? { ...row, sortIndex: changes.get(row._id) } : row));
+        expect(names(sortEpics(after, 'manual'))).toEqual(['A', 'C', 'B']);
+    });
+});
+
+describe('remembered sort and filters', () => {
+    const storage = () => {
+        const kept = {};
+        return { getItem: (key) => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; } };
+    };
+
+    it('are kept per person and project', () => {
+        const store = storage();
+        writePrefs(store, prefsKey('u1', 'p1'), { sort: 'due', status: 'done', owner: 'u2' });
+        expect(readPrefs(store, prefsKey('u1', 'p1'))).toEqual({ sort: 'due', status: 'done', owner: 'u2' });
+        expect(readPrefs(store, prefsKey('u1', 'p2'))).toEqual({ sort: 'manual', status: '', owner: '' });
+        expect(readPrefs(store, prefsKey('u2', 'p1'))).toEqual({ sort: 'manual', status: '', owner: '' });
+    });
+
+    it('fall back to the defaults for anything unknown or unreadable', () => {
+        const store = storage();
+        store.setItem('k', JSON.stringify({ sort: 'random', status: 'archived', owner: 7 }));
+        expect(readPrefs(store, 'k')).toEqual({ sort: 'manual', status: '', owner: '' });
+        store.setItem('k', '{not json');
+        expect(readPrefs(store, 'k')).toEqual({ sort: 'manual', status: '', owner: '' });
+    });
+});

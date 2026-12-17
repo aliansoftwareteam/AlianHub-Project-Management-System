@@ -3,7 +3,7 @@ const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries"
 const mongoose = require("mongoose");
 const logger = require("../../Config/loggerConfig");
 const socketEmitter = require('../../event/socketEventEmitter');
-const { validateEpicInput, validateAssignInput, countDeltas, isObjectIdString, isHexColor, EPIC_STATUSES, EPIC_PRIORITIES, MAX_NAME_LENGTH, parseEpicDates } = require('./helpers/epicRules');
+const { validateEpicInput, validateAssignInput, countDeltas, isObjectIdString, isHexColor, EPIC_STATUSES, EPIC_PRIORITIES, MAX_NAME_LENGTH, parseEpicDates, EPIC_STATE, isArchivable, isSortIndex, sortIndexOnTop, byManualOrder } = require('./helpers/epicRules');
 const { getRoleType } = require('../../Config/permissionGuard');
 const { isPrivileged } = require('../../Config/roleTypes');
 const { hiddenSprintFilter } = require('../Sprints/helpers/sprintVisibility');
@@ -11,8 +11,20 @@ const { isClosedTask } = require('../Tasks/helpers/taskSignals');
 const { canReadTask } = require('../Tasks/helpers/taskReadAccess');
 const { namedPeopleRefusal } = require('../../Config/projectPeople');
 const { moveTasks } = require('../Tasks/helpers/moveTasks');
+const { recordAuditFromReq } = require('../Audit/recorder');
 
 const DIFFERENT_PROJECTS = 'The task and the epic are in different projects.';
+const NOT_FOUND = 'Epic not found.';
+const IS_ARCHIVED = 'This epic is archived.';
+const NOT_ARCHIVABLE = 'Only a done or cancelled epic can be archived.';
+const notDeleted = { $ne: EPIC_STATE.DELETED };
+
+const audit = (req, action, epic) => recordAuditFromReq(req, { action, entityType: 'epic', entityId: String(epic._id), entityName: epic.name || '', meta: { projectId: String(epic.ProjectID) } });
+
+const findEpic = (companyId, id, projection) => MongoDbCrudOpration(companyId, {
+    type: SCHEMA_TYPE.EPICS,
+    data: [{ _id: new mongoose.Types.ObjectId(id), deletedStatusKey: notDeleted }, projection],
+}, 'findOne');
 
 /* Only the epic's id and project go out: the relay tells people who may open that project, and each browser reads its epics again. */
 const announce = (type, companyId, epic) => socketEmitter.emit(type, {
@@ -96,6 +108,10 @@ exports.createEpic = async (req, res) => {
         }
         const refusal = await ownerRefusal(companyId, projectId, ownerUserId);
         if (refusal) return res.status(400).send({ status: false, statusText: refusal });
+        const [lowest] = await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.EPICS,
+            data: [{ ProjectID: new mongoose.Types.ObjectId(projectId), deletedStatusKey: notDeleted, sortIndex: { $type: 'number' } }, { sortIndex: 1 }, { sort: { sortIndex: 1 }, limit: 1 }],
+        }, 'find') || [];
         const created = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.EPICS,
             data: {
@@ -111,7 +127,8 @@ exports.createEpic = async (req, res) => {
                 createdBy: String(req.uid || ''),
                 taskCount: 0,
                 completedCount: 0,
-                deletedStatusKey: 0,
+                deletedStatusKey: EPIC_STATE.LIVE,
+                sortIndex: sortIndexOnTop(lowest && lowest.sortIndex),
             },
         }, 'save');
         announce('insert', companyId, created);
@@ -122,7 +139,7 @@ exports.createEpic = async (req, res) => {
     }
 };
 
-/* GET /api/v2/epics?projectId= */
+/* GET /api/v2/epics?projectId=&archived=1 */
 exports.listEpics = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
@@ -130,16 +147,13 @@ exports.listEpics = async (req, res) => {
         if (!companyId || !isObjectIdString(projectId)) {
             return res.send({ status: false, statusText: 'companyId and a valid projectId are required.' });
         }
+        const archived = String(req.query?.archived || '') === '1';
         const epics = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.EPICS,
-            data: [
-                { ProjectID: new mongoose.Types.ObjectId(projectId), deletedStatusKey: 0 },
-                null,
-                { sort: { createdAt: 1 } },
-            ],
+            data: [{ ProjectID: new mongoose.Types.ObjectId(projectId), deletedStatusKey: archived ? EPIC_STATE.ARCHIVED : EPIC_STATE.LIVE }],
         }, 'find');
 
-        const data = await withViewerCounts(companyId, req.uid, projectId, epics);
+        const data = (await withViewerCounts(companyId, req.uid, projectId, epics)).sort(byManualOrder);
         return res.send({ status: true, statusText: 'Epics fetched.', data });
     } catch (error) {
         logger.error(`ERROR in list epics: ${error.message}`);
@@ -147,7 +161,25 @@ exports.listEpics = async (req, res) => {
     }
 };
 
-/* PUT /api/v2/epics/:id  body: { name?, color?, status?, description? } */
+/* GET /api/v2/epics/:id — live or archived, with the caller's counts. */
+exports.getEpic = async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'] || '';
+        const { id } = req.params;
+        if (!companyId || !isObjectIdString(id)) {
+            return res.status(400).send({ status: false, statusText: 'companyId and a valid epic id are required.' });
+        }
+        const epic = await findEpic(companyId, id);
+        if (!epic) return res.status(404).send({ status: false, statusText: NOT_FOUND });
+        const [data] = await withViewerCounts(companyId, req.uid, String(epic.ProjectID), [epic]);
+        return res.send({ status: true, statusText: 'Epic fetched.', data });
+    } catch (error) {
+        logger.error(`ERROR in get epic: ${error.message}`);
+        return res.send({ status: false, statusText: error.message });
+    }
+};
+
+/* PUT /api/v2/epics/:id  body: { name?, color?, status?, description?, priority?, ownerUserId?, startDate?, dueDate?, sortIndex? } */
 exports.updateEpic = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
@@ -155,8 +187,10 @@ exports.updateEpic = async (req, res) => {
         if (!companyId || !isObjectIdString(id)) {
             return res.send({ status: false, statusText: 'companyId and a valid epic id are required.' });
         }
-        const { name, color, status, description, priority, ownerUserId, startDate, dueDate } = req.body || {};
-        const liveEpic = { _id: new mongoose.Types.ObjectId(id), deletedStatusKey: { $ne: 1 } };
+        const { name, color, status, description, priority, ownerUserId, startDate, dueDate, sortIndex } = req.body || {};
+        const stored = await findEpic(companyId, id, { ProjectID: 1, startDate: 1, dueDate: 1, deletedStatusKey: 1 });
+        if (!stored) return res.status(404).send({ status: false, statusText: NOT_FOUND });
+        if (stored.deletedStatusKey === EPIC_STATE.ARCHIVED) return res.status(409).send({ status: false, statusText: IS_ARCHIVED });
         const update = {};
         if (name !== undefined) {
             const trimmed = String(name).trim();
@@ -178,13 +212,12 @@ exports.updateEpic = async (req, res) => {
             }
             update.priority = priority ? String(priority) : '';
         }
+        if (sortIndex !== undefined) {
+            if (!isSortIndex(sortIndex)) return res.status(400).send({ status: false, statusText: 'sortIndex must be a number.' });
+            update.sortIndex = sortIndex;
+        }
         if (ownerUserId !== undefined) {
-            const epic = await MongoDbCrudOpration(companyId, {
-                type: SCHEMA_TYPE.EPICS,
-                data: [liveEpic, { ProjectID: 1 }],
-            }, 'findOne');
-            if (!epic) return res.send({ status: false, statusText: 'Epic not found.' });
-            const refusal = await ownerRefusal(companyId, epic.ProjectID, ownerUserId);
+            const refusal = await ownerRefusal(companyId, stored.ProjectID, ownerUserId);
             if (refusal) return res.status(400).send({ status: false, statusText: refusal });
             update.ownerUserId = ownerUserId ? String(ownerUserId) : '';
         }
@@ -194,12 +227,8 @@ exports.updateEpic = async (req, res) => {
             if (startDate !== undefined) update.startDate = dateCheck.startDate || null;
             if (dueDate !== undefined) update.dueDate = dateCheck.dueDate || null;
             if ((startDate === undefined) !== (dueDate === undefined)) {
-                const stored = await MongoDbCrudOpration(companyId, {
-                    type: SCHEMA_TYPE.EPICS,
-                    data: [liveEpic, { startDate: 1, dueDate: 1 }],
-                }, 'findOne');
-                const start = startDate !== undefined ? update.startDate : stored && stored.startDate;
-                const due = dueDate !== undefined ? update.dueDate : stored && stored.dueDate;
+                const start = startDate !== undefined ? update.startDate : stored.startDate;
+                const due = dueDate !== undefined ? update.dueDate : stored.dueDate;
                 if (start && due && new Date(start).getTime() > new Date(due).getTime()) {
                     return res.send({ status: false, statusText: 'startDate must be on or before dueDate.' });
                 }
@@ -208,12 +237,13 @@ exports.updateEpic = async (req, res) => {
         if (!Object.keys(update).length) {
             return res.send({ status: false, statusText: 'Nothing to update.' });
         }
+        // Matched on the live state, so an archive that lands between the read and this write still wins.
         const updated = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.EPICS,
-            data: [liveEpic, { $set: update }, { returnDocument: 'after' }],
+            data: [{ _id: stored._id, deletedStatusKey: EPIC_STATE.LIVE }, { $set: update }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) {
-            return res.send({ status: false, statusText: 'Epic not found.' });
+            return res.status(409).send({ status: false, statusText: IS_ARCHIVED });
         }
         announce('update', companyId, updated);
         const [data] = await withViewerCounts(companyId, req.uid, String(updated.ProjectID), [updated]);
@@ -223,6 +253,44 @@ exports.updateEpic = async (req, res) => {
         return res.send({ status: false, statusText: error.message });
     }
 };
+
+const setArchived = (archive) => async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'] || '';
+        const { id } = req.params;
+        if (!companyId || !isObjectIdString(id)) {
+            return res.status(400).send({ status: false, statusText: 'companyId and a valid epic id are required.' });
+        }
+        const epic = await findEpic(companyId, id);
+        if (!epic) return res.status(404).send({ status: false, statusText: NOT_FOUND });
+        const [from, to] = archive ? [EPIC_STATE.LIVE, EPIC_STATE.ARCHIVED] : [EPIC_STATE.ARCHIVED, EPIC_STATE.LIVE];
+        let saved = epic;
+        if (epic.deletedStatusKey === from) {
+            if (archive && !isArchivable(epic)) return res.status(409).send({ status: false, statusText: NOT_ARCHIVABLE });
+            const change = archive
+                ? { $set: { deletedStatusKey: to, archivedAt: new Date(), archivedBy: String(req.uid || '') } }
+                : { $set: { deletedStatusKey: to }, $unset: { archivedAt: '', archivedBy: '' } };
+            saved = await MongoDbCrudOpration(companyId, {
+                type: SCHEMA_TYPE.EPICS,
+                data: [{ _id: epic._id, deletedStatusKey: from }, change, { returnDocument: 'after' }],
+            }, 'findOneAndUpdate');
+            if (!saved) return res.status(409).send({ status: false, statusText: 'The epic changed meanwhile. Try again.' });
+            announce('update', companyId, saved);
+            audit(req, archive ? 'epic.archived' : 'epic.restored', saved);
+        }
+        const [data] = await withViewerCounts(companyId, req.uid, String(saved.ProjectID), [saved]);
+        return res.send({ status: true, statusText: archive ? 'Epic archived.' : 'Epic restored.', data });
+    } catch (error) {
+        logger.error(`ERROR in ${archive ? 'archive' : 'restore'} epic: ${error.message}`);
+        return res.send({ status: false, statusText: error.message });
+    }
+};
+
+/* POST /api/v2/epics/:id/archive — only a done or cancelled epic; its tasks keep it. */
+exports.archiveEpic = setArchived(true);
+
+/* POST /api/v2/epics/:id/restore — back to live with the status it had. */
+exports.restoreEpic = setArchived(false);
 
 /* DELETE /api/v2/epics/:id — soft delete; member tasks keep living, just unlinked, and open boards are told about each. */
 exports.deleteEpic = async (req, res) => {
@@ -235,18 +303,19 @@ exports.deleteEpic = async (req, res) => {
         const epicObjId = new mongoose.Types.ObjectId(id);
         const epic = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.EPICS,
-            data: [{ _id: epicObjId, deletedStatusKey: { $ne: 1 } }, { ProjectID: 1 }],
+            data: [{ _id: epicObjId, deletedStatusKey: notDeleted }, { ProjectID: 1, name: 1 }],
         }, 'findOne');
-        if (!epic) return res.status(404).send({ status: false, statusText: 'Epic not found.' });
+        if (!epic) return res.status(404).send({ status: false, statusText: NOT_FOUND });
         const unlink = { $unset: { epicId: '' } };
         // A board is told only about tasks it may show: an update for a trashed task could put it back on screen.
         const unlinked = await moveTasks(companyId, { epicId: epicObjId, deletedStatusKey: { $ne: 1 } }, unlink, { epicId: null });
         await moveTasks(companyId, { epicId: epicObjId }, unlink, { epicId: null }, { announce: false });
         await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.EPICS,
-            data: [{ _id: epicObjId }, { $set: { deletedStatusKey: 1 } }],
+            data: [{ _id: epicObjId }, { $set: { deletedStatusKey: EPIC_STATE.DELETED } }],
         }, 'updateOne');
         announce('update', companyId, epic);
+        audit(req, 'epic.deleted', epic);
         const released = Number((unlinked && unlinked.modifiedCount) || 0);
         return res.send({ status: true, statusText: 'Epic deleted.', data: { released } });
     } catch (error) {
@@ -278,10 +347,13 @@ exports.assignTask = async (req, res) => {
         if (targetEpicId) {
             const epic = await MongoDbCrudOpration(companyId, {
                 type: SCHEMA_TYPE.EPICS,
-                data: [{ _id: new mongoose.Types.ObjectId(targetEpicId), deletedStatusKey: 0 }],
+                data: [{ _id: new mongoose.Types.ObjectId(targetEpicId), deletedStatusKey: notDeleted }],
             }, 'findOne');
             if (!epic) {
-                return res.send({ status: false, statusText: 'Epic not found.' });
+                return res.send({ status: false, statusText: NOT_FOUND });
+            }
+            if (epic.deletedStatusKey === EPIC_STATE.ARCHIVED) {
+                return res.status(409).send({ status: false, statusText: IS_ARCHIVED });
             }
             if (String(task.ProjectID) !== String(epic.ProjectID)) {
                 return res.status(400).send({ status: false, statusText: DIFFERENT_PROJECTS });

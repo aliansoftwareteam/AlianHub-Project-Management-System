@@ -535,6 +535,11 @@ const schema = {
         taskCount: { type: Number, default: 0, required: false },
         completedCount: { type: Number, default: 0, required: false },
         deletedStatusKey: { type: Number, default: 0, required: false },
+        memberIds: { type: [String], default: [] },
+        links: { type: Array, default: [] },
+        sortIndex: { type: Number, required: false },
+        archivedAt: { type: Date, required: false },
+        archivedBy: { type: String, required: false },
     },
     // Recurring task definitions — managed by Modules/RecurringTasks, instantiated by the cron / run-due endpoint
     recurringTasks: {

@@ -54,12 +54,32 @@ const isOpen = ref(false);
 const epics = ref([]);
 const localEpicId = ref(null);
 const loadedFor = ref('');
+const archivedEpic = ref(null);
 
-const currentEpic = computed(() => {
+const currentId = computed(() => {
     const id = localEpicId.value !== null ? localEpicId.value : props.task.epicId;
-    if (!id) return null;
-    return epics.value.find((epic) => String(epic._id) === String(id)) || null;
+    return id ? String(id) : '';
 });
+
+/* The list holds live epics only, so a task in an archived epic shows that epic's name from a read of its own. */
+const currentEpic = computed(() => {
+    if (!currentId.value) return null;
+    return epics.value.find((epic) => String(epic._id) === currentId.value)
+        || (archivedEpic.value && String(archivedEpic.value._id) === currentId.value ? archivedEpic.value : null);
+});
+
+function fetchOutsideEpic() {
+    const id = currentId.value;
+    if (!id || !loadedFor.value || epics.value.some((epic) => String(epic._id) === id)) return;
+    if (archivedEpic.value && String(archivedEpic.value._id) === id) return;
+    apiRequest('get', `/api/v2/epics/${id}`)
+    .then((response) => {
+        if (response.data?.status && id === currentId.value) archivedEpic.value = response.data.data;
+    })
+    .catch((error) => console.error('ERROR in fetch epic: ', error));
+}
+
+watch([currentId, epics], fetchOutsideEpic);
 
 const dotStyle = (epic) => (epic.color ? { '--epic-dot': epic.color } : null);
 
