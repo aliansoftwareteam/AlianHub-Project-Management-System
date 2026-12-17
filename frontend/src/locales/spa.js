@@ -15384,5 +15384,27 @@ export default {
             "go_to_account": "Go to AlianHub account",
             "back_to_login": "Back to sign in"
         }
+    },
+    "Epics": {
+        "close": "Close",
+        "edit": "Edit",
+        "edit_epic": "Edit {name}",
+        "name": "Name",
+        "color": "Colour",
+        "priority": "Priority",
+        "owner": "Owner",
+        "unassigned": "Unassigned",
+        "start_date": "Start",
+        "due_date": "Due",
+        "save": "Save",
+        "cancel": "Cancel",
+        "delete": "Delete",
+        "delete_epic": "Delete {name}",
+        "delete_title": "Delete epic {name}?",
+        "delete_desc": "It has no tasks. | Its one task stays but leaves the epic. | Its {n} tasks stay but leave the epic.",
+        "delete_failed": "The epic could not be deleted.",
+        "save_failed": "The epic could not be saved.",
+        "assign_failed": "The task could not be put in the epic.",
+        "name_required": "Give the epic a name."
     }
 };

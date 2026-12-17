@@ -13,32 +13,35 @@
                 <div
                     v-for="epic in epics"
                     :key="'pick-epic-'+epic._id"
-                    class="d-flex align-items-center cursor-pointer epic-picker__row font-size-13"
+                    class="d-flex align-items-center cursor-pointer epic-picker__row"
                     :class="{'epic-picker__row--active': String(task.epicId) === String(epic._id)}"
                     @click="assign(epic._id)"
                 >
                     <span class="epic-picker__dot" :style="dotStyle(epic)"></span>
                     <span class="epic-picker__name">{{ epic.name }}</span>
                 </div>
-                <div v-if="task.epicId" class="cursor-pointer epic-picker__row epic-picker__row--danger font-size-13" @click="assign(null)">
+                <div v-if="task.epicId" class="cursor-pointer epic-picker__row epic-picker__row--danger" @click="assign(null)">
                     {{ $t('Projects.remove_from_epic') }}
                 </div>
-                <div v-if="!epics.length" class="ah-muted font-size-12 epic-picker__row">{{ $t('Projects.no_epics') }}</div>
+                <div v-if="!epics.length" class="ah-muted epic-picker__row epic-picker__row--empty">{{ $t('Projects.no_epics') }}</div>
             </div>
         </span>
     </div>
 </template>
 
 <script setup>
-// PACKAGES
-import { computed, defineProps, inject, ref } from "vue";
-
-// UTILS
+import { computed, defineProps, inject, ref, watch } from "vue";
+import { useToast } from "vue-toast-notification";
+import { useI18n } from "vue-i18n";
 import { apiRequest } from '@/services';
 import { useGetterFunctions } from "@/composable";
+import { useEpicsChanged } from './epicsChanged';
 
 const { getUser } = useGetterFunctions();
 const userId = inject('$userId');
+const $toast = useToast();
+const { t } = useI18n();
+const assignFailed = (response) => $toast.error(response?.data?.statusText || t('Epics.assign_failed'), { position: 'top-right' });
 
 const props = defineProps({
     task: {
@@ -88,14 +91,21 @@ function assign(epicId) {
     }).then((response) => {
         if (response.data?.status) {
             localEpicId.value = epicId || '';
+        } else {
+            assignFailed(response);
         }
-    }).catch((error) => console.error('ERROR in assign epic: ', error));
+    }).catch((error) => assignFailed(error?.response));
 }
 
 // Seed the epic list early so the current epic name renders without opening.
 if (props.task?.ProjectID) {
     fetchEpics();
 }
+
+useEpicsChanged(() => loadedFor.value, fetchEpics);
+
+// Someone else may move the task to another epic after this tab's own pick.
+watch(() => props.task?.epicId, () => { localEpicId.value = null; });
 </script>
 
 <style scoped>
@@ -131,7 +141,8 @@ if (props.task?.ProjectID) {
     box-shadow: var(--shadow-pop);
     padding: 4px 0;
 }
-.epic-picker__row { padding: 7px 12px; min-width: 0; }
+.epic-picker__row { padding: 7px 12px; min-width: 0; font-size: var(--fs-md); }
+.epic-picker__row--empty { font-size: var(--fs-sm); }
 .epic-picker__row:hover { background: var(--surface-hover); }
 .epic-picker__row--active { background: var(--brand-tint); }
 .epic-picker__row--danger { color: var(--danger); }

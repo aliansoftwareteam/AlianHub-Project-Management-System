@@ -7,6 +7,7 @@ const EPIC_STATUSES = Object.freeze(['open', 'in_progress', 'done']);
 const EPIC_PRIORITIES = Object.freeze(['low', 'medium', 'high']);
 
 const isObjectIdString = (id) => OBJECT_ID_PATTERN.test(String(id || ''));
+const isHexColor = (color) => HEX_COLOR_PATTERN.test(String(color || ''));
 
 /* Validate epic creation/update input. Returns { valid, reason }. */
 const validateEpicInput = ({ companyId, name, projectId, color, priority }) => {
@@ -91,6 +92,7 @@ module.exports = {
     EPIC_PRIORITIES,
     MAX_NAME_LENGTH,
     isObjectIdString,
+    isHexColor,
     validateEpicInput,
     validateAssignInput,
     parseEpicDates,

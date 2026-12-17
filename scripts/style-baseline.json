@@ -68,8 +68,6 @@
     "frontend/src/components/molecules/DropDown/style.css": { "colours": 2, "legacyClasses": 0 },
     "frontend/src/components/molecules/DuplicateProjectDialog/DuplicateProjectDialog.vue": { "colours": 1, "legacyClasses": 0 },
     "frontend/src/components/molecules/EmbedView/style.css": { "colours": 2, "legacyClasses": 0 },
-    "frontend/src/components/molecules/Epics/EpicPicker.vue": { "colours": 0, "legacyClasses": 3 },
-    "frontend/src/components/molecules/Epics/EpicsPanel.vue": { "colours": 2, "legacyClasses": 0 },
     "frontend/src/components/molecules/EstimateHourTable/EstimateHourTable.vue": { "colours": 0, "legacyClasses": 4 },
     "frontend/src/components/molecules/EstimateHours/EstimateHours.vue": { "colours": 0, "legacyClasses": 7 },
     "frontend/src/components/molecules/FileAndLinks/FileAndLinks.vue": { "colours": 2, "legacyClasses": 0 },
