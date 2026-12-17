@@ -18,7 +18,7 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
   - [x] 1.3 Catalogue entry, `Projects.vue` lazy chunk `project-epics`, full-width lists, `ViewsDropdown.vue`, icon
   - [x] 1.4 N1, N2 (moved), N6; C2, C3; `EpicsPanel.vue` removed
   - [x] 1.5 Convention lists (`agent-rest-route-actions`, `project-view-catalogue`)
-  - [ ] 1.6 Checked in the running app (AC-1.1, 1.3, 1.5, 1.6 dark and 390 px)
+  - [x] 1.6 Checked in the running app (AC-1.1, 1.3, 1.5, 1.6 dark and 390 px); AC-1.1 reading still for Prinsa
 - [ ] PR 2 `feat(epics): filter and column by epic`
 - [ ] PR 3 `feat(epics): epic detail page`
 - [ ] Docs PR into staging for PR 0–3 (`npm run version:log`, `npm run api:doc`)
@@ -29,7 +29,7 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
 
 ## Last step
 
-PR 0 committed on `feat/epics` (`d247c67d4`). PR 1 built and committed on the same branch; not yet checked in the running app, because the local test server (`D:/AlianHub-epics-local`) was in use by another session. Next: that app check, then PR 2 (filter and column by epic).
+PR 0 committed on `feat/epics` (`d247c67d4`), PR 1 as `fcf981c71` plus a fix commit from the senior test pass. PR 1 is checked in the running app on a throwaway database. Open: Prinsa confirms the AC-1.1 reading. Next: PR 2 (filter and column by epic).
 
 ## Blockers
 
@@ -75,6 +75,19 @@ Proposed by Claude on 2026-12-14 from the code and the Plane research. Taken as 
 - Tests: `tests/epic-archive.test.js`, `tests/epic-read.test.js` (one fakeMongo per company, so "another company" is a real 404), `tests/epic-list-order.test.js`; shared route caller `tests/fixtures/epicRoutes.js`. `epicList.js` is CommonJS, like `criticalPath.js`, because the root jest does not transform ES modules. `tests/project-view-catalogue.test.js` counts 21 views now.
 - Checks: `jest tests/epic tests/conventions tests/agent-rest-route-actions.test.js tests/project-view-catalogue.test.js` pass; `i18n:check`, `style:check` (every Epics file 0 findings), eslint on the backend and the changed frontend files pass. Production build: the `project-epics` chunk is 7.4 KB gzipped plus 1.3 KB of CSS (budget 40 KB); the build needs `NODE_OPTIONS=--max-old-space-size=8192` on this machine, which is not from this PR.
 - Not checked in the running app yet: the only local-database server (`D:/AlianHub-epics-local`, port 4000) was running for another session, and changing its files would restart it and write to its database.
+- Senior test pass on PR 1, on a second throwaway setup that leaves the port 4000 server alone: worktree `D:/AlianHub-epics-pr1` at `fcf981c71`, its own mongod on 27018 and `.env` on port 4100, fresh install with the sample project. Plus an independent code review of the diff.
+- API on the live server: new epics go on top (−1,000, −2,000, −3,000); archive of an open epic 409; cancelled then archive 200, twice idempotent; `PUT`, status change and assign on an archived epic 409; archived hidden from the list and shown with `archived=1`; restore keeps `cancelled`; `sortIndex` `"abc"` and `null` 400; a `sortIndex` PUT reorders; bad id 400, missing epic 404, another company's header refused; counts 2/3 after assigning three tasks; a task may leave an archived epic; delete of an archived epic releases its task.
+- Browser: the More menu opens the tab (`?tab=EpicsView`); create with Enter puts the epic on top with me as owner; edit of name, priority and dates shows "Dec 1 – Dec 20"; Archive on an open epic explains the rule; archive, Archived switch, restore; drag order kept on the server; sort and status filter kept over a reload, grips hidden outside manual order; a task's picker shows its archived epic's name and lists only live epics; a second tab shows a restore without reload; 375 px dark fine.
+- Found and fixed in that pass:
+  - Archive checked done/cancelled on a read but wrote on `deletedStatusKey` alone, so a reopen landing between the two archived an open epic. The write now also matches the status; when it misses, the epic is read again: 409 for the rule, 409 "changed meanwhile", or success when someone else archived it. Two cases in `tests/epic-archive.test.js`.
+  - A first drag in a project whose epics predate `sortIndex` numbered and wrote every epic, one PUT each, each with a counts aggregation and a socket event. `placeAt` now numbers only the unnumbered epics above the drop point (moving one to the top is one write). The list no longer reloads between its own writes; a failed write reloads once at the end.
+  - Moving a row up with the keyboard lost focus (Vue moves the focused node); the moved epic's grip is focused again.
+  - The greyed Archive item was not grey: `.ah-menu-row` comes after `.ah-muted` in `tokens.css`. Own class in `EpicRow.vue` with `--ink-3`.
+  - The phone header named the view "N/A" when Epics was opened from the More menu in a project without the view; it says "Epics".
+  - The picker asked again on every list reload for an epic that answers 404; such ids are remembered.
+  - `PUT` validation and assign refusals answered HTTP 200 with `status: false`; now 400, and 404 for a missing task or epic, as section 10 lists (the 2026-12-14 open point). The UI reads `statusText` either way. Cases added.
+- Kept as is: assign checks the epic is not archived on a read, so an archive landing in between can leave the task in it, which is the state every task of an archived epic is in anyway. `GET /:id` on a project the caller cannot open answers the guard's 404 "Project not found." rather than "Epic not found."; same code, nothing more revealed. The More menu and the picker have no component test (the root jest has no Vue setup); both were checked in the browser. A viewer's read-only list was not checked with a second account; the API refuses guest writes (guards, `tests/integration/project-isolation.int.test.js`) and the UI follows `task.task_create`.
+- Checks after the fixes: `jest tests/epic tests/conventions tests/agent-rest-route-actions.test.js tests/project-view-catalogue.test.js tests/project-content-isolation.test.js tests/route-guard-coverage.test.js` (43 suites, 1,640 tests) and the 4 other suites that call the epics routes (51 tests) pass; eslint (backend, and frontend with its own config), `style:check` and `i18n:check` pass; the rebuilt app re-checked in the browser for each fix.
 
 ### 2026-12-14
 - Task created from the Epics research (`reports/Epics-Gap-Report-Plane-vs-AlianHub.md`) and a check of `Modules/Epics`, `EpicsPanel.vue`, `EpicPicker.vue`, task write fields, filter, group-by, socket relays, Goals archive and project tabs.

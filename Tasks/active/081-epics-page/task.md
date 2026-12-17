@@ -388,11 +388,11 @@ Unit tests in `tests/` with `tests/fixtures/fakeMongo`, like `tests/epic-progres
 
 **PR 1**
 - [ ] AC-1.1 Every project shows an Epics tab; the More-menu item opens it; the popup is gone.
-- [ ] AC-1.2 `GET /:id` returns the epic with the caller's counts.
-- [ ] AC-1.3 Search, status and owner filters, all sorts and drag order work and are remembered after reload.
-- [ ] AC-1.4 `cancelled` can be set and shows in every status control.
-- [ ] AC-1.5 Only done or cancelled epics archive; archived ones are read-only, hidden from the picker, listed under "Archived", and restore.
-- [ ] AC-1.6 i18n, style checks and tests pass; the tab works in dark mode and at 390 px; it is a separate lazy chunk under 40 KB gzipped.
+- [x] AC-1.2 `GET /:id` returns the epic with the caller's counts.
+- [x] AC-1.3 Search, status and owner filters, all sorts and drag order work and are remembered after reload.
+- [x] AC-1.4 `cancelled` can be set and shows in every status control.
+- [x] AC-1.5 Only done or cancelled epics archive; archived ones are read-only, hidden from the picker, listed under "Archived", and restore.
+- [x] AC-1.6 i18n, style checks and tests pass; the tab works in dark mode and at 390 px; it is a separate lazy chunk under 40 KB gzipped.
 
 **PR 2**
 - [ ] AC-2.1 Filtering List, Board and Table by one epic or "No epic" shows exactly those tasks.

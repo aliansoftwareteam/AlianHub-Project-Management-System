@@ -67,6 +67,34 @@ describe('archiving an epic', () => {
         expect(audited()).toEqual([]);
     });
 
+    const beforeTheWrite = (change) => {
+        const crud = mockDb.crud;
+        mockDb.crud = async (companyId, query, method) => {
+            if (method === 'findOneAndUpdate' && query.type === SCHEMA_TYPE.EPICS) {
+                mockDb.crud = crud;
+                await change();
+            }
+            return crud(companyId, query, method);
+        };
+    };
+
+    it('refuses an epic reopened between the check and the write', async () => {
+        const epic = seedEpic({ status: 'done' });
+        beforeTheWrite(() => mockDb.crud(C, { type: SCHEMA_TYPE.EPICS, data: [{ _id: epic._id }, { $set: { status: 'open' } }] }, 'updateOne'));
+        const res = await archive(epic);
+        expect([res.statusCode, res.body.statusText]).toEqual([409, 'Only a done or cancelled epic can be archived.']);
+        expect(await stored(epic._id)).toEqual(expect.objectContaining({ deletedStatusKey: 0, status: 'open' }));
+        expect(audited()).toEqual([]);
+    });
+
+    it('answers as done when someone else archived it between the check and the write', async () => {
+        const epic = seedEpic({ status: 'done' });
+        beforeTheWrite(() => mockDb.crud(C, { type: SCHEMA_TYPE.EPICS, data: [{ _id: epic._id }, { $set: { deletedStatusKey: 2 } }] }, 'updateOne'));
+        const res = await archive(epic);
+        expect([res.statusCode, res.body.status, res.body.data.deletedStatusKey]).toEqual([200, true, 2]);
+        expect(audited()).toEqual([]);
+    });
+
     it('leaves its tasks in it', async () => {
         const epic = seedEpic();
         const task = seedTask({ epicId: String(epic._id) });
@@ -144,5 +172,28 @@ describe('the cancelled status', () => {
         const res = await call('PUT /api/v2/epics/:id', { params: { id: String(epic._id) }, body: { status: 'cancelled' } });
         expect(res.body.data.status).toBe('cancelled');
         expect((await archive(epic)).body.status).toBe(true);
+    });
+});
+
+describe('refusals carry the codes of the API contract', () => {
+    const put = (epic, body) => call('PUT /api/v2/epics/:id', { params: { id: String(epic._id) }, body });
+
+    it.each([
+        ['a bad status', { status: 'archived' }],
+        ['a bad colour', { color: 'red' }],
+        ['an empty name', { name: ' ' }],
+        ['dates in the wrong order', { startDate: '2026-12-20', dueDate: '2026-12-01' }],
+        ['nothing to change', {}],
+    ])('answers 400 for %s', async (_, body) => {
+        const res = await put(seedEpic({ status: 'open' }), body);
+        expect([res.statusCode, res.body.status]).toEqual([400, false]);
+    });
+
+    it('answers 404 when the epic or the task to assign is missing', async () => {
+        const task = seedTask();
+        const noEpic = await call('POST /api/v2/epics/assign', { body: { taskId: String(task._id), epicId: oid() } });
+        expect([noEpic.statusCode, noEpic.body.statusText]).toEqual([404, 'Epic not found.']);
+        const noTask = await call('POST /api/v2/epics/assign', { body: { taskId: oid(), epicId: String(seedEpic({ status: 'open' })._id) } });
+        expect(noTask.statusCode).toBe(404);
     });
 });

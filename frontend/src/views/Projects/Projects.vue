@@ -798,7 +798,10 @@ const isActiveView = (view) => (activeView.value ? viewKeyOf(view) === viewKeyOf
 /* The phone's view switcher lists what the desktop tab bar and its embed menu list, private views included. */
 const phoneViews = computed(() => [...viewsListArray.value, ...embedViews.value]);
 const isPhoneViewActive = (view) => (activeTab.value === 'EmbedView' ? !view?.keyName && view.name === embedViewName.value : Boolean(view?.keyName) && isActiveView(view));
-const shownView = computed(() => activeView.value || viewsListArray.value.find((view) => view.keyName === activeTab.value));
+// The More menu opens Epics in a project that never added the view, so there is no tab to name it.
+const shownView = computed(() => activeView.value
+    || viewsListArray.value.find((view) => view.keyName === activeTab.value)
+    || (activeTab.value === 'EpicsView' ? { name: 'Epics' } : undefined));
 
 const settleView = (task, message) => task()
     .then(() => toast.success(t(message), { position: 'top-right' }))

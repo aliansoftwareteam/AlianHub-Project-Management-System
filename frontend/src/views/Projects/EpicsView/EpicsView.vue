@@ -70,7 +70,7 @@
                 <span>{{ $t('Epics.tasks') }}</span>
                 <span></span>
             </div>
-            <div role="list" :aria-label="$t('Projects.epics')">
+            <div ref="listEl" role="list" :aria-label="$t('Projects.epics')">
                 <EpicRow
                     v-for="(epic, index) in shown"
                     :key="String(epic._id)"
@@ -152,6 +152,9 @@ const editingId = ref('');
 const draggingId = ref('');
 const pendingDelete = ref(null);
 const createInput = ref(null);
+const listEl = ref(null);
+let moving = false;
+let reloadAfterMove = false;
 
 const projectId = computed(() => String(props.projectData?._id || ''));
 const storageKey = computed(() => prefsKey(userId?.value, projectId.value));
@@ -192,7 +195,11 @@ watch([projectId, archived], () => {
     editingId.value = '';
     load();
 }, { immediate: true });
-useEpicsChanged(() => projectId.value, load);
+// Our own sortIndex writes announce themselves; a reload between two of them would show a half-written order.
+useEpicsChanged(() => projectId.value, () => {
+    if (moving) reloadAfterMove = true;
+    else load();
+});
 
 const replaceEpic = (saved) => {
     const at = epics.value.findIndex((epic) => String(epic._id) === String(saved._id));
@@ -280,6 +287,8 @@ async function reorder(epic, toIndex) {
     if (!changes.length) return;
     const byId = new Map(changes.map((change) => [change._id, change.sortIndex]));
     epics.value = epics.value.map((row) => (byId.has(String(row._id)) ? { ...row, sortIndex: byId.get(String(row._id)) } : row));
+    moving = true;
+    reloadAfterMove = false;
     try {
         for (const change of changes) {
             // eslint-disable-next-line no-await-in-loop
@@ -288,7 +297,10 @@ async function reorder(epic, toIndex) {
         }
     } catch (error) {
         failed(error?.response || error, 'Epics.reorder_failed');
-        load();
+        reloadAfterMove = true;
+    } finally {
+        moving = false;
+        if (reloadAfterMove) load();
     }
 }
 
@@ -296,6 +308,8 @@ function moveBy(epic, index, delta) {
     const to = index + delta;
     if (to < 0 || to >= shown.value.length) return;
     reorder(epic, to);
+    // Moving a row up moves its DOM node, which drops the focus of the grip the key was pressed on.
+    nextTick(() => listEl.value?.querySelector(`[data-grip="${String(epic._id)}"]`)?.focus());
 }
 
 function onDragStart(epic, event) {

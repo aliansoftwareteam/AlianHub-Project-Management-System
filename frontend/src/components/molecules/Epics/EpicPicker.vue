@@ -68,15 +68,21 @@ const currentEpic = computed(() => {
         || (archivedEpic.value && String(archivedEpic.value._id) === currentId.value ? archivedEpic.value : null);
 });
 
+// A deleted epic answers 404 for good; without this every reload of the list would ask for it again.
+const goneIds = new Set();
+
 function fetchOutsideEpic() {
     const id = currentId.value;
-    if (!id || !loadedFor.value || epics.value.some((epic) => String(epic._id) === id)) return;
+    if (!id || !loadedFor.value || goneIds.has(id) || epics.value.some((epic) => String(epic._id) === id)) return;
     if (archivedEpic.value && String(archivedEpic.value._id) === id) return;
     apiRequest('get', `/api/v2/epics/${id}`)
     .then((response) => {
         if (response.data?.status && id === currentId.value) archivedEpic.value = response.data.data;
     })
-    .catch((error) => console.error('ERROR in fetch epic: ', error));
+    .catch((error) => {
+        if (error?.response?.status === 404) goneIds.add(id);
+        else console.error('ERROR in fetch epic: ', error);
+    });
 }
 
 watch([currentId, epics], fetchOutsideEpic);

@@ -3,7 +3,7 @@ const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries"
 const mongoose = require("mongoose");
 const logger = require("../../Config/loggerConfig");
 const socketEmitter = require('../../event/socketEventEmitter');
-const { validateEpicInput, validateAssignInput, countDeltas, isObjectIdString, isHexColor, EPIC_STATUSES, EPIC_PRIORITIES, MAX_NAME_LENGTH, parseEpicDates, EPIC_STATE, isArchivable, isSortIndex, sortIndexOnTop, byManualOrder } = require('./helpers/epicRules');
+const { validateEpicInput, validateAssignInput, countDeltas, isObjectIdString, isHexColor, EPIC_STATUSES, EPIC_PRIORITIES, MAX_NAME_LENGTH, parseEpicDates, EPIC_STATE, ARCHIVABLE_STATUSES, isArchivable, isSortIndex, sortIndexOnTop, byManualOrder } = require('./helpers/epicRules');
 const { getRoleType } = require('../../Config/permissionGuard');
 const { isPrivileged } = require('../../Config/roleTypes');
 const { hiddenSprintFilter } = require('../Sprints/helpers/sprintVisibility');
@@ -17,6 +17,7 @@ const DIFFERENT_PROJECTS = 'The task and the epic are in different projects.';
 const NOT_FOUND = 'Epic not found.';
 const IS_ARCHIVED = 'This epic is archived.';
 const NOT_ARCHIVABLE = 'Only a done or cancelled epic can be archived.';
+const CHANGED_MEANWHILE = 'The epic changed meanwhile. Try again.';
 const notDeleted = { $ne: EPIC_STATE.DELETED };
 
 const audit = (req, action, epic) => recordAuditFromReq(req, { action, entityType: 'epic', entityId: String(epic._id), entityName: epic.name || '', meta: { projectId: String(epic.ProjectID) } });
@@ -185,7 +186,7 @@ exports.updateEpic = async (req, res) => {
         const companyId = req.headers['companyid'] || '';
         const { id } = req.params;
         if (!companyId || !isObjectIdString(id)) {
-            return res.send({ status: false, statusText: 'companyId and a valid epic id are required.' });
+            return res.status(400).send({ status: false, statusText: 'companyId and a valid epic id are required.' });
         }
         const { name, color, status, description, priority, ownerUserId, startDate, dueDate, sortIndex } = req.body || {};
         const stored = await findEpic(companyId, id, { ProjectID: 1, startDate: 1, dueDate: 1, deletedStatusKey: 1 });
@@ -194,21 +195,21 @@ exports.updateEpic = async (req, res) => {
         const update = {};
         if (name !== undefined) {
             const trimmed = String(name).trim();
-            if (!trimmed || trimmed.length > MAX_NAME_LENGTH) return res.send({ status: false, statusText: `A name up to ${MAX_NAME_LENGTH} characters is required.` });
+            if (!trimmed || trimmed.length > MAX_NAME_LENGTH) return res.status(400).send({ status: false, statusText: `A name up to ${MAX_NAME_LENGTH} characters is required.` });
             update.name = trimmed;
         }
         if (color !== undefined) {
-            if (!isHexColor(color)) return res.send({ status: false, statusText: 'color must be a #rrggbb hex value.' });
+            if (!isHexColor(color)) return res.status(400).send({ status: false, statusText: 'color must be a #rrggbb hex value.' });
             update.color = color;
         }
         if (description !== undefined) update.description = String(description);
         if (status !== undefined) {
-            if (!EPIC_STATUSES.includes(status)) return res.send({ status: false, statusText: 'Invalid status.' });
+            if (!EPIC_STATUSES.includes(status)) return res.status(400).send({ status: false, statusText: 'Invalid status.' });
             update.status = status;
         }
         if (priority !== undefined) {
             if (priority !== '' && priority !== null && !EPIC_PRIORITIES.includes(String(priority))) {
-                return res.send({ status: false, statusText: 'Invalid priority.' });
+                return res.status(400).send({ status: false, statusText: 'Invalid priority.' });
             }
             update.priority = priority ? String(priority) : '';
         }
@@ -223,19 +224,19 @@ exports.updateEpic = async (req, res) => {
         }
         if (startDate !== undefined || dueDate !== undefined) {
             const dateCheck = parseEpicDates({ startDate, dueDate });
-            if (!dateCheck.valid) return res.send({ status: false, statusText: dateCheck.reason });
+            if (!dateCheck.valid) return res.status(400).send({ status: false, statusText: dateCheck.reason });
             if (startDate !== undefined) update.startDate = dateCheck.startDate || null;
             if (dueDate !== undefined) update.dueDate = dateCheck.dueDate || null;
             if ((startDate === undefined) !== (dueDate === undefined)) {
                 const start = startDate !== undefined ? update.startDate : stored.startDate;
                 const due = dueDate !== undefined ? update.dueDate : stored.dueDate;
                 if (start && due && new Date(start).getTime() > new Date(due).getTime()) {
-                    return res.send({ status: false, statusText: 'startDate must be on or before dueDate.' });
+                    return res.status(400).send({ status: false, statusText: 'startDate must be on or before dueDate.' });
                 }
             }
         }
         if (!Object.keys(update).length) {
-            return res.send({ status: false, statusText: 'Nothing to update.' });
+            return res.status(400).send({ status: false, statusText: 'Nothing to update.' });
         }
         // Matched on the live state, so an archive that lands between the read and this write still wins.
         const updated = await MongoDbCrudOpration(companyId, {
@@ -270,13 +271,26 @@ const setArchived = (archive) => async (req, res) => {
             const change = archive
                 ? { $set: { deletedStatusKey: to, archivedAt: new Date(), archivedBy: String(req.uid || '') } }
                 : { $set: { deletedStatusKey: to }, $unset: { archivedAt: '', archivedBy: '' } };
+            // The status is matched again so a reopen that lands between the read and this write cannot be archived.
+            const match = archive
+                ? { _id: epic._id, deletedStatusKey: from, status: { $in: ARCHIVABLE_STATUSES } }
+                : { _id: epic._id, deletedStatusKey: from };
             saved = await MongoDbCrudOpration(companyId, {
                 type: SCHEMA_TYPE.EPICS,
-                data: [{ _id: epic._id, deletedStatusKey: from }, change, { returnDocument: 'after' }],
+                data: [match, change, { returnDocument: 'after' }],
             }, 'findOneAndUpdate');
-            if (!saved) return res.status(409).send({ status: false, statusText: 'The epic changed meanwhile. Try again.' });
-            announce('update', companyId, saved);
-            audit(req, archive ? 'epic.archived' : 'epic.restored', saved);
+            if (saved) {
+                announce('update', companyId, saved);
+                audit(req, archive ? 'epic.archived' : 'epic.restored', saved);
+            } else {
+                const now = await findEpic(companyId, id);
+                if (!now) return res.status(404).send({ status: false, statusText: NOT_FOUND });
+                if (now.deletedStatusKey !== to) {
+                    const refusal = archive && !isArchivable(now) ? NOT_ARCHIVABLE : CHANGED_MEANWHILE;
+                    return res.status(409).send({ status: false, statusText: refusal });
+                }
+                saved = now;
+            }
         }
         const [data] = await withViewerCounts(companyId, req.uid, String(saved.ProjectID), [saved]);
         return res.send({ status: true, statusText: archive ? 'Epic archived.' : 'Epic restored.', data });
@@ -331,7 +345,7 @@ exports.assignTask = async (req, res) => {
         const { taskId, epicId } = req.body || {};
         const check = validateAssignInput({ companyId, taskId, epicId });
         if (!check.valid) {
-            return res.send({ status: false, statusText: check.reason });
+            return res.status(400).send({ status: false, statusText: check.reason });
         }
 
         const taskObjId = new mongoose.Types.ObjectId(taskId);
@@ -340,7 +354,7 @@ exports.assignTask = async (req, res) => {
             data: [{ _id: taskObjId, deletedStatusKey: { $ne: 1 } }],
         }, 'findOne');
         if (!task || !(await canReadTask(companyId, req.uid, task))) {
-            return res.send({ status: false, statusText: 'Task not found.' });
+            return res.status(404).send({ status: false, statusText: 'Task not found.' });
         }
 
         const targetEpicId = epicId && String(epicId).length ? String(epicId) : null;
@@ -350,7 +364,7 @@ exports.assignTask = async (req, res) => {
                 data: [{ _id: new mongoose.Types.ObjectId(targetEpicId), deletedStatusKey: notDeleted }],
             }, 'findOne');
             if (!epic) {
-                return res.send({ status: false, statusText: NOT_FOUND });
+                return res.status(404).send({ status: false, statusText: NOT_FOUND });
             }
             if (epic.deletedStatusKey === EPIC_STATE.ARCHIVED) {
                 return res.status(409).send({ status: false, statusText: IS_ARCHIVED });

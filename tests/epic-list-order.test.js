@@ -52,11 +52,28 @@ describe('placing an epic in the manual order', () => {
         expect(placeAt(ordered, 'missing', 0)).toEqual([]);
     });
 
-    it('numbers the list again when the neighbours leave no room or have no place yet', () => {
+    it('numbers the list again when the neighbours leave no room, and old epics moved past', () => {
         const tight = [epic('A', { sortIndex: 1 }), epic('B', { sortIndex: 1 }), epic('C', { sortIndex: 1 })];
         expect(placeAt(tight, 'C', 1)).toEqual([{ _id: 'A', sortIndex: 1000 }, { _id: 'C', sortIndex: 2000 }, { _id: 'B', sortIndex: 3000 }]);
         const legacy = [epic('A', { sortIndex: 1000 }), epic('B'), epic('C')];
         expect(placeAt(legacy, 'A', 2)).toEqual([{ _id: 'B', sortIndex: 1000 }, { _id: 'C', sortIndex: 2000 }, { _id: 'A', sortIndex: 3000 }]);
+    });
+
+    it('numbers only the unnumbered epics above the drop point in an old project', () => {
+        const old = ['A', 'B', 'C', 'D', 'E'].map((name, i) => epic(name, { createdAt: `2026-01-0${i + 1}` }));
+        expect(placeAt(old, 'E', 0)).toEqual([{ _id: 'E', sortIndex: -1000 }]);
+        expect(placeAt(old, 'E', 2)).toEqual([{ _id: 'A', sortIndex: 1000 }, { _id: 'B', sortIndex: 2000 }, { _id: 'E', sortIndex: 3000 }]);
+        const mixed = [epic('A', { sortIndex: 500 }), ...old.slice(1)];
+        expect(placeAt(mixed, 'E', 1)).toEqual([{ _id: 'E', sortIndex: 1500 }]);
+    });
+
+    it.each([['E', 0], ['E', 2], ['A', 4], ['C', 1]])('leaves an old project in the shown order after moving %s to %i', (id, to) => {
+        const old = ['A', 'B', 'C', 'D', 'E'].map((name, i) => epic(name, { createdAt: `2026-01-0${i + 1}` }));
+        const changes = new Map(placeAt(old, id, to).map((row) => [row._id, row.sortIndex]));
+        const after = old.map((row) => (changes.has(row._id) ? { ...row, sortIndex: changes.get(row._id) } : row));
+        const expected = names(old).filter((name) => name !== id);
+        expected.splice(to, 0, id);
+        expect(names(sortEpics(after, 'manual'))).toEqual(expected);
     });
 
     it('gives the order the list shows after the writes', () => {

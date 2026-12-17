@@ -13,6 +13,7 @@
                 v-if="movable"
                 type="button"
                 class="ah-btn ah-btn--ghost ah-btn--sm epic-row__grip"
+                :data-grip="String(epic._id)"
                 :title="$t('Epics.reorder_hint')"
                 :aria-label="$t('Epics.reorder', { name: epic.name })"
                 @keydown.up.prevent="$emit('move', -1)"
@@ -68,7 +69,7 @@
                             <span class="ah-menu-row">{{ $t('Epics.archive') }}</span>
                         </DropDownOption>
                         <DropDownOption v-else @click="$emit('archiveRefused')">
-                            <span class="ah-menu-row ah-muted">{{ $t('Epics.archive') }}</span>
+                            <span class="ah-menu-row epic-row__menu-off">{{ $t('Epics.archive') }}</span>
                         </DropDownOption>
                         <DropDownOption @click="$emit('delete')">
                             <span class="ah-menu-row ah-menu-row--danger">{{ $t('Epics.delete') }}</span>
@@ -153,6 +154,7 @@ const dates = computed(() => {
 .epic-row:hover { background: var(--surface-hover); }
 .epic-row.is-editing { display: block; padding: 4px 16px; }
 .epic-row.is-dragging { opacity: .5; }
+.epic-row__menu-off { color: var(--ink-3); }
 .epic-row__grip { grid-column: 1; padding: 0; color: var(--ink-3); cursor: grab; }
 .epic-row__dot {
     grid-column: 2;

@@ -59,9 +59,14 @@ const filterEpics = (epics, { search = '', status = '', owner = '' } = {}) => {
     });
 };
 
-/* The sortIndex changes that put `movedId` at `toIndex` of `ordered` (the manual order). One write when the
- * neighbours leave room; otherwise the whole list is numbered again, which also orders epics stored before the
- * manual order existed. */
+const renumbered = (list) => list
+    .map((epic, index) => ({ _id: String(epic._id), sortIndex: (index + 1) * SORT_STEP, was: epic.sortIndex }))
+    .filter((row) => row.was !== row.sortIndex)
+    .map(({ _id, sortIndex }) => ({ _id, sortIndex }));
+
+/* The sortIndex changes that put `movedId` at `toIndex` of `ordered` (the manual order). Epics stored before the
+ * manual order existed have no number and sort last, so only those above the drop point get one: a first move in
+ * an old project writes a few rows, not the whole list. Neighbours with no room left number the list again. */
 const placeAt = (ordered, movedId, toIndex) => {
     const list = [...(ordered || [])];
     const from = list.findIndex((epic) => String(epic._id) === String(movedId));
@@ -70,19 +75,23 @@ const placeAt = (ordered, movedId, toIndex) => {
     const at = Math.max(0, Math.min(toIndex, list.length));
     list.splice(at, 0, moved);
     if (at === from) return [];
-    const prev = list[at - 1];
-    const next = list[at + 1];
-    const prevAt = prev ? prev.sortIndex : undefined;
-    const nextAt = next ? next.sortIndex : undefined;
+    const changes = [];
+    let prevAt;
+    list.slice(0, at).forEach((epic) => {
+        if (isNumber(epic.sortIndex)) {
+            prevAt = epic.sortIndex;
+            return;
+        }
+        prevAt = (prevAt ?? 0) + SORT_STEP;
+        changes.push({ _id: String(epic._id), sortIndex: prevAt });
+    });
+    const nextAt = list[at + 1] ? list[at + 1].sortIndex : undefined;
     let place = null;
-    if (prev && next && isNumber(prevAt) && isNumber(nextAt) && nextAt - prevAt > 1e-6) place = (prevAt + nextAt) / 2;
-    else if (!prev && next && isNumber(nextAt)) place = nextAt - SORT_STEP;
-    else if (prev && isNumber(prevAt) && (!next || !isNumber(nextAt))) place = prevAt + SORT_STEP;
-    if (place !== null) return [{ _id: String(moved._id), sortIndex: place }];
-    return list
-        .map((epic, index) => ({ _id: String(epic._id), sortIndex: (index + 1) * SORT_STEP, was: epic.sortIndex }))
-        .filter((row) => row.was !== row.sortIndex)
-        .map(({ _id, sortIndex }) => ({ _id, sortIndex }));
+    if (prevAt === undefined) place = (isNumber(nextAt) ? nextAt : 0) - SORT_STEP;
+    else if (!isNumber(nextAt)) place = prevAt + SORT_STEP;
+    else if (nextAt - prevAt > 1e-6) place = (prevAt + nextAt) / 2;
+    if (place === null) return renumbered(list);
+    return [...changes, { _id: String(moved._id), sortIndex: place }];
 };
 
 const prefsKey = (userId, projectId) => `epics.view.${userId || ''}.${projectId || ''}`;
