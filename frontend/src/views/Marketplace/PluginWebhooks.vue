@@ -138,20 +138,20 @@ watch(() => props.plugin.pluginId, () => {
 
 <style scoped>
 .pwh__facts { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; margin: 0 0 12px; font-size: 13px; }
-.pwh__facts dt { color: var(--ink-3); }
+.pwh__facts dt { color: var(--ink-2); }
 .pwh__facts dd { margin: 0; color: var(--ink); min-width: 0; }
 .pwh__code { font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
 .pwh__events { display: flex; flex-wrap: wrap; gap: 6px; }
 .pwh__chip { font-family: var(--font-mono); font-size: 12px; padding: 2px 8px; border-radius: var(--r-chip); border: 1px solid var(--border); color: var(--ink-2); }
 .pwh__secret { display: flex; align-items: center; gap: 10px; }
-.pwh__hint { margin: 0 0 12px; font-size: 12px; color: var(--ink-3); }
+.pwh__hint { margin: 0 0 12px; font-size: 12px; color: var(--ink-2); }
 .pwh__actions { display: flex; gap: 8px; }
-.pwh__empty { margin: 0; font-size: 13px; color: var(--ink-3); }
+.pwh__empty { margin: 0; font-size: 13px; color: var(--ink-2); }
 .pwh__table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.pwh__table th { text-align: left; font-weight: 600; color: var(--ink-3); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.pwh__table th { text-align: left; font-weight: 600; color: var(--ink-2); padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .pwh__table td { padding: 8px; border-bottom: 1px solid var(--border); color: var(--ink); vertical-align: top; }
 .pwh__result { display: inline-block; padding: 1px 8px; border-radius: var(--r-chip); font-weight: 600; font-size: 12px; }
 .pwh__result--ok { background: var(--ok-bg); color: var(--ok-ink); }
 .pwh__result--failed { background: var(--danger-bg); color: var(--danger-ink); }
-.pwh__error { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-3); }
+.pwh__error { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-2); }
 </style>
