@@ -101,11 +101,11 @@ exports.createEpic = async (req, res) => {
         const { name, description, color, projectId, priority, ownerUserId, startDate, dueDate } = req.body || {};
         const check = validateEpicInput({ companyId, name, projectId, color, priority });
         if (!check.valid) {
-            return res.send({ status: false, statusText: check.reason });
+            return res.status(400).send({ status: false, statusText: check.reason });
         }
         const dateCheck = parseEpicDates({ startDate, dueDate });
         if (!dateCheck.valid) {
-            return res.send({ status: false, statusText: dateCheck.reason });
+            return res.status(400).send({ status: false, statusText: dateCheck.reason });
         }
         const refusal = await ownerRefusal(companyId, projectId, ownerUserId);
         if (refusal) return res.status(400).send({ status: false, statusText: refusal });
@@ -136,7 +136,7 @@ exports.createEpic = async (req, res) => {
         return res.send({ status: true, statusText: 'Epic created.', data: created });
     } catch (error) {
         logger.error(`ERROR in create epic: ${error.message}`);
-        return res.send({ status: false, statusText: error.message });
+        return res.status(500).send({ status: false, statusText: error.message });
     }
 };
 
@@ -146,7 +146,7 @@ exports.listEpics = async (req, res) => {
         const companyId = req.headers['companyid'] || '';
         const projectId = String(req.query?.projectId || '');
         if (!companyId || !isObjectIdString(projectId)) {
-            return res.send({ status: false, statusText: 'companyId and a valid projectId are required.' });
+            return res.status(400).send({ status: false, statusText: 'companyId and a valid projectId are required.' });
         }
         const archived = String(req.query?.archived || '') === '1';
         const epics = await MongoDbCrudOpration(companyId, {
@@ -158,7 +158,7 @@ exports.listEpics = async (req, res) => {
         return res.send({ status: true, statusText: 'Epics fetched.', data });
     } catch (error) {
         logger.error(`ERROR in list epics: ${error.message}`);
-        return res.send({ status: false, statusText: error.message });
+        return res.status(500).send({ status: false, statusText: error.message });
     }
 };
 
@@ -176,7 +176,7 @@ exports.getEpic = async (req, res) => {
         return res.send({ status: true, statusText: 'Epic fetched.', data });
     } catch (error) {
         logger.error(`ERROR in get epic: ${error.message}`);
-        return res.send({ status: false, statusText: error.message });
+        return res.status(500).send({ status: false, statusText: error.message });
     }
 };
 
@@ -251,7 +251,7 @@ exports.updateEpic = async (req, res) => {
         return res.send({ status: true, statusText: 'Epic updated.', data });
     } catch (error) {
         logger.error(`ERROR in update epic: ${error.message}`);
-        return res.send({ status: false, statusText: error.message });
+        return res.status(500).send({ status: false, statusText: error.message });
     }
 };
 
@@ -296,7 +296,7 @@ const setArchived = (archive) => async (req, res) => {
         return res.send({ status: true, statusText: archive ? 'Epic archived.' : 'Epic restored.', data });
     } catch (error) {
         logger.error(`ERROR in ${archive ? 'archive' : 'restore'} epic: ${error.message}`);
-        return res.send({ status: false, statusText: error.message });
+        return res.status(500).send({ status: false, statusText: error.message });
     }
 };
 
@@ -312,7 +312,7 @@ exports.deleteEpic = async (req, res) => {
         const companyId = req.headers['companyid'] || '';
         const { id } = req.params;
         if (!companyId || !isObjectIdString(id)) {
-            return res.send({ status: false, statusText: 'companyId and a valid epic id are required.' });
+            return res.status(400).send({ status: false, statusText: 'companyId and a valid epic id are required.' });
         }
         const epicObjId = new mongoose.Types.ObjectId(id);
         const epic = await MongoDbCrudOpration(companyId, {
@@ -334,7 +334,7 @@ exports.deleteEpic = async (req, res) => {
         return res.send({ status: true, statusText: 'Epic deleted.', data: { released } });
     } catch (error) {
         logger.error(`ERROR in delete epic: ${error.message}`);
-        return res.send({ status: false, statusText: error.message });
+        return res.status(500).send({ status: false, statusText: error.message });
     }
 };
 
@@ -403,7 +403,7 @@ exports.assignTask = async (req, res) => {
         return res.send({ status: true, statusText: targetEpicId ? 'Task added to epic.' : 'Task removed from epic.', data: { taskId, epicId: targetEpicId } });
     } catch (error) {
         logger.error(`ERROR in assign epic: ${error.message}`);
-        return res.send({ status: false, statusText: error.message });
+        return res.status(500).send({ status: false, statusText: error.message });
     }
 };
 
@@ -413,7 +413,7 @@ exports.recountEpic = async (req, res) => {
         const companyId = req.headers['companyid'] || '';
         const { id } = req.params;
         if (!companyId || !isObjectIdString(id)) {
-            return res.send({ status: false, statusText: 'companyId and a valid epic id are required.' });
+            return res.status(400).send({ status: false, statusText: 'companyId and a valid epic id are required.' });
         }
         const epicObjId = new mongoose.Types.ObjectId(id);
         const tasks = await MongoDbCrudOpration(companyId, {
@@ -427,13 +427,13 @@ exports.recountEpic = async (req, res) => {
             data: [{ _id: epicObjId }, { $set: { taskCount, completedCount } }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) {
-            return res.send({ status: false, statusText: 'Epic not found.' });
+            return res.status(404).send({ status: false, statusText: NOT_FOUND });
         }
         announce('update', companyId, updated);
         const [data] = await withViewerCounts(companyId, req.uid, String(updated.ProjectID), [updated]);
         return res.send({ status: true, statusText: 'Epic counters rebuilt.', data });
     } catch (error) {
         logger.error(`ERROR in recount epic: ${error.message}`);
-        return res.send({ status: false, statusText: error.message });
+        return res.status(500).send({ status: false, statusText: error.message });
     }
 };

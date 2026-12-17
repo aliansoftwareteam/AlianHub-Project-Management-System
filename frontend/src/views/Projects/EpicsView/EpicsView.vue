@@ -67,7 +67,7 @@
                 <span>{{ $t('Epics.owner') }}</span>
                 <span>{{ $t('Epics.dates') }}</span>
                 <span>{{ $t('Epics.progress') }}</span>
-                <span>{{ $t('Epics.tasks') }}</span>
+                <span class="ev__head-tasks">{{ $t('Epics.tasks') }}</span>
                 <span></span>
             </div>
             <div ref="listEl" role="list" :aria-label="$t('Projects.epics')">
@@ -88,7 +88,7 @@
                     @dragover="onDragOver"
                     @drop="onDrop(index, $event)"
                     @edit="editingId = String(epic._id)"
-                    @cancel="editingId = ''"
+                    @cancel="closeEdit(epic)"
                     @save="saveEpic(epic, $event)"
                     @status="setStatus(epic, $event)"
                     @archive="setArchived(epic, true)"
@@ -227,9 +227,15 @@ function createEpic() {
         .finally(() => { creating.value = false; });
 }
 
+// The form leaves the page when it closes, so the focus goes back to where it was opened from.
+function closeEdit(epic) {
+    editingId.value = '';
+    nextTick(() => listEl.value?.querySelector(`[data-actions="${String(epic._id)}"]`)?.focus());
+}
+
 function saveEpic(epic, changes) {
     if (!Object.keys(changes).length) {
-        editingId.value = '';
+        closeEdit(epic);
         return;
     }
     saving.value = true;
@@ -237,7 +243,7 @@ function saveEpic(epic, changes) {
         .then((response) => {
             if (!ok(response)) return failed(response, 'Epics.save_failed');
             replaceEpic(response.data.data);
-            editingId.value = '';
+            closeEdit(epic);
             return null;
         })
         .catch((error) => failed(error?.response, 'Epics.save_failed'))
@@ -350,7 +356,7 @@ function onDrop(index, event) {
 .ev__spacer { flex: 1; }
 .ev__create { display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--hairline); background: var(--surface); }
 .ev__create-input { flex: 1; }
-.ev__list { flex: 1; min-height: 0; overflow: auto; }
+.ev__list { flex: 1; min-height: 0; overflow: auto; container: epics / inline-size; }
 .ev__head {
     display: grid;
     grid-template-columns: 24px 12px minmax(140px, 1fr) 120px 76px 150px 120px 130px 70px 36px;
@@ -359,6 +365,7 @@ function onDrop(index, event) {
     border-bottom: 1px solid var(--hairline);
     background: var(--surface-2);
 }
+.ev__head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev__note { padding: 16px; margin: 0; }
 .ev__blank { flex: 1; display: grid; place-items: center; padding: 24px; }
 .ev__blank-card { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; text-align: center; }
@@ -368,6 +375,12 @@ function onDrop(index, event) {
 @media (max-width: 767px) {
     .ev__bar { padding: 8px 12px; }
     .ev__search { width: 100%; }
+}
+@container epics (max-width: 999px) {
+    .ev__head { grid-template-columns: 24px 12px minmax(80px, 1fr) 110px 72px 48px 96px 96px 36px; }
+    .ev__head-tasks { display: none; }
+}
+@container epics (max-width: 699px) {
     .ev__head { display: none; }
 }
 </style>

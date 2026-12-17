@@ -1,5 +1,5 @@
 <template>
-    <form class="epic-form" @submit.prevent="save">
+    <form class="epic-form" @submit.prevent="save" @keydown.esc.stop="$emit('cancel')">
         <div class="epic-form__row">
             <label class="epic-form__field epic-form__field--grow">
                 <span class="epic-form__label">{{ $t('Epics.name') }}</span>

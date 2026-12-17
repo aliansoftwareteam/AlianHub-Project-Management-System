@@ -54,7 +54,7 @@
             <span class="epic-row__cell epic-row__menu">
                 <DropDown v-if="canEdit" mode="menu" themed :title="$t('Epics.actions_for', { name: epic.name })">
                     <template #button="{ triggerAttrs }">
-                        <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :aria-label="$t('Epics.actions_for', { name: epic.name })" v-bind="triggerAttrs">
+                        <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :data-actions="String(epic._id)" :aria-label="$t('Epics.actions_for', { name: epic.name })" v-bind="triggerAttrs">
                             <ShellIcon name="dots" :size="15" />
                         </button>
                     </template>
@@ -194,10 +194,15 @@ const dates = computed(() => {
 .epic-row__count, .epic-row__tasks { white-space: nowrap; color: var(--ink-2); }
 .epic-row__menu { justify-content: flex-end; }
 
-@media (max-width: 767px) {
+/* Sized by the list, not the window: beside the app rail and the project tree a laptop leaves the list far narrower than the screen. */
+@container epics (max-width: 999px) {
+    .epic-row { grid-template-columns: 24px 12px minmax(80px, 1fr) 110px 72px 48px 96px 96px 36px; }
+    .epic-row__owner-name, .epic-row__tasks { display: none; }
+}
+@container epics (max-width: 699px) {
     .epic-row {
         grid-template-columns: 24px 12px minmax(0, 1fr) auto 36px;
-        grid-template-areas: "grip dot name status menu" ". . progress progress progress" ". . meta meta meta";
+        grid-template-areas: "grip dot name status menu" ". . progress progress progress" ". . owner priority priority" ". . dates dates dates";
         row-gap: 4px;
         padding: 8px 12px;
     }
@@ -207,7 +212,10 @@ const dates = computed(() => {
     .epic-row__status { grid-area: status; }
     .epic-row__menu { grid-area: menu; }
     .epic-row__progress { grid-area: progress; }
-    .epic-row__owner { grid-area: meta; }
-    .epic-row__priority, .epic-row__dates, .epic-row__tasks { display: none; }
+    .epic-row__owner { grid-area: owner; }
+    .epic-row__owner-name { display: inline; }
+    .epic-row__priority { grid-area: priority; justify-content: flex-end; }
+    .epic-row__dates { grid-area: dates; }
+    .epic-row__dates:empty { display: none; }
 }
 </style>

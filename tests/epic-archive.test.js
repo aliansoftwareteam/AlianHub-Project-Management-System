@@ -197,3 +197,28 @@ describe('refusals carry the codes of the API contract', () => {
         expect(noTask.statusCode).toBe(404);
     });
 });
+
+describe('the other routes refuse with the contract codes too', () => {
+    it('answers 400 for a create without a name or with dates in the wrong order', async () => {
+        const noName = await call('POST /api/v2/epics', { body: { name: ' ', projectId: String(project._id) } });
+        const badDates = await call('POST /api/v2/epics', { body: { name: 'Late', projectId: String(project._id), startDate: '2026-12-20', dueDate: '2026-12-01' } });
+        expect([noName.statusCode, badDates.statusCode]).toEqual([400, 400]);
+    });
+
+    it('answers 400 for a bad id and 404 for a missing epic on recount and delete', async () => {
+        const id = { params: { id: 'nope' } };
+        expect((await call('POST /api/v2/epics/:id/recount', id)).statusCode).toBe(400);
+        expect((await call('DELETE /api/v2/epics/:id', id)).statusCode).toBe(400);
+        const missing = { params: { id: oid() } };
+        expect((await call('POST /api/v2/epics/:id/recount', missing)).statusCode).toBe(404);
+        expect((await call('DELETE /api/v2/epics/:id', missing)).statusCode).toBe(404);
+    });
+
+    it('answers 500, not a 200 refusal, when the database fails', async () => {
+        const epic = seedEpic({ status: 'open' });
+        const crud = mockDb.crud;
+        mockDb.crud = (companyId, query, method) => (method === 'findOneAndUpdate' ? Promise.reject(new Error('db down')) : crud(companyId, query, method));
+        const res = await call('PUT /api/v2/epics/:id', { params: { id: String(epic._id) }, body: { name: 'Renamed' } });
+        expect([res.statusCode, res.body.status]).toEqual([500, false]);
+    });
+});
