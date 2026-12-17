@@ -130,7 +130,7 @@ describe.each(CASES)('$id', ({ id, type, schema, fields, one, many, row }) => {
             const field = Object.keys(filter).find((key) => key !== '_id');
             expect(filter).toEqual({ _id: { $gte: first, $lte: last }, [field]: { $type: 'string', $regex: '^[0-9a-fA-F]{24}$' } });
             expect(pipeline).toEqual([{ $set: { [field]: { $toObjectId: `$${field}` } } }]);
-            expect(options).toEqual({ timestamps: false });
+            expect(options).toEqual({ timestamps: false, updatePipeline: true });
         });
 
         const store = realModelStore(type, schema);

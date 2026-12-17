@@ -56,7 +56,7 @@ ask()  (Modules/Agents/projectPolicy.js)
 
 ### Automations and agents share one engine (ADR 002)
 
-The automation engine is built natively on MongoDB, with `@hokify/agenda` (MIT) as the durable job queue behind a `QueueAdapter` seam. Temporal was ruled out because it has no MongoDB persistence; embedding n8n was ruled out by its licence.
+The automation engine is built natively on MongoDB, with `agenda` (MIT) and its MongoDB backend as the durable job queue behind a `QueueAdapter` seam. Temporal was ruled out because it has no MongoDB persistence; embedding n8n was ruled out by its licence.
 
 - The agent engine is not a separate system: running an agent is one more automation step, so both share one permission model and one audit trail.
 - There is one Agenda instance per install, on the `global` database (`global.automation_jobs`, `Modules/Automations/engine/queue/agendaDriver.js`); each job carries its `companyId`. Rules and run records stay in the tenant database. One poller per tenant would exhaust connection pools at a few hundred companies.

@@ -55,7 +55,7 @@ const acquire = async (companyId, pseudonym, owner) => {
         return plain(await db(companyId, AUDIT_REDACTIONS, [
             { _id: pseudonym, $or: [{ leaseUntil: { $exists: false } }, { leaseUntil: null }, { leaseUntil: { $lt: now } }] },
             { $set: { owner, leaseUntil: new Date(now.getTime() + LEASE_MS) } },
-            { upsert: true, new: true },
+            { upsert: true, returnDocument: 'after' },
         ], 'findOneAndUpdate'));
     } catch (error) {
         if (error && error.code === 11000) throw new RedactionRunningError();

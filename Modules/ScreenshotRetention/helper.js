@@ -153,7 +153,7 @@ async function updateCompanyPolicy(companyId, patch, opts = {}) {
         data: [
             { _id: new mongoose.Types.ObjectId(companyId) },
             { $set: setObj },
-            { new: true, useFindAndModify: false }
+            { returnDocument: 'after' }
         ]
     };
     await MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, query, 'findOneAndUpdate');
@@ -513,7 +513,7 @@ async function stampMasterField(companyId, setObj) {
         data: [
             { _id: new mongoose.Types.ObjectId(companyId) },
             { $set: setObj },
-            { new: true, useFindAndModify: false }
+            { returnDocument: 'after' }
         ]
     };
     return MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, query, 'findOneAndUpdate');

@@ -155,7 +155,7 @@ exports.captureTimetracker = (req, res) => {
                                 $set: { ...updateObj },
                                 $push: {trackShots:trackshotObj},
                             },
-                            { new: true, useFindAndModify: false }]
+                            { returnDocument: 'after' }]
                         }
                         MongoDbCrudOpration(companyId, obj, "findOneAndUpdate")
                         .then(updateRes => {
@@ -304,7 +304,7 @@ exports.captureTimetracker2 = (req, res) => {
                                 $set: { ...updateObj },
                                 $push: {trackShots:trackshotObj},
                             },
-                            { new: true, useFindAndModify: false }]
+                            { returnDocument: 'after' }]
                         }
                         MongoDbCrudOpration(companyId, obj, "findOneAndUpdate")
                         .then(() => {
@@ -452,7 +452,7 @@ exports.captureTimetracker3 = (req, res) => {
                                         $set: { ...updateObj },
                                         $push: {trackShots:trackshotObj},
                                     },
-                                    { new: true, useFindAndModify: false }]
+                                    { returnDocument: 'after' }]
                                 }
                                 MongoDbCrudOpration(companyId, obj, "findOneAndUpdate")
                                 .then(() => {

@@ -21,7 +21,7 @@ async function indexCompany(ctx, companyId) {
         data: [
             { textBytes: { $exists: false } },
             [{ $set: { textBytes: { $strLenBytes: { $ifNull: ['$text', ''] } } } }],
-            { timestamps: false },
+            { timestamps: false, updatePipeline: true },
         ],
     }, 'updateMany');
     await ctx.company(companyId, { type, data: [] }, 'createIndexes');

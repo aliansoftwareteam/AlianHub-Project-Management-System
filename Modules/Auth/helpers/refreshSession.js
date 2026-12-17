@@ -81,7 +81,7 @@ const rotateRefreshSession = async ({ session, legacy, token, payload, hash }) =
     const filter = legacy ? { _id: session._id, refreshToken: token } : { _id: session._id, refreshTokenHash: hash };
     const update = { $set: { ...issuedFields(issued), previousRefreshTokenHash: hash, rotatedAt: new Date(Date.now()) } };
     if (legacy) update.$unset = { refreshToken: '' };
-    const updated = await sessionsCrud([filter, update, { new: true }], 'findOneAndUpdate');
+    const updated = await sessionsCrud([filter, update, { returnDocument: 'after' }], 'findOneAndUpdate');
     if (!updated) return refusal('rotated');
     dropCachedPrefix(`session:${session.userId}:${session._id}:`);
     return { ok: true, userId: String(session.userId), refreshToken: issued.token, expiresAt: issued.exp };
