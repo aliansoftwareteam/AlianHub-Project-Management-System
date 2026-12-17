@@ -203,9 +203,9 @@ Every project gets an **Epics** tab. It lists the project's epics (or shows them
 - **R10 Archive.** `POST /:id/archive` (only `done`/`cancelled`, else 409), `POST /:id/restore`; `PUT`, links, members and assign on an archived epic → 409 "This epic is archived."; `GET /?projectId=&archived=1` lists archived. List shows an "Archived" switch. → AC-1.5
 
 ### PR 2 — Filter and column by epic
-- **R11 Filter.** `TaskFilter.vue` gets an "Epic" option (type `array`, `filterOn: 'epicId'`, values = live epics + "No epic"). The server casts `epicId` values in caller task queries with `idForms` (in `taskQueryGuard.js` or wherever task filters are applied — find the path the List view uses and note it in `progress.md`); "No epic" becomes `epicId: null` (matches missing). → AC-2.1
-- **R12 Column.** "Epic" column in `viewColumns.js`: colour chip + name, read-only; clicking it opens the epic detail. → AC-2.2
-- **R13 Epic follows the project.** Wherever a task's `ProjectID` changes (moving to a list in another project), `epicId` is unset in the same write. → AC-2.3
+- **R11 Filter.** `TaskFilter.vue` gets an "Epic" option (`filterOn: 'epicId'`, new type `epic`), values = the project's live epics, then its archived ones marked "(archived)" (their tasks keep them), then "No epic". Path (checked 2026-12-17): `TaskFilter.vue` → `buildFilterQuery` (`composable/commonFunction.js`) → `useProjectSearch.applyFilter` → `projectData/searchTask` → `POST /api/v1/task/find`, whose `replaceObjectKey(…, ["objId", "dbDate"])` already turns `{ objId: { $in: [hex…] } }` into ObjectIds (the same form `ProjectID` uses there). So no server change: the `epic` type builds "is" as `{ $or: [{ epicId: { objId: { $in: ids } } }, { epicId: null }] }` (the `null` part only when "No epic" is picked; `null` never goes inside `objId`, whose replacer would throw) and "is not" as `{ epicId: { objId: { $nin: ids } } }` plus `{ epicId: { $ne: null } }` when "No epic" is excluded. `epicId` is only written as an ObjectId (by `assignTask`), so `idForms` string forms are not needed. The query builder for this type lives in a CommonJS helper so the root jest can test it. List, Board and Table all render `searchedTasks`, so one filter covers the three. Saved views keep the row as is (`viewSettings.js` accepts any `type`); dashboard cards are out of scope. → AC-2.1
+- **R12 Column.** "Epic" column in `viewColumns.js` (`list` and `table`, not in the defaults; label in `LABELS`, a track), cells in `ListRow.vue` and `TableRow.vue`: colour dot + name, read-only, empty when the task has none. Names come from one `GET /api/v2/epics?projectId=` plus `archived=1` per open view (a shared composable), reloaded on `epicsChanged`; an unknown id shows nothing. Until PR 3 the cell opens the Epics tab (`?tab=EpicsView`); PR 3 adds `&epic=<id>`. → AC-2.2
+- **R13 Epic follows the project.** Wherever a task's `ProjectID` changes, `epicId` is unset in the same write, the old epic's `taskCount`/`completedCount` drop (`countDeltas`) and that epic is announced (`module: 'epics'`), so the Epics list does not keep stale counts. Paths (checked 2026-12-17): `moveTaskFunction` (`Tasks/helpers/mongo_helper.js:400`; the app's move, bulk move in `taskMongo/bulk.js` and carried subtasks at `:599`), and merging into a task of another project (`taskMongo/mergeDuplicate.js:254`). A duplicate into another project (`mergeDuplicate.js`, copies the task's fields) leaves `epicId` out; a duplicate in the same project keeps it and adds to that epic's counts. Agent moves (`sprintPlacementOf`) change the list only, never `ProjectID`, so they need nothing. → AC-2.3
 
 ### PR 3 — Epic detail page
 - **R14 Detail page.** Clicking an epic opens its page inside the Epics tab, with `epic=<id>` in the URL query so it can be shared and reloaded; Back returns to the list. Header: name, status, priority, owner, dates, colour (all edit in place via `EpicForm`), ⋯ menu (Archive/Restore, Delete). → AC-3.1
@@ -353,6 +353,12 @@ One PR per block, in order. Branch from `origin/staging`.
 6. Done when: AC-1.1–1.6.
 
 ### PR 2 — `feat(epics): filter and column by epic` (R11–R13)
+1. CommonJS helper `views/Projects/composables/epicFilter.js` (query for the `epic` type); `buildFilterQuery` uses it; "Epic" option and its value list in `TaskFilter.vue` (live, archived marked, "No epic").
+2. Shared composable for a project's epic names (live + archived, reload on `epicsChanged`); "Epic" column in `viewColumns.js`, cells in `ListRow.vue` and `TableRow.vue`; opens `?tab=EpicsView`.
+3. R13 in `moveTaskFunction`, the cross-project merge and the duplicate, with counter deltas and the epic announce.
+4. i18n keys under `Epics`; tokens only; `npm run i18n:backfill`.
+5. Tests: section 15, PR 2. Done when: AC-2.1–2.3.
+
 ### PR 3 — `feat(epics): epic detail page` (R14–R17)
 ### PR 4 — `feat(epics): group by epic and bulk set` (R18–R19)
 ### PR 5 — `feat(epics): epics timeline` (R20)
@@ -371,7 +377,7 @@ Unit tests in `tests/` with `tests/fixtures/fakeMongo`, like `tests/epic-progres
 | 0 | `tests/epic-rules.test.js` (extend) | Assign refused across projects |
 | 1 | `tests/epic-archive.test.js` | Archive only done/cancelled (409); writes, links and assign on archived → 409; restore; archived hidden from default list, shown with `archived=1`; agent may archive, may not delete |
 | 1 | `tests/epic-read.test.js` | `GET /:id` 404 for other company and for a project the caller cannot open; sort by `sortIndex` |
-| 2 | `tests/epic-filter.test.js` | Hex string filter matches ObjectId `epicId`; "No epic" matches missing; moving a task to another project unsets `epicId` |
+| 2 | `tests/epic-filter.test.js` | `epicFilter.js` builds "is", "is not" and "No epic" queries; such a query sent to `POST /api/v1/task/find` matches a stored ObjectId `epicId` and a task with none; a task moved or merged into another project loses its `epicId` and the old epic's counts drop; a duplicate into another project has no `epicId`, one in the same project keeps it and counts |
 | 3 | `tests/epic-summary.test.js` | Counts by status, assignee, tag; overdue and blocked rules (section 4); tasks in hidden lists excluded; tasks page ≤ 50 with cursor |
 | 3 | `tests/epic-links-members.test.js` | Non-member refused; `javascript:` URL refused; 50-item limits; delete link by id |
 | 4 | `tests/epic-assign-many.test.js` | Mixed projects refused; 201 ids refused; unreadable task refused; idempotent; one event per changed task |
@@ -387,7 +393,7 @@ Unit tests in `tests/` with `tests/fixtures/fakeMongo`, like `tests/epic-progres
 - [x] AC-0.5 `npm run style:check` passes with the epic files' baselines at 0 colours.
 
 **PR 1**
-- [ ] AC-1.1 Every project shows an Epics tab; the More-menu item opens it; the popup is gone.
+- [x] AC-1.1 Every project shows an Epics tab; the More-menu item opens it; the popup is gone. (Read as: every project can add it from "+ View" and the More menu opens it; confirmed by Prinsa 2026-12-17.)
 - [x] AC-1.2 `GET /:id` returns the epic with the caller's counts.
 - [x] AC-1.3 Search, status and owner filters, all sorts and drag order work and are remembered after reload.
 - [x] AC-1.4 `cancelled` can be set and shows in every status control.
@@ -396,8 +402,8 @@ Unit tests in `tests/` with `tests/fixtures/fakeMongo`, like `tests/epic-progres
 
 **PR 2**
 - [ ] AC-2.1 Filtering List, Board and Table by one epic or "No epic" shows exactly those tasks.
-- [ ] AC-2.2 The Epic column shows each task's epic and opens it.
-- [ ] AC-2.3 A task moved to another project has no epic.
+- [ ] AC-2.2 The Epic column in List and Table shows each task's epic (archived ones too) and opens the Epics tab.
+- [ ] AC-2.3 A task moved, merged or duplicated into another project has no epic, and the old epic's counts drop.
 
 **PR 3**
 - [ ] AC-3.1 `…?epic=<id>` opens the detail directly; Back returns to the list; header edits save.
@@ -424,7 +430,7 @@ Unit tests in `tests/` with `tests/fixtures/fakeMongo`, like `tests/epic-progres
 
 | Risk | Mitigation |
 |---|---|
-| Filter never matches because ids arrive as strings | R11 casts with `idForms`; AC-2.1 test |
+| Filter never matches because ids arrive as strings | R11 sends ids in the `objId` form `/task/find` already casts; AC-2.1 test through that route |
 | Summary slow on big epics | One `$facet` aggregation; 13.1 budget; optional index |
 | Group drag fights server group positions | Epic groups have no server position, like custom fields |
 | Two UIs for epics during the change | `EpicsPanel.vue` removed in PR 1 |

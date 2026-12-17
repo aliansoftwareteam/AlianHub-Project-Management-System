@@ -12,7 +12,7 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
   - [x] 0.4 Same-project check in `assignTask`
   - [x] 0.5 Tokens in `EpicsPanel.vue`, `EpicPicker.vue`; style baseline lowered
   - [x] 0.6 Tests (section 15, PR 0); `npm test`, `npm run lint`
-- [ ] PR 1 `feat(epics): Epics tab with list and archive`
+- [x] PR 1 `feat(epics): Epics tab with list and archive`
   - [x] 1.1 Schema fields, `cancelled`, `sortIndex` on create
   - [x] 1.2 `GET /:id`, list `archived` and sort, archive/restore, 409 on archived writes, audit
   - [x] 1.3 Catalogue entry, `Projects.vue` lazy chunk `project-epics`, full-width lists, `ViewsDropdown.vue`, icon
@@ -29,7 +29,7 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
 
 ## Last step
 
-PR 0 committed on `feat/epics` (`d247c67d4`), PR 1 as `fcf981c71` plus a fix commit from the senior test pass. PR 1 is checked in the running app on a throwaway database. Open: Prinsa confirms the AC-1.1 reading. Next: PR 2 (filter and column by epic).
+PR 0 committed on `feat/epics` (`d247c67d4`), PR 1 as `fcf981c71` plus a fix commit from the senior test pass. PR 1 is checked in the running app on a throwaway database and AC-1.1 is confirmed. The PR 2 part of the PRD was checked against the code and corrected (see the log). Next: build PR 2 (filter and column by epic).
 
 ## Blockers
 
@@ -88,6 +88,14 @@ Proposed by Claude on 2026-12-14 from the code and the Plane research. Taken as 
   - `PUT` validation and assign refusals answered HTTP 200 with `status: false`; now 400, and 404 for a missing task or epic, as section 10 lists (the 2026-12-14 open point). The UI reads `statusText` either way. Cases added.
 - Kept as is: assign checks the epic is not archived on a read, so an archive landing in between can leave the task in it, which is the state every task of an archived epic is in anyway. `GET /:id` on a project the caller cannot open answers the guard's 404 "Project not found." rather than "Epic not found."; same code, nothing more revealed. The More menu and the picker have no component test (the root jest has no Vue setup); both were checked in the browser. A viewer's read-only list was not checked with a second account; the API refuses guest writes (guards, `tests/integration/project-isolation.int.test.js`) and the UI follows `task.task_create`.
 - Checks after the fixes: `jest tests/epic tests/conventions tests/agent-rest-route-actions.test.js tests/project-view-catalogue.test.js tests/project-content-isolation.test.js tests/route-guard-coverage.test.js` (43 suites, 1,640 tests) and the 4 other suites that call the epics routes (51 tests) pass; eslint (backend, and frontend with its own config), `style:check` and `i18n:check` pass; the rebuilt app re-checked in the browser for each fix.
+- Prinsa confirmed AC-1.1 as built: every project can add the Epics view from "+ View", and the More menu opens it in any project. AC-1.1 ticked.
+- PR 2 part of the PRD checked against the code before building; gaps found and fixed in `task.md` (R11–R13, section 14 PR 2 steps, section 15 PR 2 tests, AC-2.2, AC-2.3, risks):
+  - Section 14 had no steps for PR 2; added.
+  - R11 named `taskQueryGuard.js` (it is `Modules/Tasks/helpers/taskQueryGuard.js`, and it does not cast caller filters) and an `idForms` cast. The List, Board and Table filter goes `TaskFilter.vue` → `buildFilterQuery` → `useProjectSearch` → `projectData/searchTask` → `POST /api/v1/task/find`, which already casts `{ objId: … }` to ObjectIds. So PR 2 needs no server change for the filter: a new `epic` filter type sends ids in that form, with "No epic" as `epicId: null` outside it (the replacer would throw on `null`).
+  - R11 offered live epics only, but tasks keep an archived epic, so they could not be filtered; archived epics are offered too, marked.
+  - R12 said the column opens the epic detail, which only arrives in PR 3; until then it opens the Epics tab. It also named only `viewColumns.js`: the cells live in `ListRow.vue` and `TableRow.vue`, and the names need a per-project epic list (tasks hold only `epicId`).
+  - R13 unset `epicId` but left the old epic's counters, so its progress would stay wrong until a recount; counters and the epic announce added. Paths named: `moveTaskFunction` (app move, bulk move, carried subtasks) and the cross-project merge. A duplicate into another project copies the task's fields, `epicId` with them; it now leaves it out, and a same-project duplicate adds to the epic's counts. Agent moves change the list only, never the project.
+  - The section 15 test "hex string filter matches" now goes through `/task/find`, and the query builder is a CommonJS helper so the root jest can test it.
 
 ### 2026-12-14
 - Task created from the Epics research (`reports/Epics-Gap-Report-Plane-vs-AlianHub.md`) and a check of `Modules/Epics`, `EpicsPanel.vue`, `EpicPicker.vue`, task write fields, filter, group-by, socket relays, Goals archive and project tabs.
