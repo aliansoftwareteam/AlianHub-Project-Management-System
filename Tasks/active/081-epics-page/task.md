@@ -1,0 +1,436 @@
+---
+id: 081
+title: Epics — an Epics tab with list, detail page, archive and timeline; tasks grouped and filtered by epic
+status: active
+priority: high
+depends_on: []
+created: 2026-12-14
+---
+
+# Epics (full PRD)
+
+## The feature
+
+An **epic** groups every task of one large piece of work ("Checkout redesign", "SOC 2 audit"). A list or sprint groups work by *time*; an epic groups it by *goal*, across lists. Today a project can create epics in a small popup, set a status and see a progress bar. This PRD turns that into a real place: an **Epics tab** per project with a list and a timeline, a **detail page** per epic (its tasks, people, links and a breakdown of where the work stands), **archive**, and **group by / filter by epic** in every task view.
+
+| Screen | What the user does there |
+|---|---|
+| **Epics tab: list** | Sees every epic with status, owner, dates and progress; creates, edits, sorts, archives, deletes |
+| **Epics tab: timeline** | Sees epics as bars on a calendar; drags a bar to change its dates |
+| **Epic detail** | Sees the epic's tasks, counts by status, assignee and tag, overdue and blocked tasks; edits owner, members, dates, links |
+| **Task views** (List, Board, Table) | Groups tasks by epic, filters by epic, shows an Epic column, sets the epic of many tasks at once |
+
+## Already built? What to update
+
+**Partly built.** Storage, create, a status change, live progress and the task-detail picker exist; the page, detail, archive, members, links, grouping, filtering and timeline do not. Of this PRD's 22 requirements: **0 complete, 5 partly there (R1, R2, R4, R16, R19), 17 new**.
+
+| Part | Today | Update needed |
+|---|---|---|
+| Epic storage (`epics`) | **Built**: name, description, colour, status, priority, owner, start/due date | Add `cancelled` status, members, links, manual order, archive |
+| Create, list, update, delete API | **Built** (`Modules/Epics`) | Add read-one, summary, tasks, links, archive/restore, assign-many |
+| Live progress | **Built**, counted on every read, respects private lists | Reuse for the summary |
+| Task ↔ epic link | **Built**: one `epicId` per task, set only by `POST /epics/assign` | Same-project check; follow task moves; bulk set |
+| Edit name, owner, dates | **Partly**: API accepts them, popup shows only status | Edit form (R1) |
+| Delete | **Partly**: deletes on one click, no confirm, no error toast | Confirm dialog (R2) |
+| Live updates to other people | **Not built** for epic writes | Socket relay (R3) |
+| Epics page, detail, timeline | **Not built** (popup only) | R6–R10, R14–R17, R20 |
+| Group by / filter / column by epic | **Not built** | R11–R13, R18–R19 |
+
+---
+
+## 0. Agent brief
+
+This section is for an AI agent (or a new developer) picking up the work. Read it first.
+
+**Status:** draft PRD, waiting for Prinsa's confirmation. Six PRs plus a docs PR. Each PR is useful on its own. Decisions D-1 to D-6 are in `progress.md` (Decisions), proposed on 2026-12-14 from a check against the code, **not yet confirmed**.
+
+**Read in this order:** this section → section 8 (requirements for the PR you are on) → sections 9 and 10 (data and API contracts) → section 11 (UI changes, for frontend PRs) → 13.1 (load budgets) → section 14 (steps for your PR) → `progress.md`.
+
+**Where to find things:** code that exists today → section 2; exact names and values → section 4; screens by ID (`N1`…, `C1`…) → section 11; tests → section 15; acceptance IDs (`AC-…`) → section 16; decisions → `progress.md`; the research behind this → `reports/Epics-Gap-Report-Plane-vs-AlianHub.md`.
+
+**Source of truth:** this file. Where this file and the code disagree about *what to build*, this file wins; where they disagree about *how the code works today*, the code wins: note the difference in `progress.md` and carry on. Line numbers are as of 2026-12-14 (`main` at `607d5a93f`); search by the named function if they moved.
+
+**Hard rules** (from `CLAUDE.md` and the owner; never break them):
+1. Every query carries `companyId`; collections only through `SCHEMA_TYPE.EPICS` / `SCHEMA_TYPE.TASKS`, never a string name.
+2. After every write: emit a socket event (section 4, "Socket") and `removeCache` the keys you changed.
+3. Every user-visible string goes through `frontend/src/locales/en.js` (new namespace `Epics`), then `npm run i18n:backfill`.
+4. Every colour from `frontend/src/assets/css/tokens.css` tokens and `ah-` classes; no hex, no legacy classes. An epic's own colour is data, not style: render it with an inline `style` binding, as today.
+5. Comments only for a non-obvious *why*. No narration, no banners, no TODOs.
+6. Commit and PR titles are Conventional Commits (`feat(epics): …`, `fix(epics): …`).
+7. **Never merge and never push.** Stop at a local commit on your branch; Prinsa merges and pushes.
+8. Do not edit `package.json` version, `CHANGELOG.md`, `docs/API.md` or `docs/api/openapi.json` in a feature PR.
+9. Agents keep today's limits: they may create, update and assign through the existing agent actions (`epic.create`, `epic.update`, `epic.assign`); they never delete an epic.
+10. Build only what the current PR's step list says. Anything in section 3 "Non-goals" or a later PR is out of bounds.
+
+**Decisions, not questions:** `progress.md` (Decisions) holds D-1 to D-6. Follow them, do not ask again, and write "per D-n" in `progress.md` where one shaped a step. Stop and ask only if a step cannot be done without breaking a hard rule.
+
+**Definition of done for every PR**
+- `npm test` passes (unit + conventions), including the new `tests/epic-*.test.js`.
+- `npm run lint` passes.
+- `npm run i18n:check` and `npm run style:check` pass (frontend PRs); `npm run style:baseline` run and the lowered baseline committed where colours or legacy classes were removed.
+- Every acceptance criterion of the PR (section 16) is covered by a test or, for UI, checked in the running app.
+- No budget in 13.1 is broken.
+- `progress.md`: checklist ticked, a dated log line, "Last step" updated.
+- One local commit (or a few) on a branch from `origin/staging`, named `feat/epics-<step>` or `fix/epics-<step>`. Not pushed.
+
+---
+
+## 1. Summary
+
+Every project gets an **Epics** tab. It lists the project's epics (or shows them on a timeline); clicking one opens its **detail page** with its tasks and a breakdown of where they stand. Epics can be edited in place, archived when done or cancelled, and deleted only after a confirmation. In List, Board and Table views, tasks can be **grouped by epic**, **filtered by epic**, show an **Epic column**, and many tasks can be put in an epic at once. A task stays in **at most one epic** (D-1).
+
+## 2. Code map: what exists today
+
+| Area | Where | Today |
+|---|---|---|
+| Routes | `Modules/Epics/routes.js:22-29` | `POST /assign`, `POST /:id/recount`, `POST /`, `GET /?projectId=`, `PUT /:id`, `DELETE /:id`; booted at `index.js:141`; prefix auth `Config/setMiddleware.js:67` |
+| Guards | `routes.js:6-20` | Writes: `requireProjectAccess` with `task.task_create` (`changesEpics`); read: `requireProjectAccess({ mode: READ })`; agent actions via `projectAsked` (`epic.create`, `epic.update`, `epic.assign`); DELETE has no agent action, so agents are refused |
+| Controller | `Modules/Epics/controller.js` | `createEpic` :74, `listEpics` :114, `updateEpic` :139, `deleteEpic` :199, `assignTask` :223, `recountEpic` :285 |
+| Live counts | `controller.js:27-71` `countsForProject`, `withViewerCounts` | One aggregation per read; excludes deleted tasks, `mainChat`, and lists hidden from the viewer (`hiddenSprintFilter`); "done" = `isClosedTask` |
+| Rules | `Modules/Epics/helpers/epicRules.js` | Statuses `open, in_progress, done` (:6); priorities (:7); name ≤ 120 (:5); colour `#rrggbb` (:22); `parseEpicDates` (:66-87); `countDeltas` (:48-61) |
+| Owner check | `controller.js:15-19` `ownerRefusal` → `Config/projectPeople.js` `namedPeopleRefusal` | Owner must be a project member (400 otherwise) |
+| Schema | `utils/mongo-handler/schema.js:519-534` (`epics`), task `epicId` at `:160-164` | Index `{ ProjectID: 1, deletedStatusKey: 1 }` (`createSchema.js:133-134`); `deletedStatusKey` 0 live, 1 deleted |
+| Collection | `Config/schemaType.js:67`, `Config/collections.js:68` | `SCHEMA_TYPE.EPICS` |
+| Task write fields | `Modules/Tasks/helpers/taskWriteFields.js:209` (create takes any schema key), `:233-301` (update specs have no `epicId`) | `epicId` cannot be changed by task update or bulk update |
+| Task moves | `Modules/Tasks/helpers/moveTasks.js` `moveTasks(companyId, filter, update, updatedFields)` | Reads ids, `updateMany`, emits one task `update` each, `removeCache("UserProjectData:", true)`. Reusable for unlinking tasks |
+| Task query guard | `Modules/Tasks/helpers/taskQueryGuard.js`; `utils/mongo-handler/objectIdKeys.js` `idForms` | Client filters arrive as JSON; an `epicId` hex string never equals the stored ObjectId unless cast |
+| Done definition | `Modules/Tasks/helpers/taskSignals.js:1-3` `isClosedTask` | `statusType` in `close, done, default_close` |
+| Task relations | `schema.js:145-151` `relations: [{ taskId, type: 'blocks'\|'blocked_by'\|… }]` | Used for "blocked" |
+| Socket pattern | `socket/controller/projectSocket.js` (per-person filter with `mayReceiveProject`), `goalSocket.js` (fact-only relay) | Model `epicSocket.js` on `projectSocket.js` |
+| Archive pattern | `Modules/Goals/goalStore.js:5-6` (`LIVE = 0`, `ARCHIVED = 2`), routes `/:id/archive`, `/:id/restore` (`Modules/Goals/routes.js:14-15`) | Copy the shape |
+| Audit | `Modules/Audit/recorder.js` `recordAuditFromReq`; words `Modules/Audit/eventWords.js:305-307` | |
+| Frontend panel | `frontend/src/components/molecules/Epics/EpicsPanel.vue` | Modal from the toolbar More menu (`views/Projects/components/ProjectFiltersToolbar.vue:407`, mounted :225); no confirm on delete (:52, :180-185); hex `#7b68ee`; style baseline `colours: 2, legacyClasses: 16` |
+| Frontend picker | `frontend/src/components/molecules/Epics/EpicPicker.vue`, used in `TaskDetailTab.vue:55-59` | Loads epics on mount, calls `/epics/assign` |
+| Project tabs | `Modules/projectTabs/catalogue.js:6-27` (`view("Forms", 20, "FormsView", "formsview")`); `views/Projects/Projects.vue:499` (lazy import), `:1286` (`case 'FormsView'`), full-width tab lists `:256, :336, :358`; `components/molecules/ProjectViews/ViewsDropdown.vue:130`; `composable/commonFunction.js:197` (icon) | Copy for `EpicsView` |
+| Group by | `views/Projects/composables/groupByOptions.js:7-13`, `views/Projects/ListView/listGroups.js`, `views/Projects/composables/taskGroupIndex.js:5-10` | Server keeps positions only for status, priority, assignee, due date; "a custom field group has none of its own" |
+| Filter | `components/molecules/TaskFilter/TaskFilter.vue:168-175` (`mainOptions`), `composable/commonFunction.js:755` `buildFilterQuery` | Type `array` → `{ field: { $in: values } }` |
+| Columns | `views/Projects/composables/viewColumns.js` | |
+| Bulk bar | `views/Projects/ListView/ListBulkBar.vue` | |
+| Timeline building blocks | `views/Projects/TimelineView/TimelineView.vue` (171 lines), `views/Projects/GanttView/dragSnap.js` | |
+| Goals UI to reuse | `views/Goals/GoalOwner.vue`, `GoalPeoplePicker.vue`, `GoalBar.vue`, `GoalRow.vue` | |
+| Confirm dialog | `components/atom/ConfirmDelete/ConfirmDelete.vue` | Props `title, description, confirmLabel, cancelLabel, busy`; Cancel focused |
+| Links | `components/molecules/TaskLinks/TaskLinks.vue`, `safeHref` from `@fieldTypes/url` | |
+| Project duplicate | `Modules/ProjectDuplicate/structure.js` (copies folders, sprints, rules, fields), `tasks.js` | Epics not copied |
+| Tests today | `tests/epic-rules.test.js`, `tests/epic-progress-viewer.test.js`, `tests/integration/projects.int.test.js:31-39`, `tests/agent-rest-route-actions.test.js:1131-1141, 1284`, `tests/people-named-in-a-write.test.js:83-103` | Must keep passing |
+| Not related | The "Epic" **task type** icon (`migrations/lib/taskTypeIcons.js`, `utils/iconLibrary.js:29`); Goals (workspace level); Milestones (billing hours) | Never reuse their names |
+
+## 3. Goals and non-goals
+
+**Goals**
+- G1. One place per project to see and run every epic: status, owner, dates, progress.
+- G2. One page per epic that answers "where does this stand?" without opening a report.
+- G3. Every task view can be cut by epic: group, filter, column, bulk set.
+- G4. What one person changes, everyone with the project open sees within a second.
+- G5. Nothing is lost by accident: delete asks first, archive is reversible.
+
+**Non-goals (do not build)**
+- A task in more than one epic (D-1).
+- A Gallery (card) layout, favourites, burndown chart, epic export, epic templates.
+- Notifications to epic members, or members changing who can see an epic (D-4).
+- A separate epic permission key (task 031, D-6).
+- MCP tools for epics.
+- Epics across projects or at workspace level (Goals and Portfolio cover that).
+
+## 4. Glossary and exact values
+
+| Term | Meaning | Exact value(s) |
+|---|---|---|
+| Status | Where the epic is in its life, set by hand | `open`, `in_progress`, `done`, `cancelled` (new) |
+| Live / deleted / archived | `deletedStatusKey` | `0` live, `1` deleted, `2` archived |
+| Archivable | May be archived | `status in ['done','cancelled']` (D-3) |
+| Done task | Counts as completed | `isClosedTask(task)` |
+| Overdue task | | `DueDate < start of today` (company time zone) and not `isClosedTask` |
+| Blocked task | | not `isClosedTask` and `relations` has an entry with `type: 'blocked_by'` |
+| Epic members | People shown on the epic; display and filter only | `memberIds: [String]`, each a project member, ≤ 50 |
+| Links | | `{ _id, title (≤ 120), url (http/https, ≤ 2,000), createdBy, createdAt }`, ≤ 50 per epic |
+| Manual order | | `sortIndex: Number`; new epic = current minimum − 1,000 |
+| Socket | Server event / browser event | `module: 'epics'`, browser event `epicsChanged { projectId }` |
+| Agent actions | Existing names, reused | `epic.create`; `epic.update` (also archive, restore, members, links); `epic.assign` (also assign-many) |
+| Audit actions | | `epic.archived`, `epic.restored`, `epic.deleted` |
+| Cache keys | | Epics have no cache today; task writes clear `UserProjectData:` through `moveTasks`. Add no new cache in this task |
+| No epic | The group / filter value for tasks with none | `null` in queries, label `Epics.no_epic` |
+
+## 5. Users and roles
+
+| Who | What they do with epics |
+|---|---|
+| Viewer (read-only role, guest by default) | Sees the Epics tab, list, timeline, detail; filters and groups by epic |
+| Member who can create tasks (`task.task_create`) | Everything above, plus create, edit, archive, restore, delete, links, members, assign tasks |
+| AI agent | Create, update, assign through the existing actions; never delete |
+
+## 6. Lifecycle
+
+```
+ create ──► OPEN ◄──► IN_PROGRESS ◄──► DONE ──┐
+              │            │                  ├─ archive ─► ARCHIVED ─ restore ─► (back to its status)
+              └────────────┴──► CANCELLED ────┘
+ any live state ── delete (after confirm) ──► DELETED (tasks unlinked, not deleted)
+```
+
+- Status moves freely between `open`, `in_progress`, `done`, `cancelled`.
+- Archive only from `done` or `cancelled` (409 otherwise). Archived: read-only, hidden from the picker, group and filter options; tasks keep their `epicId` and still show the epic's name.
+- Restore returns it to live with its stored status.
+- Delete from live or archived. Tasks lose `epicId`; the epic row stays with `deletedStatusKey: 1`.
+
+## 7. User stories
+
+1. As a lead, I open **Epics** and see all epics with progress, so I know what is behind.
+2. As a lead, I fix an epic's name, owner or dates where I see it, without a second screen.
+3. As a member, I click an epic and see its tasks, who has how many, what is overdue and what is blocked.
+4. As a lead, I add links (spec, design, PR) and the people involved to the epic.
+5. As anyone, I group my List or Board by epic, or filter to one epic.
+6. As a lead, I select 20 tasks and put them all in one epic.
+7. As a lead, I see epics on a timeline and drag one to new dates.
+8. As a lead, I archive finished epics so the list stays short, and restore one if needed.
+9. As anyone, I am asked before an epic is deleted and told how many tasks it will release.
+
+## 8. Requirements
+
+**MUST** unless marked SHOULD. Each lists its PR (section 14) and acceptance IDs (section 16).
+
+### PR 0 — Quick wins in the current popup
+- **R1 Edit in place.** Name, owner, start and due date, priority and colour can be edited from the epic row through one `EpicForm.vue`, reused later by the list and detail. Backend unchanged. → AC-0.1
+- **R2 Confirm delete.** `ConfirmDelete.vue` before `DELETE`, naming the epic and how many tasks it releases (`taskCount`); a failure shows an error toast. → AC-0.2
+- **R3 Live updates.** Create, update, delete, recount, archive, restore, links and members emit `socketEmitter.emit(type, { type, module: 'epics', data: { _id, ProjectID }, companyId })`. New `socket/controller/epicSocket.js` relays `epicsChanged { projectId }` only to people who may open that project (model on `projectSocket.js`). Delete unlinks tasks through `moveTasks` so open boards get one task update each. The browser reloads the project's epics on `epicsChanged` (debounced 500 ms). → AC-0.3
+- **R4 Same-project assign.** `assignTask` refuses (400 "The task and the epic are in different projects.") when `String(task.ProjectID) !== String(epic.ProjectID)`. → AC-0.4
+- **R5 Tokens.** `EpicsPanel.vue` and `EpicPicker.vue` lose legacy classes and the hex fallback; style baseline lowered. → AC-0.5
+
+### PR 1 — Epics tab: list and archive
+- **R6 Tab.** `EpicsView` in the project tab catalogue (lazy chunk `project-epics`, full width). The More-menu "Epics" item opens this tab; `EpicsPanel.vue` is removed. → AC-1.1
+- **R7 Read one.** `GET /api/v2/epics/:id` with live counts. → AC-1.2
+- **R8 List.** Rows: colour dot, name, status, priority, owner avatar, start–due, progress bar with `done/total`, task count. Create inline at the top. Search by name; filter by status and owner; sort by manual (drag), name, progress, due date, created. Sort and filters remembered per person per project in `localStorage`. → AC-1.3
+- **R9 Cancelled status.** `cancelled` added to `EPIC_STATUSES` and every status control. → AC-1.4
+- **R10 Archive.** `POST /:id/archive` (only `done`/`cancelled`, else 409), `POST /:id/restore`; `PUT`, links, members and assign on an archived epic → 409 "This epic is archived."; `GET /?projectId=&archived=1` lists archived. List shows an "Archived" switch. → AC-1.5
+
+### PR 2 — Filter and column by epic
+- **R11 Filter.** `TaskFilter.vue` gets an "Epic" option (type `array`, `filterOn: 'epicId'`, values = live epics + "No epic"). The server casts `epicId` values in caller task queries with `idForms` (in `taskQueryGuard.js` or wherever task filters are applied — find the path the List view uses and note it in `progress.md`); "No epic" becomes `epicId: null` (matches missing). → AC-2.1
+- **R12 Column.** "Epic" column in `viewColumns.js`: colour chip + name, read-only; clicking it opens the epic detail. → AC-2.2
+- **R13 Epic follows the project.** Wherever a task's `ProjectID` changes (moving to a list in another project), `epicId` is unset in the same write. → AC-2.3
+
+### PR 3 — Epic detail page
+- **R14 Detail page.** Clicking an epic opens its page inside the Epics tab, with `epic=<id>` in the URL query so it can be shared and reloaded; Back returns to the list. Header: name, status, priority, owner, dates, colour (all edit in place via `EpicForm`), ⋯ menu (Archive/Restore, Delete). → AC-3.1
+- **R15 Tasks of the epic.** `GET /api/v2/epics/:id/tasks?cursor=` returns ≤ 50 tasks a page the caller may read (key, name, status, assignees, due date, list), with "Add existing tasks" (search in the project → assign-many) and "Remove from epic" per row. A link "Open in List view" applies the R11 filter. → AC-3.2
+- **R16 Summary.** `GET /api/v2/epics/:id/summary` returns `{ total, done, byStatus, byAssignee, byTag, overdue, blocked }` from one aggregation with the same visibility as `countsForProject`. Sidebar shows progress, tiles for Overdue and Blocked, and tabs Status / Assignee / Tag; clicking a row filters the task list on the page. → AC-3.3
+- **R17 Members and links.** `memberIds` set through `PUT` (each checked by `namedPeopleRefusal`); links through `POST /:id/links` and `DELETE /:id/links/:linkId`, URL checked by `safeHref` rules (http/https only). Shown in the sidebar. → AC-3.4
+
+### PR 4 — Group by epic and bulk set
+- **R18 Group by epic.** `epic` in `groupByOptions.js`; groups = live epics in manual order + "No epic". No server group position (like custom fields). Dragging a task to another epic's group calls `/epics/assign`. Works in List and Board. → AC-4.1
+- **R19 Bulk set.** `POST /api/v2/epics/assign-many { taskIds (1–200), epicId | null }` with the same checks as assign for every task (same project, readable, epic live); one write through `moveTasks`. `ListBulkBar.vue` gets "Set epic". → AC-4.2
+
+### PR 5 — Timeline
+- **R20 Timeline.** The Epics tab has a List | Timeline switch. Timeline: one bar per epic from start to due date in its colour, progress fill, today line, week/month zoom; drag a bar to move it, drag an end to resize (snap to days with `dragSnap.js`), saved with `PUT`. Epics without both dates are listed beside the chart with "Set dates". Viewers see it read-only. → AC-5.1
+
+### PR 6 — Tidy-ups (SHOULD)
+- **R21 Task history.** Assign, assign-many and delete write a task history line "Epic changed from A to B". → AC-6.1
+- **R22 Project duplicate copies epics** (live ones, with new ids) and maps each copied task's `epicId`. → AC-6.2
+
+## 9. Data contract
+
+`utils/mongo-handler/schema.js` → `epics` gains:
+
+```js
+memberIds:  { type: [String], default: [] },
+links:      { type: Array, default: [] },
+sortIndex:  { type: Number, required: false },
+archivedAt: { type: Date, required: false },
+archivedBy: { type: String, required: false },
+```
+
+`status` gains `cancelled` (validation in `epicRules.js`, not a schema enum). No migration: missing `memberIds`/`links` read as empty; missing `sortIndex` sorts by `createdAt`.
+
+Indexes: keep `{ ProjectID: 1, deletedStatusKey: 1 }`. On tasks, add `{ ProjectID: 1, epicId: 1 }` (partial, `epicId` exists) only if `explain` on the R16 aggregation shows it reading more than the project's tasks with an epic (note the result in `progress.md`).
+
+## 10. API contract
+
+All under `/api/v2/epics` (existing auth prefix). Fixed paths (`/assign`, `/assign-many`) before `/:id`. `companyId` from the header; ids validated as 24-hex; response `{ status, statusText, data }`. Writes use `changesEpics(...)` and the agent action named.
+
+| PR | Route | Guard / agent action | Body / query | `data` |
+|---|---|---|---|---|
+| 1 | `GET /api/v2/epics?projectId=&archived=0\|1` | READ | — | `[Epic]` sorted by `sortIndex`, then `createdAt` |
+| 1 | `GET /api/v2/epics/:id` | READ (`ofEpic`) | — | `Epic` with live counts |
+| 1 | `PUT /api/v2/epics/:id` | write, `epic.update` | adds `sortIndex`, `memberIds` (PR 3), `cancelled` | `Epic` |
+| 1 | `POST /api/v2/epics/:id/archive`, `/restore` | write, `epic.update` | — | `Epic` |
+| 3 | `GET /api/v2/epics/:id/summary` | READ | — | `{ total, done, byStatus: [{ statusKey, count }], byAssignee: [{ userId, count }], byTag: [{ tagId, count }], overdue, blocked }` |
+| 3 | `GET /api/v2/epics/:id/tasks?cursor=&statusKey=&assignee=&tag=&overdue=1&blocked=1` | READ | — | `{ items: [TaskLite], nextCursor }` |
+| 3 | `POST /api/v2/epics/:id/links` | write, `epic.update` | `{ title?, url }` | `Epic` |
+| 3 | `DELETE /api/v2/epics/:id/links/:linkId` | write, `epic.update` | — | `Epic` |
+| 4 | `POST /api/v2/epics/assign-many` | write (projects of every task and the epic), `epic.assign` | `{ taskIds, epicId \| null }` | `{ changed: Number }` |
+| 0 | `POST /api/v2/epics/assign` | as today | as today | as today; new 400 for different projects |
+| 0 | `DELETE /api/v2/epics/:id` | as today (no agent action) | — | `{ released: Number }` |
+
+Errors:
+
+| Case | HTTP | `statusText` |
+|---|---|---|
+| Invalid id or body | 400 | what is wrong |
+| Task and epic in different projects | 400 | "The task and the epic are in different projects." |
+| Not visible / other company | 404 | "Epic not found." |
+| No write right | 403 | the guard's standard refusal |
+| Archive when not done/cancelled | 409 | "Only a done or cancelled epic can be archived." |
+| Write to an archived epic | 409 | "This epic is archived." |
+| More than 50 links / members, more than 200 task ids | 400 | "At most N …" |
+
+## 11. UI changes
+
+Every string in `en.js` under `Epics`; only tokens and `ah-` classes; dark mode and 390 px; keyboard reachable.
+
+### New screens
+
+| # | Screen | What the user sees | Where | PR |
+|---|---|---|---|---|
+| N1 | **Epics tab: list** | Toolbar (search, status and owner filters, sort, Archived switch, List \| Timeline switch, "New epic"); rows as in R8; drag handle for manual order; ⋯ per row (Edit, Archive/Restore, Delete) | New `frontend/src/views/Projects/EpicsView/EpicsView.vue`, `EpicRow.vue`; mounted in `Projects.vue` like `FormsView` | 1 |
+| N2 | **Epic form** | Name, colour, priority, owner, start, due (and members in PR 3) | `EpicsView/EpicForm.vue` (built in PR 0 under `components/molecules/Epics/`, moved in PR 1) | 0 |
+| N3 | **Delete confirm** | "Delete epic *Checkout*? Its 12 tasks stay but leave the epic." | `ConfirmDelete.vue` | 0 |
+| N4 | **Epic detail** | Header (R14); left: task table with filters from the sidebar, "Add existing tasks"; right: progress, Overdue and Blocked tiles, Status / Assignee / Tag tabs, Members, Links, Description | `EpicsView/EpicDetail.vue`, `EpicTasks.vue`, `EpicSummary.vue`, `EpicLinks.vue` | 3 |
+| N5 | **Timeline** | Bars, today line, zoom, "No dates" list | `EpicsView/EpicTimeline.vue` | 5 |
+| N6 | **Empty states** | "No epics yet" with what an epic is and "New epic"; "No archived epics" | inside `EpicsView.vue` | 1 |
+
+### Existing screens that change
+
+| # | Screen | Today | After | Where | PR |
+|---|---|---|---|---|---|
+| C1 | Epics popup | Status only, one-click delete | Edit form, confirm, live; removed in PR 1 | `EpicsPanel.vue` | 0, 1 |
+| C2 | Toolbar More menu | "Epics" opens the popup | Opens the Epics tab | `ProjectFiltersToolbar.vue:407` | 1 |
+| C3 | Task detail picker | All live epics | Hides archived; shows the epic name for a task in an archived epic | `EpicPicker.vue` | 1 |
+| C4 | Filter panel | No epic | "Epic" option | `TaskFilter.vue` | 2 |
+| C5 | Columns | No epic | "Epic" column | `viewColumns.js` | 2 |
+| C6 | Group by | No epic | "Epic" | `groupByOptions.js`, `listGroups.js`, Board | 4 |
+| C7 | Bulk bar | No epic | "Set epic" | `ListBulkBar.vue` | 4 |
+
+## 12. Permissions
+
+| Action | Viewer | Member (`task.task_create`) | Agent |
+|---|---|---|---|
+| See tab, list, detail, timeline, summary | yes | yes | read |
+| Create, edit, members, links, order | — | yes | `epic.create` / `epic.update` |
+| Archive, restore | — | yes | `epic.update` |
+| Assign one or many tasks | — | yes | `epic.assign` |
+| Delete | — | yes | never |
+
+Access is the project's (`requireProjectAccess`); task rows always pass `canReadTask` and `hiddenSprintFilter`.
+
+## 13. Non-functional requirements
+
+- Multi-tenant: `companyId` on every query; `assign-many` checks every task's project.
+- Privacy: counts, summary and task lists never include tasks from lists hidden from the caller (same as `countsForProject`); the socket event carries only the project id.
+- Reliability: delete unlinks tasks before marking the epic deleted (as today); assign-many is idempotent.
+- Audit: archive, restore and delete recorded with actor and time.
+
+### 13.1 Load this feature adds
+
+Estimates from the code, not measurements. Sizing: a large project has **200 epics** and **20,000 tasks**, 5,000 of them in epics.
+
+| Where | Extra load | Budget the agent must keep |
+|---|---|---|
+| Epics list | 1 indexed `find` + the existing count aggregation | p95 < 300 ms at 200 epics / 5,000 epic tasks; no per-epic queries |
+| Detail summary | 1 aggregation (`$facet` over the epic's tasks) | p95 < 300 ms at 1,000 tasks in one epic; one call per page open, not per tab |
+| Detail tasks | 1 indexed page query | ≤ 50 rows a page |
+| Socket | 1 event per epic write, only to people who may open the project | Browser refetch debounced 500 ms; never a company-wide broadcast with epic data |
+| Group by / filter | No extra request: epics already loaded for the project | Epic list loaded once per project open and on `epicsChanged` |
+| Assign-many | 1 read + 1 `updateMany` + one task event per task | ≤ 200 tasks a call |
+| Browser bundle | One lazy chunk `project-epics` | < 40 KB gzipped; nothing loaded for people who never open the tab |
+
+If a change would break a budget, stop and note it in `progress.md` instead of shipping it.
+
+## 14. Implementation plan
+
+One PR per block, in order. Branch from `origin/staging`.
+
+### PR 0 — `fix(epics): edit, delete confirm, live updates and same-project assign` (R1–R5)
+1. `EpicForm.vue` in `components/molecules/Epics/`; use it from `EpicsPanel.vue` row edit.
+2. `ConfirmDelete.vue` before delete; error toast.
+3. Socket emits in every epic write; `socket/controller/epicSocket.js` (register it where the other relays are loaded); `deleteEpic` unlinks through `moveTasks`; panel and picker reload on `epicsChanged`.
+4. Same-project check in `assignTask`.
+5. Tokens in `EpicsPanel.vue`, `EpicPicker.vue`; `npm run style:baseline`.
+6. Tests: section 15, PR 0. Done when: AC-0.1–0.5.
+
+### PR 1 — `feat(epics): Epics tab with list and archive` (R6–R10)
+1. Schema fields (section 9); `cancelled`; `sortIndex` on create.
+2. `GET /:id`, list `archived` param and sort, archive/restore, 409 on archived writes; audit.
+3. Catalogue entry `view("Epics", <next>, "EpicsView", "epicsview")`; `Projects.vue` lazy import, `case 'EpicsView'`, full-width lists; `ViewsDropdown.vue`; icon in `commonFunction.js`. Check how `addMissingViews` adds a new catalogue view to existing projects and match `FormsView`.
+4. N1, N2 (moved), N6; C2, C3; remove `EpicsPanel.vue`.
+5. Update convention lists (`tests/conventions/route-guard-coverage.test.js`, `tests/fixtures/agentRoutesOutsideProjects.js`, `tests/agent-rest-route-actions.test.js`) if they flag the new routes.
+6. Done when: AC-1.1–1.6.
+
+### PR 2 — `feat(epics): filter and column by epic` (R11–R13)
+### PR 3 — `feat(epics): epic detail page` (R14–R17)
+### PR 4 — `feat(epics): group by epic and bulk set` (R18–R19)
+### PR 5 — `feat(epics): epics timeline` (R20)
+### PR 6 — `fix(epics): task history and project duplicate` (R21–R22)
+
+### Docs PR into `staging` after merges (Prinsa merges)
+`npm run version:log`, `npm run api:doc`, commit `docs/BETA-LOG.md`, `docs/API.md`, `docs/api/openapi.json`, tick `progress.md` (Rule 4).
+
+## 15. Tests to write
+
+Unit tests in `tests/` with `tests/fixtures/fakeMongo`, like `tests/epic-progress-viewer.test.js`.
+
+| PR | File | Cases |
+|---|---|---|
+| 0 | `tests/epic-live-updates.test.js` | Every write emits `module: 'epics'` with the project id; delete emits one task update per released task; the relay sends only to people who may open the project |
+| 0 | `tests/epic-rules.test.js` (extend) | Assign refused across projects |
+| 1 | `tests/epic-archive.test.js` | Archive only done/cancelled (409); writes, links and assign on archived → 409; restore; archived hidden from default list, shown with `archived=1`; agent may archive, may not delete |
+| 1 | `tests/epic-read.test.js` | `GET /:id` 404 for other company and for a project the caller cannot open; sort by `sortIndex` |
+| 2 | `tests/epic-filter.test.js` | Hex string filter matches ObjectId `epicId`; "No epic" matches missing; moving a task to another project unsets `epicId` |
+| 3 | `tests/epic-summary.test.js` | Counts by status, assignee, tag; overdue and blocked rules (section 4); tasks in hidden lists excluded; tasks page ≤ 50 with cursor |
+| 3 | `tests/epic-links-members.test.js` | Non-member refused; `javascript:` URL refused; 50-item limits; delete link by id |
+| 4 | `tests/epic-assign-many.test.js` | Mixed projects refused; 201 ids refused; unreadable task refused; idempotent; one event per changed task |
+| 6 | `tests/epic-duplicate.test.js` | Copied project has copied epics and remapped `epicId` |
+
+## 16. Acceptance criteria
+
+**PR 0**
+- [x] AC-0.1 Name, owner, dates, priority and colour change from the popup and stay after reload.
+- [x] AC-0.2 Delete asks first, names the epic and its task count; Cancel changes nothing; a failed delete shows an error.
+- [x] AC-0.3 A second person with the project open sees a new, edited or deleted epic within a second, and released tasks lose their epic on open boards, without reload.
+- [x] AC-0.4 Assigning a task to an epic of another project is refused.
+- [x] AC-0.5 `npm run style:check` passes with the epic files' baselines at 0 colours.
+
+**PR 1**
+- [ ] AC-1.1 Every project shows an Epics tab; the More-menu item opens it; the popup is gone.
+- [ ] AC-1.2 `GET /:id` returns the epic with the caller's counts.
+- [ ] AC-1.3 Search, status and owner filters, all sorts and drag order work and are remembered after reload.
+- [ ] AC-1.4 `cancelled` can be set and shows in every status control.
+- [ ] AC-1.5 Only done or cancelled epics archive; archived ones are read-only, hidden from the picker, listed under "Archived", and restore.
+- [ ] AC-1.6 i18n, style checks and tests pass; the tab works in dark mode and at 390 px; it is a separate lazy chunk under 40 KB gzipped.
+
+**PR 2**
+- [ ] AC-2.1 Filtering List, Board and Table by one epic or "No epic" shows exactly those tasks.
+- [ ] AC-2.2 The Epic column shows each task's epic and opens it.
+- [ ] AC-2.3 A task moved to another project has no epic.
+
+**PR 3**
+- [ ] AC-3.1 `…?epic=<id>` opens the detail directly; Back returns to the list; header edits save.
+- [ ] AC-3.2 The task list matches the epic's progress count; add existing and remove work.
+- [ ] AC-3.3 Status, assignee and tag counts, Overdue and Blocked match the task list; clicking one filters it.
+- [ ] AC-3.4 Members and links can be added and removed; a bad URL is refused.
+
+**PR 4**
+- [ ] AC-4.1 Group by Epic in List and Board; dragging a task to another epic group changes its epic for everyone.
+- [ ] AC-4.2 "Set epic" on 20 selected tasks puts all 20 in the epic in one action.
+
+**PR 5**
+- [ ] AC-5.1 Dragging or resizing a bar saves new dates; viewers cannot drag; undated epics are listed beside.
+
+**PR 6**
+- [ ] AC-6.1 A task's history shows its epic changes.
+- [ ] AC-6.2 Duplicating a project copies its epics and keeps each task in its epic.
+
+## 17. Success measures, rollout and risks
+
+**Success:** after 30 days of dogfooding, epics are opened from the tab (not the More menu); no epic deleted by mistake is reported; group/filter by epic used in at least one saved view per active project.
+
+**Rollout:** PR 0 alone first (small, fixes live bugs); PR 1–3 together make the feature visible; PR 4–6 follow. Release notes and a help article after PR 3.
+
+| Risk | Mitigation |
+|---|---|
+| Filter never matches because ids arrive as strings | R11 casts with `idForms`; AC-2.1 test |
+| Summary slow on big epics | One `$facet` aggregation; 13.1 budget; optional index |
+| Group drag fights server group positions | Epic groups have no server position, like custom fields |
+| Two UIs for epics during the change | `EpicsPanel.vue` removed in PR 1 |
+| Socket leaks epic names to people outside the project | Event carries only `projectId`, sent only to people who may open it |
+
+## Resources
+- `reports/Epics-Gap-Report-Plane-vs-AlianHub.md` — research, Plane comparison, the 8 gaps and 5 risks (local, not committed).
+- `reports/Plane-vs-AlianHub-Priority-Gap.md` (H2, H3), `reports/Plane-vs-AlianHub-Frontend-Gap.md` (A4, A5, B15, C1).
+- Plane docs: https://docs.plane.so/core-concepts/modules
