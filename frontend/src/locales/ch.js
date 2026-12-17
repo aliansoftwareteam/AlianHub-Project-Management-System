@@ -1498,6 +1498,18 @@ export default {
         "apps": "Apps",
         "plugin_about": "About",
         "plugin_pdf_tools": "PDF Tools",
+        "plugin_image_tools": "Image Tools",
+        "plugin_developer_tools": "Developer Tools",
+        "plugin_text_tools": "Text Tools",
+        "plugin_data_tools": "Data Tools",
+        "image_agent_access": "Let AI agents use Image Tools",
+        "image_agent_access_help": "When this is off, agents in this workspace cannot resize, convert or edit images. People keep using the app as usual.",
+        "developer_agent_access": "Let AI agents use Developer Tools",
+        "developer_agent_access_help": "When this is off, agents in this workspace cannot use the formatters, encoders and generators. People keep using the app as usual.",
+        "text_agent_access": "Let AI agents use Text Tools",
+        "text_agent_access_help": "When this is off, agents in this workspace cannot use the text tools. People keep using the app as usual.",
+        "data_agent_access": "Let AI agents use Data Tools",
+        "data_agent_access_help": "When this is off, agents in this workspace cannot convert, clean or summarise data. People keep using the app as usual.",
         "plugin_time_tracking": "Time Tracking",
         "pdf_subtitle": "Merge, split, compress, convert and secure PDFs — no uploads needed.",
         "pdf_cat_organize": "Organize",
@@ -1687,6 +1699,38 @@ export default {
         "setting_error_pattern": "This doesn't match the expected format.",
         "setting_error_option": "Choose from the listed options.",
         "setting_error_color": "Use a colour like #3366ff."
+    },
+    "ToolApps": {
+        "all_local": "Processed on this device. Files are not uploaded.",
+        "search_label": "Search tools",
+        "search_placeholder": "Search {count} tools",
+        "search_none": "No tools match \"{query}\".",
+        "coming_title": "Tools are on the way",
+        "coming_body": "This app is installed. Its tools arrive in an update.",
+        "back": "Back to all tools",
+        "cat_other": "More tools",
+        "drop_files": "Drop files here, paste, or click to browse",
+        "copy": "Copy",
+        "copied": "Copied",
+        "download": "Download",
+        "download_all": "Download all",
+        "output": "Output",
+        "input": "Input",
+        "clear": "Clear",
+        "run": "Run",
+        "processing": "Working…",
+        "error_prefix": "Could not finish: {message}"
+    },
+    "ImageTools": {
+        "title": "Image Tools",
+        "subtitle": "Compress, convert, resize, edit and inspect images.",
+        "cat_optimize": "Optimize",
+        "cat_convert": "Convert",
+        "cat_edit": "Edit",
+        "cat_effects": "Effects",
+        "cat_compose": "Combine and split",
+        "cat_inspect": "Inspect",
+        "cat_create": "Create"
     },
     "Palette": {
         "title": "Command palette",
@@ -6079,6 +6123,15 @@ export default {
         "save_failed": "The playbook could not be saved.",
         "restore_failed": "The built-in text could not be restored."
     },
+    "DevTools": {
+        "title": "Developer Tools",
+        "subtitle": "Format, encode, generate and test the bits of code and data you handle every day.",
+        "cat_format": "Format",
+        "cat_encode": "Encode and decode",
+        "cat_generate": "Generate",
+        "cat_test": "Test and inspect",
+        "cat_reference": "Reference"
+    },
     "Accounts": {
         "title": "Coding accounts",
         "nav": "Accounts",
@@ -6332,6 +6385,15 @@ export default {
         "undecided_2": "Per-person visibility of the full call list.",
         "undecided_2_body": "Every call is audited, but who may read those rows is governed by the existing audit permissions. There is no per-member setting to share or hide the detail.",
         "why_shape_body": "The alternative — the company buys keys for everyone and proxies every call — puts AlianHub in the middle of every prompt a developer writes. That is a privacy problem, a cost problem and a support problem, and developers work around it by using their own CLI outside the tool anyway. Let them keep their own account and their own habits; AlianHub's job is to hand over a good brief and to record what came back."
+    },
+    "TextTools": {
+        "title": "Text Tools",
+        "subtitle": "Count, clean, transform and compare text.",
+        "cat_count": "Count",
+        "cat_transform": "Transform",
+        "cat_compare": "Compare",
+        "cat_extract": "Extract",
+        "cat_generate": "Generate"
     },
     "Pipeline": {
         "nav_pipeline": "Pipeline",
@@ -7669,6 +7731,15 @@ export default {
         "part_sort": "sorting",
         "part_filters": "some filters",
         "part_columns": "some columns"
+    },
+    "DataTools": {
+        "title": "Data Tools",
+        "subtitle": "View, convert, clean and summarise CSV and JSON data.",
+        "cat_view": "View",
+        "cat_convert": "Convert",
+        "cat_clean": "Clean",
+        "cat_analyze": "Analyze",
+        "cat_generate": "Generate"
     },
     "Apps": {
         "tags": "标签",

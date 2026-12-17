@@ -52,7 +52,7 @@
             @secondary="deactivateCrashed"
         />
 
-        <PdfToolsApp v-else-if="isApp && activeTab === 'app' && pluginId === 'alianhub-pdf-tools'" :key="appKey" />
+        <component :is="firstPartyApp" v-else-if="isApp && activeTab === 'app' && firstPartyApp" :key="appKey" />
 
         <div v-else-if="isApp && activeTab === 'app'" :key="appKey" class="pp-app-shell" :class="{ 'pp-app-shell--scroll': frameHeight }">
             <div v-if="plugin.appUrl" class="pp-iframe-wrap" :class="{ 'pp-iframe-wrap--sized': frameHeight }" :style="frameHeight ? { height: frameHeight + 'px' } : null">
@@ -191,7 +191,7 @@ import { useStore } from 'vuex';
 import { maskOf } from '@/utils/iconMask';
 import { isPluginPinned, togglePluginPin } from '@/components/organisms/Shell/shellState';
 import PluginIcon from './PluginIcon.vue';
-import PdfToolsApp from './PdfTools/PdfToolsApp.vue';
+import { firstPartyAppOf } from './firstPartyApps';
 import CardSkeleton from '@/components/atom/CardSkeleton/CardSkeleton.vue';
 import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
 import { useCanManagePlugins } from './pluginAccess';
@@ -231,6 +231,7 @@ const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const projectId = computed(() => (OBJECT_ID.test(String(route.query.projectId || '')) ? String(route.query.projectId) : null));
 
 const isApp = computed(() => plugin.value?.pluginType === 'app');
+const firstPartyApp = computed(() => firstPartyAppOf(pluginId.value));
 const hasSettings = computed(() => !!plugin.value?.settingsPanel);
 const hasWebhook = computed(() => !!plugin.value?.webhookUrl);
 const typedSettings = computed(() => settingsFieldsOf(plugin.value).length > 0);

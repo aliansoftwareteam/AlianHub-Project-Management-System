@@ -44,13 +44,13 @@ describe('the catalog lives in the instance database', () => {
 describe('searchPlugins', () => {
     it('returns every entry without filters, featured first', async () => {
         const results = await catalog.searchPlugins();
-        expect(results.map((p) => p.pluginId)).toEqual(['alianhub-pdf-tools', 'time-track', 'alianhub-time-tracking']);
+        expect(results.map((p) => p.pluginId)).toEqual(['alianhub-data-tools', 'alianhub-developer-tools', 'alianhub-image-tools', 'alianhub-pdf-tools', 'alianhub-text-tools', 'time-track', 'alianhub-time-tracking']);
     });
 
     it('matches the name, description or a tag, ignoring case', async () => {
         expect((await catalog.searchPlugins({ search: 'PDF' })).map((p) => p.pluginId)).toEqual(['alianhub-pdf-tools']);
         expect((await catalog.searchPlugins({ search: 'hours' })).map((p) => p.pluginId)).toEqual(['time-track', 'alianhub-time-tracking']);
-        expect((await catalog.searchPlugins({ search: 'watermark' })).map((p) => p.pluginId)).toEqual(['alianhub-pdf-tools']);
+        expect((await catalog.searchPlugins({ search: 'watermark' })).map((p) => p.pluginId)).toEqual(['alianhub-image-tools', 'alianhub-pdf-tools']);
     });
 
     it('treats the search as text, not as a pattern', async () => {
@@ -58,8 +58,8 @@ describe('searchPlugins', () => {
     });
 
     it('filters by category and by featured, and combines them with the search', async () => {
-        expect((await catalog.searchPlugins({ category: 'tools' })).map((p) => p.pluginId)).toEqual(['alianhub-pdf-tools']);
-        expect((await catalog.searchPlugins({ featured: true })).map((p) => p.pluginId)).toEqual(['alianhub-pdf-tools']);
+        expect((await catalog.searchPlugins({ category: 'tools' })).map((p) => p.pluginId)).toEqual(['alianhub-image-tools', 'alianhub-pdf-tools', 'alianhub-text-tools']);
+        expect((await catalog.searchPlugins({ featured: true })).map((p) => p.pluginId)).toEqual(['alianhub-data-tools', 'alianhub-developer-tools', 'alianhub-image-tools', 'alianhub-pdf-tools', 'alianhub-text-tools']);
         expect(await catalog.searchPlugins({ search: 'pdf', category: 'productivity' })).toEqual([]);
     });
 });

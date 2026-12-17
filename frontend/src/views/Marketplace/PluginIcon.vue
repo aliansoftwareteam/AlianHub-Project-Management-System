@@ -48,6 +48,10 @@ const ICON_MAP = {
     file: 'file',
     file_pdf: 'filePdf',
     pdf_tools: 'pdfTools',
+    image_tools: 'imageTools',
+    dev_tools: 'devTools',
+    text_tools: 'textTools',
+    data_tools: 'dataTools',
     calendar: 'calendar',
     monitor: 'monitor',
 };

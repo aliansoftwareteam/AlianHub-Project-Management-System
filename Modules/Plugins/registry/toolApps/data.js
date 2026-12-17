@@ -1,0 +1,30 @@
+module.exports = {
+    pluginId: 'alianhub-data-tools',
+    name: 'Data Tools',
+    description: 'View, convert, clean and summarise CSV and JSON: tables and trees, CSV to JSON and back, duplicate removal, column tools, quick stats and charts. Your data stays in your browser.',
+    author: 'Alian Software',
+    authorUrl: 'https://alianhub.com',
+    icon: 'data_tools',
+    category: 'analytics',
+    pluginType: 'app',
+    latestVersion: '1.0.0',
+    minAppVersion: '14.36.0',
+    permissions: [],
+    entryPoints: { frontend: true, backend: true },
+    projectToggle: false,
+    featured: true,
+    tags: ['csv', 'json', 'tsv', 'table', 'convert', 'clean', 'statistics', 'chart', 'sql', 'mock data'],
+    sidebar: { icon: 'data_tools', label: 'Marketplace.plugin_data_tools' },
+    settingsPanel: {
+        label: 'Marketplace.plugin_data_tools',
+        fields: [
+            { key: 'MCP_TOOLS_DATA_FILES', type: 'boolean', label: 'Marketplace.data_agent_access', help: 'Marketplace.data_agent_access_help', default: true },
+        ],
+    },
+    changelog: [
+        { version: '1.0.0', date: '2026-12-17', changes: 'First release.' },
+    ],
+    widgets: [],
+    hooks: [],
+    appUrl: '',
+};

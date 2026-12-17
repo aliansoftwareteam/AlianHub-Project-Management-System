@@ -1,0 +1,30 @@
+module.exports = {
+    pluginId: 'alianhub-text-tools',
+    name: 'Text Tools',
+    description: 'Count words, change case, find and replace, clean up lines, compare two texts, convert Markdown and pull emails or links out of text. Everything runs in your browser.',
+    author: 'Alian Software',
+    authorUrl: 'https://alianhub.com',
+    icon: 'text_tools',
+    category: 'tools',
+    pluginType: 'app',
+    latestVersion: '1.0.0',
+    minAppVersion: '14.36.0',
+    permissions: [],
+    entryPoints: { frontend: true, backend: true },
+    projectToggle: false,
+    featured: true,
+    tags: ['text', 'word count', 'case', 'replace', 'diff', 'markdown', 'lines', 'slug', 'lorem ipsum'],
+    sidebar: { icon: 'text_tools', label: 'Marketplace.plugin_text_tools' },
+    settingsPanel: {
+        label: 'Marketplace.plugin_text_tools',
+        fields: [
+            { key: 'MCP_TOOLS_TEXT', type: 'boolean', label: 'Marketplace.text_agent_access', help: 'Marketplace.text_agent_access_help', default: true },
+        ],
+    },
+    changelog: [
+        { version: '1.0.0', date: '2026-12-17', changes: 'First release.' },
+    ],
+    widgets: [],
+    hooks: [],
+    appUrl: '',
+};

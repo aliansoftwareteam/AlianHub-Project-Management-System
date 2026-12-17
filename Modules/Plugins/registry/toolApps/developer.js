@@ -1,0 +1,30 @@
+module.exports = {
+    pluginId: 'alianhub-developer-tools',
+    name: 'Developer Tools',
+    description: 'Formatters, encoders and generators for everyday development: JSON, YAML and XML, Base64 and URLs, JWTs, hashes, UUIDs, timestamps, regex and cron. Everything runs in your browser.',
+    author: 'Alian Software',
+    authorUrl: 'https://alianhub.com',
+    icon: 'dev_tools',
+    category: 'development',
+    pluginType: 'app',
+    latestVersion: '1.0.0',
+    minAppVersion: '14.36.0',
+    permissions: [],
+    entryPoints: { frontend: true, backend: true },
+    projectToggle: false,
+    featured: true,
+    tags: ['json', 'yaml', 'xml', 'base64', 'jwt', 'hash', 'uuid', 'regex', 'cron', 'timestamp', 'sql', 'developer'],
+    sidebar: { icon: 'dev_tools', label: 'Marketplace.plugin_developer_tools' },
+    settingsPanel: {
+        label: 'Marketplace.plugin_developer_tools',
+        fields: [
+            { key: 'MCP_TOOLS_DEVELOPER', type: 'boolean', label: 'Marketplace.developer_agent_access', help: 'Marketplace.developer_agent_access_help', default: true },
+        ],
+    },
+    changelog: [
+        { version: '1.0.0', date: '2026-12-17', changes: 'First release.' },
+    ],
+    widgets: [],
+    hooks: [],
+    appUrl: '',
+};

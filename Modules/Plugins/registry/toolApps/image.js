@@ -1,0 +1,30 @@
+module.exports = {
+    pluginId: 'alianhub-image-tools',
+    name: 'Image Tools',
+    description: 'Compress, convert, resize, crop, watermark and edit images, read and strip their metadata, and make favicons and framed screenshots. Images are processed in your browser and never uploaded.',
+    author: 'Alian Software',
+    authorUrl: 'https://alianhub.com',
+    icon: 'image_tools',
+    category: 'tools',
+    pluginType: 'app',
+    latestVersion: '1.0.0',
+    minAppVersion: '14.36.0',
+    permissions: [],
+    entryPoints: { frontend: true, backend: true },
+    projectToggle: false,
+    featured: true,
+    tags: ['image', 'photo', 'compress', 'convert', 'resize', 'crop', 'watermark', 'exif', 'favicon', 'png', 'jpeg', 'webp'],
+    sidebar: { icon: 'image_tools', label: 'Marketplace.plugin_image_tools' },
+    settingsPanel: {
+        label: 'Marketplace.plugin_image_tools',
+        fields: [
+            { key: 'MCP_TOOLS_IMAGE', type: 'boolean', label: 'Marketplace.image_agent_access', help: 'Marketplace.image_agent_access_help', default: true },
+        ],
+    },
+    changelog: [
+        { version: '1.0.0', date: '2026-12-17', changes: 'First release.' },
+    ],
+    widgets: [],
+    hooks: [],
+    appUrl: '',
+};

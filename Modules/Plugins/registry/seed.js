@@ -60,4 +60,6 @@ const SEED_PLUGINS = [
     },
 ];
 
+SEED_PLUGINS.push(...require('./toolApps'));
+
 module.exports = { SEED_PLUGINS };
