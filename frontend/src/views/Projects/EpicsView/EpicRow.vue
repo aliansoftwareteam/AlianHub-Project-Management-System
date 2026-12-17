@@ -90,7 +90,7 @@ import DropDown from '@/components/molecules/DropDown/DropDown.vue';
 import DropDownOption from '@/components/molecules/DropDownOption/DropDownOption.vue';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import EpicForm from './EpicForm.vue';
-import { EPIC_STATUSES, isArchivable, progressOf } from './epicList';
+import { EPIC_STATUSES, datesOf, isArchivable, progressOf } from './epicList';
 
 defineOptions({ name: 'EpicRow' });
 
@@ -125,18 +125,7 @@ const owner = computed(() => {
     return { id, name, image: user.Employee_profileImageURL || '', initial: (name.trim().charAt(0) || '?').toUpperCase() };
 });
 
-const dayOf = (value) => {
-    const date = value ? new Date(value) : null;
-    return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
-};
-const dates = computed(() => {
-    const start = dayOf(props.epic.startDate);
-    const due = dayOf(props.epic.dueDate);
-    if (start && due) return t('Epics.date_range', { start, due });
-    if (due) return t('Epics.due_on', { due });
-    if (start) return t('Epics.starts_on', { start });
-    return '';
-});
+const dates = computed(() => datesOf(props.epic, t));
 </script>
 
 <style scoped>

@@ -3,9 +3,10 @@ const EPIC_STATUSES = Object.freeze(['open', 'in_progress', 'done', 'cancelled']
 const ARCHIVABLE_STATUSES = Object.freeze(['done', 'cancelled']);
 const EPIC_SORTS = Object.freeze(['manual', 'name', 'progress', 'due', 'created']);
 const NO_OWNER = 'none';
+const EPIC_MODES = Object.freeze(['list', 'timeline']);
 
 const SORT_STEP = 1000;
-const DEFAULT_PREFS = Object.freeze({ sort: 'manual', status: '', owner: '' });
+const DEFAULT_PREFS = Object.freeze({ sort: 'manual', status: '', owner: '', mode: 'list' });
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const time = (value) => {
@@ -20,6 +21,19 @@ const progressOf = (epic) => {
 };
 
 const isArchivable = (epic) => ARCHIVABLE_STATUSES.includes(epic?.status);
+
+const dayLabel = (value) => {
+    const date = value ? new Date(value) : null;
+    return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
+};
+const datesOf = (epic, t) => {
+    const start = dayLabel(epic?.startDate);
+    const due = dayLabel(epic?.dueDate);
+    if (start && due) return t('Epics.date_range', { start, due });
+    if (due) return t('Epics.due_on', { due });
+    if (start) return t('Epics.starts_on', { start });
+    return '';
+};
 
 const byManual = (a, b) => {
     const x = isNumber(a.sortIndex) ? a.sortIndex : Infinity;
@@ -103,6 +117,7 @@ const readPrefs = (storage, key) => {
             sort: EPIC_SORTS.includes(saved.sort) ? saved.sort : DEFAULT_PREFS.sort,
             status: EPIC_STATUSES.includes(saved.status) ? saved.status : DEFAULT_PREFS.status,
             owner: typeof saved.owner === 'string' ? saved.owner : DEFAULT_PREFS.owner,
+            mode: EPIC_MODES.includes(saved.mode) ? saved.mode : DEFAULT_PREFS.mode,
         };
     } catch (error) {
         return { ...DEFAULT_PREFS };
@@ -111,7 +126,7 @@ const readPrefs = (storage, key) => {
 
 const writePrefs = (storage, key, prefs) => {
     try {
-        storage.setItem(key, JSON.stringify({ sort: prefs.sort, status: prefs.status, owner: prefs.owner }));
+        storage.setItem(key, JSON.stringify({ sort: prefs.sort, status: prefs.status, owner: prefs.owner, mode: prefs.mode }));
     } catch (error) {
         // A full or blocked storage only loses the remembered choice.
     }
@@ -121,9 +136,11 @@ module.exports = {
     EPIC_STATUSES,
     ARCHIVABLE_STATUSES,
     EPIC_SORTS,
+    EPIC_MODES,
     NO_OWNER,
     progressOf,
     isArchivable,
+    datesOf,
     sortEpics,
     filterEpics,
     placeAt,

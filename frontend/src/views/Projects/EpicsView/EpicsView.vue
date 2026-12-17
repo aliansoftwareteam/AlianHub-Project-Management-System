@@ -24,6 +24,17 @@
                 <AhSwitch v-model="archived" small :label="$t('Epics.show_archived')" />
                 <span>{{ $t('Epics.archived') }}</span>
             </label>
+            <div class="ah-tabs" role="group" :aria-label="$t('Epics.show_as')">
+                <button
+                    v-for="mode in EPIC_MODES"
+                    :key="mode"
+                    type="button"
+                    class="ah-tab"
+                    :class="{ 'is-active': prefs.mode === mode }"
+                    :aria-pressed="prefs.mode === mode"
+                    @click="prefs.mode = mode"
+                >{{ $t(`Epics.view_${mode}`) }}</button>
+            </div>
             <span class="ev__spacer"></span>
             <button v-if="canEdit && !archived" type="button" class="ah-btn ah-btn--primary ah-btn--sm" @click="startCreate">
                 <ShellIcon name="plus" :size="13" />
@@ -58,6 +69,8 @@
                 </template>
             </div>
         </div>
+        <EpicTimeline v-else-if="prefs.mode === 'timeline' && shown.length" :epics="shown" :canEdit="canEdit && !archived" @setDates="setDates" />
+        <p v-else-if="prefs.mode === 'timeline'" class="ev__note ah-muted">{{ $t('Epics.no_match') }}</p>
         <div v-else class="ev__list ah-scroll">
             <div class="ev__head ah-label" aria-hidden="true">
                 <span></span><span></span>
@@ -125,7 +138,8 @@ import ConfirmDelete from '@/components/atom/ConfirmDelete/ConfirmDelete.vue';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import { useEpicsChanged } from '@/components/molecules/Epics/epicsChanged';
 import EpicRow from './EpicRow.vue';
-import { EPIC_SORTS, EPIC_STATUSES, NO_OWNER, filterEpics, placeAt, prefsKey, readPrefs, sortEpics, writePrefs } from './epicList';
+import EpicTimeline from './EpicTimeline.vue';
+import { EPIC_MODES, EPIC_SORTS, EPIC_STATUSES, NO_OWNER, filterEpics, placeAt, prefsKey, readPrefs, sortEpics, writePrefs } from './epicList';
 
 defineOptions({ name: 'EpicsView' });
 
@@ -225,6 +239,12 @@ function createEpic() {
         })
         .catch((error) => failed(error?.response, 'Epics.save_failed'))
         .finally(() => { creating.value = false; });
+}
+
+function setDates(epic) {
+    prefs.mode = 'list';
+    editingId.value = String(epic._id);
+    nextTick(() => listEl.value?.querySelector('.epic-form')?.scrollIntoView({ block: 'nearest' }));
 }
 
 // The form leaves the page when it closes, so the focus goes back to where it was opened from.

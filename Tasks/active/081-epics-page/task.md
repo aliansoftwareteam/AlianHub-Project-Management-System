@@ -218,7 +218,7 @@ Every project gets an **Epics** tab. It lists the project's epics (or shows them
 - **R19 Bulk set.** `POST /api/v2/epics/assign-many { taskIds (1–200), epicId | null }` with the same checks as assign for every task (same project, readable, epic live); one write through `moveTasks`. `ListBulkBar.vue` gets "Set epic". → AC-4.2
 
 ### PR 5 — Timeline
-- **R20 Timeline.** The Epics tab has a List | Timeline switch. Timeline: one bar per epic from start to due date in its colour, progress fill, today line, week/month zoom; drag a bar to move it, drag an end to resize (snap to days with `dragSnap.js`), saved with `PUT`. Epics without both dates are listed beside the chart with "Set dates". Viewers see it read-only. → AC-5.1
+- **R20 Timeline.** The Epics tab has a List | Timeline switch. (The switch and a read-only chart — bars in the epic's colour with progress fill, today line, whole-month axis, "No dates" list whose "Set dates" opens the edit form — shipped in PR 1 with N1; PR 5 adds the zoom, drag and resize.) Timeline: one bar per epic from start to due date in its colour, progress fill, today line, week/month zoom; drag a bar to move it, drag an end to resize (snap to days with `dragSnap.js`), saved with `PUT`. Epics without both dates are listed beside the chart with "Set dates". Viewers see it read-only. → AC-5.1
 
 ### PR 6 — Tidy-ups (SHOULD)
 - **R21 Task history.** Assign, assign-many and delete write a task history line "Epic changed from A to B". → AC-6.1
@@ -318,7 +318,7 @@ Access is the project's (`requireProjectAccess`); task rows always pass `canRead
 
 ### 13.1 Load this feature adds
 
-Estimates from the code, not measurements. Sizing: a large project has **200 epics** and **20,000 tasks**, 5,000 of them in epics.
+Estimates from the code, not measurements, except the epics list: measured 2026-12-17 on a local database at 200 epics and 20,015 tasks (5,000 in epics), 60 calls after a warm-up: p50 83 ms, p95 87 ms. Sizing: a large project has **200 epics** and **20,000 tasks**, 5,000 of them in epics.
 
 | Where | Extra load | Budget the agent must keep |
 |---|---|---|
@@ -362,6 +362,9 @@ One PR per block, in order. Branch from `origin/staging`.
 ### PR 3 — `feat(epics): epic detail page` (R14–R17)
 ### PR 4 — `feat(epics): group by epic and bulk set` (R18–R19)
 ### PR 5 — `feat(epics): epics timeline` (R20)
+1. `EpicTimeline.vue`, `epicTimeline.js` and the List | Timeline switch already exist from PR 1 (read-only).
+2. Add week/month zoom, drag to move and drag an end to resize (`dragSnap.js`, days), saved with `PUT`; read-only for viewers and archived epics.
+3. Done when: AC-5.1.
 ### PR 6 — `fix(epics): task history and project duplicate` (R21–R22)
 
 ### Docs PR into `staging` after merges (Prinsa merges)

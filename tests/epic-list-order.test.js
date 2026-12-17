@@ -84,7 +84,7 @@ describe('placing an epic in the manual order', () => {
     });
 });
 
-describe('remembered sort and filters', () => {
+describe('remembered sort, filters and view', () => {
     const storage = () => {
         const kept = {};
         return { getItem: (key) => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; } };
@@ -92,17 +92,17 @@ describe('remembered sort and filters', () => {
 
     it('are kept per person and project', () => {
         const store = storage();
-        writePrefs(store, prefsKey('u1', 'p1'), { sort: 'due', status: 'done', owner: 'u2' });
-        expect(readPrefs(store, prefsKey('u1', 'p1'))).toEqual({ sort: 'due', status: 'done', owner: 'u2' });
-        expect(readPrefs(store, prefsKey('u1', 'p2'))).toEqual({ sort: 'manual', status: '', owner: '' });
-        expect(readPrefs(store, prefsKey('u2', 'p1'))).toEqual({ sort: 'manual', status: '', owner: '' });
+        writePrefs(store, prefsKey('u1', 'p1'), { sort: 'due', status: 'done', owner: 'u2', mode: 'timeline' });
+        expect(readPrefs(store, prefsKey('u1', 'p1'))).toEqual({ sort: 'due', status: 'done', owner: 'u2', mode: 'timeline' });
+        expect(readPrefs(store, prefsKey('u1', 'p2'))).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list' });
+        expect(readPrefs(store, prefsKey('u2', 'p1'))).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list' });
     });
 
     it('fall back to the defaults for anything unknown or unreadable', () => {
         const store = storage();
         store.setItem('k', JSON.stringify({ sort: 'random', status: 'archived', owner: 7 }));
-        expect(readPrefs(store, 'k')).toEqual({ sort: 'manual', status: '', owner: '' });
+        expect(readPrefs(store, 'k')).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list' });
         store.setItem('k', '{not json');
-        expect(readPrefs(store, 'k')).toEqual({ sort: 'manual', status: '', owner: '' });
+        expect(readPrefs(store, 'k')).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list' });
     });
 });

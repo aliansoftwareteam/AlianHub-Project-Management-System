@@ -15459,6 +15459,16 @@ export default {
         "no_match": "No epics match these filters.",
         "reorder": "Move {name}",
         "reorder_hint": "Drag, or press the up and down arrow keys, to change the order",
-        "reorder_failed": "The new order could not be saved."
+        "reorder_failed": "The new order could not be saved.",
+        "show_as": "Show epics as",
+        "view_list": "List",
+        "view_timeline": "Timeline",
+        "today": "Today",
+        "no_dates": "No dates",
+        "no_dates_count": "No dates ({n})",
+        "set_dates": "Set dates",
+        "set_dates_for": "Set dates for {name}",
+        "timeline_empty": "No epic here has both a start and a due date yet.",
+        "timeline_bar": "{name}, {dates}, {percent}% done"
     }
 };

@@ -251,9 +251,9 @@ const keepVisibleProjectIds = async (companyId, uid, projectIds) => {
     return [...new Set((projectIds || []).map(String))].filter((id) => visible.has(id));
 };
 
-const refuse = (res, decision) => {
+const refuse = (res, decision, notFound = 'Project not found.') => {
     if (decision.statusCode === 404) {
-        return res.status(404).json({ status: false, statusText: 'Project not found.', error: 'Not Found' });
+        return res.status(404).json({ status: false, statusText: notFound, error: 'Not Found' });
     }
     return res.status(403).json({
         status: false,
@@ -319,8 +319,10 @@ const projectIdsFrom = ({ records = [], direct = () => [], conversations = false
  * Some handlers take the tenant from the body rather than the header, so a body companyId
  * that disagrees with the header is refused here: otherwise the check would run in one
  * company and the handler in another.
+ * `notFound` is the 404 message: a route serving one record names that record, so a record in a
+ * project the caller cannot open reads as missing, like any other.
  */
-const requireProjectAccess = ({ mode = WRITE, projectIds, permissions = () => [], passMissing = () => mode === READ }) => async (req, res, next) => {
+const requireProjectAccess = ({ mode = WRITE, projectIds, permissions = () => [], passMissing = () => mode === READ, notFound }) => async (req, res, next) => {
     try {
         const companyId = String(req.headers['companyid'] || '');
         const bodyCompany = req.body && (req.body.companyId || req.body.CompanyId);
@@ -334,7 +336,7 @@ const requireProjectAccess = ({ mode = WRITE, projectIds, permissions = () => []
         for (const id of [...new Set(ids)]) {
             const decision = await decideProjectAccess(companyId, req.uid, id, { mode, permissions: keys });
             if (decision.missing && await passMissing(req, id)) continue;
-            if (!decision.allowed) return refuse(res, decision);
+            if (!decision.allowed) return refuse(res, decision, notFound);
         }
         return next();
     } catch (error) {

@@ -70,11 +70,17 @@ describe('reading one epic', () => {
         expect([res.statusCode, res.body.status]).toEqual([404, false]);
     });
 
-    it('is refused to someone who cannot open the project', async () => {
-        const res = await getOne({ as: OUTSIDER });
-        expect(res.body.status).toBe(false);
-        expect([403, 404]).toContain(res.statusCode);
-        expect(res.body.data).toBeUndefined();
+    it('answers someone who cannot open the project exactly as for a missing epic', async () => {
+        const hidden = await getOne({ as: OUTSIDER });
+        const missing = await call('GET /api/v2/epics/:id', { params: { id: 'a0000000000000000000ffff' } });
+        expect([hidden.statusCode, hidden.body.status, hidden.body.statusText]).toEqual([404, false, 'Epic not found.']);
+        expect(hidden.body.statusText).toBe(missing.body.statusText);
+        expect(hidden.body.data).toBeUndefined();
+    });
+
+    it('names the epic, not the project, when someone who cannot open it tries to change it', async () => {
+        const res = await call('PUT /api/v2/epics/:id', { as: OUTSIDER, params: { id: String(epic._id) }, body: { name: 'Mine' } });
+        expect([res.statusCode, res.body.statusText]).toEqual([404, 'Epic not found.']);
     });
 
     it('answers 400 for an id that is not one', async () => {

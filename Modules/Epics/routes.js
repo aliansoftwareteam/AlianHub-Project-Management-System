@@ -9,7 +9,9 @@ const ofAssignment = projectIdsFrom({ records: [[SCHEMA_TYPE.TASKS, (req) => req
 // The permission catalogue has no epic key until task 031, so an epic write needs what creating a
 // task needs: a role left read-only in the project (a guest, by default) does not change its epics.
 const TASK_CREATE = 'task.task_create';
-const changesEpics = (projectIds) => requireProjectAccess({ projectIds, permissions: () => [TASK_CREATE], passMissing: () => true });
+const changesEpics = (projectIds, notFound) => requireProjectAccess({ projectIds, permissions: () => [TASK_CREATE], passMissing: () => true, notFound });
+const EPIC_NOT_FOUND = 'Epic not found.';
+const changesEpic = changesEpics(ofEpic, EPIC_NOT_FOUND);
 
 const text = (value) => (typeof value === 'string' ? value : '');
 const ofNamedEpic = projectIdsFrom({ records: [[SCHEMA_TYPE.EPICS, (req) => req.body && req.body.epicId]] });
@@ -21,12 +23,12 @@ const assigned = projectAsked(async (req, body) => ({ action: 'epic.assign', par
 
 exports.init = (app) => {
     app.post('/api/v2/epics/assign', changesEpics(ofAssignment), assigned, ctrl.assignTask);
-    app.post('/api/v2/epics/:id/recount', changesEpics(ofEpic), updated, ctrl.recountEpic);
-    app.post('/api/v2/epics/:id/archive', changesEpics(ofEpic), updated, ctrl.archiveEpic);
-    app.post('/api/v2/epics/:id/restore', changesEpics(ofEpic), updated, ctrl.restoreEpic);
+    app.post('/api/v2/epics/:id/recount', changesEpic, updated, ctrl.recountEpic);
+    app.post('/api/v2/epics/:id/archive', changesEpic, updated, ctrl.archiveEpic);
+    app.post('/api/v2/epics/:id/restore', changesEpic, updated, ctrl.restoreEpic);
     app.post('/api/v2/epics', changesEpics((req) => req.body && req.body.projectId), created, ctrl.createEpic);
     app.get('/api/v2/epics', requireProjectAccess({ mode: READ, projectIds: (req) => req.query && req.query.projectId }), ctrl.listEpics);
-    app.get('/api/v2/epics/:id', requireProjectAccess({ mode: READ, projectIds: ofEpic }), ctrl.getEpic);
-    app.put('/api/v2/epics/:id', changesEpics(ofEpic), updated, ctrl.updateEpic);
-    app.delete('/api/v2/epics/:id', changesEpics(ofEpic), ctrl.deleteEpic);
+    app.get('/api/v2/epics/:id', requireProjectAccess({ mode: READ, projectIds: ofEpic, notFound: EPIC_NOT_FOUND }), ctrl.getEpic);
+    app.put('/api/v2/epics/:id', changesEpic, updated, ctrl.updateEpic);
+    app.delete('/api/v2/epics/:id', changesEpic, ctrl.deleteEpic);
 }
