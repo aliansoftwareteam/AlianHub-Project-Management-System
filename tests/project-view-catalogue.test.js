@@ -47,7 +47,7 @@ beforeEach(() => {
 });
 
 describe('GET /api/v1/projectTabs heals a partial view catalogue', () => {
-    it('adds the 17 missing views to a company holding 3 and answers with all 20', async () => {
+    it('adds the 18 missing views to a company holding 3 and answers with all 21', async () => {
         OWNER_ROWS.forEach((row) => mockDbFor(COMPANY).seed(T, { ...row }));
 
         const res = await fetchTabs();

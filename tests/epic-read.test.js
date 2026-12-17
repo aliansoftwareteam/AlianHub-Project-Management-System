@@ -78,9 +78,23 @@ describe('reading one epic', () => {
         expect(hidden.body.data).toBeUndefined();
     });
 
-    it('names the epic, not the project, when someone who cannot open it tries to change it', async () => {
-        const res = await call('PUT /api/v2/epics/:id', { as: OUTSIDER, params: { id: String(epic._id) }, body: { name: 'Mine' } });
+    it.each([
+        ['PUT /api/v2/epics/:id', { name: 'Mine' }],
+        ['DELETE /api/v2/epics/:id', undefined],
+        ['POST /api/v2/epics/:id/archive', undefined],
+        ['POST /api/v2/epics/:id/restore', undefined],
+        ['POST /api/v2/epics/:id/recount', undefined],
+    ])('names the epic, not the project, on %s by someone who cannot open it, and changes nothing', async (route, body) => {
+        const res = await call(route, { as: OUTSIDER, params: { id: String(epic._id) }, ...(body ? { body } : {}) });
         expect([res.statusCode, res.body.statusText]).toEqual([404, 'Epic not found.']);
+        const [stored] = await db.crud(C, { type: SCHEMA_TYPE.EPICS, data: [{ _id: epic._id }] }, 'find');
+        expect([stored.name, stored.deletedStatusKey]).toEqual(['Checkout', 0]);
+    });
+
+    it('keeps "Project not found." where a route names a project, not an epic', async () => {
+        const list = await call('GET /api/v2/epics', { as: OUTSIDER, query: { projectId: String(project._id) } });
+        const create = await call('POST /api/v2/epics', { as: OUTSIDER, body: { name: 'Mine', projectId: String(project._id) } });
+        expect([list.statusCode, list.body.statusText, create.statusCode, create.body.statusText]).toEqual([404, 'Project not found.', 404, 'Project not found.']);
     });
 
     it('answers 400 for an id that is not one', async () => {
