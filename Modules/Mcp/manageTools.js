@@ -241,16 +241,16 @@ const TOOLS = [
                 .filter((member) => !wanted || wanted.test(member.name))
                 .sort((a, b) => a.name.localeCompare(b.name) || a.userId.localeCompare(b.userId));
             const slice = ({ skip, limit }) => everyone.slice(skip, skip + limit);
-            const { rows, nextCursor } = v2.enabled()
+            const paged = v2.enabled()
                 ? await cursor.page(ctx, 'members.list', args, slice)
                 : { rows: slice({ skip: 0, limit: cursor.pageSize(args.limit) }) };
-            if (!project) return nextCursor ? { members: rows, nextCursor } : { members: rows };
+            if (!project) return { members: paged.rows, ...cursor.links(paged) };
             const { canReadProject } = require('../../Config/projectAccess');
             const members = [];
-            for (const member of rows) {
+            for (const member of paged.rows) {
                 members.push({ ...member, opensProject: (await canReadProject(ctx.companyId, member.userId, String(project._id))).allowed === true });
             }
-            return nextCursor ? { projectId: String(project._id), members, nextCursor } : { projectId: String(project._id), members };
+            return { projectId: String(project._id), members, ...cursor.links(paged) };
         },
     },
     {

@@ -209,6 +209,10 @@ describe('reading a doc\'s versions', () => {
         expect(second.versions.map((row) => row.versionId)).toEqual(expect.arrayContaining([V_NEW, V_OLD]));
         expect(second.versions.map((row) => row.versionId)).not.toContain(V_HIDDEN);
         expect(second).not.toHaveProperty('nextCursor');
+        expect(first).not.toHaveProperty('prevCursor');
+        const back = await rpc(as(OUTSIDER), 'page.versions.list', { pageId: PAGE, limit: 25, cursor: second.prevCursor });
+        expect(back.versions).toEqual(first.versions);
+        expect(back).not.toHaveProperty('prevCursor');
     });
 
     it('reads one version\'s text as it was then', async () => {

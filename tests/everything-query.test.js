@@ -281,6 +281,31 @@ describe('one page of rows', () => {
         expect(sort).toEqual({ $sort: { _id: -1 } });
     });
 
+    it.each([
+        [NEWEST, { updatedAt: 1, _id: -1 }],
+        [{ by: 'updatedAt', dir: 'asc' }, { updatedAt: -1, _id: 1 }],
+        [SOONEST, { DueDate: -1, _id: -1 }],
+        [{ by: 'DueDate', dir: 'desc' }, { DueDate: 1, _id: 1 }],
+    ])('walks %j backwards as the reverse of the forward sort', (sort, expected) => {
+        expect(q.pagePipeline(match, sort, { segment: 'dated', after: null, limit: 10, backward: true })[1]).toEqual({ $sort: expected });
+    });
+
+    it('reads backwards before a row with the mirrored range and _id comparison', () => {
+        const [stage] = q.pagePipeline(match, NEWEST, { segment: 'dated', after: { value: at.getTime(), id: TASK }, limit: 10, backward: true });
+        expect(hexOf(stage.$match.$and[1])).toEqual(hexOf({ updatedAt: { $gte: at }, $or: [{ updatedAt: { $gt: at } }, { updatedAt: at, _id: { $lt: TASK } }] }));
+        const [soonest] = q.pagePipeline(match, SOONEST, { segment: 'dated', after: { value: at.getTime(), id: TASK }, limit: 10, backward: true });
+        expect(hexOf(soonest.$match.$and[1])).toEqual(hexOf({ DueDate: { $lte: at }, $or: [{ DueDate: { $lt: at } }, { DueDate: at, _id: { $lt: TASK } }] }));
+    });
+
+    it('enters the dated rows at their end when a backward read crosses over from the undated ones', () => {
+        const [stage, sort] = q.pagePipeline(match, SOONEST, { segment: 'dated', after: null, limit: 10, backward: true });
+        expect(stage.$match.$and[1]).toEqual({ DueDate: { $type: 'date' } });
+        expect(sort).toEqual({ $sort: { DueDate: -1, _id: -1 } });
+        const [undated, undatedSort] = q.pagePipeline(match, SOONEST, { segment: 'undated', after: { value: null, id: TASK }, limit: 10, backward: true });
+        expect(hexOf(undated.$match.$and)).toEqual([{ Task_Priority: { $in: ['HIGH'] } }, { DueDate: null }, { _id: { $lt: TASK } }]);
+        expect(undatedSort).toEqual({ $sort: { _id: -1 } });
+    });
+
     it('does not change the match it was given', () => {
         const before = JSON.stringify(match);
         q.pagePipeline(match, NEWEST, { segment: 'dated', after: { value: at.getTime(), id: TASK }, limit: 10 });
@@ -344,8 +369,24 @@ describe('the cursor', () => {
     it('round-trips a position', () => {
         const cursor = q.encodeCursor(position, binding, KEY);
         expect(cursor).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
-        expect(q.decodeCursor(cursor, binding, KEY)).toEqual(position);
-        expect(q.decodeCursor(q.encodeCursor({ value: null, id: TASK }, binding, KEY), binding, KEY)).toEqual({ value: null, id: TASK });
+        expect(q.decodeCursor(cursor, binding, KEY)).toEqual({ ...position, before: false });
+        expect(q.decodeCursor(q.encodeCursor({ value: null, id: TASK }, binding, KEY), binding, KEY)).toEqual({ value: null, id: TASK, before: false });
+    });
+
+    it('round-trips a previous cursor, and says it points before its position', () => {
+        const cursor = q.encodeCursor(position, binding, KEY, { before: true });
+        expect(q.decodeCursor(cursor, binding, KEY)).toEqual({ ...position, before: true });
+        expect(JSON.parse(Buffer.from(cursor.split('.')[0], 'base64url').toString('utf8'))).toMatchObject({ d: 'b' });
+    });
+
+    it('keeps reading a next cursor issued before previous cursors existed', () => {
+        const body = Buffer.from(JSON.stringify({ v: position.value, i: position.id, q: binding })).toString('base64url');
+        const issuedEarlier = `${body}.${require('crypto').createHmac('sha256', KEY).update(body).digest('base64url')}`;
+        expect(q.decodeCursor(issuedEarlier, binding, KEY)).toEqual({ ...position, before: false });
+    });
+
+    it('stays within the cursor limit, both ways', () => {
+        [false, true].forEach((before) => expect(q.encodeCursor(position, binding, KEY, { before }).length).toBeLessThanOrEqual(1024));
     });
 
     const refused = (cursor, withBinding = binding, key = KEY) => {
@@ -394,6 +435,32 @@ describe('the cursor', () => {
         expect(refused(signed({ v: 'now', i: TASK }))).toBe('cursor');
         expect(refused(signed({ v: 1, i: { $gt: '' } }))).toBe('cursor');
         expect(refused(signed({ v: 1 }))).toBe('cursor');
+    });
+
+    const signedWith = (claims) => {
+        const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
+        return `${body}.${require('crypto').createHmac('sha256', KEY).update(body).digest('base64url')}`;
+    };
+
+    it('refuses a direction it does not know, and a direction that does not match the binding', () => {
+        const before = q.encodeCursor(position, binding, KEY, { before: true });
+        const beforeBinding = JSON.parse(Buffer.from(before.split('.')[0], 'base64url').toString('utf8')).q;
+        expect(beforeBinding).not.toBe(binding);
+        expect(refused(signedWith({ v: 1, i: TASK, q: binding, d: 'a' }))).toBe('cursor');
+        expect(refused(signedWith({ v: 1, i: TASK, q: binding, d: 'b' }))).toBe('cursor');
+        expect(refused(signedWith({ v: 1, i: TASK, q: beforeBinding }))).toBe('cursor');
+        expect(refused(signedWith({ v: 1, i: TASK, q: beforeBinding, d: 'b' }))).toBe('accepted');
+    });
+
+    it('binds a previous cursor to the same query, company and person as a next cursor', () => {
+        const cursor = q.encodeCursor(position, binding, KEY, { before: true });
+        const other = (ctx, body) => q.queryBinding(ctx, q.parseRequest(body));
+        const same = { filter: { priority: ['HIGH'] }, sort: { by: 'DueDate' } };
+        expect(refused(cursor, other({ companyId: 'c1', uid: U1 }, { ...same, limit: 10, group: 'status' }))).toBe('accepted');
+        expect(refused(cursor, other({ companyId: 'c2', uid: U1 }, same))).toBe('cursor');
+        expect(refused(cursor, other({ companyId: 'c1', uid: P1 }, same))).toBe('cursor');
+        expect(refused(cursor, other({ companyId: 'c1', uid: U1 }, { ...same, sort: { by: 'DueDate', dir: 'desc' } }))).toBe('cursor');
+        expect(refused(cursor, other({ companyId: 'c1', uid: U1 }, { ...same, includeSubtasks: true }))).toBe('cursor');
     });
 });
 
