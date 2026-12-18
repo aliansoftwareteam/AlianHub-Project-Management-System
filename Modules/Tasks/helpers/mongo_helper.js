@@ -30,6 +30,7 @@ const { cleanDescription } = require('./cleanRichText');
 const { copyFieldFiles } = require('../../CustomField/helpers/fieldFiles');
 const extraLists = require('./taskExtraLists');
 const { historyFields } = require('../../Agents/actingAgent');
+const epicLinks = require('../../Epics/helpers/epicTaskLink');
 
 /* ------------- TASK ------------- */
 exports.HandleTask = async (companyId, object, isUpdate, id = null, userData, { importMark = null } = {}) => {
@@ -221,6 +222,7 @@ exports.convertToSubTaskFunction = (companyId, projectData, sprintId, convertTas
             }
             MongoDbCrudOpration(companyId, deleteObj, "findOneAndUpdate").then((result) => {
                 socketEmitter.emit('update', { type: "update", data: result , updatedFields: {deletedStatusKey : 1}, module: 'task', companyId, leftBecause: LEFT_BECAUSE.SUBTASK });
+                const leavesEpic = epicLinks.leavesEpic(result, task.ProjectID);
                 let obj = {
                     isParentTask: false,
                     ParentTaskId: task._id,
@@ -290,15 +292,17 @@ exports.convertToSubTaskFunction = (companyId, projectData, sprintId, convertTas
                         },
                         {
                             $set: {...obj},
-                            $unset: {...unsetObj, cascadedBy: '', extraLists: ''}
+                            $unset: {...unsetObj, cascadedBy: '', extraLists: '', ...(leavesEpic ? epicLinks.UNLINK : {})}
                         },
                         {
                             returnDocument: 'after'
                         }
                     ]
                 }
+                const before = result;
                 MongoDbCrudOpration(companyId, queryObj, "findOneAndUpdate").then((result) => {
-                    socketEmitter.emit('update', { type: "update", data: result , updatedFields: hadLists.length ? { ...obj, extraLists: [] } : obj, module: 'task', companyId, ...(hadLists.length ? { leftLists: hadLists } : {}) });
+                    socketEmitter.emit('update', { type: "update", data: result , updatedFields: { ...obj, ...(hadLists.length ? { extraLists: [] } : {}), ...(leavesEpic ? epicLinks.UNLINKED : {}) }, module: 'task', companyId, ...(hadLists.length ? { leftLists: hadLists } : {}) });
+                    if (leavesEpic) epicLinks.epicLeft(companyId, before).catch((error) => logger.error(`convert to subtask, the epic it left: ${error && error.message}`));
                     /*When a subtask is converted to another subtask within a parent task, and a subtask is removed, the count of the parent task is reduced.*/
                     if (isMainSubTask === true) {
                         let object = {
@@ -422,6 +426,7 @@ exports.moveTaskFunction = (companyId, projectData, sprintObj, moveTask, oldSpri
                 extraLists.afterHomeMove(companyId, moveTask, { projectId: projectData.id, sprintId: sprintObj.id }),
             ]).then(([result, extras]) => {
                 socketEmitter.emit('update', { type: "update", data: result , updatedFields: {deletedStatusKey : 1}, module: 'task', companyId, leftBecause: LEFT_BECAUSE.MOVED });
+                const leavesEpic = epicLinks.leavesEpic(result, projectData.id);
                 let obj = {};
                 let unsetObj = {}
                 if (JSON.parse(JSON.stringify(moveTask.ProjectID)) !== JSON.parse(JSON.stringify(projectData.id))) {
@@ -484,7 +489,7 @@ exports.moveTaskFunction = (companyId, projectData, sprintObj, moveTask, oldSpri
                         },
                         {
                             $set: {...obj},
-                            $unset: unsetObj,
+                            $unset: {...unsetObj, ...(leavesEpic ? epicLinks.UNLINK : {})},
                             $pull: extras.pull
                         },
                         {
@@ -519,8 +524,9 @@ exports.moveTaskFunction = (companyId, projectData, sprintObj, moveTask, oldSpri
                 }
                 }
                 MongoDbCrudOpration(companyId, queryObj, "findOneAndUpdate").then((ele) => {
-                    socketEmitter.emit('update', { type: "update", data: ele , updatedFields: extraLists.extraListsOf(moveTask).length ? { ...obj, extraLists: extraLists.extraListsOf(ele) } : obj, module: 'task', companyId, ...(extras.dropped.length ? { leftLists: extras.dropped.map(({ entry }) => entry) } : {}) });
+                    socketEmitter.emit('update', { type: "update", data: ele , updatedFields: { ...obj, ...(extraLists.extraListsOf(moveTask).length ? { extraLists: extraLists.extraListsOf(ele) } : {}), ...(leavesEpic ? epicLinks.UNLINKED : {}) }, module: 'task', companyId, ...(extras.dropped.length ? { leftLists: extras.dropped.map(({ entry }) => entry) } : {}) });
                     resolve({ status: true, statusText: "MOVE" });
+                    if (leavesEpic) epicLinks.epicLeft(companyId, result).catch((error) => logger.error(`move task, the epic it left: ${error && error.message}`));
 
                     updateCommentCollection(companyId, moveTask,sprintObj,projectData,moveTask._id).catch((err) => { logger.error(`${err},ERROR IN ADD COMMENTS IN SUBTASK`); })
                     if(moveTask.ProjectID !== projectData.id){
@@ -696,7 +702,8 @@ exports.mergeSubTask = (companyId, subTask, mergeTask, projectData, oldProject, 
     return new Promise((resolve, reject) => {
         try {
             const placedUnder = { ParentTaskId: String(slot.parent._id), ancestors: slot.ancestors, isParentTask: false };
-            const unsetObj = { cascadedBy: '' };
+            const leavesEpic = epicLinks.leavesEpic(subTask, mergeTask.ProjectID);
+            const unsetObj = { cascadedBy: '', ...(leavesEpic ? epicLinks.UNLINK : {}) };
             if (mergeTask.folderObjId) placedUnder.folderObjId = mergeTask.folderObjId;
             else unsetObj.folderObjId = '';
             let obj;
@@ -753,8 +760,9 @@ exports.mergeSubTask = (companyId, subTask, mergeTask, projectData, oldProject, 
                 ]
             }
             MongoDbCrudOpration(companyId,queryObj,"findOneAndUpdate").then((result) => {
-                socketEmitter.emit('update', { type: "update", data: result , updatedFields: obj, module: 'task', companyId });
+                socketEmitter.emit('update', { type: "update", data: result , updatedFields: leavesEpic ? { ...obj, ...epicLinks.UNLINKED } : obj, module: 'task', companyId });
                 resolve({ status: true, statusText: "Sub Task merged Successfully" });
+                if (leavesEpic) epicLinks.epicLeft(companyId, subTask).catch((error) => logger.error(`merge subtask, the epic it left: ${error && error.message}`));
                 let mergeId = slot.parent._id;
                 let incObj = {
                     type: SCHEMA_TYPE.TASKS,
@@ -889,10 +897,14 @@ exports.duplicateSubTaskFunction = (companyId, projectData, sprintObj, subtask, 
                     }
                 ]
             }
-            MongoDbCrudOpration(companyId, object, "findOneAndUpdate").then((response) => {
+            MongoDbCrudOpration(companyId, object, "findOneAndUpdate").then(async (response) => {
                 obj.TaskKey = projectData.ProjectCode + '-' +  response.lastTaskId;
+                const keptEpic = await epicLinks.epicOfCopy(companyId, subtask, obj.ProjectID);
+                if (keptEpic) obj.epicId = keptEpic;
+                else delete obj.epicId;
                 exports.HandleTask(companyId, obj, false, null, userData).then(async (taskResult) => {
                     if (copied) copied.set(String(subtask._id), String(taskResult.id));
+                    if (taskResult.status) epicLinks.epicJoined(companyId, keptEpic, obj).catch((error) => logger.error(`duplicate subtask, the epic of the copy: ${error && error.message}`));
                     if(duplicateData.includes('Attachments')){
                         copyFieldFiles({ companyId, source: subtask, target: { _id: taskResult.id, ProjectID: projectData.id } })
                             .catch((error) => logger.error(`field files copy on duplicate: ${error && error.message}`));

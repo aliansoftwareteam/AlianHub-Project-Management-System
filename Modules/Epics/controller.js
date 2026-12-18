@@ -12,6 +12,7 @@ const { canReadTask } = require('../Tasks/helpers/taskReadAccess');
 const { namedPeopleRefusal } = require('../../Config/projectPeople');
 const { moveTasks } = require('../Tasks/helpers/moveTasks');
 const { recordAuditFromReq } = require('../Audit/recorder');
+const { announceEpic: announce, applyCounts } = require('./helpers/epicTaskLink');
 
 const DIFFERENT_PROJECTS = 'The task and the epic are in different projects.';
 const NOT_FOUND = 'Epic not found.';
@@ -26,14 +27,6 @@ const findEpic = (companyId, id, projection) => MongoDbCrudOpration(companyId, {
     type: SCHEMA_TYPE.EPICS,
     data: [{ _id: new mongoose.Types.ObjectId(id), deletedStatusKey: notDeleted }, projection],
 }, 'findOne');
-
-/* Only the epic's id and project go out: the relay tells people who may open that project, and each browser reads its epics again. */
-const announce = (type, companyId, epic) => socketEmitter.emit(type, {
-    type,
-    module: 'epics',
-    data: { _id: String(epic._id), ProjectID: String(epic.ProjectID) },
-    companyId,
-});
 
 /* Why `ownerUserId` cannot own an epic of this project, or '' when it is empty or names someone who can. */
 const ownerRefusal = async (companyId, projectId, ownerUserId) => {
@@ -385,20 +378,11 @@ exports.assignTask = async (req, res) => {
         socketEmitter.emit('update', { type: "update", data: updated, updatedFields: { epicId: updated?.epicId || null }, module: 'task', companyId });
         if (task.epicId || targetEpicId) announce('update', companyId, { _id: targetEpicId || task.epicId, ProjectID: task.ProjectID });
 
-        const deltas = countDeltas({
+        await applyCounts(companyId, countDeltas({
             oldEpicId: task.epicId,
             newEpicId: targetEpicId,
             isCompleted: isClosedTask(task),
-        });
-        for (const delta of deltas) {
-            // eslint-disable-next-line no-await-in-loop
-            await MongoDbCrudOpration(companyId, {
-                type: SCHEMA_TYPE.EPICS,
-                data: [{ _id: new mongoose.Types.ObjectId(delta.epicId) }, { $inc: delta.inc }],
-            }, 'updateOne').catch((error) => {
-                logger.error(`ERROR in epic counter update: ${error.message}`);
-            });
-        }
+        }));
 
         return res.send({ status: true, statusText: targetEpicId ? 'Task added to epic.' : 'Task removed from epic.', data: { taskId, epicId: targetEpicId } });
     } catch (error) {

@@ -196,6 +196,7 @@ import { eachRow } from '@/store/ProjectData/taskTree';
 import TaskMenuSidebars from '@/views/Projects/components/taskMenu/TaskMenuSidebars.vue';
 import { sortChoices, useListSort } from '@/views/Projects/composables/viewSort';
 import { columnCatalogue, listColumnClass, listColumnsAt, listGridVars, useViewColumns } from '@/views/Projects/composables/viewColumns';
+import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import { totalColumnsOf } from '@/views/Projects/composables/groupTotals';
 import OtherProjectRows from '@/views/Projects/components/OtherProjectRows.vue';
 import { useOtherProjectRows } from '@/views/Projects/composables/otherProjectRows';
@@ -245,6 +246,7 @@ const listCatalogue = computed(() => columnCatalogue('list', {
     fields: rowEdit.fields.defs.value
 }));
 const columnState = useViewColumns(computed(() => project.value?._id), 'list', listCatalogue);
+useProjectEpics(() => columnState.isVisible('epic'));
 provide('listColumns', columnState.visibleColumns);
 /* Tags is the one column that shares the free width with the task name. While no row the List
  * holds has a tag it keeps only the room of its header and the add button. */

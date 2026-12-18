@@ -27,6 +27,7 @@ const { removeCache } = require('../../../../utils/commonFunctions.js');
 const { updateRemainingTime } = require('../../../LogTime/controllerV2.js');
 const { escapeHtml } = require('../../../../utils/escapeHtml');
 const { taskNotFound } = require('../taskWriteFields');
+const epicLinks = require('../../../Epics/helpers/epicTaskLink');
 
 /* The download check judges a task attachment by the task its folder names, and the merged task is
  * soft-deleted, so its files are copied into the kept task's folder. Only the merged task's own folder
@@ -324,12 +325,16 @@ module.exports = {
                             }
                         ]
                     }
-                    MongoDbCrudOpration(companyId, projectObj, "findOneAndUpdate").then((response) => {
+                    MongoDbCrudOpration(companyId, projectObj, "findOneAndUpdate").then(async (response) => {
                         obj.TaskKey = projectData.ProjectCode + '-' +  response.lastTaskId;
+                        const keptEpic = await epicLinks.epicOfCopy(companyId, selectedTask, obj.ProjectID);
+                        if (keptEpic) obj.epicId = keptEpic;
+                        else delete obj.epicId;
                         HandleTask(companyId, obj, false, null, userData,indexObj)
                         .then((taskResult) => {
                             if(taskResult.status){
                                 resolve({status: true, statusText: "Duplicate Task Added",taskId :taskResult.id });
+                                epicLinks.epicJoined(companyId, keptEpic, obj).catch((error) => logger.error(`duplicate, the epic of the copy: ${error && error.message}`));
                                 /* Filled as each subtask is copied, so a link between two copied tasks is carried to their copies. */
                                 const copied = new Map([[String(selectedTask._id), String(taskResult.id)]]);
                                 const copyLinks = () => copyFieldLinks({ companyId, actorId: userData && userData.id, pairs: copied })

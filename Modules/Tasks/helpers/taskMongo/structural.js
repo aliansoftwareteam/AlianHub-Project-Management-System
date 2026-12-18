@@ -27,6 +27,7 @@ const { cascadeStatus, sprintCountChange, loadSubtree, storedTask, slotUnder, LE
 const { removeLinksOfTasks } = require('../../../CustomField/helpers/fieldLinkStore');
 const { listLeftBy } = require('../taskWritePlacement');
 const { folderForList } = require('../../../Sprints/helpers/folderTree');
+const epicLinks = require('../../../Epics/helpers/epicTaskLink');
 
 const NOT_ITS_PROJECT = 'A task becomes a list of the project it is in.';
 module.exports = {
@@ -500,6 +501,7 @@ module.exports = {
                                 }
                             }
                         }
+                        const leavesEpic = Boolean(obj.ProjectID) && epicLinks.leavesEpic(task, obj.ProjectID);
                         let queryObj = {
                             type: SCHEMA_TYPE.TASKS,
                             data: [
@@ -508,7 +510,7 @@ module.exports = {
                                 },
                                 {
                                     $set: {...obj},
-                                    $unset: {...unsetObj, cascadedBy: '', extraLists: ''}
+                                    $unset: {...unsetObj, cascadedBy: '', extraLists: '', ...(leavesEpic ? epicLinks.UNLINK : {})}
                                 },
                                 {
                                     returnDocument: 'after'
@@ -516,7 +518,8 @@ module.exports = {
                             ]
                         }
                         MongoDbCrudOpration(companyId, queryObj, "findOneAndUpdate").then((result) => {
-                            socketEmitter.emit('update', { type: "update", data: result , updatedFields: {...obj,folderId: ''}, module: 'task', companyId });
+                            socketEmitter.emit('update', { type: "update", data: result , updatedFields: {...obj,folderId: '', ...(leavesEpic ? epicLinks.UNLINKED : {})}, module: 'task', companyId });
+                            if (leavesEpic) epicLinks.epicLeft(companyId, task).catch((error) => logger.error(`convert to task, the epic it left: ${error && error.message}`));
                             const parentLosesOne = leaves.parentId ? MongoDbCrudOpration(companyId, {
                                 type:SCHEMA_TYPE.TASKS,
                                 data: [

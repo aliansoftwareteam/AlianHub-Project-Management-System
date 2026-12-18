@@ -15469,6 +15469,10 @@ export default {
         "set_dates": "Set dates",
         "set_dates_for": "Set dates for {name}",
         "timeline_empty": "No epic here has both a start and a due date yet.",
-        "timeline_bar": "{name}, {dates}, {percent}% done"
+        "timeline_bar": "{name}, {dates}, {percent}% done",
+        "epic": "Epic",
+        "no_epic": "No epic",
+        "archived_name": "{name} (archived)",
+        "open_in_epics": "Open {name} in Epics"
     }
 };

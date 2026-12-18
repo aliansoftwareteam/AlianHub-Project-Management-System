@@ -541,6 +541,7 @@ import { maskOf } from '@/utils/iconMask';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import { provideViewSettings } from './composables/viewSettingsContext';
 import { VIEW_FILTER_ROWS } from './composables/taskFilterSignal';
+import { provideProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import { useGroupByOptions } from './composables/groupByOptions';
 
 import { useProjectsHelper } from './helper';
@@ -777,6 +778,8 @@ const openEpicsTab = () => {
     activeTab.value = 'EpicsView';
     return router.replace({ query: { tab: 'EpicsView' } });
 };
+provide('openEpicsTab', openEpicsTab);
+provideProjectEpics(() => projectData.value?._id);
 
 const savedViews = useSavedViews({
     project: projectData,
