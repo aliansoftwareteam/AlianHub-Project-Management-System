@@ -1,7 +1,7 @@
 module.exports = {
     pluginId: 'alianhub-image-tools',
     name: 'Image Tools',
-    description: 'Compress, convert, resize, crop, watermark and edit images, read and strip their metadata, and make favicons and framed screenshots. Images are processed in your browser and never uploaded.',
+    description: 'Twenty image tools: compress, convert, resize, crop, rotate, watermark, blur, filter, frame, combine and split images, read and remove their metadata, pick their colours, compare two of them, and make favicons and captioned or framed pictures. Images are processed in your browser and never uploaded. AI agents can also read, resize, convert, compress, rotate, crop, clean and watermark images sent to them.',
     author: 'Alian Software',
     authorUrl: 'https://alianhub.com',
     icon: 'image_tools',
@@ -13,7 +13,7 @@ module.exports = {
     entryPoints: { frontend: true, backend: true },
     projectToggle: false,
     featured: true,
-    tags: ['image', 'photo', 'compress', 'convert', 'resize', 'crop', 'watermark', 'exif', 'favicon', 'png', 'jpeg', 'webp'],
+    tags: ['image', 'photo', 'compress', 'convert', 'resize', 'crop', 'rotate', 'watermark', 'blur', 'filters', 'exif', 'metadata', 'palette', 'favicon', 'screenshot', 'png', 'jpeg', 'webp', 'avif'],
     sidebar: { icon: 'image_tools', label: 'Marketplace.plugin_image_tools' },
     settingsPanel: {
         label: 'Marketplace.plugin_image_tools',
@@ -22,7 +22,7 @@ module.exports = {
         ],
     },
     changelog: [
-        { version: '1.0.0', date: '2026-12-17', changes: 'First release.' },
+        { version: '1.0.0', date: '2026-12-18', changes: 'First release: 20 browser tools (compress, batch, convert, Base64, resize, crop, rotate and flip, watermark, filters, blur and pixelate, border and corners, combine, split, metadata, remove metadata, colour palette, compare, favicon and app icons, screenshot frame, text on image) and 8 agent tools.' },
     ],
     widgets: [],
     hooks: [],
