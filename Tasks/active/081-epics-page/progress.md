@@ -48,12 +48,17 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
   - [x] 5.2 Drag a bar to move it, an end to resize it, arrow keys for both; saved with `PUT`; read-only for viewers and archived epics
   - [x] 5.3 i18n keys and backfill, help article, tests `epic-timeline` and `epicTimelineDrag.spec.js`
   - [x] 5.4 Checked in the running app (AC-5.1)
-- [ ] PR 6 `fix(epics): task history and project duplicate`
+- [x] Gap pass over PR 0–5 against `task.md` (committed on `feat/epics`, not pushed)
+- [x] PR 6 `fix(epics): task history and project duplicate` (committed on `feat/epics`, not pushed)
+  - [x] 6.1 `epicHistory.js`: one history line per task on assign, assign-many and delete
+  - [x] 6.2 Project duplicate copies the live epics and keeps each task in its epic
+  - [x] 6.3 Tests `epic-history`, `epic-duplicate`; help article
+  - [x] 6.4 Checked in the running app (AC-6.1, 6.2)
 - [ ] Docs PR into staging for PR 4–6
 
 ## Last step
 
-PR 0 committed on `feat/epics` (`d247c67d4`), PR 1 as `fcf981c71` plus a fix commit from the senior test pass. PR 1 is checked in the running app on a throwaway database and AC-1.1 is confirmed; the last PR 1 gaps (N1's List | Timeline switch, the 404 message, the 13.1 list budget) are closed in a third commit. PR 2 (filter and column by epic, epic follows the project) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 at Prinsa's order as `feat(epics): filter and column by epic`, not pushed. PR 3 (epic detail page: tasks, summary, members, links, description, and the task index with migration 092) is built, tested, put through a senior test pass (review, attack script on a real server, fixes) and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epic detail page`, with the help article the PRD asks for after PR 3 as `docs(guide): epics`; not pushed. PR 4 (group by epic in List and Board, `assign-many`, "Set epic" in the bulk bar) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): group by epic and bulk set`, not pushed. PR 5 (timeline zoom, drag and resize) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epics timeline`, not pushed. Next: PR 6 (task history and project duplicate), and the docs PR into staging once Prinsa has merged.
+PR 0 committed on `feat/epics` (`d247c67d4`), PR 1 as `fcf981c71` plus a fix commit from the senior test pass. PR 1 is checked in the running app on a throwaway database and AC-1.1 is confirmed; the last PR 1 gaps (N1's List | Timeline switch, the 404 message, the 13.1 list budget) are closed in a third commit. PR 2 (filter and column by epic, epic follows the project) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 at Prinsa's order as `feat(epics): filter and column by epic`, not pushed. PR 3 (epic detail page: tasks, summary, members, links, description, and the task index with migration 092) is built, tested, put through a senior test pass (review, attack script on a real server, fixes) and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epic detail page`, with the help article the PRD asks for after PR 3 as `docs(guide): epics`; not pushed. PR 4 (group by epic in List and Board, `assign-many`, "Set epic" in the bulk bar) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): group by epic and bulk set`, not pushed. PR 5 (timeline zoom, drag and resize) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epics timeline`, not pushed. A gap pass over PR 0–5 and PR 6 (task history and project duplicate) are built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18, not pushed. Every requirement in section 8 is built. Next: Prinsa pushes and merges, then the docs PR into staging.
 
 ## Blockers
 
@@ -75,6 +80,21 @@ Proposed by Claude on 2026-12-14 from the code and the Plane research. Taken as 
 ## Log
 
 ### 2026-12-18
+- PR 6 (task history, project duplicate) built.
+  - History: the actor is the signed-in user, never the `userData` of the body; names are escaped; no line when the epic did not change; a line that cannot be written is logged and the change stands.
+  - Duplicate: archived epics are left behind and their tasks copied without one, as an archived epic takes no copy anywhere else. Dates follow "Dates", owner and members follow "Assignees". A saved view that filters by an epic filters by the copy's. A project template (snapshot) still holds no epics: the PRD does not ask for it.
+- Gap pass: PR 0–5 read against `task.md`. Fixed, each with a test or checked in Chrome:
+  - List: a refused epic drop left the row in the wrong group (the Board was already fixed).
+  - List and Board: dragging between epic groups asked for the status right; it asks for `task.task_create` now, as the route does. Ticking rows for "Set epic" still needs the status right, shared with every other bulk action.
+  - The epic picker in the task panel was offered to people who may not use it, and could not be worked with the keyboard.
+  - The Epics tab said "No epics yet" when loading had failed. `EpicForm` showed "Medium" for an epic with no priority.
+  - `assign` and `assign-many` answered "Project not found."; they name the epic or the task now. `description: null` was stored as "null".
+  - A new task could name any epic, archived or of another project, and was not counted. The create path keeps a live epic of the same project only.
+  - 13.1: the stored count scanned the tasks by `epicId` alone; it goes through the `{ ProjectID, epicId }` index now. `assign-many` checks its tasks in one batch; the shared project guard before it still reads them one by one. Deleting an epic still looks its tasks up by `epicId` alone, so an old task that kept an epic of another project is let go too.
+  - Epics made by the AI project generator had no manual order.
+  - The help article still said grouping, bulk set and dragging on the time line were not possible.
+  - Checked in real Chrome on the e2e harness with its own mongod (port 27118) and a fresh build: 4 scenarios, all pass.
+  - Checks: epic and duplicate suites pass, new frontend spec 5/5; `i18n:check` 0 missing, `style:check` and lint pass. The full suite was still running at the commit; up to then only test files already known to fail on this Windows machine had failed.
 - PR 5 (timeline zoom, drag and resize) built. No server change: `PUT /api/v2/epics/:id` already took both dates.
   - Decisions taken while building:
     - A bar snaps to days at both zooms. `dragSnap.js` only says whether a drag ended on the dates it began on; it is used for that, so such a drag writes nothing. The day arithmetic is in `epicTimeline.js`.

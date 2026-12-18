@@ -3,9 +3,10 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const logger = require('../../Config/loggerConfig');
 const { validateAssignManyInput, EPIC_STATE } = require('./helpers/epicRules');
-const { canReadTask } = require('../Tasks/helpers/taskReadAccess');
+const { readableTasks } = require('../Tasks/helpers/taskReadAccess');
 const { moveTasks } = require('../Tasks/helpers/moveTasks');
 const { announceEpic, recountStored } = require('./helpers/epicTaskLink');
+const { recordEpicChanges } = require('./helpers/epicHistory');
 const { shared } = require('./controller');
 
 const TASK_NOT_FOUND = 'Task not found.';
@@ -35,8 +36,7 @@ exports.assignMany = async (req, res) => {
             data: [{ _id: { $in: ids }, deletedStatusKey: { $ne: 1 }, mainChat: { $ne: true } }],
         }, 'find') || [];
         if (tasks.length !== ids.length) return refuse(res, 404, TASK_NOT_FOUND);
-        const readable = await Promise.all(tasks.map((task) => canReadTask(companyId, req.uid, task)));
-        if (readable.includes(false)) return refuse(res, 404, TASK_NOT_FOUND);
+        if ((await readableTasks(companyId, req.uid, tasks)).length !== tasks.length) return refuse(res, 404, TASK_NOT_FOUND);
         const projectIds = new Set(tasks.map((task) => String(task.ProjectID)));
         if (projectIds.size > 1) return refuse(res, 400, MIXED_PROJECTS);
         const [projectId] = projectIds;
@@ -64,7 +64,14 @@ exports.assignMany = async (req, res) => {
         await Promise.all(touched.map((id) => recountStored(companyId, id).catch((error) => logger.error(`ERROR in epic recount: ${error.message}`))));
         touched.forEach((id) => announceEpic('update', companyId, { _id: id, ProjectID: projectId }));
 
-        const changed = Number((result && result.modifiedCount) || 0);
+        const written = new Set(result.taskIds.map(String));
+        await recordEpicChanges(req, {
+            companyId,
+            projectId,
+            changes: moving.filter((task) => written.has(String(task._id))).map((task) => ({ taskId: task._id, from: task.epicId, to: targetEpicId })),
+        });
+
+        const changed = Number(result.modifiedCount || 0);
         return res.send({ status: true, statusText: targetEpicId ? 'Tasks added to epic.' : 'Tasks removed from epic.', data: { changed } });
     } catch (error) {
         logger.error(`ERROR in assign many to epic: ${error.message}`);

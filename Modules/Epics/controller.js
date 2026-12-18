@@ -13,6 +13,7 @@ const { namedPeopleRefusal } = require('../../Config/projectPeople');
 const { moveTasks } = require('../Tasks/helpers/moveTasks');
 const { recordAuditFromReq } = require('../Audit/recorder');
 const { announceEpic: announce, recountStored } = require('./helpers/epicTaskLink');
+const { recordEpicChanges } = require('./helpers/epicHistory');
 const { membersFrom } = require('./helpers/epicDetail');
 
 const DIFFERENT_PROJECTS = 'The task and the epic are in different projects.';
@@ -188,7 +189,7 @@ exports.updateEpic = async (req, res) => {
         if (stored.deletedStatusKey === EPIC_STATE.ARCHIVED) return res.status(409).send({ status: false, statusText: IS_ARCHIVED });
         const update = {};
         if (name !== undefined) {
-            const trimmed = String(name).trim();
+            const trimmed = String(name === null ? '' : name).trim();
             if (!trimmed || trimmed.length > MAX_NAME_LENGTH) return res.status(400).send({ status: false, statusText: `A name up to ${MAX_NAME_LENGTH} characters is required.` });
             update.name = trimmed;
         }
@@ -196,7 +197,7 @@ exports.updateEpic = async (req, res) => {
             if (!isHexColor(color)) return res.status(400).send({ status: false, statusText: 'color must be a #rrggbb hex value.' });
             update.color = color;
         }
-        if (description !== undefined) update.description = String(description);
+        if (description !== undefined) update.description = description === null ? '' : String(description);
         if (status !== undefined) {
             if (!EPIC_STATUSES.includes(status)) return res.status(400).send({ status: false, statusText: 'Invalid status.' });
             update.status = status;
@@ -333,7 +334,8 @@ exports.deleteEpic = async (req, res) => {
         }, 'updateOne');
         announce('update', companyId, epic);
         audit(req, 'epic.deleted', epic);
-        const released = Number((unlinked && unlinked.modifiedCount) || 0);
+        await recordEpicChanges(req, { companyId, projectId: epic.ProjectID, changes: unlinked.taskIds.map((taskId) => ({ taskId, from: id, to: null })) });
+        const released = Number(unlinked.modifiedCount || 0);
         return res.send({ status: true, statusText: 'Epic deleted.', data: { released } });
     } catch (error) {
         logger.error(`ERROR in delete epic: ${error.message}`);
@@ -390,6 +392,8 @@ exports.assignTask = async (req, res) => {
 
         const touched = [...new Set([task.epicId, targetEpicId].filter(Boolean).map((epicId) => String(epicId).toLowerCase()))];
         await Promise.all(touched.map((epicId) => recountStored(companyId, epicId).catch((error) => logger.error(`ERROR in epic recount: ${error.message}`))));
+
+        if (updated) await recordEpicChanges(req, { companyId, projectId: task.ProjectID, changes: [{ taskId, from: task.epicId, to: targetEpicId }] });
 
         return res.send({ status: true, statusText: targetEpicId ? 'Task added to epic.' : 'Task removed from epic.', data: { taskId, epicId: targetEpicId } });
     } catch (error) {

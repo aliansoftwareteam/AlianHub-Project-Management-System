@@ -31,8 +31,12 @@ Everyone who has the project open sees a new or changed epic within a second, wi
 
 - **From the task.** Open the task and select **Add to epic** beside **Epics**. To take it out, open the same menu and select **Remove from epic**.
 - **From the epic.** Open the epic and select **Add existing tasks** (see below).
+- **Many at once.** In List, Board or Table, select the tasks and choose **Set epic** in the bar that appears. Pick an epic, or **No epic** to take them out. Up to 200 tasks at a time.
+- **By dragging.** Group the List or the Board by epic and drag a task to another epic's group.
 
 A task and its epic must be in the same project. A task that is moved or copied into another project leaves its epic. A copy made in the same project stays in it.
+
+The task's **History** says who changed its epic, from which one and to which. Deleting an epic is written there too.
 
 ## Open one epic
 
@@ -66,10 +70,15 @@ Select a count or a row to show only those tasks in the list. Select it again, o
 - **Links** point to a spec, a design or anything else on the web. Enter an address that starts with `http://` or `https://`, add a title if you like, and select **Add link**. An epic holds up to 50 links.
 - **Description** says what the epic is about. Select **Edit description** to write it.
 
-## Filter and show tasks by epic
+## Filter, group and show tasks by epic
 
 - **Filter.** In the filter of List, Board or Table, choose **Epic**, then one or more epics, or **No epic**. "Is" keeps the tasks in those epics; "Is Not" keeps the others. The filter is saved with a saved view like any other (see [Views, filters and saved views](views.md)).
 - **Column.** In List and Table, turn on the **Epic** column in the Columns menu. It shows each task's epic with its colour. Select it to open that epic.
+- **Group.** In List, Board and Table, choose **Epic** under **Group by**. There is a group for every epic and one for **No epic**. An archived epic has a group while it still holds tasks, but takes no new ones.
+
+## When you duplicate a project
+
+The copy gets its own epics, and each copied task stays in its epic. Archived epics are left behind, and their tasks are copied without an epic. The epics' dates come along when you copy **Dates**, and their owner and members when you copy **Assignees of the tasks**.
 
 ## Archive, restore and delete
 
@@ -82,9 +91,6 @@ Archive a finished epic to keep the list short. Only a **Done** or **Cancelled**
 
 ## What epics cannot do
 
-- Group the List or the Board by epic.
-- Put many selected tasks in an epic at once: add them one by one, from the task or from the epic.
-- Move or resize a bar on the time line: change the dates with **Edit**.
 - Put a task in more than one epic.
 
 ## Good to know

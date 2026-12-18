@@ -31,6 +31,9 @@ const TASK_FIELDS = [
 ];
 const TASK_DATES = ['DueDate', 'startDate', 'dueDateDeadLine'];
 
+const EPIC_FIELDS = ['name', 'description', 'color', 'status', 'priority', 'sortIndex'];
+const EPIC_DATES = ['startDate', 'dueDate'];
+
 const RULE_FIELDS = ['name', 'trigger', 'version', 'conditions', 'actions', 'steps', 'limits', 'reactToAutomation'];
 const PERMISSION_FIELDS = ['dependency', 'desc', 'isParent', 'key', 'name', 'priorityIndex', 'roles', 'allowAdminForPrivateSpace', 'showAllTasks', 'showAllProjects'];
 
@@ -152,6 +155,25 @@ const listCopies = (lists, projectId, ids, include) => lists
         };
     });
 
+/* Counts start at nothing; they are counted from the copied tasks. The people are put in by the caller, who can ask the copy who may be named. */
+const epicCopies = (epics, projectId, ids, { caller, include }) => epics.filter(isLive).map((epic) => {
+    const id = newId();
+    ids.set(idOf(epic._id), String(id));
+    return {
+        ...pick(epic, EPIC_FIELDS),
+        ...(include.dates ? pick(epic, EPIC_DATES) : {}),
+        _id: id,
+        ProjectID: projectId,
+        links: (Array.isArray(epic.links) ? epic.links : []).map((link) => ({ ...link, _id: String(newId()), createdBy: caller })),
+        ownerUserId: include.assignees ? idOf(epic.ownerUserId) : '',
+        memberIds: include.assignees ? (epic.memberIds || []).map(String) : [],
+        createdBy: caller,
+        taskCount: 0,
+        completedCount: 0,
+        deletedStatusKey: LIVE,
+    };
+});
+
 const ruleTargets = (rule, projectId) => {
     const scoped = rule.scope && rule.scope.allProjects === false && (rule.scope.projectIds || []).map(String).includes(projectId);
     const legacy = rule.conditions && idOf(rule.conditions.projectId) === projectId;
@@ -223,5 +245,5 @@ const taskLevels = (rows) => {
 module.exports = {
     INLINE_TASK_LIMIT, BATCH, MAX_NAME, JOB_SOURCE, LIVE, TRASHED, OBJECT_ID, PROJECT_DATES, LIST_DATES, TASK_FIELDS, TASK_DATES,
     isPlainObject, refusal, parseRequest, refusedPaths, newId, idOf, pick, remap, nextProjectCode, forCallerAlone, projectCopy, hasCurrency,
-    isLive, folderCopies, listCopies, ruleTargets, ruleCopy, permissionCopies, withoutPeople, keepingPeople, peopleIn, taskLevels,
+    isLive, folderCopies, listCopies, epicCopies, ruleTargets, ruleCopy, permissionCopies, withoutPeople, keepingPeople, peopleIn, taskLevels,
 };

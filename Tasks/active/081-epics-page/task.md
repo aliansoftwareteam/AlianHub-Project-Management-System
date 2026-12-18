@@ -378,6 +378,9 @@ One PR per block, in order. Branch from `origin/staging`.
 2. Add week/month zoom, drag to move and drag an end to resize (`dragSnap.js`, days), saved with `PUT`; read-only for viewers and archived epics.
 3. Done when: AC-5.1.
 ### PR 6 — `fix(epics): task history and project duplicate` (R21–R22)
+1. `Modules/Epics/helpers/epicHistory.js` `recordEpicChanges`: one `HISTORY` row (`Type: 'task'`, `Key: 'Task_Epic'`) for each task whose epic changed, written with one `insertMany`; called after the write in `assignTask`, `assignMany` and `deleteEpic` (`moveTasks` hands back `taskIds`). The actor is the signed-in user, names are escaped, a line that fails is logged and does not fail the request.
+2. `Modules/ProjectDuplicate`: `readSource` reads the live epics; `writeStructure` writes `rules.epicCopies` before the project, so a saved view's epic filter is mapped too; `taskCopy` maps `epicId`; the counts are added batch by batch; `discard` drops the copied epics. Dates follow `include.dates`, owner and members follow `include.assignees` and are kept only when they are on the copy.
+3. Tests: `tests/epic-history.test.js`, `tests/epic-duplicate.test.js`. Done when: AC-6.1–6.2.
 
 ### Docs PR into `staging` after merges (Prinsa merges)
 `npm run version:log`, `npm run api:doc`, commit `docs/BETA-LOG.md`, `docs/API.md`, `docs/api/openapi.json`, tick `progress.md` (Rule 4).
@@ -434,8 +437,8 @@ Unit tests in `tests/` with `tests/fixtures/fakeMongo`, like `tests/epic-progres
 - [x] AC-5.1 Dragging or resizing a bar saves new dates; viewers cannot drag; undated epics are listed beside.
 
 **PR 6**
-- [ ] AC-6.1 A task's history shows its epic changes.
-- [ ] AC-6.2 Duplicating a project copies its epics and keeps each task in its epic.
+- [x] AC-6.1 A task's history shows its epic changes.
+- [x] AC-6.2 Duplicating a project copies its epics and keeps each task in its epic.
 
 ## 17. Success measures, rollout and risks
 
