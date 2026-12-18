@@ -106,6 +106,56 @@ describe('the history of a task and its epic', () => {
     });
 });
 
+describe('requests that overlap', () => {
+    const seen = () => lines().map((line) => line.Message.match(/from <b>(.*?)<\/b> to <b>(.*?)<\/b>/).slice(1));
+
+    it('tell one change once, however often it is sent', async () => {
+        const epic = seedEpic('Checkout');
+        const task = seedTask(null);
+        const answers = await Promise.all(Array.from({ length: 6 }, () => assign(task, epic)));
+        expect(answers.map((res) => res.statusCode)).toEqual(Array(6).fill(200));
+        expect(seen()).toEqual([['No epic', 'Checkout']]);
+    });
+
+    it('tell one change once for each task of a bulk change', async () => {
+        const epic = seedEpic('Checkout');
+        const tasks = Array.from({ length: 4 }, () => seedTask(null));
+        const answers = await Promise.all(Array.from({ length: 5 }, () => assignMany(tasks, epic)));
+        expect(answers.reduce((sum, res) => sum + res.body.data.changed, 0)).toBe(4);
+        expect(lines().map((line) => line.TaskId).sort()).toEqual(tasks.map((task) => String(task._id)).sort());
+    });
+
+    it('name the epic each change really left, so the lines follow on from each other', async () => {
+        const task = seedTask(seedEpic('Checkout'));
+        await Promise.all([assign(task, seedEpic('Billing')), assign(task, seedEpic('Search')), assign(task, null)]);
+        const path = seen();
+        expect(path).toHaveLength(3);
+        expect(path[0][0]).toBe('Checkout');
+        path.slice(1).forEach(([from], at) => expect(from).toBe(path[at][1]));
+    });
+
+    it('delete an epic once, with one line for each task it lets go', async () => {
+        const epic = seedEpic('Checkout');
+        seedTask(epic);
+        seedTask(epic);
+        const answers = await Promise.all([1, 2, 3].map(() => call('DELETE /api/v2/epics/:id', { params: { id: String(epic._id) } })));
+        expect(answers.map((res) => res.statusCode).sort()).toEqual([200, 404, 404]);
+        expect(lines()).toHaveLength(2);
+    });
+});
+
+it.each([['live', 0], ['archived', 2]])('leaves the epic %s when its tasks cannot be let go, so the delete can be sent again', async (name, state) => {
+    const epic = seedEpic('Checkout', { deletedStatusKey: state });
+    seedTask(epic);
+    const remove = () => call('DELETE /api/v2/epics/:id', { params: { id: String(epic._id) } });
+    const { crud } = mockDb;
+    mockDb.crud = (company, query, method) => (method === 'updateMany' ? Promise.reject(new Error('down')) : crud(company, query, method));
+    expect((await remove()).statusCode).toBe(500);
+    expect(mockDb.store[SCHEMA_TYPE.EPICS][0].deletedStatusKey).toBe(state);
+    mockDb.crud = crud;
+    expect((await remove()).body.data).toEqual({ released: 1 });
+});
+
 describe('what an epic route refuses', () => {
     const closed = () => mockDb.seed(SCHEMA_TYPE.PROJECTS, { _id: oid(), ProjectName: 'Closed', isPrivateSpace: true, AssigneeUserId: [] });
     const MEMBER = 'a00000000000000000000003';

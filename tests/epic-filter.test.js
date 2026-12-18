@@ -84,6 +84,10 @@ const epicTold = (taskId) => socketEmitter.emit.mock.calls
     .map(([, payload]) => payload.updatedFields || {})
     .filter((fields) => 'epicId' in fields)
     .map((fields) => fields.epicId);
+/* [project, who, from, to] of each history line on the task's epic. */
+const epicLines = (taskId) => rows(SCHEMA_TYPE.HISTORY).filter((row) => row.Key === 'Task_Epic' && String(row.TaskId) === taskId)
+    .map((row) => [String(row.ProjectId), row.UserId, ...row.Message.match(/from <b>(.*?)<\/b> to <b>(.*?)<\/b>/).slice(1)]);
+const leftCheckout = [P.OPEN, uidOf.OWNER, 'Epic 01', 'No epic'];
 const copies = (known) => rows(SCHEMA_TYPE.TASKS).filter((row) => !known.includes(String(row._id)));
 
 beforeEach(() => {
@@ -245,6 +249,7 @@ describe('a task that goes to another project', () => {
         expect(epicTold(T.TASK)).toEqual([null]);
         expect(counts(E.CHECKOUT)).toEqual([1, 1]);
         expect(epicsAnnounced()).toEqual([{ _id: E.CHECKOUT, ProjectID: P.HOME }]);
+        expect(epicLines(T.TASK)).toEqual([leftCheckout]);
     });
 
     test('takes a done task off the epic\'s done count too', async () => {
@@ -262,6 +267,7 @@ describe('a task that goes to another project', () => {
 
         expect([epicOf(T.TASK), epicOf(T.SUBTASK)]).toEqual([null, null]);
         expect(counts(E.SEARCH)).toEqual([0, 0]);
+        expect([epicLines(T.TASK), epicLines(T.SUBTASK)]).toEqual([[leftCheckout], [[P.OPEN, uidOf.OWNER, 'Epic 02', 'No epic']]]);
         expect(epicsAnnounced().map((data) => data._id).sort()).toEqual([E.CHECKOUT, E.SEARCH]);
     });
 
@@ -271,6 +277,7 @@ describe('a task that goes to another project', () => {
         expect(String(stored(T.TASK).sprintId)).toBe(L.HOME_SECOND);
         expect(epicOf(T.TASK)).toBe(E.CHECKOUT);
         expect(epicTold(T.TASK)).toEqual([]);
+        expect(epicLines(T.TASK)).toEqual([]);
         expect(counts(E.CHECKOUT)).toEqual([2, 1]);
         expect(epicsAnnounced()).toEqual([]);
     });
@@ -285,6 +292,7 @@ describe('a task that goes to another project', () => {
 
         expect(String(stored(T.TASK).ProjectID)).toBe(P.OPEN);
         expect(epicOf(T.TASK)).toBeNull();
+        expect(epicLines(T.TASK)).toEqual([leftCheckout]);
         expect(epicTold(T.TASK)).toEqual([null]);
         expect(counts(E.CHECKOUT)).toEqual([1, 1]);
         expect(epicsAnnounced()).toEqual([{ _id: E.CHECKOUT, ProjectID: P.HOME }]);
@@ -293,12 +301,13 @@ describe('a task that goes to another project', () => {
     test('leaves its epic when a subtask becomes a task there, and keeps it when it becomes one in its own project', async () => {
         inEpic(T.SUBTASK, E.CHECKOUT);
         const toTask = async (projectId, sprintId) => {
-            await taskMongo.convertToTask({ companyId: COMPANY, projectData: projectOf(projectId), taskId: T.SUBTASK, sprintObj: listOf(sprintId), oldProject: projectOf(P.HOME) });
+            await taskMongo.convertToTask({ companyId: COMPANY, projectData: projectOf(projectId), taskId: T.SUBTASK, sprintObj: listOf(sprintId), oldProject: projectOf(P.HOME), userData: USER });
             await settle();
         };
 
         await toTask(P.HOME, L.HOME_SECOND);
         expect([stored(T.SUBTASK).isParentTask, epicOf(T.SUBTASK)]).toEqual([true, E.CHECKOUT]);
+        expect(epicLines(T.SUBTASK)).toEqual([]);
         expect(epicsAnnounced()).toEqual([]);
 
         stored(T.SUBTASK).isParentTask = false;
@@ -306,6 +315,7 @@ describe('a task that goes to another project', () => {
         await toTask(P.OPEN, L.OPEN);
         expect(String(stored(T.SUBTASK).ProjectID)).toBe(P.OPEN);
         expect(epicOf(T.SUBTASK)).toBeNull();
+        expect(epicLines(T.SUBTASK)).toEqual([leftCheckout]);
         expect(epicTold(T.SUBTASK)).toEqual([null]);
         expect(counts(E.CHECKOUT)).toEqual([1, 1]);
         expect(epicsAnnounced()).toEqual([{ _id: E.CHECKOUT, ProjectID: P.HOME }]);
@@ -324,6 +334,7 @@ describe('a task that goes to another project', () => {
         expect(String(stored(T.SUBTASK).ProjectID)).toBe(P.OPEN);
         expect(String(stored(T.SUBTASK).ParentTaskId)).toBe(OPEN_TASK);
         expect(epicOf(T.SUBTASK)).toBeNull();
+        expect(epicLines(T.SUBTASK)).toEqual([leftCheckout]);
         expect(epicTold(T.SUBTASK)).toEqual([null]);
         expect(epicOf(OPEN_TASK)).toBe(E.THERE);
         expect(counts(E.CHECKOUT)).toEqual([1, 1]);

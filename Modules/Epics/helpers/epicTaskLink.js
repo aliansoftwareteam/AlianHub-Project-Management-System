@@ -5,6 +5,7 @@ const logger = require('../../../Config/loggerConfig');
 const socketEmitter = require('../../../event/socketEventEmitter');
 const { isClosedTask } = require('../../Tasks/helpers/taskSignals');
 const { countDeltas, isObjectIdString, EPIC_STATE } = require('./epicRules');
+const { recordEpicLeft } = require('./epicHistory');
 
 /* Only the epic's id and project go out: the relay tells people who may open that project, and each browser reads its epics again. */
 const announceEpic = (type, companyId, epic) => socketEmitter.emit(type, {
@@ -61,16 +62,36 @@ const recountStored = async (companyId, epicId) => {
     return epic;
 };
 
+/* Puts each task in the epic, or out of any when `epicId` is empty, and answers the rows it changed as they were before.
+ * One write per task: of requests that overlap, only the one that changed a task is handed it, with the epic it really left. */
+const putInEpic = async (companyId, taskIds, epicId) => {
+    const target = epicId ? new mongoose.Types.ObjectId(String(epicId)) : null;
+    const writes = await Promise.allSettled(taskIds.map((id) => MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.TASKS,
+        data: [
+            { _id: new mongoose.Types.ObjectId(String(id)), deletedStatusKey: { $ne: 1 }, epicId: { $ne: target } },
+            target ? { $set: { epicId: target } } : { $unset: { epicId: '' } },
+            { returnDocument: 'before' },
+        ],
+    }, 'findOneAndUpdate')));
+    const failed = writes.filter((write) => write.status === 'rejected');
+    const changed = writes.map((write) => write.value).filter(Boolean);
+    if (failed.length && !changed.length) throw failed[0].reason;
+    failed.forEach(({ reason }) => logger.error(`ERROR in putting a task in an epic: ${reason && reason.message}`));
+    return changed;
+};
+
 const UNLINK = Object.freeze({ epicId: '' });
 const UNLINKED = Object.freeze({ epicId: null });
 
 /* An epic belongs to one project. `task` is the row as stored before the write. */
 const leavesEpic = (task, projectId) => Boolean(task && task.epicId) && String(task.ProjectID) !== String(projectId);
 
-const epicLeft = async (companyId, task) => {
+const epicLeft = async (companyId, task, { projectId, userData }) => {
     if (!task || !isObjectIdString(task.epicId)) return;
     await applyCounts(companyId, countDeltas({ oldEpicId: task.epicId, newEpicId: null, isCompleted: isClosedTask(task) }));
     announceEpic('update', companyId, { _id: task.epicId, ProjectID: task.ProjectID });
+    await recordEpicLeft(companyId, task, projectId, userData);
 };
 
 /* The epic a task made in `projectId` may carry: a live one of that project. `task` names the epic and the project it was taken from. */
@@ -92,4 +113,4 @@ const epicJoined = async (companyId, epicId, copy) => {
     announceEpic('update', companyId, { _id: epicId, ProjectID: copy.ProjectID });
 };
 
-module.exports = { announceEpic, applyCounts, recountStored, UNLINK, UNLINKED, leavesEpic, epicLeft, epicOfCopy, epicJoined };
+module.exports = { announceEpic, applyCounts, recountStored, putInEpic, UNLINK, UNLINKED, leavesEpic, epicLeft, epicOfCopy, epicJoined };

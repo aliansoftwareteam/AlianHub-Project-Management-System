@@ -101,9 +101,25 @@ const forCallerAlone = (bundle, caller) => ({
     lists: bundle.lists.map((list) => (list.private === true ? { ...list, AssigneeUserId: [caller] } : list)),
 });
 
+const NO_EPIC = 'none';
+
+/* A saved view of the copy filters only by epics the copy has: one left behind (archived, or any in a template) would leave the view empty. */
+const viewsWithOwnEpics = (views, ids) => {
+    const own = new Set([NO_EPIC, ...ids.values()]);
+    const withOwn = (row) => (row && row.name && row.name.type === 'epic' ? { ...row, values: (row.values || []).filter((value) => own.has(String(value))) } : row);
+    return views.map((view) => (view && view.settings && Array.isArray(view.settings.filters)
+        ? { ...view, settings: { ...view.settings, filters: view.settings.filters.map(withOwn).filter((row) => !row || !row.name || row.name.type !== 'epic' || row.values.length) } }
+        : view));
+};
+
+const settingsFor = (source, ids) => {
+    const settings = remap(pick(source, PROJECT_SETTINGS), ids);
+    return Array.isArray(settings.ProjectRequiredComponent) ? { ...settings, ProjectRequiredComponent: viewsWithOwnEpics(settings.ProjectRequiredComponent, ids) } : settings;
+};
+
 /* The copy is a project of its own: no proposal id, favourites, watchers or activity of the source come with it. */
 const projectCopy = (source, { id, name, code, caller, companyId, include, ids, currency = {} }) => ({
-    ...remap(pick(source, PROJECT_SETTINGS), ids),
+    ...settingsFor(source, ids),
     ProjectCurrency: hasCurrency(source) ? source.ProjectCurrency : currency,
     ...(include.dates ? pick(source, PROJECT_DATES) : {}),
     _id: id,

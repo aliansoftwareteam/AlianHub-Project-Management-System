@@ -4,8 +4,10 @@ const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries'
 const logger = require('../../Config/loggerConfig');
 const { validateAssignManyInput, EPIC_STATE } = require('./helpers/epicRules');
 const { readableTasks } = require('../Tasks/helpers/taskReadAccess');
-const { moveTasks } = require('../Tasks/helpers/moveTasks');
-const { announceEpic, recountStored } = require('./helpers/epicTaskLink');
+const { SOCKET_FIELDS } = require('../Tasks/helpers/moveTasks');
+const { removeCache } = require('../../utils/commonFunctions');
+const socketEmitter = require('../../event/socketEventEmitter');
+const { announceEpic, recountStored, putInEpic } = require('./helpers/epicTaskLink');
 const { recordEpicChanges } = require('./helpers/epicHistory');
 const { shared } = require('./controller');
 
@@ -21,6 +23,8 @@ exports.limitAssignMany = (req, res, next) => {
     const check = validateAssignManyInput({ companyId: req.headers['companyid'] || '', taskIds, epicId });
     return check.valid ? next() : refuse(res, 400, check.reason);
 };
+
+const forSocket = (task) => Object.fromEntries(Object.keys(SOCKET_FIELDS).map((field) => [field, task[field]]));
 
 /* POST /api/v2/epics/assign-many  body: { taskIds, epicId|null } */
 exports.assignMany = async (req, res) => {
@@ -50,29 +54,18 @@ exports.assignMany = async (req, res) => {
         }
 
         const moving = tasks.filter((task) => String(task.epicId || '') !== String(targetEpicId || ''));
-        if (!moving.length) return res.send({ status: true, statusText: 'Nothing to change.', data: { changed: 0 } });
+        const moved = await putInEpic(companyId, moving.map((task) => task._id), targetEpicId);
+        if (!moved.length) return res.send({ status: true, statusText: 'Nothing to change.', data: { changed: 0 } });
+        moved.forEach((task) => socketEmitter.emit('update', { type: 'update', data: { ...forSocket(task), epicId: targetEpicId }, updatedFields: { epicId: targetEpicId }, module: 'task', companyId }));
+        removeCache('UserProjectData:', true);
 
-        const target = targetEpicId ? new mongoose.Types.ObjectId(targetEpicId) : null;
-        const result = await moveTasks(
-            companyId,
-            { _id: { $in: moving.map((task) => task._id) }, deletedStatusKey: { $ne: 1 }, epicId: target ? { $ne: target } : { $exists: true } },
-            target ? { $set: { epicId: target } } : { $unset: { epicId: '' } },
-            { epicId: targetEpicId },
-        );
-
-        const touched = [...new Set([...moving.map((task) => String(task.epicId || '')), targetEpicId || ''])].filter(Boolean);
+        const touched = [...new Set([...moved.map((task) => String(task.epicId || '')), targetEpicId || ''])].filter(Boolean);
         await Promise.all(touched.map((id) => recountStored(companyId, id).catch((error) => logger.error(`ERROR in epic recount: ${error.message}`))));
         touched.forEach((id) => announceEpic('update', companyId, { _id: id, ProjectID: projectId }));
 
-        const written = new Set(result.taskIds.map(String));
-        await recordEpicChanges(req, {
-            companyId,
-            projectId,
-            changes: moving.filter((task) => written.has(String(task._id))).map((task) => ({ taskId: task._id, from: task.epicId, to: targetEpicId })),
-        });
+        await recordEpicChanges(req, { companyId, projectId, changes: moved.map((task) => ({ taskId: task._id, from: task.epicId, to: targetEpicId })) });
 
-        const changed = Number(result.modifiedCount || 0);
-        return res.send({ status: true, statusText: targetEpicId ? 'Tasks added to epic.' : 'Tasks removed from epic.', data: { changed } });
+        return res.send({ status: true, statusText: targetEpicId ? 'Tasks added to epic.' : 'Tasks removed from epic.', data: { changed: moved.length } });
     } catch (error) {
         logger.error(`ERROR in assign many to epic: ${error.message}`);
         return refuse(res, 500, error.message);

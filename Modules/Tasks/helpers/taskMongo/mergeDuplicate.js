@@ -203,7 +203,7 @@ module.exports = {
                                         if (slot.ok) break;
                                     }
                                     if (!slot || !slot.ok) throw new Error((slot && slot.reason) || 'no parent');
-                                    await mergeSubTask(companyId, stask, mergeTask, keptIn, oldProject, slot);
+                                    await mergeSubTask(companyId, stask, mergeTask, keptIn, oldProject, slot, userData);
                                     await carrySubtree(companyId, stask._id, slot.ancestors, target);
                                 } catch (error) {
                                     logger.error(`ERROR IN MERGE SUBTASK ${error}`)

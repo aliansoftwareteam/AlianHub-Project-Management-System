@@ -143,6 +143,24 @@ describe('the epics of a duplicated project', () => {
         expect(copy.project.ProjectRequiredComponent[0].settings.filters[0].value).toBe(String(copy.epics[0]._id));
     });
 
+    it('are the only ones a saved view of the copy filters by: one left behind goes from the filter, and a filter left with none goes too', async () => {
+        const checkout = seedEpic('Checkout');
+        const archived = seedEpic('Old', { deletedStatusKey: 2 });
+        const byEpic = (...values) => ({ name: { value: 'epicId', name: 'epic', type: 'epic', filterOn: 'epicId' }, comparison: { value: ':', name: 'Is' }, values, condition: '&&', date: '' });
+        const byStatus = { name: { value: 'statusKey', name: 'status', type: 'array', filterOn: 'statusKey' }, comparison: { value: ':', name: 'Is' }, values: [1], condition: '&&', date: '' };
+        rowsOf(SCHEMA_TYPE.PROJECTS)[0].ProjectRequiredComponent = [
+            { id: 'v', keyName: 'ListView', name: 'List', settings: { filters: [byEpic(checkout, archived, 'none')] } },
+            { id: 'w', keyName: 'Kanban', name: 'Board', settings: { filters: [byEpic(archived), byStatus] } },
+            { id: 'x', keyName: 'Table', name: 'Table' },
+        ];
+        const copy = copied(await duplicate());
+        const [list, board, table] = copy.project.ProjectRequiredComponent;
+        expect(list.settings.filters.map((row) => row.values)).toEqual([[String(copy.epics[0]._id), 'none']]);
+        expect(board.settings.filters).toEqual([byStatus]);
+        expect(table).toEqual({ id: 'x', keyName: 'Table', name: 'Table' });
+        expect(rowsOf(SCHEMA_TYPE.PROJECTS)[0].ProjectRequiredComponent[0].settings.filters[0].values).toEqual([checkout, archived, 'none']);
+    });
+
     it('are counted when the tasks are copied as a job', async () => {
         const checkout = seedEpic('Checkout');
         for (let i = 0; i <= INLINE_TASK_LIMIT; i += 1) seedTask(`Task ${i}`, checkout);

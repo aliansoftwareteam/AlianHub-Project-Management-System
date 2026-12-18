@@ -23,13 +23,13 @@ const epicNames = async (companyId, ids) => {
 
 /* One line per task in `changes` ([{ taskId, from, to }], epic ids or empty) whose epic is another one now.
  * The change itself is already stored, so a line that cannot be written is logged and nothing else. */
-const recordEpicChanges = async (req, { companyId, projectId, changes }) => {
+const writeEpicChanges = async (actorOf, { companyId, projectId, changes }) => {
     try {
         const changed = changes.map(({ taskId, from, to }) => ({ taskId: String(taskId), from: idOf(from), to: idOf(to) })).filter(({ from, to }) => from !== to);
         if (!changed.length) return;
-        const { sessionActor, escapeText } = taskWriteFields();
+        const { escapeText } = taskWriteFields();
         const [actor, names] = await Promise.all([
-            sessionActor(req),
+            actorOf(),
             epicNames(companyId, [...new Set(changed.flatMap(({ from, to }) => [from, to]).filter(Boolean))]),
         ]);
         const shown = (id) => escapeText(names.get(id) || NO_EPIC);
@@ -51,4 +51,12 @@ const recordEpicChanges = async (req, { companyId, projectId, changes }) => {
     }
 };
 
-module.exports = { HISTORY_KEY, recordEpicChanges };
+const recordEpicChanges = (req, change) => writeEpicChanges(() => taskWriteFields().sessionActor(req), change);
+
+/* The line of a task that left its epic by going to project `projectId`, where its history goes too. `userData` is the actor the task routes fill in. */
+const recordEpicLeft = async (companyId, task, projectId, userData) => {
+    if (!userData || !userData.id) return;
+    await writeEpicChanges(() => userData, { companyId, projectId, changes: [{ taskId: task._id, from: task.epicId, to: null }] });
+};
+
+module.exports = { HISTORY_KEY, recordEpicChanges, recordEpicLeft };

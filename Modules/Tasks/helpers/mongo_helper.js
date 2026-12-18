@@ -302,7 +302,7 @@ exports.convertToSubTaskFunction = (companyId, projectData, sprintId, convertTas
                 const before = result;
                 MongoDbCrudOpration(companyId, queryObj, "findOneAndUpdate").then((result) => {
                     socketEmitter.emit('update', { type: "update", data: result , updatedFields: { ...obj, ...(hadLists.length ? { extraLists: [] } : {}), ...(leavesEpic ? epicLinks.UNLINKED : {}) }, module: 'task', companyId, ...(hadLists.length ? { leftLists: hadLists } : {}) });
-                    if (leavesEpic) epicLinks.epicLeft(companyId, before).catch((error) => logger.error(`convert to subtask, the epic it left: ${error && error.message}`));
+                    if (leavesEpic) epicLinks.epicLeft(companyId, before, { projectId: task.ProjectID, userData }).catch((error) => logger.error(`convert to subtask, the epic it left: ${error && error.message}`));
                     /*When a subtask is converted to another subtask within a parent task, and a subtask is removed, the count of the parent task is reduced.*/
                     if (isMainSubTask === true) {
                         let object = {
@@ -497,7 +497,6 @@ exports.moveTaskFunction = (companyId, projectData, sprintObj, moveTask, oldSpri
                         }
                     ]
                 }
-                /* A convert that carries a subtree has no acting user to name in a history line. */
                 if (userData && userData.id) {
                 const historyObj = {
                     key: "Task_Moved",
@@ -526,7 +525,7 @@ exports.moveTaskFunction = (companyId, projectData, sprintObj, moveTask, oldSpri
                 MongoDbCrudOpration(companyId, queryObj, "findOneAndUpdate").then((ele) => {
                     socketEmitter.emit('update', { type: "update", data: ele , updatedFields: { ...obj, ...(extraLists.extraListsOf(moveTask).length ? { extraLists: extraLists.extraListsOf(ele) } : {}), ...(leavesEpic ? epicLinks.UNLINKED : {}) }, module: 'task', companyId, ...(extras.dropped.length ? { leftLists: extras.dropped.map(({ entry }) => entry) } : {}) });
                     resolve({ status: true, statusText: "MOVE" });
-                    if (leavesEpic) epicLinks.epicLeft(companyId, result).catch((error) => logger.error(`move task, the epic it left: ${error && error.message}`));
+                    if (leavesEpic) epicLinks.epicLeft(companyId, result, { projectId: projectData.id, userData }).catch((error) => logger.error(`move task, the epic it left: ${error && error.message}`));
 
                     updateCommentCollection(companyId, moveTask,sprintObj,projectData,moveTask._id).catch((err) => { logger.error(`${err},ERROR IN ADD COMMENTS IN SUBTASK`); })
                     if(moveTask.ProjectID !== projectData.id){
@@ -698,7 +697,7 @@ exports.convertToListSubTask = (companyId, projectData, subTask, sprintObj, oldS
 }
 
 /* `slot` is where the caller placed the subtask: the kept task, or the nearest task above it that can take the subtask's own subtree. */
-exports.mergeSubTask = (companyId, subTask, mergeTask, projectData, oldProject, slot) => {
+exports.mergeSubTask = (companyId, subTask, mergeTask, projectData, oldProject, slot, userData) => {
     return new Promise((resolve, reject) => {
         try {
             const placedUnder = { ParentTaskId: String(slot.parent._id), ancestors: slot.ancestors, isParentTask: false };
@@ -762,7 +761,7 @@ exports.mergeSubTask = (companyId, subTask, mergeTask, projectData, oldProject, 
             MongoDbCrudOpration(companyId,queryObj,"findOneAndUpdate").then((result) => {
                 socketEmitter.emit('update', { type: "update", data: result , updatedFields: leavesEpic ? { ...obj, ...epicLinks.UNLINKED } : obj, module: 'task', companyId });
                 resolve({ status: true, statusText: "Sub Task merged Successfully" });
-                if (leavesEpic) epicLinks.epicLeft(companyId, subTask).catch((error) => logger.error(`merge subtask, the epic it left: ${error && error.message}`));
+                if (leavesEpic) epicLinks.epicLeft(companyId, subTask, { projectId: mergeTask.ProjectID, userData }).catch((error) => logger.error(`merge subtask, the epic it left: ${error && error.message}`));
                 let mergeId = slot.parent._id;
                 let incObj = {
                     type: SCHEMA_TYPE.TASKS,

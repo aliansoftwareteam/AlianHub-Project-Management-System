@@ -215,13 +215,13 @@ Every project gets an **Epics** tab. It lists the project's epics (or shows them
 
 ### PR 4 — Group by epic and bulk set
 - **R18 Group by epic.** `epic` in `groupByOptions.js`; groups = live epics in manual order + "No epic". No server group position (like custom fields). Dragging a task to another epic's group calls `/epics/assign`. Works in List and Board. → AC-4.1
-- **R19 Bulk set.** `POST /api/v2/epics/assign-many { taskIds (1–200), epicId | null }` with the same checks as assign for every task (same project, readable, epic live); one write through `moveTasks`. `ListBulkBar.vue` gets "Set epic". → AC-4.2
+- **R19 Bulk set.** `POST /api/v2/epics/assign-many { taskIds (1–200), epicId | null }` with the same checks as assign for every task (same project, readable, epic live); one write per task (`putInEpic`), so of requests that overlap only one tells a change. `ListBulkBar.vue` gets "Set epic". → AC-4.2
 
 ### PR 5 — Timeline
 - **R20 Timeline.** The Epics tab has a List | Timeline switch. (The switch and a read-only chart — bars in the epic's colour with progress fill, today line, whole-month axis, "No dates" list whose "Set dates" opens the edit form — shipped in PR 1 with N1; PR 5 adds the zoom, drag and resize.) Timeline: one bar per epic from start to due date in its colour, progress fill, today line, week/month zoom; drag a bar to move it, drag an end to resize (snap to days with `dragSnap.js`), saved with `PUT`. Epics without both dates are listed beside the chart with "Set dates". Viewers see it read-only. → AC-5.1
 
 ### PR 6 — Tidy-ups (SHOULD)
-- **R21 Task history.** Assign, assign-many and delete write a task history line "Epic changed from A to B". → AC-6.1
+- **R21 Task history.** Assign, assign-many and delete write a task history line "Epic changed from A to B". So does a task that leaves its epic by going to another project (move, both converts, merge). → AC-6.1
 - **R22 Project duplicate copies epics** (live ones, with new ids) and maps each copied task's `epicId`. → AC-6.2
 
 ## 9. Data contract
@@ -314,7 +314,7 @@ Access is the project's (`requireProjectAccess`); task rows always pass `canRead
 
 - Multi-tenant: `companyId` on every query; `assign-many` checks every task's project.
 - Privacy: counts, summary and task lists never include tasks from lists hidden from the caller (same as `countsForProject`); the socket event carries only the project id.
-- Reliability: delete unlinks tasks before marking the epic deleted (as today); assign-many is idempotent.
+- Reliability: delete marks the epic first, so one of several overlapping deletes lets the tasks go, and puts the mark back if they cannot be let go; assign-many is idempotent.
 - Audit: archive, restore and delete recorded with actor and time.
 
 ### 13.1 Load this feature adds
@@ -328,7 +328,7 @@ Estimates from the code, not measurements, except the epics list: measured 2026-
 | Detail tasks | 1 indexed page query | ≤ 50 rows a page |
 | Socket | 1 event per epic write, only to people who may open the project | Browser refetch debounced 500 ms; never a company-wide broadcast with epic data |
 | Group by / filter | No extra request: epics already loaded for the project | Epic list loaded once per project open and on `epicsChanged` |
-| Assign-many | 1 read + 1 `updateMany` + one task event per task | ≤ 200 tasks a call |
+| Assign-many | 1 read + one write and one task event per task (measured 2026-12-18: about 0.55 s for 200 tasks on a local database) | ≤ 200 tasks a call |
 | Browser bundle | One lazy chunk `project-epics` | < 40 KB gzipped; nothing loaded for people who never open the tab |
 
 If a change would break a budget, stop and note it in `progress.md` instead of shipping it.
@@ -378,8 +378,8 @@ One PR per block, in order. Branch from `origin/staging`.
 2. Add week/month zoom, drag to move and drag an end to resize (`dragSnap.js`, days), saved with `PUT`; read-only for viewers and archived epics.
 3. Done when: AC-5.1.
 ### PR 6 — `fix(epics): task history and project duplicate` (R21–R22)
-1. `Modules/Epics/helpers/epicHistory.js` `recordEpicChanges`: one `HISTORY` row (`Type: 'task'`, `Key: 'Task_Epic'`) for each task whose epic changed, written with one `insertMany`; called after the write in `assignTask`, `assignMany` and `deleteEpic` (`moveTasks` hands back `taskIds`). The actor is the signed-in user, names are escaped, a line that fails is logged and does not fail the request.
-2. `Modules/ProjectDuplicate`: `readSource` reads the live epics; `writeStructure` writes `rules.epicCopies` before the project, so a saved view's epic filter is mapped too; `taskCopy` maps `epicId`; the counts are added batch by batch; `discard` drops the copied epics. Dates follow `include.dates`, owner and members follow `include.assignees` and are kept only when they are on the copy.
+1. `Modules/Epics/helpers/epicHistory.js` `recordEpicChanges`: one `HISTORY` row (`Type: 'task'`, `Key: 'Task_Epic'`) for each task whose epic changed, written with one `insertMany`; called after the write in `assignTask`, `assignMany` (both through `putInEpic`, which hands back each changed task as it was before) and `deleteEpic` (`moveTasks` hands back `taskIds`). The actor is the signed-in user, names are escaped, a line that fails is logged and does not fail the request.
+2. `Modules/ProjectDuplicate`: `readSource` reads the live epics; `writeStructure` writes `rules.epicCopies` before the project, so a saved view's epic filter is mapped too, and an epic the copy does not have leaves the filter (also in a project template); `taskCopy` maps `epicId`; the counts are added batch by batch; `discard` drops the copied epics. Dates follow `include.dates`, owner and members follow `include.assignees` and are kept only when they are on the copy.
 3. Tests: `tests/epic-history.test.js`, `tests/epic-duplicate.test.js`. Done when: AC-6.1–6.2.
 
 ### Docs PR into `staging` after merges (Prinsa merges)

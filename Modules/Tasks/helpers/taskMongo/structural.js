@@ -411,7 +411,7 @@ module.exports = {
     },
 
     /* The parent and the list that lose the row are read from the stored task. */
-    convertToTask({companyId,projectData,taskId,sprintObj,oldProject}) {
+    convertToTask({companyId,projectData,taskId,sprintObj,oldProject,userData}) {
         return new Promise((resolve, reject) => {
             try {
                 let deleteObj = {
@@ -519,7 +519,7 @@ module.exports = {
                         }
                         MongoDbCrudOpration(companyId, queryObj, "findOneAndUpdate").then((result) => {
                             socketEmitter.emit('update', { type: "update", data: result , updatedFields: {...obj,folderId: '', ...(leavesEpic ? epicLinks.UNLINKED : {})}, module: 'task', companyId });
-                            if (leavesEpic) epicLinks.epicLeft(companyId, task).catch((error) => logger.error(`convert to task, the epic it left: ${error && error.message}`));
+                            if (leavesEpic) epicLinks.epicLeft(companyId, task, { projectId: projectData.id, userData }).catch((error) => logger.error(`convert to task, the epic it left: ${error && error.message}`));
                             const parentLosesOne = leaves.parentId ? MongoDbCrudOpration(companyId, {
                                 type:SCHEMA_TYPE.TASKS,
                                 data: [
@@ -530,7 +530,7 @@ module.exports = {
                             }, "findOneAndUpdate") : Promise.resolve(null);
                             parentLosesOne.then(async (response) => {
                                 if (response) socketEmitter.emit('update', { type: "update", data: response , updatedFields: {subTasks: response.subTasks}, module: 'task', companyId });
-                                await carrySubtree(companyId, taskId, [], { projectData, sprintObj, oldProject }).catch((error) => {
+                                await carrySubtree(companyId, taskId, [], { projectData, sprintObj, oldProject, userData }).catch((error) => {
                                     logger.error(`ERROR IN CONVERT TO TASK SUBTREE ${error}`)
                                 });
                                 resolve({status: true, statusText: "Convert TO Task"});

@@ -12,7 +12,7 @@ const { canReadTask } = require('../Tasks/helpers/taskReadAccess');
 const { namedPeopleRefusal } = require('../../Config/projectPeople');
 const { moveTasks } = require('../Tasks/helpers/moveTasks');
 const { recordAuditFromReq } = require('../Audit/recorder');
-const { announceEpic: announce, recountStored } = require('./helpers/epicTaskLink');
+const { announceEpic: announce, recountStored, putInEpic } = require('./helpers/epicTaskLink');
 const { recordEpicChanges } = require('./helpers/epicHistory');
 const { membersFrom } = require('./helpers/epicDetail');
 
@@ -310,6 +310,14 @@ exports.archiveEpic = setArchived(true);
 /* POST /api/v2/epics/:id/restore — back to live with the status it had. */
 exports.restoreEpic = setArchived(false);
 
+const releaseTasks = async (companyId, epicObjId) => {
+    const unlink = { $unset: { epicId: '' } };
+    // A board is told only about tasks it may show: an update for a trashed task could put it back on screen.
+    const unlinked = await moveTasks(companyId, { epicId: epicObjId, deletedStatusKey: { $ne: 1 } }, unlink, { epicId: null });
+    await moveTasks(companyId, { epicId: epicObjId }, unlink, { epicId: null }, { announce: false });
+    return unlinked;
+};
+
 /* DELETE /api/v2/epics/:id — soft delete; member tasks keep living, just unlinked, and open boards are told about each. */
 exports.deleteEpic = async (req, res) => {
     try {
@@ -319,19 +327,19 @@ exports.deleteEpic = async (req, res) => {
             return res.status(400).send({ status: false, statusText: 'companyId and a valid epic id are required.' });
         }
         const epicObjId = new mongoose.Types.ObjectId(id);
+        // Marked first, so of deletes that overlap one lets the tasks go and tells their history.
         const epic = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.EPICS,
-            data: [{ _id: epicObjId, deletedStatusKey: notDeleted }, { ProjectID: 1, name: 1 }],
-        }, 'findOne');
+            data: [{ _id: epicObjId, deletedStatusKey: notDeleted }, { $set: { deletedStatusKey: EPIC_STATE.DELETED } }, { returnDocument: 'before' }],
+        }, 'findOneAndUpdate');
         if (!epic) return res.status(404).send({ status: false, statusText: NOT_FOUND });
-        const unlink = { $unset: { epicId: '' } };
-        // A board is told only about tasks it may show: an update for a trashed task could put it back on screen.
-        const unlinked = await moveTasks(companyId, { epicId: epicObjId, deletedStatusKey: { $ne: 1 } }, unlink, { epicId: null });
-        await moveTasks(companyId, { epicId: epicObjId }, unlink, { epicId: null }, { announce: false });
-        await MongoDbCrudOpration(companyId, {
-            type: SCHEMA_TYPE.EPICS,
-            data: [{ _id: epicObjId }, { $set: { deletedStatusKey: EPIC_STATE.DELETED } }],
-        }, 'updateOne');
+        const unlinked = await releaseTasks(companyId, epicObjId).catch(async (error) => {
+            await MongoDbCrudOpration(companyId, {
+                type: SCHEMA_TYPE.EPICS,
+                data: [{ _id: epicObjId }, { $set: { deletedStatusKey: epic.deletedStatusKey || EPIC_STATE.LIVE } }],
+            }, 'updateOne');
+            throw error;
+        });
         announce('update', companyId, epic);
         audit(req, 'epic.deleted', epic);
         await recordEpicChanges(req, { companyId, projectId: epic.ProjectID, changes: unlinked.taskIds.map((taskId) => ({ taskId, from: id, to: null })) });
@@ -379,21 +387,17 @@ exports.assignTask = async (req, res) => {
             }
         }
 
-        const updateObj = targetEpicId
-            ? { $set: { epicId: new mongoose.Types.ObjectId(targetEpicId) } }
-            : { $unset: { epicId: '' } };
-        const updated = await MongoDbCrudOpration(companyId, {
-            type: SCHEMA_TYPE.TASKS,
-            data: [{ _id: taskObjId }, updateObj, { returnDocument: 'after' }],
-        }, 'findOneAndUpdate');
+        const [before] = await putInEpic(companyId, [taskId], targetEpicId);
+        if (before) {
+            const updated = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.TASKS, data: [{ _id: taskObjId }] }, 'findOne');
+            socketEmitter.emit('update', { type: "update", data: updated, updatedFields: { epicId: updated?.epicId || null }, module: 'task', companyId });
+            announce('update', companyId, { _id: targetEpicId || before.epicId, ProjectID: task.ProjectID });
 
-        socketEmitter.emit('update', { type: "update", data: updated, updatedFields: { epicId: updated?.epicId || null }, module: 'task', companyId });
-        if (task.epicId || targetEpicId) announce('update', companyId, { _id: targetEpicId || task.epicId, ProjectID: task.ProjectID });
+            const touched = [...new Set([before.epicId, targetEpicId].filter(Boolean).map((epicId) => String(epicId).toLowerCase()))];
+            await Promise.all(touched.map((epicId) => recountStored(companyId, epicId).catch((error) => logger.error(`ERROR in epic recount: ${error.message}`))));
 
-        const touched = [...new Set([task.epicId, targetEpicId].filter(Boolean).map((epicId) => String(epicId).toLowerCase()))];
-        await Promise.all(touched.map((epicId) => recountStored(companyId, epicId).catch((error) => logger.error(`ERROR in epic recount: ${error.message}`))));
-
-        if (updated) await recordEpicChanges(req, { companyId, projectId: task.ProjectID, changes: [{ taskId, from: task.epicId, to: targetEpicId }] });
+            await recordEpicChanges(req, { companyId, projectId: task.ProjectID, changes: [{ taskId, from: before.epicId, to: targetEpicId }] });
+        }
 
         return res.send({ status: true, statusText: targetEpicId ? 'Task added to epic.' : 'Task removed from epic.', data: { taskId, epicId: targetEpicId } });
     } catch (error) {
