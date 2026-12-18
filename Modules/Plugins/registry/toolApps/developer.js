@@ -1,7 +1,7 @@
 module.exports = {
     pluginId: 'alianhub-developer-tools',
     name: 'Developer Tools',
-    description: 'Formatters, encoders and generators for everyday development: JSON, YAML and XML, Base64 and URLs, JWTs, hashes, UUIDs, timestamps, regex and cron. Everything runs in your browser.',
+    description: 'Nineteen everyday developer tools: format JSON, YAML, XML and SQL, encode Base64, URLs and HTML entities, decode JWTs, hash, generate UUIDs and secrets, test regexes, explain cron schedules, convert timestamps and number bases, work out subnets and chmod modes, and look up HTTP status codes. The tools run in your browser; agents get nine of them as tools of their own.',
     author: 'Alian Software',
     authorUrl: 'https://alianhub.com',
     icon: 'dev_tools',
@@ -13,7 +13,7 @@ module.exports = {
     entryPoints: { frontend: true, backend: true },
     projectToggle: false,
     featured: true,
-    tags: ['json', 'yaml', 'xml', 'base64', 'jwt', 'hash', 'uuid', 'regex', 'cron', 'timestamp', 'sql', 'developer'],
+    tags: ['json', 'yaml', 'xml', 'sql', 'base64', 'url', 'jwt', 'hash', 'uuid', 'regex', 'cron', 'timestamp', 'subnet', 'chmod', 'http', 'developer'],
     sidebar: { icon: 'dev_tools', label: 'Marketplace.plugin_developer_tools' },
     settingsPanel: {
         label: 'Marketplace.plugin_developer_tools',
@@ -22,7 +22,7 @@ module.exports = {
         ],
     },
     changelog: [
-        { version: '1.0.0', date: '2026-12-17', changes: 'First release.' },
+        { version: '1.0.0', date: '2026-12-18', changes: 'First release: 19 browser tools, and agent tools for JSON, YAML, Base64, hashes, IDs, JWTs, timestamps, regex and cron.' },
     ],
     widgets: [],
     hooks: [],
