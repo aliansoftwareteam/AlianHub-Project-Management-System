@@ -1,5 +1,4 @@
-/* One copy of the logic the agent tools run too. The Docker frontend stage must COPY this backend folder. */
-import dev from '../../../../../../../Modules/Plugins/helpers/toolApps/developer/index.js';
+import dev from '@devToolsLogic';
 
 export const {
     formatJson, parseJson, diffJson,

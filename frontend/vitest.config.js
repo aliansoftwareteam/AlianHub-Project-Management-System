@@ -42,7 +42,8 @@ export default defineConfig({
             '@descriptionBlock': path.resolve(__dirname, '../Modules/Tasks/helpers/descriptionBlock.js'),
             '@richTextAllowlist': path.resolve(__dirname, '../Modules/Tasks/helpers/richTextAllowlist.js'),
             '@formLogic': path.resolve(__dirname, '../Modules/Forms/helpers/formLogic.js'),
-            '@pluginSettings': path.resolve(__dirname, '../Modules/Plugins/helpers/settingsFields.js')
+            '@pluginSettings': path.resolve(__dirname, '../Modules/Plugins/helpers/settingsFields.js'),
+            '@devToolsLogic': path.resolve(__dirname, '../Modules/Plugins/helpers/toolApps/developer')
         }
     },
     test: {
