@@ -94,7 +94,7 @@ Proposed by Claude on 2026-12-14 from the code and the Plane research. Taken as 
   - Epics made by the AI project generator had no manual order.
   - The help article still said grouping, bulk set and dragging on the time line were not possible.
   - Checked in real Chrome on the e2e harness with its own mongod (port 27118) and a fresh build: 4 scenarios, all pass.
-  - Checks: epic and duplicate suites pass, new frontend spec 5/5; `i18n:check` 0 missing, `style:check` and lint pass. The full suite was still running at the commit; up to then only test files already known to fail on this Windows machine had failed.
+  - Checks: epic and duplicate suites pass, new frontend spec 5/5; `i18n:check` 0 missing, `style:check` and lint pass. Full suite: 33,766 tests pass and 17 fail, in 10 files that also failed on this Windows machine before; none of them is an epics test.
 - PR 5 (timeline zoom, drag and resize) built. No server change: `PUT /api/v2/epics/:id` already took both dates.
   - Decisions taken while building:
     - A bar snaps to days at both zooms. `dragSnap.js` only says whether a drag ended on the dates it began on; it is used for that, so such a drag writes nothing. The day arithmetic is in `epicTimeline.js`.
