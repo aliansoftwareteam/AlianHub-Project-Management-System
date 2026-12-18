@@ -4,7 +4,7 @@
 .dvt-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); min-width: 0; }
 .dvt-field--grow { flex: 1; }
 .dvt-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); cursor: pointer; }
-.dvt-area { width: 100%; font-family: var(--font-mono); font-size: 12px; resize: vertical; box-sizing: border-box; }
+.ah-input.dvt-area { width: 100%; height: auto; padding: 8px 12px; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; resize: vertical; box-sizing: border-box; }
 .dvt-mono { font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
 .dvt-num { width: 96px; }
 .dvt-select { width: auto; min-width: 120px; }

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
@@ -110,5 +112,21 @@ describe('FileDropZone', () => {
         expect(wrapper.emitted('files')[1][0].map((f) => f.name)).toEqual(['b.png', 'c.png']);
         await wrapper.trigger('drop', { dataTransfer: { files: [files[0]] } });
         expect(wrapper.emitted('files')).toHaveLength(2);
+    });
+});
+
+describe('tool text areas', () => {
+    const root = resolve(__dirname, '../src/views/Marketplace/ToolApps');
+    const sources = readdirSync(root, { recursive: true }).map(String).filter((file) => /\.(vue|css)$/.test(file))
+        .map((file) => [file, readFileSync(join(root, file), 'utf8')]);
+    const growing = new Set(sources.flatMap(([, source]) => [...source.matchAll(/\.ah-input\.([\w-]+) \{[^}]*\bheight: auto;/g)].map((match) => match[1])));
+    const areas = sources.flatMap(([file, source]) => [...source.matchAll(/<textarea\b[^>]*?\sclass="([^"]*)"/g)].map((match) => [file, match[1]]));
+
+    it('finds the text areas of all four apps', () => {
+        expect(areas.length).toBeGreaterThan(15);
+    });
+
+    it.each(areas)('%s lets "%s" take its rows instead of the one-line input height', (file, classes) => {
+        expect(classes.split(' ').some((name) => growing.has(name))).toBe(true);
     });
 });

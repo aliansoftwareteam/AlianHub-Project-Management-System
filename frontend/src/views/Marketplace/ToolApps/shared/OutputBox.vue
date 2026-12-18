@@ -48,6 +48,6 @@ function download() {
 .tob-bar { display: flex; align-items: center; gap: 8px; }
 .tob-label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .tob-actions { margin-left: auto; display: flex; gap: 6px; }
-.tob-text { width: 100%; font-family: var(--font-mono); font-size: 12px; resize: vertical; }
-.tob-text--error { border-color: var(--danger); color: var(--danger); }
+.ah-input.tob-text { width: 100%; height: auto; padding: 8px 12px; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; resize: vertical; }
+.ah-input.tob-text--error { border-color: var(--danger); color: var(--danger); }
 </style>

@@ -16,7 +16,7 @@
         <template v-else>
             <label class="imt-field">
                 <span class="imt-label">{{ $t('ImageTools.paste_base64') }}</span>
-                <textarea v-model="input" class="ah-input imt-mono" rows="8" :placeholder="$t('ImageTools.paste_base64_placeholder')" data-test="b64-input"></textarea>
+                <textarea v-model="input" class="ah-input imt-text imt-mono" rows="8" :placeholder="$t('ImageTools.paste_base64_placeholder')" data-test="b64-input"></textarea>
             </label>
             <p v-if="decodeError" class="imt-error" role="alert" data-test="b64-error">{{ $t(`ImageTools.b64_${decodeError}`) }}</p>
             <div v-if="decoded" class="imt-split">
@@ -101,5 +101,5 @@ function download() {
 </script>
 
 <style scoped>
-.imt-mono { font-family: var(--font-mono); font-size: 12px; resize: vertical; }
+.ah-input.imt-mono { font-family: var(--font-mono); font-size: 12px; }
 </style>

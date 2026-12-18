@@ -8,11 +8,11 @@
                     <SegmentedChoice v-model="opts.mode" :label="$t('ImageTools.text_style')" :options="modes" test="text-mode" />
                     <label class="imt-field">
                         <span class="imt-label">{{ $t('ImageTools.top_text') }}</span>
-                        <textarea v-model="opts.top" class="ah-input" rows="2" data-test="text-top"></textarea>
+                        <textarea v-model="opts.top" class="ah-input imt-text" rows="2" data-test="text-top"></textarea>
                     </label>
                     <label class="imt-field">
                         <span class="imt-label">{{ $t('ImageTools.bottom_text') }}</span>
-                        <textarea v-model="opts.bottom" class="ah-input" rows="2" data-test="text-bottom"></textarea>
+                        <textarea v-model="opts.bottom" class="ah-input imt-text" rows="2" data-test="text-bottom"></textarea>
                     </label>
                     <label class="imt-field">
                         <span class="imt-label">{{ $t('ImageTools.font') }}</span>

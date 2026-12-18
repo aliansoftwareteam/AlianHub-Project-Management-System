@@ -5,7 +5,7 @@
 .tt-field-bar { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .tt-field-actions { margin-left: auto; display: flex; gap: 4px; }
 .tt-label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
-.ah-input.tt-textarea { width: 100%; font-family: var(--font-mono); font-size: 13px; line-height: 1.5; resize: vertical; padding: 10px 12px; }
+.ah-input.tt-textarea { width: 100%; height: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.5; resize: vertical; padding: 10px 12px; }
 .ah-input.tt-input { min-width: 0; }
 .ah-input.tt-input--narrow { width: 96px; }
 .tt-hidden { display: none; }
