@@ -1,7 +1,7 @@
 module.exports = {
     pluginId: 'alianhub-text-tools',
     name: 'Text Tools',
-    description: 'Count words, change case, find and replace, clean up lines, compare two texts, convert Markdown and pull emails or links out of text. Everything runs in your browser.',
+    description: 'Twelve text tools: count words, change case, find and replace, clean up lines, compare two texts, convert Markdown, strip HTML, pull out emails and links, make slugs, redact, generate placeholder text and style it with Unicode. Everything runs in your browser; agents get the same counting, case, line, diff, Markdown and extract tools.',
     author: 'Alian Software',
     authorUrl: 'https://alianhub.com',
     icon: 'text_tools',
@@ -13,7 +13,7 @@ module.exports = {
     entryPoints: { frontend: true, backend: true },
     projectToggle: false,
     featured: true,
-    tags: ['text', 'word count', 'case', 'replace', 'diff', 'markdown', 'lines', 'slug', 'lorem ipsum'],
+    tags: ['text', 'word count', 'case', 'replace', 'diff', 'markdown', 'lines', 'slug', 'lorem ipsum', 'redact', 'extract', 'fancy text'],
     sidebar: { icon: 'text_tools', label: 'Marketplace.plugin_text_tools' },
     settingsPanel: {
         label: 'Marketplace.plugin_text_tools',
@@ -22,7 +22,7 @@ module.exports = {
         ],
     },
     changelog: [
-        { version: '1.0.0', date: '2026-12-17', changes: 'First release.' },
+        { version: '1.0.0', date: '2026-12-17', changes: 'First release: 12 browser tools and 6 agent tools.' },
     ],
     widgets: [],
     hooks: [],
