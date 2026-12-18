@@ -3103,12 +3103,6 @@ export default {
         "person_place": "Check where the person is working",
         "queue_list": "List the work queue",
         "screen_link": "Get a link to a screen",
-        "pdf_info": "Read PDF details",
-        "pdf_merge": "Merge PDFs",
-        "pdf_split": "Split a PDF",
-        "pdf_rotate": "Rotate PDF pages",
-        "pdf_watermark": "Add a watermark to a PDF",
-        "pdf_page_numbers": "Number the pages of a PDF",
         "image_info": "Read picture details",
         "image_resize": "Resize a picture",
         "image_convert": "Convert a picture",
@@ -3116,7 +3110,13 @@ export default {
         "image_rotate": "Rotate a picture",
         "image_crop": "Crop a picture",
         "image_strip_metadata": "Remove picture metadata",
-        "image_watermark": "Add a watermark to a picture"
+        "image_watermark": "Add a watermark to a picture",
+        "pdf_info": "Read PDF details",
+        "pdf_merge": "Merge PDFs",
+        "pdf_split": "Split a PDF",
+        "pdf_rotate": "Rotate PDF pages",
+        "pdf_watermark": "Add a watermark to a PDF",
+        "pdf_page_numbers": "Number the pages of a PDF"
     },
     "TaskPanel": {
         "dialog_label": "Task detail",
