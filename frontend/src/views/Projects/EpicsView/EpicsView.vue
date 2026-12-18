@@ -1,5 +1,7 @@
 <template>
     <div class="ah-page ev">
+        <EpicDetail v-if="openId" :epicId="openId" :projectData="projectData" :canEdit="canEdit" @back="closeEpic" />
+        <template v-else>
         <div class="ev__bar">
             <input
                 v-model="search"
@@ -96,6 +98,7 @@
                     :dragging="draggingId === String(epic._id)"
                     :busy="saving"
                     :draggable="movable && editingId !== String(epic._id) ? 'true' : null"
+                    @open="openEpic(epic)"
                     @dragstart="onDragStart(epic, $event)"
                     @dragend="draggingId = ''"
                     @dragover="onDragOver"
@@ -113,6 +116,7 @@
             </div>
             <p v-if="!shown.length" class="ev__note ah-muted">{{ $t('Epics.no_match') }}</p>
         </div>
+        </template>
 
         <ConfirmDelete
             v-if="pendingDelete"
@@ -130,6 +134,7 @@
 <script setup>
 import { computed, inject, nextTick, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import { useToast } from 'vue-toast-notification';
 import { apiRequest } from '@/services';
 import { useCustomComposable, useGetterFunctions } from '@/composable';
@@ -137,8 +142,10 @@ import AhSwitch from '@/components/molecules/Setting/AhSwitch.vue';
 import ConfirmDelete from '@/components/atom/ConfirmDelete/ConfirmDelete.vue';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import { useEpicsChanged } from '@/components/molecules/Epics/epicsChanged';
+import EpicDetail from './EpicDetail.vue';
 import EpicRow from './EpicRow.vue';
 import EpicTimeline from './EpicTimeline.vue';
+import { epicIdFrom } from './epicDetail';
 import { EPIC_MODES, EPIC_SORTS, EPIC_STATUSES, NO_OWNER, filterEpics, placeAt, prefsKey, readPrefs, sortEpics, writePrefs } from './epicList';
 
 defineOptions({ name: 'EpicsView' });
@@ -150,6 +157,8 @@ const props = defineProps({
 const TOAST = { position: 'top-right' };
 const { t } = useI18n();
 const toast = useToast();
+const route = useRoute();
+const router = useRouter();
 const { checkPermission } = useCustomComposable();
 const { getUser } = useGetterFunctions();
 const userId = inject('$userId');
@@ -171,6 +180,7 @@ let moving = false;
 let reloadAfterMove = false;
 
 const projectId = computed(() => String(props.projectData?._id || ''));
+const openId = computed(() => epicIdFrom(route.query));
 const storageKey = computed(() => prefsKey(userId?.value, projectId.value));
 const prefs = reactive(readPrefs(window.localStorage, storageKey.value));
 watch(storageKey, (key) => Object.assign(prefs, readPrefs(window.localStorage, key)));
@@ -222,6 +232,19 @@ const replaceEpic = (saved) => {
 const dropEpic = (epic) => {
     epics.value = epics.value.filter((row) => String(row._id) !== String(epic._id));
 };
+
+const openEpic = (epic) => router.push({ query: { ...route.query, epic: String(epic._id) } });
+
+function closeEpic() {
+    const query = { ...route.query };
+    delete query.epic;
+    router.push({ query });
+}
+
+// The list stays loaded behind the page of one epic, so it is read again on the way back, the browser's Back included.
+watch(openId, (id) => {
+    if (!id) load();
+});
 
 function startCreate() {
     nextTick(() => createInput.value?.focus());

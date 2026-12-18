@@ -542,6 +542,8 @@ import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import { provideViewSettings } from './composables/viewSettingsContext';
 import { VIEW_FILTER_ROWS } from './composables/taskFilterSignal';
 import { provideProjectEpics } from '@/components/molecules/Epics/projectEpics';
+import { EPIC_FILTER_OPTION } from './composables/epicFilter';
+import { epicFilterRow } from './EpicsView/epicDetail';
 import { useGroupByOptions } from './composables/groupByOptions';
 
 import { useProjectsHelper } from './helper';
@@ -772,13 +774,22 @@ const selectView = (view) => {
 };
 
 /* The Epics tab opens from the More menu even in a project that has not added it to its tab bar. */
-const openEpicsTab = () => {
+const openEpicsTab = (epicId) => {
     const added = viewsListArray.value.find((view) => view.keyName === 'EpicsView');
-    if (added) return selectView(added);
     activeTab.value = 'EpicsView';
-    return router.replace({ query: { tab: 'EpicsView' } });
+    return router.push({ query: { tab: 'EpicsView', ...(added ? { view: viewKeyOf(added) } : {}), ...(typeof epicId === 'string' && epicId ? { epic: epicId } : {}) } });
 };
 provide('openEpicsTab', openEpicsTab);
+
+/* Opening a view applies its saved settings once the route and the render have settled, so the epic filter is put on after both. */
+const openEpicInList = async (epicId) => {
+    const list = viewsListArray.value.find((view) => view.keyName === 'ProjectListView');
+    activeTab.value = 'ProjectListView';
+    await router.push({ query: { tab: 'ProjectListView', ...(list ? { view: viewKeyOf(list) } : {}) } });
+    await nextTick();
+    projectSearch.applyViewState({ ...projectSearch.viewState(), filters: [epicFilterRow(epicId, EPIC_FILTER_OPTION)] });
+};
+provide('openEpicInList', openEpicInList);
 provideProjectEpics(() => projectData.value?._id);
 
 const savedViews = useSavedViews({
@@ -1391,6 +1402,7 @@ const handleView = (view) => {
         router.push({
             query: {
                 ...route.query,
+                epic: undefined,
                 tab: view.keyName,
                 view: viewKeyOf(view),
             },

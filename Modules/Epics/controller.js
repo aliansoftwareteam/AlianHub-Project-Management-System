@@ -13,6 +13,7 @@ const { namedPeopleRefusal } = require('../../Config/projectPeople');
 const { moveTasks } = require('../Tasks/helpers/moveTasks');
 const { recordAuditFromReq } = require('../Audit/recorder');
 const { announceEpic: announce, applyCounts } = require('./helpers/epicTaskLink');
+const { membersFrom } = require('./helpers/epicDetail');
 
 const DIFFERENT_PROJECTS = 'The task and the epic are in different projects.';
 const NOT_FOUND = 'Epic not found.';
@@ -39,6 +40,14 @@ const ownerRefusal = async (companyId, projectId, ownerUserId) => {
  * completedCount were kept by $inc in the assign flow alone, so a task completed, deleted or
  * moved afterwards left them frozen. They remain as a cache that covers every task. */
 
+/* The tasks of a project that count towards its epics, as `uid` may see them. */
+const countedTasks = async (companyId, uid, projectId) => ({
+    ProjectID: new mongoose.Types.ObjectId(String(projectId)),
+    deletedStatusKey: { $ne: 1 },
+    mainChat: { $ne: true },
+    ...(await hiddenSprintFilter(companyId, uid, [String(projectId)])),
+});
+
 /* { [epicId]: { taskCount, completedCount } } for the tasks of a project that `uid` can open, or
  * null when the count fails. */
 const countsForProject = async (companyId, uid, projectId) => {
@@ -46,15 +55,7 @@ const countsForProject = async (companyId, uid, projectId) => {
         const rows = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.TASKS,
             data: [[
-                {
-                    $match: {
-                        ProjectID: new mongoose.Types.ObjectId(projectId),
-                        epicId: { $exists: true, $ne: null },
-                        deletedStatusKey: { $ne: 1 },
-                        mainChat: { $ne: true },
-                        ...(await hiddenSprintFilter(companyId, uid, [projectId])),
-                    },
-                },
+                { $match: { ...(await countedTasks(companyId, uid, projectId)), epicId: { $exists: true, $ne: null } } },
                 { $group: { _id: { epicId: '$epicId', statusType: '$statusType' }, n: { $sum: 1 } } },
             ]],
         }, 'aggregate');
@@ -173,7 +174,7 @@ exports.getEpic = async (req, res) => {
     }
 };
 
-/* PUT /api/v2/epics/:id  body: { name?, color?, status?, description?, priority?, ownerUserId?, startDate?, dueDate?, sortIndex? } */
+/* PUT /api/v2/epics/:id  body: { name?, color?, status?, description?, priority?, ownerUserId?, startDate?, dueDate?, sortIndex?, memberIds? } */
 exports.updateEpic = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
@@ -181,8 +182,8 @@ exports.updateEpic = async (req, res) => {
         if (!companyId || !isObjectIdString(id)) {
             return res.status(400).send({ status: false, statusText: 'companyId and a valid epic id are required.' });
         }
-        const { name, color, status, description, priority, ownerUserId, startDate, dueDate, sortIndex } = req.body || {};
-        const stored = await findEpic(companyId, id, { ProjectID: 1, startDate: 1, dueDate: 1, deletedStatusKey: 1 });
+        const { name, color, status, description, priority, ownerUserId, startDate, dueDate, sortIndex, memberIds } = req.body || {};
+        const stored = await findEpic(companyId, id, { ProjectID: 1, startDate: 1, dueDate: 1, deletedStatusKey: 1, memberIds: 1 });
         if (!stored) return res.status(404).send({ status: false, statusText: NOT_FOUND });
         if (stored.deletedStatusKey === EPIC_STATE.ARCHIVED) return res.status(409).send({ status: false, statusText: IS_ARCHIVED });
         const update = {};
@@ -214,6 +215,15 @@ exports.updateEpic = async (req, res) => {
             const refusal = await ownerRefusal(companyId, stored.ProjectID, ownerUserId);
             if (refusal) return res.status(400).send({ status: false, statusText: refusal });
             update.ownerUserId = ownerUserId ? String(ownerUserId) : '';
+        }
+        if (memberIds !== undefined) {
+            const members = membersFrom(memberIds);
+            /* Someone already on the epic may stay after leaving the project; only a new name is checked. */
+            const already = new Set((stored.memberIds || []).map(String));
+            const added = (members.memberIds || []).filter((memberId) => !already.has(memberId));
+            const refusal = members.reason || (added.length ? await namedPeopleRefusal(companyId, stored.ProjectID, added) : '');
+            if (refusal) return res.status(400).send({ status: false, statusText: refusal });
+            update.memberIds = members.memberIds;
         }
         if (startDate !== undefined || dueDate !== undefined) {
             const dateCheck = parseEpicDates({ startDate, dueDate });
@@ -421,3 +431,5 @@ exports.recountEpic = async (req, res) => {
         return res.status(500).send({ status: false, statusText: error.message });
     }
 };
+
+exports.shared = { findEpic, countedTasks, withViewerCounts, NOT_FOUND, IS_ARCHIVED };

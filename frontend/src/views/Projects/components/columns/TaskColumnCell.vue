@@ -45,7 +45,7 @@
         class="tcc-epic"
         :class="{ 'tcc-epic--archived': epicArchived }"
         :title="$t('Epics.open_in_epics', { name: epicLabel })"
-        @click.stop="openEpicsTab"
+        @click.stop="openEpicsTab(String(task.epicId))"
     >
         <span class="tcc-epic__dot" :style="epic.color ? { '--epic-dot': epic.color } : null"></span>
         <span class="tcc-epic__name">{{ epic.name }}</span>

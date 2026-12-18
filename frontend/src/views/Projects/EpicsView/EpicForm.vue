@@ -44,10 +44,9 @@
 
 <script setup>
 import { computed, defineEmits, defineProps, onMounted, reactive, ref } from "vue";
-import { useStore } from "vuex";
 import { useToast } from "vue-toast-notification";
 import { useI18n } from "vue-i18n";
-import { useGetterFunctions } from "@/composable";
+import { useEpicPeople } from "./epicPeople";
 
 const props = defineProps({
     epic: { type: Object, required: true },
@@ -56,8 +55,7 @@ const props = defineProps({
 });
 const emit = defineEmits(["save", "cancel"]);
 
-const { getters } = useStore();
-const { getUser } = useGetterFunctions();
+const { personOf, candidates } = useEpicPeople(() => props.projectData);
 const $toast = useToast();
 const { t } = useI18n();
 
@@ -78,15 +76,10 @@ const initial = {
 const form = reactive({ ...initial });
 const nameInput = ref(null);
 
-/* The server takes an owner who can open the project: a private project's people, otherwise anyone active in the company. */
+/* The owner the epic has stays on offer even when they can no longer be picked. */
 const owners = computed(() => {
-    const project = props.projectData || {};
-    const ids = project.isPrivateSpace
-        ? (project.AssigneeUserId || [])
-        : (getters["settings/companyUsers"] || []).filter((user) => user.isDelete === false).map((user) => user.userId);
-    const people = new Set(ids.filter((id) => id && !String(id).startsWith("tId_")));
-    if (initial.ownerUserId) people.add(initial.ownerUserId);
-    return [...people].map((id) => ({ id, name: getUser(id)?.Employee_Name || id })).sort((a, b) => a.name.localeCompare(b.name));
+    const kept = initial.ownerUserId && !candidates.value.some((person) => person.id === initial.ownerUserId) ? personOf(initial.ownerUserId) : null;
+    return kept ? [...candidates.value, kept].sort((a, b) => a.name.localeCompare(b.name)) : candidates.value;
 });
 
 function save() {

@@ -1,4 +1,5 @@
 const ctrl = require('./controller');
+const detail = require('./detailController');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { READ, requireProjectAccess, projectIdsFrom } = require('../../Config/projectAccess');
 const { projectAsked } = require('../Agents/guard');
@@ -12,6 +13,7 @@ const TASK_CREATE = 'task.task_create';
 const changesEpics = (projectIds, notFound) => requireProjectAccess({ projectIds, permissions: () => [TASK_CREATE], passMissing: () => true, notFound });
 const EPIC_NOT_FOUND = 'Epic not found.';
 const changesEpic = changesEpics(ofEpic, EPIC_NOT_FOUND);
+const readsEpic = requireProjectAccess({ mode: READ, projectIds: ofEpic, notFound: EPIC_NOT_FOUND });
 
 const text = (value) => (typeof value === 'string' ? value : '');
 const ofNamedEpic = projectIdsFrom({ records: [[SCHEMA_TYPE.EPICS, (req) => req.body && req.body.epicId]] });
@@ -26,9 +28,13 @@ exports.init = (app) => {
     app.post('/api/v2/epics/:id/recount', changesEpic, updated, ctrl.recountEpic);
     app.post('/api/v2/epics/:id/archive', changesEpic, updated, ctrl.archiveEpic);
     app.post('/api/v2/epics/:id/restore', changesEpic, updated, ctrl.restoreEpic);
+    app.post('/api/v2/epics/:id/links', changesEpic, updated, detail.addLink);
+    app.delete('/api/v2/epics/:id/links/:linkId', changesEpic, detail.removeLink);
+    app.get('/api/v2/epics/:id/summary', readsEpic, detail.epicSummary);
+    app.get('/api/v2/epics/:id/tasks', readsEpic, detail.epicTasks);
     app.post('/api/v2/epics', changesEpics((req) => req.body && req.body.projectId), created, ctrl.createEpic);
     app.get('/api/v2/epics', requireProjectAccess({ mode: READ, projectIds: (req) => req.query && req.query.projectId }), ctrl.listEpics);
-    app.get('/api/v2/epics/:id', requireProjectAccess({ mode: READ, projectIds: ofEpic, notFound: EPIC_NOT_FOUND }), ctrl.getEpic);
+    app.get('/api/v2/epics/:id', readsEpic, ctrl.getEpic);
     app.put('/api/v2/epics/:id', changesEpic, updated, ctrl.updateEpic);
     app.delete('/api/v2/epics/:id', changesEpic, ctrl.deleteEpic);
 }

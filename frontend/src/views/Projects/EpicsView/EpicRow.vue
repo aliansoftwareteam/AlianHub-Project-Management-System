@@ -22,19 +22,9 @@
                 <ShellIcon name="grip" :size="14" />
             </button>
             <span class="epic-row__dot" aria-hidden="true"></span>
-            <span class="epic-row__name" :title="epic.name">{{ epic.name }}</span>
+            <button type="button" class="epic-row__name" :title="$t('Epics.open_epic', { name: epic.name })" @click="$emit('open')">{{ epic.name }}</button>
             <span class="epic-row__cell epic-row__status">
-                <select
-                    v-if="canEdit && !archived"
-                    :value="status"
-                    class="epic-row__status-select"
-                    :class="'is-' + status"
-                    :aria-label="$t('Epics.status_of', { name: epic.name })"
-                    @change="$emit('status', $event.target)"
-                >
-                    <option v-for="value in EPIC_STATUSES" :key="value" :value="value">{{ $t(`Epics.status_${value}`) }}</option>
-                </select>
-                <span v-else class="ah-chip ah-chip--sm" :class="STATUS_CHIPS[status]">{{ $t(`Epics.status_${status}`) }}</span>
+                <EpicStatus :epic="epic" :editable="canEdit && !archived" @change="$emit('status', $event)" />
             </span>
             <span class="epic-row__cell epic-row__priority">
                 <span v-if="epic.priority" class="ah-chip ah-chip--sm" :class="PRIORITY_CHIPS[epic.priority]">{{ $t(`Epics.priority_${epic.priority}`) }}</span>
@@ -84,13 +74,14 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useGetterFunctions } from '@/composable';
 import AvatarImage from '@/components/atom/AvatarImage/AvatarImage.vue';
 import DropDown from '@/components/molecules/DropDown/DropDown.vue';
 import DropDownOption from '@/components/molecules/DropDownOption/DropDownOption.vue';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import EpicForm from './EpicForm.vue';
-import { EPIC_STATUSES, datesOf, isArchivable, progressOf } from './epicList';
+import EpicStatus from './EpicStatus.vue';
+import { PRIORITY_CHIPS, datesOf, isArchivable, progressOf } from './epicList';
+import { useEpicPeople } from './epicPeople';
 
 defineOptions({ name: 'EpicRow' });
 
@@ -104,26 +95,16 @@ const props = defineProps({
     dragging: { type: Boolean, default: false },
     busy: { type: Boolean, default: false },
 });
-defineEmits(['edit', 'save', 'cancel', 'status', 'archive', 'archiveRefused', 'restore', 'delete', 'move']);
-
-const STATUS_CHIPS = { open: '', in_progress: 'ah-chip--warn', done: 'ah-chip--ok', cancelled: 'ah-chip--automation' };
-const PRIORITY_CHIPS = { low: 'ah-chip--automation', medium: 'ah-chip--brand', high: 'ah-chip--danger' };
+defineEmits(['open', 'edit', 'save', 'cancel', 'status', 'archive', 'archiveRefused', 'restore', 'delete', 'move']);
 
 const { t } = useI18n();
-const { getUser } = useGetterFunctions();
+const { personOf } = useEpicPeople();
 
-const status = computed(() => props.epic.status || 'open');
 const progress = computed(() => progressOf(props.epic));
 const archivable = computed(() => isArchivable(props.epic));
 const colorStyle = computed(() => (props.epic.color ? { '--epic-color': props.epic.color } : null));
 
-const owner = computed(() => {
-    const id = String(props.epic.ownerUserId || '');
-    const user = id ? getUser(id) : null;
-    if (!id || !user) return { id: '', name: t('Epics.unassigned'), image: '', initial: '' };
-    const name = user.Employee_Name || '';
-    return { id, name, image: user.Employee_profileImageURL || '', initial: (name.trim().charAt(0) || '?').toUpperCase() };
-});
+const owner = computed(() => personOf(props.epic.ownerUserId) || { id: '', name: t('Epics.unassigned'), image: '', initial: '' });
 
 const dates = computed(() => datesOf(props.epic, t));
 </script>
@@ -155,27 +136,21 @@ const dates = computed(() => datesOf(props.epic, t));
 .epic-row__name {
     grid-column: 3;
     min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font: var(--text-body);
     font-weight: var(--fw-title);
 }
+.epic-row__name:hover { text-decoration: underline; }
+.epic-row__name:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 .epic-row__cell { min-width: 0; display: flex; align-items: center; gap: 6px; }
-.epic-row__status-select {
-    max-width: 100%;
-    border: 1px solid var(--hairline);
-    border-radius: 12px;
-    padding: 2px 6px;
-    font-size: var(--fs-xs);
-    background: var(--surface);
-    color: var(--ink);
-    cursor: pointer;
-}
-.epic-row__status-select.is-open { color: var(--ink-label); }
-.epic-row__status-select.is-in_progress { color: var(--warn-ink); border-color: var(--warn); background: var(--warn-bg); }
-.epic-row__status-select.is-done { color: var(--ok-ink); border-color: var(--ok); background: var(--ok-bg); }
-.epic-row__status-select.is-cancelled { color: var(--ink-2); background: var(--fill); }
 .epic-row__owner-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
 .epic-row__dates { white-space: nowrap; color: var(--ink-2); }
 .epic-row__bar { flex: 1; height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }

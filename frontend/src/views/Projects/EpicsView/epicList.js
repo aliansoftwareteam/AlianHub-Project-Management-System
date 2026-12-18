@@ -4,6 +4,7 @@ const ARCHIVABLE_STATUSES = Object.freeze(['done', 'cancelled']);
 const EPIC_SORTS = Object.freeze(['manual', 'name', 'progress', 'due', 'created']);
 const NO_OWNER = 'none';
 const EPIC_MODES = Object.freeze(['list', 'timeline']);
+const PRIORITY_CHIPS = Object.freeze({ low: 'ah-chip--automation', medium: 'ah-chip--brand', high: 'ah-chip--danger' });
 
 const SORT_STEP = 1000;
 const DEFAULT_PREFS = Object.freeze({ sort: 'manual', status: '', owner: '', mode: 'list' });
@@ -137,6 +138,7 @@ module.exports = {
     ARCHIVABLE_STATUSES,
     EPIC_SORTS,
     EPIC_MODES,
+    PRIORITY_CHIPS,
     NO_OWNER,
     progressOf,
     isArchivable,
