@@ -116,6 +116,7 @@ const parseEpicDates = ({ startDate, dueDate }) => {
 };
 
 module.exports = {
+    SORT_STEP,
     EPIC_STATUSES,
     ARCHIVABLE_STATUSES,
     EPIC_STATE,

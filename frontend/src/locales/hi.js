@@ -15488,6 +15488,8 @@ export default {
         "back_to_epics": "Back to epics",
         "loading_epic": "Loading epic…",
         "load_epic_failed": "The epic could not be loaded.",
+        "load_failed": "The epics could not be loaded.",
+        "no_priority": "No priority",
         "try_again": "Try again",
         "not_found_title": "This epic is not here",
         "not_found_text": "It was deleted, or it is in a project you cannot open.",

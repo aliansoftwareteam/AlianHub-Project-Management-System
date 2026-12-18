@@ -55,7 +55,7 @@ export function useListDragDrop() {
     /* A task has one place in a group, kept on the task and so by the list it lives in. A row shown
      * in a list it was added to takes the group it is dropped on, which edits the task, and keeps
      * its place: a reorder there is refused, and `false` tells the caller so. */
-    function applyDrag({ event, item, groupType, rows, project, listId = "" }) {
+    function applyDrag({ event, item, groupType, rows, project, listId = "", onRefused = () => {} }) {
         const move = event?.added || event?.moved;
         if (!move?.element?._id) return;
         if (item.value === "NO_DUE_DATE" || item.value === "NEXT") return;
@@ -67,7 +67,10 @@ export function useListDragDrop() {
         const updateData = groupPayload(item, groupType, stamp);
 
         if (event.added) {
-            updateTaskByGroup(element, item, groupType).catch((error) => console.error("ERROR in list drop: ", error));
+            updateTaskByGroup(element, item, groupType).catch((error) => {
+                console.error("ERROR in list drop: ", error);
+                onRefused();
+            });
         }
         if (isAddedRow(task, listId)) return event.added ? undefined : false;
         if (item.customFieldId || item.epicGroup) return;

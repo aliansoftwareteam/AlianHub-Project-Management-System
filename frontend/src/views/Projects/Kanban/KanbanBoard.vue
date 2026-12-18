@@ -207,7 +207,8 @@ provide("boardSubtaskTree", {
 const isDisabled = computed(() => {
     // 12e keeps drag on the phone; the 250ms touch delay above lets a swipe
     // scroll the column instead of picking a card up.
-    const shouldDisableOnPermission = (checkPermission('task.task_list', projectData.value?.isGlobalPermission) !== true || checkPermission('task.task_status', projectData.value?.isGlobalPermission) !== true);
+    const dropRight = columns.value.some((column) => column.epicGroup) ? 'task.task_create' : 'task.task_status';
+    const shouldDisableOnPermission = (checkPermission('task.task_list', projectData.value?.isGlobalPermission) !== true || checkPermission(dropRight, projectData.value?.isGlobalPermission) !== true);
     const shouldDisableOnArchive = (showArchiveVar.value !== false);
     // With two or more cards selected, moving goes through the bulk bar, so a drag never means "move all".
     const shouldDisableOnMultiSelect = selection.count.value >= 2;

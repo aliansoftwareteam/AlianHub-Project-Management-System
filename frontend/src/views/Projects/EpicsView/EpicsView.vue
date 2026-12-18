@@ -69,6 +69,12 @@
         </form>
 
         <div v-if="loading && !epics.length" class="ev__note ah-muted" role="status">{{ $t('Epics.loading') }}</div>
+        <div v-else-if="loadFailed && !epics.length" class="ev__blank">
+            <div class="ah-empty ev__blank-card" role="alert">
+                <p class="ev__blank-title">{{ $t('Epics.load_failed') }}</p>
+                <button type="button" class="ah-btn ah-btn--primary ah-btn--sm" @click="load">{{ $t('Epics.try_again') }}</button>
+            </div>
+        </div>
         <div v-else-if="!epics.length" class="ev__blank">
             <div class="ah-empty ev__blank-card">
                 <template v-if="archived">
@@ -184,6 +190,7 @@ const userId = inject('$userId');
 
 const epics = ref([]);
 const loading = ref(false);
+const loadFailed = ref(false);
 const creating = ref(false);
 const saving = ref(false);
 const savingDates = ref([]);
@@ -223,20 +230,27 @@ const ok = (response) => Boolean(response?.data?.status);
 function load() {
     if (!projectId.value) return;
     const asked = `${projectId.value}:${archived.value}`;
+    const current = () => asked === `${projectId.value}:${archived.value}`;
     loading.value = true;
     apiRequest('get', `/api/v2/epics?projectId=${projectId.value}${archived.value ? '&archived=1' : ''}`)
         .then((response) => {
-            if (asked !== `${projectId.value}:${archived.value}`) return;
-            epics.value = ok(response) ? (response.data.data || []) : [];
+            if (!current()) return;
+            if (!ok(response)) throw new Error(response?.data?.statusText || 'epics');
+            loadFailed.value = false;
+            epics.value = response.data.data || [];
             if (editingId.value && !epics.value.some((epic) => String(epic._id) === editingId.value)) editingId.value = '';
         })
-        .catch((error) => console.error('ERROR in fetch epics: ', error))
-        .finally(() => { loading.value = false; });
+        .catch((error) => {
+            console.error('ERROR in fetch epics: ', error);
+            if (current()) loadFailed.value = true;
+        })
+        .finally(() => { if (current()) loading.value = false; });
 }
 
 watch([projectId, archived], () => {
     epics.value = [];
     editingId.value = '';
+    loadFailed.value = false;
     load();
 }, { immediate: true });
 // Our own sortIndex writes announce themselves; a reload between two of them would show a half-written order.

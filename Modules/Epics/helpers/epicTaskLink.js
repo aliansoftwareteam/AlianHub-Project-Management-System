@@ -26,12 +26,17 @@ const applyCounts = async (companyId, deltas) => {
     }
 };
 
-const countedNow = async (companyId, _id) => {
-    const tasks = await MongoDbCrudOpration(companyId, {
+/* ProjectID comes first in the index these tasks are found by, so without it every count would scan the collection. */
+const countedNow = async (companyId, { _id, ProjectID }) => {
+    const rows = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.TASKS,
-        data: [{ epicId: _id, deletedStatusKey: { $ne: 1 }, mainChat: { $ne: true } }, 'statusType'],
-    }, 'find') || [];
-    return { taskCount: tasks.length, completedCount: tasks.filter(isClosedTask).length };
+        data: [[
+            { $match: { ProjectID: new mongoose.Types.ObjectId(String(ProjectID)), epicId: _id, deletedStatusKey: { $ne: 1 }, mainChat: { $ne: true } } },
+            { $group: { _id: '$statusType', n: { $sum: 1 } } },
+        ]],
+    }, 'aggregate') || [];
+    const total = (counted) => counted.reduce((sum, row) => sum + (Number(row.n) || 0), 0);
+    return { taskCount: total(rows), completedCount: total(rows.filter((row) => isClosedTask({ statusType: row._id }))) };
 };
 
 const RECOUNT_TRIES = 5;
@@ -40,13 +45,15 @@ const RECOUNT_TRIES = 5;
  * The tasks are counted again after the write, so a count read before another request's move cannot be the last one stored. */
 const recountStored = async (companyId, epicId) => {
     const _id = new mongoose.Types.ObjectId(String(epicId));
-    let counts = await countedNow(companyId, _id);
-    let epic = null;
+    let epic = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.EPICS, data: [{ _id }, { ProjectID: 1 }] }, 'findOne');
+    if (!epic) return null;
+    const counted = { _id, ProjectID: epic.ProjectID };
+    let counts = await countedNow(companyId, counted);
     for (let tried = 0; tried < RECOUNT_TRIES; tried += 1) {
         /* eslint-disable no-await-in-loop */
         epic = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.EPICS, data: [{ _id }, { $set: counts }, { returnDocument: 'after' }] }, 'findOneAndUpdate');
         if (!epic) return null;
-        const now = await countedNow(companyId, _id);
+        const now = await countedNow(companyId, counted);
         /* eslint-enable no-await-in-loop */
         if (now.taskCount === counts.taskCount && now.completedCount === counts.completedCount) return epic;
         counts = now;
@@ -66,7 +73,7 @@ const epicLeft = async (companyId, task) => {
     announceEpic('update', companyId, { _id: task.epicId, ProjectID: task.ProjectID });
 };
 
-/* An archived epic takes no new task, a copy included. */
+/* The epic a task made in `projectId` may carry: a live one of that project. `task` names the epic and the project it was taken from. */
 const epicOfCopy = async (companyId, task, projectId) => {
     if (!task || !isObjectIdString(task.epicId) || String(task.ProjectID) !== String(projectId)) return null;
     const epic = await MongoDbCrudOpration(companyId, {

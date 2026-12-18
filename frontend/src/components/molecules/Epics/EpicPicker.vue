@@ -1,8 +1,14 @@
 <template>
     <div class="epic-picker d-flex align-items-center">
         <span class="epic-picker__label">{{ $t('Projects.epics') }}</span>
-        <span class="position-re">
-            <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm epic-picker__current" :class="{ 'is-set': currentEpic }" :aria-expanded="isOpen ? 'true' : 'false'" @click.stop="toggleOpen">
+        <span v-if="!canEdit" class="epic-picker__fixed">
+            <template v-if="currentEpic">
+                <span class="epic-picker__dot" :style="dotStyle(currentEpic)"></span>{{ currentEpic.name }}
+            </template>
+            <span v-else class="ah-muted">{{ $t('Epics.no_epic') }}</span>
+        </span>
+        <span v-else class="position-re">
+            <button ref="trigger" type="button" class="ah-btn ah-btn--ghost ah-btn--sm epic-picker__current" :class="{ 'is-set': currentEpic }" :aria-expanded="isOpen ? 'true' : 'false'" @click.stop="toggleOpen">
                 <template v-if="currentEpic">
                     <span class="epic-picker__dot" :style="dotStyle(currentEpic)"></span>{{ currentEpic.name }}
                 </template>
@@ -10,19 +16,21 @@
             </button>
             <span v-if="isOpen" class="epic-picker__overlay" @click.stop="isOpen = false"></span>
             <div v-if="isOpen" class="epic-picker__panel">
-                <div
+                <button
                     v-for="epic in epics"
                     :key="'pick-epic-'+epic._id"
-                    class="d-flex align-items-center cursor-pointer epic-picker__row"
-                    :class="{'epic-picker__row--active': String(task.epicId) === String(epic._id)}"
+                    type="button"
+                    class="epic-picker__row"
+                    :class="{'epic-picker__row--active': currentId === String(epic._id)}"
+                    :aria-pressed="currentId === String(epic._id) ? 'true' : 'false'"
                     @click="assign(epic._id)"
                 >
                     <span class="epic-picker__dot" :style="dotStyle(epic)"></span>
                     <span class="epic-picker__name">{{ epic.name }}</span>
-                </div>
-                <div v-if="task.epicId" class="cursor-pointer epic-picker__row epic-picker__row--danger" @click="assign(null)">
+                </button>
+                <button v-if="currentId" type="button" class="epic-picker__row epic-picker__row--danger" @click="assign(null)">
                     {{ $t('Projects.remove_from_epic') }}
-                </div>
+                </button>
                 <div v-if="!epics.length" class="ah-muted epic-picker__row epic-picker__row--empty">{{ $t('Projects.no_epics') }}</div>
             </div>
         </span>
@@ -35,6 +43,7 @@ import { useToast } from "vue-toast-notification";
 import { useI18n } from "vue-i18n";
 import { apiRequest } from '@/services';
 import { useGetterFunctions } from "@/composable";
+import { useEscapeLayer } from "@/composable/useEscapeLayer";
 import { useEpicsChanged } from './epicsChanged';
 
 const { getUser } = useGetterFunctions();
@@ -47,10 +56,12 @@ const props = defineProps({
     task: {
         type: Object,
         required: true
-    }
+    },
+    canEdit: { type: Boolean, default: false }
 });
 
 const isOpen = ref(false);
+const trigger = ref(null);
 const epics = ref([]);
 const localEpicId = ref(null);
 const loadedFor = ref('');
@@ -87,6 +98,11 @@ function fetchOutsideEpic() {
 
 watch([currentId, epics], fetchOutsideEpic);
 
+useEscapeLayer(isOpen, () => {
+    isOpen.value = false;
+    trigger.value?.focus();
+});
+
 const dotStyle = (epic) => (epic.color ? { '--epic-dot': epic.color } : null);
 
 function toggleOpen() {
@@ -109,6 +125,7 @@ function fetchEpics() {
 
 function assign(epicId) {
     isOpen.value = false;
+    trigger.value?.focus();
     const user = getUser(userId.value);
     apiRequest('post', '/api/v2/epics/assign', {
         taskId: props.task._id,
@@ -167,8 +184,23 @@ watch(() => props.task?.epicId, () => { localEpicId.value = null; });
     box-shadow: var(--shadow-pop);
     padding: 4px 0;
 }
-.epic-picker__row { padding: 7px 12px; min-width: 0; font-size: var(--fs-md); }
-.epic-picker__row--empty { font-size: var(--fs-sm); }
+.epic-picker__fixed { display: inline-flex; align-items: center; min-width: 0; color: var(--ink); font-size: var(--fs-md); }
+.epic-picker__row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    padding: 7px 12px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    font-size: var(--fs-md);
+    text-align: left;
+    cursor: pointer;
+}
+.epic-picker__row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.epic-picker__row--empty { font-size: var(--fs-sm); cursor: default; }
 .epic-picker__row:hover { background: var(--surface-hover); }
 .epic-picker__row--active { background: var(--brand-tint); }
 .epic-picker__row--danger { color: var(--danger); }

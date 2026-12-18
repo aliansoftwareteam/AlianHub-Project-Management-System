@@ -14,6 +14,7 @@
             <label class="epic-form__field">
                 <span class="epic-form__label">{{ $t('Epics.priority') }}</span>
                 <select v-model="form.priority" class="ah-input">
+                    <option value="">{{ $t('Epics.no_priority') }}</option>
                     <option value="low">{{ $t('Projects.priority_low') }}</option>
                     <option value="medium">{{ $t('Projects.priority_medium') }}</option>
                     <option value="high">{{ $t('Projects.priority_high') }}</option>
@@ -68,7 +69,7 @@ const asDateInput = (value) => {
 const initial = {
     name: props.epic.name || "",
     color: props.epic.color || "",
-    priority: props.epic.priority || "medium",
+    priority: props.epic.priority || "",
     ownerUserId: props.epic.ownerUserId || "",
     startDate: asDateInput(props.epic.startDate),
     dueDate: asDateInput(props.epic.dueDate),

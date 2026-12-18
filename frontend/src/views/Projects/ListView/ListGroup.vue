@@ -161,6 +161,7 @@ const searchedTask = inject("searchedTask", ref(false));
 const taskCollapsed = inject("taskCollapsed", ref(true));
 const listSort = inject("listSort", ref(MANUAL));
 const listSortContext = inject("listSortContext", ref({}));
+const refusedDrops = inject("listRefusedDrops", ref(0));
 
 const creating = ref(false);
 const templates = ref([]);
@@ -178,7 +179,9 @@ const canCreate = computed(() => !showArchived.value
     && checkPermission("task.task_create", props.project?.isGlobalPermission) === true
     && checkPermission("task.task_list", props.project?.isGlobalPermission) === true);
 const canSelect = computed(() => !showArchived.value && checkPermission("task.task_status", props.project?.isGlobalPermission) === true);
-const canDrag = computed(() => canSelect.value && !searchedTask.value && listSort.value.key === "manual" && !props.item.dropDisabled && props.item.value !== "NO_DUE_DATE" && props.item.value !== "NEXT");
+/* A drop on an epic is asked for the right the epic routes ask for, not the one a status change needs. */
+const mayDrop = computed(() => !showArchived.value && checkPermission(props.item.epicGroup ? "task.task_create" : "task.task_status", props.project?.isGlobalPermission) === true);
+const canDrag = computed(() => mayDrop.value && !searchedTask.value && listSort.value.key === "manual" && !props.item.dropDisabled && props.item.value !== "NO_DUE_DATE" && props.item.value !== "NEXT");
 
 const storeTasks = computed(() => getters["projectData/tasks"]?.[props.project._id]?.[sprintId.value]?.tasks || []);
 const sourceTasks = computed(() => listSourceTasks({
@@ -199,6 +202,8 @@ const groupTasks = computed(() => sortTasks(groupRows(sourceTasks.value, props.i
 
 const rows = ref([]);
 watch(groupTasks, (value) => { rows.value = [...value]; }, { immediate: true, deep: true });
+/* A refused drop changes nothing in the store, so the group the row left and the one it was dropped in are both put back here. */
+watch(refusedDrops, () => { rows.value = [...groupTasks.value]; });
 
 const groupName = computed(() => groupLabel(props.item));
 const swatch = computed(() => props.item.textColor || "var(--ink-3)");
@@ -410,7 +415,7 @@ provide("listGroupTree", {
 
 /* A reorder the List does not keep leaves the rows where they were dragged; they are put back as the store has them. */
 function onDragChange(event) {
-    const kept = applyDrag({ event, item: props.item, groupType: props.groupType, rows: rows.value, project: props.project, listId: sprintId.value });
+    const kept = applyDrag({ event, item: props.item, groupType: props.groupType, rows: rows.value, project: props.project, listId: sprintId.value, onRefused: () => { refusedDrops.value += 1; } });
     if (kept !== false) return;
     rows.value = [...groupTasks.value];
     $toast.info(t("TaskLists.order_kept_at_home"), { position: "top-right" });

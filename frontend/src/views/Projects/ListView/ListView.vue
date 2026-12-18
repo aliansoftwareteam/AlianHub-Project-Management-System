@@ -234,6 +234,7 @@ provide(SUBTASK_EXPANSION, subtaskExpansion);
 const sortState = useListSort();
 const { density, setDensity } = useViewSettings();
 provide('listSort', sortState.sort);
+provide('listRefusedDrops', ref(0));
 const sortOptions = computed(() => sortChoices(rowEdit.fields.defs.value));
 const userNames = computed(() => new Map((getters['users/users'] || []).map((user) => [user._id, user.Employee_Name])));
 provide('listSortContext', computed(() => ({ fields: rowEdit.fields.defs.value, userName: (id) => userNames.value.get(id) })));

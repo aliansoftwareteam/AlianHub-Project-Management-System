@@ -320,7 +320,7 @@ const projectIdsFrom = ({ records = [], direct = () => [], conversations = false
  * that disagrees with the header is refused here: otherwise the check would run in one
  * company and the handler in another.
  * `notFound` is the 404 message: a route serving one record names that record, so a record in a
- * project the caller cannot open reads as missing, like any other.
+ * project the caller cannot open reads as missing, like any other. A route naming several records passes (req, projectId) => message.
  */
 const requireProjectAccess = ({ mode = WRITE, projectIds, permissions = () => [], passMissing = () => mode === READ, notFound }) => async (req, res, next) => {
     try {
@@ -336,7 +336,7 @@ const requireProjectAccess = ({ mode = WRITE, projectIds, permissions = () => []
         for (const id of [...new Set(ids)]) {
             const decision = await decideProjectAccess(companyId, req.uid, id, { mode, permissions: keys });
             if (decision.missing && await passMissing(req, id)) continue;
-            if (!decision.allowed) return refuse(res, decision, notFound);
+            if (!decision.allowed) return refuse(res, decision, typeof notFound === 'function' ? notFound(req, id) : notFound);
         }
         return next();
     } catch (error) {
