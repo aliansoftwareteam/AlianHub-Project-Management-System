@@ -22,7 +22,7 @@ module.exports = {
         ],
     },
     changelog: [
-        { version: '1.0.0', date: '2026-12-17', changes: 'First release.' },
+        { version: '1.0.0', date: '2026-12-17', changes: 'First release: 11 tools that run in the browser (CSV and JSON viewers, CSV ⇄ JSON, delimiter converter, CSV to SQL, cleaner, columns, sort and filter, quick stats, quick chart, mock data) and 4 agent tools.' },
     ],
     widgets: [],
     hooks: [],
