@@ -43,13 +43,17 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
   - [x] 4.4 "Set epic" in `ListBulkBar.vue`
   - [x] 4.5 i18n keys and backfill; tests `epic-assign-many`, `epic-groups`, agent route; lint, `i18n:check`, `style:check`
   - [x] 4.6 Checked in the running app (AC-4.1, 4.2)
-- [ ] PR 5 `feat(epics): epics timeline`
+- [x] PR 5 `feat(epics): epics timeline` (committed on `feat/epics`, not pushed)
+  - [x] 5.1 Weeks and Months zoom, remembered with the other view choices
+  - [x] 5.2 Drag a bar to move it, an end to resize it, arrow keys for both; saved with `PUT`; read-only for viewers and archived epics
+  - [x] 5.3 i18n keys and backfill, help article, tests `epic-timeline` and `epicTimelineDrag.spec.js`
+  - [x] 5.4 Checked in the running app (AC-5.1)
 - [ ] PR 6 `fix(epics): task history and project duplicate`
 - [ ] Docs PR into staging for PR 4–6
 
 ## Last step
 
-PR 0 committed on `feat/epics` (`d247c67d4`), PR 1 as `fcf981c71` plus a fix commit from the senior test pass. PR 1 is checked in the running app on a throwaway database and AC-1.1 is confirmed; the last PR 1 gaps (N1's List | Timeline switch, the 404 message, the 13.1 list budget) are closed in a third commit. PR 2 (filter and column by epic, epic follows the project) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 at Prinsa's order as `feat(epics): filter and column by epic`, not pushed. PR 3 (epic detail page: tasks, summary, members, links, description, and the task index with migration 092) is built, tested, put through a senior test pass (review, attack script on a real server, fixes) and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epic detail page`, with the help article the PRD asks for after PR 3 as `docs(guide): epics`; not pushed. PR 4 (group by epic in List and Board, `assign-many`, "Set epic" in the bulk bar) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): group by epic and bulk set`, not pushed. Next: the docs PR into staging for PR 0–4 once Prinsa has merged them, then PR 5 (timeline zoom, drag and resize).
+PR 0 committed on `feat/epics` (`d247c67d4`), PR 1 as `fcf981c71` plus a fix commit from the senior test pass. PR 1 is checked in the running app on a throwaway database and AC-1.1 is confirmed; the last PR 1 gaps (N1's List | Timeline switch, the 404 message, the 13.1 list budget) are closed in a third commit. PR 2 (filter and column by epic, epic follows the project) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 at Prinsa's order as `feat(epics): filter and column by epic`, not pushed. PR 3 (epic detail page: tasks, summary, members, links, description, and the task index with migration 092) is built, tested, put through a senior test pass (review, attack script on a real server, fixes) and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epic detail page`, with the help article the PRD asks for after PR 3 as `docs(guide): epics`; not pushed. PR 4 (group by epic in List and Board, `assign-many`, "Set epic" in the bulk bar) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): group by epic and bulk set`, not pushed. PR 5 (timeline zoom, drag and resize) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epics timeline`, not pushed. Next: PR 6 (task history and project duplicate), and the docs PR into staging once Prinsa has merged.
 
 ## Blockers
 
@@ -71,6 +75,23 @@ Proposed by Claude on 2026-12-14 from the code and the Plane research. Taken as 
 ## Log
 
 ### 2026-12-18
+- PR 5 (timeline zoom, drag and resize) built. No server change: `PUT /api/v2/epics/:id` already took both dates.
+  - Decisions taken while building:
+    - A bar snaps to days at both zooms. `dragSnap.js` only says whether a drag ended on the dates it began on; it is used for that, so such a drag writes nothing. The day arithmetic is in `epicTimeline.js`.
+    - An end stops at the other end's day, so a resize cannot put the due date before the start.
+    - The chart keeps its scale while a bar is dragged and is drawn again after the drop. An epic whose dates are being saved cannot be dragged again until the answer is in; a refused save puts the bar back.
+    - Keyboard: left and right arrow move the bar a day, with Shift they change the due date; the presses are collected into one save. Escape cancels a drag.
+    - A mistyped year (0202) no longer draws a line for every month or week of the centuries between: at most 600 lines.
+  - Checked in real Chrome on the e2e harness with its own mongod (port 27118) and a fresh build; port 27017 and the checkout's `.env` were not used. AC-5.1: move, resize of each end, arrow keys, each read back from the API; zoom kept after a reload; a change made through the API by another session shows on the open chart; a 409 puts the bar back; a guest cannot drag; "Undated" listed beside for both; no sideways page scroll at 390 px. Not checked: touch on a real phone (Chrome's touch emulation works).
+  - Chunk `project-epics`: 17 KB gzipped (budget 40).
+  - Senior test pass before the commit (API attack, slow network, 200 epics, touch, an Indian clock at 01:00). Found and fixed, each with a test but the redraw cost, which was measured in Chrome:
+    - Dragging a bar whose arrow steps were still unsaved lost the drag without a word: the second save was refused while the first ran. Both now go in one save.
+    - The today line stood on the UTC day, so in India it showed yesterday until 05:30 (from PR 1).
+    - Arrow steps were lost when the screen was left within 0.7 s.
+    - Scrolling with the button held and letting go saved the date from before the scroll.
+    - Every pointer move drew all rows again: 230 ms a move at 200 epics, 25 ms now.
+    - Held up: swapped, unreadable and object dates (400), a guest (403), an unknown epic (404), an archived one (409), six overlapping saves, an epic deleted while dragged.
+  - Checks: epic suites 259/259, conventions 492/492, frontend spec 9/9; `i18n:check` 0 missing, `style:check` passes. The full suite is run once more on the final code with PR 6.
 - QA pass on PR 4 after its commit `02ce1a993`: wrong bodies, roles, overlapping requests and 200 tasks against the real server, and List, Board and Table driven with real mouse drags in Chrome (e2e harness, its own mongod). Found and fixed:
   - Tasks could vanish from a view grouped by epic: one whose epic is not in the project's lists (an old task that kept another project's epic), and every task with an epic when the epics request failed. They now sit in a read-only "Other epics" group, drawn only while it holds a task.
   - A Board card stayed in the new column after the server refused the drop. The columns are now built again on any refused drop.

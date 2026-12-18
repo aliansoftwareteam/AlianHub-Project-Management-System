@@ -431,7 +431,7 @@ Unit tests in `tests/` with `tests/fixtures/fakeMongo`, like `tests/epic-progres
 - [x] AC-4.2 "Set epic" on 20 selected tasks puts all 20 in the epic in one action.
 
 **PR 5**
-- [ ] AC-5.1 Dragging or resizing a bar saves new dates; viewers cannot drag; undated epics are listed beside.
+- [x] AC-5.1 Dragging or resizing a bar saves new dates; viewers cannot drag; undated epics are listed beside.
 
 **PR 6**
 - [ ] AC-6.1 A task's history shows its epic changes.

@@ -37,6 +37,17 @@
                     @click="prefs.mode = mode"
                 >{{ $t(`Epics.view_${mode}`) }}</button>
             </div>
+            <div v-if="prefs.mode === 'timeline'" class="ah-tabs" role="group" :aria-label="$t('Epics.zoom')">
+                <button
+                    v-for="zoom in EPIC_ZOOMS"
+                    :key="zoom"
+                    type="button"
+                    class="ah-tab"
+                    :class="{ 'is-active': prefs.zoom === zoom }"
+                    :aria-pressed="prefs.zoom === zoom"
+                    @click="prefs.zoom = zoom"
+                >{{ $t(`Epics.zoom_${zoom}`) }}</button>
+            </div>
             <span class="ev__spacer"></span>
             <button v-if="canEdit && !archived" type="button" class="ah-btn ah-btn--primary ah-btn--sm" @click="startCreate">
                 <ShellIcon name="plus" :size="13" />
@@ -71,7 +82,15 @@
                 </template>
             </div>
         </div>
-        <EpicTimeline v-else-if="prefs.mode === 'timeline' && shown.length" :epics="shown" :canEdit="canEdit && !archived" @setDates="setDates" />
+        <EpicTimeline
+            v-else-if="prefs.mode === 'timeline' && shown.length"
+            :epics="shown"
+            :zoom="prefs.zoom"
+            :canEdit="canEdit && !archived"
+            :savingIds="savingDates"
+            @setDates="setDates"
+            @dates="saveDates"
+        />
         <p v-else-if="prefs.mode === 'timeline'" class="ev__note ah-muted">{{ $t('Epics.no_match') }}</p>
         <div v-else class="ev__list ah-scroll">
             <div class="ev__head ah-label" aria-hidden="true">
@@ -146,7 +165,7 @@ import EpicDetail from './EpicDetail.vue';
 import EpicRow from './EpicRow.vue';
 import EpicTimeline from './EpicTimeline.vue';
 import { epicIdFrom } from './epicDetail';
-import { EPIC_MODES, EPIC_SORTS, EPIC_STATUSES, NO_OWNER, filterEpics, placeAt, prefsKey, readPrefs, sortEpics, writePrefs } from './epicList';
+import { EPIC_MODES, EPIC_SORTS, EPIC_STATUSES, EPIC_ZOOMS, NO_OWNER, filterEpics, placeAt, prefsKey, readPrefs, sortEpics, writePrefs } from './epicList';
 
 defineOptions({ name: 'EpicsView' });
 
@@ -167,6 +186,7 @@ const epics = ref([]);
 const loading = ref(false);
 const creating = ref(false);
 const saving = ref(false);
+const savingDates = ref([]);
 const deleting = ref(false);
 const archived = ref(false);
 const search = ref('');
@@ -291,6 +311,23 @@ function saveEpic(epic, changes) {
         })
         .catch((error) => failed(error?.response, 'Epics.save_failed'))
         .finally(() => { saving.value = false; });
+}
+
+/* The bar stays where it was dropped while the dates are written; a refused write puts it back. */
+function saveDates(epic, dates) {
+    const id = String(epic._id);
+    if (savingDates.value.includes(id)) return;
+    savingDates.value = [...savingDates.value, id];
+    replaceEpic({ ...epic, ...dates });
+    const putBack = (response) => {
+        replaceEpic(epic);
+        failed(response, 'Epics.save_failed');
+        load();
+    };
+    apiRequest('put', `/api/v2/epics/${id}`, dates)
+        .then((response) => (ok(response) ? replaceEpic(response.data.data) : putBack(response)))
+        .catch((error) => putBack(error?.response))
+        .finally(() => { savingDates.value = savingDates.value.filter((saved) => saved !== id); });
 }
 
 function setStatus(epic, select) {

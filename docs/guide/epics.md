@@ -14,7 +14,8 @@ The view lists every epic with its colour, name, status, priority, owner, dates,
 - **Filter by status** and **Filter by owner** narrow the list.
 - **Sort epics** orders it by **Manual order**, **Name**, **Progress**, **Due date** or **Newest first**. In manual order, drag an epic by its handle, or focus the handle and press the up and down arrow keys.
 - **Show archived epics** switches to the archived ones.
-- **List** and **Timeline** switch between the rows and a time line. The time line shows a bar from each epic's start date to its due date and a line for today. Epics with no dates are listed beside it under **No dates**.
+- **List** and **Timeline** switch between the rows and a time line. The time line shows a bar from each epic's start date to its due date and a line for today. Epics with no dates are listed beside it under **No dates**. **Weeks** and **Months** change how much time fits on the screen.
+- On the time line, drag a bar to move the epic, or drag one end to change only that date. With the keyboard, the left and right arrow keys move the selected bar by a day, and with Shift they change the due date. Archived epics, and people who can only view the project, cannot drag.
 
 Your search, filters and sort are remembered on this device.
 

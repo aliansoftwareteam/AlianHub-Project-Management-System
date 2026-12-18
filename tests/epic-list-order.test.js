@@ -92,17 +92,17 @@ describe('remembered sort, filters and view', () => {
 
     it('are kept per person and project', () => {
         const store = storage();
-        writePrefs(store, prefsKey('u1', 'p1'), { sort: 'due', status: 'done', owner: 'u2', mode: 'timeline' });
-        expect(readPrefs(store, prefsKey('u1', 'p1'))).toEqual({ sort: 'due', status: 'done', owner: 'u2', mode: 'timeline' });
-        expect(readPrefs(store, prefsKey('u1', 'p2'))).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list' });
-        expect(readPrefs(store, prefsKey('u2', 'p1'))).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list' });
+        writePrefs(store, prefsKey('u1', 'p1'), { sort: 'due', status: 'done', owner: 'u2', mode: 'timeline', zoom: 'week' });
+        expect(readPrefs(store, prefsKey('u1', 'p1'))).toEqual({ sort: 'due', status: 'done', owner: 'u2', mode: 'timeline', zoom: 'week' });
+        expect(readPrefs(store, prefsKey('u1', 'p2'))).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list', zoom: 'month' });
+        expect(readPrefs(store, prefsKey('u2', 'p1'))).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list', zoom: 'month' });
     });
 
     it('fall back to the defaults for anything unknown or unreadable', () => {
         const store = storage();
         store.setItem('k', JSON.stringify({ sort: 'random', status: 'archived', owner: 7 }));
-        expect(readPrefs(store, 'k')).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list' });
+        expect(readPrefs(store, 'k')).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list', zoom: 'month' });
         store.setItem('k', '{not json');
-        expect(readPrefs(store, 'k')).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list' });
+        expect(readPrefs(store, 'k')).toEqual({ sort: 'manual', status: '', owner: '', mode: 'list', zoom: 'month' });
     });
 });

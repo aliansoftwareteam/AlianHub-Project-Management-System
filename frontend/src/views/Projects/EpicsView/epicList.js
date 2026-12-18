@@ -4,10 +4,11 @@ const ARCHIVABLE_STATUSES = Object.freeze(['done', 'cancelled']);
 const EPIC_SORTS = Object.freeze(['manual', 'name', 'progress', 'due', 'created']);
 const NO_OWNER = 'none';
 const EPIC_MODES = Object.freeze(['list', 'timeline']);
+const EPIC_ZOOMS = Object.freeze(['week', 'month']);
 const PRIORITY_CHIPS = Object.freeze({ low: 'ah-chip--automation', medium: 'ah-chip--brand', high: 'ah-chip--danger' });
 
 const SORT_STEP = 1000;
-const DEFAULT_PREFS = Object.freeze({ sort: 'manual', status: '', owner: '', mode: 'list' });
+const DEFAULT_PREFS = Object.freeze({ sort: 'manual', status: '', owner: '', mode: 'list', zoom: 'month' });
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const time = (value) => {
@@ -119,6 +120,7 @@ const readPrefs = (storage, key) => {
             status: EPIC_STATUSES.includes(saved.status) ? saved.status : DEFAULT_PREFS.status,
             owner: typeof saved.owner === 'string' ? saved.owner : DEFAULT_PREFS.owner,
             mode: EPIC_MODES.includes(saved.mode) ? saved.mode : DEFAULT_PREFS.mode,
+            zoom: EPIC_ZOOMS.includes(saved.zoom) ? saved.zoom : DEFAULT_PREFS.zoom,
         };
     } catch (error) {
         return { ...DEFAULT_PREFS };
@@ -127,7 +129,7 @@ const readPrefs = (storage, key) => {
 
 const writePrefs = (storage, key, prefs) => {
     try {
-        storage.setItem(key, JSON.stringify({ sort: prefs.sort, status: prefs.status, owner: prefs.owner, mode: prefs.mode }));
+        storage.setItem(key, JSON.stringify({ sort: prefs.sort, status: prefs.status, owner: prefs.owner, mode: prefs.mode, zoom: prefs.zoom }));
     } catch (error) {
         // A full or blocked storage only loses the remembered choice.
     }
@@ -138,6 +140,7 @@ module.exports = {
     ARCHIVABLE_STATUSES,
     EPIC_SORTS,
     EPIC_MODES,
+    EPIC_ZOOMS,
     PRIORITY_CHIPS,
     NO_OWNER,
     progressOf,
