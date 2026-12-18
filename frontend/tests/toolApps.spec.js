@@ -115,7 +115,7 @@ describe('FileDropZone', () => {
     });
 });
 
-describe('tool text areas', () => {
+describe('tool app styles', () => {
     const root = resolve(__dirname, '../src/views/Marketplace/ToolApps');
     const sources = readdirSync(root, { recursive: true }).map(String).filter((file) => /\.(vue|css)$/.test(file))
         .map((file) => [file, readFileSync(join(root, file), 'utf8')]);
@@ -128,5 +128,9 @@ describe('tool text areas', () => {
 
     it.each(areas)('%s lets "%s" take its rows instead of the one-line input height', (file, classes) => {
         expect(classes.split(' ').some((name) => growing.has(name))).toBe(true);
+    });
+
+    it('never uses the Marketplace page classes, whose scoped styles do not load on an app page', () => {
+        expect(sources.filter(([, source]) => /\bmp-btn\b/.test(source)).map(([file]) => file)).toEqual([]);
     });
 });

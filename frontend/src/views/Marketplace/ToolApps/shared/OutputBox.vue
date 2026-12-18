@@ -3,10 +3,10 @@
         <div class="tob-bar">
             <span v-if="label" class="tob-label">{{ label }}</span>
             <span class="tob-actions">
-                <button type="button" class="mp-btn mp-btn--outline mp-btn--sm" data-test="tool-copy" :disabled="!value" @click="copy">
+                <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" data-test="tool-copy" :disabled="!value" @click="copy">
                     {{ copied ? $t('ToolApps.copied') : $t('ToolApps.copy') }}
                 </button>
-                <button v-if="filename" type="button" class="mp-btn mp-btn--outline mp-btn--sm" data-test="tool-download" :disabled="!value" @click="download">
+                <button v-if="filename" type="button" class="ah-btn ah-btn--secondary ah-btn--sm" data-test="tool-download" :disabled="!value" @click="download">
                     {{ $t('ToolApps.download') }}
                 </button>
             </span>
