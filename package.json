@@ -69,6 +69,7 @@
     "firebase-admin": "13.0.1",
     "helmet": "^8.0.0",
     "html-to-text": "9.0.5",
+    "js-yaml": "^4.1.0",
     "jsonwebtoken": "9.0.2",
     "luxon": "3.5.0",
     "mammoth": "^1.12.0",
