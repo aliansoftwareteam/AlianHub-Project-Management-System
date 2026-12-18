@@ -35,16 +35,30 @@ const joined = (text, separator, transform = (w) => w.toLowerCase()) => String(t
     .map((line) => splitWords(line).map(transform).join(separator))
     .join('\n');
 
+/* Looks back over blank space by hand: a regex anchored to the end of the text so far, run per word, takes minutes on long input. */
+function before(text, offset) {
+    let i = offset;
+    while (i > 0 && /\s/.test(text[i - 1])) {
+        i -= 1;
+        if (text[i] === '\n') return { newline: true, start: false, spaced: true, mark: '' };
+    }
+    return { newline: false, start: i === 0, spaced: i < offset, mark: i > 0 ? text[i - 1] : '' };
+}
+
 function convertCase(text, mode) {
     const input = String(text || '');
     switch (mode) {
         case 'upper': return input.toUpperCase();
         case 'lower': return input.toLowerCase();
         case 'title': return input.toLowerCase().replace(/[\p{L}\p{N}'’]+/gu, (word, offset, whole) => {
-            const first = offset === 0 || /[.!?:\n]\s*$/.test(whole.slice(0, offset));
+            const lead = before(whole, offset);
+            const first = offset === 0 || lead.newline || '.!?:'.includes(lead.mark || ' ');
             return !first && SMALL_WORDS.has(word) ? word : capitalize(word);
         });
-        case 'sentence': return input.toLowerCase().replace(/(^\s*|[.!?]\s+|\n\s*)(\p{L})/gu, (_, lead, letter) => lead + letter.toUpperCase());
+        case 'sentence': return input.toLowerCase().replace(/(?<![^\s])\p{L}/gu, (letter, offset, whole) => {
+            const lead = before(whole, offset);
+            return lead.start || lead.newline || (lead.spaced && '.!?'.includes(lead.mark)) ? letter.toUpperCase() : letter;
+        });
         case 'camel': return joined(input, '', (w, i) => (i === 0 ? w.toLowerCase() : capitalize(w)));
         case 'pascal': return joined(input, '', capitalize);
         case 'snake': return joined(input, '_');
@@ -94,21 +108,29 @@ function applyLineOps(text, ops, { caseSensitive = false } = {}) {
 
 const EXTRACT_KINDS = ['emails', 'urls', 'numbers', 'hashtags', 'mentions', 'phones'];
 const PATTERNS = {
-    emails: /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
+    emails: /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
     urls: /\b(?:https?:\/\/|www\.)[^\s<>"'`]+/giu,
-    numbers: /(?<![\p{L}\p{N}.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![\p{L}\p{N}])/gu,
+    numbers: /(?<![\p{L}\p{N}.])[-+]?(?:\d{1,3}(?:,\d{3}){1,20}|\d+)(?:\.\d+)?(?![\p{L}\p{N}])/gu,
     hashtags: /(?<![\p{L}\p{N}_&#/])#[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*/gu,
     mentions: /(?<![\p{L}\p{N}_.@])@[\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_])?/gu,
     phones: /(?<![\p{L}\p{N}+])(?:\+\d{1,3}[ .-]?)?(?:\(\d{1,4}\)[ .-]?)?\d[\d .-]{4,}\d(?![\p{L}\p{N}])/gu,
 };
 
-function trimUrl(url) {
-    let out = url.replace(/[.,;:!?'"]+$/, '');
-    while (out.endsWith(')') && (out.match(/\(/g) || []).length < (out.match(/\)/g) || []).length) out = out.slice(0, -1);
-    return out.replace(/[.,;:!?]+$/, '');
+function trimEnd(value, chars) {
+    let end = value.length;
+    while (end > 0 && chars.includes(value[end - 1])) end -= 1;
+    return value.slice(0, end);
 }
 
-const CLEAN = { urls: trimUrl, emails: (value) => value.replace(/\.+$/, '') };
+function trimUrl(url) {
+    const out = trimEnd(url, '.,;:!?\'"');
+    let extra = out.split(')').length - out.split('(').length;
+    let end = out.length;
+    while (extra > 0 && out[end - 1] === ')') { end -= 1; extra -= 1; }
+    return trimEnd(out.slice(0, end), '.,;:!?');
+}
+
+const CLEAN = { urls: trimUrl };
 const ISO_DATE = /^\d{4}[-.]\d{1,2}[-.]\d{1,2}$/;
 const KEEP = { phones: (value) => value.replace(/\D/g, '').length >= 7 && !ISO_DATE.test(value) };
 

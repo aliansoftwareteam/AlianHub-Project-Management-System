@@ -8,7 +8,7 @@ export const {
     parseCron, nextRuns, explainCron, MAX_RUNS,
     generateIds, randomFromAlphabet, entropyBits, MAX_COUNT,
     ALGORITHMS, hashBytes, hashAll,
-    runRegex, LIMITS,
+    runRegex, LIMITS, assertExpandedSize,
 } = dev;
 
 export function codedError(code, params = {}, message = code) {

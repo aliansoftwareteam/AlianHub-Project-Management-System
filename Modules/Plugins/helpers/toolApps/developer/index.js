@@ -9,4 +9,5 @@ module.exports = {
     ...require('./hash'),
     ...require('./regex'),
     ...require('./zone'),
+    ...require('./yamlSize'),
 };

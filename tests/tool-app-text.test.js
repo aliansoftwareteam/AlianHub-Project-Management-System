@@ -129,7 +129,35 @@ describe('text agent tools: bad input', () => {
     });
 });
 
+/* Each of these held the server for minutes when the cost grew with the square of the length. */
+describe('text agent tools: a full megabyte that is hard to scan', () => {
+    const MEGABYTE = 1000000;
+    const fill = (piece) => piece.repeat(Math.floor(MEGABYTE / piece.length));
+
+    it.each(['a', 'a.', 'http://)', '1,111,'])('extracts from a run of %j', async (piece) => {
+        await expect(tool('text.extract').run(ctx, { text: fill(piece) })).resolves.toBeDefined();
+    });
+
+    it.each([['title', 'a.'], ['title', 'a\t'], ['sentence', '\n'], ['sentence', ' ']])('puts a text in %s case made of %j', async (to, piece) => {
+        await expect(tool('text.case').run(ctx, { text: fill(piece), to })).resolves.toBeDefined();
+    });
+
+    it('renders Markdown made of one unbroken run of links', async () => {
+        await expect(tool('text.markdown_html').run(ctx, { markdown: fill('https://a.') })).resolves.toBeDefined();
+    });
+});
+
 describe('text helpers', () => {
+    it('starts titles and sentences where a text, a line or a sentence starts', () => {
+        expect(transform.convertCase('  the end. of it:\n  the rest', 'title')).toBe('  the End. Of It:\n  The Rest');
+        expect(transform.convertCase('  one.two. three?\n\tfour "five', 'sentence')).toBe('  One.two. Three?\n\tFour "five');
+    });
+
+    it('keeps brackets that belong to an address and drops the ones around it', () => {
+        expect(transform.extract('(see https://a.com/x(1)), then "https://b.com".', ['urls']).urls).toEqual(['https://a.com/x(1)', 'https://b.com']);
+        expect(transform.extract('1,234,567 and 12,3', ['numbers']).numbers).toEqual(['1,234,567', '12', '3']);
+    });
+
     it('caps the diff output and marks it truncated', () => {
         const a = Array.from({ length: 3000 }, (_, i) => `line ${i}`).join('\n');
         const b = Array.from({ length: 3000 }, (_, i) => (i % 2 ? `line ${i}` : `edit ${i}`)).join('\n');

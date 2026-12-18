@@ -48,6 +48,7 @@ describe('case converter', () => {
     it('keeps small words lower in titles and splits code identifiers', () => {
         expect(convertCase('the lord of the rings: the return of the king', 'title')).toBe('The Lord of the Rings: The Return of the King');
         expect(convertCase('first one. second ONE', 'sentence')).toBe('First one. Second one');
+        expect(convertCase('  one.two. three?\n\tfour "five', 'sentence')).toBe('  One.two. Three?\n\tFour "five');
         expect(splitWords('parseHTTPResponse_v2')).toEqual(['parse', 'HTTP', 'Response', 'v2']);
         expect(convertCase('line one\nLine Two', 'snake')).toBe('line_one\nline_two');
         expect(() => convertCase('x', 'nope')).toThrow(/Unknown case/);

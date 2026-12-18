@@ -1,4 +1,4 @@
-const LIMITS = Object.freeze({ pattern: 1000, text: 100000, replacement: 1000, matches: 1000 });
+const LIMITS = Object.freeze({ pattern: 1000, text: 100000, replacement: 1000, matches: 1000, output: 5000000 });
 const FLAGS = 'dgimsuy';
 
 function buildRegex(pattern, flags = '') {
@@ -16,6 +16,40 @@ function buildRegex(pattern, flags = '') {
     }
 }
 
+const TOKEN = /\$(?:([$&`'])|(\d{1,2})|<([^>]*)>)/g;
+
+/* Expands $&, $1, $<name> and the rest by hand, so the size can be checked as it grows: past V8's array limit
+ * String.replace ends the whole process with a fatal error that no try/catch or vm timeout sees. */
+function replaceWithin(input, regex, template) {
+    let size = input.length;
+    const grow = (piece) => {
+        size += piece.length;
+        if (size > LIMITS.output) throw new Error(`The replaced text would be over ${LIMITS.output} characters.`);
+        return piece;
+    };
+    return input.replace(regex, (...args) => {
+        const named = typeof args[args.length - 1] === 'object' ? args.pop() : null;
+        args.pop();
+        const offset = args.pop();
+        const [match, ...groups] = args;
+        const numbered = (digits) => {
+            const two = Number(digits);
+            if (two >= 1 && two <= groups.length) return groups[two - 1] || '';
+            const one = Number(digits[0]);
+            return digits.length === 2 && one >= 1 && one <= groups.length ? (groups[one - 1] || '') + digits[1] : null;
+        };
+        const expanded = template.replace(TOKEN, (token, symbol, digits, name) => {
+            if (symbol === '$') return '$';
+            if (symbol === '&') return grow(match);
+            if (symbol === '`') return grow(input.slice(0, offset));
+            if (symbol === "'") return grow(input.slice(offset + match.length));
+            const value = digits ? numbered(digits) : named && (named[name] || '');
+            return value === null ? token : grow(value);
+        });
+        return grow(expanded);
+    });
+}
+
 /* Pure and synchronous: the agent tool runs it under a vm timeout and the page in a worker, since one pattern can backtrack for ages. */
 function runRegex({ pattern, flags = '', text = '', replacement, maxMatches = LIMITS.matches } = {}) {
     const input = String(text);
@@ -25,9 +59,11 @@ function runRegex({ pattern, flags = '', text = '', replacement, maxMatches = LI
     const cap = Math.max(1, Math.min(LIMITS.matches, Math.floor(Number(maxMatches)) || LIMITS.matches));
     const matches = [];
     let truncated = false;
+    let captured = 0;
     let found = finder.exec(input);
     while (found) {
-        if (matches.length >= cap) { truncated = true; break; }
+        captured += found.reduce((sum, part) => sum + (part ? part.length : 0), 0);
+        if (matches.length >= cap || captured > LIMITS.output) { truncated = true; break; }
         matches.push({
             index: found.index,
             end: found.index + found[0].length,
@@ -43,7 +79,7 @@ function runRegex({ pattern, flags = '', text = '', replacement, maxMatches = LI
     if (replacement !== undefined && replacement !== null) {
         const replacementText = String(replacement);
         if (replacementText.length > LIMITS.replacement) throw new Error(`The replacement is over ${LIMITS.replacement} characters.`);
-        result.replaced = input.replace(new RegExp(regex.source, regex.flags), replacementText);
+        result.replaced = replaceWithin(input, new RegExp(regex.source, regex.flags), replacementText);
     }
     return result;
 }

@@ -1,5 +1,5 @@
 import yaml from 'js-yaml';
-import { codedError } from './shared';
+import { assertExpandedSize, codedError } from './shared';
 
 export function yamlToJson(text, indent = 2) {
     let value;
@@ -9,6 +9,7 @@ export function yamlToJson(text, indent = 2) {
         const where = error.mark ? { line: error.mark.line + 1, column: error.mark.column + 1 } : { line: '?', column: '?' };
         throw codedError('yaml_invalid', { ...where, reason: error.reason || error.message }, error.message);
     }
+    assertExpandedSize(value);
     return JSON.stringify(value === undefined ? null : value, null, indent);
 }
 

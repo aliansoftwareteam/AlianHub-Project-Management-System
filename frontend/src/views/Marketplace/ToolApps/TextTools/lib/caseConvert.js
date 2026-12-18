@@ -17,15 +17,29 @@ const joined = (text, separator, transform = (w) => w.toLowerCase()) => String(t
     .map((line) => splitWords(line).map(transform).join(separator))
     .join('\n');
 
+/* Looks back over blank space by hand: a regex anchored to the end of the text so far, run per word, takes minutes on long input. */
+function before(text, offset) {
+    let i = offset;
+    while (i > 0 && /\s/.test(text[i - 1])) {
+        i -= 1;
+        if (text[i] === '\n') return { newline: true, start: false, spaced: true, mark: '' };
+    }
+    return { newline: false, start: i === 0, spaced: i < offset, mark: i > 0 ? text[i - 1] : '' };
+}
+
 function titleCase(text) {
     return String(text || '').toLowerCase().replace(/[\p{L}\p{N}'’]+/gu, (word, offset, whole) => {
-        const first = offset === 0 || /[.!?:\n]\s*$/.test(whole.slice(0, offset));
+        const lead = before(whole, offset);
+        const first = offset === 0 || lead.newline || '.!?:'.includes(lead.mark || ' ');
         return !first && SMALL_WORDS.has(word) ? word : capitalize(word);
     });
 }
 
 function sentenceCase(text) {
-    return String(text || '').toLowerCase().replace(/(^\s*|[.!?]\s+|\n\s*)(\p{L})/gu, (_, lead, letter) => lead + letter.toUpperCase());
+    return String(text || '').toLowerCase().replace(/(?<![^\s])\p{L}/gu, (letter, offset, whole) => {
+        const lead = before(whole, offset);
+        return lead.start || lead.newline || (lead.spaced && '.!?'.includes(lead.mark)) ? letter.toUpperCase() : letter;
+    });
 }
 
 export function convertCase(text, mode) {

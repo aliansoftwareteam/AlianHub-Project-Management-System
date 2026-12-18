@@ -236,6 +236,28 @@ describe('Developer Tools shared logic', () => {
         expect(runRegexSafely({ pattern: 'b', text: 'abc' })).toMatchObject({ count: 1 });
     });
 
+    it('replaces exactly as String.replace does', () => {
+        const text = 'ab12 cd34';
+        [['(?<w>[a-z]+)(\\d)?', "[$&|$1|$2|$<w>|$<none>|$$|$`|$'|$3|$0|$12]"], ['([a-z])|(x)', '<$1$2$01$<w>>'], ['x*', '-']].forEach(([pattern, replacement]) => {
+            ['g', ''].forEach((flags) => {
+                expect(runRegexSafely({ pattern, flags, text, replacement }).replaced).toBe(text.replace(new RegExp(pattern, flags), replacement));
+            });
+        });
+    });
+
+    it('refuses a replacement or captures that would grow past the size limit', () => {
+        const text = 'a'.repeat(100000);
+        expect(() => runRegexSafely({ pattern: 'a', flags: 'g', text, replacement: '$`'.repeat(500) })).toThrow(/over 5000000 characters/);
+        expect(runRegexSafely({ pattern: '(?=(a*))', flags: 'g', text })).toMatchObject({ truncated: true });
+    });
+
+    it('refuses YAML whose aliases stand for more than it can write out', () => {
+        const nested = (levels) => ['a0: &a0 [x,x,x,x,x,x,x,x,x]', ...Array.from({ length: levels }, (_, i) => `a${i + 1}: &a${i + 1} [${Array(9).fill(`*a${i}`).join(',')}]`)].join('\n');
+        expect(() => yamlToJson(nested(8))).toThrow(/repeats its own parts/);
+        expect(() => yamlToJson('a: &a [*a]')).toThrow();
+        expect(JSON.parse(yamlToJson(nested(1))).a1).toHaveLength(9);
+    });
+
     it('keeps YAML loading to plain data', () => {
         expect(() => yamlToJson('a: !!js/function "function () {}"')).toThrow(/not valid/);
         expect(yamlToJson('when: 2026-01-01')).toBe('{\n  "when": "2026-01-01"\n}');

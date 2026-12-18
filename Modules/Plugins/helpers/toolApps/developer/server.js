@@ -2,6 +2,7 @@
 const vm = require('vm');
 const yaml = require('js-yaml');
 const { runRegex } = require('./regex');
+const { assertExpandedSize } = require('./yamlSize');
 
 const REGEX_TIMEOUT_MS = 1000;
 
@@ -12,6 +13,7 @@ function yamlToJson(text, { indent = 2 } = {}) {
     } catch (error) {
         throw new Error(`The YAML is not valid: ${error.reason || error.message}${error.mark ? ` (line ${error.mark.line + 1}, column ${error.mark.column + 1})` : ''}.`);
     }
+    assertExpandedSize(value);
     return JSON.stringify(value === undefined ? null : value, null, indent);
 }
 
