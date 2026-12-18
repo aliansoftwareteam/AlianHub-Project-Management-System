@@ -30,7 +30,7 @@
                         <p class="ah-small wip-pop__note">{{ wipError || $t('Gaps.wip_note') }}</p>
                     </div>
                     <button
-                        v-if="!column.agentWork"
+                        v-if="!column.agentWork && !(column.epicGroup && column.dropDisabled)"
                         type="button"
                         class="add-task-btn"
                         :title="$t('Projects.add_task_to_column', { name: column.name })"
@@ -320,7 +320,7 @@ const updateEvent = (event, task) => {
             }
             return;
         }
-        if (task.customFieldId) return;
+        if (task.customFieldId || task.epicGroup) return;
         let relevantIndex
         let tempIndex;
         let taskDt = columns.value.find((x) => x.searchValue === task.searchValue);

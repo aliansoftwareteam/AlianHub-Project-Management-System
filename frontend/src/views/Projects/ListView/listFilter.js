@@ -1,5 +1,6 @@
 import { customGroupMatches } from "@/views/Projects/composables/customFieldQuery";
 import { inAgentWorkGroup } from "@/views/Projects/composables/agentWorkQuery";
+import { inEpicGroup } from "@/views/Projects/composables/epicGroups";
 import { inList } from "@/store/ProjectData/listMembership";
 
 const assigneeIds = (task) => {
@@ -30,6 +31,7 @@ function dueDateMatches(task, item) {
    unassigned tasks. */
 export function taskInGroup(task, item) {
     if (item.agentWork) return inAgentWorkGroup(task, item);
+    if (item.epicGroup) return inEpicGroup(task, item);
     if (item.customFieldId) return customGroupMatches(task, item);
     if (item.searchKey === "DueDate") return dueDateMatches(task, item);
     if (item.searchKey === "AssigneeUserId") {

@@ -70,7 +70,7 @@ export function useListDragDrop() {
             updateTaskByGroup(element, item, groupType).catch((error) => console.error("ERROR in list drop: ", error));
         }
         if (isAddedRow(task, listId)) return event.added ? undefined : false;
-        if (item.customFieldId) return;
+        if (item.customFieldId || item.epicGroup) return;
 
         const tempIndex = nextIndex(rows, index, item.indexName);
         const relevantIndex = rows.length > 1 ? rows[index === 0 ? 1 : index - 1][item.indexName] : 0;

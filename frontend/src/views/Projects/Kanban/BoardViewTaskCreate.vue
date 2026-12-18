@@ -138,6 +138,8 @@
     import { folderPathLabel } from "@/utils/folderTree";
     import { maskOf } from "@/utils/iconMask";
     import { defaultStatus } from "@/components/organisms/QuickCreateTask/quickCreateTask";
+    import { epicOfDrop } from "@/views/Projects/composables/epicGroups";
+    import { assignTaskToEpic } from "@/components/molecules/Epics/epicAssign";
     const { t } = useI18n();
     const caretIcon = require("@/assets/images/table_arrow.png");
     const closeIcon = require("@/assets/images/crossBoardTaskIcon.png");
@@ -338,7 +340,8 @@
                         }
                         if (props.taskId === "") {
                             obj[props.data.indexName] = -999999999999999
-                            if (!(props.data.searchKey === "AssigneeUserId" && props.data.searchValue === "[]")) {
+                            // An epic is set by its own route, which checks the epic, keeps its counts and tells the project.
+                            if (!(props.data.searchKey === "AssigneeUserId" && props.data.searchValue === "[]") && !props.data.epicGroup) {
                                 if (props.data.searchKey === "DueDate" && props.data.searchValue !== 0) {
                                     obj[props.data.searchKey] = new Date(props.data.searchValue * 1000)
                                 } else {
@@ -365,6 +368,8 @@
                         taskClass.create({ data: obj, user: userData, projectData, indexObj, groupBy: props.groupValue })
                             .then((res) => {
                                 if (res.status) {
+                                    const epicId = props.taskId === "" && epicOfDrop(props.data);
+                                    if (epicId && res.id) assignTaskToEpic(res.id, epicId).catch((error) => console.error("ERROR in board add to epic: ", error));
                                     let sprint = {};
                                     if (selectedSprint.value.folderId) {
                                         sprint = project.value?.sprintsfolders?.[selectedSprint.value.folderId]?.sprintsObj?.[selectedSprint.value.id];

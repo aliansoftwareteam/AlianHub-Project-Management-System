@@ -1,10 +1,12 @@
 const ctrl = require('./controller');
 const detail = require('./detailController');
+const bulk = require('./bulkController');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { READ, requireProjectAccess, projectIdsFrom } = require('../../Config/projectAccess');
 const { projectAsked } = require('../Agents/guard');
 
 const ofEpic = projectIdsFrom({ records: [[SCHEMA_TYPE.EPICS, (req) => req.params.id]] });
+const ofManyAssignment = projectIdsFrom({ records: [[SCHEMA_TYPE.TASKS, (req) => req.body && req.body.taskIds], [SCHEMA_TYPE.EPICS, (req) => req.body && req.body.epicId]] });
 const ofAssignment = projectIdsFrom({ records: [[SCHEMA_TYPE.TASKS, (req) => req.body && req.body.taskId], [SCHEMA_TYPE.EPICS, (req) => req.body && req.body.epicId]] });
 
 // The permission catalogue has no epic key until task 031, so an epic write needs what creating a
@@ -21,9 +23,11 @@ const first = async (projectIds, req) => (await projectIds(req))[0] || '';
 
 const created = projectAsked((req, body) => ({ action: 'epic.create', params: { projectId: text(body.projectId) } }));
 const updated = projectAsked(async (req) => ({ action: 'epic.update', params: { projectId: await first(ofEpic, req) } }));
+const assignedMany = projectAsked(async (req) => ({ action: 'epic.assign', params: { projectId: await first(ofManyAssignment, req) } }));
 const assigned = projectAsked(async (req, body) => ({ action: 'epic.assign', params: { taskId: text(body.taskId), projectId: await first(ofNamedEpic, req) } }));
 
 exports.init = (app) => {
+    app.post('/api/v2/epics/assign-many', bulk.limitAssignMany, changesEpics(ofManyAssignment), assignedMany, bulk.assignMany);
     app.post('/api/v2/epics/assign', changesEpics(ofAssignment), assigned, ctrl.assignTask);
     app.post('/api/v2/epics/:id/recount', changesEpic, updated, ctrl.recountEpic);
     app.post('/api/v2/epics/:id/archive', changesEpic, updated, ctrl.archiveEpic);

@@ -368,6 +368,11 @@ One PR per block, in order. Branch from `origin/staging`.
 5. Task index `{ ProjectID: 1, epicId: 1 }` (section 9): schema line, migration `092-task-epic-index`, `tests/migration-task-epic-index.test.js`.
 6. Tests: section 15, PR 3, plus `tests/epic-detail-view.test.js` for `epicDetail.js`; the new write route in `tests/agent-rest-route-actions.test.js`. Done when: AC-3.1–3.4.
 ### PR 4 — `feat(epics): group by epic and bulk set` (R18–R19)
+1. `POST /api/v2/epics/assign-many` in `Modules/Epics/bulkController.js`, before `/:id`: the 1–200 limit is checked before the project guard reads any task; the guard reads the projects of every task and the epic (an unreadable task answers 404); one project for all tasks (400 otherwise, also when `epicId` is null); the epic live (409 archived). Tasks already in the target are left alone (idempotent); the rest change through `moveTasks` (one task event each), old epics' stored counts drop and the target's rise in one `$inc` per epic, each touched epic announced. Agent action `epic.assign`.
+2. `EPIC_GROUP = 'epic'` in `viewSettings.js` (`GROUP_BY`, so a saved view keeps it); "Epic" in `groupByOptions.js`; CommonJS `views/Projects/composables/epicGroups.js` builds the groups: live epics in manual order (drop target), each archived epic as a read-only group drawn only when it holds a task (its tasks keep their epic, so a grouping does not lose them), then "No epic" (`epicId: null`). Conditions in the `objId` form `/task/find` casts.
+3. `helper.js` builds the groups from `projectEpics.js` (no extra request; `useGroupSource` wants the epics while grouped by epic and rebuilds on `epicsChanged`); `taskInGroup` matches by `epicId`; Board uses it. A drop, and a task added inline in an epic group, call `/epics/assign`; no index write (no server position).
+4. "Set epic" in `ListBulkBar.vue` (List, Board, Table): live epics and "No epic", behind `task.task_create`; calls `assign-many`.
+5. i18n keys under `Epics`; tokens only. Tests: `tests/epic-assign-many.test.js`, `tests/epic-groups.test.js`; the route in `tests/agent-rest-route-actions.test.js`. Done when: AC-4.1–4.2.
 ### PR 5 — `feat(epics): epics timeline` (R20)
 1. `EpicTimeline.vue`, `epicTimeline.js` and the List | Timeline switch already exist from PR 1 (read-only).
 2. Add week/month zoom, drag to move and drag an end to resize (`dragSnap.js`, days), saved with `PUT`; read-only for viewers and archived epics.
@@ -422,8 +427,8 @@ Unit tests in `tests/` with `tests/fixtures/fakeMongo`, like `tests/epic-progres
 - [x] AC-3.4 Members and links can be added and removed; a bad URL is refused.
 
 **PR 4**
-- [ ] AC-4.1 Group by Epic in List and Board; dragging a task to another epic group changes its epic for everyone.
-- [ ] AC-4.2 "Set epic" on 20 selected tasks puts all 20 in the epic in one action.
+- [x] AC-4.1 Group by Epic in List and Board; dragging a task to another epic group changes its epic for everyone.
+- [x] AC-4.2 "Set epic" on 20 selected tasks puts all 20 in the epic in one action.
 
 **PR 5**
 - [ ] AC-5.1 Dragging or resizing a bar saves new dates; viewers cannot drag; undated epics are listed beside.

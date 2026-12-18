@@ -36,14 +36,20 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
   - [x] 3.7 Checked in the running app (AC-3.1, 3.2, 3.3, 3.4)
   - [x] 3.8 Senior test pass: code review, attack script on a real server, fixes with tests
 - [ ] Docs PR into staging for PR 0–3 (`npm run version:log`, `npm run api:doc`)
-- [ ] PR 4 `feat(epics): group by epic and bulk set`
+- [x] PR 4 `feat(epics): group by epic and bulk set` (committed on `feat/epics`, not pushed)
+  - [x] 4.1 `POST /api/v2/epics/assign-many` (`bulkController.js`), limit before the guard, agent action `epic.assign`
+  - [x] 4.2 `EPIC_GROUP` in `viewSettings.js`, "Epic" in `groupByOptions.js`, `epicGroups.js`
+  - [x] 4.3 Groups from `projectEpics.js` in `helper.js`; `taskInGroup`, Board; drop and inline add through `/epics/assign`; store and Board recount on an epic change
+  - [x] 4.4 "Set epic" in `ListBulkBar.vue`
+  - [x] 4.5 i18n keys and backfill; tests `epic-assign-many`, `epic-groups`, agent route; lint, `i18n:check`, `style:check`
+  - [x] 4.6 Checked in the running app (AC-4.1, 4.2)
 - [ ] PR 5 `feat(epics): epics timeline`
 - [ ] PR 6 `fix(epics): task history and project duplicate`
 - [ ] Docs PR into staging for PR 4–6
 
 ## Last step
 
-PR 0 committed on `feat/epics` (`d247c67d4`), PR 1 as `fcf981c71` plus a fix commit from the senior test pass. PR 1 is checked in the running app on a throwaway database and AC-1.1 is confirmed; the last PR 1 gaps (N1's List | Timeline switch, the 404 message, the 13.1 list budget) are closed in a third commit. PR 2 (filter and column by epic, epic follows the project) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 at Prinsa's order as `feat(epics): filter and column by epic`, not pushed. PR 3 (epic detail page: tasks, summary, members, links, description, and the task index with migration 092) is built, tested, put through a senior test pass (review, attack script on a real server, fixes) and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epic detail page`, with the help article the PRD asks for after PR 3 as `docs(guide): epics`; not pushed. Next: the docs PR into staging for PR 0–3 once Prinsa has merged them, then PR 4 (group by epic and bulk set).
+PR 0 committed on `feat/epics` (`d247c67d4`), PR 1 as `fcf981c71` plus a fix commit from the senior test pass. PR 1 is checked in the running app on a throwaway database and AC-1.1 is confirmed; the last PR 1 gaps (N1's List | Timeline switch, the 404 message, the 13.1 list budget) are closed in a third commit. PR 2 (filter and column by epic, epic follows the project) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 at Prinsa's order as `feat(epics): filter and column by epic`, not pushed. PR 3 (epic detail page: tasks, summary, members, links, description, and the task index with migration 092) is built, tested, put through a senior test pass (review, attack script on a real server, fixes) and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epic detail page`, with the help article the PRD asks for after PR 3 as `docs(guide): epics`; not pushed. PR 4 (group by epic in List and Board, `assign-many`, "Set epic" in the bulk bar) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): group by epic and bulk set`, not pushed. Next: the docs PR into staging for PR 0–4 once Prinsa has merged them, then PR 5 (timeline zoom, drag and resize).
 
 ## Blockers
 
@@ -65,6 +71,19 @@ Proposed by Claude on 2026-12-14 from the code and the Plane research. Taken as 
 ## Log
 
 ### 2026-12-18
+- PR 4 (group by epic and bulk set) built. Steps written into section 14 of `task.md` first, since it had none.
+  - Decisions taken while building, also in `task.md`:
+    - An archived epic is not a drop target and not in "Set epic", but its tasks keep it (R10), so grouping by epic shows each archived epic as a read-only group, drawn only while it holds a task, instead of losing those rows or putting them under "No epic". No add row or "+" in that group.
+    - "No epic" is `epicId: null` (also a task that never had one), the filter's own condition.
+    - `assign-many` refuses tasks of different projects also when `epicId` is null; the 1–200 limit is checked before the project guard reads any task; a task the caller cannot open answers 404 for the whole call, which changes nothing.
+    - A task made inline in an epic group (List add row, Board "+") is created without `epicId` and then put in the epic through `/epics/assign`, so the epic is checked, its counts kept and the project told; the Board used to write the group value straight into the new task.
+    - "Set epic" has no Undo (the bar's Undo replays `/tasks/bulk` actions only); it shows how many tasks changed.
+  - Found in the browser and fixed: after a drop the group headers kept their old counts, because the store did not count `epicId` as a field that moves a task between groups (`GROUP_FIELDS` in `store/ProjectData/mutations.js`). The Board never asked again for column counts after such a change at all (no `countsStale` watcher, so custom-field groupings had the same gap); it now does, as the List does.
+  - Checked in the running app on the e2e harness with its own mongod (port 27118) and a fresh build; the checkout's `.env` is not read by the harness and port 27017 was left alone. Project with epics Checkout, Search and Old launch (archived), 27 tasks.
+    - AC-4.1: "Epic" in Group by of List and Board; groups Search, Checkout (manual order), "Old launch (archived)", "No epic". A drag from Checkout to Search in the List sends one `/epics/assign` and no `taskIndex` write; the headers go Search 2→1 / Checkout 24→25 without a reload. The same on the Board (Search 0→1, Checkout 26→25). A change made by another session through the API (task out of its epic) moved the card to "No epic" on the open Board within a second.
+    - AC-4.2: 24 tasks selected in "No epic", "Set epic" → Checkout: one `assign-many` call, the server's counts read Checkout 24, Search 2, Old launch 1. The menu marks the epic all selected tasks share (✓) or some share (–).
+    - Synthetic mouse drags do not reach the List's native drag-and-drop; the drops were sent as DOM drag events on the rows.
+  - Checks: `npm test` alone, 1,311 of 1,322 suites and 33,725 of 33,745 tests pass. The 11 failing suites are the 9 Windows-only ones from before (`api-doc`, `build-info`, `demo-team-seed`, `knowledge-file-ingest`, `knowledge-storage-read`, `process-guards`, `role-prompts`, `upload-routes-order`, `visual-core`) plus `instruction-guard-patterns` (passes alone) and `knowledge-file-extract` (its Jest worker crashes while a frontend build runs beside it); none loads Epics code. `npm run lint` 0 errors, frontend lint on the changed files clean, `i18n:check` 0 missing, `style:check` passes. The harness and its mongod are stopped.
 - PR 2 checked in the running app, on the e2e harness with its own mongod (port 27118) and a fresh build of this checkout; the harness ignores the checkout's `.env`, so nothing reached the cloud database, and the port 4000 server of the other session was left alone. Project "Epics Demo" with epics Checkout, Search and Old launch (archived), six tasks, and a second project.
   - AC-2.1: "Epic is Checkout" leaves exactly its two tasks in List; "is Old launch (archived) or No epic" leaves those two on the Board; "is not Checkout" leaves the other four in Table, the task with no epic among them. The comparison offers "Is" and "Is Not" only. The filter saved on the Board view is still there after a full reload, with its picked values shown.
   - AC-2.2: the Epic column is in the Columns menu of List and Table, off by default. No epics request is sent until it is turned on, then one pair (live and archived). Dot and name per task, the archived epic muted with "(archived)" in its tooltip, nothing for a task with no epic. A rename made through the API shows in the open list within a second without a reload. A click opens `?tab=EpicsView` and does not open the task.

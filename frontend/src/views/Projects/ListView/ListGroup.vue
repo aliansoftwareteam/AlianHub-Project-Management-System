@@ -134,6 +134,7 @@ import { groupTotalsOf, totalCellText, totalColumnsOf } from "@/views/Projects/c
 import { listColumnClass } from "@/views/Projects/composables/viewColumns";
 import { MANUAL, sortTasks } from "@/views/Projects/composables/viewSort";
 import { groupTakesTask, putFrom } from "@/views/Projects/composables/customFieldQuery";
+import { epicOfDrop } from "@/views/Projects/composables/epicGroups";
 import { namesAgent } from "@/views/Projects/composables/agentWorkQuery";
 
 defineOptions({ name: "ListGroup" });
@@ -169,10 +170,11 @@ const subtaskFor = ref("");
 
 const sprintId = computed(() => props.sprint?.id || props.sprint?._id);
 provide("viewedList", computed(() => ({ sprintId: sprintId.value, projectId: props.project?._id })));
-/* A task made under an agent's name would land in the group of the tasks no agent holds. */
+/* A task made under an agent's name, or in an archived epic, would land in the group of the tasks with neither. */
 const canCreate = computed(() => !showArchived.value
     && !searchedTask.value
     && !namesAgent(props.item)
+    && !(props.item.epicGroup && props.item.dropDisabled)
     && checkPermission("task.task_create", props.project?.isGlobalPermission) === true
     && checkPermission("task.task_list", props.project?.isGlobalPermission) === true);
 const canSelect = computed(() => !showArchived.value && checkPermission("task.task_status", props.project?.isGlobalPermission) === true);
@@ -441,6 +443,9 @@ function onCreated(payload) {
         updateTaskByGroup({ ...created, _id: created._id }, props.item, 0).catch((error) => console.error("ERROR in list inline add: ", error));
     }
     if (props.item.customFieldId && !props.item.dropDisabled && props.item.searchValue !== "" && props.item.searchValue !== false && groupTakesTask(props.item, created.TaskTypeKey)) {
+        updateTaskByGroup({ ...created }, props.item, props.groupType).catch((error) => console.error("ERROR in list inline add: ", error));
+    }
+    if (epicOfDrop(props.item)) {
         updateTaskByGroup({ ...created }, props.item, props.groupType).catch((error) => console.error("ERROR in list inline add: ", error));
     }
 }

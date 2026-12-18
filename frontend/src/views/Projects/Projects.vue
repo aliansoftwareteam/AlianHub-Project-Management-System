@@ -851,7 +851,8 @@ const CUSTOM_GROUP_ICONS = {
     relationship: require('@/assets/images/svg/CustomFieldsIcons/CustomFieldDropdownGrey.svg'),
 };
 const groupChoices = useGroupByOptions(projectData);
-const groupByOptions = computed(() => groupChoices.options.value.map((option) => ({ ...option, image: BUILT_IN_GROUP_ICONS[option.label] || CUSTOM_GROUP_ICONS[option.fieldType] })));
+const EPIC_GROUP_ICON = require('@/assets/images/svg/component-inactive-icons/comp_epics_inactive.svg');
+const groupByOptions = computed(() => groupChoices.options.value.map((option) => ({ ...option, image: option.epic ? EPIC_GROUP_ICON : BUILT_IN_GROUP_ICONS[option.label] || CUSTOM_GROUP_ICONS[option.fieldType] })));
 const shownGroupBy = computed(() => groupChoices.shown(groupBy.value));
 
 const projectDetailPermission = computed(() => checkPermission('project.project_details', projectData.value.isGlobalPermission, { gettersVal: getters }));

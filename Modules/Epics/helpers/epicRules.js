@@ -6,6 +6,7 @@ const ARCHIVABLE_STATUSES = Object.freeze(['done', 'cancelled']);
 const EPIC_PRIORITIES = Object.freeze(['low', 'medium', 'high']);
 const EPIC_STATE = Object.freeze({ LIVE: 0, DELETED: 1, ARCHIVED: 2 });
 const SORT_STEP = 1000;
+const MAX_ASSIGN_MANY = 200;
 
 const isArchivable = (epic) => Boolean(epic) && ARCHIVABLE_STATUSES.includes(epic.status);
 const isSortIndex = (value) => typeof value === 'number' && Number.isFinite(value);
@@ -52,6 +53,17 @@ const validateAssignInput = ({ companyId, taskId, epicId }) => {
     if (!isObjectIdString(taskId)) {
         return { valid: false, reason: 'A valid taskId is required.' };
     }
+    if (epicId !== null && epicId !== '' && epicId !== undefined && !isObjectIdString(epicId)) {
+        return { valid: false, reason: 'epicId must be a valid id, or empty to remove.' };
+    }
+    return { valid: true, reason: '' };
+};
+
+const validateAssignManyInput = ({ companyId, taskIds, epicId }) => {
+    if (!companyId) return { valid: false, reason: 'companyId is required.' };
+    if (!Array.isArray(taskIds) || !taskIds.length) return { valid: false, reason: 'taskIds must list at least one task.' };
+    if (taskIds.length > MAX_ASSIGN_MANY) return { valid: false, reason: `At most ${MAX_ASSIGN_MANY} tasks at once.` };
+    if (!taskIds.every(isObjectIdString)) return { valid: false, reason: 'Every taskId must be a valid id.' };
     if (epicId !== null && epicId !== '' && epicId !== undefined && !isObjectIdString(epicId)) {
         return { valid: false, reason: 'epicId must be a valid id, or empty to remove.' };
     }
@@ -116,6 +128,8 @@ module.exports = {
     isHexColor,
     validateEpicInput,
     validateAssignInput,
+    validateAssignManyInput,
+    MAX_ASSIGN_MANY,
     parseEpicDates,
     countDeltas,
 };

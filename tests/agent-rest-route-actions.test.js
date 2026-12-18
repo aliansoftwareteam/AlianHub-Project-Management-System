@@ -1131,6 +1131,7 @@ const ASKED_THE_PROJECT = {
     'adding an epic': ['POST /api/v2/epics', { projectId: P_OPEN, name: 'Launch' }, {}, 'epic.create'],
     'changing an epic': ['PUT /api/v2/epics/:id', { name: 'Renamed' }, { id: EPIC }, 'epic.update'],
     'putting a task in an epic': ['POST /api/v2/epics/assign', { taskId: T_OPEN, epicId: EPIC }, {}, 'epic.assign'],
+    'putting many tasks in an epic': ['POST /api/v2/epics/assign-many', { taskIds: [T_OPEN], epicId: EPIC }, {}, 'epic.assign'],
     'renaming a project': [UPDATE, { updateObject: { ProjectName: 'Renamed' } }, inProject, 'project.update'],
     'adding an item to the checklist of a project': ['POST /api/v1/project/checklist', { id: P_OPEN, operation: 'push', checklistItem: { id: 'item-1', name: 'Sign the contract', isChecked: false } }, {}, 'project.update'],
     'drawing on the whiteboard of a list': ['PATCH /api/v2/whiteboards/:projectId/:sprintId', { revision: 0, upsert: [] }, onBoard, 'whiteboard.update'],

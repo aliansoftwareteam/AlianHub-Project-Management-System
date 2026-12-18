@@ -75,7 +75,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, inject, provide, defineProps, defineEmits } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, inject, provide, defineProps, defineEmits } from 'vue';
 import { useStore } from 'vuex';
 import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
 import CreateTask from '@/components/atom/CreateTask/CreateTask.vue';
@@ -221,7 +221,7 @@ const processedBoardData = computed(() => {
                 tasksForGroup.sort((a, b) => a.groupByPriorityIndex - b.groupByPriorityIndex);
                 break;
             default:
-                tasksForGroup = filteredSourceTasks.filter(task => (group.customFieldId || group.agentWork ? taskInGroup(task, group) : task[group.searchKey] === group.searchValue));
+                tasksForGroup = filteredSourceTasks.filter(task => (group.customFieldId || group.agentWork || group.epicGroup ? taskInGroup(task, group) : task[group.searchKey] === group.searchValue));
                 break;
         }
         tasksForGroup = sortTasks(tasksForGroup, boardSort.sort.value, sortContext.value);
@@ -281,6 +281,24 @@ useGroupSource(project, () => props.grouped, () => {
         }
     }, { firstPageOnly: true });
 });
+
+/* As in the List: the store raises the marker when a change from the server moved a task between columns it cannot
+ * count itself (a custom field, an epic, a team). */
+let countTimer = null;
+watch(() => [
+    `${project.value?._id}|${internalGroupedTasks.value[0]?.id}`,
+    getters['projectData/tasks']?.[project.value?._id]?.[internalGroupedTasks.value[0]?.id]?.countsStale || 0,
+], ([sprintKey, stale], [previousKey, previousStale]) => {
+    if (sprintKey !== previousKey || stale <= previousStale) return;
+    clearTimeout(countTimer);
+    countTimer = setTimeout(() => {
+        const sprint = internalGroupedTasks.value[0];
+        if (!sprint?.items?.length || !project.value?._id) return;
+        getGroupCounts({ projectId: project.value._id, sprintId: sprint.id, items: sprint.items, projectData: project.value })
+            .catch((error) => console.error("ERROR in board column counts: ", error));
+    }, 400);
+});
+onBeforeUnmount(() => clearTimeout(countTimer));
 
 onMounted(async () => {
     markFirstRunStep(FIRST_RUN_STEPS.BOARD_VIEW);
