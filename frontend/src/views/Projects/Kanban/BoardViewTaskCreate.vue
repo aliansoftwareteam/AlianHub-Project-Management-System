@@ -139,7 +139,7 @@
     import { maskOf } from "@/utils/iconMask";
     import { defaultStatus } from "@/components/organisms/QuickCreateTask/quickCreateTask";
     import { epicOfDrop } from "@/views/Projects/composables/epicGroups";
-    import { assignTaskToEpic } from "@/components/molecules/Epics/epicAssign";
+    import { assignRefusal, assignTaskToEpic } from "@/components/molecules/Epics/epicAssign";
     const { t } = useI18n();
     const caretIcon = require("@/assets/images/table_arrow.png");
     const closeIcon = require("@/assets/images/crossBoardTaskIcon.png");
@@ -360,8 +360,8 @@
                         if (props.taskId === "") {
                             indexObj = {
                                 indexName: props.data.indexName,
-                                searchKey: props.data.searchKey,
-                                searchValue: props.data.searchValue,
+                                searchKey: props.data.epicGroup ? "statusKey" : props.data.searchKey,
+                                searchValue: props.data.epicGroup ? status.value.key : props.data.searchValue,
                             }
                         }
                         resetTaskFields();
@@ -369,7 +369,9 @@
                             .then((res) => {
                                 if (res.status) {
                                     const epicId = props.taskId === "" && epicOfDrop(props.data);
-                                    if (epicId && res.id) assignTaskToEpic(res.id, epicId).catch((error) => console.error("ERROR in board add to epic: ", error));
+                                    if (epicId && res.id) {
+                                        assignTaskToEpic(res.id, epicId).catch((error) => $toast.error(assignRefusal(error) || t("Toast.something_went_wrong"), { position: "top-right" }));
+                                    }
                                     let sprint = {};
                                     if (selectedSprint.value.folderId) {
                                         sprint = project.value?.sprintsfolders?.[selectedSprint.value.folderId]?.sprintsObj?.[selectedSprint.value.id];

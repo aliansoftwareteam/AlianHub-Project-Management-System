@@ -3,7 +3,7 @@ const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries"
 const mongoose = require("mongoose");
 const logger = require("../../Config/loggerConfig");
 const socketEmitter = require('../../event/socketEventEmitter');
-const { validateEpicInput, validateAssignInput, countDeltas, isObjectIdString, isHexColor, EPIC_STATUSES, EPIC_PRIORITIES, MAX_NAME_LENGTH, parseEpicDates, EPIC_STATE, ARCHIVABLE_STATUSES, isArchivable, isSortIndex, sortIndexOnTop, byManualOrder } = require('./helpers/epicRules');
+const { validateEpicInput, validateAssignInput, isObjectIdString, isHexColor, EPIC_STATUSES, EPIC_PRIORITIES, MAX_NAME_LENGTH, parseEpicDates, EPIC_STATE, ARCHIVABLE_STATUSES, isArchivable, isSortIndex, sortIndexOnTop, byManualOrder } = require('./helpers/epicRules');
 const { getRoleType } = require('../../Config/permissionGuard');
 const { isPrivileged } = require('../../Config/roleTypes');
 const { hiddenSprintFilter } = require('../Sprints/helpers/sprintVisibility');
@@ -12,7 +12,7 @@ const { canReadTask } = require('../Tasks/helpers/taskReadAccess');
 const { namedPeopleRefusal } = require('../../Config/projectPeople');
 const { moveTasks } = require('../Tasks/helpers/moveTasks');
 const { recordAuditFromReq } = require('../Audit/recorder');
-const { announceEpic: announce, applyCounts } = require('./helpers/epicTaskLink');
+const { announceEpic: announce, recountStored } = require('./helpers/epicTaskLink');
 const { membersFrom } = require('./helpers/epicDetail');
 
 const DIFFERENT_PROJECTS = 'The task and the epic are in different projects.';
@@ -388,11 +388,8 @@ exports.assignTask = async (req, res) => {
         socketEmitter.emit('update', { type: "update", data: updated, updatedFields: { epicId: updated?.epicId || null }, module: 'task', companyId });
         if (task.epicId || targetEpicId) announce('update', companyId, { _id: targetEpicId || task.epicId, ProjectID: task.ProjectID });
 
-        await applyCounts(companyId, countDeltas({
-            oldEpicId: task.epicId,
-            newEpicId: targetEpicId,
-            isCompleted: isClosedTask(task),
-        }));
+        const touched = [...new Set([task.epicId, targetEpicId].filter(Boolean).map((epicId) => String(epicId).toLowerCase()))];
+        await Promise.all(touched.map((epicId) => recountStored(companyId, epicId).catch((error) => logger.error(`ERROR in epic recount: ${error.message}`))));
 
         return res.send({ status: true, statusText: targetEpicId ? 'Task added to epic.' : 'Task removed from epic.', data: { taskId, epicId: targetEpicId } });
     } catch (error) {
@@ -409,17 +406,7 @@ exports.recountEpic = async (req, res) => {
         if (!companyId || !isObjectIdString(id)) {
             return res.status(400).send({ status: false, statusText: 'companyId and a valid epic id are required.' });
         }
-        const epicObjId = new mongoose.Types.ObjectId(id);
-        const tasks = await MongoDbCrudOpration(companyId, {
-            type: SCHEMA_TYPE.TASKS,
-            data: [{ epicId: epicObjId, deletedStatusKey: { $ne: 1 }, mainChat: { $ne: true } }, 'statusType'],
-        }, 'find');
-        const taskCount = (tasks || []).length;
-        const completedCount = (tasks || []).filter(isClosedTask).length;
-        const updated = await MongoDbCrudOpration(companyId, {
-            type: SCHEMA_TYPE.EPICS,
-            data: [{ _id: epicObjId }, { $set: { taskCount, completedCount } }, { returnDocument: 'after' }],
-        }, 'findOneAndUpdate');
+        const updated = await recountStored(companyId, id);
         if (!updated) {
             return res.status(404).send({ status: false, statusText: NOT_FOUND });
         }

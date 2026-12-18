@@ -94,7 +94,7 @@
 </template>
 
 <script setup>
-import { ref, defineProps, nextTick, inject, provide, watch, onMounted, onUnmounted, computed } from 'vue'
+import { ref, defineProps, defineEmits, nextTick, inject, provide, watch, onMounted, onUnmounted, computed } from 'vue'
 import Draggable from 'vuedraggable'
 import { useStore } from "vuex";
 import { useI18n } from "vue-i18n";
@@ -124,6 +124,7 @@ import { maskOf } from "@/utils/iconMask";
 const plusIcon = require("@/assets/images/svg/pluss.svg");
 
 //Props
+const emit = defineEmits(["refused"]);
 const props = defineProps({
     data: {
         type: Array,
@@ -310,7 +311,10 @@ const updateEvent = (event, task) => {
     }
     if (element) {
         if (event.added) {
-            updateTaskByGroup(element, task, groupValue.value, null, true).catch((error) => console.error("ERROR in board drop: ", error));
+            updateTaskByGroup(element, task, groupValue.value, null, true).catch((error) => {
+                console.error("ERROR in board drop: ", error);
+                emit("refused");
+            });
         }
         /* A card of a task added to this list takes the column it is dropped in; its place is kept by the list it lives in. */
         if (isAddedRow(element, columns.value[0]?.sprintId || props.sprintId)) {

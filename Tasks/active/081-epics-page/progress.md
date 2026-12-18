@@ -71,6 +71,14 @@ Proposed by Claude on 2026-12-14 from the code and the Plane research. Taken as 
 ## Log
 
 ### 2026-12-18
+- QA pass on PR 4 after its commit `02ce1a993`: wrong bodies, roles, overlapping requests and 200 tasks against the real server, and List, Board and Table driven with real mouse drags in Chrome (e2e harness, its own mongod). Found and fixed:
+  - Tasks could vanish from a view grouped by epic: one whose epic is not in the project's lists (an old task that kept another project's epic), and every task with an epic when the epics request failed. They now sit in a read-only "Other epics" group, drawn only while it holds a task.
+  - A Board card stayed in the new column after the server refused the drop. The columns are now built again on any refused drop.
+  - Stored epic counts drifted when requests overlapped (6 equal requests for 12 tasks stored 72). `assign`, `assign-many` and `recount` now count the tasks and check the count after writing it. The shown counts were right throughout: they are counted on every read.
+  - `assign-many` without `epicId` took the tasks out of their epics; it is 400 now, `null` removes. The same task id written in two cases answered 404; it is one task now.
+  - A Board "+" in an epic column now takes its place from the task's status, and says so when putting the task in the epic fails.
+  - Seen, left as it is: the Table's group header counts the rows loaded so far (35 of 130), for every grouping.
+  - Checks: the epic suites pass, the API script has 0 failures and the browser scenarios pass on the fixed build; `npm run lint` 0 errors, `i18n:check` 0 missing, `style:check` passes. A full `npm test` was still running at the commit: the failures so far are 8 of the Windows-only suites from before and `company-create-no-ready-company`, which ran past its 5 s limit on the busy machine; none loads Epics code.
 - PR 4 (group by epic and bulk set) built. Steps written into section 14 of `task.md` first, since it had none.
   - Decisions taken while building, also in `task.md`:
     - An archived epic is not a drop target and not in "Set epic", but its tasks keep it (R10), so grouping by epic shows each archived epic as a read-only group, drawn only while it holds a task, instead of losing those rows or putting them under "No epic". No add row or "+" in that group.

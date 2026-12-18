@@ -26,6 +26,34 @@ const applyCounts = async (companyId, deltas) => {
     }
 };
 
+const countedNow = async (companyId, _id) => {
+    const tasks = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.TASKS,
+        data: [{ epicId: _id, deletedStatusKey: { $ne: 1 }, mainChat: { $ne: true } }, 'statusType'],
+    }, 'find') || [];
+    return { taskCount: tasks.length, completedCount: tasks.filter(isClosedTask).length };
+};
+
+const RECOUNT_TRIES = 5;
+
+/* Counted from the tasks rather than stepped with $inc: two requests that overlap would each step for the same tasks.
+ * The tasks are counted again after the write, so a count read before another request's move cannot be the last one stored. */
+const recountStored = async (companyId, epicId) => {
+    const _id = new mongoose.Types.ObjectId(String(epicId));
+    let counts = await countedNow(companyId, _id);
+    let epic = null;
+    for (let tried = 0; tried < RECOUNT_TRIES; tried += 1) {
+        /* eslint-disable no-await-in-loop */
+        epic = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.EPICS, data: [{ _id }, { $set: counts }, { returnDocument: 'after' }] }, 'findOneAndUpdate');
+        if (!epic) return null;
+        const now = await countedNow(companyId, _id);
+        /* eslint-enable no-await-in-loop */
+        if (now.taskCount === counts.taskCount && now.completedCount === counts.completedCount) return epic;
+        counts = now;
+    }
+    return epic;
+};
+
 const UNLINK = Object.freeze({ epicId: '' });
 const UNLINKED = Object.freeze({ epicId: null });
 
@@ -57,4 +85,4 @@ const epicJoined = async (companyId, epicId, copy) => {
     announceEpic('update', companyId, { _id: epicId, ProjectID: copy.ProjectID });
 };
 
-module.exports = { announceEpic, applyCounts, UNLINK, UNLINKED, leavesEpic, epicLeft, epicOfCopy, epicJoined };
+module.exports = { announceEpic, applyCounts, recountStored, UNLINK, UNLINKED, leavesEpic, epicLeft, epicOfCopy, epicJoined };

@@ -15472,6 +15472,7 @@ export default {
         "timeline_bar": "{name}, {dates}, {percent}% done",
         "epic": "Epic",
         "no_epic": "No epic",
+        "other_epics": "Other epics",
         "group": "Epic",
         "bulk_set": "Set epic",
         "bulk_set_done": "Epic set on {n} task | Epic set on {n} tasks",

@@ -45,7 +45,7 @@
                     />
                     <ViewDensityControl :model-value="density" @update:model-value="setDensity" />
                 </div>
-                <KanbanBoard :data="processedBoardData" :group="grouped" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
+                <KanbanBoard @refused="refusedDrops += 1" :data="processedBoardData" :group="grouped" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
             </template>
             <template v-else>
                 <div class="board-view__empty">
@@ -188,8 +188,12 @@ const taskSourceArray = computed(() => {
     return [];
 });
 
+/* The board moves a card in its own copy of a column before the server answers, so a refusal has the columns built again. */
+const refusedDrops = ref(0);
+
 // The core logic: Computed property that processes tasks based on grouping
 const processedBoardData = computed(() => {
+    void refusedDrops.value;
 
     if (!internalGroupedTasks.value[0]?.items || !taskSourceArray.value) {
         return [];

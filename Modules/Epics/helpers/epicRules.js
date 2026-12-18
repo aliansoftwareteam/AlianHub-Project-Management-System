@@ -64,8 +64,9 @@ const validateAssignManyInput = ({ companyId, taskIds, epicId }) => {
     if (!Array.isArray(taskIds) || !taskIds.length) return { valid: false, reason: 'taskIds must list at least one task.' };
     if (taskIds.length > MAX_ASSIGN_MANY) return { valid: false, reason: `At most ${MAX_ASSIGN_MANY} tasks at once.` };
     if (!taskIds.every(isObjectIdString)) return { valid: false, reason: 'Every taskId must be a valid id.' };
-    if (epicId !== null && epicId !== '' && epicId !== undefined && !isObjectIdString(epicId)) {
-        return { valid: false, reason: 'epicId must be a valid id, or empty to remove.' };
+    // A missing epicId is a mistake here, not a removal: it would take up to 200 tasks out of their epics.
+    if (epicId !== null && epicId !== '' && (typeof epicId !== 'string' || !isObjectIdString(epicId))) {
+        return { valid: false, reason: 'epicId must be a valid id, or null to remove.' };
     }
     return { valid: true, reason: '' };
 };

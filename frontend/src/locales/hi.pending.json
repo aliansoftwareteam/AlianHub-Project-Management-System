@@ -5572,6 +5572,7 @@
     "Epics.open_epic": "Open {name}",
     "Epics.open_in_epics": "Open {name} in Epics",
     "Epics.open_in_list": "Open in List view",
+    "Epics.other_epics": "Other epics",
     "Epics.overdue": "Overdue",
     "Epics.owner": "Owner",
     "Epics.percent_done": "{percent}% done",

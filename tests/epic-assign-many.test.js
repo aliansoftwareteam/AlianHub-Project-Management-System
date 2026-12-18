@@ -103,7 +103,54 @@ describe('putting many tasks in an epic', () => {
     });
 });
 
+describe('the stored counts', () => {
+    it('come out right when the same request is sent several times at once', async () => {
+        const epic = seedEpic();
+        const tasks = Array.from({ length: 12 }, () => seedTask());
+        await Promise.all(Array.from({ length: 6 }, () => assignMany(tasks, String(epic._id))));
+        expect(await counts(epic)).toEqual([12, 0]);
+    });
+
+    it('are not left at a count read before another request moved a task', async () => {
+        const epic = seedEpic();
+        const db = mockDb;
+        let moved = false;
+        mockDb = { ...db, crud: async (companyId, query, op) => {
+            if (query.type === SCHEMA_TYPE.EPICS && op === 'findOneAndUpdate' && !moved) {
+                moved = true;
+                seedTask({ epicId: String(epic._id) });
+            }
+            return db.crud(companyId, query, op);
+        } };
+        await assignMany([seedTask()], String(epic._id));
+        expect(await counts(epic)).toEqual([2, 0]);
+    });
+
+    it('come out right when overlapping requests send the tasks to different epics', async () => {
+        const one = seedEpic();
+        const two = seedEpic({ name: 'Search' });
+        const tasks = Array.from({ length: 4 }, () => seedTask());
+        await Promise.all([assignMany(tasks, String(one._id)), assignMany(tasks, String(two._id))]);
+        const held = (await Promise.all(tasks.map(epicOf))).map(String);
+        expect((await counts(one))[0]).toBe(held.filter((id) => id === String(one._id)).length);
+        expect((await counts(two))[0]).toBe(held.filter((id) => id === String(two._id)).length);
+    });
+});
+
 describe('refusals', () => {
+    it('refuses a request that names no epicId instead of emptying the epics', async () => {
+        const epic = seedEpic({ taskCount: 1 });
+        const task = seedTask({ epicId: String(epic._id) });
+        const res = await call('POST /api/v2/epics/assign-many', { body: { taskIds: [String(task._id)] } });
+        expect(res.statusCode).toBe(400);
+        expect(String(await epicOf(task))).toBe(String(epic._id));
+    });
+
+    it('reads an id written twice, in either case, as one task', async () => {
+        const id = String(seedTask()._id);
+        expect((await assignMany([id, id.toUpperCase()], String(seedEpic()._id))).body.data).toEqual({ changed: 1 });
+    });
+
     it('refuses tasks of different projects and changes none of them', async () => {
         const epic = seedEpic();
         const here = seedTask();

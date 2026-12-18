@@ -39,4 +39,4 @@ function epicFilterValues({ live = [], archived = [] } = {}, t = (key) => key) {
     ];
 }
 
-module.exports = { EPIC_FIELD, EPIC_FILTER_TYPE, EPIC_FILTER_OPTION, EPIC_COMPARISONS, NO_EPIC, epicCondition, epicFilterValues };
+module.exports = { EPIC_FIELD, EPIC_FILTER_TYPE, EPIC_FILTER_OPTION, EPIC_COMPARISONS, NO_EPIC, IS_NOT, epicCondition, epicFilterValues };
