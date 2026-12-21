@@ -28,9 +28,14 @@ const promptFor = (run, team = null, atOnce = 3) => {
     'Do not post your result as a comment yourself: your final answer is posted on the task for you. End with that answer in plain words.',
   ];
   if (team) lines.push('', ...leadLines(team, atOnce));
+  const lessons = (Array.isArray(run.lessons) ? run.lessons : []).map((lesson) => String((lesson && lesson.text) || '').trim()).filter(Boolean);
+  if (lessons.length) lines.push('', 'The person taught these rules for this project. Follow every one of them:', ...lessons.map((text) => `- ${text}`));
   if (typeof run.note === 'string' && run.note.trim()) lines.push('', `The message that started this job: ${run.note.trim()}`);
   return lines.join('\n');
 };
+
+/* The take answers the lessons as they are now, so one deleted since the job was listed is left out. */
+const lessonsFrom = (takenRun, run) => (takenRun && Array.isArray(takenRun.lessons) ? { ...run, lessons: takenRun.lessons } : run);
 
 const realPath = (fs, dir) => (fs.realpathSync.native ? fs.realpathSync.native(dir) : fs.realpathSync(dir));
 
@@ -72,7 +77,7 @@ const RESUME_PROMPT = 'The work was interrupted. Carry on with the same job wher
 const createJobLoop = ({
   api, computerId, ready, startJob, store, rootFolder,
   checkFolder = () => ({ ok: true }), records = null, paused: startPaused = false, onPaused = () => {},
-  model = null, mcpUrlFallback = () => null, words = strings.jobs, helpersAtOnce = () => 3, isOnline = async () => true,
+  recordings = null, model = null, mcpUrlFallback = () => null, words = strings.jobs, helpersAtOnce = () => 3, isOnline = async () => true,
   fs = nodeFs, timers = { setInterval, clearInterval, setTimeout, clearTimeout }, now = Date.now,
   log = () => {}, onBusy = () => {}, onChange = () => {}, onStep = () => {}, onLine = null,
   pollMs = POLL_MS, restRetryMs = REST_RETRY_MS, signedOutRetryMs = SIGNED_OUT_RETRY_MS, offlineRetryMs = OFFLINE_RETRY_MS, wakeDelayMs = WAKE_DELAY_MS,
@@ -116,8 +121,17 @@ const createJobLoop = ({
     return true;
   };
 
+  const record = (runId, state, files = {}, agentName = null) => {
+    if (!recordings || journal.runId !== runId) return;
+    recordings.save(runId, {
+      team: journal.team, steps: journal.steps, startedAt: journal.startedAt, state, folder: journal.folder || null, root: journal.root || null,
+      made: files.made || [], changed: files.changed || [], agentName: agentName || journal.agentName || null,
+    });
+  };
+
   const finish = async (runId, cid, finished, files = {}) => {
     if (records) records.write(runId, { state: finished.state, made: files.made || [], changed: files.changed || [] });
+    record(runId, finished.state, files);
     setStatus({ lastEnd: { runId, state: finished.state, reason: finished.state === 'failed' ? finished.reason : null, at: now() } });
     store.set({ runId, finished });
     await deliver(cid);
@@ -158,6 +172,7 @@ const createJobLoop = ({
     const changed = files.changed || [];
     const notDone = [...unfinished, ...(answered ? [] : [{ kind: 'answer' }])];
     if (records) records.write(runId, { state: 'stopped', by, made, changed });
+    record(runId, 'stopped', { made, changed }, agentName);
     setStatus({ lastStop: { runId, by, agentName, made, changed, notDone, at: now() } });
   };
 
@@ -234,8 +249,9 @@ const createJobLoop = ({
         left: team.left,
         atOnce,
       };
-      if (journal.runId !== runId) journal = { runId, team: teamView, steps: [], startedAt: now(), lastStepAt: now() };
-      else journal = { ...journal, team: teamView, lastStepAt: now() };
+      const kept = { folder, root: place.root, agentName: run.agentName || null };
+      if (journal.runId !== runId) journal = { runId, team: teamView, steps: [], startedAt: now(), lastStepAt: now(), ...kept };
+      else journal = { ...journal, team: teamView, lastStepAt: now(), ...kept };
       await api.reportState(runId, cid, { state: 'working' });
       setStatus({ phase: PHASE.WORKING, runId, agentName: run.agentName || null, restingUntil: null, restReason: null, step: null, team: teamView, trouble: null, waiting: status.waiting.filter((w) => w.runId !== runId) });
 
@@ -244,7 +260,7 @@ const createJobLoop = ({
         job = startJob({
           bin, cwd: folder, root: place.root, copiesRoot: place.copiesRoot, mcpUrl, model, resume,
           ...teamJobOptions({ team, mcpUrl, model }),
-          prompt: resume ? RESUME_PROMPT : promptFor(run, isTeam ? team : null, atOnce),
+          prompt: resume ? RESUME_PROMPT : promptFor(lessonsFrom(taken.run, run), isTeam ? team : null, atOnce),
           log,
           onLine: onLine ? (line) => { try { onLine(line, runId); } catch (error) { log(`a line handler failed: ${error.message}`); } } : null,
           onEvent: (event) => {
@@ -497,4 +513,4 @@ const createJobLoop = ({
   return { start, halt, check, notice, pause, carryOn, stop, forgetStop, suspend, resumed, forgetWake, forgetEnd, steps, say, stopTask, runningId, paused: () => paused, status: () => ({ ...status }), busy: () => busy, model: () => model };
 };
 
-module.exports = { PHASE, POLL_MS, OFFLINE_RETRY_MS, RESUME_PROMPT, promptFor, idOf, createFileTracker, createJobLoop };
+module.exports = { PHASE, POLL_MS, OFFLINE_RETRY_MS, RESUME_PROMPT, promptFor, lessonsFrom, idOf, createFileTracker, createJobLoop };

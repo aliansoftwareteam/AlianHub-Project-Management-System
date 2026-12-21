@@ -47,6 +47,33 @@ contextBridge.exposeInMainWorld('agents', {
   changeQuestion: (proposalId, words) => ipcRenderer.invoke('agents:question-change', String(proposalId || ''), String(words || '')),
   apps: () => ipcRenderer.invoke('agents:apps'),
   switchApp: (agentId, appKey, on) => ipcRenderer.invoke('agents:app-switch', String(agentId || ''), String(appKey || ''), on === true),
+  result: (runId) => ipcRenderer.invoke('agents:result', String(runId || '')),
+  recording: (runId) => ipcRenderer.invoke('agents:recording', String(runId || '')),
+  recordings: () => ipcRenderer.invoke('agents:recordings'),
+  days: () => ipcRenderer.invoke('agents:days'),
+  openFile: (runId, file) => ipcRenderer.invoke('agents:open-file', String(runId || ''), String(file || '')),
+  openFolder: (runId) => ipcRenderer.invoke('agents:open-folder', String(runId || '')),
+  openTask: (runId) => ipcRenderer.invoke('agents:open-task', String(runId || '')),
+  addLesson: (runId, text, forTeam) => ipcRenderer.invoke('agents:lesson-add', String(runId || ''), String(text || ''), forTeam === true),
+  deleteLesson: (runId, lessonId) => ipcRenderer.invoke('agents:lesson-delete', String(runId || ''), String(lessonId || '')),
+  setPrefs: (patch) => ipcRenderer.invoke('agents:set-prefs', patch && typeof patch === 'object' ? patch : {}),
+  setShortcut: (keys) => ipcRenderer.invoke('agents:set-shortcut', keys && typeof keys === 'object' ? keys : {}),
+  captureKeys: (on) => ipcRenderer.invoke('agents:capture-keys', on === true),
+  setSetupStep: (step) => ipcRenderer.invoke('agents:setup-step', String(step || '')),
+  useFolder: () => ipcRenderer.invoke('agents:use-folder'),
+  tryOut: () => ipcRenderer.invoke('agents:try-out'),
+  stopTryOut: () => ipcRenderer.invoke('agents:try-out-stop'),
+  openTryOutFolder: () => ipcRenderer.invoke('agents:try-out-folder'),
+  onGo: (callback) => {
+    const listener = (_event, page) => callback(page);
+    ipcRenderer.on('agents:go', listener);
+    return () => ipcRenderer.removeListener('agents:go', listener);
+  },
+  onTryOut: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('agents:try-out', listener);
+    return () => ipcRenderer.removeListener('agents:try-out', listener);
+  },
   onTalk: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('agents:talk', listener);

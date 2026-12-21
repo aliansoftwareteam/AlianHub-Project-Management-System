@@ -1,5 +1,5 @@
 (() => {
-  const { TeamView, WaitView } = window;
+  const { TeamView, WaitView, Pages, Setup } = window;
   let strings = {};
   let current = null;
   let view = null;
@@ -469,9 +469,11 @@
   };
 
   const renderLastEnd = (lastEnd) => {
-    const failed = lastEnd && lastEnd.state === 'failed' && lastEnd.reason;
-    byId('last-end').hidden = !failed;
-    if (failed) byId('last-end-text').textContent = t('jobs.failedTitle', { reason: lastEnd.reason });
+    byId('last-end').hidden = !lastEnd;
+    byId('last-end-see').hidden = !(lastEnd && lastEnd.runId);
+    if (!lastEnd) return;
+    if (lastEnd.state === 'failed') byId('last-end-text').textContent = lastEnd.reason ? t('jobs.failedTitle', { reason: lastEnd.reason }) : t('result.titleNoName');
+    else byId('last-end-text').textContent = t(lastEnd.state === 'stopped' ? 'jobs.stoppedTitle' : 'jobs.doneTitle');
   };
 
   /* Screen 04: all your teams, and a job given by typing. */
@@ -739,9 +741,13 @@
     syncLive();
   };
 
-  const replay = async () => {
-    const journal = await window.agents.jobSteps();
+  const replay = async (recorded = null) => {
+    const journal = recorded || await window.agents.jobSteps();
     if (!journal || !journal.team) return;
+    if (recorded) {
+      viewTeamId = null;
+      show('team');
+    }
     buildStage(journal.team);
     const steps = (journal.steps || []).slice();
     const team = live;
@@ -1400,6 +1406,7 @@
 
   const setupView = (state) => {
     if (state.probe) return null;
+    if (!state.setupDone && ['asleep', 'awake'].includes(state.setupStep)) return 'welcome';
     if (WaitView.reasonOf(state) === 'signed_out' && !wantsSignIn) return 'wait';
     if (state.phase !== 'connected') return 'connect';
     wantsSignIn = false;
@@ -1407,18 +1414,23 @@
     return null;
   };
 
-  const PAGES = { agents: 'page-agents', agent: 'page-agent', settings: 'page-settings', team: 'page-team', newTeam: 'page-newTeam', closeUp: 'page-closeUp', needs: 'page-needs', apps: 'page-apps' };
+  const PAGES = {
+    agents: 'page-agents', agent: 'page-agent', settings: 'page-settings', team: 'page-team', newTeam: 'page-newTeam', closeUp: 'page-closeUp', needs: 'page-needs', apps: 'page-apps',
+    result: 'page-result', today: 'page-today', wakeUps: 'page-wakeUps',
+  };
 
   const show = (next) => {
     if (next !== 'team' && live && live.replay) stopReplay();
+    const before = view;
     view = next;
+    byId('view-welcome').hidden = next !== 'welcome';
     byId('view-connect').hidden = next !== 'connect';
     byId('view-wait').hidden = next !== 'wait';
     byId('view-meet').hidden = next !== 'meet';
     byId('view-shell').hidden = !PAGES[next];
     Object.entries(PAGES).forEach(([name, id]) => { byId(id).hidden = name !== next; });
     document.querySelectorAll('[data-go]').forEach((node) => {
-      const here = node.dataset.go === next || (node.dataset.go === 'agents' && ['agent', 'team', 'closeUp'].includes(next));
+      const here = node.dataset.go === next || (node.dataset.go === 'agents' && ['agent', 'team', 'closeUp'].includes(next)) || (node.dataset.go === 'today' && next === 'result');
       if (here) node.setAttribute('aria-current', 'page');
       else node.removeAttribute('aria-current');
     });
@@ -1426,20 +1438,28 @@
     if (next === 'needs') needsNote = null;
     if (current) render(current);
     if (next === 'apps') loadApps();
+    if (next === 'today') pages.loadToday();
+    if (next === 'connect' && before !== 'connect' && current) setup.focusNext(current);
   };
 
   const go = (next) => {
     show(next);
-    const heading = { agents: 'agents-title', settings: 'settings-title', meet: 'meet-title', team: 'team-title', newTeam: 'new-title', wait: 'view-wait-title', closeUp: 'closeup-title', needs: 'needs-title', apps: 'apps-title' }[next];
+    const heading = {
+      agents: 'agents-title', settings: 'settings-title', meet: 'meet-title', team: 'team-title', newTeam: 'new-title', wait: 'view-wait-title', closeUp: 'closeup-title', needs: 'needs-title', apps: 'apps-title',
+      welcome: 'welcome-title', result: 'result-title', today: 'today-title', wakeUps: 'wake-title',
+    }[next];
     if (heading) byId(heading).focus();
   };
 
   const render = (state) => {
     const previousPhase = current && current.phase;
+    const previousStep = current && current.setupStep;
     current = state;
     const forced = setupView(state);
     if (forced && forced !== view) return show(forced);
-    if (!forced && (!view || view === 'connect' || view === 'meet' || view === 'wait')) return show(state.probe ? 'team' : 'agents');
+    if (!forced && (!view || view === 'connect' || view === 'meet' || view === 'wait' || view === 'welcome')) return show(state.probe ? 'team' : 'agents');
+    if (forced === 'welcome' && previousStep && previousStep !== state.setupStep) byId('welcome-title').focus();
+    if (view === 'welcome') setup.renderWelcome(state);
     if (view === 'wait') renderWait(byId('view-wait'), 'view-wait');
 
     document.querySelectorAll('[data-when]').forEach((node) => { node.hidden = node.dataset.when !== state.phase; });
@@ -1450,10 +1470,13 @@
     if (state.workspace && !byId('workspace').value) byId('workspace').value = state.workspace;
     renderClaude(state.claude);
     renderFolder(state.folder);
-    const claudeReady = state.claude && state.claude.phase === 'ready';
-    byId('connect-next').hidden = !(state.phase === 'connected' && claudeReady && state.folder && state.folder.ok);
+    setup.renderConnect(state);
 
-    if (view === 'meet') renderMeet();
+    if (view === 'meet') {
+      renderMeet();
+      setup.renderTryOut(state);
+    }
+    if (view === 'wakeUps') pages.renderWakeUps(state);
     if (view === 'agents') renderAgentsPage();
     if (view === 'agent') renderAgentHero();
     if (view === 'team' || view === 'closeUp') renderTeamPage();
@@ -1466,6 +1489,7 @@
     if (view === 'needs') renderNeeds();
     renderBadge(state);
     renderSettings(state);
+    setup.renderPrefs(state);
 
     if (previousPhase && previousPhase !== state.phase && view === 'connect') {
       if (state.phase === 'signedOut') byId('workspace').focus();
@@ -1506,6 +1530,10 @@
     on('settings-folder-change', () => chooseFolder(['settings-folder-error']));
     ['wait-button', 'view-wait-button'].forEach((id) => on(id, (event) => waitAction(event.currentTarget.dataset.action)));
     on('last-end-close', () => window.agents.forgetEnd());
+    on('last-end-see', () => {
+      const lastEnd = current && current.jobs && current.jobs.lastEnd;
+      if (lastEnd && lastEnd.runId) pages.openResult(lastEnd.runId);
+    });
     byId('give-form').addEventListener('submit', (event) => {
       event.preventDefault();
       giveJob();
@@ -1663,12 +1691,24 @@
     document.querySelectorAll('[aria-disabled="true"]').forEach((node) => node.addEventListener('click', (event) => event.preventDefault()));
   };
 
+  const pages = Pages.create({ t, el, byId, faceNode, go: (next) => go(next), replay: (journal) => replay(journal) });
+  const setup = Setup.create({ t, el, byId, faceNode, TeamView, lookup, current: () => current });
+
   const start = async () => {
     strings = await window.agents.strings();
     document.documentElement.lang = 'en';
     fillStaticText();
     renderExamples();
     wire();
+    pages.wire();
+    setup.wire();
+    window.agents.onGo((page) => {
+      if (PAGES[page] && current && current.phase === 'connected' && current.setupDone) go(page);
+    });
+    window.agents.onTryOut((snapshot) => {
+      if (current) current = { ...current, tryOut: snapshot };
+      if (view === 'meet' && current) setup.renderTryOut(current);
+    });
     window.agents.onStep(({ runId, step }) => {
       if (current && current.probe) {
         probe.steps += 1;

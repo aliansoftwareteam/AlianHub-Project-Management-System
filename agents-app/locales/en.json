@@ -7,7 +7,8 @@
     "startWithWindows": "Start with Windows",
     "quit": "Quit",
     "pauseEveryone": "Pause everyone",
-    "carryOn": "Carry on"
+    "carryOn": "Carry on",
+    "ask": "Ask your team…"
   },
   "connect": {
     "title": "Connect three things",
@@ -56,7 +57,9 @@
       "body": "Your agents can only open what’s inside it.",
       "action": "Choose a folder",
       "change": "Change",
-      "current": "Your agents use {folder}."
+      "current": "Your agents use {folder}.",
+      "useThis": "Use this folder",
+      "chosen": "Chosen"
     },
     "next": "Meet your agents"
   },
@@ -116,7 +119,9 @@
     "restingServer": "Resting. AlianHub can’t be reached.",
     "restingAsleep": "Resting. This computer was asleep.",
     "restingClaude": "Resting until Claude is signed in again.",
-    "failedTitle": "The last job couldn’t finish: {reason}"
+    "failedTitle": "The last job couldn’t finish: {reason}",
+    "doneTitle": "The last job is done.",
+    "stoppedTitle": "The last job was stopped."
   },
   "folder": {
     "pickTitle": "Choose the folder your agents may use",
@@ -139,7 +144,9 @@
     "settings": "Settings",
     "newTeam": "New team",
     "later": "{name}, coming later",
-    "needsYouCount": "{name}, {count} waiting"
+    "needsYouCount": "{name}, {count} waiting",
+    "todayLabel": "Today",
+    "wakeUpsLabel": "Wake-ups"
   },
   "agents": {
     "meetTitle": "Meet your agents",
@@ -187,7 +194,8 @@
     "notDoneHelper": "{helper} didn’t finish: {text}",
     "notDoneHelperNoText": "{helper} didn’t finish.",
     "filesStay": "The files stay in your folder.",
-    "close": "Close"
+    "close": "Close",
+    "seeResult": "See what they made"
   },
   "choices": {
     "title": "What {name} may do",
@@ -293,7 +301,29 @@
     "atOnce": "Helpers at once",
     "atOnceBody": "How many helpers in a team may work at the same time.",
     "atOnceLess": "One fewer helper at once",
-    "atOnceMore": "One more helper at once"
+    "atOnceMore": "One more helper at once",
+    "plan": "Your AI plan",
+    "stayAwakeOn": "Stay awake while they work",
+    "byClockOn": "Show them by the clock",
+    "soundsOn": "Sounds",
+    "quiet": "Quiet hours",
+    "quietBody": "No sound and no pop-up. They still work.",
+    "quietFrom": "From",
+    "quietTo": "To",
+    "quietSaved": "Quiet hours are saved.",
+    "quietBad": "Choose a time for both, like 20:00 and 09:00.",
+    "keys": "Keys for the ask window",
+    "keysBody": "Opens the ask window from any program.",
+    "keysNow": "Now: {keys}",
+    "keysChange": "Change",
+    "keysPress": "Press the new keys now, for example Ctrl, Shift and Space. Esc keeps the old ones.",
+    "keysPressLabel": "Press the new keys",
+    "keysTaken": "Another program already uses {keys}. Choose other keys.",
+    "keysBad": "Use Ctrl or Alt with a letter, a number, Space or F1 to F12.",
+    "keysSaved": "Saved. Press {keys} in any program to ask your team.",
+    "keysCancel": "Cancel",
+    "wakeUps": "What wakes them up",
+    "wakeUpsOpen": "Open wake-ups"
   },
   "support": {
     "saveTitle": "Save the support file",
@@ -623,5 +653,243 @@
     "failedSwitch": "The change did not reach AlianHub. Try again.",
     "pick": "Open {app}",
     "addInAlianHub": "Connect more apps in AlianHub, under Connectors."
+  },
+  "welcome": {
+    "label": "Your team",
+    "asleepTitle": "Your team is asleep",
+    "asleepBody": "One lead and four helpers, on your own computer. Wake them up and give them work.",
+    "wake": "Wake them up",
+    "awakeTitle": "Good morning",
+    "awakeBody": "They can’t wait to start. They need three things from you first.",
+    "connect": "Connect three things"
+  },
+  "connectProgress": {
+    "three": "Three things to go.",
+    "two": "I can see your agents. Two to go.",
+    "twoNoAlianHub": "Two to go.",
+    "one": "One to go.",
+    "none": "All three are ready. Let’s meet them.",
+    "step": "{done} of 3 done"
+  },
+  "tryOut": {
+    "title": "Try them out first",
+    "body": "They answer a sample note from a made-up client, in a folder of its own. No real task, client or file is touched, and nothing goes to AlianHub.",
+    "start": "Give them a try-out job",
+    "stop": "Stop the try-out",
+    "working": "They’re reading the sample note and writing a reply…",
+    "done": "Done. This is their reply to the sample note:",
+    "openFolder": "Open the try-out folder",
+    "again": "Try again",
+    "notReady": "Sign in to Claude first, then try again.",
+    "startFailed": "Claude couldn’t be started on this computer.",
+    "limit": "Your Claude plan is used up for now. Try again later.",
+    "claude": "Claude stopped before it was done. Try again.",
+    "sampleText": "Hi,\n\nWe have a small shop called Pebble & Pine. Could you add a gift wrapping choice to our checkout before the holidays? Most of our customers buy presents in December.\n\nThanks,\nMaya (a made-up client)\n"
+  },
+  "result": {
+    "titleDone": "{name} has an answer waiting",
+    "titleStopped": "{name}’s job was stopped",
+    "titleFailed": "{name}’s job couldn’t finish",
+    "titleNoName": "The finished job",
+    "subOne": "One agent worked on it.",
+    "subMany": "{count} agents worked on it.",
+    "subLocal": "AlianHub can’t be reached right now, so who did what isn’t shown. What is on this computer is below.",
+    "loading": "Getting the job…",
+    "failed": "This job couldn’t be fetched. Try again in a moment.",
+    "tryAgain": "Try again",
+    "back": "Back",
+    "seeAgain": "See it again",
+    "seeAgainNone": "There is nothing to play again for this job.",
+    "lead": "Lead",
+    "helper": "Helper",
+    "changesOne": "Made one change in AlianHub",
+    "changesMany": "Made {count} changes in AlianHub",
+    "worked": "Worked on the job",
+    "waitingOne": "One change waits for your yes",
+    "failedOne": "One change didn’t work",
+    "detailsLabel": "What {name} did",
+    "stateApplied": "done",
+    "statePending": "waits for your yes",
+    "stateFailed": "didn’t work",
+    "thing": "{name}, {state}",
+    "thingNoName": "A change, {state}",
+    "got": "What you got",
+    "answer": "The answer",
+    "answerOnTask": "It is a comment on the task “{name}”.",
+    "answerHeld": "It waits for your yes before it goes on the task.",
+    "answerNoTask": "This job had no task, so the answer stays here.",
+    "openTask": "Open in AlianHub",
+    "openTaskLabel": "Open the task {name} in AlianHub",
+    "task": "The task",
+    "fileMade": "Made",
+    "fileChanged": "Changed",
+    "fileIn": "In {folder}",
+    "openFile": "Open",
+    "openFileLabel": "Open {file}",
+    "openFolder": "Open folder",
+    "noFiles": "They didn’t make or change any files.",
+    "filesStay": "Files stay on this computer unless you share them.",
+    "fileGone": "That file isn’t there any more.",
+    "teach": "Teach them for next time",
+    "teachBody": "Say it in your own words. They’ll remember it for this project.",
+    "teachLabel": "What should they do better next time?",
+    "teachPlaceholder": "Always offer the client a call",
+    "teachTeam": "Only for {team}",
+    "remember": "Remember this",
+    "noProject": "This job had no project, so there is nowhere to keep a lesson.",
+    "lessonsTitle": "What they remember for this project",
+    "lessonsNone": "Nothing yet.",
+    "forget": "Forget",
+    "forgetLabel": "Forget “{text}”",
+    "saved": "They’ll remember that from the next job on.",
+    "forgotten": "Forgotten. The next job won’t use it.",
+    "errors": {
+      "text": "Write the lesson in 1 to 500 letters.",
+      "instruction": "That reads like an order to the AI itself. Say what they should do for the work instead.",
+      "exists": "They already know that for this project.",
+      "agent": "That agent can’t take lessons here.",
+      "team": "That team can’t take lessons here.",
+      "scope": "Choose the whole project or one team, not both.",
+      "project": "This project can’t take lessons.",
+      "refused": "You can’t teach the agents in this project.",
+      "gone": "This project can’t be opened any more.",
+      "failed": "That didn’t reach AlianHub. Try again in a moment.",
+      "forgetRefused": "Only the person who taught it, or the project’s owner, can make them forget it."
+    },
+    "waitingMany": "{count} changes wait for your yes",
+    "failedMany": "{count} changes didn’t work"
+  },
+  "today": {
+    "titleNone": "Nothing finished today yet",
+    "titleOne": "Your team finished one job today",
+    "titleMany": "Your team finished {count} jobs today",
+    "body": "The last 7 days. Press a bar to see what happened that day.",
+    "loading": "Getting the last 7 days…",
+    "failed": "The last 7 days couldn’t be fetched. Try again in a moment.",
+    "tryAgain": "Try again",
+    "noAgents": "None of your agents works on a computer yet.",
+    "deleted": "{name} (deleted)",
+    "chartLabel": "Jobs per agent and day",
+    "bar": "{name}, {day}: {done} done, {failed} didn’t finish, {stopped} stopped",
+    "dayTitle": "{name} on {day}",
+    "dayBody": "{done} done, {failed} didn’t finish, {stopped} stopped.",
+    "dayNone": "No jobs that day.",
+    "todayWord": "Today",
+    "legendDone": "Done",
+    "legendFailed": "Didn’t finish",
+    "legendStopped": "Stopped",
+    "hereTitle": "Finished on this computer",
+    "hereNone": "No job has finished on this computer in the last 30 days.",
+    "hereLine": "{name}, {when}",
+    "hereNoName": "A job, {when}",
+    "stateDone": "done",
+    "stateStopped": "stopped",
+    "stateFailed": "didn’t finish",
+    "openJob": "Open this job",
+    "openJobLabel": "Open the job of {name}, {when}"
+  },
+  "wakeUps": {
+    "title": "What wakes them up",
+    "on": "On",
+    "later": "Later",
+    "alwaysOn": "{name}: always on",
+    "laterLabel": "{name}: coming later, can’t be switched on yet",
+    "rows": {
+      "task": {
+        "title": "You give them a task in AlianHub",
+        "body": "The agent the task is given to starts on it."
+      },
+      "mention": {
+        "title": "Someone @mentions an agent",
+        "body": "In a comment on a task in AlianHub."
+      },
+      "message": {
+        "title": "You write to them in this app",
+        "body": "Here, next to the clock, or with your keys from any program."
+      },
+      "email": {
+        "title": "A client sends an email",
+        "body": "Comes in a later version."
+      },
+      "time": {
+        "title": "A set time, like every Friday at 16:00",
+        "body": "Comes in a later version."
+      },
+      "meeting": {
+        "title": "A meeting ends",
+        "body": "Comes in a later version."
+      }
+    },
+    "quietOn": "Quiet from {from} to {to}. They work, but don’t call you.",
+    "quietOff": "No quiet hours. They call you whenever they need a yes.",
+    "change": "Change quiet hours",
+    "clockLabel": "A day of 24 hours. Quiet hours are marked."
+  },
+  "shortcut": {
+    "ctrl": "Ctrl",
+    "alt": "Alt",
+    "shift": "Shift",
+    "space": "Space",
+    "and": "and"
+  },
+  "alerts": {
+    "from": "From {name}",
+    "yes": "Yes",
+    "change": "Change it",
+    "no": "No",
+    "lockedTitle": "Your team needs a yes",
+    "lockedBody": "Open AlianHub Agents to see what it is.",
+    "manyTitle": "{count} things need you",
+    "manyBody": "Open AlianHub Agents to answer them."
+  },
+  "small": {
+    "trayLabel": "Your team, next to the clock",
+    "working": "{name} is working",
+    "workingNoName": "Your team is working",
+    "resting": "Your team is resting",
+    "paused": "Everyone is paused",
+    "idle": "Your team is ready",
+    "signedOut": "Not signed in to AlianHub",
+    "needsOne": "One thing needs you",
+    "needsMany": "{count} things need you",
+    "needsNone": "Nothing needs you",
+    "askPlaceholder": "Ask or tell them anything",
+    "askLabel": "Ask or tell your team anything",
+    "send": "Send",
+    "pause": "Pause everyone",
+    "carryOn": "Carry on",
+    "open": "Open",
+    "close": "Close",
+    "askTitle": "What can we do for you?",
+    "ask": "Ask",
+    "askTo": "For",
+    "whatNeedsMe": "What needs me?",
+    "everyone": "What’s everyone doing?",
+    "footnote": "Press {keys} in any program to open this.",
+    "footnoteNone": "Choose keys in Settings to open this from any program.",
+    "popupLabel": "A question from your team",
+    "from": "{name}",
+    "fromWhere": "{name}, for {where}",
+    "saveYes": "Yes",
+    "look": "Look first",
+    "later": "Later",
+    "changeIt": "Change it",
+    "no": "No",
+    "changeLabel": "What should change?",
+    "changeSend": "Tell them",
+    "gone": "This was already answered."
+  },
+  "leaves": {
+    "title": "What leaves this computer",
+    "intro": "In plain words, what goes where:",
+    "items": [
+      "What an agent reads goes to Anthropic’s Claude, so it can think about it. Files it doesn’t open stay here.",
+      "AlianHub gets how the job is going, the questions for you, the changes agents make there and the final answer, which goes on the task.",
+      "Live steps and notes stay on this computer. Files stay here unless you share them yourself.",
+      "Your AlianHub sign-in is locked by Windows for your own account. The passes agents use for AlianHub are only kept in memory, never in a file.",
+      "The app only talks to your AlianHub and Claude talks to Anthropic. Nothing on the internet can reach into this computer through the app.",
+      "Updates come from Alian Software, and the app takes only signed ones.",
+      "Your passwords are never shown to an agent."
+    ]
   }
 }

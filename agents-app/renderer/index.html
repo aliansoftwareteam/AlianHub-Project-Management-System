@@ -8,6 +8,14 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="welcome" id="view-welcome" hidden>
+    <div class="welcome__brand"><img src="../resources/logo.png" alt="" width="44" height="44"><span data-i18n="app.name"></span></div>
+    <h1 class="welcome__title" id="welcome-title" tabindex="-1"></h1>
+    <p class="welcome__body" id="welcome-body"></p>
+    <ul class="welcome__faces" id="welcome-faces" aria-hidden="true"></ul>
+    <button class="btn btn--highlight btn--big" type="button" id="welcome-button"></button>
+  </div>
+
   <div class="layout" id="view-connect">
     <main class="light">
       <h1 class="title" data-i18n="connect.title"></h1>
@@ -77,11 +85,13 @@
           <h2 class="card__title" id="folder-title" data-i18n="connect.folder.title"></h2>
           <p class="card__body" data-i18n="connect.folder.body"></p>
           <p class="status" id="connect-folder-now"></p>
+          <p class="connected" id="connect-folder-chosen" hidden><span class="tick" aria-hidden="true"></span><span data-i18n="connect.folder.chosen"></span></p>
           <p class="message message--warn" id="connect-folder-warn" role="status" hidden></p>
           <p class="message message--error" id="connect-folder-error" role="alert" hidden></p>
         </div>
         <div class="card__side">
           <button class="btn btn--primary" type="button" id="connect-folder-choose" data-i18n="connect.folder.action"></button>
+          <button class="btn btn--outline" type="button" id="connect-folder-use" hidden data-i18n="connect.folder.useThis"></button>
         </div>
       </section>
 
@@ -89,10 +99,11 @@
       <button class="btn btn--primary" type="button" id="connect-next" hidden data-i18n="connect.next"></button>
     </main>
 
-    <aside class="night" aria-hidden="true">
-      <div class="ring ring--outer"></div>
-      <div class="ring ring--inner"></div>
-      <div class="face face--hero"><span class="eye eye--left"></span><span class="eye eye--right"></span><span class="smile"></span></div>
+    <aside class="night">
+      <p class="night__say" id="connect-say" role="status"></p>
+      <div class="ring ring--outer" aria-hidden="true"></div>
+      <div class="ring ring--inner" aria-hidden="true"></div>
+      <div class="face face--hero" aria-hidden="true"><span class="eye eye--left"></span><span class="eye eye--right"></span><span class="smile"></span></div>
     </aside>
   </div>
 
@@ -101,6 +112,18 @@
     <p class="meet__body" id="meet-body"></p>
     <p class="night-status" id="meet-status" role="status"></p>
     <ul class="agent-grid" id="meet-grid" aria-labelledby="meet-title"></ul>
+    <section class="tryout" aria-labelledby="tryout-title">
+      <h2 class="tryout__title" id="tryout-title" data-i18n="tryOut.title"></h2>
+      <p class="night-status" data-i18n="tryOut.body"></p>
+      <div class="tryout__now" id="tryout-now" hidden></div>
+      <p class="tryout__status" id="tryout-status" role="status"></p>
+      <pre class="tryout__reply" id="tryout-reply" tabindex="0" data-i18n-label="tryOut.done" hidden></pre>
+      <div class="actions tryout__actions">
+        <button class="btn btn--light" type="button" id="tryout-start" data-i18n="tryOut.start"></button>
+        <button class="btn btn--night" type="button" id="tryout-stop" hidden data-i18n="tryOut.stop"></button>
+        <button class="btn btn--night" type="button" id="tryout-folder" hidden data-i18n="tryOut.openFolder"></button>
+      </div>
+    </section>
     <button class="btn btn--highlight" type="button" id="meet-start" data-i18n="agents.startTeam"></button>
   </div>
 
@@ -123,10 +146,10 @@
         <li><button class="rail__item" type="button" data-go="needs" id="nav-needs">
           <span class="rail__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v4M12 14v.5"/></svg><span class="rail__badge" id="needs-badge" aria-hidden="true" hidden></span></span>
           <span data-i18n="nav.needsYou"></span></button></li>
-        <li><button class="rail__item" type="button" aria-disabled="true" data-later="nav.today">
+        <li><button class="rail__item" type="button" data-go="today">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h10M5 17h7"/></svg>
           <span data-i18n="nav.today"></span></button></li>
-        <li><button class="rail__item" type="button" aria-disabled="true" data-later="nav.wakeUps">
+        <li><button class="rail__item" type="button" data-go="wakeUps">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2 2M5 4 3 6M19 4l2 2"/></svg>
           <span data-i18n="nav.wakeUps"></span></button></li>
         <li><button class="rail__item" type="button" data-go="apps">
@@ -171,7 +194,10 @@
         </section>
         <div class="ended" id="last-end" role="status" hidden>
           <p id="last-end-text"></p>
-          <button class="btn btn--night btn--small" type="button" id="last-end-close" data-i18n="work.close"></button>
+          <div class="actions actions--end">
+            <button class="btn btn--light btn--small" type="button" id="last-end-see" hidden data-i18n="work.seeResult"></button>
+            <button class="btn btn--night btn--small" type="button" id="last-end-close" data-i18n="work.close"></button>
+          </div>
         </div>
         <section class="summary" id="stop-summary" aria-labelledby="stop-summary-title" tabindex="-1" hidden>
           <h2 class="summary__title" id="stop-summary-title"></h2>
@@ -357,6 +383,78 @@
         </div>
       </section>
 
+      <section class="page page--result" id="page-result" aria-labelledby="result-title" hidden>
+        <div class="page--night result__head">
+          <header class="page__head">
+            <div>
+              <h1 class="page__title result__title" id="result-title" tabindex="-1"></h1>
+              <p class="night-status" id="result-sub" role="status"></p>
+            </div>
+            <div class="actions actions--end">
+              <button class="btn btn--night" type="button" id="result-back" data-i18n="result.back"></button>
+              <button class="btn btn--night" type="button" id="result-again" data-i18n="result.seeAgain"></button>
+              <button class="btn btn--light" type="button" id="result-retry" hidden data-i18n="result.tryAgain"></button>
+            </div>
+          </header>
+          <ul class="result__agents" id="result-agents"></ul>
+        </div>
+        <div class="result__body">
+          <section class="result__got" aria-labelledby="result-got-title">
+            <h2 class="section-title" id="result-got-title" data-i18n="result.got"></h2>
+            <ul class="got" id="result-got" aria-labelledby="result-got-title"></ul>
+            <p class="card__note" data-i18n="result.filesStay"></p>
+            <p class="message" id="result-message" role="status" hidden></p>
+          </section>
+          <section class="result__teach" aria-labelledby="teach-title">
+            <h2 class="section-title" id="teach-title" data-i18n="result.teach"></h2>
+            <p class="card__body" id="teach-body"></p>
+            <form class="teach" id="teach-form" novalidate>
+              <label class="sr-only" for="teach-text" data-i18n="result.teachLabel"></label>
+              <textarea class="field field--area field--teach" id="teach-text" rows="3" maxlength="500" data-i18n-placeholder="result.teachPlaceholder" aria-describedby="teach-message"></textarea>
+              <label class="check" id="teach-team-row" hidden><input type="checkbox" id="teach-team"><span id="teach-team-label"></span></label>
+              <button class="btn btn--primary" type="submit" id="teach-save" data-i18n="result.remember"></button>
+            </form>
+            <p class="message" id="teach-message" role="status" hidden></p>
+            <h3 class="lessons__title" id="lessons-title" data-i18n="result.lessonsTitle"></h3>
+            <ul class="lessons" id="lessons-list" aria-labelledby="lessons-title"></ul>
+          </section>
+        </div>
+      </section>
+
+      <section class="page page--light" id="page-today" aria-labelledby="today-title" hidden>
+        <h1 class="title title--today" id="today-title" tabindex="-1"></h1>
+        <p class="card__body" data-i18n="today.body"></p>
+        <p class="status" id="today-status" role="status"></p>
+        <button class="btn btn--outline" type="button" id="today-retry" hidden data-i18n="today.tryAgain"></button>
+        <div class="chart" id="today-chart" role="group" data-i18n-label="today.chartLabel"></div>
+        <ul class="legend" aria-hidden="true">
+          <li><span class="legend__dot legend__dot--done"></span><span data-i18n="today.legendDone"></span></li>
+          <li><span class="legend__dot legend__dot--failed"></span><span data-i18n="today.legendFailed"></span></li>
+          <li><span class="legend__dot legend__dot--stopped"></span><span data-i18n="today.legendStopped"></span></li>
+        </ul>
+        <section class="day-card" id="today-day" aria-labelledby="today-day-title" tabindex="-1" hidden>
+          <div class="day-card__face" id="today-day-face"></div>
+          <div class="day-card__text">
+            <h2 class="day-card__title" id="today-day-title"></h2>
+            <p class="day-card__body" id="today-day-body"></p>
+          </div>
+        </section>
+        <h2 class="section-title section-title--here" id="today-here-title" data-i18n="today.hereTitle"></h2>
+        <ul class="here" id="today-here" aria-labelledby="today-here-title"></ul>
+      </section>
+
+      <section class="page page--split" id="page-wakeUps" aria-labelledby="wake-title" hidden>
+        <div class="split__night wake__left">
+          <svg class="wake__clock" id="wake-clock" viewBox="0 0 300 300" role="img" data-i18n-label="wakeUps.clockLabel"></svg>
+          <p class="wake__quiet" id="wake-quiet"></p>
+          <button class="btn btn--light" type="button" id="wake-change" data-i18n="wakeUps.change"></button>
+        </div>
+        <div class="split__light">
+          <h1 class="title" id="wake-title" tabindex="-1" data-i18n="wakeUps.title"></h1>
+          <ul class="panel wake-list" id="wake-list" aria-labelledby="wake-title"></ul>
+        </div>
+      </section>
+
       <section class="page page--light" id="page-settings" aria-labelledby="settings-title" hidden>
         <h1 class="title" id="settings-title" tabindex="-1" data-i18n="settings.title"></h1>
         <div class="settings">
@@ -386,8 +484,11 @@
               </div>
             </section>
 
-            <h2 class="section-title" data-i18n="settings.leaves"></h2>
-            <p class="leaves" data-i18n="settings.leavesBody"></p>
+            <h2 class="section-title" id="leaves-title" data-i18n="leaves.title"></h2>
+            <section class="leaves" aria-labelledby="leaves-title">
+              <p class="leaves__intro" data-i18n="leaves.intro"></p>
+              <ul class="leaves__list" id="leaves-list"></ul>
+            </section>
 
             <h2 class="section-title" id="copies-title" data-i18n="settings.copies"></h2>
             <section class="panel" aria-labelledby="copies-title">
@@ -418,24 +519,54 @@
               </div>
               <div class="row">
                 <div class="row__text">
-                  <span class="row__title" data-i18n="settings.stayAwake"></span>
-                  <span class="row__body" data-i18n="settings.stayAwakeBody"></span>
+                  <span class="row__title" id="pref-stayAwake-label" data-i18n="settings.stayAwake"></span>
+                  <span class="row__body" id="pref-stayAwake-body" data-i18n="settings.stayAwakeBody"></span>
                 </div>
-                <span class="later" data-i18n="settings.later"></span>
+                <button class="switch" type="button" role="switch" id="pref-stayAwake" data-pref="stayAwake" aria-checked="true" aria-labelledby="pref-stayAwake-label" aria-describedby="pref-stayAwake-body"><span class="switch__knob" aria-hidden="true"></span></button>
               </div>
               <div class="row">
                 <div class="row__text">
-                  <span class="row__title" data-i18n="settings.byClock"></span>
-                  <span class="row__body" data-i18n="settings.byClockBody"></span>
+                  <span class="row__title" id="pref-byClock-label" data-i18n="settings.byClock"></span>
+                  <span class="row__body" id="pref-byClock-body" data-i18n="settings.byClockBody"></span>
                 </div>
-                <span class="later" data-i18n="settings.later"></span>
+                <button class="switch" type="button" role="switch" id="pref-byClock" data-pref="byClock" aria-checked="true" aria-labelledby="pref-byClock-label" aria-describedby="pref-byClock-body"><span class="switch__knob" aria-hidden="true"></span></button>
               </div>
               <div class="row">
                 <div class="row__text">
-                  <span class="row__title" data-i18n="settings.sounds"></span>
-                  <span class="row__body" data-i18n="settings.soundsBody"></span>
+                  <span class="row__title" id="pref-sounds-label" data-i18n="settings.sounds"></span>
+                  <span class="row__body" id="pref-sounds-body" data-i18n="settings.soundsBody"></span>
                 </div>
-                <span class="later" data-i18n="settings.later"></span>
+                <button class="switch" type="button" role="switch" id="pref-sounds" data-pref="sounds" aria-checked="false" aria-labelledby="pref-sounds-label" aria-describedby="pref-sounds-body"><span class="switch__knob" aria-hidden="true"></span></button>
+              </div>
+              <div class="row row--wrap">
+                <div class="row__text">
+                  <span class="row__title" id="pref-quiet-label" data-i18n="settings.quiet"></span>
+                  <span class="row__body" id="pref-quiet-body" data-i18n="settings.quietBody"></span>
+                </div>
+                <button class="switch" type="button" role="switch" id="pref-quiet" aria-checked="true" aria-labelledby="pref-quiet-label" aria-describedby="pref-quiet-body"><span class="switch__knob" aria-hidden="true"></span></button>
+                <div class="quiet-times" id="quiet-times">
+                  <span class="quiet-times__pair"><label class="quiet-times__label" for="quiet-from" data-i18n="settings.quietFrom"></label>
+                  <input class="field field--time" id="quiet-from" type="time" step="300" aria-describedby="quiet-message"></span>
+                  <span class="quiet-times__pair"><label class="quiet-times__label" for="quiet-to" data-i18n="settings.quietTo"></label>
+                  <input class="field field--time" id="quiet-to" type="time" step="300" aria-describedby="quiet-message"></span>
+                </div>
+                <p class="message row__full" id="quiet-message" role="status" hidden></p>
+              </div>
+              <div class="row row--wrap">
+                <div class="row__text">
+                  <span class="row__title" id="keys-label" data-i18n="settings.keys"></span>
+                  <span class="row__body" id="keys-now"></span>
+                </div>
+                <button class="btn btn--outline" type="button" id="keys-change" aria-describedby="keys-label keys-now" data-i18n="settings.keysChange"></button>
+                <div class="keys-capture row__full" id="keys-capture" hidden>
+                  <label class="field-label" for="keys-field" data-i18n="settings.keysPressLabel"></label>
+                  <div class="field-row">
+                    <input class="field" id="keys-field" type="text" readonly aria-describedby="keys-help">
+                    <button class="btn btn--outline" type="button" id="keys-cancel" data-i18n="settings.keysCancel"></button>
+                  </div>
+                  <p class="message" id="keys-help" data-i18n="settings.keysPress"></p>
+                </div>
+                <p class="message row__full" id="keys-message" role="status" hidden></p>
               </div>
               <div class="row">
                 <div class="row__text">
@@ -521,6 +652,8 @@
   </div>
   <script src="teamView.js"></script>
   <script src="waitView.js"></script>
+  <script src="pages.js"></script>
+  <script src="setup.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, nativeTheme, net, powerMonitor, safeStorage, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, powerMonitor, powerSaveBlocker, safeStorage, screen, shell, systemPreferences } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -29,6 +29,12 @@ const folders = require('./helpers/folder');
 const copies = require('./helpers/copies');
 const { createRecords } = require('./helpers/records');
 const support = require('./helpers/support');
+const { createRecordings } = require('./helpers/recordings');
+const { createAlerts } = require('./helpers/alerts');
+const preferences = require('./helpers/preferences');
+const { createTryOut } = require('./jobs/tryOut');
+const { createSmallWindows } = require('./smallWindows');
+const TeamView = require('../renderer/teamView');
 
 const PRODUCT_NAME = strings.app.name;
 const HIDDEN_ARG = '--hidden';
@@ -39,6 +45,11 @@ const NEW_REF = /^new:[a-z0-9_-]{1,40}$/;
 const FPS_PROBE = process.env.AH_FPS_PROBE === '1';
 const PROBE_START_MS = 1500;
 const KINDS = ['read', 'files', 'read_apps', 'comment', 'draft', 'tasks', 'send', 'delete'];
+const LESSON_ID = /^[a-f0-9]{24}\.[\w-]{1,200}$/i;
+const SMALL_PAGES = ['agents', 'needs', 'team', 'today'];
+const SMALL_SOON_MS = 300;
+/* Opening one of these would run it: the folder is shown with the file picked instead. */
+const RUNS_WHEN_OPENED = /\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msc|lnk|url|scr|hta|cpl|reg|jar|pif|appref-ms|application)$/i;
 const CHOICES = ['self', 'ask', 'never'];
 
 app.setName(PRODUCT_NAME);
@@ -73,6 +84,11 @@ const jobStore = createJobStore({ file: path.join(app.getPath('userData'), 'job.
 const defaultFolder = () => path.join(app.getPath('documents'), PRODUCT_NAME);
 const agentsFolder = () => settings.get('folder') || defaultFolder();
 const records = createRecords({ logsDir: path.dirname(log.file), jobsDir: path.join(app.getPath('userData'), 'jobs') });
+const recordings = createRecordings({ dir: path.join(app.getPath('userData'), 'recordings') });
+const tryOutFolder = path.join(app.getPath('userData'), 'try-out');
+const prefs = () => preferences.prefsOf(settings.all());
+const fill = (text, params = {}) => String(text || '').replace(/\{(\w+)\}/g, (match, name) => (params[name] === undefined ? match : String(params[name])));
+const words = (key, params) => fill(String(key).split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), strings), params);
 
 let mainWindow = null;
 let tray = null;
@@ -101,7 +117,55 @@ let state = {
   motion: true,
   probe: FPS_PROBE,
   setupDone: false,
+  setupStep: 'asleep',
+  folderChosen: false,
+  prefs: preferences.prefsOf({}),
+  shortcut: { accelerator: preferences.PREFS.shortcut, ok: true },
+  tryOut: { phase: 'idle', steps: [], answer: '', reply: '', reason: null },
   renameError: null,
+};
+
+let small = null;
+let smallTimer = null;
+let trayView = { runId: null, team: null };
+let awakeBlocker = null;
+let locked = false;
+let capturingKeys = false;
+const resultCache = new Map();
+
+/* The tray window's faces, kept from the job's own steps with the team screen's rules. */
+const trayTeam = () => {
+  const team = state.jobs && state.jobs.team;
+  if (!team || !team.runId) return null;
+  if (trayView.runId !== team.runId) {
+    const built = TeamView.createTeam(team.roster || []);
+    ((jobLoop.steps() || {}).steps || []).forEach((step) => TeamView.applyStep(built, step));
+    trayView = { runId: team.runId, team: built };
+  }
+  return trayView.team;
+};
+
+const smallState = () => {
+  const jobs = state.jobs || {};
+  const team = trayTeam();
+  const members = team ? [...team.agents.values()].map((a) => ({ key: a.key, name: a.name, colour: a.colour, mood: a.mood, lead: Boolean(a.lead), line: words(a.line.key, a.line.params) })) : [];
+  const busy = members.find((m) => !m.lead && !['asleep', 'happy', 'ready'].includes(m.mood)) || members.find((m) => m.lead) || null;
+  return {
+    phase: state.phase, paused: Boolean(jobs.paused), jobPhase: jobs.phase, agentName: (busy && busy.name) || jobs.agentName || null,
+    note: (jobs.team && (jobs.team.note || jobs.team.taskName)) || '', line: busy ? busy.line : '', members,
+    liveTeamId: (jobs.team && jobs.team.teamId) || null,
+    teams: ((state.teams && state.teams.list) || []).map((item) => ({ _id: String(item._id || ''), name: item.name || '' })),
+    questions: ((state.questions && state.questions.list) || []).map((q) => ({ proposalId: q.proposalId, title: q.title || '', agentName: q.agentName || '' })),
+    shortcut: state.shortcut, motion: state.motion,
+  };
+};
+
+const smallSoon = () => {
+  if (!small || smallTimer) return;
+  smallTimer = setTimeout(() => {
+    smallTimer = null;
+    if (small) small.send('small:state', smallState());
+  }, SMALL_SOON_MS);
 };
 
 /* A step goes to the window on its own channel, at once, without the whole state or the tray menu. */
@@ -113,6 +177,7 @@ const setState = (patch) => {
   state = { ...state, ...patch };
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('agents:state', state);
   if (tray) tray.setContextMenu(trayMenu());
+  smallSoon();
 };
 
 const showWindow = () => {
@@ -132,6 +197,7 @@ const trayMenu = () => Menu.buildFromTemplate([
   { label: PRODUCT_NAME, enabled: false },
   { type: 'separator' },
   { label: strings.tray.show, click: showWindow },
+  { label: strings.tray.ask, enabled: state.phase === 'connected', click: () => small && small.openAsk() },
   state.jobs.paused
     ? { label: strings.tray.carryOn, click: () => carryOn() }
     : { label: strings.tray.pauseEveryone, enabled: state.phase === 'connected', click: () => pauseEveryone() },
@@ -152,6 +218,7 @@ const jobLoop = createJobLoop({
   rootFolder: agentsFolder,
   checkFolder: (folder) => folders.checkFolder(folder),
   records,
+  recordings,
   paused: settings.get('paused') === true,
   onPaused: (paused) => settings.set({ paused }),
   store: jobStore,
@@ -162,6 +229,10 @@ const jobLoop = createJobLoop({
     closeUp.step(step, runId);
     sendToWindow('agents:step', { runId, step });
     talk.step(step, runId);
+    if (trayView.runId === runId && trayView.team) {
+      TeamView.applyStep(trayView.team, step);
+      smallSoon();
+    }
   },
   onLine: (line, runId) => closeUp.line(line, runId),
   mcpUrlFallback: () => {
@@ -182,6 +253,7 @@ const jobLoop = createJobLoop({
       },
     });
     if (next.restReason === 'folder_missing') refreshFolder();
+    keepAwake();
     if (before.phase !== next.phase || before.runId !== next.runId || before.waiting.length !== next.waiting.length) teamsSoon();
   },
 });
@@ -222,7 +294,10 @@ const talk = createTalk({
     }
     return given;
   },
-  onChange: (snapshot) => sendToWindow('agents:talk', snapshot),
+  onChange: (snapshot) => {
+    sendToWindow('agents:talk', snapshot);
+    if (small) small.send('small:talk', snapshot);
+  },
   log: (message) => log.info(message),
 });
 
@@ -230,7 +305,75 @@ const questions = createQuestions({
   api,
   computerId: () => settings.get('computerId'),
   relay: (ask) => talk.relay(ask),
-  onChange: (snapshot) => setState({ questions: snapshot }),
+  onChange: (snapshot) => {
+    setState({ questions: snapshot });
+    if (snapshot.phase === 'ok' || snapshot.phase === 'idle') alerts.questionsChanged(snapshot.list);
+  },
+  log: (message) => log.info(message),
+});
+
+/* Windows' own message where it can show one; it is kept referenced until it closes, or Windows forgets its buttons. */
+const shownNotes = new Set();
+const notify = (options, { action, click } = {}) => {
+  if (!Notification.isSupported()) return null;
+  const note = new Notification({ ...options, icon: path.join(__dirname, '..', 'resources', 'logo.png'), timeoutType: 'default' });
+  shownNotes.add(note);
+  note.on('action', (event, index) => {
+    if (action) action(event && typeof event.actionIndex === 'number' ? event.actionIndex : index);
+  });
+  note.on('click', () => {
+    if (click) click();
+  });
+  note.on('close', () => shownNotes.delete(note));
+  note.show();
+  return { close: () => note.close() };
+};
+
+const alerts = createAlerts({
+  notify,
+  openPopup: (q) => small && small.openPopup(q),
+  closePopup: (proposalId) => small && small.closePopup(proposalId),
+  openNeeds: () => {
+    showWindow();
+    sendToWindow('agents:go', 'needs');
+  },
+  answer: (proposalId, yes) => questions.answer(proposalId, yes),
+  prefs,
+  locked: () => locked,
+  log: (message) => log.info(message),
+});
+
+/* Stay awake while they work: Windows may turn the screen off, but doesn't sleep in the middle of a job. */
+const keepAwake = () => {
+  const want = prefs().stayAwake && state.jobs.phase === 'working';
+  if (want && awakeBlocker === null) awakeBlocker = powerSaveBlocker.start('prevent-app-suspension');
+  else if (!want && awakeBlocker !== null) {
+    powerSaveBlocker.stop(awakeBlocker);
+    awakeBlocker = null;
+  }
+};
+
+/* Another program may hold the keys already; then register answers false and the settings say so. */
+const registerShortcut = (accelerator) => {
+  globalShortcut.unregisterAll();
+  let ok = false;
+  try {
+    ok = globalShortcut.register(accelerator, () => small && state.phase === 'connected' && small.openAsk());
+  } catch {
+    ok = false;
+  }
+  if (!ok) log.warn('the ask window keys are taken by another program');
+  setState({ shortcut: { accelerator, ok } });
+  return ok;
+};
+
+const tryOut = createTryOut({
+  ready: () => claude.ready(),
+  startJob: (options) => startJob({ ...options, log: (message) => log.info(`try-out: ${message}`) }),
+  dir: tryOutFolder,
+  model: process.env.AH_TRY_OUT_MODEL || null,
+  onStep: () => sendToWindow('agents:try-out', tryOut.snapshot()),
+  onChange: (snapshot) => setState({ tryOut: snapshot }),
   log: (message) => log.info(message),
 });
 
@@ -248,6 +391,7 @@ const refreshFolder = () => {
 const housekeeping = () => {
   const removed = records.prune();
   const removedDays = copies.pruneCopies(agentsFolder());
+  recordings.prune();
   if (removed || removedDays) log.info(`old records removed: ${removed} files, ${removedDays} days of copies`);
 };
 
@@ -343,9 +487,14 @@ const signOut = async ({ reason = null, callServer = true, deleteRecords = false
   secrets.clear();
   settings.set({ computerId: null });
   questions.clear();
+  alerts.clear();
   talk.clear();
+  resultCache.clear();
   setState({ phase: 'signedOut', error: reason ? { key: `errors.${reason}` } : null, notice: null, agents: { phase: 'idle', list: [] }, teams: { phase: 'idle', list: [] } });
-  if (deleteRecords) records.deleteAll();
+  if (deleteRecords) {
+    records.deleteAll();
+    recordings.deleteAll();
+  }
   else log.info(`signed out${reason ? ` (${reason})` : ''}`);
 };
 
@@ -572,9 +721,185 @@ ipcMain.handle('agents:cancel-sign-in', (event) => {
 ipcMain.handle('agents:sign-out', (event, deleteRecords) => (fromOwnWindow(event) ? signOut({ deleteRecords: deleteRecords === true }) : null));
 ipcMain.handle('agents:finish-setup', (event) => {
   if (!fromOwnWindow(event)) return null;
-  settings.set({ setupDone: true });
-  return setState({ setupDone: true });
+  settings.set({ setupDone: true, setupStep: 'done' });
+  return setState({ setupDone: true, setupStep: 'done' });
 });
+ipcMain.handle('agents:setup-step', (event, step) => {
+  if (!fromOwnWindow(event) || !preferences.SETUP_STEPS.includes(step)) return null;
+  settings.set({ setupStep: step });
+  return setState({ setupStep: step });
+});
+ipcMain.handle('agents:use-folder', (event) => {
+  if (!fromOwnWindow(event) || !refreshFolder().ok) return null;
+  settings.set({ folderChosen: true });
+  return setState({ folderChosen: true });
+});
+ipcMain.handle('agents:set-prefs', (event, patch) => {
+  if (!fromOwnWindow(event)) return { ok: false };
+  const clean = preferences.cleanPrefs(patch);
+  delete clean.shortcut;
+  if (!Object.keys(clean).length) return { ok: false };
+  settings.set(clean);
+  setState({ prefs: prefs() });
+  keepAwake();
+  return { ok: true };
+});
+ipcMain.handle('agents:capture-keys', (event, on) => {
+  if (!fromOwnWindow(event)) return null;
+  capturingKeys = on === true;
+  if (capturingKeys) globalShortcut.unregisterAll();
+  else if (!globalShortcut.isRegistered(prefs().shortcut)) registerShortcut(prefs().shortcut);
+  return null;
+});
+ipcMain.handle('agents:set-shortcut', (event, keys) => {
+  if (!fromOwnWindow(event) || !keys || typeof keys !== 'object') return { ok: false, reason: 'invalid' };
+  const accelerator = preferences.shortcutFromKeys(keys);
+  if (!accelerator) return { ok: false, reason: 'invalid' };
+  const before = prefs().shortcut;
+  if (registerShortcut(accelerator)) {
+    settings.set({ shortcut: accelerator });
+    setState({ prefs: prefs() });
+    if (capturingKeys) capturingKeys = false;
+    return { ok: true, accelerator };
+  }
+  if (capturingKeys) {
+    globalShortcut.unregisterAll();
+    setState({ shortcut: { accelerator: before, ok: true } });
+  } else {
+    registerShortcut(before);
+  }
+  return { ok: false, reason: 'taken', accelerator };
+});
+ipcMain.handle('agents:try-out', (event) => {
+  if (!fromOwnWindow(event)) return null;
+  tryOut.start().catch((error) => log.warn(`the try-out failed: ${error.message}`));
+  return null;
+});
+ipcMain.handle('agents:try-out-stop', (event) => (fromOwnWindow(event) ? tryOut.stop() : null));
+ipcMain.handle('agents:try-out-folder', async (event) => {
+  if (!fromOwnWindow(event) || !fs.existsSync(tryOutFolder)) return { ok: false };
+  return { ok: !(await shell.openPath(tryOutFolder)) };
+});
+
+const localSummary = (rec) => (rec ? {
+  runId: rec.runId, state: rec.state, agentName: rec.agentName, endedAt: rec.endedAt, startedAt: rec.startedAt,
+  made: rec.made || [], changed: rec.changed || [], folderShort: rec.folder ? folders.shortName(rec.folder) : '',
+  team: rec.team ? { teamName: rec.team.teamName || null, roster: rec.team.roster || [] } : null,
+  stepCount: Array.isArray(rec.steps) ? rec.steps.length : (rec.stepCount || 0),
+} : null);
+
+const realOrNull = (p) => {
+  try { return fs.realpathSync.native(p); } catch { return null; }
+};
+
+/* A file of the job, only inside the job's own folder of agents' files, and only one the job named. */
+const jobFile = (runId, file) => {
+  const rec = recordings.get(runId);
+  if (!rec || !rec.root || ![...(rec.made || []), ...(rec.changed || [])].includes(file)) return null;
+  const root = realOrNull(rec.root);
+  const full = root && realOrNull(path.resolve(rec.root, file));
+  if (!full || !folders.within(root, full)) return null;
+  return full;
+};
+
+ipcMain.handle('agents:recordings', (event) => (fromOwnWindow(event) ? recordings.list().map(localSummary) : []));
+ipcMain.handle('agents:recording', (event, runId) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(runId))) return null;
+  const rec = recordings.get(runId);
+  return rec ? { runId: rec.runId, team: rec.team, steps: rec.steps, startedAt: rec.startedAt, lastStepAt: rec.endedAt } : null;
+});
+ipcMain.handle('agents:result', async (event, runId) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(runId))) return null;
+  const rec = recordings.get(runId);
+  const fetched = state.phase === 'connected' ? await api.runDetail(runId) : { outcome: 'failed', job: null };
+  const job = fetched.outcome === 'ok' ? fetched.job : null;
+  resultCache.set(runId, { job });
+  let lessons = null;
+  if (job && OBJECT_ID.test(String(job.projectId || ''))) {
+    const listed = await api.listLessons(String(job.projectId));
+    lessons = { outcome: listed.outcome, list: listed.lessons };
+  }
+  return { outcome: fetched.outcome, job, local: localSummary(rec), lessons };
+});
+ipcMain.handle('agents:open-file', async (event, runId, file) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(runId)) || typeof file !== 'string' || file.length > 1024) return { ok: false };
+  const full = jobFile(runId, file);
+  if (!full || !fs.statSync(full).isFile()) return { ok: false };
+  if (RUNS_WHEN_OPENED.test(full)) {
+    shell.showItemInFolder(full);
+    return { ok: true };
+  }
+  return { ok: !(await shell.openPath(full)) };
+});
+ipcMain.handle('agents:open-folder', async (event, runId) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(runId))) return { ok: false };
+  const rec = recordings.get(runId);
+  const root = rec && rec.root && realOrNull(rec.root);
+  const folder = rec && rec.folder && realOrNull(rec.folder);
+  if (!root || !folder || !folders.within(root, folder)) return { ok: false };
+  return { ok: !(await shell.openPath(folder)) };
+});
+ipcMain.handle('agents:open-task', async (event, runId) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(runId))) return { ok: false };
+  const { job } = resultCache.get(runId) || {};
+  const taskId = job && job.task && String(job.task._id || '');
+  const projectId = job && String(job.projectId || '');
+  const { companyId } = api.identity();
+  const workspace = settings.get('workspace');
+  if (!OBJECT_ID.test(taskId) || !OBJECT_ID.test(projectId) || !OBJECT_ID.test(String(companyId || '')) || !/^https?:\/\//.test(String(workspace || ''))) return { ok: false };
+  await shell.openExternal(`${workspace}/#/${companyId}/project/${projectId}/p?task=${taskId}`);
+  return { ok: true };
+});
+ipcMain.handle('agents:lesson-add', async (event, runId, text, forTeam) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(runId)) || typeof text !== 'string') return { outcome: 'refused' };
+  const said = text.replace(/\s+/g, ' ').trim();
+  if (!said || said.length > 500) return { outcome: 'refused', code: 'text' };
+  const { job } = resultCache.get(runId) || {};
+  if (!job || !OBJECT_ID.test(String(job.projectId || ''))) return { outcome: 'refused', code: 'project' };
+  const body = { projectId: String(job.projectId), text: said };
+  if (forTeam === true && job.team && OBJECT_ID.test(String(job.team._id || ''))) body.teamId = String(job.team._id);
+  return api.addLesson(body);
+});
+ipcMain.handle('agents:lesson-delete', async (event, runId, lessonId) => {
+  if (!fromOwnWindow(event) || !LESSON_ID.test(String(lessonId))) return { outcome: 'refused' };
+  return api.deleteLesson(lessonId);
+});
+ipcMain.handle('agents:days', async (event) => (fromOwnWindow(event) ? api.agentDays(7) : { outcome: 'refused', days: null }));
+
+const fromSmall = (event) => Boolean(small && small.kindOf(event.sender));
+const validProposal = (proposalId) => OBJECT_ID.test(String(proposalId));
+
+ipcMain.handle('small:strings', (event) => (fromSmall(event) ? strings : null));
+ipcMain.handle('small:state', (event) => (fromSmall(event) ? smallState() : null));
+ipcMain.handle('small:question', (event, proposalId) => {
+  if (!fromSmall(event) || !validProposal(proposalId)) return null;
+  return questions.list().find((q) => q.proposalId === proposalId) || null;
+});
+ipcMain.handle('small:ask', (event, text, teamId) => {
+  if (!fromSmall(event) || typeof text !== 'string' || text.length > 4000 || state.phase !== 'connected') return { outcome: 'refused' };
+  const live = state.jobs.team && state.jobs.team.teamId;
+  const team = OBJECT_ID.test(String(teamId)) ? String(teamId) : (live || null);
+  return talk.send({ to: 'lead', text, teamId: team, name: '' });
+});
+ipcMain.handle('small:everyone', (event) => (fromSmall(event) ? talk.quick('everyone', { to: 'lead' }) : { outcome: 'refused' }));
+ipcMain.handle('small:pause', (event) => (fromSmall(event) ? pauseEveryone() : null));
+ipcMain.handle('small:carry-on', (event) => (fromSmall(event) ? carryOn() : null));
+ipcMain.handle('small:answer', (event, proposalId, yes) => {
+  if (!fromSmall(event) || !validProposal(proposalId) || typeof yes !== 'boolean') return { outcome: 'refused' };
+  return questions.answer(proposalId, yes);
+});
+ipcMain.handle('small:change', (event, proposalId, said) => {
+  if (!fromSmall(event) || !validProposal(proposalId) || typeof said !== 'string' || said.length > 2000) return { outcome: 'refused' };
+  return questions.change(proposalId, said);
+});
+ipcMain.handle('small:open', (event, page) => {
+  if (!fromSmall(event)) return null;
+  small.hide(event.sender);
+  showWindow();
+  if (SMALL_PAGES.includes(page)) sendToWindow('agents:go', page);
+  return null;
+});
+ipcMain.handle('small:hide', (event) => (fromSmall(event) ? small.hide(event.sender) : null));
 ipcMain.handle('agents:choose-folder', async (event) => {
   if (!fromOwnWindow(event)) return null;
   const picked = await dialog.showOpenDialog(mainWindow, { title: strings.folder.pickTitle, defaultPath: agentsFolder(), properties: ['openDirectory', 'createDirectory'] });
@@ -582,7 +907,8 @@ ipcMain.handle('agents:choose-folder', async (event) => {
   const chosen = picked.filePaths[0];
   const check = folders.checkFolder(chosen);
   if (!check.ok) return { ok: false, reason: check.reason };
-  settings.set({ folder: chosen });
+  settings.set({ folder: chosen, folderChosen: true });
+  setState({ folderChosen: true });
   refreshFolder();
   log.info(`a folder was chosen${check.cloud ? ` (in ${check.cloud})` : ''}`);
   jobLoop.check().catch(() => null);
@@ -779,6 +1105,8 @@ app.on('before-quit', (event) => {
 app.on('window-all-closed', () => {});
 
 app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  if (awakeBlocker !== null) powerSaveBlocker.stop(awakeBlocker);
   if (FPS_PROBE) {
     try { fs.rmSync(app.getPath('userData'), { recursive: true, force: true }); } catch {}
   }
@@ -791,10 +1119,15 @@ app.whenReady().then(() => {
   settings.ensureInstallId();
   const startWithWindows = settings.get('startWithWindows') !== false;
   applyStartWithWindows(startWithWindows);
+  const setupDone = settings.get('setupDone') === true;
+  const savedStep = settings.get('setupStep');
+  const setupStep = setupDone ? 'done' : (preferences.SETUP_STEPS.includes(savedStep) ? savedStep : (settings.get('workspace') ? 'connect' : 'asleep'));
   setState({
-    workspace: settings.get('workspace'), setupDone: settings.get('setupDone') === true, jobs: { ...state.jobs, paused: settings.get('paused') === true },
-    helpersAtOnce: clampAtOnce(settings.get('helpersAtOnce')), motion: motionAllowed(),
+    workspace: settings.get('workspace'), setupDone, setupStep, folderChosen: settings.get('folderChosen') === true, prefs: prefs(),
+    jobs: { ...state.jobs, paused: settings.get('paused') === true }, helpersAtOnce: clampAtOnce(settings.get('helpersAtOnce')), motion: motionAllowed(),
   });
+  powerMonitor.on('lock-screen', () => { locked = true; });
+  powerMonitor.on('unlock-screen', () => { locked = false; });
   nativeTheme.on('updated', refreshMotion);
   powerMonitor.on('suspend', () => {
     log.info('this computer goes to sleep');
@@ -811,7 +1144,15 @@ app.whenReady().then(() => {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'resources', 'traylogo.png')));
   tray.setToolTip(PRODUCT_NAME);
   tray.setContextMenu(trayMenu());
-  tray.on('click', showWindow);
+  small = createSmallWindows({
+    BrowserWindow, screen, preload: path.join(__dirname, 'smallPreload.js'), page: path.join(__dirname, '..', 'renderer', 'small.html'),
+    icon: path.join(__dirname, '..', 'resources', 'logo.png'), log: (message) => log.warn(message),
+  });
+  tray.on('click', (_event, bounds) => {
+    if (prefs().byClock && state.phase === 'connected' && state.setupDone) small.toggleTray(bounds || tray.getBounds());
+    else showWindow();
+  });
+  if (!FPS_PROBE) registerShortcut(prefs().shortcut);
 
   createWindow();
   log.info(`started ${app.getVersion()}`);

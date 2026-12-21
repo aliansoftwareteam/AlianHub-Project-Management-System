@@ -238,9 +238,38 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
     return { outcome: runOutcome(res), code: (res.body && res.body.code) || null, app: data.app || null, waiting: data.waiting === true };
   };
 
+  /* Answers `job` only for a run on a computer whose agent the caller owns. */
+  const runDetail = async (runId) => {
+    const res = await authorised('GET', `/api/v2/agents/runs/${encodeURIComponent(runId)}`);
+    const data = dataOf(res);
+    return { outcome: runOutcome(res), run: data.run || null, job: data.job || null };
+  };
+
+  const listLessons = async (projectId) => {
+    const res = await authorised('GET', `/api/v2/agents/lessons?projectId=${encodeURIComponent(projectId)}`);
+    const { lessons } = dataOf(res);
+    return { outcome: runOutcome(res), lessons: Array.isArray(lessons) ? lessons : [] };
+  };
+
+  const addLesson = async (body) => {
+    const res = await authorised('POST', '/api/v2/agents/lessons', body);
+    return { outcome: runOutcome(res), status: res.status, code: (res.body && res.body.code) || null, lesson: dataOf(res).lesson || null };
+  };
+
+  const deleteLesson = async (lessonId) => {
+    const res = await authorised('DELETE', `/api/v2/agents/lessons/${encodeURIComponent(lessonId)}`);
+    return { outcome: runOutcome(res) };
+  };
+
+  const agentDays = async (days = 7) => {
+    const res = await authorised('GET', `/api/v2/agents/days?days=${encodeURIComponent(days)}`);
+    const data = dataOf(res);
+    return { outcome: runOutcome(res), days: res.outcome === 'ok' ? data : null };
+  };
+
   const identity = () => ({ companyId: companyIdsFromToken(secrets.accessToken())[0] || null, userId: secrets.userId() });
 
-  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listTeams, draftTeam, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, identity };
+  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listTeams, draftTeam, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, identity };
 };
 
 module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };
