@@ -1,0 +1,39 @@
+const mongoose = require('mongoose');
+const { SCHEMA_TYPE } = require('../../Config/schemaType');
+const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const { ROLE_GUEST } = require('../../Config/roleTypes');
+const { ACTIVE_SEAT } = require('../../Config/seatStatus');
+const logger = require('../../Config/loggerConfig');
+
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
+const GUESTS_READ = 200;
+const REASON = 'a guest can read this task, so a comment on it always waits for the person\'s yes';
+
+/* Whether a guest of the workspace can open the task's project (Agents/scope decides, as for anyone). When it cannot be
+ * told, the answer is yes: asking once too often is safe, posting where a guest reads without a yes is not (PRD 11.5). */
+const guestCanReadTask = async (companyId, taskId) => {
+    if (!OBJECT_ID.test(String(taskId || ''))) return false;
+    try {
+        const guests = await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.COMPANY_USERS, data: [{ roleType: ROLE_GUEST, ...ACTIVE_SEAT }, { userId: 1 }, { limit: GUESTS_READ }],
+        }, 'find');
+        if (!guests || !guests.length) return false;
+        const task = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.TASKS, data: [{ _id: new mongoose.Types.ObjectId(String(taskId)) }, { ProjectID: 1 }] }, 'findOne');
+        if (!task || !task.ProjectID) return false;
+        const { visibleProjectIds } = require('./scope');
+        const projectId = String(task.ProjectID);
+        for (const guest of guests) {
+            // eslint-disable-next-line no-await-in-loop
+            if ((await visibleProjectIds(companyId, String(guest.userId))).includes(projectId)) return true;
+        }
+        return false;
+    } catch (e) {
+        logger.error(`[agent-guest-reach] task ${taskId}: ${e.message}`);
+        return true;
+    }
+};
+
+const COMMENT_KIND = 'comment';
+const isComment = (action) => require('./actionChoices').kindOf(action) === COMMENT_KIND;
+
+module.exports = { REASON, guestCanReadTask, isComment };

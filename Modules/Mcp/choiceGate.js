@@ -17,6 +17,9 @@ const agentOfPass = (ctx) => {
  * read, throw the audited refusal. */
 const heldByChoice = async (ctx, action) => {
     const agent = await agentOfPass(ctx);
+    // A job's agent reaches a connected app only where its owner switched that app on for it (PRD 18.2), read on every call.
+    const notTicked = agent ? require('../Agents/agentConnectors').refusalFor(agent.connectors, action) : '';
+    if (notTicked) throw await actions.refusal(ctx.companyId, ctx.actor, { action, params: {}, reason: notTicked, ip: ctx.ip, taint: ctx.taint });
     if (!actionChoices.hasChoices(agent)) return '';
     const chosen = actionChoices.choiceFor(agent, action);
     if (chosen.choice === actionChoices.CHOICE.SELF) return '';
@@ -24,4 +27,12 @@ const heldByChoice = async (ctx, action) => {
     throw await actions.refusal(ctx.companyId, ctx.actor, { action, params: {}, reason: chosen.reason, ip: ctx.ip, taint: ctx.taint });
 };
 
-module.exports = { heldByChoice };
+/* A job's comment on a task a guest can read waits for the person's yes, whatever the choice for comments (PRD 11.5). */
+const heldForGuests = async (ctx, action, params = {}) => {
+    if (!ctx || !ctx.token || !ctx.token.runId) return '';
+    const guestReach = require('../Agents/guestReach');
+    if (!guestReach.isComment(action) || !params.taskId) return '';
+    return (await guestReach.guestCanReadTask(ctx.companyId, params.taskId)) ? guestReach.REASON : '';
+};
+
+module.exports = { heldByChoice, heldForGuests };

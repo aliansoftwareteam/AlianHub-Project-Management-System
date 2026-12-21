@@ -32,7 +32,7 @@ const agentConnectors = require('./agentConnectors');
 // approve or decline racing the first finds the proposal already taken. A claim
 // nobody released is reaped to 'failed' (reapStuck) rather than re-applied.
 const REAPED_PREFIX = 'applying for more than ';
-const STATUS = Object.freeze({ PENDING: 'pending', APPLYING: 'applying', APPROVED: 'approved', EDITED: 'edited', DECLINED: 'declined', UNDONE: 'undone', FAILED: 'failed' });
+const STATUS = Object.freeze({ PENDING: 'pending', APPLYING: 'applying', APPROVED: 'approved', EDITED: 'edited', DECLINED: 'declined', UNDONE: 'undone', FAILED: 'failed', SUPERSEDED: 'superseded' });
 const STUCK_DEFAULT_MINUTES = 10;
 const REAPER = Object.freeze({ kind: 'human', userId: 'system', personName: 'System' });
 // 30s was a reflex window, not a review window: by the time a person opened the
@@ -98,9 +98,18 @@ const settleRun = async (companyId, p, { decision, applied, reason, outcome }) =
     await runs.finish(companyId, p.runId, { status: runs.STATUS.DONE, outcome, onlyIf: runs.STATUS.WAITING }).catch(() => {});
 };
 
+/* Answers once the owner of a computer run behind it has been told too (./computerQuestions.js); it never throws. */
 const emit = (companyId, proposal) => {
     const shown = connectorWrites.shownTo(proposal && typeof proposal.toObject === 'function' ? proposal.toObject() : proposal);
     socketEmitter.emit('update', { type: 'update', module: 'agent', companyId: String(companyId), data: { kind: 'proposal', proposal: shown }, updatedFields: { kind: 'proposal' }, actor: { kind: 'agent' }, depth: 1 });
+    return require('./computerQuestions').tellRunOwner(companyId, proposal);
+};
+
+/* Whether approving can be taken back (PRD 11.6): AlianHub's own reversible changes can; anything sent to a connected app cannot. */
+const undoableOf = (changes) => {
+    const list = Array.isArray(changes) ? changes : [];
+    if (!list.length || connectorWrites.hasWrite(list)) return false;
+    return list.every((c) => (c && c.rating ? c.rating.reversible !== false : Boolean(registry.get(c && c.action) && registry.get(c.action).undoable)));
 };
 
 /* Validate the change list: every entry must be a registry action and pass the
@@ -167,7 +176,7 @@ const connectionOwnerOf = (source, requestedBy, connectionOwner) => String((sour
 
 const CALLER_OF_SOURCE = Object.freeze({ [SOURCE_MCP]: 'mcp', [SOURCE_ASK]: 'chat' });
 
-const create = async (companyId, { agent, runId, taskId, taskIds, projectId, what, why, changes, gate, priority, cost, taint: marker, source, requestedBy, tokenId, tokenProjectIds, allowedActions, oauthClientId, oauthGrantId, finding, connectionOwner, askThreadId }) => {
+const create = async (companyId, { agent, runId, computerId, taskId, taskIds, projectId, what, why, changes, gate, priority, cost, taint: marker, source, requestedBy, tokenId, tokenProjectIds, allowedActions, oauthClientId, oauthGrantId, finding, connectionOwner, askThreadId }) => {
     const check = validateChanges(changes);
     if (!check.valid) throw Object.assign(new Error(check.reason), { status: 400 });
     const marked = await connectorWrites.markApprovalReads(companyId, connectionOwnerOf(source, requestedBy, connectionOwner), changes);
@@ -188,6 +197,8 @@ const create = async (companyId, { agent, runId, taskId, taskIds, projectId, wha
                 what: proposalText.titleOf(what, prepared), why: proposalText.reasonOf(appChoice ? `${agentConnectors.appChoiceReason(appChoice)} ${why || ''}` : why),
                 changes: prepared.map((c) => ({ action: c.action, params: planFiling.storedParams(c.action, c.params || {}), label: proposalText.labelOf(c), reversible: Boolean(registry.get(c.action) && registry.get(c.action).undoable), rating: c.rating || null, ...(c.remember ? { remember: c.remember } : {}), ...(c.approval ? { approval: true } : {}), ...(c.card ? { card: c.card } : {}), ...(c.targets && c.targets.length ? { targets: c.targets } : {}) })),
                 status: STATUS.PENDING, gate: gateOf(changes, gate), priority: priority || 'normal', cost: cost || null, auditIds: [],
+                undoable: undoableOf(prepared),
+                ...(computerId ? { computerId: String(computerId) } : {}),
                 ...(owner ? { connectionOwner: owner } : {}),
                 ...(owner && source === SOURCE_ASK && askThreadId ? { askThreadId: String(askThreadId) } : {}),
                 ...(marker && marker.reason ? { taint: { sources: Array.isArray(marker.sources) ? marker.sources : [], reason: String(marker.reason).slice(0, 2000) } } : {}),
@@ -196,7 +207,7 @@ const create = async (companyId, { agent, runId, taskId, taskIds, projectId, wha
             },
         }, 'save');
     });
-    emit(companyId, saved);
+    await emit(companyId, saved);
     return saved;
 };
 
@@ -335,7 +346,7 @@ const setStatus = async (companyId, id, set, { onlyIf, matching = {} } = {}) => 
     const updated = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.AGENT_PROPOSALS, data: [filter, { $set: set }, { returnDocument: 'after' }],
     }, 'findOneAndUpdate');
-    if (updated) emit(companyId, updated);
+    if (updated) await emit(companyId, updated);
     return updated;
 };
 
@@ -491,6 +502,18 @@ const decline = async (companyId, id, { decider, ip, reason }) => {
     return { proposal: updated };
 };
 
+/* "Change it" (PRD 11.2): the person's words go back to the agent, which files a new version as a new proposal; this one
+ * is closed so it can never be approved. Only a waiting proposal is closed; one already decided answers 409. */
+const supersede = async (companyId, id, { decider, words, ip }) => {
+    const p = await get(companyId, id);
+    if (!p) return { error: 'Proposal not found.', status: 404 };
+    if (p.status !== STATUS.PENDING) return alreadyDecided(companyId, id);
+    const updated = await setStatus(companyId, id, { status: STATUS.SUPERSEDED, decidedBy: decider.userId, decidedAt: new Date(), changeWords: words }, { onlyIf: STATUS.PENDING });
+    if (!updated) return alreadyDecided(companyId, id);
+    await audit.recordProposalDecision(companyId, decider, { proposalId: id, decision: STATUS.SUPERSEDED, agentName: p.agentName, runId: p.runId, ip });
+    return { proposal: updated };
+};
+
 /* A change a standing approval applied (./standingApprovals) is kept as a proposal its maker already approved,
  * so it is listed as done and undone the way an approval made by hand is. */
 const fileApplied = async (companyId, { rule, action, params, auditId, why }) => {
@@ -590,4 +613,4 @@ const reapStuck = async (companyId, { olderThanMs = stuckThresholdMs(), now = ne
     return { reaped };
 };
 
-module.exports = { STATUS, REASON, SOURCE_MCP, SOURCE_SYSTEM, SOURCE_ASK, SYSTEM_DECIDER, REAPED_PREFIX, UNDO_WINDOW_MS, GATE_OWNER_ADMIN, DECLINE_REASONS, validateChanges, create, tagAskThread, list, get, approve, decline, withdraw, undoApproval, fileApplied, bucketOf, reapStuck, stuckThresholdMs };
+module.exports = { undoableOf, supersede, STATUS, REASON, SOURCE_MCP, SOURCE_SYSTEM, SOURCE_ASK, SYSTEM_DECIDER, REAPED_PREFIX, UNDO_WINDOW_MS, GATE_OWNER_ADMIN, DECLINE_REASONS, validateChanges, create, tagAskThread, list, get, approve, decline, withdraw, undoApproval, fileApplied, bucketOf, reapStuck, stuckThresholdMs };

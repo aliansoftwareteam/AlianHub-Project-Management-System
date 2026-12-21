@@ -47,7 +47,10 @@ const tellTheOwner = (companyId, { userId, computerId }) => {
 
 /* What the owner's PC acts on (Modules/Agents/computerRuns.js): only ids, which it reads again through the API. */
 const AGENTS_CHANGED = 'agents.changed';
-const PC_NOTES = Object.freeze({ 'run.waiting': ['runId', 'agentId'], 'run.stop': ['runId', 'computerId'], 'computer.removed': ['computerId'], [AGENTS_CHANGED]: ['agentId'], 'teams.changed': ['teamId'] });
+const PC_NOTES = Object.freeze({
+    'run.waiting': ['runId', 'agentId'], 'run.stop': ['runId', 'computerId'], 'computer.removed': ['computerId'], [AGENTS_CHANGED]: ['agentId'], 'teams.changed': ['teamId'],
+    'run.talk': ['runId', 'agentId'], 'proposal.changed': ['proposalId', 'status', 'runId'], 'proposal.change': ['proposalId', 'runId', 'agentId', 'words'],
+});
 
 const tellTheOwnersPc = (companyId, data) => {
     const owner = String(data.userId || '');

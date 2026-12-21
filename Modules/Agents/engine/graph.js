@@ -14,6 +14,7 @@ const spendGuard = require('../spendGuard');
 const revisions = require('../revisions');
 const taint = require('../taint');
 const proposalText = require('../proposalText');
+const guestReach = require('../guestReach');
 const { FEATURES } = require('../../AICore/features');
 const { failureOf } = require('../../AICore/providerError');
 const providerContext = require('../../AICore/providerContext');
@@ -172,7 +173,11 @@ async function review(state, config) {
         const direct = policy.isMentionReply({ agent, action: change.action, params: change.params, run, task });
         let decided = { decision: policy.DECISION.PROPOSE, reason: '', rating: change.rating };
         if (direct) decided = policy.mentionReply(change.rating);
-        else if (reviewing) decided = policy.decide({ agent, action: change.action, params: change.params, rating: change.rating, run, task, targetProjectId: targets.has(namedTaskOf(change)) ? targets.get(namedTaskOf(change)) : null });
+        else if (reviewing) {
+            // eslint-disable-next-line no-await-in-loop
+            const guestReadable = guestReach.isComment(change.action) && await guestReach.guestCanReadTask(companyId, namedTaskOf(change) || String(task._id));
+            decided = policy.decide({ agent, action: change.action, params: change.params, rating: change.rating, run, task, targetProjectId: targets.has(namedTaskOf(change)) ? targets.get(namedTaskOf(change)) : null, guestReadable });
+        }
         // eslint-disable-next-line no-await-in-loop
         const verdict = await heldByProject(change, decided);
         if (reviewing || direct || verdict !== decided) decisions.push({ action: change.action, decision: verdict.decision, reason: verdict.reason, rating: verdict.rating, at: new Date() });

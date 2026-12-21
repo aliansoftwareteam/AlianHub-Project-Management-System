@@ -11,7 +11,7 @@ const { hasScope } = require('../ApiTokens/helpers/apiTokenRules');
 const performanceRead = require('../Agents/performanceRead');
 const scopes = require('./scopes');
 const { heldForApproval, describedFor } = require('./taintHold');
-const { heldByChoice } = require('./choiceGate');
+const { heldByChoice, heldForGuests } = require('./choiceGate');
 const projectPolicy = require('../Agents/projectPolicy');
 const taskReads = require('../Agents/taskReads');
 const visibility = require('./visibility');
@@ -419,7 +419,8 @@ const readied = async (ctx, tool, args) => {
     }
     // A refusal by the project is left to perform(), which gives the registry's and the holder's refusals first.
     const rule = await projectPolicy.ask({ companyId: ctx.companyId, actor: ctx.actor, action: tool.action, params, taint: ctx.taint, standing: true });
-    return { params, rule, held: tainted || chosen || (rule.decision === projectPolicy.DECISION.PROPOSE ? rule.reason : '') };
+    const forGuests = tainted || chosen ? '' : await heldForGuests(ctx, tool.action, params);
+    return { params, rule, held: tainted || chosen || forGuests || (rule.decision === projectPolicy.DECISION.PROPOSE ? rule.reason : '') };
 };
 
 const resolved = async (ctx, name) => {

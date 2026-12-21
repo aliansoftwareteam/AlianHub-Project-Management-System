@@ -158,12 +158,23 @@ const changedFields = (before, set) => Object.fromEntries(Object.entries(set).fi
 
 const AUDIENCE_KEYS = Object.freeze(['visibility', 'sharedWith']);
 
-/* Narrowing who may use an agent takes effect at once; every other change to an approved agent waits. */
+const tickedKeys = (connectors) => (Array.isArray(connectors) ? connectors : []).flatMap((entry) => (entry && Array.isArray(entry.tools) ? entry.tools.map(String) : []));
+
+/* Taking apps away from an agent only narrows it. */
+const narrowsApps = (before, connectors) => {
+    const held = new Set(tickedKeys(before.connectors));
+    return tickedKeys(connectors).every((key) => held.has(key));
+};
+
+/* Narrowing who may use an agent, or the apps it may use, takes effect at once; every other change to an approved agent waits. */
 const splitEdit = (before, set) => {
+    const appsNow = set.connectors !== undefined && narrowsApps(before, set.connectors) ? { connectors: set.connectors } : {};
     const reach = Object.fromEntries(Object.entries(set).filter(([key]) => AUDIENCE_KEYS.includes(key)));
-    const rest = Object.fromEntries(Object.entries(set).filter(([key]) => !AUDIENCE_KEYS.includes(key)));
-    if (!Object.keys(reach).length || audience.widens(before, reach)) return { now: {}, later: set };
-    return { now: reach, later: rest };
+    const rest = Object.fromEntries(Object.entries(set).filter(([key]) => !AUDIENCE_KEYS.includes(key) && !(key in appsNow)));
+    if (!Object.keys(reach).length || audience.widens(before, reach)) {
+        return Object.keys(appsNow).length ? { now: appsNow, later: { ...reach, ...rest } } : { now: {}, later: set };
+    }
+    return { now: { ...reach, ...appsNow }, later: rest };
 };
 
 const roleNameOf = (key) => {

@@ -1346,6 +1346,8 @@ const schema = {
         commentId: { type: String, required: false },
         // When the owner was told the PC has been silent for a day, so they are told once.
         offlineToldAt: { type: Date, required: false },
+        // [{ from: person | agent, agentId, agentName, text, at }] — the person's talk with the job's team, read by the run's owner alone (Agents/computerTalk.js)
+        talk: { type: Array, default: undefined, required: false },
     },
     // Modules/Agents/schedules — when an L3 agent runs a report, and as whom
     agentSchedules: {
@@ -1558,8 +1560,13 @@ const schema = {
         why: { type: String, required: false },
         // [{ action, params, label, reversible }] — every action a registry key
         changes: { type: Array, default: [], required: false },
-        // pending | applying | approved | edited | declined | undone | failed
+        // pending | applying | approved | edited | declined | undone | failed | superseded
         status: { type: String, default: 'pending', required: true },
+        // The PC whose job filed it (Agents/computerQuestions.js), and whether approving it can be undone (PRD 11.6).
+        computerId: { type: String, required: false },
+        undoable: { type: Boolean, required: false },
+        // "Change it": the person's words sent back to the agent when this version was superseded.
+        changeWords: { type: String, required: false },
         gate: { type: String, required: false },
         priority: { type: String, required: false },
         decidedBy: { type: String, required: false },

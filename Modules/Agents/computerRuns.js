@@ -350,4 +350,4 @@ const markSilent = async (companyId, now = new Date()) => {
     return { marked };
 };
 
-module.exports = { STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, viewOf, tellOwner, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, setState, stampAlive, markSilent };
+module.exports = { STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, viewOf, tellOwner, ownedRun, ownerOfRun, textOf, taskOf, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, setState, stampAlive, markSilent };

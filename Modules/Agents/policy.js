@@ -28,7 +28,14 @@ const escalations = (rating) => [
     rating.money ? 'touches money' : '',
 ].filter(Boolean);
 
-const decide = ({ agent = {}, action, params = {}, rating = null, run = null, task = null, targetProjectId = null }) => {
+/* `guestReadable`: a guest can read the task the change is on (./guestReach.js); a comment there always waits for a yes. */
+const decide = (args) => {
+    const decided = decideByRules(args);
+    if (decided.decision !== DECISION.ACT || !args.guestReadable || !require('./guestReach').isComment(args.action)) return decided;
+    return { ...decided, decision: DECISION.PROPOSE, reason: require('./guestReach').REASON };
+};
+
+function decideByRules({ agent = {}, action, params = {}, rating = null, run = null, task = null, targetProjectId = null }) {
     const key = String(action || '');
     const out = (decision, reason) => ({ decision, reason, rating: isComplete(rating) ? { ...rating } : null });
     const refuse = (reason) => out(DECISION.REFUSE, reason);
@@ -66,7 +73,7 @@ const decide = ({ agent = {}, action, params = {}, rating = null, run = null, ta
     const target = targetProjectId === null || targetProjectId === undefined ? projectId : String(targetProjectId);
     if (routed && run.projectId && target !== String(run.projectId)) return out(DECISION.PROPOSE, `${key} changes something outside the project this run is for; ${taint.reasonFor(run)}`);
     return out(DECISION.ACT, `${key} is a reversible task-scoped write with no money in it`);
-};
+}
 
 /* The built-in Workspace Guide is asked by a mention, so its one reply comment on that task posts at any autonomy;
  * every other write it makes still goes through decide(). */
