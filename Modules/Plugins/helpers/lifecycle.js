@@ -15,8 +15,7 @@ const { checkConfig, settingsFieldsOf } = require('./settingsFields');
 const BUNDLED_DIR = path.join(__dirname, '..', 'bundled');
 const CACHE_PREFIX = 'plugins';
 const cacheKey = (companyId) => `${CACHE_PREFIX}:${companyId}`;
-const timeTrackingKey = (companyId) => `timeTracking:${companyId}`;
-const clearPluginCache = (companyId) => myCache.del([cacheKey(companyId), timeTrackingKey(companyId)]);
+const clearPluginCache = (companyId) => myCache.del(cacheKey(companyId));
 const plain = (row) => (row && typeof row.toObject === 'function' ? row.toObject() : row);
 const failure = (message, statusCode, extra = {}) => Object.assign(new Error(message), { statusCode, ...extra });
 
@@ -323,7 +322,6 @@ module.exports = {
     updatePlugin,
     withUpdates,
     clearPluginCache,
-    timeTrackingKey,
     bundledManifests,
     seedBundled,
 };

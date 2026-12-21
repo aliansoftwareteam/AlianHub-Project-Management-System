@@ -2,7 +2,6 @@ jest.mock('../utils/mongo-handler/mongoQueries', () => ({ MongoDbCrudOpration: j
 jest.mock('../Modules/service', () => ({ SendEmail: jest.fn() }));
 jest.mock('../Modules/TimeSheet/helpers/reminderSettings', () => ({ getCompanySettings: jest.fn() }));
 jest.mock('../Config/loggerConfig', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
-jest.mock('../Modules/Plugins/helpers/timeTracking', () => ({ isOn: jest.fn(async () => true) }));
 
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const { SendEmail } = require('../Modules/service');

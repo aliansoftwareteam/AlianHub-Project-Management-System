@@ -12,7 +12,6 @@ jest.mock('../utils/mongo-handler/mongoQueries', () => ({ MongoDbCrudOpration: j
 jest.mock('../Modules/service', () => ({ SendEmail: jest.fn() }));
 jest.mock('../Modules/TimeSheet/helpers/reminderSettings', () => ({ getCompanySettings: jest.fn() }));
 jest.mock('../Config/loggerConfig', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
-jest.mock('../Modules/Plugins/helpers/timeTracking', () => ({ isOn: jest.fn(async () => true) }));
 // Every day is a working day here, so the suite passes whatever day it runs on; tests/working-days-reminders.test.js covers the days off.
 jest.mock('../Modules/Company/helpers/companyWeek', () => ({ companyWorkingDays: jest.fn(async () => [0, 1, 2, 3, 4, 5, 6]) }));
 
@@ -21,7 +20,6 @@ const { SendEmail } = require('../Modules/service');
 const reminderSettings = require('../Modules/TimeSheet/helpers/reminderSettings');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
 const ctrl = require('../Modules/TimeSheet/controller/timeReminders');
-const timeTracking = require('../Modules/Plugins/helpers/timeTracking');
 
 // Per-company fixtures. userId === global users _id (the frontend saves
 // company_users.userId, which equals users._id — the value matched here).
@@ -86,14 +84,6 @@ describe('📧 TIME REMINDERS - delivery scoping', () => {
         const res = await ctrl.sendTimeRemindersForCompany('companyA');
         expect(SendEmail).not.toHaveBeenCalled();
         expect(res).toMatchObject({ reminded: 0, total: 0, skipped: 'disabled' });
-    });
-
-    test('a workspace with the Time Tracking plugin off sends nothing', async () => {
-        timeTracking.isOn.mockResolvedValueOnce(false);
-        reminderSettings.getCompanySettings.mockResolvedValue({ enabled: true, userIds: ['u1'] });
-        const res = await ctrl.sendTimeRemindersForCompany('companyA');
-        expect(SendEmail).not.toHaveBeenCalled();
-        expect(res).toMatchObject({ reminded: 0, total: 0, skipped: 'time-tracking-off' });
     });
 
     test('enabled but no recipients selected sends nothing', async () => {

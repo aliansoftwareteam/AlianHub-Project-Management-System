@@ -185,12 +185,11 @@ describe('bundled plugins', () => {
     });
 
     it('tries again on the next list when the first run failed', async () => {
-        const savedIds = () => saves().map(([, { data }]) => data.pluginId);
         MongoDbCrudOpration.mockRejectedValueOnce(new Error('db down'));
         await lifecycle.seedBundled(THIRD);
-        expect(savedIds()).not.toContain('alianhub-pdf-tools');
+        expect(saves()).toHaveLength(0);
         await lifecycle.seedBundled(THIRD);
-        expect(savedIds()).toContain('alianhub-pdf-tools');
+        expect(saves()).toHaveLength(1);
     });
 });
 

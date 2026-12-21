@@ -99,8 +99,6 @@ export function useCustomComposable() {
             return false;
         }
 
-        if(app === 'TimeTracking' && Store.getters['plugins/timeTrackingOn'] === false) return null;
-
         const checkProject = projectForApps(projectData);
 
         if(!checkProject?.apps) return false;
@@ -137,7 +135,6 @@ export function useCustomComposable() {
     // upgrade state.
     function getAppState(app = null, projectData) {
         if(app === null) return 'disabled';
-        if(app === 'TimeTracking' && Store.getters['plugins/timeTrackingOn'] === false) return 'disabled';
 
         const currentCompany = computed(() => Store.getters["settings/selectedCompany"]);
         const planFeature = currentCompany.value?.planFeature || {};

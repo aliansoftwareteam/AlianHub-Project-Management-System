@@ -151,7 +151,6 @@ import ListRowActions from "./ListRowActions.vue";
 import { openTemplateDialog } from "@/components/molecules/TaskTemplates/taskTemplates";
 import TaskTagCell from "@/components/molecules/TagList/TaskTagCell.vue";
 import { timerState, isTimerFor, elapsedSeconds } from "@/components/organisms/TaskDetailOverlay/useTaskTimer";
-import store from "@/store";
 import { taskRisk } from "@/views/Projects/composables/taskRisk";
 import { isClosedTask, subtaskProgress, subtaskTotal } from "./subtaskProgress";
 import { taskNavAttrs } from "@/components/organisms/TaskDetailOverlay/taskNavigation";
@@ -237,7 +236,7 @@ const riskTitle = computed(() => {
     }, top.total || 0)}`;
 });
 
-const tracking = computed(() => Boolean(timerState.entry) && isTimerFor(props.data._id) && store.getters["plugins/timeTrackingOn"] !== false);
+const tracking = computed(() => Boolean(timerState.entry) && isTimerFor(props.data._id));
 const timerText = computed(() => {
     const total = elapsedSeconds.value;
     const h = Math.floor(total / 3600);
