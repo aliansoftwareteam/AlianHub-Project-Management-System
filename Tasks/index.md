@@ -124,3 +124,4 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 126 | Connectors — URL per connection, no sign-in and API keys, plus MCP apps | active | medium | 124 | active/126-connectors-variable-url-nosignin-apikey |
 | 127 | Move the runtime from Node 20 to Node 24 LTS | active | high | — | active/127-node-24-runtime |
 | 128 | Move to MongoDB driver 7.8+ and Mongoose 9 (CVE-2026-126837) | active | high | — | active/128-mongodb-driver-7-mongoose-9 |
+| 129 | Task Planning — Saturday is missing from the planning calendar | active | medium | — | active/129-task-planning-saturday-hours |
