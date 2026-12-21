@@ -162,6 +162,19 @@
                         <TaskFlagIcon :size="13" class="pft__flag-icon" />
                         <span>{{ $t('TaskFlag.filter') }}</span>
                     </button>
+                    <button
+                        v-if="epicsPanel && epicsPanel.available.value"
+                        type="button"
+                        class="pft__ctl pft__pill"
+                        :class="{ 'is-active': epicsPanel.open.value }"
+                        :aria-pressed="epicsPanel.open.value"
+                        :title="$t('Epics.panel_toggle_hint')"
+                        data-test="epics-panel-toggle"
+                        @click="filtersOpen = false; epicsPanel.toggle()"
+                    >
+                        <ShellIcon name="layers" :size="14" />
+                        <span>{{ $t('Epics.panel_title') }}</span>
+                    </button>
                 </template>
                 <span v-else class="pft__mode-chip">{{ $t('ProjectSlider.archived_list') }}</span>
                 <DropDown mode="menu" id="more_features" themed :title="$t('Projects.more_features')" :zIndex="sheetMode ? SHEET_MENU_Z : 10">
@@ -246,7 +259,7 @@
 </template>
 
 <script setup>
-import { ref, computed, defineProps, defineEmits, watch } from 'vue';
+import { ref, computed, defineProps, defineEmits, inject, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { canUseAi } from "@/composable/aiAvailability";
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
@@ -370,6 +383,8 @@ const emit = defineEmits([
     'defaultMonth',
     'openEpics',
 ]);
+
+const epicsPanel = inject('epicsPanel', null);
 
 const assigneeFilterCount = computed(() => props.filterUsers.filter((x) => x !== props.userId).length);
 

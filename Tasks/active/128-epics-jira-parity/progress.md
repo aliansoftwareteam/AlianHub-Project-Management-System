@@ -14,7 +14,13 @@
   - [x] 2.2 `newEpicDates` (D-9) and `sortIndexBetween` in `epicTimeline.js`
   - [x] 2.3 i18n keys and backfill; tests `epic-timeline-create`, `epicTimelineCreate.spec.js`; lint, `i18n:check`, `style:check`
   - [ ] 2.4 Checked in the running app
-- [ ] PR 3 `feat(epics): epics panel in list and board` (R10–R13)
+- [x] PR 3 `feat(epics): epics panel in list and board` (R10–R13) (committed on `feat/epics`, not pushed)
+  - [x] 3.1 `EpicsSidePanel.vue` (own lazy chunk `epics-panel`) reading `projectEpics.js`; "Epics" toggle in `ProjectFiltersToolbar.vue` for List and Board; open/closed in `localStorage` (`epics.panel.<user>.<project>`); a sheet at 767 px and under
+  - [x] 3.2 Click to filter through `useProjectSearch.applyViewState`, replacing only the Epic row (`epicsPanel.js` `withEpicFilter`, `chosenEpic`)
+  - [x] 3.3 Drop zones on every epic and "No epic": the dragged task is read from its `data-task-nav` on `dragstart`; one task → `/epics/assign`, ticked tasks → `/epics/assign-many`; viewers get no drop
+  - [x] 3.4 "+ New epic" input and ⋯ menu (Create task in epic, Mark as done, Open epic, Edit → the epic page opens with its form, `?edit=1`)
+  - [x] 3.5 i18n keys and backfill; tests `epic-panel`, `epicsSidePanel.spec.js`; lint, `i18n:check`, `style:check`
+  - [ ] 3.6 Checked in the running app (List and Board drag onto the panel needs a browser)
 - [ ] PR 4 `feat(epics): epic on board cards` (R14)
 - [ ] PR 5 `feat(epics): epic report` (R15–R17)
 - [ ] PR 6 `feat(automations): epic status automation` (R18–R20)
@@ -22,7 +28,7 @@
 
 ## Last step
 
-PR 2 committed locally on `feat/epics`. Next: PR 3 (Epics panel in List and Board).
+PR 3 committed locally on `feat/epics`. Next: PR 4 (epic chip on Board cards).
 
 ## Blockers
 
@@ -50,3 +56,4 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
 - Prinsa: "implementation chalu kar" — PRD and D-7 to D-13 taken as proposed; task moved to `active`.
 - PR 1: Epic mode is not offered on the personal list (it has no Epics tab). The Epic select reads `GET /api/v2/epics?projectId=` once per project while the form is open in Task mode, as 12.1 allows.
 - PR 2: a click on a bar is a pointer release before the bar moved a whole day; a drag back to its place neither saves nor opens. A new epic is added to the list at once and its bar scrolled into view, then the list is read again.
+- PR 3: the panel is mounted by `Projects.vue` beside the view, not inside `ListView.vue` / `BoardView.vue` as section 10 says: inside them it would vanish whenever a filter left the view empty, and the click that undoes the filter is in the panel. "No epic" shows no count: `projectEpics.js` has none, and 12.1 allows no new request (a count would need the server to return it with the epics).

@@ -381,3 +381,7 @@
   padding: 0!important;
   cursor: pointer!important;
 }
+.list-view-body--epics { position: relative; }
+@media (min-width: 768px) {
+  .list-view-body--epics > .epics-panel-view { width: calc(100% - 280px) !important; }
+}

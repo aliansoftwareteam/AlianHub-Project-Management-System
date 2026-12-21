@@ -154,6 +154,7 @@ const props = defineProps({
     epicId: { type: String, required: true },
     projectData: { type: Object, required: true },
     canEdit: { type: Boolean, default: false },
+    startEditing: { type: Boolean, default: false },
 });
 const emit = defineEmits(['back']);
 
@@ -249,6 +250,10 @@ watch([() => props.epicId, () => props.projectData?._id], () => {
     filter.value = null;
     reload();
 }, { immediate: true });
+
+watch(epic, (shown, was) => {
+    if (shown && !was && props.startEditing && editable.value) editing.value = true;
+});
 
 function reloadAll() {
     reload();

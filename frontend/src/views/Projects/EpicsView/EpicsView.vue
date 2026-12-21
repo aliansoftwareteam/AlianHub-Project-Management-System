@@ -1,6 +1,6 @@
 <template>
     <div class="ah-page ev">
-        <EpicDetail v-if="openId" :epicId="openId" :projectData="projectData" :canEdit="canEdit" @back="closeEpic" />
+        <EpicDetail v-if="openId" :epicId="openId" :projectData="projectData" :canEdit="canEdit" :startEditing="route.query.edit === '1'" @back="closeEpic" />
         <template v-else>
         <div class="ev__bar">
             <input
@@ -283,6 +283,7 @@ const openEpic = (epic) => router.push({ query: { ...route.query, epic: String(e
 function closeEpic() {
     const query = { ...route.query };
     delete query.epic;
+    delete query.edit;
     router.push({ query });
 }
 
