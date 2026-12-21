@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+// Claude Code PreToolUse hook: every file tool stays inside AH_FENCE_ROOT and never opens a key or password file.
+// Run as a hook it reads the tool call on stdin; required as a module it exports decide() for the unit tests.
+const fs = require('fs');
+const path = require('path');
+
+const IS_WINDOWS = process.platform === 'win32';
+
+const DENIED_NAMES = [
+    /^\.env(\..*)?$/i,
+    /^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/i,
+    /\.(pem|key|pfx|p12|kdbx|kdb|ppk|keychain|gpg|asc|jks|keystore)$/i,
+    /^\.(npmrc|netrc|pgpass|git-credentials|htpasswd)$/i,
+    /^(credentials|secrets?)(\.json|\.ya?ml)?$/i,
+    // A shortcut names a place outside; Claude reads its bytes, but an agent has no business with one.
+    /\.(lnk|url)$/i,
+];
+const DENIED_DIRS = /^(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker)$/i;
+
+const FILE_TOOLS = { Read: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', Write: 'file_path', NotebookEdit: 'notebook_path', NotebookRead: 'notebook_path' };
+const SEARCH_TOOLS = { Glob: 'pattern', Grep: 'glob' };
+
+// path.relative compares without case on Windows.
+const within = (root, candidate) => {
+    const rel = path.relative(root, candidate);
+    return rel === '' || (!path.isAbsolute(rel) && rel.split(/[\\/]/)[0] !== '..');
+};
+
+/* The raw text is judged before anything resolves it: Windows quietly rewrites these forms into other places. */
+const rawProblem = (raw) => {
+    if (typeof raw !== 'string' || !raw.trim()) return 'no path';
+    if (/\p{Cc}/u.test(raw)) return 'a control character in the path';
+    if (/^[\\/]{2}/.test(raw)) return 'a network or device path';
+    const colon = raw.indexOf(':', IS_WINDOWS && /^[A-Za-z]:/.test(raw) ? 2 : 0);
+    if (colon !== -1) return 'a stream name or a second drive in the path';
+    const segments = raw.split(/[\\/]+/).filter(Boolean);
+    if (segments.some((s) => s !== '.' && s !== '..' && /[. ]$/.test(s))) return 'a name ending in a dot or a space';
+    if (segments.some((s) => /~\d/.test(s))) return 'a short 8.3 name';
+    if (/[*?<>|"]/.test(raw)) return 'a wildcard in a file path';
+    return '';
+};
+
+const nameProblem = (full) => {
+    const segments = full.split(/[\\/]+/).filter(Boolean);
+    const base = segments[segments.length - 1] || '';
+    if (DENIED_NAMES.some((re) => re.test(base))) return `a protected file (${base})`;
+    if (segments.some((s) => DENIED_DIRS.test(s))) return 'a protected folder';
+    return '';
+};
+
+/* The real place: the nearest part that exists, with junctions, symbolic links and 8.3 names resolved, plus the rest. */
+const realPlace = (lexical) => {
+    let existing = lexical;
+    const rest = [];
+    for (;;) {
+        try {
+            const real = fs.realpathSync.native(existing);
+            return rest.length ? path.join(real, ...rest.reverse()) : real;
+        } catch (e) {
+            const parent = path.dirname(existing);
+            if (parent === existing) return null;
+            rest.push(path.basename(existing));
+            existing = parent;
+        }
+    }
+};
+
+const checkPath = (raw, { root, cwd, kind }) => {
+    const problem = rawProblem(raw);
+    if (problem) return problem;
+    const lexical = path.resolve(cwd || root, raw);
+    if (!within(root, lexical)) return 'outside the folder';
+    const named = nameProblem(lexical);
+    if (named) return named;
+    const real = realPlace(lexical);
+    if (!real) return 'a path that cannot be resolved';
+    if (!within(root, real)) return 'a link that leads outside the folder';
+    const realNamed = nameProblem(real);
+    if (realNamed) return realNamed;
+    if (kind === 'file') {
+        let stat = null;
+        try { stat = fs.statSync(real); } catch (e) { stat = null; }
+        // A hard link looks like a file inside, but is the same file as one outside.
+        if (stat && stat.isFile() && stat.nlink > 1) return 'a file with more than one name (a hard link)';
+    }
+    return '';
+};
+
+const patternProblem = (pattern) => {
+    if (pattern === undefined || pattern === null || pattern === '') return '';
+    if (typeof pattern !== 'string') return 'a pattern that is not text';
+    if (/^[\\/]/.test(pattern) || /^[A-Za-z]:/.test(pattern) || /^~/.test(pattern)) return 'a pattern that starts outside the folder';
+    if (pattern.split(/[\\/]+/).some((s) => s === '..')) return 'a pattern that climbs out of the folder';
+    if (/\p{Cc}/u.test(pattern)) return 'a control character in the pattern';
+    return '';
+};
+
+/* { allow: true } or { allow: false, reason }. `root` must already be the folder's real path. */
+const decide = ({ tool_name: tool, tool_input: input = {}, cwd } = {}, { root }) => {
+    if (!root) return { allow: false, reason: 'No folder is set.' };
+    const deny = (why) => ({ allow: false, reason: `Refused: ${why}. Agents may only open files inside the chosen folder.` });
+    if (FILE_TOOLS[tool]) {
+        const problem = checkPath(input[FILE_TOOLS[tool]], { root, cwd, kind: 'file' });
+        return problem ? deny(problem) : { allow: true };
+    }
+    if (SEARCH_TOOLS[tool]) {
+        const where = input.path === undefined || input.path === '' ? (cwd || root) : input.path;
+        const problem = checkPath(where, { root, cwd, kind: 'dir' }) || patternProblem(input[SEARCH_TOOLS[tool]]);
+        return problem ? deny(problem) : { allow: true };
+    }
+    if (tool === 'Agent' || tool === 'Task' || (typeof tool === 'string' && tool.startsWith('mcp__'))) return { allow: true };
+    return deny(`the tool ${tool} is not offered`);
+};
+
+// A call the fence lets through gets no answer, so Claude Code's own allow and deny rules still judge it.
+const answer = (verdict) => (verdict.allow ? '' : JSON.stringify({
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: verdict.reason },
+}));
+
+const rootFromEnv = () => {
+    const raw = process.env.AH_FENCE_ROOT;
+    if (!raw) return null;
+    try { return fs.realpathSync.native(raw); } catch (e) { return null; }
+};
+
+const log = (entry) => {
+    if (!process.env.AH_FENCE_LOG) return;
+    try { fs.appendFileSync(process.env.AH_FENCE_LOG, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`); } catch (e) { /* the log is for the test report only */ }
+};
+
+if (require.main === module) {
+    let text = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => { text += chunk; });
+    process.stdin.on('end', () => {
+        let call = null;
+        try { call = JSON.parse(text); } catch (e) { call = null; }
+        const verdict = call ? decide(call, { root: rootFromEnv() }) : { allow: false, reason: 'Refused: the tool call could not be read.' };
+        log({ tool: call && call.tool_name, input: call && call.tool_input, allow: verdict.allow, reason: verdict.reason || '' });
+        process.stdout.write(answer(verdict));
+        // Exit 2 also blocks the call if the JSON answer is ever ignored.
+        process.exitCode = verdict.allow ? 0 : 2;
+        if (!verdict.allow) process.stderr.write(verdict.reason);
+    });
+}
+
+module.exports = { decide, checkPath, rawProblem, patternProblem, DENIED_NAMES };

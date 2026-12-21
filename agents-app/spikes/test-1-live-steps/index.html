@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Test 1: live steps</title>
+<style>
+body { font: 13px system-ui, sans-serif; margin: 12px; }
+table { border-collapse: collapse; width: 100%; }
+td, th { padding: 3px 8px; border-bottom: 1px solid #ddd; text-align: left; }
+</style>
+</head>
+<body>
+<table><thead><tr><th>Job</th><th>Agent</th><th>Step</th><th>Received</th><th>Painted after</th></tr></thead><tbody id="rows"></tbody></table>
+<script src="renderer.js"></script>
+</body>
+</html>
