@@ -4,13 +4,19 @@ import { peopleOptions } from "@/plugins/customFieldView/fieldTypes/people";
 
 const LAST_PROJECT_KEY = "ah.quickCreate.lastProject";
 const DRAFT_KEY = "ah.quickCreate.draft";
+const MODE_KEY = "ah.quickCreate.mode";
 
-export const quickCreate = reactive({ open: false, projectId: "", sprintId: "", name: "" });
+export const MODE_TASK = "task";
+export const MODE_EPIC = "epic";
+export const EPIC_NAME_MAX = 120;
 
-export function openQuickCreate({ projectId = "", sprintId = "", name = "" } = {}) {
+export const quickCreate = reactive({ open: false, projectId: "", sprintId: "", name: "", epicId: "" });
+
+export function openQuickCreate({ projectId = "", sprintId = "", name = "", epicId = "" } = {}) {
     quickCreate.projectId = projectId ? String(projectId) : "";
     quickCreate.sprintId = sprintId ? String(sprintId) : "";
     quickCreate.name = name ? String(name) : "";
+    quickCreate.epicId = epicId ? String(epicId) : "";
     quickCreate.open = true;
 }
 
@@ -19,6 +25,40 @@ export function closeQuickCreate() {
     quickCreate.projectId = "";
     quickCreate.sprintId = "";
     quickCreate.name = "";
+    quickCreate.epicId = "";
+}
+
+/* What a task made in `mode` adds for its epic: nothing in Epic mode, nor without a live epic of its project. */
+export function epicFieldsFor(mode, epicId, liveEpics = []) {
+    if (mode !== MODE_TASK || !epicId) return {};
+    return liveEpics.some((epic) => String(epic._id) === String(epicId)) ? { epicId: String(epicId) } : {};
+}
+
+export function epicPayload({ name, description, projectId, me }) {
+    const text = String(description || "").trim();
+    return {
+        name: String(name || "").trim(),
+        projectId: String(projectId),
+        priority: "medium",
+        ...(text ? { description: text } : {}),
+        ...(me ? { ownerUserId: String(me) } : {})
+    };
+}
+
+export function readMode(storage = storageOf("sessionStorage")) {
+    try {
+        return storage && storage.getItem(MODE_KEY) === MODE_EPIC ? MODE_EPIC : MODE_TASK;
+    } catch {
+        return MODE_TASK;
+    }
+}
+
+export function rememberMode(mode, storage = storageOf("sessionStorage")) {
+    try {
+        if (storage) storage.setItem(MODE_KEY, mode === MODE_EPIC ? MODE_EPIC : MODE_TASK);
+    } catch {
+        /* storage may be unavailable */
+    }
 }
 
 /* Enter creates; Shift+Enter, or Enter with "Create another" on, creates and stays;

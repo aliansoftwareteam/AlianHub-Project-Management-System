@@ -89,14 +89,18 @@ const withViewerCounts = async (companyId, uid, projectId, epics) => {
     });
 };
 
-/* POST /api/v2/epics  body: { name, description?, color?, projectId } */
+/* POST /api/v2/epics  body: { name, description?, color?, projectId, sortIndex? } */
 exports.createEpic = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
-        const { name, description, color, projectId, priority, ownerUserId, startDate, dueDate } = req.body || {};
-        const check = validateEpicInput({ companyId, name, projectId, color, priority });
+        const { name, description, color, projectId, priority, ownerUserId, startDate, dueDate, sortIndex } = req.body || {};
+        const check = validateEpicInput({ companyId, name, projectId, color, priority, description });
         if (!check.valid) {
             return res.status(400).send({ status: false, statusText: check.reason });
+        }
+        const placed = sortIndex !== undefined && sortIndex !== null;
+        if (placed && !isSortIndex(sortIndex)) {
+            return res.status(400).send({ status: false, statusText: 'sortIndex must be a number.' });
         }
         const dateCheck = parseEpicDates({ startDate, dueDate });
         if (!dateCheck.valid) {
@@ -104,7 +108,7 @@ exports.createEpic = async (req, res) => {
         }
         const refusal = await ownerRefusal(companyId, projectId, ownerUserId);
         if (refusal) return res.status(400).send({ status: false, statusText: refusal });
-        const [lowest] = await MongoDbCrudOpration(companyId, {
+        const [lowest] = placed ? [] : await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.EPICS,
             data: [{ ProjectID: new mongoose.Types.ObjectId(projectId), deletedStatusKey: notDeleted, sortIndex: { $type: 'number' } }, { sortIndex: 1 }, { sort: { sortIndex: 1 }, limit: 1 }],
         }, 'find') || [];
@@ -124,7 +128,7 @@ exports.createEpic = async (req, res) => {
                 taskCount: 0,
                 completedCount: 0,
                 deletedStatusKey: EPIC_STATE.LIVE,
-                sortIndex: sortIndexOnTop(lowest && lowest.sortIndex),
+                sortIndex: placed ? sortIndex : sortIndexOnTop(lowest && lowest.sortIndex),
             },
         }, 'save');
         announce('insert', companyId, created);

@@ -35,6 +35,8 @@ import {
     canCreateTasksIn,
     closeQuickCreate,
     creatableProjects,
+    epicFieldsFor,
+    epicPayload,
     listsOf,
     openQuickCreate,
     pickDefaultProject,
@@ -518,5 +520,125 @@ describe('who may be assigned from the create dialog', () => {
         const offered = [...document.body.querySelectorAll('[data-field="assignee"] option')].map((option) => option.value);
         expect(offered).toEqual(expect.arrayContaining(['user-1', 'user-2', 'user-3']));
         expect(field(wrapper, 'assignee').element.value).toBe('user-1');
+    });
+});
+
+describe('epics in the create dialog', () => {
+    const EPICS = [
+        { _id: 'epic-1', name: 'Checkout redesign', color: '#3366ff' },
+        { _id: 'epic-2', name: 'Search', color: '#22aa66' }
+    ];
+    const withEpics = (projectEpics = { alpha: EPICS }) => {
+        const base = apiRequest.getMockImplementation();
+        apiRequest.mockImplementation((type, url, body) => {
+            if (type === 'get' && url.startsWith('/api/v2/epics?projectId=')) {
+                const pid = url.split('=')[1];
+                return Promise.resolve({ data: { status: true, data: projectEpics[pid] || [] } });
+            }
+            if (type === 'post' && url === '/api/v2/epics') return Promise.resolve({ data: { status: true, data: { _id: 'epic-new', ...body } } });
+            return base(type, url, body);
+        });
+    };
+    const epicReads = () => apiRequest.mock.calls.filter(([type, url]) => type === 'get' && url.startsWith('/api/v2/epics?'));
+
+    it('keeps the epic it was opened with, and forgets it on close', () => {
+        openQuickCreate({ projectId: 'alpha', epicId: 'epic-2' });
+        expect(quickCreate.epicId).toBe('epic-2');
+        closeQuickCreate();
+        expect(quickCreate.epicId).toBe('');
+    });
+
+    it('puts an epic in the task only in Task mode and only when it is a live epic of the project', () => {
+        expect(epicFieldsFor('task', 'epic-1', EPICS)).toEqual({ epicId: 'epic-1' });
+        expect(epicFieldsFor('epic', 'epic-1', EPICS)).toEqual({});
+        expect(epicFieldsFor('task', '', EPICS)).toEqual({});
+        expect(epicFieldsFor('task', 'gone', EPICS)).toEqual({});
+    });
+
+    it('sends a name, the summary when given, and the creator as owner', () => {
+        expect(epicPayload({ name: ' Launch ', description: '  ', projectId: 'alpha', me: 'user-1' }))
+            .toEqual({ name: 'Launch', projectId: 'alpha', priority: 'medium', ownerUserId: 'user-1' });
+        expect(epicPayload({ name: 'Launch', description: 'Why', projectId: 'alpha' }).description).toBe('Why');
+    });
+
+    it('offers the project\'s live epics and creates the task in the one chosen', async () => {
+        withEpics();
+        const wrapper = await mountDialog();
+        await open(wrapper, { projectId: 'alpha' });
+        const select = field(wrapper, 'epic');
+        expect(select.findAll('option').map((o) => o.text())).toEqual(['Epics.no_epic', 'Checkout redesign', 'Search']);
+        expect(select.element.value).toBe('');
+        await select.setValue('epic-1');
+        await title(wrapper).setValue('Card form');
+        await enter(wrapper);
+        await flushPromises();
+        expect(create.mock.calls[0][0].data.epicId).toBe('epic-1');
+    });
+
+    it('shows no epic field for a project without epics, and reads the epics again for another project', async () => {
+        withEpics();
+        const wrapper = await mountDialog();
+        await open(wrapper, { projectId: 'beta' });
+        expect(field(wrapper, 'epic').exists()).toBe(false);
+        await field(wrapper, 'project').setValue('alpha');
+        await flushPromises();
+        expect(field(wrapper, 'epic').exists()).toBe(true);
+        expect(epicReads().map(([, url]) => url)).toEqual(['/api/v2/epics?projectId=beta', '/api/v2/epics?projectId=alpha']);
+    });
+
+    it('starts with the epic it was opened with, and without one the next time', async () => {
+        withEpics();
+        const wrapper = await mountDialog();
+        await open(wrapper, { projectId: 'alpha', epicId: 'epic-2' });
+        expect(field(wrapper, 'epic').element.value).toBe('epic-2');
+        await title(wrapper).setValue('In search');
+        await enter(wrapper);
+        await flushPromises();
+        expect(create.mock.calls[0][0].data.epicId).toBe('epic-2');
+        await open(wrapper, { projectId: 'alpha' });
+        expect(field(wrapper, 'epic').element.value).toBe('');
+    });
+
+    it('switches to Epic, hides the task fields and creates an epic with its summary', async () => {
+        withEpics();
+        const wrapper = await mountDialog();
+        await open(wrapper, { projectId: 'alpha' });
+        await field(wrapper, 'mode-epic').trigger('click');
+        for (const name of ['list', 'epic', 'template', 'status', 'assignee', 'due']) expect(field(wrapper, name).exists()).toBe(false);
+        await title(wrapper).setValue('Checkout v2');
+        await field(wrapper, 'description').setValue('New payment flow');
+        await enter(wrapper);
+        await flushPromises();
+        expect(create).not.toHaveBeenCalled();
+        expect(apiRequest).toHaveBeenCalledWith('post', '/api/v2/epics', { name: 'Checkout v2', description: 'New payment flow', projectId: 'alpha', priority: 'medium', ownerUserId: 'user-1' });
+        expect(quickCreate.open).toBe(false);
+        expect($('[data-created]').text()).toContain('QuickCreate.epic_created');
+    });
+
+    it('remembers Epic mode for the session, and opens in Task mode when asked with an epic', async () => {
+        withEpics();
+        const wrapper = await mountDialog();
+        await open(wrapper, { projectId: 'alpha' });
+        await field(wrapper, 'mode-epic').trigger('click');
+        closeQuickCreate();
+        await flushPromises();
+        await open(wrapper, { projectId: 'alpha' });
+        expect(field(wrapper, 'mode-epic').attributes('aria-pressed')).toBe('true');
+        closeQuickCreate();
+        await flushPromises();
+        await open(wrapper, { projectId: 'alpha', epicId: 'epic-1' });
+        expect(field(wrapper, 'mode-task').attributes('aria-pressed')).toBe('true');
+    });
+
+    it('reads no epics in Epic mode and offers no Epic mode on the personal list', async () => {
+        withEpics();
+        sessionStorage.setItem('ah.quickCreate.mode', 'epic');
+        const wrapper = await mountDialog();
+        await open(wrapper, { projectId: 'alpha' });
+        expect(epicReads()).toEqual([]);
+        await field(wrapper, 'project').setValue('personal');
+        await flushPromises();
+        expect(field(wrapper, 'mode-epic').exists()).toBe(false);
+        expect(field(wrapper, 'list').exists() || field(wrapper, 'status').exists()).toBe(true);
     });
 });

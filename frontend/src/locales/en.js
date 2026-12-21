@@ -10024,7 +10024,21 @@ export default {
         rail_label: "New task",
         rail_title: "New task (C)",
         template: "Template",
-        no_template: "No template"
+        no_template: "No template",
+        title_epic: "New epic",
+        kind: "What to create",
+        kind_help: "An epic groups tasks of this project under one goal. It is not the \"Epic\" task type.",
+        kind_task: "Task",
+        kind_epic: "Epic",
+        epic: "Epic",
+        epic_name_label: "Epic name",
+        epic_name_placeholder: "Epic name",
+        epic_name_required: "Give the epic a name.",
+        epic_description: "Summary",
+        epic_description_placeholder: "What this epic delivers (optional)",
+        create_epic: "Create epic",
+        epic_created: "Epic created",
+        epic_create_failed: "Couldn't create the epic. Try again."
     },
     Shortcuts: {
         title: "Keyboard shortcuts",

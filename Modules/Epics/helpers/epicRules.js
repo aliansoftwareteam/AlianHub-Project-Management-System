@@ -1,6 +1,7 @@
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const MAX_NAME_LENGTH = 120;
+const MAX_DESCRIPTION_LENGTH = 10000;
 const EPIC_STATUSES = Object.freeze(['open', 'in_progress', 'done', 'cancelled']);
 const ARCHIVABLE_STATUSES = Object.freeze(['done', 'cancelled']);
 const EPIC_PRIORITIES = Object.freeze(['low', 'medium', 'high']);
@@ -26,7 +27,7 @@ const isObjectIdString = (id) => OBJECT_ID_PATTERN.test(String(id || ''));
 const isHexColor = (color) => HEX_COLOR_PATTERN.test(String(color || ''));
 
 /* Validate epic creation/update input. Returns { valid, reason }. */
-const validateEpicInput = ({ companyId, name, projectId, color, priority }) => {
+const validateEpicInput = ({ companyId, name, projectId, color, priority, description }) => {
     if (!companyId) {
         return { valid: false, reason: 'companyId is required.' };
     }
@@ -41,6 +42,9 @@ const validateEpicInput = ({ companyId, name, projectId, color, priority }) => {
     }
     if (priority !== undefined && priority !== '' && priority !== null && !EPIC_PRIORITIES.includes(String(priority))) {
         return { valid: false, reason: `priority must be one of: ${EPIC_PRIORITIES.join(', ')}.` };
+    }
+    if (description !== undefined && description !== null && String(description).length > MAX_DESCRIPTION_LENGTH) {
+        return { valid: false, reason: `A description up to ${MAX_DESCRIPTION_LENGTH} characters is allowed.` };
     }
     return { valid: true, reason: '' };
 };
@@ -126,6 +130,7 @@ module.exports = {
     byManualOrder,
     EPIC_PRIORITIES,
     MAX_NAME_LENGTH,
+    MAX_DESCRIPTION_LENGTH,
     isObjectIdString,
     isHexColor,
     validateEpicInput,
