@@ -2095,7 +2095,7 @@ exports.createDefaultMainChats = (companyId) => {
                         let obj = [
                                 {ProjectName : oneToOne.ProjectName},
                                 {$set: { ...oneToOne }},
-                                { upsert: true, new: true }
+                                { upsert: true, returnDocument: 'after' }
                             ]
                         
                         updateMainChat(companyId, obj)

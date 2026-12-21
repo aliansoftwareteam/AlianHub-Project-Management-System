@@ -42,7 +42,7 @@ describe('updating a saved project filter (PRJ-08)', () => {
         const [companyId, query, method] = mockCrud.mock.calls[0];
         expect(companyId).toBe(COMPANY);
         expect(method).toBe('findOneAndUpdate');
-        expect(query.data).toEqual([expect.objectContaining({ userId: OWNER }), { $set: { name: 'After', filters: [{ key: 'status' }] } }, { new: true }]);
+        expect(query.data).toEqual([expect.objectContaining({ userId: OWNER }), { $set: { name: 'After', filters: [{ key: 'status' }] } }, { returnDocument: 'after' }]);
     });
 
     test('an update naming another user is a 403 before the database is touched', async () => {

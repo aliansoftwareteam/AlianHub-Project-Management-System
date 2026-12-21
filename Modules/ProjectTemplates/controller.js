@@ -8,7 +8,6 @@ const { FEATURES } = require('../AICore/features');
 const { removeCache } = require('../../utils/commonFunctions');
 const { templateTaskTypeStatusShape } = require('../../utils/templateTaskTypeStatusShape');
 const logger = require('../../Config/loggerConfig');
-const { status } = require('migrate-mongo');
 
 const TEMPLATE_NAME_MAX_LENGTH = 250;
 

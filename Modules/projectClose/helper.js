@@ -89,7 +89,7 @@ async function updateCompanyPolicy(companyId, patch, opts = {}) {
     if (Object.keys(setObj).length === 0) return getCompanyPolicy(companyId);
     await MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, {
         type: SCHEMA_TYPE.COMPANIES,
-        data: [{ _id: new mongoose.Types.ObjectId(companyId) }, { $set: setObj }, { new: true, useFindAndModify: false }],
+        data: [{ _id: new mongoose.Types.ObjectId(companyId) }, { $set: setObj }, { returnDocument: 'after' }],
     }, 'findOneAndUpdate');
     return getCompanyPolicy(companyId);
 }
@@ -97,7 +97,7 @@ async function updateCompanyPolicy(companyId, patch, opts = {}) {
 async function stampMasterField(companyId, setObj) {
     return MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, {
         type: SCHEMA_TYPE.COMPANIES,
-        data: [{ _id: new mongoose.Types.ObjectId(companyId) }, { $set: setObj }, { new: true, useFindAndModify: false }],
+        data: [{ _id: new mongoose.Types.ObjectId(companyId) }, { $set: setObj }, { returnDocument: 'after' }],
     }, 'findOneAndUpdate');
 }
 
