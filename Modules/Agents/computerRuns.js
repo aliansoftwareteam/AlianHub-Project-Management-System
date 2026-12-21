@@ -112,13 +112,20 @@ const noteOf = (run) => {
 
 const teamOf = async (companyId, run) => {
     if (!run.teamId) return null;
-    return { _id: String(run.teamId), name: await require('./teams').nameOfTeam(companyId, run.teamId) };
+    const { name, folderName } = await require('./teams').basicsOfTeam(companyId, run.teamId);
+    return { _id: String(run.teamId), name, folderName };
 };
 
-const viewOf = async (companyId, run, extra = {}) => ({
+const viewOf = async (companyId, run, extra = {}) => {
+    const team = await teamOf(companyId, run);
+    return viewWith(run, team, await taskOf(companyId, run.taskId), extra);
+};
+
+const viewWith = (run, team, task, extra) => ({
     _id: String(run._id), agentId: String(run.agentId), agentName: run.agentName || '', status: run.status, trigger: run.trigger || 'manual',
-    teamId: run.teamId ? String(run.teamId) : null, team: await teamOf(companyId, run), helperIds: (run.helperIds || []).map(String),
-    taskId: run.taskId || null, projectId: run.projectId ? String(run.projectId) : null, task: await taskOf(companyId, run.taskId), note: noteOf(run),
+    teamId: run.teamId ? String(run.teamId) : null, team: team ? { _id: team._id, name: team.name } : null, teamFolder: team ? team.folderName : '',
+    helperIds: (run.helperIds || []).map(String),
+    taskId: run.taskId || null, projectId: run.projectId ? String(run.projectId) : null, task, note: noteOf(run),
     computerId: run.computerId || null, startedAt: run.startedAt || null, takenAt: run.takenAt || null, lastSeenAt: run.lastSeenAt || null,
     waitReason: run.waitReason || null, resumeAt: run.resumeAt || null, finishedAt: run.finishedAt || null, result: run.result || null,
     ...extra,

@@ -310,10 +310,12 @@ const forRun = async (companyId, agent, teamId) => {
     return team ? { teamId: String(team._id), helperIds: (team.helperIds || []).map(String) } : null;
 };
 
-const nameOfTeam = async (companyId, teamId) => {
-    const team = isId(teamId) ? await teamQuery(companyId, [{ _id: oid(teamId) }, 'name'], 'findOne') : null;
-    return team ? team.name : '';
+const basicsOfTeam = async (companyId, teamId) => {
+    const team = isId(teamId) ? await teamQuery(companyId, [{ _id: oid(teamId) }, 'name folderName'], 'findOne') : null;
+    return { name: team ? team.name : '', folderName: team && team.folderName ? team.folderName : '' };
 };
+
+const nameOfTeam = async (companyId, teamId) => (await basicsOfTeam(companyId, teamId)).name;
 
 /* A job the person gives the team in the app: one run of the lead, with the words as its brief. */
 const startJob = async (companyId, { ownerId, teamId, text, taskId }) => {
@@ -343,4 +345,4 @@ const startJob = async (companyId, { ownerId, teamId, text, taskId }) => {
     return { run, deduplicated };
 };
 
-module.exports = { NOTE, HELPERS, ROLES, REFUSAL, VISIBILITY, list, create, update, remove, draft, forRun, nameOfTeam, startJob, viewOf, ownTeam, usableAgents };
+module.exports = { NOTE, HELPERS, ROLES, REFUSAL, VISIBILITY, list, create, update, remove, draft, forRun, nameOfTeam, basicsOfTeam, startJob, viewOf, ownTeam, usableAgents };

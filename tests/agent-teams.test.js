@@ -274,7 +274,7 @@ describe('a job for a team', () => {
         const t = await team();
         const r = await job(t._id);
         expect(r.code).toBe(200);
-        expect(r.body.data.run).toMatchObject({ agentId: LEAD, status: 'queued', teamId: t._id, team: { _id: t._id, name: 'Blog team' }, helperIds: [WRITER, CHECKER], note: 'Write the launch post' });
+        expect(r.body.data.run).toMatchObject({ agentId: LEAD, status: 'queued', teamId: t._id, team: { _id: t._id, name: 'Blog team' }, teamFolder: 'blog-team', helperIds: [WRITER, CHECKER], note: 'Write the launch post' });
         expect(runRows()).toEqual([expect.objectContaining({ agentId: LEAD, teamId: t._id, helperIds: [WRITER, CHECKER], runsOn: 'computer' })]);
         expect(notes('run.waiting')).toHaveLength(1);
         expect((await job(t._id, { text: ' ' })).body).toMatchObject({ code: 'text' });
