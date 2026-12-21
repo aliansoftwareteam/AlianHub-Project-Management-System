@@ -55,13 +55,18 @@ const scopesOf = (value) => (typeof value === 'string'
     ? [...new Set(value.split(' ').filter((scope) => config.SCOPES.includes(scope)))]
     : []);
 
+// ChatGPT's document prefers private_key_jwt but also lists "none", and uses a method both sides support: here that is "none".
+const allowsPublicClient = (doc) => {
+    const { token_endpoint_auth_method: preferred, token_endpoint_auth_methods_supported: supported } = doc;
+    return preferred === undefined || preferred === 'none' || (Array.isArray(supported) && supported.includes('none'));
+};
+
 const clientOf = (clientId, doc) => {
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) refuse('the client metadata document is not a JSON object');
     if (doc.client_id !== clientId) refuse('the client metadata document names another client_id');
     if (typeof doc.client_name !== 'string' || !doc.client_name.trim() || doc.client_name.length > MAX_NAME_LENGTH) refuse('the client metadata document has no usable client_name');
     if (!validRedirectUris(doc.redirect_uris)) refuse('the client metadata document redirect_uris must be https or loopback URIs without a fragment');
-    const method = doc.token_endpoint_auth_method === undefined ? 'none' : doc.token_endpoint_auth_method;
-    if (method !== 'none') refuse('a client metadata document client must be a public client (token_endpoint_auth_method "none")');
+    if (!allowsPublicClient(doc)) refuse('a client metadata document client must be able to act as a public client (token endpoint auth method "none")');
     if (doc.client_secret !== undefined) refuse('a client metadata document must not carry a client_secret');
     // Grant types this server does not run are ignored, as scopes are (Claude's names jwt-bearer); only the code flow must be there.
     if (doc.grant_types !== undefined && !(Array.isArray(doc.grant_types) && doc.grant_types.includes('authorization_code'))) refuse('the client metadata document does not name the authorization_code grant');
