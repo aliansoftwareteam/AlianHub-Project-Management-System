@@ -14,7 +14,7 @@ const KIND = Object.freeze({
 const OUTCOME = Object.freeze({ DONE: 'done', FAILED: 'failed', LIMIT: 'limit', SIGNED_OUT: 'signedOut', PLAN: 'plan', OFFLINE: 'offline' });
 
 const HELPER_TOOLS = new Set(['Agent', 'Task']);
-const QUIET_SYSTEM = new Set(['task_started', 'task_progress', 'task_updated', 'task_summary', 'post_turn_summary', 'thinking_tokens', 'status', 'compact_boundary', 'hook_started', 'hook_response', 'hook_progress', 'api_retry', 'informational', 'local_command_output', 'files_persisted', 'session_state_changed']);
+const QUIET_SYSTEM = new Set(['task_started', 'task_progress', 'task_updated', 'task_summary', 'post_turn_summary', 'thinking_tokens', 'status', 'compact_boundary', 'hook_started', 'hook_response', 'hook_progress', 'api_retry', 'informational', 'local_command_output', 'files_persisted', 'session_state_changed', 'background_tasks_changed']);
 const QUIET_TYPES = new Set(['stream_event', 'control_response', 'control_request', 'control_cancel_request', 'keep_alive', 'tool_progress', 'auth_status', 'tool_use_summary', 'prompt_suggestion', 'streamlined_text', 'streamlined_tool_use_summary']);
 const TEXT_MAX = 500;
 

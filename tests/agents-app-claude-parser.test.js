@@ -65,6 +65,13 @@ describe('the stream parser', () => {
         expect(skipped.join('\n')).toMatch(/without a type/);
     });
 
+    it('stays quiet about the background-task notes a team job prints', () => {
+        const skipped = [];
+        const parser = createParser({ log: (message) => skipped.push(message) });
+        expect(parser.push(JSON.stringify({ type: 'system', subtype: 'background_tasks_changed', session_id: 's' }))).toEqual([]);
+        expect(skipped).toEqual([]);
+    });
+
     it('never throws, whatever the line', () => {
         const parser = createParser();
         const odd = ['', '   ', 'null', '[]', '42', '"text"', '{"type":"assistant"}', '{"type":"assistant","message":{"content":"text"}}',
