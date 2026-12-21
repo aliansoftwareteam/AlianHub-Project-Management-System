@@ -202,8 +202,36 @@ describe('the epic status condition', () => {
     });
 });
 
+describe('the epic status in a condition step', () => {
+    const runner = require('../Modules/Automations/engine/runner');
+    const step = (value) => ({ id: 's1', type: 'condition', condition: { op: 'eq', field: 'epicStatus', value } });
+    it('reads the status of the task\'s epic, as a rule condition does', async () => {
+        seedEpic({ status: 'done' });
+        const envelope = change(seedTask(), { statusType: 'active' }, ['statusType']);
+        const at = (value) => runner.executeStep(step(value), { companyId: C, envelope, outputs: {}, context: {} });
+        expect((await at('done')).output.passed).toBe(true);
+        expect((await at('open')).output.passed).toBe(false);
+    });
+});
+
 describe('the epic templates', () => {
     it('are two recipes in the epics category', () => {
         expect(TEMPLATES.filter((t) => t.category === 'epics').map((t) => t.id)).toEqual(['epic_all_done_close', 'epic_task_reopened']);
+    });
+});
+
+describe('the epic status in a sentence', () => {
+    const S = require('../Modules/Automations/helpers/sentenceRules');
+    it('is written in words and read back to the stored value, in either spelling', () => {
+        const rule = { trigger: { type: 'event', event: 'task.updated' }, conditions: { op: 'eq', field: 'epicStatus', value: 'in_progress' }, steps: [{ id: 's1', type: 'action', action: 'set_epic_status', config: { status: 'in_progress' } }] };
+        const sentence = S.describeRule(rule);
+        expect(sentence).toContain('its epic is in progress');
+        expect(sentence).toContain("set the epic's status to in progress");
+        expect(sentence).not.toContain('in_progress');
+        for (const words of [sentence, sentence.replace(/in progress/g, 'in_progress')]) {
+            const { rule: read } = S.parseSentence(words);
+            expect(read.conditions).toEqual({ op: 'eq', field: 'epicStatus', value: 'in_progress' });
+            expect(read.steps[0].config).toEqual({ status: 'in_progress' });
+        }
     });
 });

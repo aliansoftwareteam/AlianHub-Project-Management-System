@@ -4,13 +4,11 @@ const bulk = require('./bulkController');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { READ, requireProjectAccess, projectIdsFrom } = require('../../Config/projectAccess');
 const { projectAsked } = require('../Agents/guard');
+const { EPIC_WRITE_PERMISSION } = require('./helpers/epicRules');
 
 const ofEpic = projectIdsFrom({ records: [[SCHEMA_TYPE.EPICS, (req) => req.params.id]] });
 
-// The permission catalogue has no epic key until task 031, so an epic write needs what creating a
-// task needs: a role left read-only in the project (a guest, by default) does not change its epics.
-const TASK_CREATE = 'task.task_create';
-const changesEpics = (projectIds, notFound) => requireProjectAccess({ projectIds, permissions: () => [TASK_CREATE], passMissing: () => true, notFound });
+const changesEpics = (projectIds, notFound) => requireProjectAccess({ projectIds, permissions: () => [EPIC_WRITE_PERMISSION], passMissing: () => true, notFound });
 const EPIC_NOT_FOUND = 'Epic not found.';
 const changesEpic = changesEpics(ofEpic, EPIC_NOT_FOUND);
 const readsEpic = requireProjectAccess({ mode: READ, projectIds: ofEpic, notFound: EPIC_NOT_FOUND });

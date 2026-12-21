@@ -31,13 +31,17 @@ const CANON_TRIGGERS = [
     { event: 'form.submitted', phrase: 'a form is submitted', re: /^a form is submitted$/i },
 ];
 
+// The sentence writes an epic status in words ("in progress"); the rule stores its value.
+const epicStatusKey = (words) => words.toLowerCase().replace(/\s+/g, '_');
+const epicStatusWords = (key) => String(key || '').replace(/_/g, ' ');
+
 // "a task is marked X" / "a task status changes to X" also carry a condition, so
 // they are matched separately from the bare trigger phrases above.
 const MARKED = /^a task (?:is marked|status changes to|is moved to)\s+(.+)$/i;
 
 const COND_PATTERNS = [
-    { re: /^its epic is not\s+(open|in_progress|done|cancelled)$/i, build: (m) => ({ op: 'neq', field: 'epicStatus', value: m[1].toLowerCase() }) },
-    { re: /^its epic is\s+(open|in_progress|done|cancelled)$/i, build: (m) => ({ op: 'eq', field: 'epicStatus', value: m[1].toLowerCase() }) },
+    { re: /^its epic is not\s+(open|in[ _]progress|done|cancelled)$/i, build: (m) => ({ op: 'neq', field: 'epicStatus', value: epicStatusKey(m[1]) }) },
+    { re: /^its epic is\s+(open|in[ _]progress|done|cancelled)$/i, build: (m) => ({ op: 'eq', field: 'epicStatus', value: epicStatusKey(m[1]) }) },
     { re: /^(?:the )?priority is not\s+(.+)$/i, build: (m) => ({ op: 'neq', field: 'Task_Priority', value: normPriority(m[1]) }) },
     { re: /^(?:the )?priority is\s+(.+)$/i, build: (m) => ({ op: 'eq', field: 'Task_Priority', value: normPriority(m[1]) }) },
     { re: /^(?:the )?status is not\s+(.+)$/i, build: (m) => ({ op: 'neq', statusWord: unquote(m[1]) }) },
@@ -52,7 +56,7 @@ const COND_PATTERNS = [
 const ACTION_PATTERNS = [
     { re: /^set the status to\s+(.+)$/i, build: (m) => ({ action: 'set_status', config: { status: unquote(m[1]) } }) },
     { re: /^set the priority to\s+(.+)$/i, build: (m) => ({ action: 'set_priority', config: { priority: normPriority(m[1]) } }) },
-    { re: /^set the epic'?s status to\s+(open|in_progress|done|cancelled)$/i, build: (m) => ({ action: 'set_epic_status', config: { status: m[1].toLowerCase() } }) },
+    { re: /^set the epic'?s status to\s+(open|in[ _]progress|done|cancelled)$/i, build: (m) => ({ action: 'set_epic_status', config: { status: epicStatusKey(m[1]) } }) },
     { re: /^post a comment saying\s+(.+)$/i, build: (m) => ({ action: 'add_comment', config: { body: unquote(m[1]) } }) },
     { re: /^create a subtask called\s+(.+)$/i, build: (m) => ({ action: 'create_subtask', config: { title: unquote(m[1]) } }) },
     { re: /^run the\s+([a-z0-9.-]+)\s+agent(?:\s+as\s+(.+))?$/i, build: (m) => ({ action: 'run_agent', config: m[2] ? { skill: m[1], agent: unquote(m[2]) } : { skill: m[1] } }) },
@@ -303,8 +307,8 @@ const conditionSentence = (node) => {
         case 'AssigneeUserId:notEmpty': return 'it has an assignee';
         case 'Task_Leader:empty': return 'it has no lead';
         case 'isParentTask:eq': return 'it is a parent task';
-        case 'epicStatus:eq': return `its epic is ${value}`;
-        case 'epicStatus:neq': return `its epic is not ${value}`;
+        case 'epicStatus:eq': return `its epic is ${epicStatusWords(value)}`;
+        case 'epicStatus:neq': return `its epic is not ${epicStatusWords(value)}`;
         default: return '';
     }
 };
@@ -345,7 +349,7 @@ const actionSentence = (step, people = []) => {
         case 'notify': return notifySentence(config, people);
         case 'set_status': return `set the status to ${config.status}`;
         case 'set_priority': return `set the priority to ${config.priority}`;
-        case 'set_epic_status': return `set the epic's status to ${config.status}`;
+        case 'set_epic_status': return `set the epic's status to ${epicStatusWords(config.status)}`;
         case 'add_comment': return `post a comment saying "${config.body}"`;
         case 'create_subtask': return `create a subtask called "${config.title}"`;
         case 'run_agent': return `run the ${config.skill} agent${config.agent ? ` as "${config.agent}"` : ''}`;

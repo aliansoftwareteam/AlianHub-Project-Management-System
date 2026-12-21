@@ -377,7 +377,6 @@ const tickLabel = (at) => new Date(at).toLocaleDateString(undefined, { day: prop
 .et__row:hover, .et__row:hover .et__label { background: linear-gradient(var(--surface-hover), var(--surface-hover)), var(--canvas); }
 .et__name { display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; color: var(--ink); font: var(--text-body); }
 .et__slot { display: contents; }
-.et__name { position: relative; }
 .et__name-text {
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;

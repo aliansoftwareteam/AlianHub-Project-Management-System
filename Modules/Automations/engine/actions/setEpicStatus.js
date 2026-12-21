@@ -1,5 +1,5 @@
 const { getTask, ruleOwner, recordAutomationAudit, DeterministicError } = require('../tools');
-const { EPIC_STATUSES } = require('../../../Epics/helpers/epicRules');
+const { EPIC_STATUSES, EPIC_WRITE_PERMISSION } = require('../../../Epics/helpers/epicRules');
 const { changeEpicStatus, REFUSAL } = require('../../../Epics/helpers/epicStatusChange');
 const { evaluatePermission, isWritable } = require('../../../../Config/permissionGuard');
 
@@ -7,7 +7,7 @@ const NO_EPIC = 'the task has no epic';
 
 /* An epic is changed by whoever may create its project's tasks, so the rule's owner must hold that right. */
 const ownerMayChangeEpics = async (companyId, ownerId, projectId) => Boolean(ownerId && projectId)
-    && isWritable(await evaluatePermission(companyId, ownerId, 'task.task_create', { projectId: String(projectId), strict: true }).catch(() => null));
+    && isWritable(await evaluatePermission(companyId, ownerId, EPIC_WRITE_PERMISSION, { projectId: String(projectId), strict: true }).catch(() => null));
 
 module.exports = {
     key: 'set_epic_status',

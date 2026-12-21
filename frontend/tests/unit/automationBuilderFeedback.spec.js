@@ -334,3 +334,20 @@ describe('running on a change another automation or an agent made', () => {
         expect(wrapper.find('[data-test="react-to-automation"]').element.checked).toBe(true);
     });
 });
+
+describe('the epic status in the builder', () => {
+    it('names each status in words, not by its value', async () => {
+        MANIFEST.actions.push({ key: 'set_epic_status', label: 'Change the epic\'s status', schema: { status: { type: 'select', label: 'Epic status', required: true, options: ['open', 'in_progress', 'done', 'cancelled'] } } });
+        const { steps } = SAVED;
+        SAVED.steps = [{ id: 's1', type: 'action', action: 'set_epic_status', config: { status: 'done' } }];
+        try {
+            const wrapper = await open();
+            await editSaved(wrapper);
+            const options = wrapper.find('[data-test="step-field-status"]').findAll('option').map((option) => option.text());
+            expect(options).toEqual(['Epics.status_open', 'Epics.status_in_progress', 'Epics.status_done', 'Epics.status_cancelled']);
+        } finally {
+            MANIFEST.actions.pop();
+            SAVED.steps = steps;
+        }
+    });
+});

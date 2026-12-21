@@ -29,8 +29,10 @@ export function closeQuickCreate() {
 }
 
 /* What a task made in `mode` adds for its epic: nothing in Epic mode, nor without a live epic of its project. */
+/* `liveEpics` is null until the project's epics are read: a pre-filled epic is sent as it is then, and the server keeps it only if it is live in that project. */
 export function epicFieldsFor(mode, epicId, liveEpics = []) {
     if (mode !== MODE_TASK || !epicId) return {};
+    if (!liveEpics) return { epicId: String(epicId) };
     return liveEpics.some((epic) => String(epic._id) === String(epicId)) ? { epicId: String(epicId) } : {};
 }
 

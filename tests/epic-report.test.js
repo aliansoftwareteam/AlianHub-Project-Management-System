@@ -76,6 +76,26 @@ describe('the epic report maths', () => {
         expect(long.days[MAX_DAYS - 1].day).toBe('2026-12-21');
     });
 
+    it('keeps today in range when the due date is more than a year away', () => {
+        const result = run({ epic: { createdAt: at('2026-12-01T06:00:00Z'), dueDate: at('2028-03-01T00:00:00Z') }, tasks: [t('a')] });
+        expect(result.from).toBe('2026-12-01');
+        expect(result.days).toHaveLength(MAX_DAYS);
+        expect(dayOf(result, '2026-12-21')).toMatchObject({ scope: 1, remaining: 1 });
+        expect(result.due).toBe('2028-03-01');
+    });
+
+    it('cuts old days first and then far ones, so today stays in a range of 365 days', () => {
+        const result = run({ epic: { startDate: at('2024-01-01T00:00:00Z'), dueDate: at('2029-01-01T00:00:00Z') }, tasks: [t('a')] });
+        expect(result.days).toHaveLength(MAX_DAYS);
+        expect(result.days[0].day).toBe('2025-12-22');
+        expect(dayOf(result, '2026-12-21').scope).toBe(1);
+    });
+
+    it('reads the epic start and due as the calendar days they are, in any zone', () => {
+        const result = run({ zone: 'America/New_York', epic: { startDate: at('2026-12-10T00:00:00Z'), dueDate: at('2026-12-31T00:00:00Z') }, tasks: [t('a')] });
+        expect([result.from, result.due]).toEqual(['2026-12-10', '2026-12-31']);
+    });
+
     it('reads days in the caller zone', () => {
         const late = t('a', { createdAt: at('2026-12-19T20:00:00Z') });
         expect(run({ tasks: [late], zone: 'Asia/Kolkata' }).from).toBe('2026-12-20');

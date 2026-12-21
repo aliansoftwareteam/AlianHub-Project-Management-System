@@ -152,6 +152,17 @@ describe('the epics panel', () => {
         expect(wrapper.find('[data-panel-search]').exists()).toBe(true);
     });
 
+    it('closes the sheet once something is chosen on a phone, and stays open on a wider screen', async () => {
+        const phone = mountPanel({ phone: true });
+        await phone.findAll('.esp__entry')[1].trigger('click');
+        await phone.find('[data-panel-all]').trigger('click');
+        expect(phone.emitted('choose').map(([value]) => value)).toEqual(['e1', '']);
+        expect(phone.emitted('close')).toHaveLength(2);
+        const wide = mountPanel();
+        await wide.findAll('.esp__entry')[1].trigger('click');
+        expect(wide.emitted('close')).toBeUndefined();
+    });
+
     it('opens as a sheet with a backdrop on a phone', async () => {
         mountPanel({ phone: true });
         expect(wrapper.find('.esp--sheet').exists()).toBe(true);

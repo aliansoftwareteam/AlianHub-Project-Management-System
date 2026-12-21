@@ -553,6 +553,7 @@ describe('epics in the create dialog', () => {
         expect(epicFieldsFor('epic', 'epic-1', EPICS)).toEqual({});
         expect(epicFieldsFor('task', '', EPICS)).toEqual({});
         expect(epicFieldsFor('task', 'gone', EPICS)).toEqual({});
+        expect(epicFieldsFor('task', 'epic-1', null)).toEqual({ epicId: 'epic-1' });
     });
 
     it('sends a name, the summary when given, and the creator as owner', () => {

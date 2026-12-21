@@ -117,6 +117,10 @@ const epicStatusOf = async (companyId, epicId) => {
     return epic ? epic.status || null : null;
 };
 
+const withEpicStatus = async (companyId, ctx, conditions) => (usesField(conditions, 'epicStatus')
+    ? { ...ctx, task: { ...ctx.task, epicStatus: await epicStatusOf(companyId, ctx.task.epicId) } }
+    : ctx);
+
 async function match(companyId, envelope) {
     const byTrigger = await loadRules(companyId);
     const candidates = byTrigger.get(envelope.type) || [];
@@ -139,4 +143,4 @@ async function match(companyId, envelope) {
     });
 }
 
-module.exports = { match, rulesFor, invalidate, invalidateAll, contextFor, inScope, acceptsActor, indexRules, CACHE_TTL_MS };
+module.exports = { match, rulesFor, invalidate, invalidateAll, contextFor, withEpicStatus, inScope, acceptsActor, indexRules, CACHE_TTL_MS };

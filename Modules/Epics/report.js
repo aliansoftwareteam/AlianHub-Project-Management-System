@@ -14,6 +14,12 @@ const createdOf = (task) => {
     const id = String(task._id || '');
     return /^[0-9a-f]{24}$/i.test(id) ? new Date(parseInt(id.slice(0, 8), 16) * 1000) : null;
 };
+/* An epic's start and due are calendar days, stored as the UTC midnight of that day (parseEpicDates). */
+const calendarDay = (value) => {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+};
 const later = (a, b) => (!a ? b : !b ? a : (a > b ? a : b));
 
 const latestByTask = (history) => {
@@ -43,11 +49,17 @@ const taskDays = (tasks, history, zone) => {
 
 const rangeOf = ({ epic, rows, zone, today }) => {
     const earliest = rows.reduce((min, row) => (!min || row.scopeDay < min ? row.scopeDay : min), null);
-    let from = dayIn(zone, epic.startDate) || earliest || dayIn(zone, epic.createdAt) || today;
+    let from = calendarDay(epic.startDate) || earliest || dayIn(zone, epic.createdAt) || today;
     if (from > today) from = today;
-    const due = dayIn(zone, epic.dueDate);
-    const to = due && due > today ? due : today;
-    if (daysBetween(zone, from, to) + 1 > MAX_DAYS) from = plusDays(zone, to, -(MAX_DAYS - 1));
+    const due = calendarDay(epic.dueDate);
+    let to = due && due > today ? due : today;
+    // Past days are cut first, then the far future, so today always stays in the range.
+    if (daysBetween(zone, from, to) + 1 > MAX_DAYS) {
+        const oldest = plusDays(zone, today, -(MAX_DAYS - 1));
+        if (from < oldest) from = oldest;
+        const latest = plusDays(zone, from, MAX_DAYS - 1);
+        if (to > latest) to = latest;
+    }
     return { from, to, due };
 };
 

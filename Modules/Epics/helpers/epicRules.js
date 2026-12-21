@@ -3,6 +3,9 @@ const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const MAX_NAME_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 10000;
 const EPIC_STATUSES = Object.freeze(['open', 'in_progress', 'done', 'cancelled']);
+// The permission catalogue has no epic key until task 031, so an epic write needs what creating a
+// task needs: a role left read-only in the project (a guest, by default) does not change its epics.
+const EPIC_WRITE_PERMISSION = 'task.task_create';
 const ARCHIVABLE_STATUSES = Object.freeze(['done', 'cancelled']);
 const EPIC_PRIORITIES = Object.freeze(['low', 'medium', 'high']);
 const EPIC_STATE = Object.freeze({ LIVE: 0, DELETED: 1, ARCHIVED: 2 });
@@ -122,6 +125,7 @@ const parseEpicDates = ({ startDate, dueDate }) => {
 module.exports = {
     SORT_STEP,
     EPIC_STATUSES,
+    EPIC_WRITE_PERMISSION,
     ARCHIVABLE_STATUSES,
     EPIC_STATE,
     isArchivable,

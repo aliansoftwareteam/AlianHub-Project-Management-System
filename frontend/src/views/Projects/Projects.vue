@@ -904,6 +904,10 @@ watch(route, (newVal) => {
     if (newVal.query.tab === 'ProjectDetail' && newVal.query.section === 'github') {
         activeTab.value = 'ProjectDetail';
     }
+    // Quick Create opens a new epic by route alone, possibly on the project already open.
+    if (newVal.query.tab === 'EpicsView' && newVal.query.epic && activeTab.value !== 'EpicsView' && viewsListArray.value.some((view) => view.keyName === 'EpicsView')) {
+        activeTab.value = 'EpicsView';
+    }
 });
 
 watch(() => projectDetailPermission.value, () => {

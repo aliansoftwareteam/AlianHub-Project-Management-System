@@ -39,7 +39,7 @@
 
         <ul class="esp__list ah-scroll" role="list">
             <li>
-                <button type="button" class="esp__entry" :class="{ 'is-chosen': !chosen }" :aria-pressed="!chosen" data-panel-all @click="$emit('choose', '')">
+                <button type="button" class="esp__entry" :class="{ 'is-chosen': !chosen }" :aria-pressed="!chosen" data-panel-all @click="pick('')">
                     <span class="esp__name">{{ $t('Epics.panel_all_tasks') }}</span>
                 </button>
             </li>
@@ -148,7 +148,12 @@ const dotOf = (epic) => (epic.color ? { '--epic-color': epic.color } : null);
 const progressOf = (epic) => (epic.taskCount ? Math.round(((epic.completedCount || 0) / epic.taskCount) * 100) : 0);
 const failed = (response, key) => toast.error(response?.data?.statusText || t(key), TOAST);
 
-const choose = (value) => emit('choose', props.chosen === value ? '' : value);
+// The sheet covers the view on a phone, so it gets out of the way of what was chosen.
+const pick = (value) => {
+    emit('choose', value);
+    if (props.phone) emit('close');
+};
+const choose = (value) => pick(props.chosen === value ? '' : value);
 
 function createEpic() {
     const name = newName.value.trim();

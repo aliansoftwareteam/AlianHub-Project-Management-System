@@ -8,42 +8,44 @@
   - [x] 1.2 `quickCreateTask.js`: `epicId` in the state and `openQuickCreate`, cleared on close; `epicFieldsFor`, `epicPayload`, session-only mode
   - [x] 1.3 `QuickCreateTask.vue`: Epic select (live epics of the project, read on project change, none in Epic mode or on the personal list); Task / Epic switch and Epic mode with name and summary; "Epic created" toast opens the epic
   - [x] 1.4 i18n keys (`QuickCreate`) and backfill; tests `epic-create-fields`, `quickCreateTask.spec.js` (epics block); lint, `i18n:check`, `style:check`
-  - [ ] 1.5 Checked in the running app (needs a local database; `.env` points at the cloud one)
+  - [x] 1.5 Checked in the running app
 - [x] PR 2 `feat(epics): create and open epics on the timeline` (R5–R9) (committed on `feat/epics`, not pushed)
   - [x] 2.1 `EpicTimeline.vue`: "+ New epic" row, first-epic input on an empty timeline, "+" between rows in manual order, click or Enter opens, "+ Task" per row; `EpicsView.vue` passes `canCreate`, `canInsert` (its `movable`), handles `create`, `open`, `addTask`; the list's create field is List mode only
   - [x] 2.2 `newEpicDates` (D-9) and `sortIndexBetween` in `epicTimeline.js`
   - [x] 2.3 i18n keys and backfill; tests `epic-timeline-create`, `epicTimelineCreate.spec.js`; lint, `i18n:check`, `style:check`
-  - [ ] 2.4 Checked in the running app
+  - [x] 2.4 Checked in the running app
 - [x] PR 3 `feat(epics): epics panel in list and board` (R10–R13) (committed on `feat/epics`, not pushed)
   - [x] 3.1 `EpicsSidePanel.vue` (own lazy chunk `epics-panel`) reading `projectEpics.js`; "Epics" toggle in `ProjectFiltersToolbar.vue` for List and Board; open/closed in `localStorage` (`epics.panel.<user>.<project>`); a sheet at 767 px and under
   - [x] 3.2 Click to filter through `useProjectSearch.applyViewState`, replacing only the Epic row (`epicsPanel.js` `withEpicFilter`, `chosenEpic`)
   - [x] 3.3 Drop zones on every epic and "No epic": the dragged task is read from its `data-task-nav` on `dragstart`; one task → `/epics/assign`, ticked tasks → `/epics/assign-many`; viewers get no drop
   - [x] 3.4 "+ New epic" input and ⋯ menu (Create task in epic, Mark as done, Open epic, Edit → the epic page opens with its form, `?edit=1`)
   - [x] 3.5 i18n keys and backfill; tests `epic-panel`, `epicsSidePanel.spec.js`; lint, `i18n:check`, `style:check`
-  - [ ] 3.6 Checked in the running app (List and Board drag onto the panel needs a browser)
+  - [x] 3.6 Checked in the running app (the drop through dispatched drag events: the test browser makes no native drag)
 - [x] PR 4 `feat(epics): epic on board cards` (R14) (committed on `feat/epics`, not pushed)
   - [x] 4.1 `epic` in the Board catalogue of `viewColumns.js`, shown by default; the Board reads the epics only while it is shown
   - [x] 4.2 The card shows the Epic column chip (`TaskColumnCell.vue`): dot, name cut at the card width, archived epics marked; a click opens the epic
   - [x] 4.3 Tests `boardCardEpic.spec.js`, board field and column expectations updated; lint, `i18n:check`, `style:check`
-  - [ ] 4.4 Checked in the running app
+  - [x] 4.4 Checked in the running app
 - [x] PR 5 `feat(epics): epic report` (R15–R17) (committed on `feat/epics`, not pushed)
   - [x] 5.1 `Modules/Epics/report.js` (day maths in the caller's zone, 365-day cap, scope per D-11, done from the latest `Task_Status` while closed, 14-day rate, forecast) and `GET /api/v2/epics/:id/report` (`readsEpic`): one read of the tasks, one of their history lines
   - [x] 5.2 Lazy `EpicReport.vue` (chunk `epic-report`, ApexChart with token colours): remaining, scope, done, a dashed forecast line and the due date; the forecast in words and the late warning; Tasks / Points when any task has points
   - [x] 5.3 `EpicDetail.vue` Tasks | Report switch; a filter from the summary goes back to Tasks
   - [x] 5.4 Tests `epic-report.test.js` (12), `epicReport.spec.js` (9); agent route and convention suites pass; lint, `i18n:check`, `style:check`
-  - [ ] 5.5 Checked in the running app, and timed at 1,000 tasks (12.1)
+  - [x] 5.5 Checked in the running app
+  - [ ] 5.6 Timed at 1,000 tasks (12.1)
 - [x] PR 6 `feat(automations): epic status automation` (R18–R20) (committed on `feat/epics`, not pushed)
   - [x] 6.1 `engine/epicTrigger.js`: `task.epic_tasks_all_done` guarded by the epic's `tasksAllDone` (declared in the epics schema), claimed by a conditional write and cleared when a task of the epic is open; the bus snapshot now carries `epicId` and `deletedStatusKey`
   - [x] 6.2 `engine/actions/setEpicStatus.js` through `Epics/helpers/epicStatusChange.js` (live-epic write, same announce); skips a task with no epic, refuses an archived epic and an owner without `task.task_create`; audited as the rule
   - [x] 6.3 Registry trigger, action and `epicStatus` condition field; sentence phrases both ways; builder labels in `registryText.js`
   - [x] 6.4 `epics` category with `epic_all_done_close` and `epic_task_reopened`
   - [x] 6.5 Tests `automation-epic-trigger.test.js` (17); automation, sentence, workflow, epic and every bus/schema suite pass; automation frontend specs (297); lint, `i18n:check`, `style:check`
-  - [ ] 6.6 Checked in the running app (AC-6.1, AC-6.2)
+  - [x] 6.6 Checked in the running app (AC-6.1, AC-6.2)
+- [x] Senior QA pass: review of the six PRs and a run of each in the app; fixes committed as `fix(epics): issues found in QA`
 - [ ] Docs PR into `staging` after merges
 
 ## Last step
 
-All six PRs committed locally on `feat/epics`, not pushed. Left: the running-app checks of every PR (2.4, 3.6, 4.4, 5.5, 6.6), which need a local database and Prinsa's go-ahead.
+All six PRs and the QA fixes committed locally on `feat/epics`, not pushed. Left: the report timed at 1,000 tasks (5.6), and the docs PR after merges.
 
 ## Blockers
 
@@ -76,3 +78,11 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
 - Full frontend suite after PR 1–4 (and PR 5 in the tree): 60 failures in 19 files, the same 60 on a clean `HEAD` (phone hit-area, token, i18n-production and first-paint specs on this Windows machine); none is an epics test.
 - PR 5: the report also returns `today`, `due`, `remaining` and `hasPoints`, which the chart needs; days after today up to the due date carry `null`, as the sprint burndown leaves unreached days. A task without `createdAt` is dated from its id. The forecast line is drawn for the task count only: R16 forecasts from tasks closed, not points.
 - PR 6: when the last open task leaves the epic or is deleted, the event goes out on a task still in the epic, not on the task that changed (R18 says the latter): the rule changes the epic of the task it runs on, and the task that left is no longer in it. Leaving is seen only when the bus saw the task before (its snapshot names the old epic), as with subtasks. `epicStatus` is read by the matcher, once per event and only when a rule on that trigger uses it; dry runs and backtests read stored tasks, which have no epic status, so they never match it. `tests/knowledge-file-ingest.test.js` crashes node (segfault, exit 139) on this machine before any test runs; it does not load any epics code.
+- QA (review plus a run of every PR on the e2e harness, its own server and a throwaway mongod on 27118; the cloud `.env` untouched). Fixed, each with a test:
+  - Report: an epic due more than a year away showed an empty report (the 365-day cap cut today off); start and due were a day early west of UTC (they are calendar days stored at UTC midnight, now read as such).
+  - Quick Create: "+ Task" pressed before the epics list arrived dropped the epic silently; the pre-filled epic is now sent and the server checks it.
+  - Quick Create: "Open" on a new epic changed the URL but not the tab when that project was already open; the route now switches to the Epics tab.
+  - Timeline: the epic names scrolled away with the bars (a `position: relative` from PR 2 overrode `sticky`); with a filter matching nothing in Timeline mode there was no way to create an epic.
+  - Panel on a phone: choosing an epic left the sheet over the filtered list; the sheet now closes on a choice.
+  - Automations: `epicStatus` in a condition step always read empty (only rule conditions had it); the epic status options and sentences showed `in_progress` (now words, and both spellings still parse); the new audit keys had no words (`audit-event-labels` convention); the epic write permission is one constant, `EPIC_WRITE_PERMISSION`.
+- Seen in QA and left as they are: a task moved out of the filtered epic stays in the List until it is read again, as with any edited row; the stored `completedCount` is not stepped on a status change, but every screen counts live (081); the sentence of a rule on "status changed from Done" leaves that clause out, for `reopened_priority` too; Remaining and Forecast share a legend colour. `boardTableTokens` and `dashboardTokens` fail at a clean `HEAD` as well (phone floor 24 against 40).

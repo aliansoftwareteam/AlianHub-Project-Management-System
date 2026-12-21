@@ -55,7 +55,7 @@
             </button>
         </div>
 
-        <form v-if="canEdit && !archived && prefs.mode !== 'timeline'" class="ev__create" @submit.prevent="createEpic">
+        <form v-if="canEdit && !archived && !timelineShown" class="ev__create" @submit.prevent="createEpic">
             <input
                 ref="createInput"
                 v-model="newName"
@@ -76,7 +76,7 @@
             </div>
         </div>
         <EpicTimeline
-            v-else-if="prefs.mode === 'timeline' && (shown.length || (!epics.length && canEdit && !archived))"
+            v-else-if="timelineShown"
             ref="timelineEl"
             :epics="shown"
             :zoom="prefs.zoom"
@@ -227,6 +227,7 @@ watch(prefs, () => writePrefs(window.localStorage, storageKey.value, prefs));
 const canEdit = computed(() => checkPermission('task.task_create', props.projectData?.isGlobalPermission) === true);
 const filtered = computed(() => Boolean(search.value.trim() || prefs.status || prefs.owner));
 const shown = computed(() => sortEpics(filterEpics(epics.value, { search: search.value, status: prefs.status, owner: prefs.owner }), prefs.sort));
+const timelineShown = computed(() => prefs.mode === 'timeline' && Boolean(shown.value.length || (!epics.value.length && canEdit.value && !archived.value)));
 const movable = computed(() => canEdit.value && !archived.value && prefs.sort === 'manual' && !filtered.value);
 
 const owners = computed(() => {
@@ -293,7 +294,7 @@ watch(openId, (id) => {
 });
 
 function startCreate() {
-    if (prefs.mode === 'timeline' && timelineEl.value) timelineEl.value.startAdd();
+    if (timelineShown.value && timelineEl.value) timelineEl.value.startAdd();
     else nextTick(() => createInput.value?.focus());
 }
 

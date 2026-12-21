@@ -230,6 +230,7 @@ const prefilled = reactive({ name: "", due: "", priority: "" });
 const mode = ref(MODE_TASK);
 const description = ref("");
 const epics = ref([]);
+const epicsLoaded = ref(false);
 const epicId = ref("");
 let epicsFor = "";
 
@@ -362,10 +363,12 @@ watch(template, (tpl) => prefill(tpl));
 
 function loadEpics(pid) {
     epicsFor = pid;
+    epicsLoaded.value = false;
     apiRequest("get", `/api/v2/epics?projectId=${pid}`)
         .then((res) => {
             if (epicsFor !== pid || String(projectId.value) !== pid) return;
             epics.value = res?.data?.status ? res.data.data || [] : [];
+            epicsLoaded.value = Boolean(res?.data?.status);
             if (epicId.value && !epics.value.some((epic) => String(epic._id) === epicId.value)) epicId.value = "";
         })
         .catch((e) => {
@@ -377,6 +380,7 @@ function loadEpics(pid) {
 watch([() => String(project.value?._id || ""), isEpic, () => quickCreate.open], ([pid, epicMode, open], was) => {
     if (was && pid !== was[0]) {
         epics.value = [];
+        epicsLoaded.value = false;
         epicsFor = "";
     }
     if (!open || !pid || project.value.isPersonal || epicMode) return;
@@ -427,6 +431,7 @@ watch(() => quickCreate.open, (on) => {
     description.value = "";
     epicId.value = "";
     epics.value = [];
+    epicsLoaded.value = false;
     epicsFor = "";
     projectId.value = "";
     prepared = prepare();
@@ -494,7 +499,7 @@ function taskPayload(p, list, status, title) {
         sprintId: list.id,
         statusType: status.type,
         statusKey: status.key,
-        ...epicFieldsFor(mode.value, epicId.value, epics.value)
+        ...epicFieldsFor(mode.value, epicId.value, epicsLoaded.value ? epics.value : null)
     };
     if (list.folderId) data.folderObjId = list.folderId;
     const startDay = tpl ? dayFromOffset(tpl.startOffsetDays) : "";
