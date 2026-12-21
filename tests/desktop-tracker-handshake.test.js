@@ -79,6 +79,7 @@ describe('GET /api/v2/tracker/handshake', () => {
                 logoUrl: '/api/v1/getLogo?key=logo&type=desktop',
                 tracker: { enabled: true, minVersion: '6.0.0' },
                 managed: false,
+                agentsApp: { minAppVersion: '0.1.0' },
             },
         });
     });
@@ -123,6 +124,12 @@ describe('GET /api/v2/tracker/handshake', () => {
         expect(res.body.data.tracker.minVersion).toBe('6.2.0');
     });
 
+    it('tells AlianHub Agents the oldest app version the server accepts', async () => {
+        companies([{ _id: COMPANY }]);
+        const res = await run(ctrl.handshake);
+        expect(res.body.data.agentsApp).toEqual({ minAppVersion: '0.1.0' });
+    });
+
     it('falls back to the product name when the brand settings are missing', async () => {
         readFile.mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
         companies([{ _id: COMPANY }]);
@@ -133,8 +140,9 @@ describe('GET /api/v2/tracker/handshake', () => {
     it('reveals nothing beyond what the sign-in page shows', async () => {
         companies([{ _id: COMPANY, planFeature: { timeTrackerUser: 20 } }]);
         const res = await run(ctrl.handshake);
-        expect(Object.keys(res.body.data).sort()).toEqual(['app', 'logoUrl', 'managed', 'name', 'tracker', 'url', 'version']);
+        expect(Object.keys(res.body.data).sort()).toEqual(['agentsApp', 'app', 'logoUrl', 'managed', 'name', 'tracker', 'url', 'version']);
         expect(Object.keys(res.body.data.tracker).sort()).toEqual(['enabled', 'minVersion']);
+        expect(Object.keys(res.body.data.agentsApp)).toEqual(['minAppVersion']);
         expect(JSON.stringify(res.body)).not.toContain(COMPANY);
     });
 

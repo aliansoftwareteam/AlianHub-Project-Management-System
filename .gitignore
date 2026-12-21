@@ -5,6 +5,8 @@ server-storage-setup
 node_modules
 jspm_packages
 /frontend/dist
+/agents-app/node_modules/
+/agents-app/dist/
 
 # local env files
 .env.local
@@ -139,6 +141,8 @@ frontend/public/firebase-messaging-sw.js
 /storage/firebase-adminsdk.json
 /firebase-adminsdk.json
 package-lock.json
+# The release workflow installs with npm ci, which needs the lock file.
+!/agents-app/package-lock.json
 # Backups written by Settings > Instance > Backups
 /backups
 
@@ -171,3 +175,5 @@ package-lock.json
 /docs-site/.vitepress/api-sidebar.mjs
 /docs-site/api
 /docs-site/public/openapi.json
+/agents-app/spikes/*/.sandbox/
+/agents-app/spikes/*/results/

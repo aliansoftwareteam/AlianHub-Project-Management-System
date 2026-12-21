@@ -1,0 +1,22 @@
+{
+  "private": true,
+  "name": "alianhub-agents",
+  "productName": "AlianHub Agents",
+  "description": "AlianHub Agents: your AlianHub agents at work on this computer",
+  "version": "0.1.0",
+  "author": "Alian Software",
+  "homepage": "https://alianhub.com",
+  "license": "AGPL-3.0",
+  "main": "main/background.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

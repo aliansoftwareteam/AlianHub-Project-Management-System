@@ -1,0 +1,143 @@
+name: Agents release
+
+# Builds AlianHub Agents (agents-app/) for Windows on an agents-v* tag, signs it when a certificate
+# is configured, and uploads it to the agents update feed:
+#   agents-v0.2.0          -> https://downloads.alianhub.com/agents/stable/
+#   agents-v0.2.0-beta.1   -> https://downloads.alianhub.com/agents/beta/
+# The tag must equal the version in agents-app/package.json.
+#
+# Secrets, all optional: without WIN_CSC_LINK it builds unsigned and says so. An installed app
+# refuses an unsigned update, so a release meant to reach installed apps needs the certificate.
+#   WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD    Windows code-signing certificate (.pfx, base64) and password
+#   DO_HOST, DO_USER, DO_SSH_KEY          the server behind downloads.alianhub.com (shared with tracker-release.yml)
+
+on:
+  push:
+    tags:
+      - 'agents-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agents-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build for Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: agents-app
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      channel: ${{ steps.tag.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: agents-app/package-lock.json
+
+      - name: Match the tag to the app version
+        id: tag
+        run: |
+          version="${GITHUB_REF_NAME#agents-v}"
+          package_version="$(node -p "require('./package.json').version")"
+          if [ "$version" != "$package_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match agents-app/package.json version $package_version."
+            exit 1
+          fi
+          case "$version" in
+            *-*) channel=beta ;;
+            *) channel=stable ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check signing
+        id: signing
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+        run: |
+          if [ -n "$WIN_CSC_LINK" ]; then signed=true; else signed=false; fi
+          [ "$signed" = true ] || echo "::warning::Building AlianHub Agents unsigned for the ${{ steps.tag.outputs.channel }} channel: no signing secrets. Installed apps will refuse this update."
+          echo "signed=$signed" >> "$GITHUB_OUTPUT"
+
+      - name: Package for Windows
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ steps.signing.outputs.signed }}
+          FEED_URL: https://downloads.alianhub.com/agents/${{ steps.tag.outputs.channel }}/
+        # electron-builder reads an empty but defined CSC_LINK as a file path, so an unsigned build unsets it.
+        run: |
+          if [ -z "$CSC_LINK" ]; then unset CSC_LINK; fi
+          if [ -z "$CSC_KEY_PASSWORD" ]; then unset CSC_KEY_PASSWORD; fi
+          npx electron-builder --win nsis --x64 --publish never -c.publish.url="$FEED_URL"
+
+      - name: Keep the files on the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: agents-${{ steps.tag.outputs.version }}-win
+          path: |
+            agents-app/dist/*.exe
+            agents-app/dist/*.blockmap
+            agents-app/dist/latest*.yml
+          if-no-files-found: error
+
+  # Installers first, then latest.yml, so no app reads a manifest naming a file not uploaded yet.
+  publish:
+    name: Publish to the update feed
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.DO_HOST }}
+      SSH_USER: ${{ secrets.DO_USER }}
+      SSH_KEY: ${{ secrets.DO_SSH_KEY }}
+      FEED_DIR: /var/www/downloads/agents/${{ needs.build.outputs.channel }}
+      VERSION: ${{ needs.build.outputs.version }}
+      KEEP_VERSIONS: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Collect the built files
+        uses: actions/download-artifact@v4
+        with:
+          name: agents-${{ needs.build.outputs.version }}-win
+          path: feed
+
+      - name: Upload and keep the newest ${{ env.KEEP_VERSIONS }} versions
+        working-directory: feed
+        run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_KEY" ]; then
+            echo "::warning::No downloads server configured (DO_HOST, DO_USER, DO_SSH_KEY); the files are kept on this run only."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/feed_key"
+          install -m 600 /dev/null "$key"
+          printf '%s\n' "$SSH_KEY" >"$key"
+          trap 'rm -f "$key"' EXIT
+          opts=(-i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts")
+          target="$SSH_USER@$SSH_HOST"
+          shopt -s nullglob
+          installers=(*.exe *.blockmap)
+          manifests=(latest*.yml)
+          if [ ${#manifests[@]} -eq 0 ]; then
+            echo "::error::Nothing was built; nothing to publish."
+            exit 1
+          fi
+          ssh "${opts[@]}" "$target" "mkdir -p '$FEED_DIR'"
+          scp "${opts[@]}" "${installers[@]}" "$target:$FEED_DIR/"
+          scp "${opts[@]}" "${manifests[@]}" "$target:$FEED_DIR/"
+          ssh "${opts[@]}" "$target" bash -s -- "$FEED_DIR" "$VERSION" "$KEEP_VERSIONS" <"$GITHUB_WORKSPACE/.github/scripts/tracker-feed-prune.sh"

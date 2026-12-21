@@ -7,6 +7,9 @@ module.exports = {
         'frontend/',
         'installation/',
         'time-tracker-app/',
+        'agents-app/node_modules/',
+        'agents-app/dist/',
+        'agents-app/spikes/',
         'log/',
         'logs/',
         'node_modules/',
@@ -40,6 +43,7 @@ module.exports = {
             }
         },
         { files: ['Modules/Pickers/static/*.js'], env: { browser: true, node: false } },
+        { files: ['agents-app/renderer/**/*.js'], env: { browser: true, node: false } },
         { files: ['**/*.mjs'], parserOptions: { sourceType: 'module' } }
     ]
 };

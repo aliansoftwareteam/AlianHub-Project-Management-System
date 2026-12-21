@@ -1,0 +1,69 @@
+{
+  "app": {
+    "name": "AlianHub Agents"
+  },
+  "tray": {
+    "show": "Show",
+    "startWithWindows": "Start with Windows",
+    "quit": "Quit"
+  },
+  "connect": {
+    "title": "Connect three things",
+    "footnote": "You do this once. After that they start with Windows.",
+    "later": "Later in this build",
+    "alianhub": {
+      "title": "AlianHub",
+      "body": "Your agents and what they’re allowed to do come from here.",
+      "addressLabel": "Your AlianHub address",
+      "addressPlaceholder": "acme.alianhub.com",
+      "signIn": "Sign in",
+      "checking": "Checking the address…",
+      "waiting": "Finish signing in in your web browser.",
+      "openAgain": "Open the browser again",
+      "cancel": "Cancel",
+      "registering": "Adding this computer…",
+      "connected": "Connected",
+      "connectedTo": "Signed in to {workspace}"
+    },
+    "claude": {
+      "title": "Your AI plan",
+      "body": "Use the Claude plan you already pay for. Claude’s own sign-in page opens, so AlianHub never sees your password.",
+      "note": "ChatGPT comes next.",
+      "action": "Sign in to Claude"
+    },
+    "folder": {
+      "title": "A folder",
+      "body": "Your agents can only open what’s inside it.",
+      "action": "Choose a folder"
+    }
+  },
+  "computer": {
+    "title": "This computer",
+    "startWithWindows": "Start with Windows",
+    "startWithWindowsBody": "Your team is up before you are.",
+    "startWithWindowsDev": "Only takes effect in the installed app.",
+    "name": "Name",
+    "alianhub": "AlianHub",
+    "signedInTo": "Signed in to {workspace}",
+    "notSignedIn": "Not signed in",
+    "signOut": "Sign out",
+    "version": "Version {version}",
+    "signedBuild": "This copy is signed.",
+    "unsignedBuild": "This copy is not signed, so Windows can’t confirm it came from Alian Software.",
+    "developmentBuild": "Development copy, not signed."
+  },
+  "errors": {
+    "empty": "Type your AlianHub address.",
+    "invalid": "That doesn’t look like a web address.",
+    "insecure": "This address must start with https://. Only an AlianHub on this computer may use http://.",
+    "unreachable": "Couldn’t reach that address. Check it and your internet connection.",
+    "notAlianHub": "That address isn’t an AlianHub workspace.",
+    "serverTooOld": "This AlianHub is too old for AlianHub Agents. It needs AlianHub {version} or newer.",
+    "appTooOld": "This AlianHub needs AlianHub Agents {version} or newer. Update this app.",
+    "signInFailed": "The sign-in didn’t work. Try again.",
+    "notSaved": "You’re signed in, but Windows can’t protect the sign-in on this computer, so you’ll sign in again next time.",
+    "registerFailed": "Couldn’t add this computer to AlianHub. Try again in a moment.",
+    "removed": "This computer was removed in AlianHub. Sign in again to add it back.",
+    "signedOut": "You were signed out. Sign in again."
+  }
+}

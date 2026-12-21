@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="app.name"></title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="layout">
+    <main class="light">
+      <h1 class="title" data-i18n="connect.title"></h1>
+
+      <section class="card" aria-labelledby="alianhub-title">
+        <div class="card__text">
+          <h2 class="card__title" id="alianhub-title" data-i18n="connect.alianhub.title"></h2>
+          <p class="card__body" data-i18n="connect.alianhub.body"></p>
+          <form class="connect-form" id="connect-form" novalidate data-when="signedOut">
+            <label class="field-label" for="workspace" data-i18n="connect.alianhub.addressLabel"></label>
+            <div class="field-row">
+              <input class="field" id="workspace" name="workspace" type="text" inputmode="url" autocomplete="url" spellcheck="false" data-i18n-placeholder="connect.alianhub.addressPlaceholder" aria-describedby="connect-error">
+              <button class="btn btn--primary" type="submit" data-i18n="connect.alianhub.signIn"></button>
+            </div>
+          </form>
+          <p class="status" data-when="checking" role="status" data-i18n="connect.alianhub.checking"></p>
+          <div data-when="waiting">
+            <p class="status" role="status" data-i18n="connect.alianhub.waiting"></p>
+            <div class="actions">
+              <button class="btn btn--primary" type="button" id="reopen" data-i18n="connect.alianhub.openAgain"></button>
+              <button class="btn btn--outline" type="button" id="cancel" data-i18n="connect.alianhub.cancel"></button>
+            </div>
+          </div>
+          <p class="status" data-when="registering" role="status" data-i18n="connect.alianhub.registering"></p>
+          <p class="card__body" data-when="connected" id="connected-to"></p>
+          <p class="message message--error" id="connect-error" role="alert" hidden></p>
+          <p class="message" id="connect-notice" role="status" hidden></p>
+        </div>
+        <div class="card__side" data-when="connected">
+          <span class="connected"><span class="tick" aria-hidden="true"></span><span data-i18n="connect.alianhub.connected"></span></span>
+        </div>
+      </section>
+
+      <section class="card card--later" aria-labelledby="claude-title">
+        <div class="card__text">
+          <h2 class="card__title" id="claude-title" data-i18n="connect.claude.title"></h2>
+          <p class="card__body" data-i18n="connect.claude.body"></p>
+          <p class="card__note" data-i18n="connect.claude.note"></p>
+        </div>
+        <div class="card__side">
+          <button class="btn btn--primary" type="button" disabled aria-describedby="claude-later" data-i18n="connect.claude.action"></button>
+          <span class="later" id="claude-later" data-i18n="connect.later"></span>
+        </div>
+      </section>
+
+      <section class="card card--later" aria-labelledby="folder-title">
+        <div class="card__text">
+          <h2 class="card__title" id="folder-title" data-i18n="connect.folder.title"></h2>
+          <p class="card__body" data-i18n="connect.folder.body"></p>
+        </div>
+        <div class="card__side">
+          <button class="btn btn--primary" type="button" disabled aria-describedby="folder-later" data-i18n="connect.folder.action"></button>
+          <span class="later" id="folder-later" data-i18n="connect.later"></span>
+        </div>
+      </section>
+
+      <p class="footnote" data-i18n="connect.footnote"></p>
+
+      <h2 class="section-title" id="computer-title" data-i18n="computer.title"></h2>
+      <section class="panel" aria-labelledby="computer-title">
+        <div class="row">
+          <div class="row__text">
+            <span class="row__title" id="sww-label" data-i18n="computer.startWithWindows"></span>
+            <span class="row__body" id="sww-body"></span>
+          </div>
+          <button class="switch" type="button" role="switch" id="start-with-windows" aria-checked="true" aria-labelledby="sww-label" aria-describedby="sww-body"><span class="switch__knob" aria-hidden="true"></span></button>
+        </div>
+        <div class="row">
+          <div class="row__text">
+            <span class="row__title" data-i18n="computer.name"></span>
+            <span class="row__body" id="computer-name"></span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row__text">
+            <span class="row__title" data-i18n="computer.alianhub"></span>
+            <span class="row__body" id="account"></span>
+          </div>
+          <button class="btn btn--outline" type="button" id="sign-out" data-i18n="computer.signOut"></button>
+        </div>
+        <div class="row">
+          <div class="row__text">
+            <span class="row__body" id="version"></span>
+            <span class="row__body" id="signing"></span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="night" aria-hidden="true">
+      <div class="ring ring--outer"></div>
+      <div class="ring ring--inner"></div>
+      <div class="face"><span class="eye eye--left"></span><span class="eye eye--right"></span><span class="smile"></span></div>
+    </aside>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

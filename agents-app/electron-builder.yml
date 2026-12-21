@@ -1,0 +1,36 @@
+appId: com.alianhub.agents
+productName: AlianHub Agents
+executableName: alianhub-agents
+copyright: Copyright © 2026 Alian Software
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - package.json
+  - main/**/*
+  - renderer/**/*
+  - locales/**/*
+  - resources/logo.png
+  - resources/traylogo.png
+protocols:
+  - name: AlianHub Agents
+    schemes:
+      - alianhub-agents
+# The app picks its channel folder at run time (main/helpers/updates.js); CI points this at the
+# beta folder for a beta tag so the latest.yml it writes names the right place.
+publish:
+  provider: generic
+  url: https://downloads.alianhub.com/agents/stable/
+win:
+  icon: resources/logo.png
+  target: nsis
+  artifactName: AlianHub-Agents-Setup-${version}.${ext}
+  # The updater refuses an update not signed by this publisher. Replace with the certificate's
+  # exact subject name once the signing certificate exists; until then updates cannot install.
+  verifyUpdateCodeSignature: true
+  signtoolOptions:
+    publisherName:
+      - Alian Software
+nsis:
+  oneClick: true
+  perMachine: false
