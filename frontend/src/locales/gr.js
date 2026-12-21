@@ -9709,6 +9709,8 @@ export default {
         "agent_preferences_edit": "Change a person's AI preferences",
         "agent_computer_manage": "Add or remove a computer that runs agents",
         "agent_computer_run": "Take and report on an agent run on your computer",
+        "agent_team_manage": "Make, change or remove a team of agents",
+        "agent_team_job": "Give a team of agents a job",
         "agent_choices_edit": "Choose what an agent may do",
         "agent_run_stop": "Stop an agent run",
         "agent_run_revert": "Undo everything a run changed",

@@ -1,0 +1,421 @@
+/* AlianHub Agents step 4, server half (PRD F7, F14): teams of a lead and helpers on the owner's PC, the suggestion
+ * that saves nothing, a team's job as one run with a pass per agent, and jobs that wait. */
+process.env.STORAGE_TYPE = 'server';
+jest.setTimeout(30000);
+const mongoose = require('mongoose');
+const mockDb = require('./fixtures/fakeMongo').create();
+
+jest.mock('../utils/mongo-handler/mongoQueries', () => ({
+    MongoDbCrudOpration: (companyId, q, method) => mockDb.crud(companyId, q, method),
+    validateObjectId: (id) => /^[a-f0-9]{24}$/i.test(String(id)),
+}));
+jest.mock('../Config/config', () => ({ myCache: { get: () => undefined, set: () => {}, del: () => {}, keys: () => [], getTtl: () => 0, flushAll: () => {} } }));
+jest.mock('../Config/loggerConfig', () => ({ info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() }));
+jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn(), on: jest.fn() }));
+jest.mock('../Config/knownCompany', () => ({ isKnownCompany: async () => true }));
+jest.mock('../common-storage/common-server.js', () => ({ handleStoredFileCopy: jest.fn(), handleTaskAttachmentsDuplicateFunctionality: jest.fn() }));
+jest.mock('../Modules/AICore/aiSwitch', () => ({ AI_OFF: 'ai_off', allowed: jest.fn(async () => true), assertAllowed: jest.fn(async () => {}), isAiOff: () => false }));
+jest.mock('../Modules/AICore/usage', () => ({ checkConfiguredModelPriced: () => ({ ok: false, reason: 'No priced model.' }), summarize: jest.fn(() => ({ costUsd: 0, totalTokens: 0, model: 'm' })) }));
+jest.mock('../Modules/Agents/budget', () => ({ check: jest.fn(async () => ({ ok: false, reason: 'No budget.' })), alertIfCrossed: jest.fn(async () => null) }));
+jest.mock('../Modules/notification/prepare-notification-data/controllerV2', () => ({ handleNotificationtFun: jest.fn(async () => ({ status: true })) }));
+jest.mock('../Modules/Inbox/helpers/workspaceNotice', () => ({ ownersAndAdmins: jest.fn(async () => []), sendNotice: jest.fn(async () => null) }));
+jest.mock('../Modules/Knowledge/ingest/events', () => ({ publishCommentChanged: jest.fn(), publishGuideSaved: jest.fn() }));
+jest.mock('../Modules/Agents/engine/graph', () => ({ runGraph: jest.fn(async () => ({ status: 'done' })) }));
+const mockRoom = { entries: [] };
+jest.mock('../socket/roomAccess', () => ({ toCompanyRoom: (companyId, send, only = () => true) => Promise.all(mockRoom.entries.filter((e) => only(e.socket.identity)).map(send)) }));
+
+const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { dbCollections } = require('../Config/collections');
+const { AI_RIGHT } = require('../Config/aiRights');
+const createSchema = require('../utils/mongo-handler/createSchema');
+const { schema } = require('../utils/mongo-handler/schema');
+const { checkType, tableType } = jest.requireActual('../utils/mongo-handler/mongoQueries');
+const { buildContext, listMigrations } = require('../migrations');
+const socketEmitter = require('../event/socketEventEmitter');
+const world = require('./fixtures/accessWorld');
+const registry = require('../Modules/Agents/registry');
+const runStart = require('../Modules/Agents/runStart');
+const computers = require('../Modules/Agents/computers');
+const agentsCtrl = require('../Modules/Agents/controller');
+const teamsCtrl = require('../Modules/Agents/teamsController');
+const computersCtrl = require('../Modules/Agents/computersController');
+const apiTokens = require('../Modules/ApiTokens/controller');
+const { relay } = require('../socket/controller/agentSocket');
+
+const { CID, OWNER, INSIDER, OUTSIDER, P_OPEN, T_OPEN, settle } = world;
+const { seed, rows } = world.create(mockDb);
+
+const LEAD = '6f0000000000000000000e01';
+const WRITER = '6f0000000000000000000e02';
+const CHECKER = '6f0000000000000000000e03';
+const RESEARCHER = '6f0000000000000000000e04';
+const SERVER_AGENT = '6f0000000000000000000e05';
+const MIAS = '6f0000000000000000000e06';
+const SPARE = '6f0000000000000000000e07';
+
+const respond = () => {
+    const r = { code: 200, body: null, headers: {} };
+    r.status = (c) => { r.code = c; return r; };
+    r.send = (b) => { r.body = b; return r; };
+    r.json = r.send;
+    r.set = (k, v) => { r.headers[k] = v; return r; };
+    return r;
+};
+const call = async (handler, uid, over = {}) => {
+    const r = respond();
+    await handler({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, ip: '', uid, ...over }, r);
+    await settle();
+    return r;
+};
+const teamRows = () => rows(SCHEMA_TYPE.AGENT_TEAMS);
+const agentRows = () => rows(SCHEMA_TYPE.AGENTS);
+const runRows = () => rows(SCHEMA_TYPE.AGENT_RUNS);
+const notes = (kind) => socketEmitter.emit.mock.calls.map(([, change]) => change).filter((c) => c && c.data && c.data.kind === kind);
+
+const makeTeam = (uid, body) => call(teamsCtrl.createTeam, uid, { body });
+const team = async (body = {}, uid = INSIDER) => (await makeTeam(uid, { name: 'Blog team', leadId: LEAD, helperIds: [WRITER, CHECKER], ...body })).body.data.team;
+const job = (teamId, body = { text: 'Write the launch post' }, uid = INSIDER) => call(teamsCtrl.teamJob, uid, { params: { id: teamId }, body });
+const take = (runId, computerId) => call(computersCtrl.takeRun, INSIDER, { params: { id: String(runId) }, body: { computerId } });
+const passes = (runId, computerId) => call(computersCtrl.runPasses, INSIDER, { params: { id: String(runId) }, body: { computerId } });
+const setState = (runId, computerId, body) => call(computersCtrl.runState, INSIDER, { params: { id: String(runId) }, body: { computerId, ...body } });
+const waiting = (computerId) => call(computersCtrl.waitingRuns, INSIDER, { query: { computerId } });
+
+let pc;
+
+beforeAll(() => require('../Modules/AICore/persistence').useInMemory());
+
+beforeEach(async () => {
+    jest.clearAllMocks();
+    seed();
+    rows(SCHEMA_TYPE.RULES).filter((rule) => rule.key === AI_RIGHT.AGENTS).forEach((rule) => { rule.roles = [{ key: 3, permission: true }]; });
+    const agent = (_id, name, over = {}) => mockDb.seed(SCHEMA_TYPE.AGENTS, {
+        _id, name, autonomy: 1, allowedActions: ['task.get'], account: 'workspace', spendCapUsd: 10, paused: false, deletedStatusKey: 0, projectIds: [],
+        skills: [], ownerId: INSIDER, runsOn: 'computer', visibility: 'private', ...over,
+    });
+    agent(LEAD, 'Lead', { description: 'Plans the work', allowedActions: ['task.get', 'task.comment'] });
+    agent(WRITER, 'Writer', { description: 'Writes blog posts' });
+    agent(CHECKER, 'Checker', { description: 'Reviews the text' });
+    agent(RESEARCHER, 'Scout', { description: 'Does research' });
+    agent(SPARE, 'Spare');
+    agent(SERVER_AGENT, 'Server helper', { runsOn: 'server' });
+    agent(MIAS, 'Mia\'s writer', { ownerId: OUTSIDER });
+    pc = String((await computers.register(CID, { ownerId: INSIDER, installId: 'install-team-aaaaaaaa', name: 'DESK-I' })).computer._id);
+    socketEmitter.emit.mockClear();
+});
+
+describe('the agent teams collection', () => {
+    test('is registered everywhere collections are registered', () => {
+        expect(SCHEMA_TYPE.AGENT_TEAMS).toBe('agent_teams');
+        expect(dbCollections.AGENT_TEAMS).toBe('agent_teams');
+        expect(checkType(SCHEMA_TYPE.AGENT_TEAMS)).toBe(createSchema.agentTeamsSchema);
+        expect(tableType(SCHEMA_TYPE.AGENT_TEAMS)).toBe('agent_teams');
+        expect(createSchema.agentTeamsSchema).toBeInstanceOf(mongoose.Schema);
+        expect(Object.keys(schema.agentTeams)).toEqual(expect.arrayContaining(['ownerId', 'name', 'leadId', 'helperIds', 'folderName', 'visibility', 'deletedAt']));
+        expect(Object.keys(schema.agentRuns)).toEqual(expect.arrayContaining(['teamId', 'helperIds']));
+        expect(createSchema.agentTeamsSchema.indexes().map(([key]) => key)).toEqual(expect.arrayContaining([{ ownerId: 1, deletedAt: 1, createdAt: 1 }, { leadId: 1, deletedAt: 1 }, { helperIds: 1, deletedAt: 1 }]));
+    });
+
+    test('migration 093 is listed after 092, builds the indexes in every workspace and fails loudly without them', async () => {
+        const migration = require('../migrations/093-agent-teams');
+        const ids = listMigrations().map((m) => m.id);
+        expect(ids.indexOf('093-agent-teams')).toBeGreaterThan(ids.indexOf('092-agent-computers'));
+        const tenants = (built) => ({
+            crud: async (companyId, q, method) => (method === 'listIndexes' ? built : undefined),
+        });
+        const logger = { info: jest.fn(), error: jest.fn() };
+        const built = createSchema.agentTeamsSchema.indexes().map(([key], n) => ({ name: `i${n}`, key }));
+        const ctx = (db) => buildContext({ MongoDbCrudOpration: db.crud, SCHEMA_TYPE, logger, listCompanies: async () => [{ _id: 'c1' }, { _id: 'c2' }] });
+        await migration.up(ctx(tenants(built)));
+        expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('093 c2'));
+        await expect(migration.indexCompany(ctx(tenants([])), 'c1')).rejects.toThrow(/agent_teams indexes missing/);
+    });
+});
+
+describe('POST /teams', () => {
+    it('saves a lead and helpers in order for the person, and tells only their sockets', async () => {
+        const r = await makeTeam(INSIDER, { name: '  Blog   team ', leadId: LEAD, helperIds: [CHECKER, WRITER] });
+        expect(r.code).toBe(200);
+        expect(r.body.data.team).toMatchObject({
+            name: 'Blog team', ownerId: INSIDER, leadId: LEAD, helperIds: [CHECKER, WRITER], folderName: 'blog-team', visibility: 'owner', waitingForAdmin: false, openJobs: 0,
+            agents: [{ _id: LEAD, role: 'lead', name: 'Lead', heldBack: null }, { _id: CHECKER, role: 'helper' }, { _id: WRITER, role: 'helper' }],
+        });
+        expect(notes('teams.changed')).toEqual([expect.objectContaining({ data: expect.objectContaining({ userId: INSIDER, teamId: r.body.data.team._id }) })]);
+    });
+
+    it('lets an agent be in more than one team', async () => {
+        await team();
+        expect((await makeTeam(INSIDER, { name: 'Research team', leadId: RESEARCHER, helperIds: [WRITER] })).code).toBe(200);
+        expect(teamRows()).toHaveLength(2);
+    });
+
+    it.each([
+        ['no name', { name: ' ' }, 'name'],
+        ['no lead', { leadId: '' }, 'lead'],
+        ['no helper', { helperIds: [] }, 'helpers'],
+        ['six helpers', { helperIds: [WRITER, CHECKER, RESEARCHER, SPARE, '6f0000000000000000000e08', '6f0000000000000000000e09'] }, 'helpers'],
+        ['a helper twice', { helperIds: [WRITER, WRITER] }, 'helpers'],
+        ['the lead as a helper', { helperIds: [LEAD] }, 'helpers'],
+        ['an agent that runs on the server', { helperIds: [SERVER_AGENT] }, 'member'],
+        ['someone else\'s private agent', { helperIds: [MIAS] }, 'member'],
+        ['an agent that does not exist', { helperIds: ['6f0000000000000000000eff'] }, 'member'],
+        ['a bad folder name', { folderName: 'a/b' }, 'folder'],
+        ['a new agent newAgents does not describe', { helperIds: ['new:writer'] }, 'new_ref'],
+    ])('refuses %s', async (what, over, code) => {
+        const r = await makeTeam(INSIDER, { name: 'Blog team', leadId: LEAD, helperIds: [WRITER], ...over });
+        expect(r.code).toBe(400);
+        expect(r.body).toMatchObject({ status: false, code });
+        expect(teamRows()).toHaveLength(0);
+    });
+
+    it('refuses a deleted agent', async () => {
+        agentRows().find((a) => String(a._id) === WRITER).deletedStatusKey = 1;
+        expect((await makeTeam(INSIDER, { name: 'Blog team', leadId: LEAD, helperIds: [WRITER] })).body).toMatchObject({ code: 'member', agentId: WRITER });
+    });
+});
+
+describe('GET, PUT and DELETE /teams', () => {
+    it('lists only the person\'s own teams, oldest first, and leaves a removed one out', async () => {
+        const first = await team();
+        await team({ name: 'Second' });
+        await makeTeam(OUTSIDER, { name: 'Mia\'s', leadId: MIAS, helperIds: [WRITER] });
+        const list = await call(teamsCtrl.listTeams, INSIDER);
+        expect(list.body.data.teams.map((t) => t.name)).toEqual(['Blog team', 'Second']);
+        const gone = await call(teamsCtrl.removeTeam, INSIDER, { params: { id: first._id } });
+        expect(gone.body.data).toMatchObject({ teamId: first._id });
+        expect(teamRows().find((t) => String(t._id) === first._id).deletedAt).toBeInstanceOf(Date);
+        expect((await call(teamsCtrl.listTeams, INSIDER)).body.data.teams.map((t) => t.name)).toEqual(['Second']);
+    });
+
+    it('changes the name, the helpers and the folder, and checks them as a new team is checked', async () => {
+        const t = await team();
+        const r = await call(teamsCtrl.updateTeam, INSIDER, { params: { id: t._id }, body: { name: 'Renamed', helperIds: [RESEARCHER], folderName: 'posts' } });
+        expect(r.body.data.team).toMatchObject({ name: 'Renamed', leadId: LEAD, helperIds: [RESEARCHER], folderName: 'posts' });
+        expect((await call(teamsCtrl.updateTeam, INSIDER, { params: { id: t._id }, body: { helperIds: [LEAD] } })).code).toBe(400);
+        expect((await call(teamsCtrl.updateTeam, INSIDER, { params: { id: t._id }, body: {} })).body).toMatchObject({ code: 'nothing' });
+    });
+
+    it('answers another person\'s team as not found', async () => {
+        const t = await team();
+        expect((await call(teamsCtrl.updateTeam, OUTSIDER, { params: { id: t._id }, body: { name: 'Mine now' } })).code).toBe(404);
+        expect((await call(teamsCtrl.removeTeam, OUTSIDER, { params: { id: t._id } })).code).toBe(404);
+        expect((await job(t._id, { text: 'Do it' }, OUTSIDER)).code).toBe(404);
+        expect(teamRows()[0]).toMatchObject({ name: 'Blog team' });
+        expect(teamRows()[0].deletedAt).toBeUndefined();
+    });
+});
+
+describe('POST /teams/draft', () => {
+    it('suggests from the person\'s words and saves nothing', async () => {
+        const before = { agents: agentRows().length, teams: teamRows().length };
+        const r = await call(teamsCtrl.draftTeam, INSIDER, { body: { words: 'Plan, write and check a blog post about our launch' } });
+        expect(r.code).toBe(200);
+        expect(r.body.data.lead).toMatchObject({ existing: true, agentId: LEAD, ref: LEAD });
+        expect(r.body.data.helpers).toEqual([
+            expect.objectContaining({ existing: true, agentId: WRITER }),
+            expect.objectContaining({ existing: true, agentId: CHECKER }),
+        ]);
+        expect(r.body.data).toMatchObject({ name: 'Plan, write and check a blog', folderName: 'plan-write-and-check-a-blog', newAgents: [] });
+        expect({ agents: agentRows().length, teams: teamRows().length }).toEqual(before);
+        expect(socketEmitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('names a new agent for a role none of the person\'s agents fits, and the agents they name', async () => {
+        agentRows().filter((a) => [LEAD, CHECKER].includes(String(a._id))).forEach((a) => { a.deletedStatusKey = 1; });
+        const r = await call(teamsCtrl.draftTeam, INSIDER, { body: { words: 'Have Spare plan the steps, then proofread it' } });
+        expect(r.body.data.lead).toMatchObject({ existing: false, agentId: null, ref: 'new:planner', name: 'Planner' });
+        expect(r.body.data.helpers).toEqual([
+            expect.objectContaining({ existing: false, ref: 'new:checker' }),
+            expect.objectContaining({ existing: true, agentId: SPARE, why: 'named' }),
+        ]);
+        expect(r.body.data.newAgents.map((a) => a.key)).toEqual(['planner', 'checker']);
+        expect(agentRows()).toHaveLength(7);
+    });
+
+    it('refuses empty words', async () => {
+        expect((await call(teamsCtrl.draftTeam, INSIDER, { body: { words: '  ' } })).body).toMatchObject({ status: false, code: 'words' });
+    });
+});
+
+describe('new agents saved with a team', () => {
+    const withNew = (uid) => makeTeam(uid, {
+        name: 'New team', leadId: 'new:planner', helperIds: [WRITER, 'new:checker'],
+        newAgents: [{ key: 'planner', name: 'My planner' }, { key: 'checker', name: 'My checker' }, { key: 'unused', name: 'Never made' }],
+    });
+
+    it('are made by a member at the most careful level and wait for an admin, and so does the team', async () => {
+        agentRows().find((a) => String(a._id) === WRITER).ownerId = INSIDER;
+        const r = await withNew(INSIDER);
+        expect(r.code).toBe(200);
+        const made = agentRows().filter((a) => ['My planner', 'My checker'].includes(a.name));
+        expect(made).toHaveLength(2);
+        made.forEach((a) => {
+            expect(a).toMatchObject({ ownerId: INSIDER, runsOn: 'computer', autonomy: 0, approval: { state: 'pending' } });
+            expect(a.actionChoices).toMatchObject({ read: 'self', comment: 'ask', draft: 'ask', tasks: 'ask' });
+        });
+        expect(agentRows().find((a) => a.name === 'Never made')).toBeUndefined();
+        expect(r.body.data.team).toMatchObject({ waitingForAdmin: true, leadId: String(made.find((a) => a.name === 'My planner')._id) });
+        expect(r.body.data.team.agents.find((a) => a.role === 'lead').heldBack).toBe('not_approved');
+        const refused = await job(r.body.data.team._id);
+        expect(refused.code).toBe(409);
+        expect(refused.body).toMatchObject({ code: 'awaiting_approval' });
+        expect(runRows()).toHaveLength(0);
+    });
+
+    it('start approved when an owner makes them', async () => {
+        mockDb.seed(SCHEMA_TYPE.AGENTS, { _id: '6f0000000000000000000e0a', name: 'Olive writer', ownerId: OWNER, runsOn: 'computer', deletedStatusKey: 0 });
+        const r = await makeTeam(OWNER, { name: 'Owner team', leadId: 'new:planner', helperIds: ['6f0000000000000000000e0a'], newAgents: [{ key: 'planner', name: 'Olive planner' }] });
+        expect(r.body.data.team.waitingForAdmin).toBe(false);
+        expect(agentRows().find((a) => a.name === 'Olive planner').approval).toBeUndefined();
+    });
+});
+
+describe('a job for a team', () => {
+    it('is one run of the lead with the team, from the app', async () => {
+        const t = await team();
+        const r = await job(t._id);
+        expect(r.code).toBe(200);
+        expect(r.body.data.run).toMatchObject({ agentId: LEAD, status: 'queued', teamId: t._id, team: { _id: t._id, name: 'Blog team' }, helperIds: [WRITER, CHECKER], note: 'Write the launch post' });
+        expect(runRows()).toEqual([expect.objectContaining({ agentId: LEAD, teamId: t._id, helperIds: [WRITER, CHECKER], runsOn: 'computer' })]);
+        expect(notes('run.waiting')).toHaveLength(1);
+        expect((await job(t._id, { text: ' ' })).body).toMatchObject({ code: 'text' });
+    });
+
+    it('is one run of the lead with the team when a task is given to the lead', async () => {
+        const t = await team();
+        const r = await call(agentsCtrl.startRun, INSIDER, { body: { agentId: LEAD, taskId: T_OPEN, trigger: 'assignment' } });
+        expect(r.body).toMatchObject({ status: true, data: { status: 'queued', teamId: t._id } });
+        expect(runRows()).toHaveLength(1);
+    });
+
+    it('leaves a run of an agent that leads no team alone', async () => {
+        await team();
+        await call(agentsCtrl.startRun, INSIDER, { body: { agentId: WRITER, taskId: T_OPEN, trigger: 'assignment' } });
+        expect(runRows()[0].teamId).toBeUndefined();
+    });
+});
+
+describe('POST /runs/:id/passes for a team\'s job', () => {
+    const takenJob = async () => {
+        const t = await team();
+        const run = (await job(t._id)).body.data.run;
+        expect((await take(run._id, pc)).code).toBe(200);
+        return { t, run };
+    };
+
+    it('makes one pass per agent, each bound to its own agent and rights', async () => {
+        const { run } = await takenJob();
+        const r = await passes(run._id, pc);
+        expect(r.code).toBe(200);
+        expect(r.headers['Cache-Control']).toBe('no-store');
+        expect(r.body.data.passes.map((p) => [p.agentId, p.role, p.name])).toEqual([[LEAD, 'lead', 'Lead'], [WRITER, 'helper', 'Writer'], [CHECKER, 'helper', 'Checker']]);
+        expect(r.body.data.left).toEqual([]);
+        const byAgent = Object.fromEntries(await Promise.all(r.body.data.passes.map(async (p) => [p.agentId, await apiTokens.verifyToken(CID, p.token)])));
+        expect(byAgent[LEAD]).toMatchObject({ agentId: LEAD, runId: run._id, allowedActions: ['task.get', 'task.comment'], computerId: pc });
+        expect(byAgent[WRITER]).toMatchObject({ agentId: WRITER, runId: run._id, allowedActions: ['task.get'] });
+        expect(registry.evaluate('task.comment', {}, { allowedActions: byAgent[LEAD].allowedActions }).allowed).toBe(true);
+        expect(registry.evaluate('task.comment', {}, { allowedActions: byAgent[WRITER].allowedActions }).allowed).toBe(false);
+        expect(registry.evaluate('task.get', {}, { allowedActions: byAgent[WRITER].allowedActions }).allowed).toBe(true);
+    });
+
+    it('takes every pass back when the job ends', async () => {
+        const { run } = await takenJob();
+        const minted = (await passes(run._id, pc)).body.data.passes;
+        await setState(run._id, pc, { state: 'failed', reason: 'The folder is gone.' });
+        for (const p of minted) {
+            // eslint-disable-next-line no-await-in-loop
+            expect(await apiTokens.verifyToken(CID, p.token)).toBeNull();
+        }
+    });
+
+    it('gives no pass to a helper that is paused, waits for an admin or is switched off on this PC, and says why', async () => {
+        const { run } = await takenJob();
+        agentRows().find((a) => String(a._id) === WRITER).paused = true;
+        rows(SCHEMA_TYPE.AGENT_COMPUTERS).find((c) => String(c._id) === pc).agentSwitches = { [CHECKER]: false };
+        const r = await passes(run._id, pc);
+        expect(r.body.data.passes.map((p) => p.agentId)).toEqual([LEAD]);
+        expect(r.body.data.left).toEqual([{ agentId: WRITER, heldBack: 'paused' }, { agentId: CHECKER, heldBack: 'off' }]);
+    });
+
+    it('does not let a helper\'s pass outlive a team change: it is for the helpers the job was made with', async () => {
+        const { t, run } = await takenJob();
+        await call(teamsCtrl.updateTeam, INSIDER, { params: { id: t._id }, body: { helperIds: [RESEARCHER] } });
+        const r = await passes(run._id, pc);
+        expect(r.body.data.passes.map((p) => p.agentId)).toEqual([LEAD, WRITER, CHECKER]);
+    });
+});
+
+describe('the project\'s places for agents at work', () => {
+    it('count a team\'s job as one, however many agents work in it', async () => {
+        rows(SCHEMA_TYPE.PROJECTS).find((p) => String(p._id) === P_OPEN).agentLimits = { atOnce: 2 };
+        const t = await team({ helperIds: [WRITER, CHECKER, RESEARCHER] });
+        const run = (await job(t._id, { text: 'Write it', taskId: T_OPEN })).body.data.run;
+        await take(run._id, pc);
+        expect(runRows()[0]).toMatchObject({ status: 'running', projectId: P_OPEN });
+        const task = rows(SCHEMA_TYPE.TASKS).find((row) => String(row._id) === T_OPEN);
+        const actor = { kind: 'agent', userId: INSIDER, agentId: SPARE, agentName: 'Spare' };
+        expect(await runStart.heldBy(CID, actor, task, { asked: true })).toBe('');
+        mockDb.seed(SCHEMA_TYPE.AGENT_RUNS, { agentId: SPARE, status: 'running', projectId: P_OPEN, startedAt: new Date() });
+        expect(await runStart.heldBy(CID, actor, task, { asked: true })).toMatch(/already has 2 agents at work/);
+    });
+});
+
+describe('a second job for the same team', () => {
+    it('waits: it stays queued, the PC cannot take it, and the waiting list shows it after the first', async () => {
+        const t = await team();
+        const first = (await job(t._id, { text: 'First' })).body.data.run;
+        const second = (await job(t._id, { text: 'Second' })).body.data.run;
+        expect((await take(first._id, pc)).code).toBe(200);
+        const refused = await take(second._id, pc);
+        expect(refused.code).toBe(409);
+        expect(refused.body).toMatchObject({ code: 'team_busy', takenBy: null });
+        expect(runRows().find((r) => String(r._id) === second._id).status).toBe('queued');
+        const list = (await waiting(pc)).body.data.runs;
+        expect(list.map((r) => [r._id, r.status, r.waitsFor])).toEqual([[first._id, 'running', null], [second._id, 'queued', 'team']]);
+        await setState(first._id, pc, { state: 'done', result: 'Posted.' });
+        expect((await waiting(pc)).body.data.runs.map((r) => [r._id, r.waitsFor])).toEqual([[second._id, null]]);
+        expect((await take(second._id, pc)).code).toBe(200);
+    });
+
+    it('waits too when one of its agents is working in another team\'s job', async () => {
+        const blog = await team();
+        const research = await team({ name: 'Research', leadId: RESEARCHER, helperIds: [WRITER] });
+        const a = (await job(blog._id)).body.data.run;
+        const b = (await job(research._id)).body.data.run;
+        await take(a._id, pc);
+        expect((await take(b._id, pc)).body).toMatchObject({ code: 'agent_busy' });
+        expect((await waiting(pc)).body.data.runs.find((r) => r._id === b._id).waitsFor).toBe('agent');
+    });
+});
+
+describe('a job that rests (F14)', () => {
+    it.each(['folder_missing', 'paused', 'claude_signed_out', 'plan_limit'])('rests for %s and stays listed for its PC with when it carries on', async (reason) => {
+        const t = await team();
+        const run = (await job(t._id)).body.data.run;
+        await take(run._id, pc);
+        const resumeAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+        expect((await setState(run._id, pc, { state: 'resting', reason, resumeAt })).code).toBe(200);
+        const listed = (await waiting(pc)).body.data.runs;
+        expect(listed).toEqual([expect.objectContaining({ _id: run._id, status: 'running', waitReason: reason, teamId: t._id })]);
+        expect(new Date(listed[0].resumeAt).toISOString()).toBe(resumeAt);
+    });
+
+    it('refuses a reason it does not know', async () => {
+        const t = await team();
+        const run = (await job(t._id)).body.data.run;
+        await take(run._id, pc);
+        expect((await setState(run._id, pc, { state: 'resting', reason: 'bored' })).code).toBe(400);
+    });
+});
+
+describe('the teams.changed note', () => {
+    it('reaches only the owner\'s sockets, with the team id', async () => {
+        const socket = (uid) => ({ socket: { identity: { uid }, emit: jest.fn() } });
+        const mine = socket(INSIDER);
+        const theirs = socket(OUTSIDER);
+        mockRoom.entries = [mine, theirs];
+        await relay({ companyId: CID, data: { kind: 'teams.changed', userId: INSIDER, teamId: 'T1' } });
+        expect(mine.socket.emit).toHaveBeenCalledWith('agentsChanged', { kind: 'teams.changed', companyId: CID, teamId: 'T1' });
+        expect(theirs.socket.emit).not.toHaveBeenCalled();
+        mockRoom.entries = [];
+    });
+});

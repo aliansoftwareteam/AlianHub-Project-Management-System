@@ -438,6 +438,10 @@ agentSessionsSchema.index({ grantId: 1, state: 1 });
 const agentComputersSchema = new Schema(schema.agentComputers, {strict: true, timestamps: true});
 agentComputersSchema.index({ ownerId: 1, installId: 1 }, { unique: true });
 agentComputersSchema.index({ ownerId: 1, removedAt: 1 });
+const agentTeamsSchema = new Schema(schema.agentTeams, {strict: true, timestamps: true});
+agentTeamsSchema.index({ ownerId: 1, deletedAt: 1, createdAt: 1 });
+agentTeamsSchema.index({ leadId: 1, deletedAt: 1 });
+agentTeamsSchema.index({ helperIds: 1, deletedAt: 1 });
 const agentSessionEndpointsSchema = new Schema(schema.agentSessionEndpoints, {strict: true, timestamps: false});
 agentSessionEndpointsSchema.index({ clientId: 1 }, { unique: true, name: 'client_id' });
 const askThreadsSchema = new Schema(schema.askThreads, {strict: true, timestamps: true});
@@ -686,6 +690,7 @@ module.exports = {
     instructionPatternsSchema,
     agentSessionsSchema,
     agentComputersSchema,
+    agentTeamsSchema,
     agentSessionEndpointsSchema,
     askThreadsSchema,
     dashboardCardAnswersSchema,

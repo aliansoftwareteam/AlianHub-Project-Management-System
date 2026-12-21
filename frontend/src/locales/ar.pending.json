@@ -2656,6 +2656,8 @@
     "AuditActions.agent_skill_decline": "Decline a skill",
     "AuditActions.agent_skill_retire": "Retire a skill",
     "AuditActions.agent_skill_update": "Edit a skill",
+    "AuditActions.agent_team_job": "Give a team of agents a job",
+    "AuditActions.agent_team_manage": "Make, change or remove a team of agents",
     "AuditActions.agent_update": "Edit an agent",
     "AuditActions.agent_workspace_guide_add": "Add the Workspace Guide",
     "AuditActions.ai_answer_post": "Post an AI answer in a conversation",

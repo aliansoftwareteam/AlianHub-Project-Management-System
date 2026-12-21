@@ -1334,6 +1334,9 @@ const schema = {
         // 'computer' on a run the owner's PC executes; the server leaves it queued. The rest is set when a PC takes it.
         runsOn: { type: String, required: false },
         computerId: { type: String, required: false },
+        // A team's job: the run is the lead's; helperIds is the team's helpers when the job was made, each given its own pass.
+        teamId: { type: String, required: false },
+        helperIds: { type: [String], default: undefined, required: false },
         takenAt: { type: Date, required: false },
         lastSeenAt: { type: Date, required: false },
         waitReason: { type: String, required: false },
@@ -2389,6 +2392,17 @@ const schema = {
         removedBy: { type: String, required: false },
         // { [agentId]: true | false }, this PC's own switch; unset is on for the owner's agents, off for shared ones
         agentSwitches: { type: Object, required: false },
+    },
+    // A lead and one to five helpers that work one job together on their owner's PC (Modules/Agents/teams.js).
+    agentTeams: {
+        ownerId: { type: String, required: true },
+        name: { type: String, required: true },
+        leadId: { type: String, required: true },
+        helperIds: { type: [String], default: undefined, required: true },
+        folderName: { type: String, required: false },
+        // 'owner' in v1: only the person who made it sees and uses it
+        visibility: { type: String, default: 'owner', required: false },
+        deletedAt: { type: Date, required: false },
     },
     agentSessions: {
         taskId: { type: String, required: true },

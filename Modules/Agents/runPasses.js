@@ -13,12 +13,15 @@ const ENDED = 'This pass belongs to an agent run that has ended.';
 
 const isRunPass = (token) => Boolean(token && token.runId);
 
-/* A pass works only while its run is open and its agent is still the run's agent. */
+/* The lead, and for a team's job each helper the team had when the job was made. */
+const agentsOfRun = (run) => [String(run.agentId), ...((run && run.helperIds) || []).map(String)];
+
+/* A pass works only while its run is open and its agent is still one of the run's agents. */
 const stillValid = async (companyId, token) => {
     if (!isRunPass(token)) return true;
     if (!OBJECT_ID.test(String(token.runId))) return false;
-    const run = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_RUNS, data: [{ _id: new mongoose.Types.ObjectId(String(token.runId)) }, 'status agentId'] }, 'findOne');
-    return Boolean(run && OPEN.includes(run.status) && String(run.agentId) === String(token.agentId || ''));
+    const run = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_RUNS, data: [{ _id: new mongoose.Types.ObjectId(String(token.runId)) }, 'status agentId helperIds'] }, 'findOne');
+    return Boolean(run && OPEN.includes(run.status) && agentsOfRun(run).includes(String(token.agentId || '')));
 };
 
 const revoke = (companyId, runId) => MongoDbCrudOpration(companyId, {
@@ -27,12 +30,10 @@ const revoke = (companyId, runId) => MongoDbCrudOpration(companyId, {
 
 const validProjectIds = (ids) => (Array.isArray(ids) ? ids.map(String).filter((id) => OBJECT_ID.test(id)) : []);
 
-/* One pass per agent of the job, with that agent's own actions and projects, for the person it works for.
- * The raw token leaves here once; only its hash is kept. */
-const mint = async (companyId, { run, agent, ownerId, computerName = '', now = new Date() }) => {
-    await revoke(companyId, run._id);
+const ROLE = Object.freeze({ LEAD: 'lead', HELPER: 'helper' });
+
+const mintOne = async (companyId, { run, agent, role, ownerId, computerName, expiresAt, now }) => {
     const raw = generateToken();
-    const expiresAt = new Date(now.getTime() + PASS_DAYS * DAY_MS);
     await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.API_TOKENS,
         data: {
@@ -46,7 +47,22 @@ const mint = async (companyId, { run, agent, ownerId, computerName = '', now = n
             grants: [], expiresAt,
         },
     }, 'save');
-    return [{ agentId: String(agent._id), role: 'lead', token: raw, prefix: tokenPrefixOf(raw), expiresAt }];
+    return { agentId: String(agent._id), name: String(agent.name || ''), role, token: raw, prefix: tokenPrefixOf(raw), expiresAt };
 };
 
-module.exports = { RUN_PASS_KIND, ENDED, isRunPass, stillValid, revoke, mint };
+/* One pass per agent of the job, each with that agent's own actions and projects, never another's, for the person
+ * it works for. `agents` is [{ agent, role }], the lead first; alone, `agent` is the lead. Earlier passes of the run are
+ * taken back first. The raw tokens leave here once; only their hashes are kept. */
+const mint = async (companyId, { run, agent, agents, ownerId, computerName = '', now = new Date() }) => {
+    await revoke(companyId, run._id);
+    const expiresAt = new Date(now.getTime() + PASS_DAYS * DAY_MS);
+    const each = agents || [{ agent, role: ROLE.LEAD }];
+    const passes = [];
+    for (const member of each) {
+        // eslint-disable-next-line no-await-in-loop
+        passes.push(await mintOne(companyId, { run, agent: member.agent, role: member.role, ownerId, computerName, expiresAt, now }));
+    }
+    return passes;
+};
+
+module.exports = { RUN_PASS_KIND, ROLE, ENDED, isRunPass, agentsOfRun, stillValid, revoke, mint };

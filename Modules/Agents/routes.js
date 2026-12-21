@@ -14,6 +14,7 @@ const roleSkillCtrl = require('./roleSkillController');
 const rolePlaybookCtrl = require('./rolePlaybookController');
 const computersCtrl = require('./computersController');
 const choicesCtrl = require('./choicesController');
+const teamsCtrl = require('./teamsController');
 const { agentPerimeter } = require('./guard');
 const { setByPerson, decidedByPerson } = require('./personDecides');
 
@@ -88,6 +89,12 @@ exports.init = (app) => {
     app.post('/api/v2/agents/runs/:id/take', decidedByPerson('agent.computer.run'), computersCtrl.takeRun);
     app.post('/api/v2/agents/runs/:id/passes', decidedByPerson('agent.computer.run'), computersCtrl.runPasses);
     app.post('/api/v2/agents/runs/:id/state', decidedByPerson('agent.computer.run'), computersCtrl.runState);
+    app.get('/api/v2/agents/teams', decidedByPerson('agent.team.manage'), teamsCtrl.listTeams);
+    app.post('/api/v2/agents/teams/draft', decidedByPerson('agent.team.manage'), teamsCtrl.draftTeam);
+    app.post('/api/v2/agents/teams', decidedByPerson('agent.team.manage'), teamsCtrl.createTeam);
+    app.put('/api/v2/agents/teams/:id', decidedByPerson('agent.team.manage'), teamsCtrl.updateTeam);
+    app.delete('/api/v2/agents/teams/:id', decidedByPerson('agent.team.manage'), teamsCtrl.removeTeam);
+    app.post('/api/v2/agents/teams/:id/jobs', decidedByPerson('agent.team.job'), teamsCtrl.teamJob);
 
     app.get('/api/v2/agents/runs/summary', ctrl.runSummary);
     app.get('/api/v2/agents/runs', ctrl.listRuns);

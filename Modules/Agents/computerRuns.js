@@ -7,7 +7,7 @@ const runs = require('./runs');
 const runPasses = require('./runPasses');
 
 const STATE = Object.freeze({ WORKING: 'working', RESTING: 'resting', DONE: 'done', FAILED: 'failed' });
-const WAIT_REASONS = Object.freeze(['plan_limit', 'offline', 'asleep', 'signed_out', 'server_down', 'paused']);
+const WAIT_REASONS = Object.freeze(['plan_limit', 'offline', 'asleep', 'signed_out', 'claude_signed_out', 'server_down', 'paused', 'folder_missing']);
 const SILENT_MS = 24 * 60 * 60 * 1000;
 const RESULT_MAX = 50000;
 const REASON_MAX = 500;
@@ -23,6 +23,8 @@ const REFUSAL = Object.freeze({
     TAKEN: 'Another computer took this run.',
     NOT_TAKEN: 'This computer has not taken this run.',
     AGENT_OFF: 'This agent is switched off on this computer.',
+    TEAM_BUSY: 'This team is already on a job. This one waits until that job ends.',
+    AGENT_BUSY: 'An agent of this job is already working on another team\'s job. This one waits until that job ends.',
     STATE: `state must be one of ${Object.values(STATE).join(', ')}.`,
     REASON: `reason must be one of ${WAIT_REASONS.join(', ')}.`,
     RESUME_AT: 'resumeAt must be a date.',
@@ -108,12 +110,33 @@ const noteOf = (run) => {
     return mention ? mention.note : '';
 };
 
-const viewOf = async (companyId, run) => ({
+const teamOf = async (companyId, run) => {
+    if (!run.teamId) return null;
+    return { _id: String(run.teamId), name: await require('./teams').nameOfTeam(companyId, run.teamId) };
+};
+
+const viewOf = async (companyId, run, extra = {}) => ({
     _id: String(run._id), agentId: String(run.agentId), agentName: run.agentName || '', status: run.status, trigger: run.trigger || 'manual',
+    teamId: run.teamId ? String(run.teamId) : null, team: await teamOf(companyId, run), helperIds: (run.helperIds || []).map(String),
     taskId: run.taskId || null, projectId: run.projectId ? String(run.projectId) : null, task: await taskOf(companyId, run.taskId), note: noteOf(run),
     computerId: run.computerId || null, startedAt: run.startedAt || null, takenAt: run.takenAt || null, lastSeenAt: run.lastSeenAt || null,
     waitReason: run.waitReason || null, resumeAt: run.resumeAt || null, finishedAt: run.finishedAt || null, result: run.result || null,
+    ...extra,
 });
+
+const BUSY = Object.freeze({ TEAM: 'team', AGENT: 'agent' });
+
+/* A team works one job at a time, and an agent is in one team's job at a time (PRD 7.1). Two jobs of agents working
+ * alone may still run side by side, as before teams. Answers why the run has to wait, or null. */
+const busyWith = async (companyId, run) => {
+    const ids = runPasses.agentsOfRun(run);
+    const shares = [{ agentId: { $in: ids } }, { helperIds: { $in: ids } }];
+    const overlap = run.teamId ? [{ teamId: String(run.teamId) }, ...shares] : shares.map((share) => ({ ...share, teamId: { $type: 'string' } }));
+    const others = ((await runQuery(companyId, [{ status: STATUS.RUNNING, runsOn: runs.RUNS_ON.COMPUTER, $or: overlap }, '_id teamId'], 'find')) || [])
+        .filter((other) => String(other._id) !== String(run._id));
+    if (!others.length) return null;
+    return run.teamId && others.some((other) => String(other.teamId || '') === String(run.teamId)) ? BUSY.TEAM : BUSY.AGENT;
+};
 
 const conditional = async (companyId, filter, set) => {
     const updated = await runQuery(companyId, [filter, { $set: set }, { returnDocument: 'after' }], 'findOneAndUpdate');
@@ -131,6 +154,10 @@ const take = async (companyId, { ownerId, runId, computerId, now = new Date() })
     if (pc.error) return pc;
     const id = String(pc.computer._id);
     if (!require('./computerAgents').isOn(pc.computer, await agentOf(companyId, run.agentId), ownerId)) return { error: REFUSAL.AGENT_OFF, status: 403 };
+    if (run.status === STATUS.QUEUED && !run.computerId) {
+        const busy = await busyWith(companyId, run);
+        if (busy) return { error: busy === BUSY.TEAM ? REFUSAL.TEAM_BUSY : REFUSAL.AGENT_BUSY, status: 409, code: `${busy}_busy`, takenBy: null };
+    }
     const won = await conditional(companyId, { _id: run._id, status: STATUS.QUEUED, runsOn: runs.RUNS_ON.COMPUTER, computerId: null }, {
         status: STATUS.RUNNING, computerId: id, takenAt: now, lastSeenAt: now, waitReason: null,
     });
@@ -152,7 +179,8 @@ const waiting = async (companyId, { ownerId, computerId }) => {
         runsOn: runs.RUNS_ON.COMPUTER,
         $or: [{ status: STATUS.QUEUED, computerId: null, agentId: { $in: onHere } }, { status: STATUS.RUNNING, computerId: String(pc.computer._id) }],
     }, {}, { sort: { startedAt: 1 }, limit: 200 }], 'find');
-    return { runs: await Promise.all((rows || []).map((row) => viewOf(companyId, row))) };
+    const waitsFor = async (row) => (row.status === STATUS.QUEUED ? busyWith(companyId, row) : null);
+    return { runs: await Promise.all((rows || []).map(async (row) => viewOf(companyId, row, { waitsFor: await waitsFor(row) }))) };
 };
 
 const runOfThisComputer = async (companyId, { ownerId, runId, computerId, sessionId }) => {
@@ -169,15 +197,34 @@ const runOfThisComputer = async (companyId, { ownerId, runId, computerId, sessio
     return { run, computerId: id };
 };
 
+/* The helpers that work in this job: each with its own pass, unless it is held back or switched off on this PC. */
+const helpersOf = async (companyId, run, computerId, ownerId) => {
+    const computer = await computerQuery(companyId, { _id: oid(computerId) });
+    const { heldBackOf, isOn } = require('./computerAgents');
+    const working = [];
+    const left = [];
+    for (const id of (run.helperIds || []).map(String)) {
+        // eslint-disable-next-line no-await-in-loop
+        const agent = await agentOf(companyId, id);
+        const heldBack = !agent ? 'deleted' : (heldBackOf(agent) || (!isOn(computer, agent, ownerId) ? 'off' : null));
+        if (heldBack) left.push({ agentId: id, heldBack });
+        else working.push({ agent, role: runPasses.ROLE.HELPER });
+    }
+    return { working, left };
+};
+
 const passes = async (companyId, { ownerId, runId, computerId, sessionId, now = new Date() }) => {
     const mine = await runOfThisComputer(companyId, { ownerId, runId, computerId, sessionId });
     if (mine.error) return mine;
     if (mine.run.status !== STATUS.RUNNING) return { error: `Run is already ${mine.run.status}.`, status: 409 };
     const agent = await runs.getAgent(companyId, mine.run.agentId);
     if (!agent) return { error: 'The run\'s agent was deleted.', status: 409 };
-    const minted = await runPasses.mint(companyId, { run: mine.run, agent, ownerId, computerName: await nameOfComputer(companyId, mine.computerId), now });
+    const helpers = await helpersOf(companyId, mine.run, mine.computerId, ownerId);
+    const minted = await runPasses.mint(companyId, {
+        run: mine.run, agents: [{ agent, role: runPasses.ROLE.LEAD }, ...helpers.working], ownerId, computerName: await nameOfComputer(companyId, mine.computerId), now,
+    });
     const mcpUrl = `${String(process.env.APIURL || '').replace(/\/$/, '')}/mcp?companyId=${companyId}`;
-    return { passes: minted, mcpUrl };
+    return { passes: minted, mcpUrl, left: helpers.left };
 };
 
 const dateOf = (value) => {
@@ -303,4 +350,4 @@ const markSilent = async (companyId, now = new Date()) => {
     return { marked };
 };
 
-module.exports = { STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, tellOwner, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, setState, stampAlive, markSilent };
+module.exports = { STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, viewOf, tellOwner, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, setState, stampAlive, markSilent };

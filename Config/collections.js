@@ -158,6 +158,7 @@ const dbCollections = {
     MAIL_QUEUE: "mail_queue",
     AGENT_SESSIONS: "agent_sessions",
     AGENT_COMPUTERS: "agent_computers",
+    AGENT_TEAMS: "agent_teams",
     AGENT_SESSION_ENDPOINTS: "agent_session_endpoints",
     ASK_THREADS: "ask_threads",
     DASHBOARD_CARD_ANSWERS: "dashboard_card_answers",

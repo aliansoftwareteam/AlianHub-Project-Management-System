@@ -140,11 +140,12 @@ const existingRun = async (companyId, { agent, taskId, idempotencyKey }) => {
 
 /* Insert and let the unique indexes arbitrate: the loser of a race gets the
  * winner's run back instead of a second model bill. */
-const start = async (companyId, { agent, taskId, projectId, skill, trigger, startedBy, viaAccount, note, spendCapUsd, notifyMe, triggerDepth, triggerEventId, idempotencyKey, ref, traceId, kind, scheduleId, slotAt }) => {
+const start = async (companyId, { agent, taskId, projectId, skill, trigger, startedBy, viaAccount, note, spendCapUsd, notifyMe, triggerDepth, triggerEventId, idempotencyKey, ref, traceId, kind, scheduleId, slotAt, teamId }) => {
     const key = idempotencyKey ? String(idempotencyKey) : idempotencyKeyFor({ agent, taskId, trigger, ref });
     const personalPlan = onComputer(agent);
     const via = personalPlan ? 'personal' : (viaAccount || agent.account || 'workspace');
     const pinned = await require('./revisions').pinFor(companyId, agent, skill);
+    const team = personalPlan ? await require('./teams').forRun(companyId, agent, teamId) : null;
     try {
         const run = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.AGENT_RUNS,
@@ -156,6 +157,7 @@ const start = async (companyId, { agent, taskId, projectId, skill, trigger, star
                 spend: { tokens: 0, usd: 0, model: null, billedToWorkspace: !personalPlan },
                 reservedUsd: 0,
                 ...(personalPlan ? { runsOn: RUNS_ON.COMPUTER, computerId: null, takenAt: null, lastSeenAt: null, waitReason: null } : {}),
+                ...(team ? { teamId: team.teamId, helperIds: team.helperIds } : {}),
                 actions: note ? [{ action: 'mention', note: String(note).slice(0, 2000), at: new Date() }] : [],
                 proposals: [], refusals: 0, decisions: [],
                 ...(Number(spendCapUsd) > 0 ? { spendCapUsd: Number(spendCapUsd) } : {}),

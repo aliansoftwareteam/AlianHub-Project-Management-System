@@ -24,7 +24,7 @@ const handle = (name, body) => async (req, res) => {
 
 const answer = (res, out, statusText) => {
     if (!out.error) return res.send({ status: true, statusText, data: out });
-    return fail(res, out.error, out.status, out.takenBy !== undefined ? { takenBy: out.takenBy } : {});
+    return fail(res, out.error, out.status, { ...(out.takenBy !== undefined ? { takenBy: out.takenBy } : {}), ...(out.code ? { code: out.code } : {}) });
 };
 
 /* POST /api/v2/agents/computers  body: { installId, name, appVersion } */
