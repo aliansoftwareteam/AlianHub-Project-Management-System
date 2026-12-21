@@ -123,6 +123,7 @@ describe('stop', () => {
         fs.writeFileSync(path.join(options.root, 'brief.txt'), 'old');
         options.onEvent({ type: 'step', agent: 'lead', kind: KIND.WRITING, file: path.join(options.root, 'brief.txt') });
         options.onEvent({ type: 'step', agent: 'lead', kind: KIND.WRITING, file: path.join(options.cwd, 'reply.txt') });
+        fs.writeFileSync(path.join(options.cwd, 'reply.txt'), 'new');
         options.onEvent({ type: 'step', agent: 'lead', kind: KIND.HELPER_STARTS, helper: 'checker', text: 'Check the reply' });
         await loop.stop();
         await first;
@@ -135,6 +136,29 @@ describe('stop', () => {
         expect(stop.notDone).toEqual([{ kind: 'helper', helper: 'checker', text: 'Check the reply' }, { kind: 'answer' }]);
         expect(written).toEqual([expect.objectContaining({ runId: 'r1', state: 'stopped', by: 'you' })]);
         expect(JSON.stringify(written)).not.toContain('Check the reply');
+    });
+
+    it('does not list a write the fence refused, after a stop or in the finished job\'s record', async () => {
+        const server = fakeServer([queued('r1'), queued('r2')]);
+        const claude = fakeClaude();
+        const { loop, written } = makeLoop({ server, claude });
+        const first = loop.start();
+        await tick();
+        const one = claude.started[0].options;
+        one.onEvent({ type: 'step', agent: 'lead', kind: KIND.WRITING, file: path.join(one.cwd, '.env') });
+        one.onEvent({ type: 'step', agent: 'lead', kind: KIND.WRITING, file: path.join(one.cwd, 'a.txt') });
+        fs.writeFileSync(path.join(one.cwd, 'a.txt'), 'sea');
+        await loop.stop();
+        await first;
+        expect(loop.status().lastStop).toEqual(expect.objectContaining({ made: [path.join('r1', 'a.txt')], changed: [] }));
+
+        const second = loop.check();
+        await tick();
+        const two = claude.started[1].options;
+        two.onEvent({ type: 'step', agent: 'lead', kind: KIND.WRITING, file: path.join(two.cwd, '.env') });
+        claude.started[1].finish({ outcome: OUTCOME.DONE, text: 'Done.' });
+        await second;
+        expect(written.slice(-1)).toEqual([expect.objectContaining({ runId: 'r2', state: 'done', made: [], changed: [] })]);
     });
 
     it('when AlianHub can\'t be reached, the stop waits on disk as failed "Stopped by you"', async () => {

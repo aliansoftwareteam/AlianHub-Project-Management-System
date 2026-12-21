@@ -28,6 +28,12 @@ const promptFor = (run) => {
 
 const realPath = (fs, dir) => (fs.realpathSync.native ? fs.realpathSync.native(dir) : fs.realpathSync(dir));
 
+/* A write is named before it runs, and the fence may refuse it, so only files that are there count as made or changed. */
+const onDisk = (fs, root, files = {}) => {
+  const there = (list) => (list || []).filter((rel) => !root || fs.existsSync(path.join(root, rel)));
+  return { made: there(files.made), changed: there(files.changed) };
+};
+
 /* Which files a job made or changed, judged when Claude names a write: a file already there is changed. */
 const createFileTracker = ({ fs, root, saved = {} }) => {
   const made = new Set(saved.made || []);
@@ -46,8 +52,9 @@ const createFileTracker = ({ fs, root, saved = {} }) => {
     return true;
   };
   const files = () => ({ made: [...made], changed: [...changed] });
+  const present = () => onDisk(fs, root, files());
   const unfinished = () => [...helpers.entries()].map(([helper, text]) => ({ kind: 'helper', helper, text }));
-  return { note, files, unfinished };
+  return { note, files, present, unfinished };
 };
 
 const RESUME_PROMPT = 'The work was interrupted. Carry on with the same job where you left off, without doing again what is already done, then give the final answer in plain words.';
@@ -101,8 +108,7 @@ const createJobLoop = ({
     return true;
   };
 
-  const finish = async (runId, cid, finished) => {
-    const files = (store.get() || {}).files || {};
+  const finish = async (runId, cid, finished, files = {}) => {
     if (records) records.write(runId, { state: finished.state, made: files.made || [], changed: files.changed || [] });
     store.set({ runId, finished });
     await deliver(cid);
@@ -123,14 +129,14 @@ const createJobLoop = ({
     setStatus({ lastStop: { runId, by, agentName, made, changed, notDone, at: now() } });
   };
 
-  const settle = async (runId, cid, end) => {
-    if (end.outcome === OUTCOME.DONE && String(end.text || '').trim()) return finish(runId, cid, { state: 'done', result: String(end.text).trim() });
-    if (end.outcome === OUTCOME.DONE) return finish(runId, cid, { state: 'failed', reason: words.noResult });
+  const settle = async (runId, cid, end, files) => {
+    if (end.outcome === OUTCOME.DONE && String(end.text || '').trim()) return finish(runId, cid, { state: 'done', result: String(end.text).trim() }, files);
+    if (end.outcome === OUTCOME.DONE) return finish(runId, cid, { state: 'failed', reason: words.noResult }, files);
     if (end.outcome === OUTCOME.LIMIT) return rest(runId, cid, { reason: 'plan_limit', until: toMs(end.resetsAt) || now() + restRetryMs, sessionId: end.sessionId });
     if (end.outcome === OUTCOME.SIGNED_OUT) return rest(runId, cid, { reason: 'signed_out', until: now() + signedOutRetryMs, sessionId: end.sessionId });
-    if (end.outcome === OUTCOME.PLAN) return finish(runId, cid, { state: 'failed', reason: words.failedPlan });
+    if (end.outcome === OUTCOME.PLAN) return finish(runId, cid, { state: 'failed', reason: words.failedPlan }, files);
     const neverStarted = end.noResult && !end.sessionId;
-    return finish(runId, cid, { state: 'failed', reason: neverStarted ? words.failedStart : words.failedClaude });
+    return finish(runId, cid, { state: 'failed', reason: neverStarted ? words.failedStart : words.failedClaude }, files);
   };
 
   /* The fence holds the chosen folder, or the team's folder inside it; each job works in its own folder in there. */
@@ -203,7 +209,7 @@ const createJobLoop = ({
       const end = await job.done;
       const { stopReason } = current;
       current = null;
-      const summary = { files: tracker.files(), unfinished: tracker.unfinished(), agentName: run.agentName || null };
+      const summary = { files: tracker.present(), unfinished: tracker.unfinished(), agentName: run.agentName || null };
       if (stopReason === 'person') {
         store.clear();
         stopped(runId, 'alianhub', summary);
@@ -220,7 +226,7 @@ const createJobLoop = ({
         return;
       }
       if (stopReason === 'halt') return;
-      await settle(runId, cid, end);
+      await settle(runId, cid, end, summary.files);
     } finally {
       current = null;
       setBusy(false);
@@ -233,10 +239,13 @@ const createJobLoop = ({
   const endHere = async (runId, cid, summary) => {
     const sent = await api.stopRun(runId);
     if (sent.outcome === 'ok' || sent.outcome === 'taken' || sent.outcome === 'gone') store.clear();
-    else await finish(runId, cid, { state: 'failed', reason: words.stoppedByYou });
+    else await finish(runId, cid, { state: 'failed', reason: words.stoppedByYou }, summary.files);
     stopped(runId, 'you', summary);
     setStatus({ phase: paused ? PHASE.RESTING : PHASE.IDLE, runId: null, agentName: null, restingUntil: null, restReason: paused ? 'paused' : null, step: null });
   };
+
+  /* A job's folder sits directly in the fence's root, which the saved file paths are relative to. */
+  const savedFiles = (saved) => (saved ? onDisk(fs, saved.folder ? path.dirname(saved.folder) : null, saved.files) : {});
 
   const restingUntilOf = (run) => {
     const saved = store.get();
@@ -357,7 +366,7 @@ const createJobLoop = ({
     const runId = (saved && saved.runId) || status.runId;
     if (!runId) return false;
     const cid = computerId();
-    await endHere(runId, cid, { files: (saved && saved.files) || {}, unfinished: [], agentName: status.agentName });
+    await endHere(runId, cid, { files: savedFiles(saved), unfinished: [], agentName: status.agentName });
     if (!paused) kick();
     return true;
   };
@@ -377,7 +386,7 @@ const createJobLoop = ({
     const saved = store.get();
     if (saved && saved.runId === runId) {
       store.clear();
-      stopped(runId, 'alianhub', { files: saved.files || {}, agentName: status.agentName });
+      stopped(runId, 'alianhub', { files: savedFiles(saved), agentName: status.agentName });
       if (status.runId === runId) setStatus({ phase: paused ? PHASE.RESTING : PHASE.IDLE, runId: null, agentName: null, restingUntil: null, restReason: paused ? 'paused' : null });
     }
     return undefined;
