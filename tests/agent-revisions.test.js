@@ -175,7 +175,7 @@ describe('promote and rollback', () => {
     });
 
     it('registers the endpoints under the agents prefix', () => {
-        const app = { use: jest.fn(), get: jest.fn(), post: jest.fn(), put: jest.fn(), delete: jest.fn() };
+        const app = { use: jest.fn(), get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() };
         routes.init(app);
         const paths = (m) => app[m].mock.calls.map(([p]) => p);
         expect(paths('get')).toEqual(expect.arrayContaining(['/api/v2/agents/:id/revisions', '/api/v2/agents/:id/revisions/:n']));

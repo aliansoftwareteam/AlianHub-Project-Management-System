@@ -9,6 +9,7 @@ const logger = require('../../Config/loggerConfig');
 // Three missed signs of life (the app sends one every 30 s); PRD 2.2 asks for "off" within 2 minutes.
 const ONLINE_MS = 90 * 1000;
 const NAME_MAX = 80;
+const RENAME_MAX = 60;
 const VERSION_MAX = 40;
 const INSTALL_ID = /^[A-Za-z0-9_-]{16,64}$/;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
@@ -18,6 +19,7 @@ const REFUSAL = Object.freeze({
     INSTALL_ID: 'installId must be 16 to 64 letters, digits, - or _.',
     NOT_FOUND: 'Computer not found.',
     REMOVED: 'This computer was removed from AlianHub. Sign in again to add it back.',
+    NAME: `name must be 1 to ${RENAME_MAX} characters.`,
 });
 
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
@@ -80,8 +82,21 @@ const alive = async (companyId, { ownerId, id, appVersion, sessionId, now = new 
     const set = { lastSeenAt: now, ...(appVersion ? { appVersion: textOf(appVersion, VERSION_MAX) } : {}), ...(sessionId ? { sessionId: String(sessionId) } : {}) };
     const updated = await query(companyId, [{ _id: row._id, removedAt: { $exists: false } }, { $set: set }, { returnDocument: 'after' }], 'findOneAndUpdate');
     if (!updated) return { error: REFUSAL.REMOVED, status: 410 };
+    await require('./computerRuns').stampAlive(companyId, updated._id, now);
     const wasOnline = viewOf(row, now).online;
     if (!wasOnline) tell(companyId, updated);
+    return { computer: viewOf(updated, now) };
+};
+
+const rename = async (companyId, { ownerId, id, name, now = new Date() }) => {
+    const wanted = typeof name === 'string' ? textOf(name, RENAME_MAX + 1) : '';
+    if (!wanted || wanted.length > RENAME_MAX) return { error: REFUSAL.NAME, status: 400 };
+    const row = await ownRow(companyId, ownerId, id);
+    if (!row) return { error: REFUSAL.NOT_FOUND, status: 404 };
+    if (row.removedAt) return { error: REFUSAL.REMOVED, status: 410 };
+    const updated = await query(companyId, [{ _id: row._id, removedAt: { $exists: false } }, { $set: { name: wanted } }, { returnDocument: 'after' }], 'findOneAndUpdate');
+    if (!updated) return { error: REFUSAL.REMOVED, status: 410 };
+    tell(companyId, updated);
     return { computer: viewOf(updated, now) };
 };
 
@@ -104,7 +119,9 @@ const remove = async (companyId, { id, caller, now = new Date() }) => {
     if (!removed) return { error: REFUSAL.NOT_FOUND, status: 404 };
     await endSession(row.ownerId, row.sessionId).catch((e) => logger.error(`[agent-computers] ${row._id}: the session was not ended: ${e.message}`));
     tell(companyId, removed);
+    const computerRuns = require('./computerRuns');
+    computerRuns.tellOwner(companyId, removed.ownerId, computerRuns.NOTE.REMOVED, { computerId: String(removed._id) });
     return { computer: { _id: String(removed._id), removedAt: removed.removedAt } };
 };
 
-module.exports = { ONLINE_MS, COMPUTER, REFUSAL, register, list, alive, remove, viewOf };
+module.exports = { ONLINE_MS, COMPUTER, REFUSAL, RENAME_MAX, register, list, alive, rename, remove, viewOf };

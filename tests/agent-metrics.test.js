@@ -334,7 +334,7 @@ describe('routes', () => {
             jest.doMock('../Modules/Instance/controller', () => new Proxy({}, { get: () => jest.fn() }));
             jest.doMock('../Modules/Instance/guard', () => ({ requireInstanceAdmin: jest.fn() }));
             const order = [];
-            const app = { use: (p) => order.push(`use ${p}`), get: (p) => order.push(`get ${p}`), post: jest.fn(), put: jest.fn(), delete: jest.fn() };
+            const app = { use: (p) => order.push(`use ${p}`), get: (p) => order.push(`get ${p}`), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() };
             require('../Modules/Instance/routes').init(app);
             expect(order.indexOf('get /api/v2/instance/metrics')).toBeGreaterThan(order.indexOf('use /api/v2/instance'));
         });
@@ -342,7 +342,7 @@ describe('routes', () => {
 
     it('registers the company metrics under the agents prefix', () => {
         const paths = [];
-        const app = { use: jest.fn(), get: (p) => paths.push(p), post: jest.fn(), put: jest.fn(), delete: jest.fn() };
+        const app = { use: jest.fn(), get: (p) => paths.push(p), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() };
         require('../Modules/Agents/routes').init(app);
         expect(paths).toContain('/api/v2/agents/metrics');
     });

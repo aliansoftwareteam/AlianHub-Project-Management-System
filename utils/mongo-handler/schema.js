@@ -461,6 +461,9 @@ const schema = {
         renewedAt: { type: Date, required: false },
         // Set when the owner was told the token is about to end, so they are told once; a renewal clears it.
         expiryNoticeAt: { type: Date, required: false },
+        // A run pass (Modules/Agents/runPasses.js): refused once this run is no longer open.
+        runId: { type: String, required: false },
+        allowedActions: { type: Array, default: undefined, required: false },
     },
     // Per-call audit of token-authenticated API requests
     apiActivityLogs: {
@@ -474,6 +477,9 @@ const schema = {
         statusCode: { type: Number, required: false },
         durationMs: { type: Number, required: false },
         ip: { type: String, required: false },
+        tool: { type: String, required: false },
+        agentId: { type: String, required: false },
+        runId: { type: String, required: false },
     },
     // Async export jobs — managed by Modules/ExportJobs
     exportJobs: {
@@ -1326,6 +1332,12 @@ const schema = {
         takenAt: { type: Date, required: false },
         lastSeenAt: { type: Date, required: false },
         waitReason: { type: String, required: false },
+        resumeAt: { type: Date, required: false },
+        // The lead's final text the PC reported, and the comment it was posted as (posted once).
+        result: { type: String, required: false },
+        commentId: { type: String, required: false },
+        // When the owner was told the PC has been silent for a day, so they are told once.
+        offlineToldAt: { type: Date, required: false },
     },
     // Modules/Agents/schedules — when an L3 agent runs a report, and as whom
     agentSchedules: {

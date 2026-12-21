@@ -9,6 +9,7 @@ const { textHtml } = require('../Template/emailText');
 const oauthConfig = require('../OAuthServer/config');
 const oauthStore = require('../OAuthServer/store');
 const { EXPIRY_NOTICE_DAYS, expiryNoticeDue } = require('./helpers/apiTokenRules');
+const { RUN_PASS_KIND } = require('../Agents/runPasses');
 
 const CHANGE_TYPE = CREDENTIAL_EXPIRING;
 // Not a project notification: the row names this scope where a project id would go, as the AI alerts do.
@@ -83,7 +84,7 @@ const unmarked = (token) => ({ _id: token._id, active: true, expiryNoticeAt: nul
 const tokenNotices = async (companyId, now) => {
     const tokens = (await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.API_TOKENS,
-        data: [{ active: true, expiryNoticeAt: null, expiresAt: { $gt: now, $lte: windowEnd(now) } }, TOKEN_FIELDS],
+        data: [{ active: true, expiryNoticeAt: null, kind: { $ne: RUN_PASS_KIND }, expiresAt: { $gt: now, $lte: windowEnd(now) } }, TOKEN_FIELDS],
     }, 'find')) || [];
     let told = 0;
     for (const token of tokens.filter((row) => expiryNoticeDue(row, now))) {

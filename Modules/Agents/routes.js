@@ -80,6 +80,11 @@ exports.init = (app) => {
     app.post('/api/v2/agents/computers', decidedByPerson('agent.computer.manage'), computersCtrl.registerComputer);
     app.post('/api/v2/agents/computers/:id/alive', decidedByPerson('agent.computer.manage'), computersCtrl.computerAlive);
     app.delete('/api/v2/agents/computers/:id', decidedByPerson('agent.computer.manage'), computersCtrl.removeComputer);
+    app.patch('/api/v2/agents/computers/:id', decidedByPerson('agent.computer.manage'), computersCtrl.renameComputer);
+    app.get('/api/v2/agents/runs/waiting', decidedByPerson('agent.computer.run'), computersCtrl.waitingRuns);
+    app.post('/api/v2/agents/runs/:id/take', decidedByPerson('agent.computer.run'), computersCtrl.takeRun);
+    app.post('/api/v2/agents/runs/:id/passes', decidedByPerson('agent.computer.run'), computersCtrl.runPasses);
+    app.post('/api/v2/agents/runs/:id/state', decidedByPerson('agent.computer.run'), computersCtrl.runState);
 
     app.get('/api/v2/agents/runs/summary', ctrl.runSummary);
     app.get('/api/v2/agents/runs', ctrl.listRuns);

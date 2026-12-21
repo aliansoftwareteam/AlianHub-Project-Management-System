@@ -44,6 +44,7 @@ const emit = (companyId, type, data) => {
 };
 
 const emitAgent = (companyId, data) => emit(companyId, 'agent', data);
+const emitRun = (companyId, run) => emit(companyId, 'run', { run });
 
 const getAgent = (companyId, agentId) => MongoDbCrudOpration(companyId, {
     type: SCHEMA_TYPE.AGENTS, data: [{ _id: oid(agentId), deletedStatusKey: { $ne: 1 } }],
@@ -167,6 +168,7 @@ const start = async (companyId, { agent, taskId, projectId, skill, trigger, star
             },
         }, 'save');
         emit(companyId, 'run', { run });
+        if (personalPlan) require('./computerRuns').announceWaiting(companyId, agent, run);
         return { run, deduplicated: false };
     } catch (e) {
         if (!isDuplicateKey(e)) throw e;
@@ -215,7 +217,9 @@ const finish = async (companyId, runId, { status = STATUS.DONE, outcome, error, 
     const now = new Date();
     const startedAt = run.startedAt ? new Date(run.startedAt).getTime() : now.getTime();
     const set = { ...terminalUpdate(status, now), elapsedMs: now.getTime() - startedAt, outcome: outcome || null, error: error || null, ...(failure ? { failure } : {}), ...(episode ? { episode } : {}) };
-    return patch(companyId, runId, set, {}, { onlyIf });
+    const ended = await patch(companyId, runId, set, {}, { onlyIf });
+    if (ended && onComputer(ended)) await require('./computerRuns').afterEnd(companyId, ended);
+    return ended;
 };
 
 const isRunning = async (companyId, runId) => {
@@ -445,4 +449,4 @@ const skillSlugOf = (agent, explicit) => {
     return first.key || first.slug || first.name || 'qa-review';
 };
 
-module.exports = { STATUS, OPEN, TERMINAL, RUNS_ON, WAITS_FOR_COMPUTER, onComputer, RETENTION_SECONDS, LOOP_DEPTH_EXCEEDED, originDepth, terminalUpdate, canStart, runsToday, skillSlugOf, idempotencyKeyFor, start, create, get, patch, appendAction, settleConnectorRead, recordStep, finish, isRunning, reapStale, stop, recordSpend, list, summary, countsByStatus, pauseAll, stopIn, pausedIn, getAgent, emitAgent, changesFor, executeSkill, monthKey };
+module.exports = { STATUS, OPEN, TERMINAL, RUNS_ON, WAITS_FOR_COMPUTER, onComputer, RETENTION_SECONDS, LOOP_DEPTH_EXCEEDED, originDepth, terminalUpdate, canStart, runsToday, skillSlugOf, idempotencyKeyFor, start, create, get, patch, appendAction, settleConnectorRead, recordStep, finish, isRunning, reapStale, stop, recordSpend, list, summary, countsByStatus, pauseAll, stopIn, pausedIn, getAgent, emitAgent, emitRun, changesFor, executeSkill, monthKey };

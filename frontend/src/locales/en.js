@@ -9874,6 +9874,7 @@ export default {
         agent_memory_update: "Edit what agents remember",
         agent_preferences_edit: "Change a person's AI preferences",
         agent_computer_manage: "Add or remove a computer that runs agents",
+        agent_computer_run: "Take and report on an agent run on your computer",
         agent_run_stop: "Stop an agent run",
         agent_run_revert: "Undo everything a run changed",
         agent_account_link: "Link an AI account",

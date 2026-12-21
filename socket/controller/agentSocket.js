@@ -36,11 +36,23 @@ const tellThePerson = (companyId, { userId, auditId }) => {
     return toCompanyRoom(companyId, (entry) => entry.socket.emit(EVENT, { kind: APPLIED_CHANGE, companyId, auditId: String(auditId) }), (identity) => String(identity.uid) === person);
 };
 
+const ownersOnly = (owner) => (identity) => String(identity.uid) === owner;
+
 /* A PC added, back, gone quiet or removed is its owner's alone (Modules/Agents/computers.js). */
 const tellTheOwner = (companyId, { userId, computerId }) => {
     const owner = String(userId || '');
     if (!owner || !computerId) return undefined;
-    return toCompanyRoom(companyId, (entry) => entry.socket.emit(EVENT, { kind: COMPUTER, companyId, computerId: String(computerId) }), (identity) => String(identity.uid) === owner);
+    return toCompanyRoom(companyId, (entry) => entry.socket.emit(EVENT, { kind: COMPUTER, companyId, computerId: String(computerId) }), ownersOnly(owner));
+};
+
+/* What the owner's PC acts on (Modules/Agents/computerRuns.js): only ids, which it reads again through the API. */
+const PC_NOTES = Object.freeze({ 'run.waiting': ['runId', 'agentId'], 'run.stop': ['runId', 'computerId'], 'computer.removed': ['computerId'] });
+
+const tellTheOwnersPc = (companyId, data) => {
+    const owner = String(data.userId || '');
+    if (!owner) return undefined;
+    const ids = Object.fromEntries(PC_NOTES[data.kind].map((key) => [key, data[key] ? String(data[key]) : null]));
+    return toCompanyRoom(companyId, (entry) => entry.socket.emit(EVENT, { kind: data.kind, companyId, ...ids }), ownersOnly(owner));
 };
 
 /* A proposal is told only to the people who may read it, as the lists that show it decide (Agents/access). */
@@ -62,6 +74,7 @@ const relay = (change) => {
     const data = (change && change.data) || {};
     if (companyId && data.kind === APPLIED_CHANGE) return tellThePerson(companyId, data);
     if (companyId && data.kind === COMPUTER) return tellTheOwner(companyId, data);
+    if (companyId && Object.prototype.hasOwnProperty.call(PC_NOTES, data.kind)) return tellTheOwnersPc(companyId, data);
     if (companyId && data.kind === PROPOSAL) return data.proposal ? tellWhoSeesProposal(companyId, data.proposal) : undefined;
     if (!companyId || !worthTelling(companyId, data)) return undefined;
     return toCompanyRoom(companyId, (entry) => entry.namespace.to(entry.roomName).emit(EVENT, { kind: data.kind }));

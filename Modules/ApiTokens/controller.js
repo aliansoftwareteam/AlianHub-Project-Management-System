@@ -159,7 +159,7 @@ exports.listTokens = async (req, res) => {
         // other users' tokens.
         const tokens = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.API_TOKENS,
-            data: [{ userId }, null, { sort: { createdAt: -1 } }],
+            data: [{ userId, kind: { $ne: require('../Agents/runPasses').RUN_PASS_KIND } }, null, { sort: { createdAt: -1 } }],
         }, 'find');
         const strict = isStrict();
         const since = strict ? await strictSince() : null;
@@ -456,6 +456,8 @@ exports.resolveToken = async (companyId, rawToken) => {
                 return { token: null, refusal: `This API token expires later than the maximum lifetime of ${maxDays} days allows and ${when}. Create a new token with a shorter expiry.` };
             }
         }
+        const runPasses = require('../Agents/runPasses');
+        if (runPasses.isRunPass(doc) && !(await runPasses.stillValid(companyId, doc))) return { token: null, refusal: runPasses.ENDED };
         recordLastUsed(companyId, doc, now);
         return { token: doc, refusal: null };
     } catch (error) {
@@ -532,10 +534,13 @@ exports.whoami = async (req, res) => {
 };
 
 /* Fire-and-forget per-call audit row. */
-exports.logTokenActivity = (companyId, tokenId, { method, path, statusCode, durationMs, ip, clientId, grantId, userId }) => {
+exports.logTokenActivity = (companyId, tokenId, { method, path, statusCode, durationMs, ip, clientId, grantId, userId, tool, agentId, runId }) => {
     MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.API_ACTIVITY_LOGS,
-        data: { ...(tokenId ? { tokenId } : {}), method, path, statusCode, durationMs, ip, ...(clientId ? { clientId, grantId, userId } : {}) },
+        data: {
+            ...(tokenId ? { tokenId } : {}), method, path, statusCode, durationMs, ip, ...(clientId ? { clientId, grantId, userId } : {}),
+            ...(tool ? { tool } : {}), ...(agentId ? { agentId } : {}), ...(runId ? { runId } : {}),
+        },
     }, 'save').catch((error) => {
         logger.error(`ERROR in api token activity log: ${error.message}`);
     });

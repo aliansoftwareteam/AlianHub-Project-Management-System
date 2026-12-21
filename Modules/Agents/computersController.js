@@ -2,8 +2,9 @@ const { tenantOf } = require('../../Config/tenant');
 const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
 const logger = require('../../Config/loggerConfig');
 const computers = require('./computers');
+const computerRuns = require('./computerRuns');
 
-const fail = (res, statusText, code) => res.status(code || 400).send({ status: false, statusText, message: statusText });
+const fail = (res, statusText, code, extra = {}) => res.status(code || 400).send({ status: false, statusText, message: statusText, ...extra });
 
 const handle = (name, body) => async (req, res) => {
     let companyId;
@@ -20,7 +21,10 @@ const handle = (name, body) => async (req, res) => {
     }
 };
 
-const answer = (res, out, statusText) => (out.error ? fail(res, out.error, out.status) : res.send({ status: true, statusText, data: out }));
+const answer = (res, out, statusText) => {
+    if (!out.error) return res.send({ status: true, statusText, data: out });
+    return fail(res, out.error, out.status, out.takenBy !== undefined ? { takenBy: out.takenBy } : {});
+};
 
 /* POST /api/v2/agents/computers  body: { installId, name, appVersion } */
 exports.registerComputer = handle('registerComputer', async (req, res, companyId) => {
@@ -46,4 +50,36 @@ exports.removeComputer = handle('removeComputer', async (req, res, companyId) =>
     const caller = { uid: String(req.uid || ''), privileged: isPrivileged(await getRoleType(companyId, String(req.uid || ''))) };
     const out = await computers.remove(companyId, { id: req.params.id, caller });
     return answer(res, out, 'Computer removed.');
+});
+
+/* PATCH /api/v2/agents/computers/:id  body: { name } */
+exports.renameComputer = handle('renameComputer', async (req, res, companyId) => {
+    const out = await computers.rename(companyId, { ownerId: req.uid, id: req.params.id, name: (req.body || {}).name });
+    return answer(res, out, 'Computer renamed.');
+});
+
+/* GET /api/v2/agents/runs/waiting?computerId= */
+exports.waitingRuns = handle('waitingRuns', async (req, res, companyId) => {
+    const out = await computerRuns.waiting(companyId, { ownerId: req.uid, computerId: (req.query || {}).computerId });
+    return answer(res, out, 'Runs fetched.');
+});
+
+/* POST /api/v2/agents/runs/:id/take  body: { computerId } */
+exports.takeRun = handle('takeRun', async (req, res, companyId) => {
+    const out = await computerRuns.take(companyId, { ownerId: req.uid, runId: req.params.id, computerId: (req.body || {}).computerId });
+    return answer(res, out, out.taken ? 'Run taken.' : 'Run already taken by this computer.');
+});
+
+/* POST /api/v2/agents/runs/:id/passes  body: { computerId? } — the raw passes are in this answer only. */
+exports.runPasses = handle('runPasses', async (req, res, companyId) => {
+    res.set('Cache-Control', 'no-store');
+    const out = await computerRuns.passes(companyId, { ownerId: req.uid, runId: req.params.id, computerId: (req.body || {}).computerId, sessionId: req.sessionId });
+    return answer(res, out, 'Passes made.');
+});
+
+/* POST /api/v2/agents/runs/:id/state  body: { state, reason?, result?, resumeAt?, computerId? } */
+exports.runState = handle('runState', async (req, res, companyId) => {
+    const { state, reason, result, resumeAt, computerId } = req.body || {};
+    const out = await computerRuns.setState(companyId, { ownerId: req.uid, runId: req.params.id, computerId, sessionId: req.sessionId, state, reason, result, resumeAt });
+    return answer(res, out, 'Run updated.');
 });

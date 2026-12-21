@@ -47,7 +47,7 @@ const frontmatterOf = (markdown) => {
 
 describe('downloading a role as a Claude skill', () => {
     it('is registered under the signed-in, company-scoped /api/v2/agents prefix', () => {
-        const app = { use: jest.fn(), get: jest.fn(), post: jest.fn(), put: jest.fn(), delete: jest.fn() };
+        const app = { use: jest.fn(), get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() };
         routes.init(app);
         expect(app.get).toHaveBeenCalledWith(ROUTE, ctrl.downloadRoleSkill);
         expect(fs.readFileSync(path.join(__dirname, '../Config/setMiddleware.js'), 'utf8')).toMatch(/'\/api\/v2\/agents'/);

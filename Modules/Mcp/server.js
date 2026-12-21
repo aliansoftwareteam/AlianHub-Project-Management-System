@@ -124,13 +124,20 @@ const refusedCaller = (req, res, ctx) => {
     return false;
 };
 
-const logActivity = (ctx, statusCode) => {
+const toolNamesOf = (messages) => messages
+    .filter((message) => message && message.method === 'tools/call')
+    .map((message) => String((message.params && message.params.name) || '').slice(0, 100));
+
+/* One row per tool call, naming the tool and, for a run pass, its agent and run; one row for a request that calls none. */
+const logActivity = (ctx, statusCode, messages = []) => {
     const entry = { method: 'POST', path: '/mcp', statusCode, durationMs: 0, ip: ctx.ip };
-    if (ctx.oauth) {
-        apiTokens.logTokenActivity(ctx.companyId, null, { ...entry, clientId: ctx.oauth.clientId, grantId: ctx.oauth.grantId, userId: ctx.userId });
-        return;
-    }
-    apiTokens.logTokenActivity(ctx.companyId, ctx.token._id, entry);
+    const tokenId = ctx.oauth ? null : ctx.token._id;
+    const who = ctx.oauth
+        ? { clientId: ctx.oauth.clientId, grantId: ctx.oauth.grantId, userId: ctx.userId }
+        : { ...(ctx.token.agentId ? { agentId: String(ctx.token.agentId) } : {}), ...(ctx.token.runId ? { runId: String(ctx.token.runId) } : {}) };
+    const tools = toolNamesOf(messages);
+    if (!tools.length) apiTokens.logTokenActivity(ctx.companyId, tokenId, { ...entry, ...who });
+    tools.forEach((tool) => apiTokens.logTokenActivity(ctx.companyId, tokenId, { ...entry, ...who, tool }));
 };
 
 /* Only the Authorization header counts: a session cookie or an Mcp-Session-Id
@@ -162,6 +169,7 @@ const authenticate = async (req) => {
 
     const token = await apiTokens.verifyToken(companyId, raw);
     if (!token) return null;
+    if (token.runId && req.headers['x-agent-run'] && String(req.headers['x-agent-run']) !== String(token.runId)) return null;
     if (!(await verifyCompanyMembership(String(token.userId || ''), companyId))) return { forbidden: true };
 
     req.apiToken = token;
@@ -268,7 +276,7 @@ const post = async (req, res) => {
 
         const missing = oauth ? scopes.missingScopes(ctx.token, messages) : [];
         if (missing.length) {
-            logActivity(ctx, 403);
+            logActivity(ctx, 403, messages);
             return insufficientScope(res, ctx, body, missing);
         }
 
@@ -278,7 +286,7 @@ const post = async (req, res) => {
             if (reply) replies.push(reply);
         }
 
-        logActivity(ctx, 200);
+        logActivity(ctx, 200, messages);
 
         if (!replies.length) return res.status(202).end();
         return res.json(batch ? replies : replies[0]);
