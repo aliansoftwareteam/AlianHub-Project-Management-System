@@ -279,8 +279,11 @@ const OPEN_TO_TOKENS = [
     'POST /api/v2/agents/runs',
     'POST /api/v2/agents/proposals',
 ];
-/* Refused by a rule of their own: a decision, a project's settings for agents, the work queue. */
+/* Refused by a rule of their own: a decision, a project's settings for agents, the work queue, the PCs that run agents. */
 const REFUSED_BY_THEIR_OWN_RULE = [
+    'POST /api/v2/agents/computers',
+    'POST /api/v2/agents/computers/:id/alive',
+    'DELETE /api/v2/agents/computers/:id',
     'POST /api/v2/agents/proposals/:id/approve',
     'POST /api/v2/agents/proposals/:id/decline',
     'POST /api/v2/agents/proposals/:id/undo',

@@ -2351,6 +2351,18 @@ const schema = {
     },
     // An outside agent delegated a task (Modules/AgentSessions, EXTERNAL_AGENT_SESSIONS). state is offered, active,
     // completed, failed, revoked or unresponsive; the handle is stored only as a hash and dies with the offer.
+    // A PC that runs its owner's agents with AlianHub Agents (Modules/Agents/computers.js). installId is made by the app,
+    // so a restart finds the same record; sessionId is the sign-in it registered under, ended when the PC is removed.
+    agentComputers: {
+        ownerId: { type: String, required: true },
+        name: { type: String, required: true },
+        installId: { type: String, required: true },
+        appVersion: { type: String, required: false },
+        sessionId: { type: String, required: false },
+        lastSeenAt: { type: Date, required: false },
+        removedAt: { type: Date, required: false },
+        removedBy: { type: String, required: false },
+    },
     agentSessions: {
         taskId: { type: String, required: true },
         projectId: { type: mongoose.Schema.Types.Mixed, required: false, set: objectIdIfHex },

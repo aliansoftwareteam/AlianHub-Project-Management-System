@@ -2621,6 +2621,7 @@
     "AuditActions.agent_account_unlink": "Unlink an AI account",
     "AuditActions.agent_approve": "Approve an agent",
     "AuditActions.agent_change_undo": "Undo an agent's change",
+    "AuditActions.agent_computer_manage": "Add or remove a computer that runs agents",
     "AuditActions.agent_create": "Create an agent",
     "AuditActions.agent_decline": "Decline an agent",
     "AuditActions.agent_delete": "Delete an agent",

@@ -232,6 +232,7 @@ const ACTIONS = Object.freeze({
     'agent.memory.add': 'Add to what agents remember',
     'agent.memory.update': 'Edit what agents remember',
     'agent.preferences.edit': 'Change a person\'s AI preferences',
+    'agent.computer.manage': 'Add or remove a computer that runs agents',
     'agent.run.stop': 'Stop an agent run',
     'agent.run.revert': 'Undo everything a run changed',
     'agent.account.link': 'Link an AI account',

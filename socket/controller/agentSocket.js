@@ -4,6 +4,7 @@ const socketEmitter = require('../../event/socketEventEmitter');
 const EVENT = 'agentsChanged';
 const APPLIED_CHANGE = 'change';
 const PROPOSAL = 'proposal';
+const COMPUTER = 'computer';
 const REMEMBERED_RUNS = 2000;
 
 const lastStatus = new Map();
@@ -35,6 +36,13 @@ const tellThePerson = (companyId, { userId, auditId }) => {
     return toCompanyRoom(companyId, (entry) => entry.socket.emit(EVENT, { kind: APPLIED_CHANGE, companyId, auditId: String(auditId) }), (identity) => String(identity.uid) === person);
 };
 
+/* A PC added, back, gone quiet or removed is its owner's alone (Modules/Agents/computers.js). */
+const tellTheOwner = (companyId, { userId, computerId }) => {
+    const owner = String(userId || '');
+    if (!owner || !computerId) return undefined;
+    return toCompanyRoom(companyId, (entry) => entry.socket.emit(EVENT, { kind: COMPUTER, companyId, computerId: String(computerId) }), (identity) => String(identity.uid) === owner);
+};
+
 /* A proposal is told only to the people who may read it, as the lists that show it decide (Agents/access). */
 const tellWhoSeesProposal = (companyId, proposal) => {
     const access = require('../../Modules/Agents/access');
@@ -53,6 +61,7 @@ const relay = (change) => {
     const companyId = String((change && change.companyId) || '');
     const data = (change && change.data) || {};
     if (companyId && data.kind === APPLIED_CHANGE) return tellThePerson(companyId, data);
+    if (companyId && data.kind === COMPUTER) return tellTheOwner(companyId, data);
     if (companyId && data.kind === PROPOSAL) return data.proposal ? tellWhoSeesProposal(companyId, data.proposal) : undefined;
     if (!companyId || !worthTelling(companyId, data)) return undefined;
     return toCompanyRoom(companyId, (entry) => entry.namespace.to(entry.roomName).emit(EVENT, { kind: data.kind }));

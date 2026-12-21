@@ -12,8 +12,9 @@ const standingApprovalsCtrl = require('./standingApprovalsController');
 const changeNoticeCtrl = require('./changeNoticeController');
 const roleSkillCtrl = require('./roleSkillController');
 const rolePlaybookCtrl = require('./rolePlaybookController');
+const computersCtrl = require('./computersController');
 const { agentPerimeter } = require('./guard');
-const { setByPerson } = require('./personDecides');
+const { setByPerson, decidedByPerson } = require('./personDecides');
 
 exports.init = (app) => {
     // The perimeter runs for every request an agent token makes, before any module
@@ -73,6 +74,12 @@ exports.init = (app) => {
 
     app.get('/api/v2/agents/reports', schedulesCtrl.listReports);
     app.get('/api/v2/agents/reports/:id', schedulesCtrl.getReport);
+
+    // AlianHub Agents on a person's PC signs in as that person; a token of any kind is refused.
+    app.get('/api/v2/agents/computers', decidedByPerson('agent.computer.manage'), computersCtrl.listComputers);
+    app.post('/api/v2/agents/computers', decidedByPerson('agent.computer.manage'), computersCtrl.registerComputer);
+    app.post('/api/v2/agents/computers/:id/alive', decidedByPerson('agent.computer.manage'), computersCtrl.computerAlive);
+    app.delete('/api/v2/agents/computers/:id', decidedByPerson('agent.computer.manage'), computersCtrl.removeComputer);
 
     app.get('/api/v2/agents/runs/summary', ctrl.runSummary);
     app.get('/api/v2/agents/runs', ctrl.listRuns);
