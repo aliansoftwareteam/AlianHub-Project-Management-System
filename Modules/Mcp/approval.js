@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { isExpired, hasScope } = require('../ApiTokens/helpers/apiTokenRules');
+const { RUN_PASS_KIND } = require('../Agents/runPasses');
 const registry = require('../Agents/registry');
 const { holderMayInEach } = require('./propose');
 const visibility = require('./visibility');
@@ -70,8 +71,20 @@ const liveToken = async (companyId, tokenId) => {
     return token && !isExpired(token) ? token : null;
 };
 
+/* A job's pass is taken back when its run ends, yet what the job asked for still waits for the person's answer: the
+ * pass that filed it counts while it has not expired and its agent is still there. */
+const filerToken = async (companyId, tokenId) => {
+    const live = await liveToken(companyId, tokenId);
+    if (live || !OBJECT_ID.test(String(tokenId || ''))) return live;
+    const pass = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.API_TOKENS, data: [{ _id: new mongoose.Types.ObjectId(String(tokenId)), kind: RUN_PASS_KIND }],
+    }, 'findOne');
+    if (!pass || !pass.runId || !pass.agentId || isExpired(pass)) return null;
+    return (await require('../Agents/runs').getAgent(companyId, pass.agentId)) ? pass : null;
+};
+
 const tokenFiler = async (companyId, p, changes) => {
-    const token = await liveToken(companyId, p.tokenId);
+    const token = await filerToken(companyId, p.tokenId);
     if (!token) return refused('The token that filed this proposal has been revoked, deleted or has expired.');
     if (String(token.userId || '') !== String(p.requestedBy || '')) return refused('The token that filed this proposal belongs to someone else now.');
     if (!hasScope(token, 'write')) return refused('The token that filed this proposal no longer has the write scope.');
@@ -151,4 +164,4 @@ const refusalFor = async (companyId, p, { decider, isPrivileged, edited, changes
     return null;
 };
 
-module.exports = { LACKS, refusalFor, approverRefusal, approvedByRequesterAlone, targetOf, reachable, liveToken };
+module.exports = { LACKS, refusalFor, approverRefusal, approvedByRequesterAlone, targetOf, reachable, liveToken, filerToken };
