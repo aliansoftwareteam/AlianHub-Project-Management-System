@@ -73,4 +73,5 @@ module.exports = {
   ...require('./install'),
   ...require('./parser'),
   ...require('./runner'),
+  ...require('./team'),
 };

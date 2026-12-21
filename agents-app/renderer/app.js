@@ -1,4 +1,5 @@
 (() => {
+  const { TeamView, WaitView } = window;
   let strings = {};
   let current = null;
   let view = null;
@@ -101,7 +102,11 @@
     if (jobs.phase === 'notReady') return t('jobs.notReady');
     if (jobs.phase === 'resting' && jobs.restReason === 'folder_missing') return t('jobs.folderMissing');
     if (jobs.phase === 'resting' && jobs.restReason === 'signed_out') return t('jobs.restingSignedOut');
-    if (jobs.phase === 'resting') return jobs.restingUntil ? t('jobs.resting', { time: timeOf(jobs.restingUntil) }) : t('jobs.restingNoTime');
+    if (jobs.phase === 'resting' && jobs.restReason === 'offline') return t('jobs.restingOffline');
+    if (jobs.phase === 'resting' && jobs.restReason === 'server_down') return t('jobs.restingServer');
+    if (jobs.phase === 'resting' && jobs.restReason === 'asleep') return t('jobs.restingAsleep');
+    if (jobs.phase === 'resting' && jobs.restReason === 'claude_signed_out') return t('jobs.restingClaude');
+    if (jobs.phase === 'resting') return jobs.restingUntil ? t('jobs.resting', { time: WaitView.clock(jobs.restingUntil) }) : t('jobs.restingNoTime');
     return t('jobs.idle');
   };
 
@@ -140,8 +145,8 @@
   /* Faces: the five team colours by role, otherwise in turn. */
   const colourOf = (agent, index) => FACE_COLOURS[String(agent.role || '').toLowerCase()] || FACE_CYCLE[index % FACE_CYCLE.length];
 
-  const faceNode = (colour, { asleep = false, size = '' } = {}) => el('div', { className: `face face--${colour}${asleep ? ' face--asleep' : ''}${size ? ` face--${size}` : ''}`, 'aria-hidden': 'true' }, [
-    el('span', { className: 'eye eye--left' }), el('span', { className: 'eye eye--right' }), el('span', { className: 'smile' }),
+  const faceNode = (colour, { asleep = false, size = '', mood = '' } = {}) => el('div', { className: `face face--${colour}${asleep ? ' face--asleep' : ''}${size ? ` face--${size}` : ''}${mood ? ` face--mood-${mood}` : ''}`, 'aria-hidden': 'true' }, [
+    el('span', { className: 'eye eye--left' }), el('span', { className: 'eye eye--right' }), el('span', { className: 'smile' }), el('span', { className: 'badge' }),
   ]);
 
   const agentList = () => ((current && current.agents && current.agents.list) || []);
@@ -256,8 +261,10 @@
     if (!canStop) askingStop = false;
     byId('work-stop').hidden = !canStop || askingStop;
     byId('stop-ask').hidden = !askingStop;
-    byId('work-folder').hidden = !(jobs.phase === 'resting' && jobs.restReason === 'folder_missing');
     renderStopSummary(jobs.lastStop);
+    renderWait(byId('wait-panel'), 'wait');
+    renderLastEnd(jobs.lastEnd);
+    renderTeams();
     if (jobs.lastStop && jobs.lastStop.at !== shownStopAt && view === 'agents') {
       shownStopAt = jobs.lastStop.at;
       byId('stop-summary').focus();
@@ -427,27 +434,523 @@
     byId('account').textContent = signedIn ? t('computer.signedInTo', { workspace }) : t('computer.notSignedIn');
     byId('sign-out').hidden = !signedIn || askingSignOut;
     byId('sign-out-ask').hidden = !askingSignOut;
+    byId('at-once').value = String(state.helpersAtOnce || 3);
     byId('version').textContent = t('computer.version', { version: state.version });
     const signingKey = { signed: 'computer.signedBuild', unsigned: 'computer.unsignedBuild', development: 'computer.developmentBuild' }[state.signing];
     byId('signing').textContent = signingKey ? t(signingKey) : '';
   };
 
+
+  /* Screen 18: why work waits, with one button. */
+  let wantsSignIn = false;
+
+  const waitAction = (action) => {
+    if (action === 'signIn') {
+      wantsSignIn = true;
+      return show('connect');
+    }
+    if (action === 'claudeSignIn') return window.agents.claudeSignIn('claude');
+    if (action === 'retry') return window.agents.checkNow();
+    if (action === 'wake') return window.agents.forgetWake().then(() => window.agents.checkNow());
+    if (action === 'folder') return chooseFolder([]);
+    return go('agents');
+  };
+
+  const renderWait = (box, prefix) => {
+    const wait = current ? WaitView.waitFor(current) : null;
+    box.hidden = !wait;
+    if (!wait) return null;
+    byId(`${prefix}-title`).textContent = t(wait.title.key, wait.title.params);
+    byId(`${prefix}-body`).textContent = t(wait.body.key, wait.body.params);
+    const button = byId(`${prefix}-button`);
+    button.textContent = t(wait.button.key);
+    button.dataset.action = wait.action;
+    return wait;
+  };
+
+  const renderLastEnd = (lastEnd) => {
+    const failed = lastEnd && lastEnd.state === 'failed' && lastEnd.reason;
+    byId('last-end').hidden = !failed;
+    if (failed) byId('last-end-text').textContent = t('jobs.failedTitle', { reason: lastEnd.reason });
+  };
+
+  /* Screen 04: all your teams, and a job given by typing. */
+  let viewTeamId = null;
+  let live = null;
+
+  const teamList = () => ((current && current.teams && current.teams.list) || []);
+  const idOf = (thing) => String((thing && (thing._id || thing.id)) || '');
+  const jobTeam = () => (current && current.jobs && current.jobs.team) || null;
+  const liveTeamId = () => (jobTeam() && jobTeam().teamId) || null;
+
+  const teamLine = (team) => {
+    const jobs = current.jobs || {};
+    const id = idOf(team);
+    if (liveTeamId() === id && jobs.phase === 'working') return live && live.runId === jobTeam().runId ? t(live.team.title.key, live.team.title.params) : t('teams.lineWorking');
+    if (liveTeamId() === id && jobs.phase === 'resting') return t('teams.lineResting');
+    const waits = (jobs.waiting || []).find((w) => w.teamId === id);
+    if (waits) return t(waits.waitsFor === 'agent' ? 'teams.lineWaitsForAgent' : 'teams.lineWaitsForTeam');
+    if (team.openJobs > 1) return t('teams.lineJobs', { count: team.openJobs });
+    if (team.openJobs === 1) return t('teams.lineOneJob');
+    return t('teams.lineReady');
+  };
+
+  const teamCard = (team) => {
+    const id = idOf(team);
+    const members = Array.isArray(team.agents) ? team.agents : [];
+    const jobs = current.jobs || {};
+    const working = liveTeamId() === id && jobs.phase === 'working';
+    const line = teamLine(team);
+    const faces = members.map((member, index) => {
+      const lead = member.role === 'lead';
+      const colour = lead ? 'lead' : TeamView.roleColour(member.name, index - 1);
+      return el('div', { className: `team-card__member${lead ? ' team-card__member--lead' : ''}` }, [faceNode(colour, { size: lead ? 'mid' : 'tiny', mood: working ? 'ready' : 'asleep' })]);
+    });
+    const card = el('button', { className: `team-card${working ? ' team-card--working' : ''}`, type: 'button', 'aria-label': t('teams.open', { name: team.name || '', line }) }, [
+      el('div', { className: 'team-card__circle', 'aria-hidden': 'true' }, faces),
+      el('span', { className: 'team-card__name', 'aria-hidden': 'true', text: team.name || '' }),
+      el('span', { className: 'team-card__line', 'aria-hidden': 'true', text: line }),
+      team.waitingForAdmin ? el('span', { className: 'team-card__note', 'aria-hidden': 'true', text: t('teams.waitingForAdmin') }) : null,
+    ]);
+    card.addEventListener('click', () => {
+      viewTeamId = id;
+      go('team');
+    });
+    return el('li', {}, [card]);
+  };
+
+  const teamsTitle = () => {
+    const jobs = current.jobs || {};
+    const teams = current.teams || {};
+    const named = teamList().find((team) => idOf(team) === liveTeamId());
+    const name = (named && named.name) || (jobTeam() && jobTeam().teamName) || jobs.agentName;
+    if (jobs.phase === 'working' && name) return t('teams.titleWorking', { name });
+    if (jobs.phase === 'resting' && name) return t('teams.titleResting', { name });
+    if (teams.phase === 'ok' && !teamList().length) return t('teams.titleNone');
+    return t('teams.title');
+  };
+
+  const renderTeams = () => {
+    const teams = current.teams || { phase: 'idle', list: [] };
+    byId('agents-title').textContent = teamsTitle();
+    const grid = byId('teams-grid');
+    const key = JSON.stringify([teams.list, current.jobs && current.jobs.phase, current.jobs && current.jobs.waiting, liveTeamId(), live && live.team.title]);
+    if (grid.dataset.key !== key) {
+      grid.dataset.key = key;
+      grid.replaceChildren(...teams.list.map(teamCard));
+    }
+    let status = '';
+    if (teams.phase === 'loading') status = t('teams.loading');
+    else if (teams.phase === 'failed') status = t('teams.failed');
+    else if (teams.phase === 'ok' && !teams.list.length) status = t('teams.noneBody');
+    byId('teams-status').textContent = status;
+    const select = byId('give-team');
+    const options = teams.list.map((team) => `${idOf(team)}|${team.name}`).join(',');
+    if (select.dataset.key !== options) {
+      const chosen = select.value;
+      select.dataset.key = options;
+      select.replaceChildren(...teams.list.map((team) => el('option', { value: idOf(team), text: team.name || '' })));
+      if (teams.list.some((team) => idOf(team) === chosen)) select.value = chosen;
+    }
+    select.disabled = !teams.list.length;
+  };
+
+  const giveJob = async () => {
+    const text = byId('give-text').value.trim();
+    const teamId = byId('give-team').value;
+    const message = byId('give-message');
+    if (!teamList().length) return say(message, 'teams.give.noTeam');
+    if (!text) {
+      byId('give-text').focus();
+      return say(message, 'teams.give.empty');
+    }
+    const team = teamList().find((item) => idOf(item) === teamId) || {};
+    byId('give-button').disabled = true;
+    const given = await window.agents.giveTeamJob(teamId, text);
+    byId('give-button').disabled = false;
+    if (given && given.outcome === 'ok') {
+      byId('give-text').value = '';
+      const deduplicated = given.data && given.data.deduplicated;
+      return say(message, deduplicated ? 'teams.give.already' : 'teams.give.given', { name: team.name || '' });
+    }
+    const code = given && given.code;
+    if (code === 'awaiting_approval' || code === 'text') return say(message, `teams.give.${code}`);
+    return say(message, given && (given.outcome === 'taken' || given.outcome === 'refused') ? 'teams.give.refused' : 'teams.give.failed');
+  };
+
+  /* Screen 05: the team at work, painted from reported steps only. */
+  const SLOW_MS = 3 * 60 * 1000;
+  const BACK_MS = 2500;
+  const REPLAY_MS = 250;
+  const SVG = 'http://www.w3.org/2000/svg';
+
+  const paintAgent = (agent) => {
+    const nodes = live.faces.get(agent.key);
+    if (!nodes) return;
+    nodes.face.className = `face face--${agent.colour} face--${agent.lead ? 'stage-lead' : 'stage'} face--mood-${agent.mood}`;
+    nodes.line.textContent = t(agent.line.key, agent.line.params);
+    nodes.mood.textContent = t(`team.moods.${agent.mood}`);
+    if (nodes.path) nodes.path.setAttribute('class', `line${agent.busy ? ' line--busy' : ''}${nodes.back ? ' line--back' : ''}`);
+  };
+
+  const stepState = (index) => {
+    const reached = live.team.stage;
+    if (index < reached || (index === reached && live.team.ended === 'done')) return 'done';
+    return index === reached ? 'now' : 'ahead';
+  };
+
+  const STEP_WORDS = { done: 'team.stageDone', now: 'team.stageNow', ahead: 'team.stageAhead' };
+
+  const paintTitle = () => {
+    if (!live) return;
+    byId('team-title').textContent = live.replay ? t('team.replaying') : t(live.team.title.key, live.team.title.params);
+    const name = live.info.teamName || '';
+    const note = live.info.note || live.info.taskName || '';
+    byId('team-sub').textContent = name ? t(note ? 'team.sub' : 'team.subNoNote', { team: name, note }) : note;
+    byId('team-steps').replaceChildren(...TeamView.STAGES.map((stage, index) => {
+      const state = stepState(index);
+      const words = t(`team.stages.${stage}`);
+      return el('li', { className: `steps__item steps__item--${state}`, 'aria-label': t(STEP_WORDS[state], { name: words }) }, [
+        el('span', { className: 'steps__bar', 'aria-hidden': 'true' }), el('span', { 'aria-hidden': 'true', text: words }),
+      ]);
+    }));
+  };
+
+  const buildStage = (info, { idle = false, team = null } = {}) => {
+    const built = team || TeamView.createTeam(info.roster || [], { idle });
+    const agents = [...built.agents.values()];
+    const spots = TeamView.layout(agents.length - 1);
+    const faces = new Map();
+    const lines = byId('team-lines');
+    lines.replaceChildren();
+    const items = agents.map((agent, index) => {
+      const spot = spots[index] || spots[0];
+      const lineNode = el('p', { className: 'member__line' });
+      const moodNode = el('span', { className: 'sr-only' });
+      const face = faceNode(agent.colour, { size: agent.lead ? 'stage-lead' : 'stage', mood: agent.mood });
+      let path = null;
+      if (!agent.lead) {
+        path = document.createElementNS(SVG, 'path');
+        path.setAttribute('d', TeamView.pathTo(spots[0], spot));
+        path.setAttribute('class', 'line');
+        path.setAttribute('vector-effect', 'non-scaling-stroke');
+        lines.appendChild(path);
+      }
+      faces.set(agent.key, { face, line: lineNode, mood: moodNode, path, back: false });
+      const item = el('li', { className: `member${agent.lead ? ' member--lead' : ''}` }, [
+        face, el('div', { className: 'member__text' }, [el('p', { className: 'member__name', text: agent.name }), moodNode, lineNode]),
+      ]);
+      item.style.left = `${spot.x}%`;
+      item.style.top = `${spot.y}%`;
+      return item;
+    });
+    byId('team-faces').replaceChildren(...items);
+    const kept = live && live.info === info ? live : null;
+    live = {
+      runId: info.runId || null, info, team: built, faces, pending: [], raf: 0,
+      lastStepAt: kept ? kept.lastStepAt : Date.now(), replay: kept ? kept.replay : null, backTimers: new Map(),
+    };
+    agents.forEach(paintAgent);
+    paintTitle();
+  };
+
+  const flowBack = (key) => {
+    const nodes = live.faces.get(key);
+    if (!nodes) return;
+    nodes.back = true;
+    clearTimeout(live.backTimers.get(key));
+    const team = live;
+    live.backTimers.set(key, setTimeout(() => {
+      nodes.back = false;
+      const agent = team.team.agents.get(key);
+      if (agent && live === team) paintAgent(agent);
+    }, BACK_MS));
+  };
+
+  const flush = () => {
+    if (!live) return;
+    live.raf = 0;
+    const steps = live.pending.splice(0);
+    const changed = new Set();
+    let grew = false;
+    steps.forEach((step) => {
+      const known = live.team.agents.size;
+      const result = TeamView.applyStep(live.team, step);
+      if (live.team.agents.size !== known) grew = true;
+      if (!result) return;
+      result.changed.forEach((key) => changed.add(key));
+      if (result.flow && result.flow.way === 'back') flowBack(result.flow.helper);
+    });
+    if (grew) buildStage(live.info, { team: live.team });
+    else changed.forEach((key) => paintAgent(live.team.agents.get(key)));
+    if (steps.length) paintTitle();
+    if (view === 'agents') renderTeams();
+  };
+
+  /* Steps wait at most one animation frame: what arrives together is painted together. */
+  const queueStep = (step) => {
+    if (!live) return;
+    live.pending.push(step);
+    live.lastStepAt = Date.now();
+    if (!live.raf) live.raf = requestAnimationFrame(flush);
+  };
+
+  let syncing = false;
+
+  /* The job lives in the main process; the window catches up from its journal whenever it opens or a job starts. */
+  const syncLive = () => {
+    const team = jobTeam();
+    if (!current || current.probe || !team || !team.runId || (live && live.replay)) return;
+    if ((live && live.runId === team.runId) || syncing) return;
+    syncing = true;
+    window.agents.jobSteps().then((journal) => {
+      syncing = false;
+      if (!journal || !journal.team || journal.runId !== team.runId) return;
+      const built = TeamView.createTeam(journal.team.roster || []);
+      (journal.steps || []).forEach((step) => TeamView.applyStep(built, step));
+      buildStage(journal.team, { team: built });
+      live.lastStepAt = journal.lastStepAt || Date.now();
+      if (view === 'team') renderTeamPage();
+      if (view === 'agents') renderTeams();
+    }).catch(() => { syncing = false; });
+  };
+
+  const idleStage = (team) => {
+    const roster = (team.agents || []).map((member) => ({ key: member.role === 'lead' ? 'lead' : String(member._id), name: member.name, role: member.role }));
+    buildStage({ runId: null, teamId: idOf(team), teamName: team.name, note: '', roster }, { idle: true });
+  };
+
+  const stopReplay = () => {
+    if (!live || !live.replay) return;
+    clearInterval(live.replay);
+    live = null;
+    syncLive();
+  };
+
+  const replay = async () => {
+    const journal = await window.agents.jobSteps();
+    if (!journal || !journal.team) return;
+    buildStage(journal.team);
+    const steps = (journal.steps || []).slice();
+    const team = live;
+    live.runId = null;
+    live.replay = setInterval(() => {
+      if (live !== team) return clearInterval(team.replay);
+      const step = steps.shift();
+      if (!step) {
+        clearInterval(team.replay);
+        live.replay = null;
+        live = null;
+        syncLive();
+        return renderTeamPage();
+      }
+      live.pending.push(step);
+      if (!live.raf) live.raf = requestAnimationFrame(flush);
+      return undefined;
+    }, REPLAY_MS);
+    paintTitle();
+    renderTeamPage();
+    byId('team-to-now').focus();
+  };
+
+  const renderTeamPage = () => {
+    if (!current) return;
+    const jobs = current.jobs || {};
+    const connected = current.phase === 'connected' || current.probe;
+    const team = teamList().find((item) => idOf(item) === viewTeamId);
+    const showingLive = Boolean(current.probe || (jobTeam() && (!viewTeamId || liveTeamId() === viewTeamId)));
+    if (!showingLive && team && (!live || live.runId || live.info.teamId !== viewTeamId)) idleStage(team);
+    if (showingLive) syncLive();
+    byId('team-pause').hidden = Boolean(jobs.paused) || !connected;
+    byId('team-carry-on').hidden = !jobs.paused || !connected;
+    const replaying = Boolean(live && live.replay);
+    byId('team-from-start').hidden = replaying || !showingLive || Boolean(current.probe);
+    byId('team-to-now').hidden = !replaying;
+    const slow = Boolean(showingLive && !current.probe && jobs.phase === 'working' && live && !replaying && Date.now() - live.lastStepAt > SLOW_MS);
+    byId('team-slow').hidden = !slow;
+    byId('team-stage').classList.toggle('stage--still', slow || current.motion === false);
+  };
+
+  /* Screen 10: words in, a suggestion out, changed here, and saved only by Save. */
+  let draft = null;
+
+  const renameField = (member) => {
+    const field = el('input', { className: 'field field--night field--small', type: 'text', maxlength: '60', 'aria-label': t('newTeam.renameField', { name: member.name }) });
+    field.value = member.name;
+    const done = el('button', { className: 'btn btn--light btn--small', type: 'button', text: t('newTeam.renameDone') });
+    const finish = () => {
+      const name = field.value.replace(/\s+/g, ' ').trim();
+      if (!name || name.length > 60) return say(byId('new-save-message'), 'newTeam.renameEmpty');
+      member.name = name;
+      member.renaming = false;
+      byId('new-save-message').hidden = true;
+      renderDraft(`rename-${member.ref}`);
+      return undefined;
+    };
+    done.addEventListener('click', finish);
+    field.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      finish();
+    });
+    setTimeout(() => field.focus(), 0);
+    return el('div', { className: 'draft__edit' }, [field, done]);
+  };
+
+  const memberRow = (member, role, index) => {
+    const isNew = !member.existing;
+    const children = [
+      faceNode(role === 'lead' ? 'lead' : TeamView.roleColour(member.name, index), { size: 'tiny' }),
+      el('div', { className: 'draft__text' }, [
+        el('span', { className: 'draft__role', text: t(role === 'lead' ? 'newTeam.lead' : 'newTeam.helper') }),
+        el('span', { className: 'draft__name', text: member.name }),
+        el('span', { className: 'draft__body', text: member.description || t(isNew ? 'newTeam.newAgent' : 'newTeam.yourAgent') }),
+      ]),
+    ];
+    if (member.renaming) children.push(renameField(member));
+    else if (isNew) {
+      const rename = el('button', { className: 'btn btn--night btn--small', type: 'button', 'data-focus': `rename-${member.ref}`, 'aria-label': t('newTeam.renameLabel', { name: member.name }), text: t('newTeam.rename') });
+      rename.addEventListener('click', () => {
+        member.renaming = true;
+        renderDraft();
+      });
+      children.push(rename);
+    }
+    if (role === 'helper' && draft.helpers.length > 1) {
+      const remove = el('button', { className: 'btn btn--night btn--small', type: 'button', 'aria-label': t('newTeam.removeLabel', { name: member.name }), text: t('newTeam.remove') });
+      remove.addEventListener('click', () => {
+        draft.helpers = draft.helpers.filter((h) => h !== member);
+        renderDraft('new-name');
+      });
+      children.push(remove);
+    }
+    return el('li', { className: `draft__member${role === 'lead' ? ' draft__member--lead' : ''}` }, children);
+  };
+
+  const renderDraft = (focusKey) => {
+    byId('new-empty').hidden = Boolean(draft);
+    byId('new-draft').hidden = !draft;
+    if (!draft) return;
+    byId('new-members').replaceChildren(memberRow(draft.lead, 'lead', 0), ...draft.helpers.map((h, i) => memberRow(h, 'helper', i)));
+    if (focusKey === 'new-name') byId('new-name').focus();
+    else if (focusKey) {
+      const again = byId('new-members').querySelector(`[data-focus="${focusKey}"]`);
+      if (again) again.focus();
+    }
+  };
+
+  const buildDraft = async () => {
+    const words = byId('new-words').value.trim();
+    const message = byId('new-message');
+    if (!words || words.length > 2000) {
+      byId('new-words').focus();
+      return say(message, 'newTeam.words');
+    }
+    say(message, 'newTeam.building');
+    byId('new-build').disabled = true;
+    const answer = await window.agents.draftTeam(words);
+    byId('new-build').disabled = false;
+    if (!answer || answer.outcome !== 'ok' || !answer.data || !answer.data.lead) {
+      return say(message, answer && answer.code === 'words' ? 'newTeam.words' : 'newTeam.draftFailed');
+    }
+    message.hidden = true;
+    const { data } = answer;
+    const member = (m) => ({ ...m, renaming: false });
+    draft = { name: data.name || '', folderName: data.folderName || '', lead: member(data.lead), helpers: (data.helpers || []).map(member), newAgents: data.newAgents || [] };
+    byId('new-name').value = draft.name;
+    byId('new-save-message').hidden = true;
+    renderDraft('new-name');
+    return undefined;
+  };
+
+  const saveDraft = async () => {
+    const name = byId('new-name').value.replace(/\s+/g, ' ').trim();
+    const message = byId('new-save-message');
+    if (!name || name.length > 60) {
+      byId('new-name').focus();
+      return say(message, 'newTeam.name');
+    }
+    const members = [draft.lead, ...draft.helpers];
+    const newAgents = draft.newAgents.map((agent) => {
+      const member = members.find((m) => m.newKey === agent.key || m.ref === `new:${agent.key}`);
+      return member ? { key: agent.key, name: member.name, description: agent.description || member.description || '' } : null;
+    }).filter(Boolean);
+    byId('new-save').disabled = true;
+    say(message, 'newTeam.saving');
+    const saved = await window.agents.saveTeam({ name, folderName: draft.folderName, leadId: draft.lead.ref, helperIds: draft.helpers.map((h) => h.ref), newAgents });
+    byId('new-save').disabled = false;
+    if (saved && saved.outcome === 'ok') {
+      const team = (saved.data && saved.data.team) || {};
+      draft = null;
+      byId('new-words').value = '';
+      renderDraft();
+      message.hidden = true;
+      go('agents');
+      return say(byId('give-message'), team.waitingForAdmin ? 'newTeam.savedWaiting' : 'newTeam.saved', { name: team.name || name });
+    }
+    const code = saved && saved.code;
+    return say(message, code && lookup(`newTeam.errors.${code}`) ? `newTeam.errors.${code}` : 'newTeam.errors.failed');
+  };
+
+  const renderExamples = () => {
+    const examples = lookup('newTeam.examples') || [];
+    byId('new-examples').replaceChildren(...examples.map((words) => {
+      const chip = el('button', { className: 'chip', type: 'button', text: words });
+      chip.addEventListener('click', () => {
+        byId('new-words').value = words;
+        buildDraft();
+      });
+      return el('li', {}, [chip]);
+    }));
+  };
+
+  /* AH_FPS_PROBE=1: a recorded job played fast into this screen, and the frames counted. */
+  const probe = { frames: 0, startedAt: 0, worst: 0, last: 0, steps: 0, seconds: 0, done: false };
+
+  const countFrames = (at) => {
+    if (probe.done) return;
+    if (probe.last) probe.worst = Math.max(probe.worst, at - probe.last);
+    probe.last = at;
+    probe.frames += 1;
+    const seconds = (at - probe.startedAt) / 1000;
+    if (seconds >= probe.seconds) {
+      probe.done = true;
+      window.agents.probeResult({ fps: probe.frames / seconds, frames: probe.frames, seconds, worstMs: probe.worst, steps: probe.steps, agents: live ? live.team.agents.size : 0 });
+      return;
+    }
+    requestAnimationFrame(countFrames);
+  };
+
+  const onProbe = ({ team, seconds, again }) => {
+    buildStage(team);
+    if (again) return;
+    show('team');
+    probe.seconds = seconds;
+    probe.startedAt = performance.now();
+    requestAnimationFrame(countFrames);
+  };
+
   const setupView = (state) => {
+    if (state.probe) return null;
+    if (WaitView.reasonOf(state) === 'signed_out' && !wantsSignIn) return 'wait';
     if (state.phase !== 'connected') return 'connect';
+    wantsSignIn = false;
     if (!state.setupDone) return view === 'meet' ? 'meet' : 'connect';
     return null;
   };
 
-  const PAGES = { agents: 'page-agents', agent: 'page-agent', settings: 'page-settings' };
+  const PAGES = { agents: 'page-agents', agent: 'page-agent', settings: 'page-settings', team: 'page-team', newTeam: 'page-newTeam' };
 
   const show = (next) => {
+    if (next !== 'team' && live && live.replay) stopReplay();
     view = next;
     byId('view-connect').hidden = next !== 'connect';
+    byId('view-wait').hidden = next !== 'wait';
     byId('view-meet').hidden = next !== 'meet';
     byId('view-shell').hidden = !PAGES[next];
     Object.entries(PAGES).forEach(([name, id]) => { byId(id).hidden = name !== next; });
     document.querySelectorAll('[data-go]').forEach((node) => {
-      const here = node.dataset.go === next || (node.dataset.go === 'agents' && next === 'agent');
+      const here = node.dataset.go === next || (node.dataset.go === 'agents' && (next === 'agent' || next === 'team'));
       if (here) node.setAttribute('aria-current', 'page');
       else node.removeAttribute('aria-current');
     });
@@ -457,7 +960,7 @@
 
   const go = (next) => {
     show(next);
-    const heading = { agents: 'agents-title', settings: 'settings-title', meet: 'meet-title' }[next];
+    const heading = { agents: 'agents-title', settings: 'settings-title', meet: 'meet-title', team: 'team-title', newTeam: 'new-title', wait: 'view-wait-title' }[next];
     if (heading) byId(heading).focus();
   };
 
@@ -466,7 +969,8 @@
     current = state;
     const forced = setupView(state);
     if (forced && forced !== view) return show(forced);
-    if (!forced && (!view || view === 'connect' || view === 'meet')) return show('agents');
+    if (!forced && (!view || view === 'connect' || view === 'meet' || view === 'wait')) return show(state.probe ? 'team' : 'agents');
+    if (view === 'wait') renderWait(byId('view-wait'), 'view-wait');
 
     document.querySelectorAll('[data-when]').forEach((node) => { node.hidden = node.dataset.when !== state.phase; });
     const workspace = state.workspaceName || hostOf(state.workspace);
@@ -482,6 +986,8 @@
     if (view === 'meet') renderMeet();
     if (view === 'agents') renderAgentsPage();
     if (view === 'agent') renderAgentHero();
+    if (view === 'team') renderTeamPage();
+    else if (state.jobs && state.jobs.team) syncLive();
     renderSettings(state);
 
     if (previousPhase && previousPhase !== state.phase && view === 'connect') {
@@ -521,7 +1027,39 @@
     on('claude-recheck', () => window.agents.claudeCheck());
     on('connect-folder-choose', () => chooseFolder(['connect-folder-error']));
     on('settings-folder-change', () => chooseFolder(['settings-folder-error']));
-    on('work-folder-choose', () => chooseFolder([]));
+    ['wait-button', 'view-wait-button'].forEach((id) => on(id, (event) => waitAction(event.currentTarget.dataset.action)));
+    on('last-end-close', () => window.agents.forgetEnd());
+    byId('give-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      giveJob();
+    });
+    on('team-back', () => {
+      viewTeamId = null;
+      go('agents');
+    });
+    on('team-from-start', () => replay());
+    on('team-to-now', () => {
+      stopReplay();
+      renderTeamPage();
+      byId('team-from-start').focus();
+    });
+    on('team-pause', async () => {
+      await window.agents.pause();
+      byId('team-carry-on').focus();
+    });
+    on('team-carry-on', async () => {
+      await window.agents.carryOn();
+      byId('team-pause').focus();
+    });
+    byId('new-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      buildDraft();
+    });
+    byId('new-draft').addEventListener('submit', (event) => {
+      event.preventDefault();
+      saveDraft();
+    });
+    byId('at-once').addEventListener('change', (event) => window.agents.setHelpersAtOnce(Number(event.target.value)));
     on('connect-next', () => go('meet'));
     on('meet-start', async () => {
       await window.agents.finishSetup();
@@ -628,7 +1166,24 @@
     strings = await window.agents.strings();
     document.documentElement.lang = 'en';
     fillStaticText();
+    renderExamples();
     wire();
+    window.agents.onStep(({ runId, step }) => {
+      if (current && current.probe) {
+        probe.steps += 1;
+        return queueStep(step);
+      }
+      if (live && live.replay) return undefined;
+      if (live && live.runId === runId) return queueStep(step);
+      const team = jobTeam();
+      if (team && team.runId === runId) {
+        live = null;
+        syncLive();
+      }
+      return undefined;
+    });
+    window.agents.onProbe(onProbe);
+    setInterval(() => { if (view === 'team') renderTeamPage(); }, 5000);
     window.agents.onState(render);
     render(await window.agents.state());
   };

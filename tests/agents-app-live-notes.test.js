@@ -104,8 +104,8 @@ describe('job calls', () => {
 
     it('takes a job, and tells a lost race apart', async () => {
         const { api, fetchImpl } = apiWith((url) => (url.endsWith('/r1/take') ? reply(200, { status: true, data: { run: { _id: 'r1' } } }) : reply(409, { status: false, data: { takenBy: 'Laptop' } })));
-        expect(await api.takeRun('r1', 'pc1')).toEqual({ outcome: 'ok', run: { _id: 'r1' }, takenBy: null });
-        expect(await api.takeRun('r2', 'pc1')).toEqual({ outcome: 'taken', run: null, takenBy: 'Laptop' });
+        expect(await api.takeRun('r1', 'pc1')).toEqual({ outcome: 'ok', code: null, run: { _id: 'r1' }, takenBy: null });
+        expect(await api.takeRun('r2', 'pc1')).toEqual({ outcome: 'taken', code: null, run: null, takenBy: 'Laptop' });
         const [, options] = fetchImpl.mock.calls[0];
         expect(options.method).toBe('POST');
         expect(JSON.parse(options.body)).toEqual({ computerId: 'pc1' });

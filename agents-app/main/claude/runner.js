@@ -12,7 +12,10 @@ const mcpConfig = (mcpUrl) => ({
   mcpServers: { [MCP_SERVER]: { type: 'http', url: mcpUrl, headers: { Authorization: `Bearer \${${LEAD_PASS_ENV}}` } } },
 });
 
-const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, runtime, hookFile }) => {
+const PASS_ENV = /^AH_PASS_[A-Z0-9_]{1,60}$/;
+
+/* `helperServers` are the server names each helper's own entry in `agents` uses; the fence must allow them too. */
+const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, helperServers = [], runtime, hookFile }) => {
   const args = [
     '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
     '--forward-subagent-text',
@@ -23,7 +26,7 @@ const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, r
     '--strict-mcp-config',
     '--tools', TOOLS,
     '--permission-mode', 'dontAsk',
-    '--settings', JSON.stringify(fenceSettings({ root, mcpServer: mcpUrl ? MCP_SERVER : null, runtime, hookFile })),
+    '--settings', JSON.stringify(fenceSettings({ root, mcpServer: mcpUrl ? [MCP_SERVER, ...helperServers] : null, runtime, hookFile })),
   );
   if (model) args.push('--model', String(model));
   if (resume) args.push('--resume', String(resume));
@@ -31,11 +34,15 @@ const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, r
 };
 
 /* ELECTRON_RUN_AS_NODE lets the fence hook run on the app's own Electron; plain node ignores it. */
-const jobEnv = ({ baseEnv = process.env, pass, root, copiesRoot = root }) => {
+/* `helperPasses` is { AH_PASS_<NAME>: pass }; a pass left in the app's own environment never reaches a job. */
+const jobEnv = ({ baseEnv = process.env, pass, helperPasses = {}, root, copiesRoot = root }) => {
   const env = { ...baseEnv, AH_FENCE_ROOT: root, AH_COPIES_ROOT: copiesRoot, ELECTRON_RUN_AS_NODE: '1' };
   delete env.AH_FENCE_LOG;
-  delete env[LEAD_PASS_ENV];
+  Object.keys(env).filter((key) => key.startsWith('AH_PASS_')).forEach((key) => delete env[key]);
   if (pass) env[LEAD_PASS_ENV] = pass;
+  Object.entries(helperPasses || {}).forEach(([key, value]) => {
+    if (PASS_ENV.test(key) && key !== LEAD_PASS_ENV && value) env[key] = String(value);
+  });
   return env;
 };
 
@@ -65,14 +72,15 @@ const killTree = (pid, { platform = process.platform, execFileImpl = execFile, w
  */
 const startJob = ({
   bin, cwd, root = cwd, copiesRoot = root, mcpUrl, pass, prompt, resume = null, model = null, agents = null,
+  helperPasses = {}, helperServers = [],
   runtime = process.execPath, hookFile, baseEnv = process.env,
   spawnImpl = spawn, kill = killTree, onEvent = () => {}, onLine = null, log = () => {},
 }) => {
   if (!bin || !cwd || !prompt) throw new Error('startJob needs bin, cwd and prompt');
   if (Boolean(mcpUrl) !== Boolean(pass)) throw new Error('startJob needs both mcpUrl and pass, or neither');
   const parser = createParser({ log });
-  const child = spawnImpl(bin, buildArgs({ root, mcpUrl, resume, model, agents, runtime, hookFile }), {
-    cwd, env: jobEnv({ baseEnv, pass, root, copiesRoot }), shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+  const child = spawnImpl(bin, buildArgs({ root, mcpUrl, resume, model, agents, helperServers, runtime, hookFile }), {
+    cwd, env: jobEnv({ baseEnv, pass, helperPasses, root, copiesRoot }), shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
   });
   let buffer = '';
   let stderr = '';
@@ -151,4 +159,4 @@ const startJob = ({
   };
 };
 
-module.exports = { KILL_WAIT_MS, TOOLS, MCP_SERVER, LEAD_PASS_ENV, mcpConfig, buildArgs, jobEnv, userMessage, killTree, startJob };
+module.exports = { KILL_WAIT_MS, TOOLS, MCP_SERVER, LEAD_PASS_ENV, PASS_ENV, mcpConfig, buildArgs, jobEnv, userMessage, killTree, startJob };

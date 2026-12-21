@@ -123,7 +123,8 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
   const takeRun = async (runId, computerId) => {
     const res = await authorised('POST', runPath(runId, 'take'), { computerId });
     const data = (res.body && res.body.data) || {};
-    return { outcome: runOutcome(res), run: data.run || (data._id ? data : null), takenBy: data.takenBy || (res.body && res.body.takenBy) || null };
+    const code = (res.body && res.body.code) || null;
+    return { outcome: runOutcome(res), code, run: data.run || (data._id ? data : null), takenBy: data.takenBy || (res.body && res.body.takenBy) || null };
   };
 
   /* The passes stay in memory: the caller hands them to Claude Code's environment and drops them. */
@@ -132,7 +133,7 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
     const data = (res.body && res.body.data) || {};
     const passes = Array.isArray(data.passes) ? data.passes : [data.pass || data].filter((p) => p && p.token);
     const lead = passes.find((p) => p.role === 'lead') || passes[0] || null;
-    return { outcome: runOutcome(res), lead, passes, mcpUrl: data.mcpUrl || (lead && lead.mcpUrl) || null };
+    return { outcome: runOutcome(res), lead, passes, left: Array.isArray(data.left) ? data.left : [], mcpUrl: data.mcpUrl || (lead && lead.mcpUrl) || null };
   };
 
   const reportState = async (runId, computerId, { state, reason, result, resumeAt } = {}) => {
@@ -176,9 +177,24 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
     return { outcome: runOutcome(res) };
   };
 
+  const teamAnswer = (res) => ({ outcome: runOutcome(res), status: res.status, code: (res.body && res.body.code) || null, data: dataOf(res) });
+
+  const listTeams = async () => {
+    const res = await authorised('GET', '/api/v2/agents/teams');
+    const { teams } = dataOf(res);
+    return { outcome: runOutcome(res), teams: Array.isArray(teams) ? teams : [] };
+  };
+
+  /* A suggestion only: the server saves nothing for it. */
+  const draftTeam = async (words) => teamAnswer(await authorised('POST', '/api/v2/agents/teams/draft', { words }));
+
+  const saveTeam = async (body) => teamAnswer(await authorised('POST', '/api/v2/agents/teams', body));
+
+  const giveTeamJob = async (teamId, text) => teamAnswer(await authorised('POST', `/api/v2/agents/teams/${encodeURIComponent(teamId)}/jobs`, { text }));
+
   const identity = () => ({ companyId: companyIdsFromToken(secrets.accessToken())[0] || null, userId: secrets.userId() });
 
-  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, identity };
+  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listTeams, draftTeam, saveTeam, giveTeamJob, identity };
 };
 
 module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };

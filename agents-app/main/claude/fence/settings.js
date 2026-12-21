@@ -17,9 +17,10 @@ const HOOK_FILE = unpacked(path.join(__dirname, 'hook.js'));
 /* `runtime` runs the hook as Node: plain node, or Electron itself with ELECTRON_RUN_AS_NODE in the job's environment. */
 const hookCommand = ({ runtime = process.execPath, hookFile = HOOK_FILE } = {}) => `"${runtime}" "${hookFile}"`;
 
+/* `mcpServer` is one server name or a list: the lead's and each helper's own. */
 const fenceSettings = ({ root, mcpServer, runtime, hookFile }) => ({
   permissions: {
-    allow: [...FILE_TOOLS.map((tool) => `${tool}(${toRule(root)}/**)`), 'Agent', ...(mcpServer ? [`mcp__${mcpServer}`] : [])],
+    allow: [...FILE_TOOLS.map((tool) => `${tool}(${toRule(root)}/**)`), 'Agent', ...[].concat(mcpServer || []).map((name) => `mcp__${name}`)],
     deny: PROTECTED.flatMap((glob) => ['Read', 'Edit', 'Write'].map((tool) => `${tool}(${glob})`)),
     defaultMode: 'dontAsk',
   },

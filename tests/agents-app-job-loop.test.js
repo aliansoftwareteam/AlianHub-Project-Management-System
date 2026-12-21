@@ -201,7 +201,7 @@ describe('the job loop', () => {
         const claude = fakeClaude([{ outcome: OUTCOME.SIGNED_OUT }]);
         const { loop } = makeLoop({ server, claude });
         await loop.start();
-        expect(server.states[1]).toEqual(expect.objectContaining({ id: 'r1', state: 'resting', reason: 'signed_out' }));
+        expect(server.states[1]).toEqual(expect.objectContaining({ id: 'r1', state: 'resting', reason: 'claude_signed_out' }));
 
         const server2 = fakeServer([queued('r3')]);
         const { loop: loop2 } = makeLoop({ server: server2, claude: fakeClaude([{ outcome: OUTCOME.PLAN }]), store: createJobStore({ file: path.join(dir, 'job2.json') }) });

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, nativeTheme, net, powerMonitor, safeStorage, shell, systemPreferences } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -19,6 +19,8 @@ const { createClaude } = require('./claude');
 const { startJob } = require('./claude/runner');
 const { createJobStore } = require('./jobs/jobStore');
 const { createJobLoop } = require('./jobs/jobLoop');
+const { clampAtOnce } = require('./claude/team');
+const { startFpsProbe } = require('./jobs/fpsProbe');
 const folders = require('./helpers/folder');
 const copies = require('./helpers/copies');
 const { createRecords } = require('./helpers/records');
@@ -29,6 +31,9 @@ const HIDDEN_ARG = '--hidden';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AGENTS_DEBOUNCE_MS = 500;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
+const NEW_REF = /^new:[a-z0-9_-]{1,40}$/;
+const FPS_PROBE = process.env.AH_FPS_PROBE === '1';
+const PROBE_START_MS = 1500;
 const KINDS = ['read', 'files', 'read_apps', 'comment', 'draft', 'tasks', 'send', 'delete'];
 const CHOICES = ['self', 'ask', 'never'];
 
@@ -38,16 +43,19 @@ app.setName(PRODUCT_NAME);
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
-app.setPath('userData', path.join(app.getPath('appData'), app.isPackaged ? PRODUCT_NAME : `${PRODUCT_NAME} (development)`));
+// The frame-rate probe never touches a real sign-in: it gets a throwaway data folder of its own.
+app.setPath('userData', FPS_PROBE
+  ? fs.mkdtempSync(path.join(os.tmpdir(), 'alianhub-agents-fps-'))
+  : path.join(app.getPath('appData'), app.isPackaged ? PRODUCT_NAME : `${PRODUCT_NAME} (development)`));
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
 }
 
-if (process.defaultApp && process.argv.length >= 2) {
+if (!FPS_PROBE && process.defaultApp && process.argv.length >= 2) {
   app.setAsDefaultProtocolClient(deepLinks.SCHEME, process.execPath, [path.resolve(process.argv[1])]);
-} else {
+} else if (!FPS_PROBE) {
   app.setAsDefaultProtocolClient(deepLinks.SCHEME);
 }
 
@@ -80,11 +88,20 @@ let state = {
   signing: app.isPackaged ? 'checking' : 'development',
   version: app.getVersion(),
   claude: { phase: 'checking', version: null, method: null, installFailed: false },
-  jobs: { phase: 'off', restingUntil: null, restReason: null, paused: false, runId: null, agentName: null, lastStop: null },
+  jobs: { phase: 'off', restingUntil: null, restReason: null, paused: false, runId: null, agentName: null, lastStop: null, team: null, waiting: [], trouble: null, wokeAt: null, lastEnd: null },
   folder: { path: null, short: '', isDefault: true, ok: false, reason: null, cloud: null },
   agents: { phase: 'idle', list: [] },
+  teams: { phase: 'idle', list: [] },
+  helpersAtOnce: 3,
+  motion: true,
+  probe: FPS_PROBE,
   setupDone: false,
   renameError: null,
+};
+
+/* A step goes to the window on its own channel, at once, without the whole state or the tray menu. */
+const sendToWindow = (channel, payload) => {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) mainWindow.webContents.send(channel, payload);
 };
 
 const setState = (patch) => {
@@ -134,6 +151,9 @@ const jobLoop = createJobLoop({
   onPaused: (paused) => settings.set({ paused }),
   store: jobStore,
   startJob: (options) => startJob({ ...options, log: (message) => log.info(`job: ${message}`) }),
+  helpersAtOnce: () => clampAtOnce(settings.get('helpersAtOnce')),
+  isOnline: async () => net.isOnline(),
+  onStep: (step, runId) => sendToWindow('agents:step', { runId, step }),
   mcpUrlFallback: () => {
     const { companyId } = api.identity();
     return companyId ? `${settings.get('workspace')}/mcp?companyId=${companyId}` : null;
@@ -144,8 +164,15 @@ const jobLoop = createJobLoop({
     if (installGate) installGate.setJobBusy(busy);
   },
   onChange: (next) => {
-    setState({ jobs: { phase: next.phase, restingUntil: next.restingUntil, restReason: next.restReason, paused: next.paused, runId: next.runId, agentName: next.agentName, lastStop: next.lastStop } });
+    const before = state.jobs;
+    setState({
+      jobs: {
+        phase: next.phase, restingUntil: next.restingUntil, restReason: next.restReason, paused: next.paused, runId: next.runId, agentName: next.agentName,
+        lastStop: next.lastStop, team: next.team, waiting: next.waiting, trouble: next.trouble, wokeAt: next.wokeAt, lastEnd: next.lastEnd,
+      },
+    });
     if (next.restReason === 'folder_missing') refreshFolder();
+    if (before.phase !== next.phase || before.runId !== next.runId || before.waiting.length !== next.waiting.length) teamsSoon();
   },
 });
 
@@ -174,6 +201,42 @@ const loadAgents = async () => {
     log.warn(`listing agents failed (${listed.outcome})`);
     setState({ agents: { ...state.agents, phase: 'failed' } });
   }
+};
+
+let teamsTimer = null;
+
+const loadTeams = async () => {
+  if (state.phase !== 'connected') return;
+  if (!state.teams.list.length) setState({ teams: { ...state.teams, phase: 'loading' } });
+  const listed = await api.listTeams();
+  if (listed.outcome === 'ok') setState({ teams: { phase: 'ok', list: listed.teams } });
+  else {
+    log.warn(`listing teams failed (${listed.outcome})`);
+    setState({ teams: { ...state.teams, phase: 'failed' } });
+  }
+};
+
+const teamsSoon = () => {
+  if (teamsTimer) clearTimeout(teamsTimer);
+  teamsTimer = setTimeout(() => {
+    teamsTimer = null;
+    loadTeams().catch((error) => log.warn(`listing teams failed: ${error.message}`));
+  }, AGENTS_DEBOUNCE_MS);
+};
+
+/* Windows' "Animation effects" switch and the reduced-motion wish both mean: nothing moves. */
+const motionAllowed = () => {
+  try {
+    const settingsNow = systemPreferences.getAnimationSettings();
+    return settingsNow.shouldRenderRichAnimations !== false && settingsNow.prefersReducedMotion !== true;
+  } catch {
+    return true;
+  }
+};
+
+const refreshMotion = () => {
+  const motion = motionAllowed();
+  if (motion !== state.motion) setState({ motion });
 };
 
 const agentsSoon = () => {
@@ -214,7 +277,7 @@ const signOut = async ({ reason = null, callServer = true, deleteRecords = false
   if (callServer && secrets.refreshToken()) await api.logout();
   secrets.clear();
   settings.set({ computerId: null });
-  setState({ phase: 'signedOut', error: reason ? { key: `errors.${reason}` } : null, notice: null, agents: { phase: 'idle', list: [] } });
+  setState({ phase: 'signedOut', error: reason ? { key: `errors.${reason}` } : null, notice: null, agents: { phase: 'idle', list: [] }, teams: { phase: 'idle', list: [] } });
   if (deleteRecords) records.deleteAll();
   else log.info(`signed out${reason ? ` (${reason})` : ''}`);
 };
@@ -234,10 +297,15 @@ const handleNote = (kind, payload) => {
   } else if (kind === 'connected') {
     jobLoop.check().catch((error) => log.warn(`job check failed: ${error.message}`));
     agentsSoon();
+    teamsSoon();
   } else if (kind === 'agents.changed') {
     agentsSoon();
+    teamsSoon();
+  } else if (kind === 'teams.changed') {
+    teamsSoon();
   } else if (kind === 'run.waiting' || kind === 'run.stop') {
     jobLoop.notice(kind, payload).catch((error) => log.warn(`job note failed: ${error.message}`));
+    teamsSoon();
   }
 };
 
@@ -269,6 +337,7 @@ const registerComputer = async () => {
     heartbeat.start();
     startWork();
     agentsSoon();
+    teamsSoon();
     return;
   }
   if (outcome === 'removed') return handleRemoved();
@@ -399,6 +468,12 @@ const createWindow = () => {
   mainWindow.once('ready-to-show', () => {
     if (!process.argv.includes(HIDDEN_ARG)) mainWindow.show();
   });
+  mainWindow.on('focus', refreshMotion);
+  if (FPS_PROBE) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      setTimeout(() => startFpsProbe({ send: sendToWindow, log: (message) => log.info(message) }), PROBE_START_MS);
+    });
+  }
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 };
 
@@ -463,6 +538,66 @@ ipcMain.handle('agents:save-choices', async (event, agentId, body) => {
   const clean = Object.fromEntries(Object.entries(choices).filter(([kind, choice]) => KINDS.includes(kind) && CHOICES.includes(choice)));
   if (!Object.keys(clean).length) return { outcome: 'refused' };
   return api.saveChoices(agentId, { choices: clean });
+});
+ipcMain.handle('agents:teams-refresh', (event) => (fromOwnWindow(event) ? loadTeams().catch(() => null) : null));
+ipcMain.handle('agents:team-draft', async (event, words) => {
+  if (!fromOwnWindow(event) || typeof words !== 'string' || words.length > 4000) return { outcome: 'refused', code: 'words' };
+  return api.draftTeam(words);
+});
+ipcMain.handle('agents:team-save', async (event, body) => {
+  if (!fromOwnWindow(event) || !body || typeof body !== 'object') return { outcome: 'refused' };
+  const ref = (value) => typeof value === 'string' && (OBJECT_ID.test(value) || NEW_REF.test(value));
+  const helperIds = Array.isArray(body.helperIds) ? body.helperIds.filter(ref).slice(0, 5) : [];
+  const newAgents = (Array.isArray(body.newAgents) ? body.newAgents : []).slice(0, 6)
+    .filter((a) => a && typeof a.key === 'string' && typeof a.name === 'string')
+    .map((a) => ({ key: a.key.slice(0, 40), name: a.name.slice(0, 60), ...(typeof a.description === 'string' ? { description: a.description.slice(0, 500) } : {}) }));
+  const clean = {
+    name: String(body.name || '').slice(0, 60),
+    leadId: ref(body.leadId) ? body.leadId : '',
+    helperIds,
+    ...(typeof body.folderName === 'string' ? { folderName: body.folderName.slice(0, 80) } : {}),
+    ...(newAgents.length ? { newAgents } : {}),
+  };
+  const saved = await api.saveTeam(clean);
+  if (saved.outcome === 'ok') {
+    teamsSoon();
+    agentsSoon();
+  }
+  return saved;
+});
+ipcMain.handle('agents:team-give-job', async (event, teamId, text) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(teamId)) || typeof text !== 'string' || text.length > 4000) return { outcome: 'refused' };
+  const given = await api.giveTeamJob(teamId, text);
+  if (given.outcome === 'ok') {
+    teamsSoon();
+    jobLoop.check().catch(() => null);
+  }
+  return given;
+});
+ipcMain.handle('agents:job-steps', (event) => (fromOwnWindow(event) ? jobLoop.steps() : null));
+ipcMain.handle('agents:forget-wake', (event) => (fromOwnWindow(event) ? jobLoop.forgetWake() : null));
+ipcMain.handle('agents:forget-end', (event) => (fromOwnWindow(event) ? jobLoop.forgetEnd() : null));
+ipcMain.handle('agents:check-now', (event) => (fromOwnWindow(event) ? jobLoop.check().catch(() => null) : null));
+ipcMain.handle('agents:set-helpers-at-once', (event, count) => {
+  if (!fromOwnWindow(event)) return null;
+  const helpersAtOnce = clampAtOnce(count);
+  settings.set({ helpersAtOnce });
+  return setState({ helpersAtOnce });
+});
+ipcMain.handle('agents:probe-result', (event, result) => {
+  if (!fromOwnWindow(event) || !FPS_PROBE || !result || typeof result !== 'object') return null;
+  const line = `fps probe: ${Number(result.fps).toFixed(1)} frames a second over ${Number(result.seconds).toFixed(1)} s, ${result.frames} frames, ${result.steps} steps, slowest frame ${Number(result.worstMs).toFixed(1)} ms, ${result.agents} agents`;
+  log.info(line);
+  process.stdout.write(`${line}\n`);
+  const shot = process.env.AH_FPS_PROBE_SHOT;
+  const picture = shot ? mainWindow.webContents.capturePage().then((image) => fs.writeFileSync(shot, image.toPNG())).catch(() => null) : Promise.resolve();
+  if (process.env.AH_FPS_PROBE_QUIT === '1') {
+    picture.finally(() => {
+      quitting = true;
+      app.quit();
+    });
+  }
+  return null;
 });
 ipcMain.handle('agents:pause', (event) => (fromOwnWindow(event) ? pauseEveryone() : null));
 ipcMain.handle('agents:carry-on', (event) => (fromOwnWindow(event) ? carryOn() : null));
@@ -542,6 +677,12 @@ app.on('before-quit', (event) => {
 
 app.on('window-all-closed', () => {});
 
+app.on('will-quit', () => {
+  if (FPS_PROBE) {
+    try { fs.rmSync(app.getPath('userData'), { recursive: true, force: true }); } catch {}
+  }
+});
+
 app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId('com.alianhub.agents');
   Menu.setApplicationMenu(null);
@@ -549,7 +690,19 @@ app.whenReady().then(() => {
   settings.ensureInstallId();
   const startWithWindows = settings.get('startWithWindows') !== false;
   applyStartWithWindows(startWithWindows);
-  setState({ workspace: settings.get('workspace'), setupDone: settings.get('setupDone') === true, jobs: { ...state.jobs, paused: settings.get('paused') === true } });
+  setState({
+    workspace: settings.get('workspace'), setupDone: settings.get('setupDone') === true, jobs: { ...state.jobs, paused: settings.get('paused') === true },
+    helpersAtOnce: clampAtOnce(settings.get('helpersAtOnce')), motion: motionAllowed(),
+  });
+  nativeTheme.on('updated', refreshMotion);
+  powerMonitor.on('suspend', () => {
+    log.info('this computer goes to sleep');
+    jobLoop.suspend().catch((error) => log.warn(`resting for sleep failed: ${error.message}`));
+  });
+  powerMonitor.on('resume', () => {
+    log.info('this computer woke up');
+    jobLoop.resumed();
+  });
   refreshFolder();
   housekeeping();
   setInterval(housekeeping, DAY_MS);
@@ -563,6 +716,7 @@ app.whenReady().then(() => {
   log.info(`started ${app.getVersion()}`);
   checkSigning();
   startUpdates();
+  if (FPS_PROBE) return;
   claude.refresh().catch((error) => log.warn(`checking Claude failed: ${error.message}`));
   resumeSession().catch((error) => log.error(`resuming the session failed: ${error.message}`));
 

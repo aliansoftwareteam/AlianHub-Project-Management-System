@@ -27,6 +27,26 @@ contextBridge.exposeInMainWorld('agents', {
   claudeInstall: (agreed) => ipcRenderer.invoke('agents:claude-install', agreed === true),
   claudeSignIn: (way) => ipcRenderer.invoke('agents:claude-sign-in', String(way || 'claude')),
   renameComputer: (name) => ipcRenderer.invoke('agents:rename-computer', String(name || '')),
+  refreshTeams: () => ipcRenderer.invoke('agents:teams-refresh'),
+  draftTeam: (words) => ipcRenderer.invoke('agents:team-draft', String(words || '')),
+  saveTeam: (team) => ipcRenderer.invoke('agents:team-save', team && typeof team === 'object' ? team : {}),
+  giveTeamJob: (teamId, text) => ipcRenderer.invoke('agents:team-give-job', String(teamId || ''), String(text || '')),
+  jobSteps: () => ipcRenderer.invoke('agents:job-steps'),
+  forgetWake: () => ipcRenderer.invoke('agents:forget-wake'),
+  forgetEnd: () => ipcRenderer.invoke('agents:forget-end'),
+  checkNow: () => ipcRenderer.invoke('agents:check-now'),
+  setHelpersAtOnce: (count) => ipcRenderer.invoke('agents:set-helpers-at-once', Number(count)),
+  probeResult: (result) => ipcRenderer.invoke('agents:probe-result', result),
+  onStep: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('agents:step', listener);
+    return () => ipcRenderer.removeListener('agents:step', listener);
+  },
+  onProbe: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('agents:probe', listener);
+    return () => ipcRenderer.removeListener('agents:probe', listener);
+  },
   onState: (callback) => {
     const listener = (_event, next) => callback(next);
     ipcRenderer.on('agents:state', listener);

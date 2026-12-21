@@ -11,7 +11,7 @@ const KIND = Object.freeze({
   ASLEEP: 'asleep',
 });
 
-const OUTCOME = Object.freeze({ DONE: 'done', FAILED: 'failed', LIMIT: 'limit', SIGNED_OUT: 'signedOut', PLAN: 'plan' });
+const OUTCOME = Object.freeze({ DONE: 'done', FAILED: 'failed', LIMIT: 'limit', SIGNED_OUT: 'signedOut', PLAN: 'plan', OFFLINE: 'offline' });
 
 const HELPER_TOOLS = new Set(['Agent', 'Task']);
 const QUIET_SYSTEM = new Set(['task_started', 'task_progress', 'task_updated', 'task_summary', 'post_turn_summary', 'thinking_tokens', 'status', 'compact_boundary', 'hook_started', 'hook_response', 'hook_progress', 'api_retry', 'informational', 'local_command_output', 'files_persisted', 'session_state_changed']);
@@ -21,6 +21,7 @@ const TEXT_MAX = 500;
 const LIMIT = /usage limit|hit your (usage )?limit|limit reached|rate[ _-]?limit|out of (extra )?usage|session limit/i;
 const PLAN = /billing[ _-]?error|does(?:n't| not) (?:have|include) (?:access to )?claude code|not available (?:on|with|for) your (?:current )?(?:plan|subscription|account)|upgrade (?:to|your) (?:a )?(?:pro|max|paid|plan)|credit balance is too low|subscription (?:does(?:n't| not) include|required)/i;
 const AUTH = /invalid api key|please run \/login|oauth token (?:has )?expired|token (?:has )?expired|not (?:logged|signed) in|authentication[ _-]?(?:failed|error)|invalid (?:bearer|x-api-key|credentials)|unauthori[sz]ed/i;
+const OFFLINE = /connection error|fetch failed|network (?:error|is unreachable)|getaddrinfo|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENETUNREACH|socket hang up|unable to connect/i;
 const ASSISTANT_ERRORS = { rate_limit: OUTCOME.LIMIT, authentication_failed: OUTCOME.SIGNED_OUT, billing_error: OUTCOME.PLAN };
 
 const clip = (text) => {
@@ -47,6 +48,7 @@ const classify = (text) => {
   if (LIMIT.test(text)) return OUTCOME.LIMIT;
   if (PLAN.test(text)) return OUTCOME.PLAN;
   if (AUTH.test(text)) return OUTCOME.SIGNED_OUT;
+  if (OFFLINE.test(text)) return OUTCOME.OFFLINE;
   return OUTCOME.FAILED;
 };
 

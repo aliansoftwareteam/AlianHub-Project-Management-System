@@ -3,17 +3,22 @@ const path = require('path');
 const strings = require('../../locales/en.json');
 const { OUTCOME, KIND, toMs } = require('../claude/parser');
 const { fenceRootFor, within } = require('../helpers/folder');
+const { planTeam, teamJobOptions, leadLines, rosterOf, clampAtOnce } = require('../claude/team');
 
 const POLL_MS = 60 * 1000;
 const REST_RETRY_MS = 30 * 60 * 1000;
 const SIGNED_OUT_RETRY_MS = 5 * 60 * 1000;
+const OFFLINE_RETRY_MS = 60 * 1000;
+const WAKE_DELAY_MS = 5000;
+const STEPS_KEPT = 5000;
 const KICK_MS = 1000;
 const PHASE = Object.freeze({ OFF: 'off', NOT_READY: 'notReady', IDLE: 'idle', WORKING: 'working', RESTING: 'resting' });
 const KEEP_FOR_RETRY = new Set(['failed', 'signedOut']);
+const BUSY_CODES = new Set(['team_busy', 'agent_busy']);
 
 const idOf = (run) => String((run && (run._id || run.id)) || '');
 
-const promptFor = (run) => {
+const promptFor = (run, team = null, atOnce = 3) => {
   const lines = [
     `You are the AlianHub agent "${run.agentName || 'Agent'}", working on this person's computer.`,
     run.taskId
@@ -22,6 +27,7 @@ const promptFor = (run) => {
     'Work only with the files in the current folder.',
     'Do not post your result as a comment yourself: your final answer is posted on the task for you. End with that answer in plain words.',
   ];
+  if (team) lines.push('', ...leadLines(team, atOnce));
   if (typeof run.note === 'string' && run.note.trim()) lines.push('', `The message that started this job: ${run.note.trim()}`);
   return lines.join('\n');
 };
@@ -66,10 +72,10 @@ const RESUME_PROMPT = 'The work was interrupted. Carry on with the same job wher
 const createJobLoop = ({
   api, computerId, ready, startJob, store, rootFolder,
   checkFolder = () => ({ ok: true }), records = null, paused: startPaused = false, onPaused = () => {},
-  model = null, mcpUrlFallback = () => null, words = strings.jobs,
+  model = null, mcpUrlFallback = () => null, words = strings.jobs, helpersAtOnce = () => 3, isOnline = async () => true,
   fs = nodeFs, timers = { setInterval, clearInterval, setTimeout, clearTimeout }, now = Date.now,
-  log = () => {}, onBusy = () => {}, onChange = () => {},
-  pollMs = POLL_MS, restRetryMs = REST_RETRY_MS, signedOutRetryMs = SIGNED_OUT_RETRY_MS,
+  log = () => {}, onBusy = () => {}, onChange = () => {}, onStep = () => {},
+  pollMs = POLL_MS, restRetryMs = REST_RETRY_MS, signedOutRetryMs = SIGNED_OUT_RETRY_MS, offlineRetryMs = OFFLINE_RETRY_MS, wakeDelayMs = WAKE_DELAY_MS,
 }) => {
   let poll = null;
   let halted = true;
@@ -79,7 +85,9 @@ const createJobLoop = ({
   let current = null;
   let running = null;
   let paused = Boolean(startPaused);
-  let status = { phase: PHASE.OFF, runId: null, agentName: null, restingUntil: null, restReason: null, step: null, paused, lastStop: null };
+  let wakeTimer = null;
+  let journal = { runId: null, team: null, steps: [], startedAt: null, lastStepAt: null };
+  let status = { phase: PHASE.OFF, runId: null, agentName: null, restingUntil: null, restReason: null, step: null, paused, lastStop: null, team: null, waiting: [], trouble: null, wokeAt: null, lastEnd: null };
 
   const setStatus = (patch) => {
     status = { ...status, ...patch };
@@ -110,14 +118,38 @@ const createJobLoop = ({
 
   const finish = async (runId, cid, finished, files = {}) => {
     if (records) records.write(runId, { state: finished.state, made: files.made || [], changed: files.changed || [] });
+    setStatus({ lastEnd: { runId, state: finished.state, reason: finished.state === 'failed' ? finished.reason : null, at: now() } });
     store.set({ runId, finished });
     await deliver(cid);
+  };
+
+  /* A rest with a time ends by itself then: the kept conversation is resumed without anyone pressing a button. */
+  const wakeAt = (until) => {
+    if (wakeTimer) timers.clearTimeout(wakeTimer);
+    wakeTimer = null;
+    if (!until || halted) return;
+    wakeTimer = timers.setTimeout(() => {
+      wakeTimer = null;
+      check().catch((error) => log(`job check failed: ${error.message}`));
+    }, Math.max(0, until - now()) + KICK_MS);
   };
 
   const rest = async (runId, cid, { reason, until = null, sessionId }) => {
     store.set({ runId, restingUntil: until, restReason: reason, ...(sessionId ? { sessionId } : {}) });
     setStatus({ phase: PHASE.RESTING, runId, restingUntil: until, restReason: reason, step: null });
+    wakeAt(until);
     await api.reportState(runId, cid, { state: 'resting', reason, resumeAt: reason === 'plan_limit' ? until : undefined });
+  };
+
+  const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  /* Every reported step, stamped and kept for "See it from the start"; the screen gets each one at once. */
+  const noteStep = (event) => {
+    const step = { ...event, at: now() };
+    journal.steps.push(step);
+    if (journal.steps.length > STEPS_KEPT) journal.steps.splice(0, journal.steps.length - STEPS_KEPT);
+    journal.lastStepAt = step.at;
+    try { onStep(step, journal.runId); } catch (error) { log(`a step handler failed: ${error.message}`); }
   };
 
   /* What the person sees after a stop, and the job's local record: files stay where they are. */
@@ -133,7 +165,8 @@ const createJobLoop = ({
     if (end.outcome === OUTCOME.DONE && String(end.text || '').trim()) return finish(runId, cid, { state: 'done', result: String(end.text).trim() }, files);
     if (end.outcome === OUTCOME.DONE) return finish(runId, cid, { state: 'failed', reason: words.noResult }, files);
     if (end.outcome === OUTCOME.LIMIT) return rest(runId, cid, { reason: 'plan_limit', until: toMs(end.resetsAt) || now() + restRetryMs, sessionId: end.sessionId });
-    if (end.outcome === OUTCOME.SIGNED_OUT) return rest(runId, cid, { reason: 'signed_out', until: now() + signedOutRetryMs, sessionId: end.sessionId });
+    if (end.outcome === OUTCOME.SIGNED_OUT) return rest(runId, cid, { reason: 'claude_signed_out', until: now() + signedOutRetryMs, sessionId: end.sessionId });
+    if (end.outcome === OUTCOME.OFFLINE) return rest(runId, cid, { reason: 'offline', until: now() + offlineRetryMs, sessionId: end.sessionId });
     if (end.outcome === OUTCOME.PLAN) return finish(runId, cid, { state: 'failed', reason: words.failedPlan }, files);
     const neverStarted = end.noResult && !end.sessionId;
     return finish(runId, cid, { state: 'failed', reason: neverStarted ? words.failedStart : words.failedClaude }, files);
@@ -159,8 +192,9 @@ const createJobLoop = ({
     try {
       const taken = await api.takeRun(runId, cid);
       if (taken.outcome !== 'ok') {
-        log(`job ${runId} not taken (${taken.outcome})`);
-        if (KEEP_FOR_RETRY.has(taken.outcome)) kickAfter = false;
+        log(`job ${runId} not taken (${taken.code || taken.outcome})`);
+        if (KEEP_FOR_RETRY.has(taken.outcome) || BUSY_CODES.has(taken.code)) kickAfter = false;
+        if (BUSY_CODES.has(taken.code)) setStatus({ waiting: [...status.waiting.filter((w) => w.runId !== runId), { runId, teamId: run.teamId || null, waitsFor: taken.code === 'team_busy' ? 'team' : 'agent' }] });
         return;
       }
       const saved = store.get();
@@ -185,19 +219,37 @@ const createJobLoop = ({
         kickAfter = false;
         return;
       }
+      const given = Array.isArray(passes.passes) && passes.passes.length ? passes.passes : [{ ...passes.lead, role: 'lead' }];
+      const left = Array.isArray(passes.left) ? passes.left : [];
+      const isTeam = Boolean(run.teamId) || given.some((p) => p && p.role === 'helper') || left.length > 0;
+      const team = planTeam({ passes: given, left });
+      const atOnce = clampAtOnce(helpersAtOnce());
+      const teamView = {
+        runId,
+        teamId: run.teamId ? String(run.teamId) : null,
+        teamName: (run.team && run.team.name) || null,
+        note: typeof run.note === 'string' ? run.note.trim().slice(0, 300) : '',
+        taskName: (run.task && run.task.name) || null,
+        roster: rosterOf(team).map((member) => (member.key === 'lead' && !member.name ? { ...member, name: run.agentName || '' } : member)),
+        left: team.left,
+        atOnce,
+      };
+      if (journal.runId !== runId) journal = { runId, team: teamView, steps: [], startedAt: now(), lastStepAt: now() };
+      else journal = { ...journal, team: teamView, lastStepAt: now() };
       await api.reportState(runId, cid, { state: 'working' });
-      setStatus({ phase: PHASE.WORKING, runId, agentName: run.agentName || null, restingUntil: null, restReason: null, step: null });
+      setStatus({ phase: PHASE.WORKING, runId, agentName: run.agentName || null, restingUntil: null, restReason: null, step: null, team: teamView, trouble: null, waiting: status.waiting.filter((w) => w.runId !== runId) });
 
       let job;
       try {
         job = startJob({
-          bin, cwd: folder, root: place.root, copiesRoot: place.copiesRoot, mcpUrl, pass: passes.lead.token, model, resume,
-          prompt: resume ? RESUME_PROMPT : promptFor(run),
+          bin, cwd: folder, root: place.root, copiesRoot: place.copiesRoot, mcpUrl, model, resume,
+          ...teamJobOptions({ team, mcpUrl, model }),
+          prompt: resume ? RESUME_PROMPT : promptFor(run, isTeam ? team : null, atOnce),
           log,
           onEvent: (event) => {
             if (event.type === 'session' && event.sessionId) store.set({ sessionId: event.sessionId });
             if (tracker.note(event)) store.set({ files: tracker.files() });
-            if (event.type === 'step') setStatus({ step: event });
+            if (event.type === 'step') noteStep(event);
           },
         });
       } catch (error) {
@@ -209,6 +261,11 @@ const createJobLoop = ({
       const end = await job.done;
       const { stopReason } = current;
       current = null;
+      if (stopReason !== 'halt') {
+        const resting = stopReason === 'pause' || stopReason === 'asleep';
+        const outcome = (resting && OUTCOME.LIMIT) || (stopReason && 'stopped') || end.outcome;
+        noteStep({ type: 'step', agent: 'lead', kind: outcome === OUTCOME.DONE ? 'jobDone' : 'jobEnds', outcome, resetsAt: stopReason ? null : end.resetsAt || null });
+      }
       const summary = { files: tracker.present(), unfinished: tracker.unfinished(), agentName: run.agentName || null };
       if (stopReason === 'person') {
         store.clear();
@@ -223,6 +280,11 @@ const createJobLoop = ({
       if (stopReason === 'pause') {
         kickAfter = false;
         await rest(runId, cid, { reason: 'paused', sessionId: end.sessionId || (store.get() || {}).sessionId });
+        return;
+      }
+      if (stopReason === 'asleep') {
+        kickAfter = false;
+        await rest(runId, cid, { reason: 'asleep', sessionId: end.sessionId || (store.get() || {}).sessionId });
         return;
       }
       if (stopReason === 'halt') return;
@@ -285,9 +347,19 @@ const createJobLoop = ({
       }
       bin = claude.bin;
       const list = await api.waitingRuns(cid);
+      if (list.outcome === 'failed') {
+        const trouble = (await isOnline()) ? 'server_down' : 'offline';
+        const kept = store.get();
+        const keptRun = kept && !kept.finished ? kept.runId : null;
+        setStatus(keptRun ? { trouble, phase: PHASE.RESTING, runId: keptRun, restReason: trouble, restingUntil: null } : { trouble });
+        return;
+      }
       if (list.outcome !== 'ok') return;
+      if (status.trouble) setStatus({ trouble: null });
       const own = list.runs.filter((run) => String(run.computerId || '') === cid && run.status === 'running');
       const queued = list.runs.filter((run) => run.status === 'queued' && !run.computerId);
+      const waiting = queued.filter((run) => run.waitsFor).map((run) => ({ runId: idOf(run), teamId: run.teamId ? String(run.teamId) : null, waitsFor: run.waitsFor }));
+      if (!sameList(waiting, status.waiting)) setStatus({ waiting });
       const saved = store.get();
       if (saved && !own.some((run) => idOf(run) === saved.runId)) store.clear();
       const resting = own.find((run) => {
@@ -300,7 +372,7 @@ const createJobLoop = ({
         setStatus({ phase: PHASE.RESTING, runId: idOf(resting), agentName: resting.agentName || null, restingUntil: restingUntilOf(resting), restReason, step: null });
         return;
       }
-      pick = own[0] || queued[0] || null;
+      pick = own[0] || queued.find((run) => !run.waitsFor) || null;
       if (!pick) setStatus({ phase: PHASE.IDLE, runId: null, restingUntil: null, restReason: null, step: null });
     } finally {
       checking = false;
@@ -326,6 +398,7 @@ const createJobLoop = ({
     halted = true;
     if (poll) timers.clearInterval(poll);
     poll = null;
+    wakeAt(null);
     setStatus({ phase: PHASE.OFF, runId: null, step: null });
     if (current) {
       current.stopReason = 'halt';
@@ -373,6 +446,27 @@ const createJobLoop = ({
 
   const forgetStop = () => setStatus({ lastStop: null });
 
+  /* The PC goes to sleep: the job's programs end and it rests; after waking it carries on in the same conversation. */
+  const suspend = async () => {
+    if (!current) return;
+    current.stopReason = 'asleep';
+    await current.job.stop();
+    if (running) await running;
+  };
+
+  const resumed = () => {
+    const kept = store.get();
+    const wasResting = kept && !kept.finished && kept.restReason === 'asleep';
+    setStatus({ wokeAt: wasResting ? now() : status.wokeAt });
+    if (!halted) timers.setTimeout(() => { check().catch((error) => log(`job check failed: ${error.message}`)); }, wakeDelayMs);
+  };
+
+  const forgetWake = () => setStatus({ wokeAt: null });
+
+  const forgetEnd = () => setStatus({ lastEnd: null });
+
+  const steps = () => ({ runId: journal.runId, team: journal.team, steps: journal.steps.slice(), startedAt: journal.startedAt, lastStepAt: journal.lastStepAt });
+
   const notice = async (kind, payload = {}) => {
     if (kind === 'run.waiting') return check();
     if (kind !== 'run.stop') return undefined;
@@ -392,7 +486,7 @@ const createJobLoop = ({
     return undefined;
   };
 
-  return { start, halt, check, notice, pause, carryOn, stop, forgetStop, paused: () => paused, status: () => ({ ...status }), busy: () => busy };
+  return { start, halt, check, notice, pause, carryOn, stop, forgetStop, suspend, resumed, forgetWake, forgetEnd, steps, paused: () => paused, status: () => ({ ...status }), busy: () => busy };
 };
 
-module.exports = { PHASE, POLL_MS, RESUME_PROMPT, promptFor, idOf, createFileTracker, createJobLoop };
+module.exports = { PHASE, POLL_MS, OFFLINE_RETRY_MS, RESUME_PROMPT, promptFor, idOf, createFileTracker, createJobLoop };

@@ -104,6 +104,15 @@
     <button class="btn btn--highlight" type="button" id="meet-start" data-i18n="agents.startTeam"></button>
   </div>
 
+  <div class="wait wait--whole" id="view-wait" hidden>
+    <section class="wait__box" aria-labelledby="view-wait-title">
+      <div class="face face--big face--lead face--mood-asleep" aria-hidden="true"><span class="eye eye--left"></span><span class="eye eye--right"></span><span class="smile"></span></div>
+      <h1 class="wait__title" id="view-wait-title" tabindex="-1"></h1>
+      <p class="wait__body" id="view-wait-body"></p>
+      <button class="btn btn--light" type="button" id="view-wait-button"></button>
+    </section>
+  </div>
+
   <div class="shell" id="view-shell" hidden>
     <nav class="rail" data-i18n-label="nav.label">
       <img class="rail__logo" src="../resources/logo.png" alt="" width="48" height="48">
@@ -127,7 +136,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg>
           <span data-i18n="nav.settings"></span></button></li>
       </ul>
-      <button class="rail__new" type="button" aria-disabled="true" data-later="nav.newTeam">
+      <button class="rail__new" type="button" data-go="newTeam">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span data-i18n="nav.newTeam"></span></button>
     </nav>
@@ -136,7 +145,7 @@
       <section class="page page--night" id="page-agents" aria-labelledby="agents-title" hidden>
         <header class="page__head">
           <div>
-            <h1 class="page__title" id="agents-title" tabindex="-1" data-i18n="agents.title"></h1>
+            <h1 class="page__title" id="agents-title" tabindex="-1"></h1>
             <p class="night-status" id="work-status" role="status"></p>
           </div>
           <div class="actions actions--end">
@@ -152,9 +161,17 @@
             <button class="btn btn--outline" type="button" id="stop-no" data-i18n="work.stopNo"></button>
           </div>
         </div>
-        <div class="folder-gone" id="work-folder" role="alert" hidden>
-          <p data-i18n="folder.missing"></p>
-          <button class="btn btn--highlight" type="button" id="work-folder-choose" data-i18n="folder.chooseAgain"></button>
+        <section class="wait" id="wait-panel" aria-labelledby="wait-title" hidden>
+          <div class="wait__box">
+            <div class="face face--big face--lead face--mood-asleep" aria-hidden="true"><span class="eye eye--left"></span><span class="eye eye--right"></span><span class="smile"></span></div>
+            <h2 class="wait__title" id="wait-title" tabindex="-1"></h2>
+            <p class="wait__body" id="wait-body"></p>
+            <button class="btn btn--light" type="button" id="wait-button"></button>
+          </div>
+        </section>
+        <div class="ended" id="last-end" role="status" hidden>
+          <p id="last-end-text"></p>
+          <button class="btn btn--night btn--small" type="button" id="last-end-close" data-i18n="work.close"></button>
         </div>
         <section class="summary" id="stop-summary" aria-labelledby="stop-summary-title" tabindex="-1" hidden>
           <h2 class="summary__title" id="stop-summary-title"></h2>
@@ -163,9 +180,68 @@
           <div id="stop-summary-not-done"></div>
           <button class="btn btn--outline" type="button" id="stop-summary-close" data-i18n="work.close"></button>
         </section>
+        <p class="night-status" id="teams-status" role="status"></p>
+        <ul class="team-grid" id="teams-grid" aria-labelledby="agents-title"></ul>
+        <form class="give" id="give-form" novalidate>
+          <label class="give__to-label" for="give-team" data-i18n="teams.give.to"></label>
+          <select class="give__to" id="give-team"></select>
+          <label class="sr-only" for="give-text" data-i18n="teams.give.label"></label>
+          <input class="give__text" id="give-text" type="text" maxlength="2000" autocomplete="off" data-i18n-placeholder="teams.give.label" aria-describedby="give-message">
+          <button class="btn btn--primary" type="submit" id="give-button" data-i18n="teams.give.button"></button>
+        </form>
+        <p class="night-status give__message" id="give-message" role="status"></p>
+
+        <h2 class="section-title section-title--night" id="your-agents-title" data-i18n="teams.agentsTitle"></h2>
         <p class="night-status" id="agents-status" role="status"></p>
         <button class="btn btn--light" type="button" id="agents-retry" hidden data-i18n="agents.tryAgain"></button>
-        <ul class="agent-grid" id="agents-grid" aria-labelledby="agents-title"></ul>
+        <ul class="agent-grid" id="agents-grid" aria-labelledby="your-agents-title"></ul>
+      </section>
+
+      <section class="page page--night page--team" id="page-team" aria-labelledby="team-title" hidden>
+        <header class="page__head">
+          <div>
+            <h1 class="page__title" id="team-title" tabindex="-1"></h1>
+            <p class="night-status" id="team-sub"></p>
+          </div>
+          <div class="actions actions--end">
+            <button class="btn btn--night" type="button" id="team-back" data-i18n="team.back"></button>
+            <button class="btn btn--night" type="button" id="team-from-start" data-i18n="team.fromStart"></button>
+            <button class="btn btn--night" type="button" id="team-to-now" hidden data-i18n="team.backToNow"></button>
+            <button class="btn btn--light" type="button" id="team-pause" data-i18n="work.pauseEveryone"></button>
+            <button class="btn btn--highlight" type="button" id="team-carry-on" hidden data-i18n="work.carryOn"></button>
+          </div>
+        </header>
+        <p class="slow" id="team-slow" role="status" hidden data-i18n="team.slow"></p>
+        <div class="stage" id="team-stage">
+          <svg class="stage__lines" id="team-lines" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <ul class="stage__faces" id="team-faces" aria-live="polite"></ul>
+        </div>
+        <ol class="steps" id="team-steps" data-i18n-label="team.stageLabel"></ol>
+      </section>
+
+      <section class="page page--split page--new" id="page-newTeam" hidden>
+        <div class="split__light new__left">
+          <h1 class="title title--new" id="new-title" tabindex="-1" data-i18n="newTeam.title"></h1>
+          <form id="new-form" novalidate>
+            <textarea class="field field--area" id="new-words" rows="4" maxlength="2000" aria-labelledby="new-title" aria-describedby="new-message"></textarea>
+            <button class="btn btn--primary" type="submit" id="new-build" data-i18n="newTeam.build"></button>
+          </form>
+          <p class="message" id="new-message" role="status" hidden></p>
+          <h2 class="new__examples-title" data-i18n="newTeam.examplesTitle"></h2>
+          <ul class="chips" id="new-examples"></ul>
+          <p class="card__note new__note" data-i18n="newTeam.note"></p>
+        </div>
+        <div class="split__night new__right">
+          <p class="night-status new__empty" id="new-empty" data-i18n="newTeam.empty"></p>
+          <form class="new__draft" id="new-draft" novalidate hidden>
+            <label class="field-label field-label--night" for="new-name" data-i18n="newTeam.nameLabel"></label>
+            <input class="field field--night" id="new-name" type="text" maxlength="60" spellcheck="false">
+            <ul class="draft" id="new-members"></ul>
+            <p class="night-status" data-i18n="newTeam.notSaved"></p>
+            <p class="draft__error" id="new-save-message" role="alert" hidden></p>
+            <button class="btn btn--highlight" type="submit" id="new-save" data-i18n="newTeam.save"></button>
+          </form>
+        </div>
       </section>
 
       <section class="page page--split" id="page-agent" hidden>
@@ -241,6 +317,15 @@
                   <span class="row__body" id="sww-body"></span>
                 </div>
                 <button class="switch" type="button" role="switch" id="start-with-windows" aria-checked="true" aria-labelledby="sww-label" aria-describedby="sww-body"><span class="switch__knob" aria-hidden="true"></span></button>
+              </div>
+              <div class="row">
+                <div class="row__text">
+                  <label class="row__title" for="at-once" data-i18n="settings.atOnce"></label>
+                  <span class="row__body" id="at-once-body" data-i18n="settings.atOnceBody"></span>
+                </div>
+                <select class="select" id="at-once" aria-describedby="at-once-body">
+                  <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option>
+                </select>
               </div>
               <div class="row">
                 <div class="row__text">
@@ -345,6 +430,8 @@
       </section>
     </main>
   </div>
+  <script src="teamView.js"></script>
+  <script src="waitView.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
