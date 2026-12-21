@@ -42,6 +42,7 @@ const createJobLoop = ({
   let halted = true;
   let busy = false;
   let checking = false;
+  let checkAgain = false;
   let current = null;
   let status = { phase: PHASE.OFF, runId: null, restingUntil: null, restReason: null, step: null };
 
@@ -173,8 +174,13 @@ const createJobLoop = ({
   };
 
   const check = async () => {
-    if (halted || busy || checking) return;
+    if (halted) return;
+    if (busy || checking) {
+      checkAgain = true;
+      return;
+    }
     checking = true;
+    checkAgain = false;
     let pick = null;
     let bin = null;
     let cid = null;
@@ -210,6 +216,7 @@ const createJobLoop = ({
       checking = false;
     }
     if (pick) await runOne(pick, cid, bin);
+    if (checkAgain && !halted) await check();
   };
 
   const start = () => {

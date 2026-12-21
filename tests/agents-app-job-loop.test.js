@@ -118,7 +118,25 @@ describe('the job loop', () => {
         expect(loop.status().phase).toBe(PHASE.WORKING);
         claude.started[0].finish();
         await first;
-        expect(server.states.filter((s) => s.state === 'done')).toHaveLength(1);
+        expect(claude.startJob).toHaveBeenCalledTimes(2);
+        expect(server.states.filter((s) => s.state === 'done').map((s) => s.id)).toEqual(['r1', 'r2']);
+    });
+
+    it('does not lose a job notice that arrives while it is already checking', async () => {
+        const runs = [];
+        const server = fakeServer(runs);
+        let release;
+        server.api.waitingRuns.mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve({ outcome: 'ok', runs: [] }); }));
+        const claude = fakeClaude([]);
+        const { loop } = makeLoop({ server, claude });
+        const first = loop.start();
+        await new Promise((r) => setImmediate(r));
+        runs.push(queued('r1'));
+        await loop.notice('run.waiting');
+        release();
+        await first;
+        expect(server.api.takeRun).toHaveBeenCalledWith('r1', PC);
+        expect(server.states.filter((s) => s.state === 'done').map((s) => s.id)).toEqual(['r1']);
     });
 
     it('does not take a job while Claude is not ready here', async () => {
