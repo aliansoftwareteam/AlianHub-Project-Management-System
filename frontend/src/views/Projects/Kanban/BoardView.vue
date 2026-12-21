@@ -95,6 +95,7 @@ import ViewColumnChooser from '@/views/Projects/components/columns/ViewColumnCho
 import ViewDensityControl from '@/views/Projects/components/columns/ViewDensityControl.vue';
 import { useViewSettings } from '@/views/Projects/composables/viewSettingsContext';
 import { columnCatalogue, useViewColumns } from '@/views/Projects/composables/viewColumns';
+import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import ListSortControl from '@/views/Projects/ListView/ListSortControl.vue';
 import { sortChoices, sortTasks, useListSort } from '@/views/Projects/composables/viewSort';
 import { useProjectCustomFields } from '@/views/Projects/composables/projectCustomFields';
@@ -139,6 +140,7 @@ const customFields = useProjectCustomFields(project, { archived: showArchiveVar 
 const cardCatalogue = computed(() => columnCatalogue('board', { fields: customFields.defs.value }));
 const cardFields = useViewColumns(computed(() => project.value?._id), 'board', cardCatalogue);
 provide('boardCardFields', cardFields.visibleColumns);
+useProjectEpics(() => cardFields.isVisible('epic'));
 provide('boardFieldTasks', customFields.allTasks);
 
 /* The card menu's rights and the two actions it borrows from the List, built once for the

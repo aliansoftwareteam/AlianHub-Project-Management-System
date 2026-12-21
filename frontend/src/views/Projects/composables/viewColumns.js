@@ -53,8 +53,8 @@ const VIEWS = {
     },
     board: {
         lead: [],
-        columns: ['points'],
-        defaults: [],
+        columns: ['epic', 'points'],
+        defaults: ['epic'],
         base: [],
         fieldsShown: false,
         tracks: {},
