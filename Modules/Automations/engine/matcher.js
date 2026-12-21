@@ -4,6 +4,7 @@ const logger = require('../../../Config/loggerConfig');
 const { evaluate } = require('./expression');
 const statusConditions = require('../helpers/statusConditions');
 const { loadStatuses } = require('../helpers/projectStatuses');
+const mongoose = require('mongoose');
 
 // Which rules care about this event.
 //
@@ -103,12 +104,28 @@ const acceptsActor = (rule, envelope) => {
     return rule.reactToAutomation === true;
 };
 
+const usesField = (node, field) => Boolean(node && typeof node === 'object')
+    && (node.field === field || (Array.isArray(node.args) && node.args.some((arg) => usesField(arg, field))) || usesField(node.arg, field));
+
+/* An epic's status is not on the task, so the one read a condition needs is made here, and only when a rule asks for it. */
+const epicStatusOf = async (companyId, epicId) => {
+    if (!/^[0-9a-fA-F]{24}$/.test(String(epicId || ''))) return null;
+    const epic = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.EPICS,
+        data: [{ _id: new mongoose.Types.ObjectId(String(epicId)), deletedStatusKey: { $ne: 1 } }, { status: 1 }],
+    }, 'findOne').catch(() => null);
+    return epic ? epic.status || null : null;
+};
+
 async function match(companyId, envelope) {
     const byTrigger = await loadRules(companyId);
     const candidates = byTrigger.get(envelope.type) || [];
     if (!candidates.length) return [];
 
     const ctx = contextFor(envelope);
+    if (candidates.some((rule) => usesField(rule.conditions, 'epicStatus'))) {
+        ctx.task = { ...ctx.task, epicStatus: await epicStatusOf(companyId, ctx.task.epicId) };
+    }
     return candidates.filter((rule) => {
         if (!inScope(rule, envelope)) return false;
         if (!acceptsActor(rule, envelope)) return false;

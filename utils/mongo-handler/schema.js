@@ -540,6 +540,7 @@ const schema = {
         sortIndex: { type: Number, required: false },
         archivedAt: { type: Date, required: false },
         archivedBy: { type: String, required: false },
+        tasksAllDone: { type: Boolean, required: false },
     },
     // Recurring task definitions — managed by Modules/RecurringTasks, instantiated by the cron / run-due endpoint
     recurringTasks: {

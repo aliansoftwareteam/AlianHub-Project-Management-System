@@ -5,8 +5,10 @@ const createSubtaskAction = require('./actions/createSubtask');
 const runAgent = require('./actions/runAgent');
 const assignTask = require('./actions/assignTask');
 const notify = require('./actions/notify');
+const setEpicStatus = require('./actions/setEpicStatus');
 const { COMPARISON_OPS, CHANGE_OPS, LOGICAL_OPS } = require('./expression');
 const { STATUS_TYPES } = require('../helpers/statusConditions');
+const { EPIC_STATUSES } = require('../../Epics/helpers/epicRules');
 const timeTrigger = require('../../Workflows/timeTrigger');
 const workflowEngine = require('../../Workflows/flag');
 
@@ -17,7 +19,7 @@ const workflowEngine = require('../../Workflows/flag');
 // frontend changes. If instead each action needs a hand-written form, the action
 // library stops growing at about a dozen — which is the state the old stub was in.
 
-const ACTIONS = [setStatus, setPriority, addComment, createSubtaskAction, assignTask, notify, runAgent];
+const ACTIONS = [setStatus, setPriority, addComment, createSubtaskAction, assignTask, notify, runAgent, setEpicStatus];
 const ACTIONS_BY_KEY = new Map(ACTIONS.map((a) => [a.key, a]));
 
 /* Event types the bus can emit today, with whether they carry a field diff.
@@ -37,6 +39,8 @@ const TRIGGERS = [
     // engine/subtaskTrigger the second when a parent's last open subtask closes.
     { key: 'task.due_date_passed', label: 'Task due date passes', entity: 'task', hasDiff: false },
     { key: 'task.subtasks_all_done', label: 'All subtasks of a task are done', entity: 'task', hasDiff: false },
+    // engine/epicTrigger, on a task of an epic whose last open task closed, left or was deleted.
+    { key: 'task.epic_tasks_all_done', label: 'All tasks of an epic are done', entity: 'task', hasDiff: false },
     // Published by Modules/Forms when a public submission is recorded. `actsOn`
     // is the task the submission filed, which is why task actions are usable on
     // a form rule at all — a submission that files no task carries no task, and
@@ -79,6 +83,7 @@ const CONDITION_FIELDS = [
     { field: 'Task_Leader', label: 'Task lead', type: 'user', ops: ['eq', 'neq', 'empty', 'notEmpty', 'changed'] },
     { field: 'TaskName', label: 'Title', type: 'text', ops: ['contains', 'eq', 'neq', 'changed'] },
     { field: 'isParentTask', label: 'Is a parent task', type: 'boolean', ops: ['eq'] },
+    { field: 'epicStatus', label: 'Epic status', type: 'select', options: EPIC_STATUSES, ops: ['eq', 'neq', 'empty', 'notEmpty'] },
 ];
 
 /* Fields a `form.submitted` condition may read. Kept out of CONDITION_FIELDS so

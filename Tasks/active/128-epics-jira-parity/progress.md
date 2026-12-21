@@ -32,12 +32,18 @@
   - [x] 5.3 `EpicDetail.vue` Tasks | Report switch; a filter from the summary goes back to Tasks
   - [x] 5.4 Tests `epic-report.test.js` (12), `epicReport.spec.js` (9); agent route and convention suites pass; lint, `i18n:check`, `style:check`
   - [ ] 5.5 Checked in the running app, and timed at 1,000 tasks (12.1)
-- [ ] PR 6 `feat(automations): epic status automation` (R18–R20)
+- [x] PR 6 `feat(automations): epic status automation` (R18–R20) (committed on `feat/epics`, not pushed)
+  - [x] 6.1 `engine/epicTrigger.js`: `task.epic_tasks_all_done` guarded by the epic's `tasksAllDone` (declared in the epics schema), claimed by a conditional write and cleared when a task of the epic is open; the bus snapshot now carries `epicId` and `deletedStatusKey`
+  - [x] 6.2 `engine/actions/setEpicStatus.js` through `Epics/helpers/epicStatusChange.js` (live-epic write, same announce); skips a task with no epic, refuses an archived epic and an owner without `task.task_create`; audited as the rule
+  - [x] 6.3 Registry trigger, action and `epicStatus` condition field; sentence phrases both ways; builder labels in `registryText.js`
+  - [x] 6.4 `epics` category with `epic_all_done_close` and `epic_task_reopened`
+  - [x] 6.5 Tests `automation-epic-trigger.test.js` (17); automation, sentence, workflow, epic and every bus/schema suite pass; automation frontend specs (297); lint, `i18n:check`, `style:check`
+  - [ ] 6.6 Checked in the running app (AC-6.1, AC-6.2)
 - [ ] Docs PR into `staging` after merges
 
 ## Last step
 
-PR 5 committed locally on `feat/epics`. Next: PR 6 (epic status automation).
+All six PRs committed locally on `feat/epics`, not pushed. Left: the running-app checks of every PR (2.4, 3.6, 4.4, 5.5, 6.6), which need a local database and Prinsa's go-ahead.
 
 ## Blockers
 
@@ -69,3 +75,4 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
 - PR 4: a saved Board view that never chose its card fields shows the epic too, as new and reset ones do (R14's default applies to any field a view has not set). `viewColumnsAndFields.spec.js` had not listed the Table's Epic column since 081; it does now.
 - Full frontend suite after PR 1–4 (and PR 5 in the tree): 60 failures in 19 files, the same 60 on a clean `HEAD` (phone hit-area, token, i18n-production and first-paint specs on this Windows machine); none is an epics test.
 - PR 5: the report also returns `today`, `due`, `remaining` and `hasPoints`, which the chart needs; days after today up to the due date carry `null`, as the sprint burndown leaves unreached days. A task without `createdAt` is dated from its id. The forecast line is drawn for the task count only: R16 forecasts from tasks closed, not points.
+- PR 6: when the last open task leaves the epic or is deleted, the event goes out on a task still in the epic, not on the task that changed (R18 says the latter): the rule changes the epic of the task it runs on, and the task that left is no longer in it. Leaving is seen only when the bus saw the task before (its snapshot names the old epic), as with subtasks. `epicStatus` is read by the matcher, once per event and only when a rule on that trigger uses it; dry runs and backtests read stored tasks, which have no epic status, so they never match it. `tests/knowledge-file-ingest.test.js` crashes node (segfault, exit 139) on this machine before any test runs; it does not load any epics code.
