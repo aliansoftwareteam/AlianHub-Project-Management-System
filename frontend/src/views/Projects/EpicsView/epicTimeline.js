@@ -44,6 +44,28 @@ const shiftDates = ({ start, due }, edge, days) => {
 
 const toDateInput = (ms) => new Date(ms).toISOString().slice(0, 10);
 
+const NEW_EPIC_DAYS = 13;
+const SORT_STEP = 1000;
+
+/* An epic made on the timeline would otherwise land in the "No dates" tray, out of sight (D-9).
+ * `localNow` is the person's own clock shifted to UTC, as the chart reads it. */
+const newEpicDates = (localNow) => {
+    const today = dayOf(localNow);
+    return { startDate: toDateInput(today), dueDate: toDateInput(today + NEW_EPIC_DAYS * DAY) };
+};
+
+const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
+
+/* The sortIndex of an epic put between two rows of the manual order; undefined puts it on top as usual. */
+const sortIndexBetween = (before, after) => {
+    const above = before && before.sortIndex;
+    const below = after && after.sortIndex;
+    if (isNumber(above) && isNumber(below)) return (above + below) / 2;
+    if (isNumber(above) && !after) return above + SORT_STEP;
+    if (isNumber(below) && !before) return below - SORT_STEP;
+    return undefined;
+};
+
 /* Where each epic sits on a chart of whole months that always holds today. A due date is a whole day, so a bar
  * runs to the end of it. Epics without both dates are kept apart, in the order they came. */
 const timelineOf = (epics, now = Date.now(), zoom = 'month') => {
@@ -72,4 +94,4 @@ const timelineOf = (epics, now = Date.now(), zoom = 'month') => {
     };
 };
 
-module.exports = { DAY, PX_PER_DAY, timelineOf, placeOf, shiftDates, toDateInput };
+module.exports = { DAY, PX_PER_DAY, timelineOf, placeOf, shiftDates, toDateInput, newEpicDates, sortIndexBetween };

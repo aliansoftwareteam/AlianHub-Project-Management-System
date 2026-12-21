@@ -2,8 +2,27 @@
     <div class="et">
         <div class="et__body">
             <div ref="mainEl" class="et__main">
-                <p v-if="!chart.rows.length" class="et__empty ah-muted">{{ $t('Epics.timeline_empty') }}</p>
-                <div v-else class="et__chart" :style="{ '--et-days': `${chart.days * PX_PER_DAY[zoom]}px` }">
+                <div v-if="canCreate" class="et__create">
+                    <input
+                        v-if="firstEpic || adding === TOP"
+                        ref="topInput"
+                        v-model="newName"
+                        type="text"
+                        maxlength="120"
+                        class="ah-input et__add-input"
+                        data-add="top"
+                        :disabled="creating"
+                        :placeholder="firstEpic ? $t('Epics.timeline_first_epic') : $t('Epics.new_epic_placeholder')"
+                        :aria-label="firstEpic ? $t('Epics.timeline_first_epic') : $t('Epics.new_epic_placeholder')"
+                        @keydown="onAddKey"
+                    />
+                    <button v-else type="button" class="ah-btn ah-btn--ghost ah-btn--sm et__new" data-new-epic @click="startAdd(TOP)">
+                        <ShellIcon name="plus" :size="13" />
+                        <span>{{ $t('Epics.new_epic') }}</span>
+                    </button>
+                </div>
+                <p v-if="!chart.rows.length && !firstEpic" class="et__empty ah-muted">{{ $t('Epics.timeline_empty') }}</p>
+                <div v-if="chart.rows.length" class="et__chart" :style="{ '--et-days': `${chart.days * PX_PER_DAY[zoom]}px` }">
                     <div class="et__axis" aria-hidden="true">
                         <span class="et__label"></span>
                         <span class="et__track">
@@ -16,17 +35,57 @@
                             <span class="et__today" :style="{ left: chart.today + '%' }" :title="$t('Epics.today')"></span>
                         </span>
                         <div
-                            v-for="row in rows"
-                            v-memo="[row, canEdit, $i18n.locale]"
+                            v-for="(row, index) in rows"
                             :key="row.epic._id"
+                            v-memo="[row, index, canEdit, canCreate, canInsert, $i18n.locale, adding === index && [newName, creating]]"
+                            class="et__slot"
+                        >
+                        <div v-if="adding === index" class="et__row et__row--add" role="listitem">
+                            <span class="et__label et__name">
+                                <input
+                                    ref="gapInput"
+                                    v-model="newName"
+                                    type="text"
+                                    maxlength="120"
+                                    class="ah-input et__add-input"
+                                    data-add="gap"
+                                    :disabled="creating"
+                                    :placeholder="$t('Epics.new_epic_placeholder')"
+                                    :aria-label="$t('Epics.new_epic_placeholder')"
+                                    @keydown="onAddKey"
+                                />
+                            </span>
+                            <span class="et__track"></span>
+                        </div>
+                        <div
                             class="et__row"
                             role="listitem"
                             :aria-label="$t('Epics.timeline_bar', { name: row.epic.name, dates: datesOf(row.epic, t), percent: progressOf(row.epic) })"
                         >
                             <span class="et__label et__name" :title="row.epic.name">
+                                <button
+                                    v-if="canInsert && index > 0"
+                                    type="button"
+                                    class="et__gap"
+                                    :data-gap="index"
+                                    :aria-label="$t('Epics.timeline_insert_above', { name: row.epic.name })"
+                                    :title="$t('Epics.timeline_insert')"
+                                    @click="startAdd(index)"
+                                ><ShellIcon name="plus" :size="11" /></button>
                                 <span class="et__dot" :style="colorOf(row.epic)"></span>
-                                <span class="et__name-text">{{ row.epic.name }}</span>
+                                <button type="button" class="et__name-text" :data-open="row.epic._id" @click="$emit('open', row.epic)">{{ row.epic.name }}</button>
                                 <span v-if="row.changing" class="et__dates">{{ datesOf(row.epic, t) }}</span>
+                                <button
+                                    v-else-if="canCreate"
+                                    type="button"
+                                    class="ah-btn ah-btn--ghost ah-btn--sm et__add-task"
+                                    :data-add-task="row.epic._id"
+                                    :aria-label="$t('Epics.timeline_add_task_to', { name: row.epic.name })"
+                                    @click="$emit('addTask', row.epic)"
+                                >
+                                    <ShellIcon name="plus" :size="11" />
+                                    <span>{{ $t('Epics.timeline_add_task') }}</span>
+                                </button>
                             </span>
                             <span class="et__track">
                                 <span
@@ -36,7 +95,7 @@
                                     :title="canEdit ? `${datesOf(row.epic, t)}. ${$t('Epics.timeline_hint')}` : `${row.epic.name} · ${datesOf(row.epic, t)}`"
                                     :data-bar="row.epic._id"
                                     v-bind="canEdit ? sliderOf(row) : { 'aria-hidden': 'true' }"
-                                    v-on="canEdit ? barEvents(row) : {}"
+                                    v-on="canEdit ? barEvents(row) : { click: () => $emit('open', row.epic) }"
                                 >
                                     <span class="et__shape"><span class="et__fill" :style="{ width: progressOf(row.epic) + '%' }"></span></span>
                                     <template v-if="canEdit">
@@ -45,6 +104,7 @@
                                     </template>
                                 </span>
                             </span>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -75,19 +135,25 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n';
 import { datesOf, progressOf } from './epicList';
 import { snappedBack } from '../GanttView/dragSnap';
-import { DAY, PX_PER_DAY, placeOf, shiftDates, timelineOf, toDateInput } from './epicTimeline';
+import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
+import { DAY, PX_PER_DAY, newEpicDates, placeOf, shiftDates, sortIndexBetween, timelineOf, toDateInput } from './epicTimeline';
 
 defineOptions({ name: 'EpicTimeline' });
 
 const props = defineProps({
     epics: { type: Array, default: () => [] },
     canEdit: { type: Boolean, default: false },
+    canCreate: { type: Boolean, default: false },
+    canInsert: { type: Boolean, default: false },
+    creating: { type: Boolean, default: false },
+    revealId: { type: String, default: '' },
     zoom: { type: String, default: 'month' },
     savingIds: { type: Array, default: () => [] },
 });
-const emit = defineEmits(['setDates', 'dates']);
+const emit = defineEmits(['setDates', 'dates', 'create', 'open', 'addTask']);
 
 const KEY_SAVE_DELAY = 700;
+const TOP = 'top';
 
 const { t } = useI18n();
 
@@ -162,9 +228,15 @@ function onPull(event) {
     if (draft.value?.start !== start || draft.value.due !== due) draft.value = { id: grab.id, start, due };
 }
 
-function onRelease(event) {
+function onRelease(row, event) {
     if (!grab || event.pointerId !== grab.pointerId) return;
     onPull(event);
+    // No draft means the pointer never moved a whole day: a click, which opens the epic.
+    if (!draft.value) {
+        cancel();
+        emit('open', row.epic);
+        return;
+    }
     commit();
 }
 
@@ -172,6 +244,11 @@ function onKey(row, event) {
     if (event.key === 'Escape' && (draft.value || grab)) {
         event.preventDefault();
         cancel();
+        return;
+    }
+    if (event.key === 'Enter' && !draft.value && !grab) {
+        event.preventDefault();
+        emit('open', row.epic);
         return;
     }
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
@@ -191,7 +268,7 @@ function onKey(row, event) {
 const barEvents = (row) => ({
     pointerdown: (event) => onGrab(row, event),
     pointermove: onPull,
-    pointerup: onRelease,
+    pointerup: (event) => onRelease(row, event),
     pointercancel: cancel,
     keydown: (event) => onKey(row, event),
     blur: () => { if (!grab) commit(); },
@@ -220,6 +297,60 @@ watch(() => [chart.value.from, chart.value.days, props.zoom], (next, [from, days
 });
 onBeforeUnmount(() => (grab ? cancel() : commit()));
 
+const topInput = ref(null);
+const gapInput = ref(null);
+const newName = ref('');
+// TOP for the row above the chart, or the index of the row the new epic goes above.
+const adding = ref(null);
+const firstEpic = computed(() => props.canCreate && !props.epics.length);
+
+const addInput = () => (adding.value === TOP || firstEpic.value ? topInput.value : [].concat(gapInput.value || [])[0]);
+const focusAdd = () => nextTick(() => addInput()?.focus());
+
+function startAdd(at) {
+    adding.value = at;
+    newName.value = '';
+    focusAdd();
+}
+
+function stopAdd() {
+    adding.value = null;
+    newName.value = '';
+}
+
+function submitNew() {
+    const name = newName.value.trim();
+    if (!name || props.creating) return;
+    const at = adding.value;
+    const sortIndex = typeof at === 'number' ? sortIndexBetween(rows.value[at - 1]?.epic, rows.value[at]?.epic) : undefined;
+    emit('create', { name, ...newEpicDates(now.value), ...(sortIndex !== undefined ? { sortIndex } : {}) });
+    newName.value = '';
+    // Between two rows the gap is gone once the epic is in it; on top the input stays for the next one.
+    if (typeof at === 'number') adding.value = null;
+}
+
+function onAddKey(event) {
+    if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        submitNew();
+    } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        stopAdd();
+    }
+}
+
+watch(() => props.creating, (busy, was) => { if (was && !busy) focusAdd(); });
+watch(firstEpic, (on) => { if (on) focusAdd(); }, { immediate: true });
+watch(() => props.canInsert, (on) => { if (!on && typeof adding.value === 'number') stopAdd(); });
+
+watch(() => [props.revealId, chart.value.rows.length], ([id]) => {
+    if (!id) return;
+    nextTick(() => mainEl.value?.querySelector(`[data-bar="${id}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'center' }));
+});
+
+defineExpose({ startAdd: () => startAdd(TOP) });
+
 const colorOf = (epic) => (epic.color ? { '--epic-color': epic.color } : null);
 const barStyle = (row) => ({ ...colorOf(row.epic), left: row.left + '%', width: row.width + '%' });
 const tickLabel = (at) => new Date(at).toLocaleDateString(undefined, { day: props.zoom === 'week' ? 'numeric' : undefined, month: 'short', year: '2-digit', timeZone: 'UTC' });
@@ -245,7 +376,26 @@ const tickLabel = (at) => new Date(at).toLocaleDateString(undefined, { day: prop
 .et__axis .et__label { background: var(--surface-2); }
 .et__row:hover, .et__row:hover .et__label { background: linear-gradient(var(--surface-hover), var(--surface-hover)), var(--canvas); }
 .et__name { display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; color: var(--ink); font: var(--text-body); }
-.et__name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.et__slot { display: contents; }
+.et__name { position: relative; }
+.et__name-text {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.et__name-text:hover { text-decoration: underline; }
+.et__name-text:focus-visible, .et__gap:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.et__add-task { flex: none; margin-left: auto; opacity: 0; }
+.et__row:hover .et__add-task, .et__row:focus-within .et__add-task { opacity: 1; }
+.et__gap {
+    position: absolute; top: 1px; left: 1px; z-index: 5;
+    display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; padding: 0;
+    border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--ink-2); cursor: pointer; opacity: 0;
+}
+.et__gap:hover, .et__gap:focus-visible { opacity: 1; color: var(--brand); border-color: var(--brand); }
+.et__row:hover .et__gap { opacity: .6; }
+.et__create { position: sticky; left: 0; z-index: 4; display: flex; align-items: center; min-height: 40px; padding: 4px 12px; border-bottom: 1px solid var(--hairline); }
+.et__add-input { width: 100%; max-width: 360px; }
+.et__row--add .et__name { padding: 4px 12px; }
 .et__dates { flex: none; margin-left: auto; color: var(--ink-2); font: var(--text-small); }
 .et__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--epic-color, var(--agent)); }
 .et__bar {

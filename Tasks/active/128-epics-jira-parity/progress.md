@@ -9,7 +9,11 @@
   - [x] 1.3 `QuickCreateTask.vue`: Epic select (live epics of the project, read on project change, none in Epic mode or on the personal list); Task / Epic switch and Epic mode with name and summary; "Epic created" toast opens the epic
   - [x] 1.4 i18n keys (`QuickCreate`) and backfill; tests `epic-create-fields`, `quickCreateTask.spec.js` (epics block); lint, `i18n:check`, `style:check`
   - [ ] 1.5 Checked in the running app (needs a local database; `.env` points at the cloud one)
-- [ ] PR 2 `feat(epics): create and open epics on the timeline` (R5–R9)
+- [x] PR 2 `feat(epics): create and open epics on the timeline` (R5–R9) (committed on `feat/epics`, not pushed)
+  - [x] 2.1 `EpicTimeline.vue`: "+ New epic" row, first-epic input on an empty timeline, "+" between rows in manual order, click or Enter opens, "+ Task" per row; `EpicsView.vue` passes `canCreate`, `canInsert` (its `movable`), handles `create`, `open`, `addTask`; the list's create field is List mode only
+  - [x] 2.2 `newEpicDates` (D-9) and `sortIndexBetween` in `epicTimeline.js`
+  - [x] 2.3 i18n keys and backfill; tests `epic-timeline-create`, `epicTimelineCreate.spec.js`; lint, `i18n:check`, `style:check`
+  - [ ] 2.4 Checked in the running app
 - [ ] PR 3 `feat(epics): epics panel in list and board` (R10–R13)
 - [ ] PR 4 `feat(epics): epic on board cards` (R14)
 - [ ] PR 5 `feat(epics): epic report` (R15–R17)
@@ -18,7 +22,7 @@
 
 ## Last step
 
-PR 1 committed locally on `feat/epics`. Next: PR 2 (timeline create, open, "+ Task").
+PR 2 committed locally on `feat/epics`. Next: PR 3 (Epics panel in List and Board).
 
 ## Blockers
 
@@ -45,3 +49,4 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
 - Checked in the code: Quick Create (`QuickCreateTask.vue`) has no epic field, but task create already keeps a live `epicId` of the same project (`taskMongo/create.js`); timeline bar click does nothing; Board card fields come from `viewColumns.js` without `epic`; `Task_Epic` history lines name epics in `Message` only (D-11); `subtaskTrigger.js` is the model for the epic event; `Modules/Sprints/burndown.js` the model for the report.
 - Prinsa: "implementation chalu kar" — PRD and D-7 to D-13 taken as proposed; task moved to `active`.
 - PR 1: Epic mode is not offered on the personal list (it has no Epics tab). The Epic select reads `GET /api/v2/epics?projectId=` once per project while the form is open in Task mode, as 12.1 allows.
+- PR 2: a click on a bar is a pointer release before the bar moved a whole day; a drag back to its place neither saves nor opens. A new epic is added to the list at once and its bar scrolled into view, then the list is read again.

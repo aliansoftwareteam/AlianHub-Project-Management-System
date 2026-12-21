@@ -55,7 +55,7 @@
             </button>
         </div>
 
-        <form v-if="canEdit && !archived" class="ev__create" @submit.prevent="createEpic">
+        <form v-if="canEdit && !archived && prefs.mode !== 'timeline'" class="ev__create" @submit.prevent="createEpic">
             <input
                 ref="createInput"
                 v-model="newName"
@@ -75,6 +75,23 @@
                 <button type="button" class="ah-btn ah-btn--primary ah-btn--sm" @click="load">{{ $t('Epics.try_again') }}</button>
             </div>
         </div>
+        <EpicTimeline
+            v-else-if="prefs.mode === 'timeline' && (shown.length || (!epics.length && canEdit && !archived))"
+            ref="timelineEl"
+            :epics="shown"
+            :zoom="prefs.zoom"
+            :canEdit="canEdit && !archived"
+            :canCreate="canEdit && !archived"
+            :canInsert="movable"
+            :creating="creating"
+            :revealId="revealId"
+            :savingIds="savingDates"
+            @setDates="setDates"
+            @dates="saveDates"
+            @create="createOnTimeline"
+            @open="openEpic"
+            @addTask="addTaskTo"
+        />
         <div v-else-if="!epics.length" class="ev__blank">
             <div class="ah-empty ev__blank-card">
                 <template v-if="archived">
@@ -88,15 +105,6 @@
                 </template>
             </div>
         </div>
-        <EpicTimeline
-            v-else-if="prefs.mode === 'timeline' && shown.length"
-            :epics="shown"
-            :zoom="prefs.zoom"
-            :canEdit="canEdit && !archived"
-            :savingIds="savingDates"
-            @setDates="setDates"
-            @dates="saveDates"
-        />
         <p v-else-if="prefs.mode === 'timeline'" class="ev__note ah-muted">{{ $t('Epics.no_match') }}</p>
         <div v-else class="ev__list ah-scroll">
             <div class="ev__head ah-label" aria-hidden="true">
@@ -167,6 +175,7 @@ import AhSwitch from '@/components/molecules/Setting/AhSwitch.vue';
 import ConfirmDelete from '@/components/atom/ConfirmDelete/ConfirmDelete.vue';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import { useEpicsChanged } from '@/components/molecules/Epics/epicsChanged';
+import { openQuickCreate } from '@/components/organisms/QuickCreateTask/quickCreateTask';
 import EpicDetail from './EpicDetail.vue';
 import EpicRow from './EpicRow.vue';
 import EpicTimeline from './EpicTimeline.vue';
@@ -202,6 +211,8 @@ const editingId = ref('');
 const draggingId = ref('');
 const pendingDelete = ref(null);
 const createInput = ref(null);
+const timelineEl = ref(null);
+const revealId = ref('');
 const listEl = ref(null);
 let moving = false;
 let reloadAfterMove = false;
@@ -281,8 +292,25 @@ watch(openId, (id) => {
 });
 
 function startCreate() {
-    nextTick(() => createInput.value?.focus());
+    if (prefs.mode === 'timeline' && timelineEl.value) timelineEl.value.startAdd();
+    else nextTick(() => createInput.value?.focus());
 }
+
+function createOnTimeline(fields) {
+    if (creating.value) return;
+    creating.value = true;
+    apiRequest('post', '/api/v2/epics', { ...fields, projectId: projectId.value, priority: 'medium', ownerUserId: userId?.value || undefined })
+        .then((response) => {
+            if (!ok(response)) return failed(response, 'Epics.save_failed');
+            epics.value = [...epics.value, response.data.data];
+            revealId.value = String(response.data.data._id);
+            return load();
+        })
+        .catch((error) => failed(error?.response, 'Epics.save_failed'))
+        .finally(() => { creating.value = false; });
+}
+
+const addTaskTo = (epic) => openQuickCreate({ projectId: projectId.value, epicId: String(epic._id) });
 
 function createEpic() {
     const name = newName.value.trim();
