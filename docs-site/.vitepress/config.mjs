@@ -111,6 +111,7 @@ const ai = [
       { text: 'Things to say', link: '/ai/things-to-say' },
       { text: 'Team packs and role agents', link: '/ai/team-packs' },
       { text: 'Let Claude Code build your tasks', link: '/ai/claude-code-developer' },
+      { text: 'AlianHub Agents on your computer', link: '/ai/alianhub-agents' },
     ],
   },
   {

@@ -17,6 +17,7 @@ Some changes happen at once, and you can undo them. Some wait for you to approve
 7. [The audit log](./audit-log)
 8. [Ten things to say](./things-to-say)
 9. [Team packs and role agents](./team-packs)
+10. [AlianHub Agents on your computer](./alianhub-agents)
 
 ## What connecting means
 
