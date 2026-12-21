@@ -1,4 +1,4 @@
-/* Task 128: a previous cursor on the AI-app list tools. cursor.page runs here over a plain array, so
+/* Task 129: a previous cursor on the AI-app list tools. cursor.page runs here over a plain array, so
    the offsets it reads are the rows it returns. */
 const cursor = require('../Modules/Mcp/cursor');
 
