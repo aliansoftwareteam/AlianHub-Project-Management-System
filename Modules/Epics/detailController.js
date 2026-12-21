@@ -8,6 +8,7 @@ const { announceEpic } = require('./helpers/epicTaskLink');
 const { MAX_LINKS, PAGE_SIZE, linkFrom, taskFilterFrom, summaryFacets, summaryFrom, totalsOnly, TASK_LITE_FIELDS, taskLite } = require('./helpers/epicDetail');
 const { mayListTasksIn } = require('../Tasks/helpers/taskListProjects');
 const { zoneOfUser } = require('../Mcp/dates');
+const { buildReport, emptyReport, HISTORY_KEYS } = require('./report');
 const { shared: { findEpic, countedTasks, withViewerCounts, NOT_FOUND, IS_ARCHIVED } } = require('./controller');
 
 const LINK_NOT_FOUND = 'Link not found.';
@@ -86,6 +87,33 @@ exports.epicTasks = async (req, res) => {
         return res.send({ status: true, statusText: 'Epic tasks fetched.', data: { items: page.map((task) => taskLite(task, todayStart)), nextCursor } });
     } catch (error) {
         logger.error(`ERROR in epic tasks: ${error.message}`);
+        return refuse(res, 500, error.message);
+    }
+};
+
+/* GET /api/v2/epics/:id/report — remaining work per day over the tasks in the epic now, with a forecast. */
+exports.epicReport = async (req, res) => {
+    try {
+        const found = await epicOf(req, res);
+        if (!found) return null;
+        const { companyId, epic } = found;
+        const [zone, mayList] = await Promise.all([
+            zoneOfUser(companyId, req.uid),
+            mayListTasksIn(companyId, req.uid, String(epic.ProjectID)),
+        ]);
+        if (!mayList) return res.send({ status: true, statusText: 'Epic report fetched.', data: emptyReport({ epic, zone }) });
+        const tasks = await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.TASKS,
+            data: [await tasksOf(companyId, req.uid, epic), { _id: 1, createdAt: 1, updatedAt: 1, statusType: 1, points: 1 }],
+        }, 'find') || [];
+        const history = tasks.length ? await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.HISTORY,
+            // History keeps TaskId in whichever form its writer passed.
+            data: [{ Key: { $in: HISTORY_KEYS }, TaskId: { $in: tasks.flatMap((task) => [task._id, String(task._id)]) } }, { TaskId: 1, Key: 1, createdAt: 1 }],
+        }, 'find') || [] : [];
+        return res.send({ status: true, statusText: 'Epic report fetched.', data: buildReport({ epic, tasks, history, zone }) });
+    } catch (error) {
+        logger.error(`ERROR in epic report: ${error.message}`);
         return refuse(res, 500, error.message);
     }
 };

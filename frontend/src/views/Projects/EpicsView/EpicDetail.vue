@@ -72,16 +72,23 @@
             <p v-if="archived" class="ed__archived ah-small">{{ $t('Epics.archived_note') }}</p>
 
             <div class="ed__body">
-                <EpicTasks
-                    class="ed__main"
-                    :epicId="epicId"
-                    :projectData="projectData"
-                    :canEdit="editable"
-                    :filter="filter"
-                    :version="tasksVersion"
-                    @changed="reload"
-                    @clearFilter="filter = null"
-                />
+                <div class="ed__main">
+                    <div class="ah-tabs ed__views" role="group" :aria-label="$t('Epics.detail_view')">
+                        <button type="button" class="ah-tab" data-view="tasks" :class="{ 'is-active': view === 'tasks' }" :aria-pressed="view === 'tasks'" @click="view = 'tasks'">{{ $t('Epics.detail_tasks') }}</button>
+                        <button type="button" class="ah-tab" data-view="report" :class="{ 'is-active': view === 'report' }" :aria-pressed="view === 'report'" @click="view = 'report'">{{ $t('Epics.detail_report') }}</button>
+                    </div>
+                    <EpicReport v-if="view === 'report'" :epicId="epicId" :epicName="epic.name" :version="tasksVersion" />
+                    <EpicTasks
+                        v-else
+                        :epicId="epicId"
+                        :projectData="projectData"
+                        :canEdit="editable"
+                        :filter="filter"
+                        :version="tasksVersion"
+                        @changed="reload"
+                        @clearFilter="filter = null"
+                    />
+                </div>
                 <aside class="ed__side">
                     <EpicSummary v-if="summary" :summary="summary" :projectData="projectData" :filter="filter" @filter="toggleFilter" />
                     <EpicMembers :epic="epic" :projectData="projectData" :canEdit="editable" :busy="saving" @save="saveMembers" />
@@ -127,7 +134,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useToast } from 'vue-toast-notification';
 import { apiRequest } from '@/services';
@@ -144,6 +151,7 @@ import EpicMembers from './EpicMembers.vue';
 import EpicStatus from './EpicStatus.vue';
 import EpicSummary from './EpicSummary.vue';
 import EpicTasks from './EpicTasks.vue';
+const EpicReport = defineAsyncComponent(() => import(/* webpackChunkName: "epic-report" */ './EpicReport.vue'));
 import { sameFilter } from './epicDetail';
 import { PRIORITY_CHIPS, datesOf, isArchivable } from './epicList';
 import { useEpicPeople } from './epicPeople';
@@ -178,6 +186,8 @@ const describing = ref(false);
 const descriptionDraft = ref('');
 const filter = ref(null);
 const tasksVersion = ref(0);
+const view = ref('tasks');
+watch(() => props.epicId, () => { view.value = 'tasks'; });
 const backButton = ref(null);
 const editButton = ref(null);
 const descriptionInput = ref(null);
@@ -268,6 +278,7 @@ onMounted(() => backButton.value?.focus());
 
 function toggleFilter(item) {
     filter.value = sameFilter(filter.value, item) ? null : { kind: item.kind, value: item.value, label: item.label };
+    if (filter.value) view.value = 'tasks';
 }
 
 function put(changes) {
@@ -365,6 +376,8 @@ function deleteEpic() {
 .ed__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font: var(--text-small); color: var(--ink); }
 .ed__owner { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .ed__archived { margin: 0; padding: 8px 12px; border-radius: var(--r-md, 6px); background: var(--fill); color: var(--ink-2); }
+.ed__main { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.ed__views { align-self: flex-start; }
 .ed__body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 16px; }
 .ed__side { display: flex; flex-direction: column; gap: 16px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); min-width: 0; }
 .ed__about { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

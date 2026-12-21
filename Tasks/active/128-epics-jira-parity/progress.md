@@ -26,13 +26,18 @@
   - [x] 4.2 The card shows the Epic column chip (`TaskColumnCell.vue`): dot, name cut at the card width, archived epics marked; a click opens the epic
   - [x] 4.3 Tests `boardCardEpic.spec.js`, board field and column expectations updated; lint, `i18n:check`, `style:check`
   - [ ] 4.4 Checked in the running app
-- [ ] PR 5 `feat(epics): epic report` (R15–R17)
+- [x] PR 5 `feat(epics): epic report` (R15–R17) (committed on `feat/epics`, not pushed)
+  - [x] 5.1 `Modules/Epics/report.js` (day maths in the caller's zone, 365-day cap, scope per D-11, done from the latest `Task_Status` while closed, 14-day rate, forecast) and `GET /api/v2/epics/:id/report` (`readsEpic`): one read of the tasks, one of their history lines
+  - [x] 5.2 Lazy `EpicReport.vue` (chunk `epic-report`, ApexChart with token colours): remaining, scope, done, a dashed forecast line and the due date; the forecast in words and the late warning; Tasks / Points when any task has points
+  - [x] 5.3 `EpicDetail.vue` Tasks | Report switch; a filter from the summary goes back to Tasks
+  - [x] 5.4 Tests `epic-report.test.js` (12), `epicReport.spec.js` (9); agent route and convention suites pass; lint, `i18n:check`, `style:check`
+  - [ ] 5.5 Checked in the running app, and timed at 1,000 tasks (12.1)
 - [ ] PR 6 `feat(automations): epic status automation` (R18–R20)
 - [ ] Docs PR into `staging` after merges
 
 ## Last step
 
-PR 4 committed locally on `feat/epics`. Next: PR 5 (epic report).
+PR 5 committed locally on `feat/epics`. Next: PR 6 (epic status automation).
 
 ## Blockers
 
@@ -63,3 +68,4 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
 - PR 3: the panel is mounted by `Projects.vue` beside the view, not inside `ListView.vue` / `BoardView.vue` as section 10 says: inside them it would vanish whenever a filter left the view empty, and the click that undoes the filter is in the panel. "No epic" shows no count: `projectEpics.js` has none, and 12.1 allows no new request (a count would need the server to return it with the epics).
 - PR 4: a saved Board view that never chose its card fields shows the epic too, as new and reset ones do (R14's default applies to any field a view has not set). `viewColumnsAndFields.spec.js` had not listed the Table's Epic column since 081; it does now.
 - Full frontend suite after PR 1–4 (and PR 5 in the tree): 60 failures in 19 files, the same 60 on a clean `HEAD` (phone hit-area, token, i18n-production and first-paint specs on this Windows machine); none is an epics test.
+- PR 5: the report also returns `today`, `due`, `remaining` and `hasPoints`, which the chart needs; days after today up to the due date carry `null`, as the sprint burndown leaves unreached days. A task without `createdAt` is dated from its id. The forecast line is drawn for the task count only: R16 forecasts from tasks closed, not points.

@@ -49,6 +49,7 @@ exports.init = (app) => {
     app.post('/api/v2/epics/:id/links', changesEpic, updated, detail.addLink);
     app.delete('/api/v2/epics/:id/links/:linkId', changesEpic, detail.removeLink);
     app.get('/api/v2/epics/:id/summary', readsEpic, detail.epicSummary);
+    app.get('/api/v2/epics/:id/report', readsEpic, detail.epicReport);
     app.get('/api/v2/epics/:id/tasks', readsEpic, detail.epicTasks);
     app.post('/api/v2/epics', changesEpics((req) => req.body && req.body.projectId), created, ctrl.createEpic);
     app.get('/api/v2/epics', requireProjectAccess({ mode: READ, projectIds: (req) => req.query && req.query.projectId }), ctrl.listEpics);
