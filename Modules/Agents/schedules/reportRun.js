@@ -54,6 +54,7 @@ const runReport = async (companyId, { agent, schedule, slot, now = new Date() })
         viaAccount: agent.account, idempotencyKey: slotKey(agent, schedule, slot), kind: KIND, scheduleId: schedule._id, slotAt: new Date(slot),
     });
     if (deduplicated) return { status: 'deduplicated', runId: String(run._id) };
+    if (runs.onComputer(run)) return { status: runs.STATUS.QUEUED, reason: runs.WAITS_FOR_COMPUTER, runId: String(run._id) };
 
     try {
         const scope = await taskScopeFor(companyId, ownerId, agent);

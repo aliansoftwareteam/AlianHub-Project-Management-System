@@ -58,6 +58,11 @@ const AUTONOMY_MAX = 3;
 const IDEMPOTENCY_KEY_MAX = 200;
 const numberOf = (value) => (typeof value === 'number' ? value : (typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN));
 
+const runsOnOf = (value) => {
+    if (!Object.values(runs.RUNS_ON).includes(value)) throw invalid(`runsOn must be one of ${Object.values(runs.RUNS_ON).join(', ')}`);
+    return value;
+};
+
 const autonomyOf = (value) => {
     const n = numberOf(value);
     if (!Number.isInteger(n) || n < 0 || n > AUTONOMY_MAX) throw invalid(`autonomy must be between 0 and ${AUTONOMY_MAX}`);
@@ -122,7 +127,12 @@ const refuseSkills = async (res, companyId, set) => {
 
 /* What only an owner or admin may give an agent: a skill above the caller's risk cap. A skill already on the agent stays.
  * And a share that names nobody real. */
+const ONLY_OWNER_PLACES = "Only the agent's owner can choose where it runs: on the server, or on their own computer and AI plan.";
+
 const refuseAgentFields = async (res, companyId, caller, rights, set, before = {}) => {
+    if (set.runsOn !== undefined && before._id && String(before.ownerId || '') !== String(caller.actor.userId) && set.runsOn !== (before.runsOn || runs.RUNS_ON.SERVER)) {
+        return fail(res, ONLY_OWNER_PLACES, 403);
+    }
     const had = new Set((before.skills || []).map((skill) => String((skill && skill.key) || skill)));
     const added = (set.skills || []).filter((skill) => !had.has(String(skill.key)));
     if (!caller.privileged && added.length) {
@@ -171,6 +181,7 @@ const agentPatchFields = (body, heldConnectors) => {
     if (body.autonomy !== undefined) set.autonomy = autonomyOf(body.autonomy);
     if (body.spendCapUsd !== undefined) set.spendCapUsd = Math.max(0, Number(body.spendCapUsd) || 0);
     if (body.account !== undefined && accounts.MODES.includes(body.account)) set.account = body.account;
+    if (body.runsOn !== undefined) set.runsOn = runsOnOf(body.runsOn);
     if (body.model !== undefined) set.model = String(body.model).slice(0, modelPin.MAX_LENGTH);
     // Schedules live in agent_schedules (Modules/Agents/schedules); this legacy field is kept only because revisions snapshot it.
     if (body.schedule !== undefined && typeof body.schedule === 'object') set.schedule = body.schedule;
@@ -711,7 +722,8 @@ exports.startRun = async (req, res) => {
         const plain = typeof run.toObject === 'function' ? run.toObject() : { ...run };
         if (deduplicated) return res.send({ status: true, statusText: 'Run already started.', data: { ...plain, deduplicated: true } });
         triggers.dispatch(companyId, run, agent, task, { userId: actor.userId, note });
-        return res.send({ status: true, statusText: 'Run started.', data: { ...plain, deduplicated: false } });
+        const statusText = runs.onComputer(run) ? 'Run queued. It starts on its owner\'s computer.' : 'Run started.';
+        return res.send({ status: true, statusText, data: { ...plain, deduplicated: false } });
     } catch (e) { logger.error(`startRun: ${e.message}`); return fail(res, e.message, e.status || 500); }
 };
 

@@ -22,6 +22,11 @@ const writerLimits = require('../../event/writerLimits');
 
 const STATUS = Object.freeze({ QUEUED: 'queued', RUNNING: 'running', WAITING: 'waiting_approval', DONE: 'done', SKIPPED: 'skipped', FAILED: 'failed', STOPPED: 'stopped' });
 const OPEN = [STATUS.QUEUED, STATUS.RUNNING, STATUS.WAITING];
+const RUNS_ON = Object.freeze({ SERVER: 'server', COMPUTER: 'computer' });
+// "Runs on my computer": AlianHub Agents on the owner's PC executes the run on the owner's own AI plan, so the
+// server never executes it and never bills the workspace for it.
+const onComputer = (agentOrRun) => Boolean(agentOrRun) && agentOrRun.runsOn === RUNS_ON.COMPUTER;
+const WAITS_FOR_COMPUTER = "waits for its owner's computer";
 // A skip is the skill declining its input (no URL, no PR link, brief too short):
 // neither a success to count as clean nor a failure to fix, so it is its own status.
 const TERMINAL = [STATUS.DONE, STATUS.SKIPPED, STATUS.FAILED, STATUS.STOPPED];
@@ -80,12 +85,15 @@ const canStart = async (agent, { trigger, viaAccount, companyId, depth, projectI
         if (!aiSwitch.isAiOff(error)) throw error;
         return { ok: false, reason: error.message, code: aiSwitch.AI_OFF };
     }
-    const via = viaAccount || agent.account || 'workspace';
-    const price = priceCheckFor(agent, skill);
-    if (!price.ok) return { ok: false, reason: price.reason, code: price.code, model: price.model };
-    const month = agent.spendMonth && agent.spendMonth.month === monthKey() ? agent.spendMonth : { usd: 0 };
-    if (Number(agent.spendCapUsd) > 0 && Number(month.usd || 0) >= Number(agent.spendCapUsd)) {
-        return { ok: false, reason: `Spend cap reached ($${Number(month.usd).toFixed(2)} of $${agent.spendCapUsd}).` };
+    const personalPlan = onComputer(agent);
+    const via = personalPlan ? 'personal' : (viaAccount || agent.account || 'workspace');
+    if (!personalPlan) {
+        const price = priceCheckFor(agent, skill);
+        if (!price.ok) return { ok: false, reason: price.reason, code: price.code, model: price.model };
+        const month = agent.spendMonth && agent.spendMonth.month === monthKey() ? agent.spendMonth : { usd: 0 };
+        if (Number(agent.spendCapUsd) > 0 && Number(month.usd || 0) >= Number(agent.spendCapUsd)) {
+            return { ok: false, reason: `Spend cap reached ($${Number(month.usd).toFixed(2)} of $${agent.spendCapUsd}).` };
+        }
     }
     if (trigger === 'schedule' && via === 'personal') {
         return { ok: false, reason: 'Personal accounts cannot run unattended — scheduled runs need the workspace key.' };
@@ -98,7 +106,7 @@ const canStart = async (agent, { trigger, viaAccount, companyId, depth, projectI
         const today = Number(await runsToday(companyId, agent._id)) || 0;
         if (today >= dailyLimit) return { ok: false, reason: `Daily run limit reached (${today} of ${dailyLimit} today).` };
     }
-    if (companyId) {
+    if (companyId && !personalPlan) {
         const budget = await require('./budget').check(companyId);
         if (!budget.ok) return budget;
     }
@@ -133,18 +141,20 @@ const existingRun = async (companyId, { agent, taskId, idempotencyKey }) => {
  * winner's run back instead of a second model bill. */
 const start = async (companyId, { agent, taskId, projectId, skill, trigger, startedBy, viaAccount, note, spendCapUsd, notifyMe, triggerDepth, triggerEventId, idempotencyKey, ref, traceId, kind, scheduleId, slotAt }) => {
     const key = idempotencyKey ? String(idempotencyKey) : idempotencyKeyFor({ agent, taskId, trigger, ref });
-    const via = viaAccount || agent.account || 'workspace';
+    const personalPlan = onComputer(agent);
+    const via = personalPlan ? 'personal' : (viaAccount || agent.account || 'workspace');
     const pinned = await require('./revisions').pinFor(companyId, agent, skill);
     try {
         const run = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.AGENT_RUNS,
             data: {
                 agentId: String(agent._id), agentName: agent.name, taskId: taskId ? String(taskId) : null, projectId: projectId ? String(projectId) : null,
-                skill: skill || null, trigger: trigger || 'manual', status: STATUS.RUNNING, viaAccount: via,
+                skill: skill || null, trigger: trigger || 'manual', status: personalPlan ? STATUS.QUEUED : STATUS.RUNNING, viaAccount: via,
                 triggerDepth: clampDepth(triggerDepth), triggerEventId: triggerEventId ? String(triggerEventId) : null,
                 startedBy: startedBy ? String(startedBy) : null, startedUnder: writerLimits.ofStarter(startedBy), startedAt: new Date(), elapsedMs: 0,
-                spend: { tokens: 0, usd: 0, model: null, billedToWorkspace: true },
+                spend: { tokens: 0, usd: 0, model: null, billedToWorkspace: !personalPlan },
                 reservedUsd: 0,
+                ...(personalPlan ? { runsOn: RUNS_ON.COMPUTER, computerId: null, takenAt: null, lastSeenAt: null, waitReason: null } : {}),
                 actions: note ? [{ action: 'mention', note: String(note).slice(0, 2000), at: new Date() }] : [],
                 proposals: [], refusals: 0, decisions: [],
                 ...(Number(spendCapUsd) > 0 ? { spendCapUsd: Number(spendCapUsd) } : {}),
@@ -214,9 +224,10 @@ const isRunning = async (companyId, runId) => {
 };
 
 /* Runs a previous process left "running" can never finish — the worker died
- * with them. Called once at boot for every company. */
+ * with them. Called once at boot for every company. A run on a person's PC never
+ * had a worker here, so a server restart leaves it alone. */
 const reapStale = async (companyId) => {
-    const stale = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_RUNS, data: [{ status: STATUS.RUNNING }, '_id'] }, 'find');
+    const stale = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_RUNS, data: [{ status: STATUS.RUNNING, runsOn: { $ne: RUNS_ON.COMPUTER } }, '_id'] }, 'find');
     for (const r of stale || []) {
         // eslint-disable-next-line no-await-in-loop
         await finish(companyId, r._id, { status: STATUS.FAILED, outcome: 'server restarted', onlyIf: STATUS.RUNNING });
@@ -415,6 +426,7 @@ const notifyStarter = async (companyId, run, task, { status, outcome, error }) =
  * a proposal is open, or with { status: 'abandoned' } when stop/pause-all took
  * the run away mid-flight — then nothing more is written and nobody is told. */
 const executeSkill = async (companyId, run, agent, task, deps) => {
+    if (onComputer(run)) return { status: STATUS.QUEUED, outcome: WAITS_FOR_COMPUTER };
     const { runGraph } = require('./engine/graph');
     if (task && task._id && task.updatedAt && deps && deps.actor) {
         await require('./taskReads').saw(companyId, deps.actor, String(task._id), task.updatedAt).catch((e) => logger.error(`[agent-run] ${run._id}: the read of its task was not kept: ${e.message}`));
@@ -433,4 +445,4 @@ const skillSlugOf = (agent, explicit) => {
     return first.key || first.slug || first.name || 'qa-review';
 };
 
-module.exports = { STATUS, OPEN, TERMINAL, RETENTION_SECONDS, LOOP_DEPTH_EXCEEDED, originDepth, terminalUpdate, canStart, runsToday, skillSlugOf, idempotencyKeyFor, start, create, get, patch, appendAction, settleConnectorRead, recordStep, finish, isRunning, reapStale, stop, recordSpend, list, summary, countsByStatus, pauseAll, stopIn, pausedIn, getAgent, emitAgent, changesFor, executeSkill, monthKey };
+module.exports = { STATUS, OPEN, TERMINAL, RUNS_ON, WAITS_FOR_COMPUTER, onComputer, RETENTION_SECONDS, LOOP_DEPTH_EXCEEDED, originDepth, terminalUpdate, canStart, runsToday, skillSlugOf, idempotencyKeyFor, start, create, get, patch, appendAction, settleConnectorRead, recordStep, finish, isRunning, reapStale, stop, recordSpend, list, summary, countsByStatus, pauseAll, stopIn, pausedIn, getAgent, emitAgent, changesFor, executeSkill, monthKey };

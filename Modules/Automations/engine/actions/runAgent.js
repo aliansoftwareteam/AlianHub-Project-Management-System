@@ -73,6 +73,7 @@ module.exports = {
             logger.debug(`[automation-engine] run_agent: automation run ${context.runId} already started agent run ${run._id} (${run.status})`);
             return { ...base, changed: false, verdict: 'deduplicated', reason: 'A run for this agent and task is already in progress.' };
         }
+        if (runs.onComputer(run)) return { ...base, changed: false, verdict: 'queued', reason: runs.WAITS_FOR_COMPUTER };
         const actor = { kind: 'agent', userId: startedBy, agentId: String(agent._id), agentName: agent.name, runId: String(run._id), viaAccount: run.viaAccount, tokenId: null };
         // A form event's task is the submission it filed: the run is tainted by the event itself.
         const origin = task.origin || (taint.enabled() ? taint.fromEvent({ type: context.eventType, data: task }) : null);

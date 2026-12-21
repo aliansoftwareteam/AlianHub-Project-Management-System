@@ -155,12 +155,13 @@ const queueRuns = async ({ companyId, uid, projectId, pairs, agents }) => {
             note: `Queued from the AI project plan — ${split.reason}`, ref: `plan:${projectId}`,
         });
         if (deduplicated) { logger.debug(`[AIPG] task ${taskId} already has agent run ${run._id}`); continue; }
+        runsQueued += 1;
+        if (runs.onComputer(run)) continue;
         const actor = { kind: 'agent', userId: String(uid), agentId: String(agent._id), agentName: agent.name, runId: String(run._id), viaAccount: run.viaAccount, tokenId: null };
         setImmediate(() => {
             Promise.resolve(runs.executeSkill(companyId, run, agent, doc, { proposals, actions, actor }))
                 .catch((e) => logger.error(`[AIPG] run ${run._id} failed to start: ${e && e.message ? e.message : e}`));
         });
-        runsQueued += 1;
     }
     return { runsQueued, runsRefused };
 };

@@ -228,6 +228,16 @@ describe('@agent in a chat channel', () => {
         expect(mockChat.mock.calls[0][0].spend).toEqual(expect.objectContaining({ feature: 'agent_run', companyId: COMPANY, runId: String(run._id), agentId: HELPER }));
     });
 
+    it('leaves an agent that runs on its owner\'s computer queued, and the server never answers for it', async () => {
+        db().store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === HELPER).runsOn = 'computer';
+        const r = await post(ALICE, `${mention(HELPER)} when do we launch?`, channel);
+
+        expect(r.body.agents).toEqual([{ agentId: HELPER, started: false, code: 'on_computer' }]);
+        expect(chatRuns()).toEqual([expect.objectContaining({ agentId: HELPER, status: 'queued', runsOn: 'computer', viaAccount: 'personal' })]);
+        expect(mockChat).not.toHaveBeenCalled();
+        expect(agentReplies()).toEqual([]);
+    });
+
     it('never uses what one channel member cannot open, even when the asker can', async () => {
         mockChat.mockImplementation(async (args) => reply({ reply: args.messages[0].content.slice(0, 4000), changes: [] }));
         await post(ALICE, `${mention(HELPER)} how is the alpha acquisition going?`, channel);

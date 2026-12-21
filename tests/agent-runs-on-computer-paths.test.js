@@ -1,0 +1,171 @@
+/* Every way a run starts leaves a run of an agent set to "Runs on my computer" queued for its owner's PC:
+ * the server never executes it. Chat is covered in agent-chat-mentions.test.js. */
+process.env.STORAGE_TYPE = 'server';
+jest.setTimeout(30000);
+const mockDb = require('./fixtures/fakeMongo').create();
+
+jest.mock('../utils/mongo-handler/mongoQueries', () => ({
+    MongoDbCrudOpration: (companyId, q, method) => mockDb.crud(companyId, q, method),
+    validateObjectId: (id) => /^[a-f0-9]{24}$/i.test(String(id)),
+}));
+jest.mock('../Config/config', () => ({ myCache: { get: () => undefined, set: () => {}, del: () => {}, keys: () => [], getTtl: () => 0, flushAll: () => {} } }));
+jest.mock('../Config/loggerConfig', () => ({ info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() }));
+jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn(), on: jest.fn() }));
+jest.mock('../common-storage/common-server.js', () => ({ handleStoredFileCopy: jest.fn(), handleTaskAttachmentsDuplicateFunctionality: jest.fn() }));
+jest.mock('../Modules/Comments/helpers/commentNotifications', () => ({ resolveMentionIds: jest.fn(async () => []), deliverMentions: jest.fn(async () => []) }));
+jest.mock('../Modules/AICore/aiSwitch', () => ({ AI_OFF: 'ai_off', allowed: jest.fn(async () => true), assertAllowed: jest.fn(async () => {}), isAiOff: () => false }));
+// No priced model and no budget: a run on the person's own plan needs neither.
+jest.mock('../Modules/AICore/usage', () => ({ checkConfiguredModelPriced: () => ({ ok: false, reason: 'No priced model.' }), summarize: jest.fn(() => ({ costUsd: 0, totalTokens: 0, model: 'm' })) }));
+jest.mock('../Modules/Agents/budget', () => ({ check: jest.fn(async () => ({ ok: false, reason: 'No budget.' })), alertIfCrossed: jest.fn(async () => null) }));
+jest.mock('../Modules/notification/prepare-notification-data/controllerV2', () => ({ handleNotificationtFun: jest.fn(async () => ({ status: true })) }));
+jest.mock('../Modules/Knowledge/ingest/events', () => ({ publishCommentChanged: jest.fn(), publishGuideSaved: jest.fn() }));
+jest.mock('../Modules/Agents/engine/graph', () => ({ runGraph: jest.fn(async () => ({ status: 'done' })) }));
+jest.mock('../Modules/Agents/schedules/ownerAccess', () => ({ ownerMayRun: jest.fn(async () => ({ ok: true })), taskScopeFor: jest.fn(async () => ({})) }));
+
+const { SCHEMA_TYPE } = require('../Config/schemaType');
+const world = require('./fixtures/accessWorld');
+const { runGraph } = require('../Modules/Agents/engine/graph');
+const runs = require('../Modules/Agents/runs');
+const triggers = require('../Modules/Agents/triggers');
+const agentsCtrl = require('../Modules/Agents/controller');
+const workflows = require('../Modules/Workflows');
+const workflowAgentRun = require('../Modules/Workflows/agentRun');
+const runAgentAction = require('../Modules/Automations/engine/actions/runAgent');
+const executeAgents = require('../Modules/AIProjectGenerator/executeAgents');
+const { runReport } = require('../Modules/Agents/schedules/reportRun');
+
+const { CID, OWNER, ADMIN, INSIDER, P_OPEN, T_OPEN, settle } = world;
+const { seed, rows, task } = world.create(mockDb);
+
+const WRITER = '6f0000000000000000000a21';
+const SERVER_AGENT = '6f0000000000000000000a22';
+const RULE = '6f0000000000000000000c21';
+
+const respond = () => { const r = { code: 200, body: null }; r.status = (c) => { r.code = c; return r; }; r.send = (b) => { r.body = b; return r; }; r.json = r.send; return r; };
+const call = async (handler, req) => { const r = respond(); await handler({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, ip: '', ...req }, r); await settle(); return r; };
+const runRows = () => rows(SCHEMA_TYPE.AGENT_RUNS);
+const agentRow = (id) => rows(SCHEMA_TYPE.AGENTS).find((row) => String(row._id) === id);
+const writer = () => agentRow(WRITER);
+
+const expectQueuedOnly = () => {
+    expect(runRows()).toEqual([expect.objectContaining({ agentId: WRITER, status: 'queued', runsOn: 'computer', viaAccount: 'personal' })]);
+    expect(runGraph).not.toHaveBeenCalled();
+};
+
+beforeAll(() => require('../Modules/AICore/persistence').useInMemory());
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    seed();
+    const agent = (_id, name, over = {}) => mockDb.seed(SCHEMA_TYPE.AGENTS, {
+        _id, name, autonomy: 1, allowedActions: [], account: 'workspace', spendCapUsd: 10, paused: false, deletedStatusKey: 0, projectIds: [],
+        skills: [{ key: 'qa-review', name: 'QA', enabled: true }], ownerId: INSIDER, ...over,
+    });
+    agent(WRITER, 'Writer', { runsOn: 'computer' });
+    agent(SERVER_AGENT, 'Server helper', { ownerId: OWNER });
+    mockDb.seed(SCHEMA_TYPE.AUTOMATION_RULES, { _id: RULE, name: 'Write on create', createdBy: INSIDER });
+    jest.spyOn(workflows, 'enqueueForAgentRun');
+});
+
+afterEach(() => workflows.enqueueForAgentRun.mockRestore());
+
+describe('each start path leaves the run queued', () => {
+    it('a person starting it by hand', async () => {
+        const r = await call(agentsCtrl.startRun, { uid: INSIDER, body: { agentId: WRITER, taskId: T_OPEN, trigger: 'manual' } });
+        expect(r.body).toMatchObject({ status: true, statusText: expect.stringMatching(/queued/), data: { status: 'queued' } });
+        expectQueuedOnly();
+        expect(workflows.enqueueForAgentRun).not.toHaveBeenCalled();
+    });
+
+    it('a person giving it a task (assignment)', async () => {
+        await call(agentsCtrl.startRun, { uid: INSIDER, body: { agentId: WRITER, taskId: T_OPEN, trigger: 'assignment' } });
+        expect(runRows()[0].trigger).toBe('assignment');
+        expectQueuedOnly();
+    });
+
+    it('an @mention in a task comment', async () => {
+        const out = await triggers.fromComment(CID, { authorId: INSIDER, taskId: T_OPEN, message: `@[Writer](agent_${WRITER}) please draft it` });
+        await settle();
+        expect(out).toEqual([expect.objectContaining({ agentId: WRITER, started: true })]);
+        expect(runRows()[0].trigger).toBe('mention');
+        expectQueuedOnly();
+    });
+
+    it('triggers.dispatch with workflows on', async () => {
+        const { run } = await runs.start(CID, { agent: writer(), taskId: T_OPEN, projectId: P_OPEN, trigger: 'manual', startedBy: INSIDER });
+        triggers.dispatch(CID, run, writer(), task(T_OPEN), { userId: INSIDER });
+        await settle();
+        expect(workflows.enqueueForAgentRun).not.toHaveBeenCalled();
+        expectQueuedOnly();
+    });
+
+    it('the workflow queue refuses to take it', async () => {
+        const { run } = await runs.start(CID, { agent: writer(), taskId: T_OPEN, projectId: P_OPEN, trigger: 'manual', startedBy: INSIDER });
+        expect(await workflows.enqueueForAgentRun(CID, run, {})).toBeNull();
+        expect(rows(SCHEMA_TYPE.WORKFLOW_RUNS)).toHaveLength(0);
+    });
+
+    it('a workflow step, which waits instead of executing', async () => {
+        await expect(workflowAgentRun.runAgent({ companyId: CID, workflowRunId: 'w1', stepId: 's1', agentId: WRITER, taskId: T_OPEN, startedBy: INSIDER }))
+            .rejects.toThrow(/waits for its owner's computer/);
+        expectQueuedOnly();
+        const [run] = runRows();
+        await expect(workflowAgentRun.runAgent({ companyId: CID, workflowRunId: 'w1', stepId: 's1', agentRunId: String(run._id) })).rejects.toThrow(/waits for its owner's computer/);
+        expectQueuedOnly();
+    });
+
+    it('an automation rule', async () => {
+        const out = await runAgentAction.run({
+            companyId: CID, entity: { kind: 'task', id: T_OPEN }, config: { agent: 'Writer' },
+            context: { runId: 'auto1', ruleId: RULE, ruleName: 'Write on create', depth: 0, task: task(T_OPEN) },
+        });
+        expect(out).toMatchObject({ verdict: 'queued', changed: false, status: 'queued' });
+        expectQueuedOnly();
+    });
+
+    it('the AI project generator', async () => {
+        const out = await executeAgents.queueRuns({
+            companyId: CID, uid: INSIDER, projectId: P_OPEN, agents: [writer()],
+            pairs: [{ planTask: { split: { label: 'agent', agentId: WRITER, skill: 'qa-review', reason: 'drafting' } }, doc: task(T_OPEN) }],
+        });
+        await settle();
+        expect(out).toEqual({ runsQueued: 1, runsRefused: [] });
+        expectQueuedOnly();
+    });
+
+    it('a scheduled report is refused before any run: unattended starts need the person at their PC in version 1', async () => {
+        const out = await runReport(CID, { agent: { ...writer(), autonomy: 3 }, schedule: { _id: 's1', ownerId: INSIDER, report: 'daily_briefing', options: {} }, slot: Date.now() });
+        expect(out).toMatchObject({ status: 'skipped', reason: expect.stringMatching(/unattended/) });
+        expect(runRows()).toHaveLength(0);
+    });
+
+    it('an agent on the server is still held to the price and budget checks', async () => {
+        const r = await call(agentsCtrl.startRun, { uid: OWNER, body: { agentId: SERVER_AGENT, taskId: T_OPEN, trigger: 'manual' } });
+        expect(r.code).toBe(409);
+        expect(runRows()).toEqual([]);
+    });
+});
+
+describe('choosing where an agent runs', () => {
+    it('the agent\'s owner sets "Runs on my computer"', async () => {
+        const r = await call(agentsCtrl.updateAgent, { uid: OWNER, params: { id: SERVER_AGENT }, body: { runsOn: 'computer' } });
+        expect(r.body.status).toBe(true);
+        expect(agentRow(SERVER_AGENT).runsOn).toBe('computer');
+    });
+
+    it('an admin cannot move another person\'s agent onto that person\'s PC', async () => {
+        const r = await call(agentsCtrl.updateAgent, { uid: ADMIN, params: { id: SERVER_AGENT }, body: { runsOn: 'computer' } });
+        expect(r.code).toBe(403);
+        expect(agentRow(SERVER_AGENT).runsOn).toBeUndefined();
+    });
+
+    it('refuses a value that is not a place', async () => {
+        const r = await call(agentsCtrl.updateAgent, { uid: OWNER, params: { id: SERVER_AGENT }, body: { runsOn: 'laptop' } });
+        expect(r.code).toBe(400);
+    });
+
+    it('a new agent may be made to run on its maker\'s computer', async () => {
+        const r = await call(agentsCtrl.createAgent, { uid: OWNER, body: { name: 'Planner', runsOn: 'computer' } });
+        expect(r.body.data).toMatchObject({ ownerId: OWNER, runsOn: 'computer' });
+    });
+});

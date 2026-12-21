@@ -28,6 +28,7 @@ const lazy = {
 const KIND = 'chat';
 const TRIGGER = Object.freeze({ MENTION: 'mention', DIRECT: 'direct' });
 const STATE = Object.freeze({ ANSWERING: 'answering', ANSWERED: 'answered', FAILED: 'failed' });
+const ON_COMPUTER = 'on_computer';
 /* The changes a chat reply may carry, before the agent's skill and allowed actions narrow them further. */
 const CHAT_ACTIONS = Object.freeze(['task.comment', 'subtask.create', 'task.create', 'task.update']);
 const PROJECT_ACTIONS = Object.freeze(['task.create']);
@@ -347,6 +348,7 @@ const startRun = async (companyId, { agent, questionRow, askerId, trigger, quest
         agent, taskId: null, projectId: null, skill: lazy.runs.skillSlugOf(agent), trigger, startedBy: askerId, viaAccount: agent.account,
         note: question, triggerDepth: 0, idempotencyKey: `${agent._id}:${KIND}:${questionRow._id}`, kind: KIND,
     });
+    if (lazy.runs.onComputer(run)) return { agentId: String(agent._id), started: false, code: ON_COMPUTER, run: plain(run) };
     return { agentId: String(agent._id), started: !deduplicated, run: plain(run), agent };
 };
 

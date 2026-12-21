@@ -159,6 +159,7 @@ const runAgent = async ({ companyId, workflowRunId, stepId, agentRunId, agentId,
     if (typeof noteOutput === 'function') await noteOutput({ agentRunId: String(agentRun._id), status: agentRun.status });
     if (runs.TERMINAL.includes(agentRun.status)) return resultOf(agentRun);
     if (agentRun.status === runs.STATUS.WAITING) throw transient(`agent run ${agentRun._id} is waiting for approval`);
+    if (runs.onComputer(agentRun)) throw transient(`agent run ${agentRun._id} ${runs.WAITS_FOR_COMPUTER}`);
     return executeAgentRun(companyId, agentRun, { stepCredential });
 };
 

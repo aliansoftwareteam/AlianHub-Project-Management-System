@@ -1228,6 +1228,8 @@ const schema = {
         pausedAt: { type: Date, required: false },
         // 'workspace' | 'personal' | 'local'
         account: { type: String, default: 'workspace', required: false },
+        // 'server' | 'computer' - "Runs on my computer": AlianHub Agents on the owner's PC executes its runs (Modules/Agents/runs.js)
+        runsOn: { type: String, default: 'server', required: false },
         model: { type: String, required: false },
         schedule: { type: Object, required: false },
         // How the agent is meant to be started ('mention' for a project Guide). Informational; runs.canStart enforces the rest.
@@ -1318,6 +1320,12 @@ const schema = {
         slotAt: { type: Date, required: false },
         // { key, title, summary, sections, counts, text, delivered: { inbox, email, comment, page }, shared: { comment, page: { projectId, counts } }, notes }
         report: { type: Object, required: false },
+        // 'computer' on a run the owner's PC executes; the server leaves it queued. The rest is set when a PC takes it.
+        runsOn: { type: String, required: false },
+        computerId: { type: String, required: false },
+        takenAt: { type: Date, required: false },
+        lastSeenAt: { type: Date, required: false },
+        waitReason: { type: String, required: false },
     },
     // Modules/Agents/schedules — when an L3 agent runs a report, and as whom
     agentSchedules: {

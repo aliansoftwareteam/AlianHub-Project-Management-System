@@ -8,6 +8,7 @@ jest.mock('../Modules/Agents/runs', () => ({
     start: jest.fn(async (companyId, { agent, skill }) => ({ run: { _id: 'run1', agentId: String(agent._id), skill, viaAccount: 'workspace', status: 'running' }, deduplicated: false })),
     skillSlugOf: jest.fn((agent, explicit) => explicit || 'qa-review'),
     executeSkill: jest.fn(async () => ({ status: 'done', outcome: '2 change(s) applied', refusals: 0 })),
+    onComputer: () => false,
 }));
 jest.mock('../Modules/Agents/proposals', () => ({ create: jest.fn() }));
 jest.mock('../Modules/Agents/actions', () => ({ perform: jest.fn() }));

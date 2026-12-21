@@ -65,7 +65,7 @@ const listed = (agent) => ({ _id: String(agent._id), name: agent.name, descripti
 
 /* The engine queues the run when workflows are on; otherwise it executes here, after the reply. */
 const dispatch = (companyId, run, agent, task, { userId, note } = {}) => {
-    if (!registry.has('subtask.create')) return;
+    if (runs.onComputer(run) || !registry.has('subtask.create')) return;
     const workflows = require('../Workflows');
     const plain = plainOf(run);
     const actor = { kind: 'agent', userId: String(userId || ''), agentId: String(agent._id), agentName: agent.name, runId: String(run._id), viaAccount: run.viaAccount, tokenId: null };
