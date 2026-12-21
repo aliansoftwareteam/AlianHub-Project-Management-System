@@ -29,7 +29,7 @@ const folders = require('./helpers/folder');
 const copies = require('./helpers/copies');
 const { createRecords } = require('./helpers/records');
 const support = require('./helpers/support');
-const { createRecordings } = require('./helpers/recordings');
+const { createRecordings, summaryOf: localSummary } = require('./helpers/recordings');
 const { createAlerts } = require('./helpers/alerts');
 const preferences = require('./helpers/preferences');
 const { createTryOut } = require('./jobs/tryOut');
@@ -781,27 +781,6 @@ ipcMain.handle('agents:try-out-folder', async (event) => {
   return { ok: !(await shell.openPath(tryOutFolder)) };
 });
 
-const localSummary = (rec) => (rec ? {
-  runId: rec.runId, state: rec.state, agentName: rec.agentName, endedAt: rec.endedAt, startedAt: rec.startedAt,
-  made: rec.made || [], changed: rec.changed || [], folderShort: rec.folder ? folders.shortName(rec.folder) : '',
-  team: rec.team ? { teamName: rec.team.teamName || null, roster: rec.team.roster || [] } : null,
-  stepCount: Array.isArray(rec.steps) ? rec.steps.length : (rec.stepCount || 0),
-} : null);
-
-const realOrNull = (p) => {
-  try { return fs.realpathSync.native(p); } catch { return null; }
-};
-
-/* A file of the job, only inside the job's own folder of agents' files, and only one the job named. */
-const jobFile = (runId, file) => {
-  const rec = recordings.get(runId);
-  if (!rec || !rec.root || ![...(rec.made || []), ...(rec.changed || [])].includes(file)) return null;
-  const root = realOrNull(rec.root);
-  const full = root && realOrNull(path.resolve(rec.root, file));
-  if (!full || !folders.within(root, full)) return null;
-  return full;
-};
-
 ipcMain.handle('agents:recordings', (event) => (fromOwnWindow(event) ? recordings.list().map(localSummary) : []));
 ipcMain.handle('agents:recording', (event, runId) => {
   if (!fromOwnWindow(event) || !OBJECT_ID.test(String(runId))) return null;
@@ -823,7 +802,7 @@ ipcMain.handle('agents:result', async (event, runId) => {
 });
 ipcMain.handle('agents:open-file', async (event, runId, file) => {
   if (!fromOwnWindow(event) || !OBJECT_ID.test(String(runId)) || typeof file !== 'string' || file.length > 1024) return { ok: false };
-  const full = jobFile(runId, file);
+  const full = recordings.jobFile(runId, file);
   if (!full || !fs.statSync(full).isFile()) return { ok: false };
   if (RUNS_WHEN_OPENED.test(full)) {
     shell.showItemInFolder(full);
@@ -833,10 +812,8 @@ ipcMain.handle('agents:open-file', async (event, runId, file) => {
 });
 ipcMain.handle('agents:open-folder', async (event, runId) => {
   if (!fromOwnWindow(event) || !OBJECT_ID.test(String(runId))) return { ok: false };
-  const rec = recordings.get(runId);
-  const root = rec && rec.root && realOrNull(rec.root);
-  const folder = rec && rec.folder && realOrNull(rec.folder);
-  if (!root || !folder || !folders.within(root, folder)) return { ok: false };
+  const folder = recordings.jobFolder(runId);
+  if (!folder) return { ok: false };
   return { ok: !(await shell.openPath(folder)) };
 });
 ipcMain.handle('agents:open-task', async (event, runId) => {

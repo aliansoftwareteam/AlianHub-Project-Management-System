@@ -1,5 +1,6 @@
 const nodeFs = require('fs');
 const path = require('path');
+const { shortName, within } = require('./folder');
 
 const KEEP_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -7,6 +8,14 @@ const STEPS_MAX = 5000;
 const LIST_MAX = 50;
 
 const fileId = (runId) => String(runId || '').replace(/[^\w-]/g, '_');
+
+/* What the window gets of a recording: no steps and no full paths. */
+const summaryOf = (rec) => (rec ? {
+  runId: rec.runId, state: rec.state, agentName: rec.agentName, endedAt: rec.endedAt, startedAt: rec.startedAt,
+  made: rec.made || [], changed: rec.changed || [], folderShort: rec.folder ? shortName(rec.folder) : '',
+  team: rec.team ? { teamName: rec.team.teamName || null, roster: rec.team.roster || [] } : null,
+  stepCount: Array.isArray(rec.steps) ? rec.steps.length : (rec.stepCount || 0),
+} : null);
 
 /*
  * A finished job's live steps, kept on this PC so it can be played again without the plan or the
@@ -70,11 +79,33 @@ const createRecordings = ({ dir, fs = nodeFs, now = Date.now }) => {
     return removed;
   };
 
+  const realOrNull = (p) => {
+    try { return fs.realpathSync.native ? fs.realpathSync.native(p) : fs.realpathSync(p); } catch { return null; }
+  };
+
+  /* A file of the job, only inside the job's own folder of agents' files, and only one the job named. */
+  const jobFile = (runId, file) => {
+    const rec = get(runId);
+    if (!rec || !rec.root || ![...(rec.made || []), ...(rec.changed || [])].includes(file)) return null;
+    const root = realOrNull(rec.root);
+    const full = root && realOrNull(path.resolve(rec.root, file));
+    if (!full || !within(root, full)) return null;
+    return full;
+  };
+
+  /* The job's own folder, only while it is still inside the folder of agents' files. */
+  const jobFolder = (runId) => {
+    const rec = get(runId);
+    const root = rec && rec.root && realOrNull(rec.root);
+    const folder = rec && rec.folder && realOrNull(rec.folder);
+    return root && folder && within(root, folder) ? folder : null;
+  };
+
   const deleteAll = () => names().forEach((name) => {
     try { fs.unlinkSync(path.join(dir, name)); } catch {}
   });
 
-  return { save, get, list, prune, deleteAll, dir };
+  return { save, get, list, prune, deleteAll, jobFile, jobFolder, dir };
 };
 
-module.exports = { KEEP_DAYS, STEPS_MAX, createRecordings };
+module.exports = { KEEP_DAYS, STEPS_MAX, summaryOf, createRecordings };

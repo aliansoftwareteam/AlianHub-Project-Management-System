@@ -5,7 +5,7 @@ const path = require('path');
 const strings = require('../agents-app/locales/en.json');
 const Pages = require('../agents-app/renderer/pages');
 const { createApi } = require('../agents-app/main/helpers/api');
-const { createRecordings } = require('../agents-app/main/helpers/recordings');
+const { createRecordings, summaryOf } = require('../agents-app/main/helpers/recordings');
 const { createJobLoop, promptFor, lessonsFrom } = require('../agents-app/main/jobs/jobLoop');
 const { createJobStore } = require('../agents-app/main/jobs/jobStore');
 const { createTryOut, SAMPLE_FILE, REPLY_FILE } = require('../agents-app/main/jobs/tryOut');
@@ -41,6 +41,26 @@ describe('15.3 the local recording of a job', () => {
         recordings.save('r1', { steps: [] });
         expect(recordings.prune()).toBe(1);
         expect(recordings.list()).toEqual([]);
+    });
+
+    it('opens only a file the job named inside its own folder, and the folder only inside the root', () => {
+        const root = path.join(dir, 'Agents');
+        const folder = path.join(root, 'r1');
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(path.join(folder, 'made.txt'), 'x');
+        fs.writeFileSync(path.join(folder, 'unnamed.txt'), 'x');
+        fs.writeFileSync(path.join(dir, 'outside.txt'), 'x');
+        const recordings = createRecordings({ dir: path.join(dir, 'recordings') });
+        recordings.save('r1', { root, folder, made: [path.join('r1', 'made.txt'), path.join('..', 'outside.txt')], changed: [] });
+        recordings.save('r2', { root, folder: dir, made: [] });
+        expect(recordings.jobFile('r1', path.join('r1', 'made.txt'))).toBe(fs.realpathSync.native(path.join(folder, 'made.txt')));
+        expect(recordings.jobFile('r1', path.join('..', 'outside.txt'))).toBeNull();
+        expect(recordings.jobFile('r1', path.join('r1', 'unnamed.txt'))).toBeNull();
+        expect(recordings.jobFile('nope', 'made.txt')).toBeNull();
+        expect(recordings.jobFolder('r1')).toBe(fs.realpathSync.native(folder));
+        expect(recordings.jobFolder('r2')).toBeNull();
+        expect(summaryOf(recordings.get('r1'))).toMatchObject({ runId: 'r1', made: [path.join('r1', 'made.txt'), path.join('..', 'outside.txt')], folderShort: expect.any(String), stepCount: 0 });
+        expect(summaryOf(recordings.get('r1')).folder).toBeUndefined();
     });
 });
 
