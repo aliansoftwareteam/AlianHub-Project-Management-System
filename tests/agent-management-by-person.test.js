@@ -285,6 +285,8 @@ const REFUSED_BY_THEIR_OWN_RULE = [
     'POST /api/v2/agents/computers/:id/alive',
     'DELETE /api/v2/agents/computers/:id',
     'PATCH /api/v2/agents/computers/:id',
+    'PUT /api/v2/agents/computers/:id/agents/:agentId',
+    'PUT /api/v2/agents/:id/choices',
     'POST /api/v2/agents/runs/:id/take',
     'POST /api/v2/agents/runs/:id/passes',
     'POST /api/v2/agents/runs/:id/state',

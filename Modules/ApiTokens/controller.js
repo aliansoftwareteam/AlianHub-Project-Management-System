@@ -534,12 +534,12 @@ exports.whoami = async (req, res) => {
 };
 
 /* Fire-and-forget per-call audit row. */
-exports.logTokenActivity = (companyId, tokenId, { method, path, statusCode, durationMs, ip, clientId, grantId, userId, tool, agentId, runId }) => {
+exports.logTokenActivity = (companyId, tokenId, { method, path, statusCode, durationMs, ip, clientId, grantId, userId, tool, agentId, runId, computerId }) => {
     MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.API_ACTIVITY_LOGS,
         data: {
             ...(tokenId ? { tokenId } : {}), method, path, statusCode, durationMs, ip, ...(clientId ? { clientId, grantId, userId } : {}),
-            ...(tool ? { tool } : {}), ...(agentId ? { agentId } : {}), ...(runId ? { runId } : {}),
+            ...(tool ? { tool } : {}), ...(agentId ? { agentId } : {}), ...(runId ? { runId } : {}), ...(computerId ? { computerId } : {}),
         },
     }, 'save').catch((error) => {
         logger.error(`ERROR in api token activity log: ${error.message}`);

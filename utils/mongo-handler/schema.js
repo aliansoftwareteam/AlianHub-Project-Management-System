@@ -461,8 +461,10 @@ const schema = {
         renewedAt: { type: Date, required: false },
         // Set when the owner was told the token is about to end, so they are told once; a renewal clears it.
         expiryNoticeAt: { type: Date, required: false },
-        // A run pass (Modules/Agents/runPasses.js): refused once this run is no longer open.
+        // A run pass (Modules/Agents/runPasses.js): refused once this run is no longer open. The PC it was made for names its actions.
         runId: { type: String, required: false },
+        computerId: { type: String, required: false },
+        computerName: { type: String, required: false },
         allowedActions: { type: Array, default: undefined, required: false },
     },
     // Per-call audit of token-authenticated API requests
@@ -480,6 +482,7 @@ const schema = {
         tool: { type: String, required: false },
         agentId: { type: String, required: false },
         runId: { type: String, required: false },
+        computerId: { type: String, required: false },
     },
     // Async export jobs — managed by Modules/ExportJobs
     exportJobs: {
@@ -1249,6 +1252,8 @@ const schema = {
         visibility: { type: String, required: false },
         // { userIds: [], teamIds: [] } when visibility is shared
         sharedWith: { type: Object, required: false },
+        // { [kind]: 'self' | 'ask' | 'never' } (Modules/Agents/actionChoices.js); none = today's rules alone
+        actionChoices: { type: Object, required: false },
         deletedStatusKey: { type: Number, default: 0, required: false },
     },
     agentRuns: {
@@ -2382,6 +2387,8 @@ const schema = {
         lastSeenAt: { type: Date, required: false },
         removedAt: { type: Date, required: false },
         removedBy: { type: String, required: false },
+        // { [agentId]: true | false }, this PC's own switch; unset is on for the owner's agents, off for shared ones
+        agentSwitches: { type: Object, required: false },
     },
     agentSessions: {
         taskId: { type: String, required: true },

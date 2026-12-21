@@ -11,6 +11,7 @@ const { hasScope } = require('../ApiTokens/helpers/apiTokenRules');
 const performanceRead = require('../Agents/performanceRead');
 const scopes = require('./scopes');
 const { heldForApproval, describedFor } = require('./taintHold');
+const { heldByChoice } = require('./choiceGate');
 const projectPolicy = require('../Agents/projectPolicy');
 const taskReads = require('../Agents/taskReads');
 const visibility = require('./visibility');
@@ -402,6 +403,7 @@ const reachesCompanyWide = (tool, args) => {
 };
 
 const readied = async (ctx, tool, args) => {
+    const chosen = await heldByChoice(ctx, tool.action);
     const filtered = tool.visibility === 'filtered';
     const vis = filtered ? await visibility.forCaller(ctx) : undefined;
     // A connection kept to some projects is refused a workspace-wide write before preparing it, whose answer would tell it what the person may do.
@@ -417,7 +419,7 @@ const readied = async (ctx, tool, args) => {
     }
     // A refusal by the project is left to perform(), which gives the registry's and the holder's refusals first.
     const rule = await projectPolicy.ask({ companyId: ctx.companyId, actor: ctx.actor, action: tool.action, params, taint: ctx.taint, standing: true });
-    return { params, rule, held: tainted || (rule.decision === projectPolicy.DECISION.PROPOSE ? rule.reason : '') };
+    return { params, rule, held: tainted || chosen || (rule.decision === projectPolicy.DECISION.PROPOSE ? rule.reason : '') };
 };
 
 const resolved = async (ctx, name) => {
@@ -431,6 +433,7 @@ const resolved = async (ctx, name) => {
 
 const runRead = async (ctx, tool, args) => {
     refuseBadArguments(tool, args);
+    await heldByChoice(ctx, tool.action);
     const filtered = tool.visibility === 'filtered';
     let vis;
     const seen = async () => { vis = vis || await visibility.forCaller(ctx); return vis; };

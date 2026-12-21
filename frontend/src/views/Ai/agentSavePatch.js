@@ -10,6 +10,7 @@ export const formFromAgent = (agent) => ({
     rateLimitPerDay: dailyRunLimit.dailyRunLimitOf(agent),
     spendCapUsd: Number(agent.spendCapUsd || 30),
     model: agent.model || "",
+    runsOn: agent.runsOn === "computer" ? "computer" : "server",
     projectIds: (agent.projectIds || []).map(String),
     connectors: ticksOf(agent.connectors),
     role: agent.role || "",

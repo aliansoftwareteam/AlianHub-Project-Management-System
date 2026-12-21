@@ -62,6 +62,12 @@ describe('a run pass over MCP', () => {
         ]);
     });
 
+    it('names the PC the pass was made for in each row', async () => {
+        apiTokens.verifyToken.mockResolvedValue({ ...pass, computerId: '6f0000000000000000000a61', computerName: 'DESK-A' });
+        await server.post(req(toolCall(1, 'task.get')), res());
+        expect(apiTokens.logTokenActivity.mock.calls[0][2]).toMatchObject({ tool: 'task.get', runId: RUN_ID, computerId: '6f0000000000000000000a61' });
+    });
+
     it('leaves one row without a tool for a request that calls none', async () => {
         apiTokens.verifyToken.mockResolvedValue(pass);
         await server.post(req({ jsonrpc: '2.0', id: 1, method: 'tools/list' }), res());

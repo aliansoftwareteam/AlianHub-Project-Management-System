@@ -111,6 +111,7 @@ const baseMeta = (actor) => {
         agentId: actor.agentId || null,
         agentName: actor.agentName || null,
         runId: actor.runId || null,
+        ...(actor.computerId ? { computerId: String(actor.computerId) } : {}),
         viaAccount: isAgent(actor) ? actor.viaAccount : null,
         tokenId: actor.tokenId || null,
         onBehalfOf: (isAgent(actor) || isService(actor)) && actor.userId ? actor.userId : null,

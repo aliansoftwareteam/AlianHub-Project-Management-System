@@ -134,7 +134,10 @@ const logActivity = (ctx, statusCode, messages = []) => {
     const tokenId = ctx.oauth ? null : ctx.token._id;
     const who = ctx.oauth
         ? { clientId: ctx.oauth.clientId, grantId: ctx.oauth.grantId, userId: ctx.userId }
-        : { ...(ctx.token.agentId ? { agentId: String(ctx.token.agentId) } : {}), ...(ctx.token.runId ? { runId: String(ctx.token.runId) } : {}) };
+        : {
+            ...(ctx.token.agentId ? { agentId: String(ctx.token.agentId) } : {}), ...(ctx.token.runId ? { runId: String(ctx.token.runId) } : {}),
+            ...(ctx.token.computerId ? { computerId: String(ctx.token.computerId) } : {}),
+        };
     const tools = toolNamesOf(messages);
     if (!tools.length) apiTokens.logTokenActivity(ctx.companyId, tokenId, { ...entry, ...who });
     tools.forEach((tool) => apiTokens.logTokenActivity(ctx.companyId, tokenId, { ...entry, ...who, tool }));

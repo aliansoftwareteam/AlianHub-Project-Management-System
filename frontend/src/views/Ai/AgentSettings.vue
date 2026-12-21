@@ -211,6 +211,22 @@
                             <p v-if="spendRow" class="ai-ladder__rule ah-mono">{{ $t('Ai.spent_this_month', { usd: spendRow.usd.toFixed(2), runs: spendRow.runs }) }}</p>
                         </section>
 
+                        <section v-if="isMine(agent)" class="ah-card ai-agent ai-runs-on" data-test="runs-on">
+                            <div class="ai-runs-on__row">
+                                <div class="ai-runs-on__text">
+                                    <div class="ah-label" id="runs-on-label">{{ $t('Ai.runs_on_computer') }}</div>
+                                    <p class="ah-small ai-runs-on__hint">{{ $t('Ai.runs_on_computer_hint') }}</p>
+                                </div>
+                                <AhSwitch
+                                    :model-value="form.runsOn === 'computer'"
+                                    :label="$t('Ai.runs_on_computer')"
+                                    :disabled="!editable"
+                                    data-test="runs-on-switch"
+                                    @update:model-value="form.runsOn = $event ? 'computer' : 'server'"
+                                />
+                            </div>
+                        </section>
+
                         <AgentSchedules
                             :agent-id="String(route.params.id)"
                             :autonomy="Number(saved.autonomy) || 0"
@@ -291,6 +307,7 @@ import AgentSchedules from "./AgentSchedules.vue";
 import AgentAudience from "./AgentAudience.vue";
 import AgentApprovalPanel from "./AgentApprovalPanel.vue";
 import AgentConnectors from "./AgentConnectors.vue";
+import AhSwitch from "@/components/molecules/Setting/AhSwitch.vue";
 import { tickCount } from "./agentConnectorTicks";
 import { useAgents, refusalCount } from "./useAgents";
 import { splitPreview } from "./policyPreview";
@@ -336,7 +353,7 @@ const expandedRun = ref("");
 const revisionsKey = ref(0);
 const highlightRevision = computed(() => { const n = Number(route.query.rev); return Number.isInteger(n) && n > 0 ? n : null; });
 
-const TAB_FIELDS = { skills: ["skills"], connectors: ["connectors"], projects: ["projectIds", "role", "visibility", "sharedWith"], autonomy: ["autonomy"], limits: ["rateLimitPerDay", "spendCapUsd", "model"] };
+const TAB_FIELDS = { skills: ["skills"], connectors: ["connectors"], projects: ["projectIds", "role", "visibility", "sharedWith"], autonomy: ["autonomy"], limits: ["rateLimitPerDay", "spendCapUsd", "model", "runsOn"] };
 const SETTINGS_TABS = Object.keys(TAB_FIELDS);
 // Where no app is offered and the agent has nothing ticked there is nothing to choose, so the tab stays away.
 const hasConnectorsTab = computed(() => offeredConnectors.value.length > 0 || tickCount(form.connectors) > 0 || tickCount(saved.value.connectors) > 0);
@@ -600,6 +617,9 @@ onMounted(load);
 .ai-audit__at { color: var(--ink-2); }
 .ai-audit__what { flex: 1; min-width: 0; color: var(--ink); }
 .ai-danger { border-color: var(--danger-ink); }
+.ai-runs-on__row { display: flex; align-items: center; gap: 16px; }
+.ai-runs-on__text { flex: 1; min-width: 0; }
+.ai-runs-on__hint { margin: 4px 0 0; color: var(--ink-2); }
 @media (max-width: 767px) {
     .ai-tabbar { padding: 8px 16px; }
     .ai-radios--grid { grid-template-columns: 1fr; }

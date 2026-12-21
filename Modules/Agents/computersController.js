@@ -3,6 +3,7 @@ const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
 const logger = require('../../Config/loggerConfig');
 const computers = require('./computers');
 const computerRuns = require('./computerRuns');
+const computerAgents = require('./computerAgents');
 
 const fail = (res, statusText, code, extra = {}) => res.status(code || 400).send({ status: false, statusText, message: statusText, ...extra });
 
@@ -82,4 +83,19 @@ exports.runState = handle('runState', async (req, res, companyId) => {
     const { state, reason, result, resumeAt, computerId } = req.body || {};
     const out = await computerRuns.setState(companyId, { ownerId: req.uid, runId: req.params.id, computerId, sessionId: req.sessionId, state, reason, result, resumeAt });
     return answer(res, out, 'Run updated.');
+});
+
+/* GET /api/v2/agents/on-computer?computerId= — the agents this PC offers, each with this PC's switch. */
+exports.agentsOnComputer = handle('agentsOnComputer', async (req, res, companyId) => {
+    const pc = await computerRuns.ownComputer(companyId, req.uid, (req.query || {}).computerId);
+    if (pc.error) return answer(res, pc);
+    return answer(res, { agents: await computerAgents.list(companyId, { ownerId: req.uid, computer: pc.computer }) }, 'Agents fetched.');
+});
+
+/* PUT /api/v2/agents/computers/:id/agents/:agentId  body: { on } */
+exports.switchAgent = handle('switchAgent', async (req, res, companyId) => {
+    const pc = await computerRuns.ownComputer(companyId, req.uid, req.params.id);
+    if (pc.error) return answer(res, pc);
+    const out = await computerAgents.setSwitch(companyId, { ownerId: req.uid, computer: pc.computer, agentId: req.params.agentId, on: (req.body || {}).on });
+    return answer(res, out, out.agent && out.agent.on ? 'Agent switched on for this computer.' : 'Agent switched off for this computer.');
 });

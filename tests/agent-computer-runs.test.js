@@ -467,9 +467,9 @@ describe('the socket notes', () => {
 });
 
 describe('the activity row', () => {
-    it('keeps the tool, agent and run of a pass\'s call', async () => {
-        apiTokens.logTokenActivity(CID, '6f0000000000000000000101', { method: 'POST', path: '/mcp', statusCode: 200, durationMs: 0, ip: '1.1.1.1', tool: 'task.get', agentId: AGENT_ID, runId: 'r1' });
+    it('keeps the tool, agent, run and PC of a pass\'s call', async () => {
+        apiTokens.logTokenActivity(CID, '6f0000000000000000000101', { method: 'POST', path: '/mcp', statusCode: 200, durationMs: 0, ip: '1.1.1.1', tool: 'task.get', agentId: AGENT_ID, runId: 'r1', computerId: pcA });
         await new Promise((r) => setImmediate(r));
-        expect(mockDb.store[SCHEMA_TYPE.API_ACTIVITY_LOGS][0]).toMatchObject({ tokenId: '6f0000000000000000000101', path: '/mcp', tool: 'task.get', agentId: AGENT_ID, runId: 'r1' });
+        expect(mockDb.store[SCHEMA_TYPE.API_ACTIVITY_LOGS][0]).toMatchObject({ tokenId: '6f0000000000000000000101', path: '/mcp', tool: 'task.get', agentId: AGENT_ID, runId: 'r1', computerId: pcA });
     });
 });

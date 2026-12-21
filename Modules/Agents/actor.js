@@ -74,6 +74,7 @@ const resolveActor = async (req) => {
             personName: (account && account.name) || '',
             projectIds: Array.isArray(token.projectIds) ? token.projectIds.map(String) : [],
             runId: token.runId ? String(token.runId) : headerRunOf(req),
+            ...(token.computerId ? { computerId: String(token.computerId), computerName: token.computerName || '' } : {}),
         };
     }
     return { ...base, kind: ACTOR_HUMAN, viaAccount: 'workspace' };
@@ -108,6 +109,8 @@ const isService = (actor) => Boolean(actor && actor.kind === ACTOR_SERVICE);
 
 /* How attribution reads everywhere (27c): person, tool, account type. `label` is the audit log's wording.
  * What people read on a task is `shownAs` (./actingAgent), built from the same tool name. */
+const onComputer = (actor, label) => (actor.computerName ? `${label} on ${actor.computerName}` : label);
+
 const attribution = (actor) => {
     if (isService(actor)) return { actorId: serviceIdOf(actor.service), actorType: ACTOR_SERVICE, service: actor.service, label: SERVICE_LABELS[actor.service] };
     if (!isAgent(actor)) return { actorId: actor.userId, actorType: ACTOR_HUMAN, label: actor.personName || '' };
@@ -118,7 +121,7 @@ const attribution = (actor) => {
     }
     if (actor.viaAccount === VIA_PERSONAL) {
         return { actorId: actor.userId, actorType: ACTOR_AGENT, agentId: actor.agentId, viaAccount: VIA_PERSONAL,
-                 label: `${actor.personName || 'Member'} via ${toolNameOf(actor)}` };
+                 label: onComputer(actor, `${actor.personName || 'Member'} via ${toolNameOf(actor)}`) };
     }
     return { actorId: actor.agentId || actor.userId, actorType: ACTOR_AGENT, agentId: actor.agentId, viaAccount: actor.viaAccount,
              label: toolNameOf(actor) };

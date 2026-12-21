@@ -29,7 +29,7 @@ const validProjectIds = (ids) => (Array.isArray(ids) ? ids.map(String).filter((i
 
 /* One pass per agent of the job, with that agent's own actions and projects, for the person it works for.
  * The raw token leaves here once; only its hash is kept. */
-const mint = async (companyId, { run, agent, ownerId, now = new Date() }) => {
+const mint = async (companyId, { run, agent, ownerId, computerName = '', now = new Date() }) => {
     await revoke(companyId, run._id);
     const raw = generateToken();
     const expiresAt = new Date(now.getTime() + PASS_DAYS * DAY_MS);
@@ -39,6 +39,7 @@ const mint = async (companyId, { run, agent, ownerId, now = new Date() }) => {
             name: String(agent.name || 'Agent').slice(0, 80), tokenHash: hashToken(raw), prefix: tokenPrefixOf(raw),
             scopes: ['read', 'write'], userId: String(ownerId), active: true, kind: RUN_PASS_KIND,
             agentId: String(agent._id), runId: String(run._id),
+            ...(run.computerId ? { computerId: String(run.computerId), computerName: String(computerName || '').slice(0, 80) } : {}),
             agentAccount: { mode: 'personal', provider: 'claude-code', linkedAt: now, label: String(agent.name || '').slice(0, 80) },
             projectIds: validProjectIds(agent.projectIds),
             allowedActions: Array.isArray(agent.allowedActions) ? agent.allowedActions.map(String) : [],

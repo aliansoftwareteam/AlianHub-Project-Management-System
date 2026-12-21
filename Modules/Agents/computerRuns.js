@@ -7,7 +7,7 @@ const runs = require('./runs');
 const runPasses = require('./runPasses');
 
 const STATE = Object.freeze({ WORKING: 'working', RESTING: 'resting', DONE: 'done', FAILED: 'failed' });
-const WAIT_REASONS = Object.freeze(['plan_limit', 'offline', 'asleep', 'signed_out', 'server_down']);
+const WAIT_REASONS = Object.freeze(['plan_limit', 'offline', 'asleep', 'signed_out', 'server_down', 'paused']);
 const SILENT_MS = 24 * 60 * 60 * 1000;
 const RESULT_MAX = 50000;
 const REASON_MAX = 500;
@@ -22,6 +22,7 @@ const REFUSAL = Object.freeze({
     COMPUTER_ID: 'computerId is required.',
     TAKEN: 'Another computer took this run.',
     NOT_TAKEN: 'This computer has not taken this run.',
+    AGENT_OFF: 'This agent is switched off on this computer.',
     STATE: `state must be one of ${Object.values(STATE).join(', ')}.`,
     REASON: `reason must be one of ${WAIT_REASONS.join(', ')}.`,
     RESUME_AT: 'resumeAt must be a date.',
@@ -129,6 +130,7 @@ const take = async (companyId, { ownerId, runId, computerId, now = new Date() })
     const pc = await ownComputer(companyId, ownerId, computerId);
     if (pc.error) return pc;
     const id = String(pc.computer._id);
+    if (!require('./computerAgents').isOn(pc.computer, await agentOf(companyId, run.agentId), ownerId)) return { error: REFUSAL.AGENT_OFF, status: 403 };
     const won = await conditional(companyId, { _id: run._id, status: STATUS.QUEUED, runsOn: runs.RUNS_ON.COMPUTER, computerId: null }, {
         status: STATUS.RUNNING, computerId: id, takenAt: now, lastSeenAt: now, waitReason: null,
     });
@@ -143,12 +145,12 @@ const take = async (companyId, { ownerId, runId, computerId, now = new Date() })
 const waiting = async (companyId, { ownerId, computerId }) => {
     const pc = await ownComputer(companyId, ownerId, computerId);
     if (pc.error) return pc;
-    const agents = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ ownerId: String(ownerId) }, '_id'] }, 'find');
-    const agentIds = (agents || []).map((a) => String(a._id));
-    if (!agentIds.length) return { runs: [] };
+    const agents = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ ownerId: String(ownerId) }, '_id ownerId'] }, 'find');
+    const { isOn } = require('./computerAgents');
+    const onHere = (agents || []).filter((a) => isOn(pc.computer, a, ownerId)).map((a) => String(a._id));
     const rows = await runQuery(companyId, [{
-        agentId: { $in: agentIds }, runsOn: runs.RUNS_ON.COMPUTER,
-        $or: [{ status: STATUS.QUEUED, computerId: null }, { status: STATUS.RUNNING, computerId: String(pc.computer._id) }],
+        runsOn: runs.RUNS_ON.COMPUTER,
+        $or: [{ status: STATUS.QUEUED, computerId: null, agentId: { $in: onHere } }, { status: STATUS.RUNNING, computerId: String(pc.computer._id) }],
     }, {}, { sort: { startedAt: 1 }, limit: 200 }], 'find');
     return { runs: await Promise.all((rows || []).map((row) => viewOf(companyId, row))) };
 };
@@ -173,7 +175,7 @@ const passes = async (companyId, { ownerId, runId, computerId, sessionId, now = 
     if (mine.run.status !== STATUS.RUNNING) return { error: `Run is already ${mine.run.status}.`, status: 409 };
     const agent = await runs.getAgent(companyId, mine.run.agentId);
     if (!agent) return { error: 'The run\'s agent was deleted.', status: 409 };
-    const minted = await runPasses.mint(companyId, { run: mine.run, agent, ownerId, now });
+    const minted = await runPasses.mint(companyId, { run: mine.run, agent, ownerId, computerName: await nameOfComputer(companyId, mine.computerId), now });
     const mcpUrl = `${String(process.env.APIURL || '').replace(/\/$/, '')}/mcp?companyId=${companyId}`;
     return { passes: minted, mcpUrl };
 };
@@ -186,9 +188,10 @@ const dateOf = (value) => {
 
 const ending = (status, run, now) => ({ ...runs.terminalUpdate(status, now), elapsedMs: Math.max(0, now.getTime() - new Date(run.startedAt || now).getTime()), waitReason: null, resumeAt: null });
 
-const agentActor = (agent, run, ownerId) => ({
+const agentActor = (agent, run, ownerId, computerName) => ({
     kind: 'agent', userId: String(ownerId), agentId: String(agent._id), agentName: agent.name || run.agentName || 'Agent',
     runId: String(run._id), viaAccount: 'personal', tokenId: null, tokenName: null,
+    computerId: run.computerId ? String(run.computerId) : null, computerName: computerName || '',
 });
 
 /* Through the one path every agent's change takes (./actions), so the comment is the agent's, held to its rights. */
@@ -197,10 +200,13 @@ const postResult = async (companyId, run, ownerId) => {
     const agent = await agentOf(companyId, run.agentId);
     if (!agent) return { posted: false, reason: 'The run\'s agent was deleted.' };
     const { escapeCommentText } = require('../Comments/helpers/plainText');
+    const body = escapeCommentText(run.result);
     try {
+        const held = await require('./computerResultChoice').heldResult(companyId, { run, agent, body });
+        if (held) return held;
         const out = await require('./actions').perform({
-            companyId, actor: agentActor(agent, run, ownerId), action: 'task.comment',
-            params: { taskId: String(run.taskId), body: escapeCommentText(run.result) },
+            companyId, actor: agentActor(agent, run, ownerId, await nameOfComputer(companyId, run.computerId)), action: 'task.comment',
+            params: { taskId: String(run.taskId), body },
             reason: 'the result of a run on its owner\'s computer', allowedActions: agent.allowedActions,
         });
         const commentId = out && out.result && out.result.commentId ? String(out.result.commentId) : null;
@@ -297,4 +303,4 @@ const markSilent = async (companyId, now = new Date()) => {
     return { marked };
 };
 
-module.exports = { STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, tellOwner, announceWaiting, afterEnd, take, waiting, passes, setState, stampAlive, markSilent };
+module.exports = { STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, tellOwner, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, setState, stampAlive, markSilent };

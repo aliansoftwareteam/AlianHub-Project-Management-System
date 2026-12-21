@@ -13,6 +13,7 @@ const changeNoticeCtrl = require('./changeNoticeController');
 const roleSkillCtrl = require('./roleSkillController');
 const rolePlaybookCtrl = require('./rolePlaybookController');
 const computersCtrl = require('./computersController');
+const choicesCtrl = require('./choicesController');
 const { agentPerimeter } = require('./guard');
 const { setByPerson, decidedByPerson } = require('./personDecides');
 
@@ -81,6 +82,8 @@ exports.init = (app) => {
     app.post('/api/v2/agents/computers/:id/alive', decidedByPerson('agent.computer.manage'), computersCtrl.computerAlive);
     app.delete('/api/v2/agents/computers/:id', decidedByPerson('agent.computer.manage'), computersCtrl.removeComputer);
     app.patch('/api/v2/agents/computers/:id', decidedByPerson('agent.computer.manage'), computersCtrl.renameComputer);
+    app.put('/api/v2/agents/computers/:id/agents/:agentId', decidedByPerson('agent.computer.manage'), computersCtrl.switchAgent);
+    app.get('/api/v2/agents/on-computer', decidedByPerson('agent.computer.manage'), computersCtrl.agentsOnComputer);
     app.get('/api/v2/agents/runs/waiting', decidedByPerson('agent.computer.run'), computersCtrl.waitingRuns);
     app.post('/api/v2/agents/runs/:id/take', decidedByPerson('agent.computer.run'), computersCtrl.takeRun);
     app.post('/api/v2/agents/runs/:id/passes', decidedByPerson('agent.computer.run'), computersCtrl.runPasses);
@@ -126,6 +129,8 @@ exports.init = (app) => {
     app.post('/api/v2/agents/:id/resume', setByPerson('agent.resume'), ctrl.setPaused(false));
     app.post('/api/v2/agents/:id/approve', setByPerson('agent.approve'), ctrl.decideAgent(true));
     app.post('/api/v2/agents/:id/decline', setByPerson('agent.decline'), ctrl.decideAgent(false));
+    app.get('/api/v2/agents/:id/choices', choicesCtrl.getChoices);
+    app.put('/api/v2/agents/:id/choices', setByPerson('agent.choices.edit'), choicesCtrl.putChoices);
     app.get('/api/v2/agents/:id/schedules', schedulesCtrl.listSchedules);
     app.post('/api/v2/agents/:id/schedules', setByPerson('agent.schedule.create'), schedulesCtrl.createSchedule);
     app.put('/api/v2/agents/:id/schedules/:scheduleId', setByPerson('agent.schedule.update'), schedulesCtrl.updateSchedule);

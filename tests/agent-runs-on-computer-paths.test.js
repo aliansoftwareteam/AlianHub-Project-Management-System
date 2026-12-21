@@ -168,4 +168,29 @@ describe('choosing where an agent runs', () => {
         const r = await call(agentsCtrl.createAgent, { uid: OWNER, body: { name: 'Planner', runsOn: 'computer' } });
         expect(r.body.data).toMatchObject({ ownerId: OWNER, runsOn: 'computer' });
     });
+
+    it('a new agent asks before every change and reads by itself', async () => {
+        const r = await call(agentsCtrl.createAgent, { uid: OWNER, body: { name: 'Planner' } });
+        expect(r.body.data.actionChoices).toEqual({ read: 'self', files: 'self', read_apps: 'self', comment: 'ask', draft: 'ask', tasks: 'ask' });
+    });
+});
+
+describe('the PC hears that an agent changed', () => {
+    const socketEmitter = require('../event/socketEventEmitter');
+    const changed = () => socketEmitter.emit.mock.calls.map(([, change]) => change.data).filter((data) => data.kind === 'agents.changed');
+
+    it('when an agent is made to run on a computer, moved there or away, paused and deleted', async () => {
+        await call(agentsCtrl.createAgent, { uid: OWNER, body: { name: 'Planner', runsOn: 'computer' } });
+        await call(agentsCtrl.updateAgent, { uid: OWNER, params: { id: SERVER_AGENT }, body: { runsOn: 'computer' } });
+        await call(agentsCtrl.setPaused(true), { uid: OWNER, params: { id: WRITER } });
+        await call(agentsCtrl.deleteAgent, { uid: OWNER, params: { id: SERVER_AGENT } });
+        expect(changed().map((data) => data.agentId)).toEqual([expect.any(String), SERVER_AGENT, WRITER, SERVER_AGENT]);
+        expect(changed()[1].audiences).toEqual([expect.objectContaining({ ownerId: OWNER }), expect.objectContaining({ ownerId: OWNER })]);
+    });
+
+    it('not for an agent that stays on the server', async () => {
+        await call(agentsCtrl.createAgent, { uid: OWNER, body: { name: 'Planner' } });
+        await call(agentsCtrl.updateAgent, { uid: OWNER, params: { id: SERVER_AGENT }, body: { name: 'Renamed' } });
+        expect(changed()).toEqual([]);
+    });
 });

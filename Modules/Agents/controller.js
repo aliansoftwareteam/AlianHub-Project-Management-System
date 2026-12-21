@@ -44,6 +44,8 @@ const { personDecides, refuse } = require('./personDecides');
 const runStart = require('./runStart');
 const proposalFiling = require('./proposalFiling');
 const { tokenAllowsProject } = require('../../Config/tokenNarrowing');
+const actionChoices = require('./actionChoices');
+const { tellChanged } = require('./computerAgents');
 
 // Every /api/v2/agents route sits behind the company-header JWT check, so the header is the verified tenant.
 const companyOf = (req) => String(req.headers['companyid'] || '');
@@ -267,9 +269,10 @@ exports.createAgent = async (req, res) => {
             type: SCHEMA_TYPE.AGENTS,
             data: {
                 autonomy: 1, spendCapUsd: 30, rateLimitPerDay: DEFAULT_RATE_LIMIT_PER_DAY, paused: false, account: 'workspace', deletedStatusKey: 0, projectIds: [], connectors: [],
-                visibility: audience.VISIBILITY.PRIVATE, ...set, ownerId: actor.userId, ...(asks ? { approval: agentApproval.requested(actor) } : {}),
+                visibility: audience.VISIBILITY.PRIVATE, actionChoices: actionChoices.startingChoices(), ...set, ownerId: actor.userId, ...(asks ? { approval: agentApproval.requested(actor) } : {}),
             },
         }, 'save');
+        tellChanged(companyId, null, saved);
         await revisions.recordCreate(companyId, saved, { actor });
         if (asks) {
             await agentApproval.audit(companyId, actor, { entityType: 'agent', entityId: saved._id, name: saved.name, ip: req.ip || '' });
@@ -315,6 +318,7 @@ exports.updateAgent = async (req, res) => {
         const saveLive = async (set, extra = {}) => {
             const updated = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ _id: oid(req.params.id) }, { $set: { ...set, ...extra } }, { returnDocument: 'after' }] }, 'findOneAndUpdate');
             if (!updated) return { updated: null };
+            tellChanged(companyId, before, updated);
             const { revision } = await revisions.recordSave(companyId, before, updated, { actor, ip });
             return { updated, revision };
         };
@@ -367,10 +371,12 @@ exports.setPaused = (paused) => async (req, res) => {
     try {
         const companyId = companyOf(req);
         if (!companyId || !OBJECT_ID.test(req.params.id)) return fail(res, 'companyId and a valid agent id are required.');
-        if (!(await ownAgentOrRefuse(req, res, companyId, 'Agents cannot pause or resume agents.'))) return undefined;
+        const owned = await ownAgentOrRefuse(req, res, companyId, 'Agents cannot pause or resume agents.');
+        if (!owned) return undefined;
         const set = paused ? { paused: true, pausedReason: String((req.body && req.body.reason) || 'manual').slice(0, 120), pausedAt: new Date() } : { paused: false, pausedReason: null, pausedAt: null };
         const updated = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ _id: oid(req.params.id) }, { $set: set }, { returnDocument: 'after' }] }, 'findOneAndUpdate');
         if (!updated) return fail(res, 'Agent not found.', 404);
+        tellChanged(companyId, owned.agent, updated);
         if (paused) {
             const open = await runs.list(companyId, { status: 'open', agentId: req.params.id });
             for (const r of (open || []).filter((x) => [runs.STATUS.RUNNING, runs.STATUS.QUEUED].includes(x.status))) {
@@ -490,6 +496,7 @@ exports.promoteRevision = async (req, res) => {
         const out = await revisions.promote(ctx.companyId, ctx.agent, n, { actor: ctx.actor, ip: req.ip || '' });
         if (out.error) return fail(res, out.error, out.status || 400, out.errors ? { data: { errors: out.errors } } : undefined);
         if (!out.unchanged && out.revision.requestedApproval) await answerEdit(ctx, out.revision, { approved: true, ip: req.ip || '' });
+        if (out.agent) tellChanged(ctx.companyId, ctx.agent, out.agent);
         return res.send({ status: true, statusText: out.unchanged ? `Revision ${n} is already live.` : `Revision ${n} is live.`, data: { revision: revisionRow(out.revision), from: out.from, agent: out.agent || null } });
     } catch (e) { logger.error(`promoteRevision: ${e.message}`); return fail(res, e.message, 500); }
 };
@@ -525,6 +532,7 @@ exports.decideAgent = (approve) => async (req, res) => {
         await agentApproval.audit(companyId, caller.actor, { decision: approve ? 'approved' : 'declined', entityType: 'agent', entityId: updated._id, name: updated.name, reason, ip: req.ip || '' });
         await agentApproval.notifyDecided(companyId, agentApproval.KIND.AGENT, updated, { actor: caller.actor, to: updated.approval.requestedBy, approved: approve, reason });
         runs.emitAgent(companyId, { agentId: String(updated._id), agent: updated });
+        tellChanged(companyId, updated, updated);
         return res.send({ status: true, statusText: approve ? 'Agent approved. It can start work now.' : 'Agent declined.', data: updated });
     } catch (e) { logger.error(`decideAgent: ${e.message}`); return fail(res, e.message, e.status || 500); }
 };
@@ -538,6 +546,7 @@ exports.rollbackRevision = async (req, res) => {
         if (!n) return fail(res, 'Revision not found.', 404);
         const out = await revisions.rollback(ctx.companyId, ctx.agent, n, { actor: ctx.actor, ip: req.ip || '', note: (req.body || {}).note });
         if (out.error) return fail(res, out.error, out.status || 400, out.errors ? { data: { errors: out.errors } } : undefined);
+        if (out.agent) tellChanged(ctx.companyId, ctx.agent, out.agent);
         return res.send({ status: true, statusText: `Rolled back to revision ${n} as revision ${out.revision.n}.`, data: { revision: revisionRow(out.revision), from: out.from, rollbackOf: out.rollbackOf, agent: out.agent || null } });
     } catch (e) { logger.error(`rollbackRevision: ${e.message}`); return fail(res, e.message, 500); }
 };
@@ -557,6 +566,7 @@ exports.deleteAgent = async (req, res) => {
         await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ _id: agent._id }, { $set: { deletedStatusKey: 1, deletedAt: new Date(), deletedBy: String(actor.userId), paused: true, pausedReason: 'deleted' } }] }, 'updateOne');
         await agentAudit.recordAgentDeleted(companyId, actor, { agentId: String(agent._id), agentName: agent.name, ip: req.ip || '' });
         runs.emitAgent(companyId, { agentId: String(agent._id), deleted: true });
+        tellChanged(companyId, agent, { ...agent, deletedStatusKey: 1 });
         knowledgeMemory.agentDeleted(companyId, String(agent._id));
         return res.send({ status: true, statusText: 'Agent deleted. Its runs and audit history stay.', data: { agentId: String(agent._id) } });
     } catch (e) { logger.error(`deleteAgent: ${e.message}`); return fail(res, e.message, 500); }

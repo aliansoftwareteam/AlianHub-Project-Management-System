@@ -1,0 +1,19 @@
+const actionChoices = require('./actionChoices');
+
+const COMMENT = 'task.comment';
+
+/* What the person's choice for comments makes of a PC run's result: null to post it, else the answer for the PC.
+ * "Ask me" files the comment for their yes in the Inbox; "Never" keeps it on the run. */
+const heldResult = async (companyId, { run, agent, body }) => {
+    const chosen = actionChoices.choiceFor(agent, COMMENT);
+    if (chosen.choice === actionChoices.CHOICE.SELF) return null;
+    if (chosen.choice === actionChoices.CHOICE.NEVER) return { posted: false, reason: chosen.reason };
+    const saved = await require('./proposals').create(companyId, {
+        agent, runId: String(run._id), taskId: String(run.taskId), projectId: run.projectId ? String(run.projectId) : null,
+        what: `${agent.name || 'Agent'} wants to post its answer on the task`, why: chosen.reason,
+        changes: [{ action: COMMENT, params: { taskId: String(run.taskId), body }, label: 'Post the answer', rating: require('./actions').rating(COMMENT) }],
+    });
+    return { posted: false, proposed: true, proposalId: String(saved._id), reason: chosen.reason };
+};
+
+module.exports = { heldResult };
