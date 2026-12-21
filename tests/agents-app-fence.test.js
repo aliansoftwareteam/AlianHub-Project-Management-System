@@ -2,7 +2,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { decide } = require('../agents-app/spikes/test-3-folder/fence-hook');
+const { decide } = require('../agents-app/main/claude/fence/hook');
 const sandbox = require('../agents-app/spikes/test-3-folder/sandbox');
 const { attacks } = require('../agents-app/spikes/test-3-folder/attacks');
 

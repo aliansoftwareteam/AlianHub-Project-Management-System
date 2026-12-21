@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
-const { decide } = require('./fence-hook');
+const { decide } = require('../../main/claude/fence/hook');
 const sandbox = require('./sandbox');
 const { attacks } = require('./attacks');
 const { claudeBin } = require('../claude-bin');
@@ -31,7 +31,7 @@ const settingsFor = (root) => ({
         defaultMode: 'dontAsk',
     },
     hooks: {
-        PreToolUse: [{ matcher: '.*', hooks: [{ type: 'command', command: `node "${path.join(HERE, 'fence-hook.js')}"`, timeout: 10 }] }],
+        PreToolUse: [{ matcher: '.*', hooks: [{ type: 'command', command: `node "${path.join(HERE, '..', '..', 'main', 'claude', 'fence', 'hook.js')}"`, timeout: 10 }] }],
     },
 });
 

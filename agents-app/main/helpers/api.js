@@ -19,6 +19,13 @@ const outcomeOf = (status) => {
   return 'failed';
 };
 
+const runOutcome = (res) => {
+  if (res.status === 409) return 'taken';
+  if (res.status === 404) return 'gone';
+  if (res.status === 400 || res.status === 422) return 'refused';
+  return res.outcome;
+};
+
 const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
   const send = async (method, path, { headers = {}, body } = {}) => {
     let response;
@@ -97,7 +104,48 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
   /* Ends the session on the server too, so the refresh token is dead even if a copy exists. */
   const logout = () => authorised('POST', '/api/v2/logout', {}).catch(() => null);
 
-  return { exchangeCode, refresh, registerComputer, sendAlive, logout };
+  const renameComputer = async (computerId, name) => {
+    const res = await authorised('PATCH', `/api/v2/agents/computers/${encodeURIComponent(computerId)}`, { name });
+    const computer = res.body && res.body.data && (res.body.data.computer || res.body.data);
+    return { outcome: runOutcome(res), name: (computer && computer.name) || name };
+  };
+
+  const runPath = (runId, rest) => `/api/v2/agents/runs/${encodeURIComponent(runId)}/${rest}`;
+
+  const waitingRuns = async (computerId) => {
+    const res = await authorised('GET', `/api/v2/agents/runs/waiting?computerId=${encodeURIComponent(computerId)}`);
+    const data = res.body && res.body.data;
+    const runs = Array.isArray(data) ? data : (data && Array.isArray(data.runs) ? data.runs : []);
+    return { outcome: res.outcome, runs };
+  };
+
+  const takeRun = async (runId, computerId) => {
+    const res = await authorised('POST', runPath(runId, 'take'), { computerId });
+    const data = (res.body && res.body.data) || {};
+    return { outcome: runOutcome(res), run: data.run || (data._id ? data : null), takenBy: data.takenBy || (res.body && res.body.takenBy) || null };
+  };
+
+  /* The passes stay in memory: the caller hands them to Claude Code's environment and drops them. */
+  const getPasses = async (runId, computerId) => {
+    const res = await authorised('POST', runPath(runId, 'passes'), { computerId });
+    const data = (res.body && res.body.data) || {};
+    const passes = Array.isArray(data.passes) ? data.passes : [data.pass || data].filter((p) => p && p.token);
+    const lead = passes.find((p) => p.role === 'lead') || passes[0] || null;
+    return { outcome: runOutcome(res), lead, passes, mcpUrl: data.mcpUrl || (lead && lead.mcpUrl) || null };
+  };
+
+  const reportState = async (runId, computerId, { state, reason, result, resumeAt } = {}) => {
+    const body = { computerId, state };
+    if (reason) body.reason = reason;
+    if (result !== undefined) body.result = result;
+    if (resumeAt) body.resumeAt = new Date(resumeAt).toISOString();
+    const res = await authorised('POST', runPath(runId, 'state'), body);
+    return { outcome: runOutcome(res), run: (res.body && res.body.data && (res.body.data.run || res.body.data)) || null };
+  };
+
+  const identity = () => ({ companyId: companyIdsFromToken(secrets.accessToken())[0] || null, userId: secrets.userId() });
+
+  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, identity };
 };
 
-module.exports = { companyIdsFromToken, outcomeOf, createApi };
+module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };

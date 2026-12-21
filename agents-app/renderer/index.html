@@ -41,15 +41,34 @@
         </div>
       </section>
 
-      <section class="card card--later" aria-labelledby="claude-title">
+      <section class="card" aria-labelledby="claude-title">
         <div class="card__text">
           <h2 class="card__title" id="claude-title" data-i18n="connect.claude.title"></h2>
           <p class="card__body" data-i18n="connect.claude.body"></p>
+          <p class="status" id="claude-status" role="status"></p>
+          <p class="message message--error" id="claude-error" role="alert" hidden></p>
+          <div id="install-ask" hidden>
+            <p class="message" id="install-ask-text" data-i18n="connect.claude.installAsk"></p>
+            <div class="actions">
+              <button class="btn btn--primary" type="button" id="install-yes" aria-describedby="install-ask-text" data-i18n="connect.claude.installYes"></button>
+              <button class="btn btn--outline" type="button" id="install-no" data-i18n="connect.claude.installNo"></button>
+            </div>
+          </div>
+          <details class="ways" id="claude-ways" hidden>
+            <summary data-i18n="connect.claude.otherWays"></summary>
+            <div class="actions">
+              <button class="btn btn--outline" type="button" id="way-console" data-i18n="connect.claude.wayConsole"></button>
+              <button class="btn btn--outline" type="button" id="way-sso" data-i18n="connect.claude.waySso"></button>
+            </div>
+            <p class="card__note" data-i18n="connect.claude.apiKeyNote"></p>
+          </details>
           <p class="card__note" data-i18n="connect.claude.note"></p>
         </div>
         <div class="card__side">
-          <button class="btn btn--primary" type="button" disabled aria-describedby="claude-later" data-i18n="connect.claude.action"></button>
-          <span class="later" id="claude-later" data-i18n="connect.later"></span>
+          <button class="btn btn--primary" type="button" id="claude-sign-in" hidden data-i18n="connect.claude.action"></button>
+          <button class="btn btn--primary" type="button" id="claude-install" hidden data-i18n="connect.claude.install"></button>
+          <button class="btn btn--outline" type="button" id="claude-recheck" hidden data-i18n="connect.claude.checkAgain"></button>
+          <span class="connected" id="claude-connected" hidden><span class="tick" aria-hidden="true"></span><span data-i18n="connect.claude.signedIn"></span></span>
         </div>
       </section>
 
@@ -76,9 +95,25 @@
           <button class="switch" type="button" role="switch" id="start-with-windows" aria-checked="true" aria-labelledby="sww-label" aria-describedby="sww-body"><span class="switch__knob" aria-hidden="true"></span></button>
         </div>
         <div class="row">
-          <div class="row__text">
+          <div class="row__text" id="name-show">
             <span class="row__title" data-i18n="computer.name"></span>
             <span class="row__body" id="computer-name"></span>
+          </div>
+          <button class="btn btn--outline" type="button" id="rename" data-i18n="computer.rename"></button>
+          <form class="rename-form" id="rename-form" novalidate hidden>
+            <label class="field-label" for="rename-field" data-i18n="computer.renameLabel"></label>
+            <div class="field-row">
+              <input class="field" id="rename-field" type="text" maxlength="60" spellcheck="false" aria-describedby="rename-error">
+              <button class="btn btn--primary" type="submit" data-i18n="computer.renameSave"></button>
+              <button class="btn btn--outline" type="button" id="rename-cancel" data-i18n="computer.renameCancel"></button>
+            </div>
+            <p class="message message--error" id="rename-error" role="alert" hidden></p>
+          </form>
+        </div>
+        <div class="row">
+          <div class="row__text">
+            <span class="row__title" data-i18n="computer.jobs"></span>
+            <span class="row__body" id="jobs-status" role="status"></span>
           </div>
         </div>
         <div class="row">

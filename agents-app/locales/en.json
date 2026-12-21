@@ -29,7 +29,26 @@
       "title": "Your AI plan",
       "body": "Use the Claude plan you already pay for. Claude’s own sign-in page opens, so AlianHub never sees your password.",
       "note": "ChatGPT comes next.",
-      "action": "Sign in to Claude"
+      "action": "Sign in to Claude",
+      "checking": "Looking for Claude on this computer…",
+      "notFound": "Claude isn’t on this computer yet.",
+      "install": "Install Claude",
+      "installAsk": "This downloads and runs Anthropic’s own installer for Claude. Go ahead?",
+      "installYes": "Yes, install",
+      "installNo": "Not now",
+      "installing": "Installing Claude… This can take a few minutes.",
+      "installFailed": "Claude couldn’t be installed. Try again, or install it from claude.com.",
+      "found": "Claude {version} is on this computer.",
+      "foundNoVersion": "Claude is on this computer.",
+      "signedIn": "Signed in",
+      "notSignedIn": "Not signed in to Claude yet.",
+      "signingIn": "Finish signing in in the Claude window.",
+      "otherWays": "Other ways to sign in",
+      "wayConsole": "With an Anthropic Console account",
+      "waySso": "With your company’s sign-in",
+      "apiKeyNote": "An API key set on this computer works too.",
+      "planWords": "Your Claude plan can’t do jobs. It needs Claude Pro, Max, Team or Enterprise, or an Anthropic Console account.",
+      "checkAgain": "Check again"
     },
     "folder": {
       "title": "A folder",
@@ -50,7 +69,14 @@
     "version": "Version {version}",
     "signedBuild": "This copy is signed.",
     "unsignedBuild": "This copy is not signed, so Windows can’t confirm it came from Alian Software.",
-    "developmentBuild": "Development copy, not signed."
+    "developmentBuild": "Development copy, not signed.",
+    "rename": "Change",
+    "renameSave": "Save",
+    "renameCancel": "Cancel",
+    "renameLabel": "Name of this computer",
+    "renameFailed": "Couldn’t change the name. Try again.",
+    "renameEmpty": "Type a name of 1 to 60 characters.",
+    "jobs": "Jobs"
   },
   "errors": {
     "empty": "Type your AlianHub address.",
@@ -65,5 +91,19 @@
     "registerFailed": "Couldn’t add this computer to AlianHub. Try again in a moment.",
     "removed": "This computer was removed in AlianHub. Sign in again to add it back.",
     "signedOut": "You were signed out. Sign in again."
+  },
+  "jobs": {
+    "idle": "Waiting for a job.",
+    "notReady": "Jobs start once Claude is signed in on this computer.",
+    "working": "Working on a job.",
+    "resting": "Resting. Your Claude plan is used up until {time}.",
+    "restingNoTime": "Resting until your Claude plan is back.",
+    "restingSignedOut": "Resting until Claude is signed in again.",
+    "signedOut": "Jobs start once you sign in to AlianHub.",
+    "failedClaude": "Claude stopped with an error and couldn’t finish the job.",
+    "failedStart": "Claude couldn’t be started on this computer.",
+    "failedFolder": "The job’s folder couldn’t be made in your agents’ folder.",
+    "failedPlan": "The Claude plan on this computer can’t do jobs. It needs Claude Pro, Max, Team or Enterprise, or an Anthropic Console account.",
+    "noResult": "The job ended without an answer."
   }
 }

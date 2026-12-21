@@ -12,6 +12,9 @@ files:
   - locales/**/*
   - resources/logo.png
   - resources/traylogo.png
+# Claude Code runs the folder fence as its own program, which cannot read inside app.asar.
+asarUnpack:
+  - main/claude/fence/hook.js
 protocols:
   - name: AlianHub Agents
     schemes:

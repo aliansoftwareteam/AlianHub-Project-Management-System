@@ -1,0 +1,146 @@
+const { spawn, execFile } = require('child_process');
+const { createParser } = require('./parser');
+const { fenceSettings } = require('./fence/settings');
+
+const TOOLS = 'Read,Glob,Grep,Edit,Write,Agent';
+const MCP_SERVER = 'alianhub';
+const LEAD_PASS_ENV = 'AH_PASS_LEAD';
+const STDERR_KEEP = 4000;
+
+/* The pass is only ever named here; Claude Code fills it in from its own environment. */
+const mcpConfig = (mcpUrl) => ({
+  mcpServers: { [MCP_SERVER]: { type: 'http', url: mcpUrl, headers: { Authorization: `Bearer \${${LEAD_PASS_ENV}}` } } },
+});
+
+const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, runtime, hookFile }) => {
+  const args = [
+    '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
+    '--forward-subagent-text',
+  ];
+  if (agents && Object.keys(agents).length) args.push('--agents', JSON.stringify(agents));
+  if (mcpUrl) args.push('--mcp-config', JSON.stringify(mcpConfig(mcpUrl)));
+  args.push(
+    '--strict-mcp-config',
+    '--tools', TOOLS,
+    '--permission-mode', 'dontAsk',
+    '--settings', JSON.stringify(fenceSettings({ root, mcpServer: mcpUrl ? MCP_SERVER : null, runtime, hookFile })),
+  );
+  if (model) args.push('--model', String(model));
+  if (resume) args.push('--resume', String(resume));
+  return args;
+};
+
+/* ELECTRON_RUN_AS_NODE lets the fence hook run on the app's own Electron; plain node ignores it. */
+const jobEnv = ({ baseEnv = process.env, pass, root }) => {
+  const env = { ...baseEnv, AH_FENCE_ROOT: root, ELECTRON_RUN_AS_NODE: '1' };
+  delete env.AH_FENCE_LOG;
+  delete env[LEAD_PASS_ENV];
+  if (pass) env[LEAD_PASS_ENV] = pass;
+  return env;
+};
+
+const userMessage = (text) => `${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: String(text) }] }, parent_tool_use_id: null, session_id: '' })}\n`;
+
+const killTree = (pid, { platform = process.platform, execFileImpl = execFile } = {}) => new Promise((resolve) => {
+  if (!pid) return resolve();
+  if (platform === 'win32') {
+    execFileImpl('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => resolve());
+    return undefined;
+  }
+  try { process.kill(pid, 'SIGKILL'); } catch {}
+  return resolve();
+});
+
+/*
+ * Starts one job and keeps its input open. `onEvent` gets every event the parser makes; `done`
+ * settles with the end event once the program has exited.
+ */
+const startJob = ({
+  bin, cwd, root = cwd, mcpUrl, pass, prompt, resume = null, model = null, agents = null,
+  runtime = process.execPath, hookFile, baseEnv = process.env,
+  spawnImpl = spawn, kill = killTree, onEvent = () => {}, onLine = null, log = () => {},
+}) => {
+  if (!bin || !cwd || !prompt) throw new Error('startJob needs bin, cwd and prompt');
+  if (Boolean(mcpUrl) !== Boolean(pass)) throw new Error('startJob needs both mcpUrl and pass, or neither');
+  const parser = createParser({ log });
+  const child = spawnImpl(bin, buildArgs({ root, mcpUrl, resume, model, agents, runtime, hookFile }), {
+    cwd, env: jobEnv({ baseEnv, pass, root }), shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let buffer = '';
+  let stderr = '';
+  let inputOpen = true;
+  let stopped = false;
+
+  const write = (text) => {
+    if (!inputOpen || !child.stdin || child.stdin.destroyed) return false;
+    try {
+      child.stdin.write(text);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const closeInput = () => {
+    if (!inputOpen) return;
+    inputOpen = false;
+    try { child.stdin.end(); } catch {}
+  };
+
+  const emit = (event) => {
+    try { onEvent(event); } catch (error) { log(`an event handler failed: ${error.message}`); }
+    if (event.type === 'end') closeInput();
+  };
+
+  const takeLines = (chunk) => {
+    buffer += chunk;
+    let at;
+    while ((at = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, at);
+      buffer = buffer.slice(at + 1);
+      if (onLine) onLine(line);
+      parser.push(line).forEach(emit);
+    }
+  };
+
+  if (child.stdout) {
+    if (child.stdout.setEncoding) child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => takeLines(String(chunk)));
+  }
+  if (child.stderr) child.stderr.on('data', (chunk) => { stderr = `${stderr}${chunk}`.slice(-STDERR_KEEP); });
+  if (child.stdin && child.stdin.on) child.stdin.on('error', () => { inputOpen = false; });
+
+  const done = new Promise((resolve) => {
+    let settled = false;
+    const settle = (exit) => {
+      if (settled) return;
+      settled = true;
+      if (buffer.trim()) parser.push(buffer).forEach(emit);
+      buffer = '';
+      const hadEnd = Boolean(parser.ended());
+      const end = parser.finish({ ...exit, stderr });
+      if (!hadEnd) emit(end);
+      resolve({ ...end, stopped });
+    };
+    child.on('error', (error) => settle({ code: null, signal: null, error: error.message }));
+    child.on('close', (code, signal) => settle({ code, signal }));
+  });
+
+  write(userMessage(prompt));
+
+  return {
+    pid: child.pid,
+    done,
+    sessionId: () => parser.sessionId(),
+    say: (text) => write(userMessage(text)),
+    stopTask: (taskId) => write(`${JSON.stringify({ type: 'control_request', request_id: `stop-${Date.now()}`, request: { subtype: 'stop_task', task_id: String(taskId) } })}\n`),
+    stop: async () => {
+      stopped = true;
+      closeInput();
+      await kill(child.pid);
+      return done;
+    },
+  };
+};
+
+module.exports = { TOOLS, MCP_SERVER, LEAD_PASS_ENV, mcpConfig, buildArgs, jobEnv, userMessage, killTree, startJob };

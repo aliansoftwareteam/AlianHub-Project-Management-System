@@ -8,6 +8,10 @@ contextBridge.exposeInMainWorld('agents', {
   cancelSignIn: () => ipcRenderer.invoke('agents:cancel-sign-in'),
   signOut: () => ipcRenderer.invoke('agents:sign-out'),
   setStartWithWindows: (enabled) => ipcRenderer.invoke('agents:set-start-with-windows', enabled === true),
+  claudeCheck: () => ipcRenderer.invoke('agents:claude-check'),
+  claudeInstall: (agreed) => ipcRenderer.invoke('agents:claude-install', agreed === true),
+  claudeSignIn: (way) => ipcRenderer.invoke('agents:claude-sign-in', String(way || 'claude')),
+  renameComputer: (name) => ipcRenderer.invoke('agents:rename-computer', String(name || '')),
   onState: (callback) => {
     const listener = (_event, next) => callback(next);
     ipcRenderer.on('agents:state', listener);
