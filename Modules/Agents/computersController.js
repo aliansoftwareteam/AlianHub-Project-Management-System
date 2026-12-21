@@ -85,6 +85,13 @@ exports.runState = handle('runState', async (req, res, companyId) => {
     return answer(res, out, 'Run updated.');
 });
 
+/* POST /api/v2/agents/:agentId/talks  body: { computerId, text } — a free helper's talk, already taken by this PC. */
+exports.startTalk = handle('startTalk', async (req, res, companyId) => {
+    const { computerId, text } = req.body || {};
+    const out = await require('./computerFreeTalk').start(companyId, { ownerId: req.uid, agentId: req.params.agentId, computerId, text, ip: req.ip || '' });
+    return answer(res, out, 'Talk started on this computer.');
+});
+
 /* GET /api/v2/agents/on-computer?computerId= — the agents this PC offers, each with this PC's switch. */
 exports.agentsOnComputer = handle('agentsOnComputer', async (req, res, companyId) => {
     const pc = await computerRuns.ownComputer(companyId, req.uid, (req.query || {}).computerId);

@@ -497,6 +497,7 @@
     },
     "toWhom": "To {name}",
     "waitingReply": "Waiting for the lead to answer",
+    "freeWaiting": "{name} is thinking about your message",
     "empty": "Write something first.",
     "tooLong": "That is too long. Keep it under 4000 letters.",
     "app": {
@@ -515,7 +516,14 @@
       "changeSent": "Your words went to {name}. The new version comes as a new question.",
       "changeLost": "The job that asked has ended, so your words could not reach it. AlianHub keeps them with the old question.",
       "stopped": "{name} stopped. The lead decides how to go on.",
-      "stopFailed": "{name} could not be stopped. It may have finished already."
+      "stopFailed": "{name} could not be stopped. It may have finished already.",
+      "freeBusy": "{name} is working on a job right now. Ask the lead to pass it on.",
+      "freeOff": "{name} is switched off on this computer. Switch it on to talk to it.",
+      "freeNotReady": "Claude is not ready on this computer, so {name} can’t answer yet.",
+      "freeLimit": "Your Claude plan is used up for now, so {name} can’t answer. Try again later.",
+      "freeStopped": "The talk with {name} was stopped.",
+      "freeOneAtATime": "{name} is still answering. Wait for the answer, then send the next message.",
+      "freeFailed": "{name} could not answer. Try again in a moment."
     }
   },
   "closeUp": {

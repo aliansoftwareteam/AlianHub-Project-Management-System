@@ -90,6 +90,7 @@ exports.init = (app) => {
     app.post('/api/v2/agents/runs/:id/take', decidedByPerson('agent.computer.run'), computersCtrl.takeRun);
     app.post('/api/v2/agents/runs/:id/passes', decidedByPerson('agent.computer.run'), computersCtrl.runPasses);
     app.post('/api/v2/agents/runs/:id/state', decidedByPerson('agent.computer.run'), computersCtrl.runState);
+    app.post('/api/v2/agents/:agentId/talks', decidedByPerson('agent.computer.run'), computersCtrl.startTalk);
     app.post('/api/v2/agents/runs/:id/talk', decidedByPerson('agent.computer.run'), computerWorkCtrl.postTalk);
     app.get('/api/v2/agents/runs/:id/talk', decidedByPerson('agent.computer.run'), computerWorkCtrl.getTalk);
     app.get('/api/v2/agents/questions', decidedByPerson('agent.computer.run'), computerWorkCtrl.listQuestions);

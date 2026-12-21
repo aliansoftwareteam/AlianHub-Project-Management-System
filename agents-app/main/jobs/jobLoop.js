@@ -357,7 +357,7 @@ const createJobLoop = ({
       }
       if (list.outcome !== 'ok') return;
       if (status.trouble) setStatus({ trouble: null });
-      const own = list.runs.filter((run) => String(run.computerId || '') === cid && run.status === 'running');
+      const own = list.runs.filter((run) => String(run.computerId || '') === cid && run.status === 'running' && run.trigger !== 'talk');
       const queued = list.runs.filter((run) => run.status === 'queued' && !run.computerId);
       const waiting = queued.filter((run) => run.waitsFor).map((run) => ({ runId: idOf(run), teamId: run.teamId ? String(run.teamId) : null, waitsFor: run.waitsFor }));
       if (!sameList(waiting, status.waiting)) setStatus({ waiting });
@@ -494,7 +494,7 @@ const createJobLoop = ({
     return undefined;
   };
 
-  return { start, halt, check, notice, pause, carryOn, stop, forgetStop, suspend, resumed, forgetWake, forgetEnd, steps, say, stopTask, runningId, paused: () => paused, status: () => ({ ...status }), busy: () => busy };
+  return { start, halt, check, notice, pause, carryOn, stop, forgetStop, suspend, resumed, forgetWake, forgetEnd, steps, say, stopTask, runningId, paused: () => paused, status: () => ({ ...status }), busy: () => busy, model: () => model };
 };
 
 module.exports = { PHASE, POLL_MS, OFFLINE_RETRY_MS, RESUME_PROMPT, promptFor, idOf, createFileTracker, createJobLoop };

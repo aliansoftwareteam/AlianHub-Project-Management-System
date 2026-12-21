@@ -9501,6 +9501,7 @@ export default {
         "agent_approval_decided": "Approved or declined an agent, change or skill",
         "agent_egress_refused": "Blocked an agent from reaching a site",
         "agent_egress_allowlist": "Changed the sites agents may reach",
+        "agent_talk_started": "Started a talk with an agent on a computer",
         "audit_amended": "Added to an earlier record",
         "audit_person_redacted": "Removed a person's details from the audit log",
         "instance_audit_redact_person": "Asked to remove a person's details from the audit log",

@@ -23,6 +23,7 @@ const EVENTS = Object.freeze({
     'agent.approval_decided': 'Approved or declined an agent, change or skill',
     'agent.egress_refused': 'Blocked an agent from reaching a site',
     'agent.egress_allowlist': 'Changed the sites agents may reach',
+    'agent.talk_started': 'Started a talk with an agent on a computer',
     'audit.amended': 'Added to an earlier record',
     'audit.person_redacted': 'Removed a person\'s details from the audit log',
     'instance.audit_redact_person': 'Asked to remove a person\'s details from the audit log',

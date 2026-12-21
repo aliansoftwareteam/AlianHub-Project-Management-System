@@ -219,6 +219,13 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
     return { outcome: runOutcome(res), turn: dataOf(res).turn || null };
   };
 
+  /* A free helper's own talk: the server answers with a run already taken by this PC, then getPasses gives its pass. */
+  const startTalk = async (agentId, computerId, text) => {
+    const res = await authorised('POST', `/api/v2/agents/${encodeURIComponent(agentId)}/talks`, { computerId, text });
+    const data = dataOf(res);
+    return { outcome: runOutcome(res), code: (res.body && res.body.code) || null, run: data.run || null, agent: data.agent || null };
+  };
+
   const listApps = async () => {
     const res = await authorised('GET', '/api/v2/agents/apps');
     const data = dataOf(res);
@@ -233,7 +240,7 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
 
   const identity = () => ({ companyId: companyIdsFromToken(secrets.accessToken())[0] || null, userId: secrets.userId() });
 
-  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listTeams, draftTeam, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, listApps, switchApp, identity };
+  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listTeams, draftTeam, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, identity };
 };
 
 module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };

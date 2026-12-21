@@ -4,6 +4,10 @@ const { KIND } = require('../claude/parser');
 
 const TEXT_MAX = 4000;
 const ENTRIES_KEPT = 150;
+const FREE_WORDS = Object.freeze({
+  helperBusy: 'talk.app.freeBusy', off: 'talk.app.freeOff', notReady: 'talk.app.freeNotReady',
+  limit: 'talk.app.freeLimit', stopped: 'talk.app.freeStopped', oneAtATime: 'talk.app.freeOneAtATime',
+});
 
 const fill = (text, params = {}) => String(text || '').replace(/\{(\w+)\}/g, (match, name) => (params[name] === undefined ? match : String(params[name])));
 
@@ -24,10 +28,11 @@ const changeText = (words) => `The person answered your question with "Change it
 
 /*
  * The "Talk to your team" panel (F10) as main-process state, so the window, the tray window and
- * pop-ups all use it. `jobs` is the job loop; `onChange(snapshot)` is called after every change.
+ * pop-ups all use it. `jobs` is the job loop; `freeTalk` (./freeTalk) answers a helper that is not in the running job;
+ * `onChange(snapshot)` is called after every change.
  */
 const createTalk = ({
-  jobs, api, computerId = () => null, giveTeamJob = null, closeUp = null, words = strings,
+  jobs, api, computerId = () => null, giveTeamJob = null, closeUp = null, freeTalk = null, words = strings,
   now = Date.now, onChange = () => {}, log = () => {},
 }) => {
   let runId = null;
@@ -35,10 +40,12 @@ const createTalk = ({
   let awaiting = null;
   let queue = [];
   let counter = 0;
+  let asking = null;
+  let freeWork = Promise.resolve();
 
   const t = (key, params) => fill(lookup(words, key), params);
 
-  const snapshot = () => ({ runId, entries: entries.slice(), awaitingReply: Boolean(awaiting), queued: queue.length });
+  const snapshot = () => ({ runId, entries: entries.slice(), awaitingReply: Boolean(awaiting), queued: queue.length, asking: asking ? { ...asking } : null });
 
   const changed = () => {
     try { onChange(snapshot()); } catch (error) { log(`a talk handler failed: ${error.message}`); }
@@ -69,7 +76,7 @@ const createTalk = ({
     const status = jobs.status();
     if (status.runId && status.runId !== runId) {
       runId = status.runId;
-      entries = entries.filter((e) => e.from === 'app');
+      entries = entries.filter((e) => e.from === 'app' || e.free);
       awaiting = null;
       queue = [];
     }
@@ -124,6 +131,28 @@ const createTalk = ({
     return { outcome: 'unknown' };
   };
 
+  /* The helper answers as itself in its own short conversation; the panel shows the answer when it comes. */
+  const askFree = (agentId, name, said) => {
+    if (asking) {
+      app(FREE_WORDS.oneAtATime, { name: asking.name });
+      changed();
+      return { outcome: 'oneAtATime' };
+    }
+    asking = { agentId, name };
+    changed();
+    freeWork = freeTalk.ask({ agentId, text: said })
+      .catch((error) => ({ outcome: 'failed', error }))
+      .then((answer) => {
+        asking = null;
+        const who = answer.name || name;
+        if (answer.outcome === 'answered') add({ from: 'agent', free: true, reply: true, agentId, agentKey: agentId, agentName: who, text: answer.text });
+        else add({ from: 'app', free: true, key: FREE_WORDS[answer.outcome] || 'talk.app.freeFailed', params: { name: who }, text: t(FREE_WORDS[answer.outcome] || 'talk.app.freeFailed', { name: who }) });
+        changed();
+        return answer;
+      });
+    return { outcome: 'asking' };
+  };
+
   /* A quick button: the app's own answers, or "Make it shorter" sent like typed words. */
   const quick = async (kind, { to = 'lead', teamId = null, name = '' } = {}) => {
     follow();
@@ -144,7 +173,8 @@ const createTalk = ({
     const ofThisTeam = team && (!teamId || String(team.teamId || '') === String(teamId));
     const target = to === 'lead' ? (ofThisTeam ? leadOf() : null) : (ofThisTeam ? memberById(to) : null);
     const toName = (target && target.name) || name || (to === 'lead' ? t('talk.lead') : '');
-    add({ from: 'person', to: { agentId: to === 'lead' ? (target && target.agentId) || null : to, name: toName }, text: said });
+    const free = Boolean(freeTalk) && to !== 'lead' && !target && !command;
+    add({ from: 'person', to: { agentId: to === 'lead' ? (target && target.agentId) || null : to, name: toName }, text: said, ...(free ? { free } : {}) });
 
     if (command) {
       const answered = await answerCommand(command);
@@ -180,6 +210,8 @@ const createTalk = ({
       changed();
       return { outcome: 'passOn', delivered: how };
     }
+
+    if (free) return askFree(String(to), toName, said);
 
     app('talk.app.notYet', { name: toName });
     changed();
@@ -247,7 +279,9 @@ const createTalk = ({
     changed();
   };
 
-  return { send, quick, relay, stopAgent, step, everyoneText, snapshot, clear };
+  const freeSettled = () => freeWork;
+
+  return { send, quick, relay, stopAgent, step, everyoneText, snapshot, clear, freeSettled };
 };
 
 module.exports = { TEXT_MAX, commandOf, createTalk };

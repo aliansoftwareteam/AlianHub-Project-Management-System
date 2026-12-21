@@ -14,6 +14,8 @@ const REASON_MAX = 500;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const NOTE = Object.freeze({ WAITING: 'run.waiting', STOP: 'run.stop', REMOVED: 'computer.removed' });
 const { STATUS } = runs;
+/* A free helper's talk (./computerFreeTalk): never a job the PC picks up, and its answer is never posted on a task. */
+const TALK = 'talk';
 
 const REFUSAL = Object.freeze({
     RUN_NOT_FOUND: 'Run not found.',
@@ -192,7 +194,7 @@ const waiting = async (companyId, { ownerId, computerId }) => {
     const { isOn } = require('./computerAgents');
     const onHere = (agents || []).filter((a) => isOn(pc.computer, a, ownerId)).map((a) => String(a._id));
     const rows = await runQuery(companyId, [{
-        runsOn: runs.RUNS_ON.COMPUTER,
+        runsOn: runs.RUNS_ON.COMPUTER, trigger: { $ne: TALK },
         $or: [{ status: STATUS.QUEUED, computerId: null, agentId: { $in: onHere } }, { status: STATUS.RUNNING, computerId: String(pc.computer._id) }],
     }, {}, { sort: { startedAt: 1 }, limit: 200 }], 'find');
     const waitsFor = async (row) => (row.status === STATUS.QUEUED ? busyWith(companyId, row) : null);
@@ -260,6 +262,7 @@ const agentActor = (agent, run, ownerId, computerName) => ({
 
 /* Through the one path every agent's change takes (./actions), so the comment is the agent's, held to its rights. */
 const postResult = async (companyId, run, ownerId) => {
+    if (run.trigger === TALK) return { posted: false, reason: 'A talk with the person is kept on the run only.' };
     if (!run.taskId) return { posted: false, reason: 'The run has no task.' };
     const agent = await agentOf(companyId, run.agentId);
     if (!agent) return { posted: false, reason: 'The run\'s agent was deleted.' };
@@ -367,4 +370,4 @@ const markSilent = async (companyId, now = new Date()) => {
     return { marked };
 };
 
-module.exports = { STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, viewOf, tellOwner, ownedRun, ownerOfRun, textOf, taskOf, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, setState, stampAlive, markSilent };
+module.exports = { TALK, STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, viewOf, tellOwner, ownedRun, ownerOfRun, textOf, taskOf, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, setState, stampAlive, markSilent };

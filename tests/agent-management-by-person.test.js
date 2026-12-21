@@ -290,6 +290,7 @@ const REFUSED_BY_THEIR_OWN_RULE = [
     'POST /api/v2/agents/runs/:id/take',
     'POST /api/v2/agents/runs/:id/passes',
     'POST /api/v2/agents/runs/:id/state',
+    'POST /api/v2/agents/:agentId/talks',
     'POST /api/v2/agents/runs/:id/talk',
     'POST /api/v2/agents/proposals/:id/change',
     'PUT /api/v2/agents/:agentId/apps/:appKey',

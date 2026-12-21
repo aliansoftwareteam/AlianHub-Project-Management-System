@@ -2852,6 +2852,7 @@
     "AuditEvents.agent_session_unresponsive": "An outside agent stopped answering",
     "AuditEvents.agent_standing_approval_ended": "Ended an \"Always do this\" approval",
     "AuditEvents.agent_standing_approval_made": "Turned on \"Always do this\" for an agent",
+    "AuditEvents.agent_talk_started": "Started a talk with an agent on a computer",
     "AuditEvents.agent_workspace_policy_changed": "Changed what agents may do in the workspace",
     "AuditEvents.ai_instruction_pattern_added": "Added a pattern for spotting hidden instructions",
     "AuditEvents.ai_instruction_pattern_removed": "Removed a pattern for spotting hidden instructions",

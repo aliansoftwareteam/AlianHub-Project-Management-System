@@ -21,6 +21,7 @@ const { createJobStore } = require('./jobs/jobStore');
 const { createJobLoop } = require('./jobs/jobLoop');
 const { createCloseUp } = require('./jobs/closeUp');
 const { createTalk } = require('./jobs/talk');
+const { createFreeTalk } = require('./jobs/freeTalk');
 const { createQuestions } = require('./jobs/questions');
 const { clampAtOnce } = require('./claude/team');
 const { startFpsProbe } = require('./jobs/fpsProbe');
@@ -193,11 +194,26 @@ const rosterName = (key) => {
 
 const closeUp = createCloseUp({ nameOf: rosterName });
 
+const freeTalk = createFreeTalk({
+  api,
+  computerId: () => settings.get('computerId'),
+  ready: () => claude.ready(),
+  rootFolder: agentsFolder,
+  startJob: (options) => startJob({ ...options, log: (message) => log.info(`talk: ${message}`) }),
+  model: () => jobLoop.model(),
+  mcpUrlFallback: () => {
+    const { companyId } = api.identity();
+    return companyId ? `${settings.get('workspace')}/mcp?companyId=${companyId}` : null;
+  },
+  log: (message) => log.info(message),
+});
+
 const talk = createTalk({
   jobs: jobLoop,
   api,
   computerId: () => settings.get('computerId'),
   closeUp,
+  freeTalk,
   giveTeamJob: async (teamId, text) => {
     const given = await api.giveTeamJob(teamId, text);
     if (given.outcome === 'ok') {
@@ -291,7 +307,10 @@ const agentsSoon = () => {
   }, AGENTS_DEBOUNCE_MS);
 };
 
-const pauseEveryone = () => jobLoop.pause().catch((error) => log.error(`pausing failed: ${error.message}`));
+const pauseEveryone = () => {
+  freeTalk.stop().catch((error) => log.warn(`ending a talk failed: ${error.message}`));
+  return jobLoop.pause().catch((error) => log.error(`pausing failed: ${error.message}`));
+};
 const carryOn = () => jobLoop.carryOn().catch((error) => log.error(`carrying on failed: ${error.message}`));
 
 const liveNotes = createLiveNotes({
@@ -311,6 +330,8 @@ const startWork = () => {
 
 const stopWork = async () => {
   liveNotes.disconnect();
+  await freeTalk.stop().catch(() => null);
+  freeTalk.forget();
   await jobLoop.halt();
 };
 
@@ -752,7 +773,7 @@ app.on('before-quit', (event) => {
   if (haltedForQuit) return;
   event.preventDefault();
   haltedForQuit = true;
-  jobLoop.halt().catch(() => null).finally(() => app.quit());
+  Promise.all([freeTalk.stop().catch(() => null), jobLoop.halt().catch(() => null)]).finally(() => app.quit());
 });
 
 app.on('window-all-closed', () => {});

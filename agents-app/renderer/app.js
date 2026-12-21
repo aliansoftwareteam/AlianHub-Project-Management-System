@@ -1185,6 +1185,7 @@
       note ? el('div', { className: 'talk__note' }, [el('p', { className: 'talk__note-label', text: t('talk.jobNote') }), el('p', { className: 'talk__note-text', text: note })]) : null,
       ...shown.map(entryNode),
       liveJob && talkSnap.awaitingReply ? el('p', { className: 'talk__waiting', text: t('talk.waitingReply') }) : null,
+      talkSnap.asking ? el('p', { className: 'talk__waiting', text: t('talk.freeWaiting', { name: talkSnap.asking.name }) }) : null,
     ].filter(Boolean));
     const asked = liveJob ? questionsNow().find((q) => q.runId === live.runId) : null;
     const askKey = asked ? `${asked.proposalId}:${uiVersion}` : null;

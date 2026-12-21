@@ -16,6 +16,28 @@ Every answer is `{ status, statusText, data }`. Errors are `{ status: false, sta
 - Socket note `{ kind: 'run.talk', companyId, runId, agentId }` goes to the owner's sockets after each turn.
 - **Not done:** AlianHub's agent chat (`chatAgents`) does not show these turns yet. Its threads are comment tasks, and a person's comment there makes a server agent answer. Showing the turns would mean a new kind of comment that is read but not answered, which is a larger change. The web can use `GET /runs/:id/talk`.
 
+## F10.2 — a free helper's own talk
+
+Tests: `tests/agent-computer-free-talk.test.js`.
+
+- `POST /api/v2/agents/:agentId/talks` with body `{ computerId, text }` answers `{ run, agent }`.
+  - `run` has the shape of a job from `GET /runs/waiting`, with `trigger: 'talk'`, `status: 'running'`, `computerId` = this PC, no task, no team and no helpers. It is already taken by this PC.
+  - `agent = { _id, name, description, model }`. The app uses `description` as the helper's own instructions.
+  - Then the PC calls `POST /runs/:id/passes` as for any job. It gets one pass (`role: 'lead'`): this agent's own, with its own actions and projects.
+  - The turns go to `POST /runs/:id/talk` as for a job.
+  - The PC ends the talk with `POST /runs/:id/state`: `done` with `result`, or `failed` with `reason`. Its pass ends with it. A `done` talk posts nothing on any task: the answer is `comment: { posted: false }`, and the result stays on the run.
+  - `text` is 1–4000 characters. Otherwise 400 `code: 'text'`. It is kept on the run as the talk's first words.
+  - Errors:
+    - The agent is not the caller's own, not a computer agent, or deleted: 404.
+    - The PC is someone else's: 404. A removed PC: 410. No `computerId`: 400.
+    - The agent is switched off on this PC: 403 `code: 'agent_off'`.
+    - The agent is in any running computer run, as lead or helper, or already in a talk: 409 `code: 'agent_busy'`.
+    - Anything `runs.canStart` refuses (the agent is paused or not approved, AI is off, the daily limit is reached…): 409, with its `code` if it has one.
+    - A token of any kind: 403 (`agent.computer.run`, like the other PC routes).
+- A running talk counts in the busy rule. A team job with the talking agent in it waits (409 `agent_busy` on take) until the talk ends.
+- A talk is never offered in `GET /runs/waiting`, so the job loop does not pick it up.
+- Audited as `agent.talk_started`, with the agent and the PC.
+
 ## F11 — questions
 
 ### `GET /api/v2/agents/questions?computerId=<this PC>`
