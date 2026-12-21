@@ -247,8 +247,7 @@ const matches = (...fields) => !q.value || fields.some((f) => norm(f).includes(q
 
 const to = (name, extra = {}) => ({ name, params: { cid: cid.value, ...(extra.params || {}) }, query: extra.query });
 const allowed = (key) => { const r = checkPermission(key); return r !== null && r !== undefined; };
-const timeOn = computed(() => getters['plugins/timeTrackingOn'] !== false);
-const timesheetRoute = () => (timeOn.value ? ['User Timesheet', 'project Timesheet', 'Workload Timesheet', 'Tracker Timesheet'].find((n) => router.hasRoute(n)) || null : null);
+const timesheetRoute = () => ['User Timesheet', 'project Timesheet', 'Workload Timesheet', 'Tracker Timesheet'].find((n) => router.hasRoute(n)) || null;
 
 const NAV = computed(() => [
     { key: 'home', label: t('Shell.home'), icon: 'home', route: 'Home' },
@@ -261,14 +260,14 @@ const NAV = computed(() => [
     { key: 'pages', label: t('Shell.docs'), icon: 'docs', route: 'Pages' },
     { key: 'dash', label: t('Shell.dash'), icon: 'dash', route: 'Dashboards' },
     { key: 'time', label: t('Shell.time'), icon: 'time', route: timesheetRoute() },
-    { key: 'approvals', label: t('Time.approvals'), icon: 'checkSquare', route: 'Approvals', sub: t('Shell.time'), show: timeOn.value && canApprove(getters['settings/companyUserDetail']) },
+    { key: 'approvals', label: t('Time.approvals'), icon: 'checkSquare', route: 'Approvals', sub: t('Shell.time'), show: canApprove(getters['settings/companyUserDetail']) },
     { key: 'ask', label: t('Palette.action_ask'), icon: 'ai', route: 'AiAsk' },
     { key: 'settings', label: t('settingslider.Settings'), icon: 'settings', route: 'Setting' },
     { key: 'members', label: t('settingslider.Members'), icon: 'members', route: 'Members', sub: t('settingslider.Settings') },
     { key: 'teams', label: t('Inbox.nav_teams'), icon: 'members', route: 'Teams', sub: t('settingslider.Settings') },
     { key: 'integrations', label: t('Header.Integrations'), icon: 'integrations', route: 'Integrations', sub: t('settingslider.Settings') },
     { key: 'notifications', label: t('Inbox.nav_notifications'), icon: 'bell', route: 'Notifications', sub: t('settingslider.Settings') },
-    { key: 'tracking', label: t('Inbox.nav_time_tracking'), icon: 'time', route: 'Time Tracking', sub: t('settingslider.Settings'), show: timeOn.value },
+    { key: 'tracking', label: t('Inbox.nav_time_tracking'), icon: 'time', route: 'Time Tracking', sub: t('settingslider.Settings') },
     { key: 'profile', label: t('Settings.nav_my_settings'), icon: 'user', route: 'My Profile', sub: t('settingslider.Settings') },
     { key: 'security', label: t('Inbox.nav_security'), icon: 'shield', route: 'Security & Permissions', sub: t('settingslider.Settings') },
     { key: 'audit', label: t('Audit.title'), icon: 'audit', route: 'AuditLog' },

@@ -26,7 +26,6 @@ const { escapeCommentText } = require('../Comments/helpers/plainText');
 const { isPeriodLocked } = require('../TimesheetApproval/helpers/lockGuard');
 const { canPostToThread } = require('../Comments/helpers/threadWriteAccess');
 const commentReplies = require('./commentReplies');
-const timeTracking = require('../Plugins/helpers/timeTracking');
 const { nonMembersOf, NOT_A_MEMBER } = require('../../Config/companyMembers');
 const { cannotOpen, CANNOT_OPEN_PROJECT } = require('../../Config/projectPeople');
 const { canCreatePageIn } = require('../Pages/helpers/pageAccess');
@@ -571,8 +570,6 @@ const pauseOverProposal = async (companyId, actor, { action, params, approved, c
  * proposal's `{ source, edited }`, which a part of a plan does not carry. */
 const perform = async ({ companyId, actor, action, params = {}, reason = '', cost = null, ip = '', allowedActions, decision = null, depth = 0, taint = null, approved = false, approvedBy = '', proposal = null }) => {
     await liveStep(companyId, actor, { action, params, ip, taint });
-    const timeOff = await timeTracking.agentRefusal(companyId, action);
-    if (timeOff) throw await refusal(companyId, actor, { action, params, reason: timeOff, ip, taint });
     if (decision && decision.decision === 'refuse') throw await refusal(companyId, actor, { action, params, reason: decision.reason, ip, taint });
     const check = registry.evaluate(action, params, { allowedActions });
     if (!check.allowed) throw await refusal(companyId, actor, { action, params, reason: await pauseOverProposal(companyId, actor, { action, params, approved, check }), ip, taint });
@@ -625,8 +622,6 @@ const perform = async ({ companyId, actor, action, params = {}, reason = '', cos
 /* Reads still go through the registry so a refusal is logged the same way. */
 const authorizeRead = async ({ companyId, actor, action, params = {}, ip = '', allowedActions, opens = null }) => {
     await liveStep(companyId, actor, { action, params, ip });
-    const timeOff = await timeTracking.agentRefusal(companyId, action);
-    if (timeOff) throw await refusal(companyId, actor, { action, params, reason: timeOff, ip });
     const check = registry.evaluate(action, params, { allowedActions });
     if (!check.allowed) throw await refusal(companyId, actor, { action, params, reason: check.reason, ip });
     // `opens` says whether the caller can open what `params` names. What it cannot open is judged as an id that names nothing is.

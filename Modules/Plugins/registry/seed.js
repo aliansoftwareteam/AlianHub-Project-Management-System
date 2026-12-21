@@ -29,35 +29,6 @@ const SEED_PLUGINS = [
         hooks: [],
         appUrl: '',
     },
-    {
-        pluginId: 'alianhub-time-tracking',
-        name: 'Time Tracking',
-        description: 'Timers and manual time on tasks, weekly timesheets with approval, workload and tracker sheets, daily reminders and the desktop tracker. Turning it off hides all of it and stops agents logging time; time already logged is kept.',
-        author: 'Alian Software',
-        authorUrl: 'https://alianhub.com',
-        icon: 'timer',
-        category: 'productivity',
-        pluginType: 'feature',
-        latestVersion: '1.0.0',
-        minAppVersion: '14.36.0',
-        permissions: ['tasks:read'],
-        entryPoints: { frontend: true, backend: true },
-        projectToggle: false,
-        featured: false,
-        tags: ['time', 'timer', 'timesheet', 'approval', 'tracker', 'billable', 'hours'],
-        settingsPanel: {
-            label: 'Marketplace.plugin_time_tracking',
-            fields: [
-                { key: 'MCP_TOOLS_TIME', type: 'boolean', label: 'Marketplace.time_agent_access', help: 'Marketplace.time_agent_access_help', default: true },
-            ],
-        },
-        changelog: [
-            { version: '1.0.0', date: '2026-12-16', changes: 'Time tracking becomes a bundled plugin that an admin can turn off for the whole workspace.' },
-        ],
-        widgets: [],
-        hooks: [],
-        appUrl: '',
-    },
 ];
 
 module.exports = { SEED_PLUGINS };

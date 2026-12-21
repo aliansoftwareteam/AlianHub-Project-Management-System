@@ -1,5 +1,4 @@
 import { apiRequest } from '@/services';
-import { timeTrackingOn } from '@/plugins/timeTracking';
 
 export default {
     namespaced: true,
@@ -13,7 +12,6 @@ export default {
         allPlugins: (state) => state.list,
         activePlugins: (state) => state.list.filter((p) => p.status === 'active'),
         pluginById: (state) => (id) => state.list.find((p) => p.pluginId === id) || null,
-        timeTrackingOn,
         featurePlugins: (state) => state.list.filter((p) => p.status === 'active' && (p.pluginType || 'feature') === 'feature'),
         appPlugins: (state) => state.list.filter((p) => p.status === 'active' && p.pluginType === 'app'),
         sidebarItems: (state) => state.list

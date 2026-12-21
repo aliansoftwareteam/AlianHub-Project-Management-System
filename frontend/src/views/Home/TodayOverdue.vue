@@ -85,7 +85,7 @@
                                 <p class="hc-hint hc-personal__hint">{{ $t('Home.personal_hint') }}</p>
                                 <router-link class="hc-personal__open" :to="{ name: 'PersonalList', params: { cid: companyId } }">{{ $t('Home.open') }}</router-link>
                             </section>
-                            <TimerChip v-if="getters['plugins/timeTrackingOn'] !== false" />
+                            <TimerChip />
                         </div>
                     </div>
                 </div>
