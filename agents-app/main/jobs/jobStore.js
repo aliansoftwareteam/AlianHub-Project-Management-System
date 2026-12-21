@@ -1,7 +1,7 @@
 const nodeFs = require('fs');
 const path = require('path');
 
-const KEPT = ['runId', 'sessionId', 'folder', 'restingUntil', 'restReason', 'finished'];
+const KEPT = ['runId', 'sessionId', 'folder', 'restingUntil', 'restReason', 'finished', 'files'];
 
 /* The job this PC has taken, so a restart carries on instead of starting over. Never a pass. */
 const createJobStore = ({ file, fs = nodeFs }) => {

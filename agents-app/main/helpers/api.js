@@ -21,6 +21,7 @@ const outcomeOf = (status) => {
 
 const runOutcome = (res) => {
   if (res.status === 409) return 'taken';
+  if (res.status === 403) return 'refused';
   if (res.status === 404) return 'gone';
   if (res.status === 400 || res.status === 422) return 'refused';
   return res.outcome;
@@ -143,9 +144,41 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
     return { outcome: runOutcome(res), run: (res.body && res.body.data && (res.body.data.run || res.body.data)) || null };
   };
 
+  const dataOf = (res) => (res.body && res.body.data) || {};
+
+  const agentsOnComputer = async (computerId) => {
+    const res = await authorised('GET', `/api/v2/agents/on-computer?computerId=${encodeURIComponent(computerId)}`);
+    const { agents } = dataOf(res);
+    return { outcome: runOutcome(res), agents: Array.isArray(agents) ? agents : [] };
+  };
+
+  const switchAgent = async (computerId, agentId, on) => {
+    const res = await authorised('PUT', `/api/v2/agents/computers/${encodeURIComponent(computerId)}/agents/${encodeURIComponent(agentId)}`, { on: on === true });
+    return { outcome: runOutcome(res), agent: dataOf(res).agent || null };
+  };
+
+  const choicesPath = (agentId) => `/api/v2/agents/${encodeURIComponent(agentId)}/choices`;
+
+  const getChoices = async (agentId) => {
+    const res = await authorised('GET', choicesPath(agentId));
+    return { outcome: runOutcome(res), choices: res.outcome === 'ok' ? dataOf(res) : null };
+  };
+
+  /* `{ choices: { kind: choice } }` or `{ askAll: true }`; the server refuses a locked kind. */
+  const saveChoices = async (agentId, body) => {
+    const res = await authorised('PUT', choicesPath(agentId), body);
+    return { outcome: runOutcome(res), choices: res.outcome === 'ok' ? dataOf(res) : null };
+  };
+
+  /* A person's stop, the same as Stop in AlianHub: the run ends as stopped and its passes end. */
+  const stopRun = async (runId) => {
+    const res = await authorised('POST', `/api/v2/agents/runs/${encodeURIComponent(runId)}/stop`, {});
+    return { outcome: runOutcome(res) };
+  };
+
   const identity = () => ({ companyId: companyIdsFromToken(secrets.accessToken())[0] || null, userId: secrets.userId() });
 
-  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, identity };
+  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, identity };
 };
 
 module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };

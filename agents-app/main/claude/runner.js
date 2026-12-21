@@ -31,8 +31,8 @@ const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, r
 };
 
 /* ELECTRON_RUN_AS_NODE lets the fence hook run on the app's own Electron; plain node ignores it. */
-const jobEnv = ({ baseEnv = process.env, pass, root }) => {
-  const env = { ...baseEnv, AH_FENCE_ROOT: root, ELECTRON_RUN_AS_NODE: '1' };
+const jobEnv = ({ baseEnv = process.env, pass, root, copiesRoot = root }) => {
+  const env = { ...baseEnv, AH_FENCE_ROOT: root, AH_COPIES_ROOT: copiesRoot, ELECTRON_RUN_AS_NODE: '1' };
   delete env.AH_FENCE_LOG;
   delete env[LEAD_PASS_ENV];
   if (pass) env[LEAD_PASS_ENV] = pass;
@@ -41,10 +41,18 @@ const jobEnv = ({ baseEnv = process.env, pass, root }) => {
 
 const userMessage = (text) => `${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: String(text) }] }, parent_tool_use_id: null, session_id: '' })}\n`;
 
-const killTree = (pid, { platform = process.platform, execFileImpl = execFile } = {}) => new Promise((resolve) => {
+const KILL_WAIT_MS = 1500;
+
+/* Pause must end every program of a job within 2 s, so taskkill gets 1.5 s before the parent is killed directly. */
+const killTree = (pid, { platform = process.platform, execFileImpl = execFile, waitMs = KILL_WAIT_MS } = {}) => new Promise((resolve) => {
   if (!pid) return resolve();
   if (platform === 'win32') {
-    execFileImpl('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => resolve());
+    execFileImpl('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: waitMs }, (error) => {
+      if (error) {
+        try { process.kill(pid, 'SIGKILL'); } catch {}
+      }
+      resolve();
+    });
     return undefined;
   }
   try { process.kill(pid, 'SIGKILL'); } catch {}
@@ -56,7 +64,7 @@ const killTree = (pid, { platform = process.platform, execFileImpl = execFile } 
  * settles with the end event once the program has exited.
  */
 const startJob = ({
-  bin, cwd, root = cwd, mcpUrl, pass, prompt, resume = null, model = null, agents = null,
+  bin, cwd, root = cwd, copiesRoot = root, mcpUrl, pass, prompt, resume = null, model = null, agents = null,
   runtime = process.execPath, hookFile, baseEnv = process.env,
   spawnImpl = spawn, kill = killTree, onEvent = () => {}, onLine = null, log = () => {},
 }) => {
@@ -64,7 +72,7 @@ const startJob = ({
   if (Boolean(mcpUrl) !== Boolean(pass)) throw new Error('startJob needs both mcpUrl and pass, or neither');
   const parser = createParser({ log });
   const child = spawnImpl(bin, buildArgs({ root, mcpUrl, resume, model, agents, runtime, hookFile }), {
-    cwd, env: jobEnv({ baseEnv, pass, root }), shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+    cwd, env: jobEnv({ baseEnv, pass, root, copiesRoot }), shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
   });
   let buffer = '';
   let stderr = '';
@@ -143,4 +151,4 @@ const startJob = ({
   };
 };
 
-module.exports = { TOOLS, MCP_SERVER, LEAD_PASS_ENV, mcpConfig, buildArgs, jobEnv, userMessage, killTree, startJob };
+module.exports = { KILL_WAIT_MS, TOOLS, MCP_SERVER, LEAD_PASS_ENV, mcpConfig, buildArgs, jobEnv, userMessage, killTree, startJob };

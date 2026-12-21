@@ -1,5 +1,6 @@
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, safeStorage, shell } = require('electron');
 const { execFile } = require('child_process');
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const strings = require('../locales/en.json');
@@ -18,9 +19,18 @@ const { createClaude } = require('./claude');
 const { startJob } = require('./claude/runner');
 const { createJobStore } = require('./jobs/jobStore');
 const { createJobLoop } = require('./jobs/jobLoop');
+const folders = require('./helpers/folder');
+const copies = require('./helpers/copies');
+const { createRecords } = require('./helpers/records');
+const support = require('./helpers/support');
 
 const PRODUCT_NAME = strings.app.name;
 const HIDDEN_ARG = '--hidden';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const AGENTS_DEBOUNCE_MS = 500;
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
+const KINDS = ['read', 'files', 'read_apps', 'comment', 'draft', 'tasks', 'send', 'delete'];
+const CHOICES = ['self', 'ask', 'never'];
 
 app.setName(PRODUCT_NAME);
 // Windows reports a covered window as hidden and Chromium then holds back frames and timers;
@@ -48,13 +58,17 @@ const signIns = createSignInStore();
 const api = createApi({ secrets, workspace: () => settings.get('workspace') });
 const heartbeat = createHeartbeat({ beat: () => sendAlive() });
 const jobStore = createJobStore({ file: path.join(app.getPath('userData'), 'job.json') });
-const agentsFolder = () => settings.get('folder') || path.join(app.getPath('documents'), PRODUCT_NAME);
+const defaultFolder = () => path.join(app.getPath('documents'), PRODUCT_NAME);
+const agentsFolder = () => settings.get('folder') || defaultFolder();
+const records = createRecords({ logsDir: path.dirname(log.file), jobsDir: path.join(app.getPath('userData'), 'jobs') });
 
 let mainWindow = null;
 let tray = null;
 let quitting = false;
 let jobBusy = false;
 let installGate = null;
+let agentsTimer = null;
+let supportText = null;
 let state = {
   phase: 'signedOut',
   workspace: null,
@@ -66,7 +80,10 @@ let state = {
   signing: app.isPackaged ? 'checking' : 'development',
   version: app.getVersion(),
   claude: { phase: 'checking', version: null, method: null, installFailed: false },
-  jobs: { phase: 'off', restingUntil: null, restReason: null },
+  jobs: { phase: 'off', restingUntil: null, restReason: null, paused: false, runId: null, agentName: null, lastStop: null },
+  folder: { path: null, short: '', isDefault: true, ok: false, reason: null, cloud: null },
+  agents: { phase: 'idle', list: [] },
+  setupDone: false,
   renameError: null,
 };
 
@@ -93,6 +110,9 @@ const trayMenu = () => Menu.buildFromTemplate([
   { label: PRODUCT_NAME, enabled: false },
   { type: 'separator' },
   { label: strings.tray.show, click: showWindow },
+  state.jobs.paused
+    ? { label: strings.tray.carryOn, click: () => carryOn() }
+    : { label: strings.tray.pauseEveryone, enabled: state.phase === 'connected', click: () => pauseEveryone() },
   { label: strings.tray.startWithWindows, type: 'checkbox', checked: state.startWithWindows, click: (item) => applyStartWithWindows(item.checked) },
   { type: 'separator' },
   { label: strings.tray.quit, click: () => { quitting = true; app.quit(); } },
@@ -108,6 +128,10 @@ const jobLoop = createJobLoop({
   computerId: () => settings.get('computerId'),
   ready: () => claude.ready(),
   rootFolder: agentsFolder,
+  checkFolder: (folder) => folders.checkFolder(folder),
+  records,
+  paused: settings.get('paused') === true,
+  onPaused: (paused) => settings.set({ paused }),
   store: jobStore,
   startJob: (options) => startJob({ ...options, log: (message) => log.info(`job: ${message}`) }),
   mcpUrlFallback: () => {
@@ -119,8 +143,49 @@ const jobLoop = createJobLoop({
     jobBusy = busy;
     if (installGate) installGate.setJobBusy(busy);
   },
-  onChange: (next) => setState({ jobs: { phase: next.phase, restingUntil: next.restingUntil, restReason: next.restReason } }),
+  onChange: (next) => {
+    setState({ jobs: { phase: next.phase, restingUntil: next.restingUntil, restReason: next.restReason, paused: next.paused, runId: next.runId, agentName: next.agentName, lastStop: next.lastStop } });
+    if (next.restReason === 'folder_missing') refreshFolder();
+  },
 });
+
+const refreshFolder = () => {
+  const chosen = agentsFolder();
+  const isDefault = !settings.get('folder');
+  if (isDefault) folders.ensureDefault(chosen);
+  const check = folders.checkFolder(chosen);
+  setState({ folder: { path: chosen, short: folders.shortName(chosen), isDefault, ok: check.ok, reason: check.reason, cloud: check.cloud } });
+  return check;
+};
+
+const housekeeping = () => {
+  const removed = records.prune();
+  const removedDays = copies.pruneCopies(agentsFolder());
+  if (removed || removedDays) log.info(`old records removed: ${removed} files, ${removedDays} days of copies`);
+};
+
+const loadAgents = async () => {
+  const computerId = settings.get('computerId');
+  if (!computerId || state.phase !== 'connected') return;
+  if (!state.agents.list.length) setState({ agents: { ...state.agents, phase: 'loading' } });
+  const listed = await api.agentsOnComputer(computerId);
+  if (listed.outcome === 'ok') setState({ agents: { phase: 'ok', list: listed.agents } });
+  else {
+    log.warn(`listing agents failed (${listed.outcome})`);
+    setState({ agents: { ...state.agents, phase: 'failed' } });
+  }
+};
+
+const agentsSoon = () => {
+  if (agentsTimer) clearTimeout(agentsTimer);
+  agentsTimer = setTimeout(() => {
+    agentsTimer = null;
+    loadAgents().catch((error) => log.warn(`listing agents failed: ${error.message}`));
+  }, AGENTS_DEBOUNCE_MS);
+};
+
+const pauseEveryone = () => jobLoop.pause().catch((error) => log.error(`pausing failed: ${error.message}`));
+const carryOn = () => jobLoop.carryOn().catch((error) => log.error(`carrying on failed: ${error.message}`));
 
 const liveNotes = createLiveNotes({
   io: (...args) => require('socket.io-client').io(...args),
@@ -142,15 +207,16 @@ const stopWork = async () => {
   await jobLoop.halt();
 };
 
-const signOut = async ({ reason = null, callServer = true } = {}) => {
+const signOut = async ({ reason = null, callServer = true, deleteRecords = false } = {}) => {
   heartbeat.stop();
   await stopWork().catch((error) => log.warn(`stopping the job failed: ${error.message}`));
   signIns.cancel();
   if (callServer && secrets.refreshToken()) await api.logout();
   secrets.clear();
   settings.set({ computerId: null });
-  setState({ phase: 'signedOut', error: reason ? { key: `errors.${reason}` } : null, notice: null });
-  log.info(`signed out${reason ? ` (${reason})` : ''}`);
+  setState({ phase: 'signedOut', error: reason ? { key: `errors.${reason}` } : null, notice: null, agents: { phase: 'idle', list: [] } });
+  if (deleteRecords) records.deleteAll();
+  else log.info(`signed out${reason ? ` (${reason})` : ''}`);
 };
 
 const handleRemoved = async () => {
@@ -167,6 +233,9 @@ const handleNote = (kind, payload) => {
     sendAlive().catch(() => null);
   } else if (kind === 'connected') {
     jobLoop.check().catch((error) => log.warn(`job check failed: ${error.message}`));
+    agentsSoon();
+  } else if (kind === 'agents.changed') {
+    agentsSoon();
   } else if (kind === 'run.waiting' || kind === 'run.stop') {
     jobLoop.notice(kind, payload).catch((error) => log.warn(`job note failed: ${error.message}`));
   }
@@ -199,6 +268,7 @@ const registerComputer = async () => {
     log.info('this computer is registered');
     heartbeat.start();
     startWork();
+    agentsSoon();
     return;
   }
   if (outcome === 'removed') return handleRemoved();
@@ -353,7 +423,77 @@ ipcMain.handle('agents:cancel-sign-in', (event) => {
   signIns.cancel();
   return setState({ phase: 'signedOut', error: null });
 });
-ipcMain.handle('agents:sign-out', (event) => (fromOwnWindow(event) ? signOut() : null));
+ipcMain.handle('agents:sign-out', (event, deleteRecords) => (fromOwnWindow(event) ? signOut({ deleteRecords: deleteRecords === true }) : null));
+ipcMain.handle('agents:finish-setup', (event) => {
+  if (!fromOwnWindow(event)) return null;
+  settings.set({ setupDone: true });
+  return setState({ setupDone: true });
+});
+ipcMain.handle('agents:choose-folder', async (event) => {
+  if (!fromOwnWindow(event)) return null;
+  const picked = await dialog.showOpenDialog(mainWindow, { title: strings.folder.pickTitle, defaultPath: agentsFolder(), properties: ['openDirectory', 'createDirectory'] });
+  if (picked.canceled || !picked.filePaths[0]) return { ok: true, canceled: true };
+  const chosen = picked.filePaths[0];
+  const check = folders.checkFolder(chosen);
+  if (!check.ok) return { ok: false, reason: check.reason };
+  settings.set({ folder: chosen });
+  refreshFolder();
+  log.info(`a folder was chosen${check.cloud ? ` (in ${check.cloud})` : ''}`);
+  jobLoop.check().catch(() => null);
+  return { ok: true, cloud: check.cloud };
+});
+ipcMain.handle('agents:agents-refresh', (event) => (fromOwnWindow(event) ? loadAgents().catch(() => null) : null));
+ipcMain.handle('agents:switch-agent', async (event, agentId, on) => {
+  const computerId = settings.get('computerId');
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(agentId)) || typeof on !== 'boolean' || !computerId) return { ok: false };
+  const switched = await api.switchAgent(computerId, agentId, on);
+  if (switched.outcome !== 'ok' || !switched.agent) return { ok: false };
+  setState({ agents: { ...state.agents, list: state.agents.list.map((agent) => (String(agent._id) === String(agentId) ? switched.agent : agent)) } });
+  if (on) jobLoop.check().catch(() => null);
+  return { ok: true };
+});
+ipcMain.handle('agents:choices', async (event, agentId) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(agentId))) return { outcome: 'refused' };
+  return api.getChoices(agentId);
+});
+ipcMain.handle('agents:save-choices', async (event, agentId, body) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(agentId)) || !body || typeof body !== 'object') return { outcome: 'refused' };
+  if (body.askAll === true) return api.saveChoices(agentId, { askAll: true });
+  const choices = body.choices && typeof body.choices === 'object' ? body.choices : {};
+  const clean = Object.fromEntries(Object.entries(choices).filter(([kind, choice]) => KINDS.includes(kind) && CHOICES.includes(choice)));
+  if (!Object.keys(clean).length) return { outcome: 'refused' };
+  return api.saveChoices(agentId, { choices: clean });
+});
+ipcMain.handle('agents:pause', (event) => (fromOwnWindow(event) ? pauseEveryone() : null));
+ipcMain.handle('agents:carry-on', (event) => (fromOwnWindow(event) ? carryOn() : null));
+ipcMain.handle('agents:stop-job', (event) => (fromOwnWindow(event) ? jobLoop.stop().catch((error) => log.error(`stopping the job failed: ${error.message}`)) : null));
+ipcMain.handle('agents:forget-stop', (event) => (fromOwnWindow(event) ? jobLoop.forgetStop() : null));
+ipcMain.handle('agents:copies', (event) => (fromOwnWindow(event) ? copies.listCopies(agentsFolder()) : []));
+ipcMain.handle('agents:restore-copy', (event, id) => {
+  if (!fromOwnWindow(event) || typeof id !== 'string' || id.length > 2048) return { ok: false };
+  const restored = copies.restoreCopy(agentsFolder(), id);
+  log.info(restored.ok ? 'an earlier version was put back' : `putting back an earlier version failed (${restored.reason})`);
+  return { ok: restored.ok };
+});
+ipcMain.handle('agents:support-build', (event) => {
+  if (!fromOwnWindow(event)) return null;
+  supportText = support.buildSupportFile({
+    appVersion: app.getVersion(), state, settings: settings.all(), folderCheck: folders.checkFolder(agentsFolder()), jobs: records.list(), logFile: log.file,
+  });
+  return supportText;
+});
+ipcMain.handle('agents:support-save', async (event) => {
+  if (!fromOwnWindow(event) || !supportText) return { ok: false };
+  const target = await dialog.showSaveDialog(mainWindow, { title: strings.support.saveTitle, defaultPath: support.supportPath(app.getPath('documents')), filters: [{ name: strings.support.fileKind, extensions: ['txt'] }] });
+  if (target.canceled || !target.filePath) return { ok: true, canceled: true };
+  try {
+    fs.writeFileSync(target.filePath, supportText, 'utf8');
+    return { ok: true };
+  } catch (error) {
+    log.warn(`saving the support file failed: ${error.message}`);
+    return { ok: false };
+  }
+});
 ipcMain.handle('agents:set-start-with-windows', (event, enabled) => {
   if (!fromOwnWindow(event)) return null;
   return applyStartWithWindows(enabled === true);
@@ -387,11 +527,17 @@ app.on('second-instance', (event, argv) => {
   if (link) handleDeepLink(link);
 });
 
-app.on('before-quit', () => {
+let haltedForQuit = false;
+
+/* Quitting waits until every Claude program of the job has ended, so none is left behind. */
+app.on('before-quit', (event) => {
   quitting = true;
   heartbeat.stop();
   liveNotes.disconnect();
-  jobLoop.halt().catch(() => null);
+  if (haltedForQuit) return;
+  event.preventDefault();
+  haltedForQuit = true;
+  jobLoop.halt().catch(() => null).finally(() => app.quit());
 });
 
 app.on('window-all-closed', () => {});
@@ -403,7 +549,10 @@ app.whenReady().then(() => {
   settings.ensureInstallId();
   const startWithWindows = settings.get('startWithWindows') !== false;
   applyStartWithWindows(startWithWindows);
-  setState({ workspace: settings.get('workspace') });
+  setState({ workspace: settings.get('workspace'), setupDone: settings.get('setupDone') === true, jobs: { ...state.jobs, paused: settings.get('paused') === true } });
+  refreshFolder();
+  housekeeping();
+  setInterval(housekeeping, DAY_MS);
 
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'resources', 'traylogo.png')));
   tray.setToolTip(PRODUCT_NAME);

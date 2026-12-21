@@ -115,3 +115,49 @@ describe('the sign of life', () => {
         expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ appVersion: '0.1.0' });
     });
 });
+
+describe('agents, choices and stop', () => {
+    const AGENT = '6f00000000000000000000a1';
+    const signedIn = (handlers) => {
+        const fetchImpl = route(handlers);
+        return { fetchImpl, api: createApi({ fetchImpl, secrets: memorySecrets({ accessToken: ACCESS, refreshToken: 'r1' }), workspace: () => LOCAL }) };
+    };
+
+    it('lists the agents for this PC and switches one on', async () => {
+        const agent = { _id: AGENT, name: 'Writer', mine: true, on: true, heldBack: null };
+        const { api, fetchImpl } = signedIn({
+            'GET /api/v2/agents/on-computer?computerId=pc1': reply(200, { status: true, data: { agents: [agent] } }),
+            [`PUT /api/v2/agents/computers/pc1/agents/${AGENT}`]: reply(200, { status: true, data: { agent: { ...agent, on: false } } }),
+        });
+        expect(await api.agentsOnComputer('pc1')).toEqual({ outcome: 'ok', agents: [agent] });
+        expect(await api.switchAgent('pc1', AGENT, false)).toEqual({ outcome: 'ok', agent: { ...agent, on: false } });
+        expect(JSON.parse(fetchImpl.mock.calls[1][1].body)).toEqual({ on: false });
+    });
+
+    it('reads and saves what an agent may do; "Ask me about everything" is one call', async () => {
+        const choices = { agentId: AGENT, kinds: [{ kind: 'comment', choice: 'ask', locked: false }] };
+        const { api, fetchImpl } = signedIn({
+            [`GET /api/v2/agents/${AGENT}/choices`]: reply(200, { status: true, data: choices }),
+            [`PUT /api/v2/agents/${AGENT}/choices`]: reply(200, { status: true, data: choices }),
+        });
+        expect(await api.getChoices(AGENT)).toEqual({ outcome: 'ok', choices });
+        await api.saveChoices(AGENT, { choices: { comment: 'never' } });
+        await api.saveChoices(AGENT, { askAll: true });
+        expect(JSON.parse(fetchImpl.mock.calls[1][1].body)).toEqual({ choices: { comment: 'never' } });
+        expect(JSON.parse(fetchImpl.mock.calls[2][1].body)).toEqual({ askAll: true });
+    });
+
+    it('says when the person may not see or change the choices, or the agent is off here', async () => {
+        const { api } = signedIn({
+            [`GET /api/v2/agents/${AGENT}/choices`]: reply(403, { status: false }),
+            'POST /api/v2/agents/runs/r1/take': reply(403, { status: false, message: 'This agent is switched off on this computer.' }),
+        });
+        expect(await api.getChoices(AGENT)).toEqual({ outcome: 'refused', choices: null });
+        expect((await api.takeRun('r1', 'pc1')).outcome).toBe('refused');
+    });
+
+    it('stops a job the same way as Stop in AlianHub', async () => {
+        const { api } = signedIn({ 'POST /api/v2/agents/runs/r1/stop': reply(200, { status: true }) });
+        expect(await api.stopRun('r1')).toEqual({ outcome: 'ok' });
+    });
+});

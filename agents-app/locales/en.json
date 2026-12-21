@@ -5,12 +5,13 @@
   "tray": {
     "show": "Show",
     "startWithWindows": "Start with Windows",
-    "quit": "Quit"
+    "quit": "Quit",
+    "pauseEveryone": "Pause everyone",
+    "carryOn": "Carry on"
   },
   "connect": {
     "title": "Connect three things",
     "footnote": "You do this once. After that they start with Windows.",
-    "later": "Later in this build",
     "alianhub": {
       "title": "AlianHub",
       "body": "Your agents and what they’re allowed to do come from here.",
@@ -33,7 +34,7 @@
       "checking": "Looking for Claude on this computer…",
       "notFound": "Claude isn’t on this computer yet.",
       "install": "Install Claude",
-      "installAsk": "This downloads and runs Anthropic’s own installer for Claude. Go ahead?",
+      "installAsk": "This downloads Anthropic’s own installer for Claude and starts it. Go ahead?",
       "installYes": "Yes, install",
       "installNo": "Not now",
       "installing": "Installing Claude… This can take a few minutes.",
@@ -46,15 +47,18 @@
       "otherWays": "Other ways to sign in",
       "wayConsole": "With an Anthropic Console account",
       "waySso": "With your company’s sign-in",
-      "apiKeyNote": "An API key set on this computer works too.",
+      "apiKeyNote": "A Claude Console key set on this computer works too.",
       "planWords": "Your Claude plan can’t do jobs. It needs Claude Pro, Max, Team or Enterprise, or an Anthropic Console account.",
       "checkAgain": "Check again"
     },
     "folder": {
       "title": "A folder",
       "body": "Your agents can only open what’s inside it.",
-      "action": "Choose a folder"
-    }
+      "action": "Choose a folder",
+      "change": "Change",
+      "current": "Your agents use {folder}."
+    },
+    "next": "Meet your agents"
   },
   "computer": {
     "title": "This computer",
@@ -104,6 +108,185 @@
     "failedStart": "Claude couldn’t be started on this computer.",
     "failedFolder": "The job’s folder couldn’t be made in your agents’ folder.",
     "failedPlan": "The Claude plan on this computer can’t do jobs. It needs Claude Pro, Max, Team or Enterprise, or an Anthropic Console account.",
-    "noResult": "The job ended without an answer."
+    "noResult": "The job ended without an answer.",
+    "stoppedByYou": "Stopped by you.",
+    "folderMissing": "Resting. The folder is missing.",
+    "paused": "Paused."
+  },
+  "folder": {
+    "pickTitle": "Choose the folder your agents may use",
+    "cloud": "This folder is in {service}, so files your agents make also go to {service}.",
+    "onedrive": "OneDrive",
+    "googledrive": "Google Drive",
+    "missing": "The folder is missing. It may have been moved or renamed.",
+    "notFolder": "That isn’t a folder.",
+    "notWritable": "Your agents can’t save files in that folder. Choose another one.",
+    "chooseAgain": "Choose it again",
+    "default": "Documents, AlianHub Agents"
+  },
+  "nav": {
+    "label": "Main",
+    "teams": "Teams",
+    "needsYou": "Needs you",
+    "today": "Today",
+    "wakeUps": "Wake-ups",
+    "apps": "Apps",
+    "settings": "Settings",
+    "newTeam": "New team",
+    "later": "{name}, coming later"
+  },
+  "agents": {
+    "meetTitle": "Meet your agents",
+    "meetBody": "They came from your AlianHub by themselves. {count} will work on this computer.",
+    "meetBodyOne": "They came from your AlianHub by themselves. One will work on this computer.",
+    "meetBodyNone": "Switch on the agents that may work on this computer.",
+    "startTeam": "Start the team",
+    "title": "Your agents",
+    "loading": "Looking for your agents…",
+    "failed": "Couldn’t load your agents. They show again once AlianHub can be reached.",
+    "tryAgain": "Try again",
+    "none": "No agent works on this computer yet. In AlianHub, open an agent’s settings and choose to have it work on your computer.",
+    "on": "On",
+    "off": "Off",
+    "switchLabel": "{name} works on this computer",
+    "switchFailed": "Couldn’t change that. Try again.",
+    "shared": "Shared with you, so it’s off until you say yes",
+    "heldBack": {
+      "paused": "Paused in AlianHub",
+      "deleted": "Deleted in AlianHub",
+      "not_approved": "Waiting for approval in AlianHub"
+    },
+    "mayDo": "What it may do",
+    "mayDoLabel": "What {name} may do",
+    "noDescription": "An agent from your AlianHub."
+  },
+  "work": {
+    "pauseEveryone": "Pause everyone",
+    "carryOn": "Carry on",
+    "stop": "Stop this job",
+    "stopAsk": "Stop this job? Files it made or changed stay in your folder.",
+    "stopYes": "Yes, stop it",
+    "stopNo": "Keep going",
+    "working": "{name} is on it.",
+    "workingNoName": "Working on a job.",
+    "paused": "Everyone is paused. Carry on picks up where they left off.",
+    "stoppedByYou": "You stopped {name}’s job.",
+    "stoppedInAlianHub": "{name}’s job was stopped in AlianHub.",
+    "stoppedNoName": "The job was stopped.",
+    "made": "Files it made",
+    "changed": "Files it changed",
+    "noFiles": "It didn’t make or change any files.",
+    "notDone": "What didn’t happen",
+    "notDoneAnswer": "The final answer wasn’t written, so nothing was posted on the task.",
+    "notDoneHelper": "{helper} didn’t finish: {text}",
+    "notDoneHelperNoText": "{helper} didn’t finish.",
+    "filesStay": "The files stay in your folder.",
+    "close": "Close"
+  },
+  "choices": {
+    "title": "What {name} may do",
+    "body": "It can never do more than you can do yourself in AlianHub.",
+    "summary": "I do {self} things by myself and ask you about {ask} things.",
+    "self": "By itself",
+    "ask": "Ask me",
+    "never": "Never",
+    "alwaysOff": "Always off",
+    "save": "Save",
+    "askAll": "Ask me about everything",
+    "saved": "Saved. It applies from the next thing it does.",
+    "saveFailed": "Couldn’t save. Try again.",
+    "loading": "Loading…",
+    "loadFailed": "Couldn’t load what this agent may do. Try again in a moment.",
+    "notOwner": "Only the person who made this agent can change what it may do.",
+    "pick": "Choose an agent",
+    "kinds": {
+      "read": {
+        "title": "Read tasks and comments",
+        "body": "In your AlianHub projects"
+      },
+      "files": {
+        "title": "Use files in your folder",
+        "body": "{folder}"
+      },
+      "read_apps": {
+        "title": "Read connected apps",
+        "body": "Like client emails, through AlianHub"
+      },
+      "comment": {
+        "title": "Comment on a task",
+        "body": "You can undo it"
+      },
+      "draft": {
+        "title": "Save an email draft",
+        "body": "You press Send yourself"
+      },
+      "tasks": {
+        "title": "Make or change tasks",
+        "body": "You can undo it"
+      },
+      "send": {
+        "title": "Send an email",
+        "body": "Only you can send"
+      },
+      "delete": {
+        "title": "Delete anything",
+        "body": "AlianHub doesn’t let agents do this"
+      }
+    },
+    "locked": {
+      "only_you_send": "Only you can send",
+      "never_delete": "AlianHub doesn’t let agents do this",
+      "no_right": "You can’t do this yourself in AlianHub",
+      "not_given": "This agent wasn’t given this in AlianHub",
+      "not_offered": "Nothing like this is switched on in your AlianHub"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "brain": "Their brain",
+    "claude": "Claude",
+    "claudeReady": "Signed in with your own plan.",
+    "claudeSignIn": "Sign in",
+    "chatgpt": "ChatGPT",
+    "chatgptBody": "Comes after Claude",
+    "later": "Later",
+    "planOut": "When your plan is used up",
+    "planOutBody": "They rest and carry on by themselves when it’s back.",
+    "leaves": "What leaves this computer",
+    "leavesBody": "What an agent reads goes to Claude, so it can think about it. Files it doesn’t open stay here. Your passwords are never shown to an agent.",
+    "computer": "This computer",
+    "stayAwake": "Stay awake while they work",
+    "stayAwakeBody": "The screen can still turn off.",
+    "byClock": "Show them by the clock",
+    "byClockBody": "One press and you see who’s working.",
+    "sounds": "Sounds",
+    "soundsBody": "A soft sound when they need you.",
+    "folder": "Folder",
+    "copies": "Earlier versions",
+    "copiesBody": "Before an agent changes a file, a copy is kept here for 30 days.",
+    "copiesNone": "No earlier versions yet.",
+    "copyWhen": "From {day}, {time}",
+    "putBack": "Put back",
+    "putBackLabel": "Put back {file} from {day}",
+    "putBackDone": "{file} is back the way it was.",
+    "putBackFailed": "Couldn’t put that version back.",
+    "help": "Help",
+    "supportBody": "A support file has the app’s log, versions and settings. It has no file contents, no client or task text and no passwords. You see it before you save it.",
+    "supportMake": "Make a support file",
+    "supportSave": "Save…",
+    "supportClose": "Close",
+    "supportSaved": "The support file is saved.",
+    "supportFailed": "Couldn’t save the support file.",
+    "supportLabel": "What the support file contains",
+    "records": "Records",
+    "recordsBody": "This computer’s own records are deleted after 30 days.",
+    "signOutAsk": "Sign out of AlianHub on this computer?",
+    "deleteRecords": "Delete this PC’s records",
+    "signOutYes": "Sign out",
+    "signOutNo": "Cancel"
+  },
+  "support": {
+    "saveTitle": "Save the support file",
+    "fileKind": "Text file"
   }
 }

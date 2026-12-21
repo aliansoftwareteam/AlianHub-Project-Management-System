@@ -82,7 +82,8 @@ describe('the job loop', () => {
         expect(server.api.takeRun).toHaveBeenCalledWith('r1', PC);
         const options = claude.started[0].options;
         expect(options.cwd).toBe(fs.realpathSync.native(path.join(dir, 'AlianHub Agents', 'r1')));
-        expect(options.root).toBe(options.cwd);
+        expect(options.root).toBe(fs.realpathSync.native(path.join(dir, 'AlianHub Agents')));
+        expect(options.copiesRoot).toBe(options.root);
         expect(options.pass).toBe(PASS);
         expect(options.resume).toBeNull();
         expect(options.prompt).toBe(promptFor(queued('r1')));

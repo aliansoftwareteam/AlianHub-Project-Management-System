@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="layout">
+  <div class="layout" id="view-connect">
     <main class="light">
       <h1 class="title" data-i18n="connect.title"></h1>
 
@@ -72,71 +72,278 @@
         </div>
       </section>
 
-      <section class="card card--later" aria-labelledby="folder-title">
+      <section class="card" aria-labelledby="folder-title">
         <div class="card__text">
           <h2 class="card__title" id="folder-title" data-i18n="connect.folder.title"></h2>
           <p class="card__body" data-i18n="connect.folder.body"></p>
+          <p class="status" id="connect-folder-now"></p>
+          <p class="message message--warn" id="connect-folder-warn" role="status" hidden></p>
+          <p class="message message--error" id="connect-folder-error" role="alert" hidden></p>
         </div>
         <div class="card__side">
-          <button class="btn btn--primary" type="button" disabled aria-describedby="folder-later" data-i18n="connect.folder.action"></button>
-          <span class="later" id="folder-later" data-i18n="connect.later"></span>
+          <button class="btn btn--primary" type="button" id="connect-folder-choose" data-i18n="connect.folder.action"></button>
         </div>
       </section>
 
       <p class="footnote" data-i18n="connect.footnote"></p>
-
-      <h2 class="section-title" id="computer-title" data-i18n="computer.title"></h2>
-      <section class="panel" aria-labelledby="computer-title">
-        <div class="row">
-          <div class="row__text">
-            <span class="row__title" id="sww-label" data-i18n="computer.startWithWindows"></span>
-            <span class="row__body" id="sww-body"></span>
-          </div>
-          <button class="switch" type="button" role="switch" id="start-with-windows" aria-checked="true" aria-labelledby="sww-label" aria-describedby="sww-body"><span class="switch__knob" aria-hidden="true"></span></button>
-        </div>
-        <div class="row">
-          <div class="row__text" id="name-show">
-            <span class="row__title" data-i18n="computer.name"></span>
-            <span class="row__body" id="computer-name"></span>
-          </div>
-          <button class="btn btn--outline" type="button" id="rename" data-i18n="computer.rename"></button>
-          <form class="rename-form" id="rename-form" novalidate hidden>
-            <label class="field-label" for="rename-field" data-i18n="computer.renameLabel"></label>
-            <div class="field-row">
-              <input class="field" id="rename-field" type="text" maxlength="60" spellcheck="false" aria-describedby="rename-error">
-              <button class="btn btn--primary" type="submit" data-i18n="computer.renameSave"></button>
-              <button class="btn btn--outline" type="button" id="rename-cancel" data-i18n="computer.renameCancel"></button>
-            </div>
-            <p class="message message--error" id="rename-error" role="alert" hidden></p>
-          </form>
-        </div>
-        <div class="row">
-          <div class="row__text">
-            <span class="row__title" data-i18n="computer.jobs"></span>
-            <span class="row__body" id="jobs-status" role="status"></span>
-          </div>
-        </div>
-        <div class="row">
-          <div class="row__text">
-            <span class="row__title" data-i18n="computer.alianhub"></span>
-            <span class="row__body" id="account"></span>
-          </div>
-          <button class="btn btn--outline" type="button" id="sign-out" data-i18n="computer.signOut"></button>
-        </div>
-        <div class="row">
-          <div class="row__text">
-            <span class="row__body" id="version"></span>
-            <span class="row__body" id="signing"></span>
-          </div>
-        </div>
-      </section>
+      <button class="btn btn--primary" type="button" id="connect-next" hidden data-i18n="connect.next"></button>
     </main>
 
     <aside class="night" aria-hidden="true">
       <div class="ring ring--outer"></div>
       <div class="ring ring--inner"></div>
-      <div class="face"><span class="eye eye--left"></span><span class="eye eye--right"></span><span class="smile"></span></div>
+      <div class="face face--hero"><span class="eye eye--left"></span><span class="eye eye--right"></span><span class="smile"></span></div>
     </aside>
+  </div>
+
+  <div class="meet" id="view-meet" hidden>
+    <h1 class="meet__title" id="meet-title" tabindex="-1" data-i18n="agents.meetTitle"></h1>
+    <p class="meet__body" id="meet-body"></p>
+    <p class="night-status" id="meet-status" role="status"></p>
+    <ul class="agent-grid" id="meet-grid" aria-labelledby="meet-title"></ul>
+    <button class="btn btn--highlight" type="button" id="meet-start" data-i18n="agents.startTeam"></button>
+  </div>
+
+  <div class="shell" id="view-shell" hidden>
+    <nav class="rail" data-i18n-label="nav.label">
+      <img class="rail__logo" src="../resources/logo.png" alt="" width="48" height="48">
+      <ul class="rail__list">
+        <li><button class="rail__item" type="button" data-go="agents">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M12 7.5 6 15.5M12 7.5l6 8"/></svg>
+          <span data-i18n="nav.teams"></span></button></li>
+        <li><button class="rail__item" type="button" aria-disabled="true" data-later="nav.needsYou">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v4M12 14v.5"/></svg>
+          <span data-i18n="nav.needsYou"></span></button></li>
+        <li><button class="rail__item" type="button" aria-disabled="true" data-later="nav.today">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h10M5 17h7"/></svg>
+          <span data-i18n="nav.today"></span></button></li>
+        <li><button class="rail__item" type="button" aria-disabled="true" data-later="nav.wakeUps">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2 2M5 4 3 6M19 4l2 2"/></svg>
+          <span data-i18n="nav.wakeUps"></span></button></li>
+        <li><button class="rail__item" type="button" aria-disabled="true" data-later="nav.apps">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M17 14v6M14 17h6"/></svg>
+          <span data-i18n="nav.apps"></span></button></li>
+        <li><button class="rail__item" type="button" data-go="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/><circle cx="9" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg>
+          <span data-i18n="nav.settings"></span></button></li>
+      </ul>
+      <button class="rail__new" type="button" aria-disabled="true" data-later="nav.newTeam">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span data-i18n="nav.newTeam"></span></button>
+    </nav>
+
+    <main class="shell__body">
+      <section class="page page--night" id="page-agents" aria-labelledby="agents-title" hidden>
+        <header class="page__head">
+          <div>
+            <h1 class="page__title" id="agents-title" tabindex="-1" data-i18n="agents.title"></h1>
+            <p class="night-status" id="work-status" role="status"></p>
+          </div>
+          <div class="actions actions--end">
+            <button class="btn btn--night" type="button" id="work-stop" hidden data-i18n="work.stop"></button>
+            <button class="btn btn--light" type="button" id="work-pause" data-i18n="work.pauseEveryone"></button>
+            <button class="btn btn--highlight" type="button" id="work-carry-on" hidden data-i18n="work.carryOn"></button>
+          </div>
+        </header>
+        <div class="confirm" id="stop-ask" role="group" aria-labelledby="stop-ask-text" hidden>
+          <p id="stop-ask-text" data-i18n="work.stopAsk"></p>
+          <div class="actions">
+            <button class="btn btn--danger" type="button" id="stop-yes" data-i18n="work.stopYes"></button>
+            <button class="btn btn--outline" type="button" id="stop-no" data-i18n="work.stopNo"></button>
+          </div>
+        </div>
+        <div class="folder-gone" id="work-folder" role="alert" hidden>
+          <p data-i18n="folder.missing"></p>
+          <button class="btn btn--highlight" type="button" id="work-folder-choose" data-i18n="folder.chooseAgain"></button>
+        </div>
+        <section class="summary" id="stop-summary" aria-labelledby="stop-summary-title" tabindex="-1" hidden>
+          <h2 class="summary__title" id="stop-summary-title"></h2>
+          <p data-i18n="work.filesStay"></p>
+          <div id="stop-summary-files"></div>
+          <div id="stop-summary-not-done"></div>
+          <button class="btn btn--outline" type="button" id="stop-summary-close" data-i18n="work.close"></button>
+        </section>
+        <p class="night-status" id="agents-status" role="status"></p>
+        <button class="btn btn--light" type="button" id="agents-retry" hidden data-i18n="agents.tryAgain"></button>
+        <ul class="agent-grid" id="agents-grid" aria-labelledby="agents-title"></ul>
+      </section>
+
+      <section class="page page--split" id="page-agent" hidden>
+        <div class="split__night">
+          <div class="face-tabs" id="agent-tabs" role="toolbar" data-i18n-label="choices.pick"></div>
+          <div class="agent-hero">
+            <div class="face face--big" id="agent-face" aria-hidden="true"><span class="eye eye--left"></span><span class="eye eye--right"></span><span class="smile"></span></div>
+            <p class="agent-hero__name" id="agent-name"></p>
+            <p class="agent-hero__line" id="agent-summary"></p>
+          </div>
+        </div>
+        <div class="split__light">
+          <h1 class="title title--page" id="choices-title" tabindex="-1"></h1>
+          <p class="card__body" data-i18n="choices.body"></p>
+          <p class="status" id="choices-status" role="status"></p>
+          <form id="choices-form" novalidate hidden>
+            <div class="choices" id="choices-rows"></div>
+            <div class="actions actions--save">
+              <button class="btn btn--primary" type="submit" id="choices-save" data-i18n="choices.save"></button>
+              <button class="btn btn--outline" type="button" id="choices-ask-all" data-i18n="choices.askAll"></button>
+            </div>
+          </form>
+          <p class="message" id="choices-message" role="status" hidden></p>
+        </div>
+      </section>
+
+      <section class="page page--light" id="page-settings" aria-labelledby="settings-title" hidden>
+        <h1 class="title" id="settings-title" tabindex="-1" data-i18n="settings.title"></h1>
+        <div class="settings">
+          <div class="settings__col">
+            <h2 class="section-title" id="brain-title" data-i18n="settings.brain"></h2>
+            <section class="panel" aria-labelledby="brain-title">
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__title" data-i18n="settings.claude"></span>
+                  <span class="row__body" id="settings-claude"></span>
+                </div>
+                <button class="btn btn--outline" type="button" id="settings-claude-sign-in" hidden data-i18n="settings.claudeSignIn"></button>
+              </div>
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__title" data-i18n="settings.chatgpt"></span>
+                  <span class="row__body" data-i18n="settings.chatgptBody"></span>
+                </div>
+                <span class="later" data-i18n="settings.later"></span>
+              </div>
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__title" data-i18n="settings.planOut"></span>
+                  <span class="row__body" data-i18n="settings.planOutBody"></span>
+                </div>
+                <div class="face face--small face--asleep" aria-hidden="true"><span class="eye eye--left"></span><span class="eye eye--right"></span><span class="smile"></span></div>
+              </div>
+            </section>
+
+            <h2 class="section-title" data-i18n="settings.leaves"></h2>
+            <p class="leaves" data-i18n="settings.leavesBody"></p>
+
+            <h2 class="section-title" id="copies-title" data-i18n="settings.copies"></h2>
+            <section class="panel" aria-labelledby="copies-title">
+              <p class="row__body panel__intro" data-i18n="settings.copiesBody"></p>
+              <ul class="copies" id="copies-list"></ul>
+              <p class="message" id="copies-message" role="status" hidden></p>
+            </section>
+          </div>
+
+          <div class="settings__col">
+            <h2 class="section-title" id="computer-title" data-i18n="settings.computer"></h2>
+            <section class="panel" aria-labelledby="computer-title">
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__title" id="sww-label" data-i18n="computer.startWithWindows"></span>
+                  <span class="row__body" id="sww-body"></span>
+                </div>
+                <button class="switch" type="button" role="switch" id="start-with-windows" aria-checked="true" aria-labelledby="sww-label" aria-describedby="sww-body"><span class="switch__knob" aria-hidden="true"></span></button>
+              </div>
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__title" data-i18n="settings.stayAwake"></span>
+                  <span class="row__body" data-i18n="settings.stayAwakeBody"></span>
+                </div>
+                <span class="later" data-i18n="settings.later"></span>
+              </div>
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__title" data-i18n="settings.byClock"></span>
+                  <span class="row__body" data-i18n="settings.byClockBody"></span>
+                </div>
+                <span class="later" data-i18n="settings.later"></span>
+              </div>
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__title" data-i18n="settings.sounds"></span>
+                  <span class="row__body" data-i18n="settings.soundsBody"></span>
+                </div>
+                <span class="later" data-i18n="settings.later"></span>
+              </div>
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__title" id="folder-label" data-i18n="settings.folder"></span>
+                  <span class="row__body" id="settings-folder"></span>
+                  <span class="row__body row__warn" id="settings-folder-warn" hidden></span>
+                  <span class="row__body message--error" id="settings-folder-error" role="alert" hidden></span>
+                </div>
+                <button class="btn btn--outline" type="button" id="settings-folder-change" aria-describedby="folder-label settings-folder" data-i18n="connect.folder.change"></button>
+              </div>
+              <div class="row">
+                <div class="row__text" id="name-show">
+                  <span class="row__title" data-i18n="computer.name"></span>
+                  <span class="row__body" id="computer-name"></span>
+                </div>
+                <button class="btn btn--outline" type="button" id="rename" data-i18n="computer.rename"></button>
+                <form class="rename-form" id="rename-form" novalidate hidden>
+                  <label class="field-label" for="rename-field" data-i18n="computer.renameLabel"></label>
+                  <div class="field-row">
+                    <input class="field" id="rename-field" type="text" maxlength="60" spellcheck="false" aria-describedby="rename-error">
+                    <button class="btn btn--primary" type="submit" data-i18n="computer.renameSave"></button>
+                    <button class="btn btn--outline" type="button" id="rename-cancel" data-i18n="computer.renameCancel"></button>
+                  </div>
+                  <p class="message message--error" id="rename-error" role="alert" hidden></p>
+                </form>
+              </div>
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__title" data-i18n="computer.jobs"></span>
+                  <span class="row__body" id="jobs-status" role="status"></span>
+                </div>
+              </div>
+              <div class="row row--wrap">
+                <div class="row__text">
+                  <span class="row__title" data-i18n="computer.alianhub"></span>
+                  <span class="row__body" id="account"></span>
+                </div>
+                <button class="btn btn--outline" type="button" id="sign-out" data-i18n="computer.signOut"></button>
+                <div class="confirm confirm--light" id="sign-out-ask" role="group" aria-labelledby="sign-out-ask-text" hidden>
+                  <p id="sign-out-ask-text" data-i18n="settings.signOutAsk"></p>
+                  <label class="check"><input type="checkbox" id="sign-out-delete"><span data-i18n="settings.deleteRecords"></span></label>
+                  <div class="actions">
+                    <button class="btn btn--primary" type="button" id="sign-out-yes" data-i18n="settings.signOutYes"></button>
+                    <button class="btn btn--outline" type="button" id="sign-out-no" data-i18n="settings.signOutNo"></button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <h2 class="section-title" id="help-title" data-i18n="settings.help"></h2>
+            <section class="panel" aria-labelledby="help-title">
+              <div class="row row--wrap">
+                <div class="row__text">
+                  <span class="row__body" data-i18n="settings.supportBody"></span>
+                </div>
+                <button class="btn btn--outline" type="button" id="support-make" data-i18n="settings.supportMake"></button>
+                <div class="support" id="support-view" hidden>
+                  <pre class="support__text" id="support-text" tabindex="0" data-i18n-label="settings.supportLabel"></pre>
+                  <div class="actions">
+                    <button class="btn btn--primary" type="button" id="support-save" data-i18n="settings.supportSave"></button>
+                    <button class="btn btn--outline" type="button" id="support-close" data-i18n="settings.supportClose"></button>
+                  </div>
+                </div>
+                <p class="message" id="support-message" role="status" hidden></p>
+              </div>
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__title" data-i18n="settings.records"></span>
+                  <span class="row__body" data-i18n="settings.recordsBody"></span>
+                </div>
+              </div>
+              <div class="row">
+                <div class="row__text">
+                  <span class="row__body" id="version"></span>
+                  <span class="row__body" id="signing"></span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
   <script src="app.js"></script>
 </body>

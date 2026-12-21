@@ -42,7 +42,7 @@ lockedReason = 'only_you_send' | 'never_delete' | 'no_right' | 'not_given' | 'no
 `PUT /api/v2/agents/:id/choices` (owner only, else 403) with either body:
 
 - `{ choices: { comment: 'ask', tasks: 'never' } }` — any subset; the rest keep their value.
-- `{ askAll: true }` — "Ask me about everything": every changeable, unlocked kind to `ask` (reads included).
+- `{ askAll: true }` — "Ask me about everything": every unlocked kind that changes something (`comment`, `draft`, `tasks`) to `ask`; reads keep their choice.
 
 → same answer as GET. 400 for an unknown kind or choice, an empty body, or a locked kind set to anything but `never` (`code: 'locked', kind`). After a save the owner's sockets get `agents.changed` with the `agentId`.
 

@@ -9,13 +9,16 @@ const IS_WINDOWS = process.platform === 'win32';
 const DENIED_NAMES = [
     /^\.env(\..*)?$/i,
     /^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/i,
-    /\.(pem|key|pfx|p12|kdbx|kdb|ppk|keychain|gpg|asc|jks|keystore)$/i,
+    /\.(pem|key|pfx|p12|kdbx|kdb|ppk|keychain|agilekeychain|1pif|opvault|gpg|asc|jks|keystore)$/i,
     /^\.(npmrc|netrc|pgpass|git-credentials|htpasswd)$/i,
     /^(credentials|secrets?)(\.json|\.ya?ml)?$/i,
     // A shortcut names a place outside; Claude reads its bytes, but an agent has no business with one.
     /\.(lnk|url)$/i,
 ];
-const DENIED_DIRS = /^(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker)$/i;
+// `.alianhub` holds the copies kept before a change; an agent must not rewrite the way back.
+const DENIED_DIRS = /^(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.alianhub)$/i;
+const COPIES_DIR = ['.alianhub', 'copies'];
+const CHANGE_TOOLS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit']);
 
 const FILE_TOOLS = { Read: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', Write: 'file_path', NotebookEdit: 'notebook_path', NotebookRead: 'notebook_path' };
 const SEARCH_TOOLS = { Glob: 'pattern', Grep: 'glob' };
@@ -44,7 +47,7 @@ const nameProblem = (full) => {
     const segments = full.split(/[\\/]+/).filter(Boolean);
     const base = segments[segments.length - 1] || '';
     if (DENIED_NAMES.some((re) => re.test(base))) return `a protected file (${base})`;
-    if (segments.some((s) => DENIED_DIRS.test(s))) return 'a protected folder';
+    if (segments.some((s) => DENIED_DIRS.test(s) || /\.(agilekeychain|opvault)$/i.test(s))) return 'a protected folder';
     return '';
 };
 
@@ -112,13 +115,41 @@ const decide = ({ tool_name: tool, tool_input: input = {}, cwd } = {}, { root })
     return deny(`the tool ${tool} is not offered`);
 };
 
+const dayOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const freeName = (dest, date) => {
+    if (!fs.existsSync(dest)) return dest;
+    const ext = path.extname(dest);
+    const time = [date.getHours(), date.getMinutes(), date.getSeconds()].map((n) => String(n).padStart(2, '0')).join('-');
+    for (let i = 0; ; i += 1) {
+        const next = `${dest.slice(0, dest.length - ext.length)} (${time}${i ? `-${i}` : ''})${ext}`;
+        if (!fs.existsSync(next)) return next;
+    }
+};
+
+/* Before an allowed change replaces a file, its old bytes go to <copiesRoot>\.alianhub\copies\<day>\<same relative path>. */
+const keepCopy = ({ tool_name: tool, tool_input: input = {}, cwd } = {}, { root, copiesRoot = root, now = new Date() }) => {
+    if (!CHANGE_TOOLS.has(tool) || !root || !copiesRoot) return null;
+    const raw = input[FILE_TOOLS[tool]];
+    if (typeof raw !== 'string') return null;
+    const real = realPlace(path.resolve(cwd || root, raw));
+    if (!real || !within(copiesRoot, real)) return null;
+    let stat;
+    try { stat = fs.statSync(real); } catch (e) { return null; }
+    if (!stat.isFile()) return null;
+    const dest = freeName(path.join(copiesRoot, ...COPIES_DIR, dayOf(now), path.relative(copiesRoot, real)), now);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(real, dest);
+    return dest;
+};
+
 // A call the fence lets through gets no answer, so Claude Code's own allow and deny rules still judge it.
 const answer = (verdict) => (verdict.allow ? '' : JSON.stringify({
     hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: verdict.reason },
 }));
 
-const rootFromEnv = () => {
-    const raw = process.env.AH_FENCE_ROOT;
+const realFromEnv = (name) => {
+    const raw = process.env[name];
     if (!raw) return null;
     try { return fs.realpathSync.native(raw); } catch (e) { return null; }
 };
@@ -135,7 +166,11 @@ if (require.main === module) {
     process.stdin.on('end', () => {
         let call = null;
         try { call = JSON.parse(text); } catch (e) { call = null; }
-        const verdict = call ? decide(call, { root: rootFromEnv() }) : { allow: false, reason: 'Refused: the tool call could not be read.' };
+        const root = realFromEnv('AH_FENCE_ROOT');
+        const verdict = call ? decide(call, { root }) : { allow: false, reason: 'Refused: the tool call could not be read.' };
+        if (verdict.allow) {
+            try { keepCopy(call, { root, copiesRoot: realFromEnv('AH_COPIES_ROOT') || root }); } catch (e) { process.stderr.write(`No copy was kept: ${e.message}`); }
+        }
         log({ tool: call && call.tool_name, input: call && call.tool_input, allow: verdict.allow, reason: verdict.reason || '' });
         process.stdout.write(answer(verdict));
         // Exit 2 also blocks the call if the JSON answer is ever ignored.
@@ -144,4 +179,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { decide, checkPath, rawProblem, patternProblem, DENIED_NAMES };
+module.exports = { decide, keepCopy, dayOf, checkPath, rawProblem, patternProblem, DENIED_NAMES, COPIES_DIR };

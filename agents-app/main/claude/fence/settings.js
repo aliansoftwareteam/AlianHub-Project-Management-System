@@ -1,7 +1,7 @@
 const path = require('path');
 
 const FILE_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep'];
-const PROTECTED = ['**/.env', '**/.env.*', '**/id_rsa*', '**/id_ed25519*', '**/*.pem', '**/*.key', '**/*.pfx', '**/*.p12', '**/*.kdbx', '**/*.lnk'];
+const PROTECTED = ['**/.env', '**/.env.*', '**/id_rsa*', '**/id_ed25519*', '**/*.pem', '**/*.key', '**/*.pfx', '**/*.p12', '**/*.kdbx', '**/*.1pif', '**/*.agilekeychain/**', '**/*.lnk', '**/*.url', '**/.alianhub/**'];
 
 /* Claude Code's own path rules want `//d/folder` for an absolute Windows path. */
 const toRule = (p) => {
