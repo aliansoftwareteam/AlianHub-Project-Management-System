@@ -236,6 +236,7 @@ const ACTIONS = Object.freeze({
     'agent.computer.run': 'Take and report on an agent run on your computer',
     'agent.team.manage': 'Make, change or remove a team of agents',
     'agent.team.job': 'Give a team of agents a job',
+    'agent.lesson.manage': 'Teach agents a lesson for a project, or delete one',
     'agent.choices.edit': 'Choose what an agent may do',
     'agent.run.stop': 'Stop an agent run',
     'agent.run.revert': 'Undo everything a run changed',

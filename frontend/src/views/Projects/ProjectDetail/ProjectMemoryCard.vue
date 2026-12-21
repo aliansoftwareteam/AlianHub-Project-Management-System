@@ -106,7 +106,7 @@ defineOptions({ name: "ProjectMemoryCard" });
 
 const props = defineProps({ projectId: { type: String, required: true } });
 
-const ORIGIN_KEYS = { brief: "brief", "proposal.approve": "approved", "proposal.decline": "declined", owner: "owner", run: "run" };
+const ORIGIN_KEYS = { brief: "brief", "proposal.approve": "approved", "proposal.decline": "declined", owner: "owner", run: "run", lesson: "lesson" };
 const KIND_CHIPS = { constraint: "ah-chip--warn", decision: "ah-chip--brand", declined: "" };
 
 const { getters } = useStore();

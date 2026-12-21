@@ -343,4 +343,4 @@ const startJob = async (companyId, { ownerId, teamId, text, taskId }) => {
     return { run, deduplicated };
 };
 
-module.exports = { NOTE, HELPERS, ROLES, REFUSAL, VISIBILITY, list, create, update, remove, draft, forRun, nameOfTeam, startJob, viewOf };
+module.exports = { NOTE, HELPERS, ROLES, REFUSAL, VISIBILITY, list, create, update, remove, draft, forRun, nameOfTeam, startJob, viewOf, ownTeam, usableAgents };

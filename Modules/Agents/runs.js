@@ -292,7 +292,7 @@ const inProjects = (projectIds, hiddenTaskIds, privateWork) => {
     return clauses.length ? { $and: clauses } : {};
 };
 
-const list = async (companyId, { status, projectId, agentId, taskId, errorType, limit = 50, projectIds, hiddenTaskIds, privateWork } = {}) => {
+const listMatch = ({ status, projectId, agentId, taskId, errorType, projectIds, hiddenTaskIds, privateWork } = {}) => {
     const match = { ...inProjects(projectIds, hiddenTaskIds, privateWork) };
     if (status === 'open') match.status = { $in: OPEN };
     else if (status) match.status = String(status);
@@ -300,6 +300,11 @@ const list = async (companyId, { status, projectId, agentId, taskId, errorType, 
     if (agentId) match.agentId = String(agentId);
     if (taskId) match.taskId = String(taskId);
     if (errorType) match['failure.type'] = String(errorType);
+    return match;
+};
+
+const list = async (companyId, { limit = 50, ...filters } = {}) => {
+    const match = listMatch(filters);
     return MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.AGENT_RUNS, data: [match, {}, { sort: { startedAt: -1 }, limit: Math.min(200, Math.max(1, Number(limit) || 50)) }],
     }, 'find');
@@ -451,4 +456,4 @@ const skillSlugOf = (agent, explicit) => {
     return first.key || first.slug || first.name || 'qa-review';
 };
 
-module.exports = { STATUS, OPEN, TERMINAL, RUNS_ON, WAITS_FOR_COMPUTER, onComputer, RETENTION_SECONDS, LOOP_DEPTH_EXCEEDED, originDepth, terminalUpdate, canStart, runsToday, skillSlugOf, idempotencyKeyFor, start, create, get, patch, appendAction, settleConnectorRead, recordStep, finish, isRunning, reapStale, stop, recordSpend, list, summary, countsByStatus, pauseAll, stopIn, pausedIn, getAgent, emitAgent, emitRun, changesFor, executeSkill, monthKey };
+module.exports = { STATUS, OPEN, TERMINAL, RUNS_ON, WAITS_FOR_COMPUTER, onComputer, RETENTION_SECONDS, LOOP_DEPTH_EXCEEDED, originDepth, terminalUpdate, canStart, runsToday, skillSlugOf, idempotencyKeyFor, start, create, get, patch, appendAction, settleConnectorRead, recordStep, finish, isRunning, reapStale, stop, recordSpend, list, listMatch, summary, countsByStatus, pauseAll, stopIn, pausedIn, getAgent, emitAgent, emitRun, changesFor, executeSkill, monthKey };

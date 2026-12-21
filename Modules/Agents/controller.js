@@ -683,7 +683,9 @@ exports.getRun = async (req, res) => {
         const revision = { n: Number(pinned.n), state: pinned.state, synthetic: Boolean(pinned.synthetic), missing: Boolean(pinned.missing), createdAt: pinned.createdAt || null, createdBy: pinned.createdBy || null, serves: pinned.serves || [], skillRefs: pinned.skillRefs || [] };
         const [firstReplay] = await replaysOf(companyId, run._id, { _id: 1 }, 1).catch(() => []);
         if (firstReplay) plain.replayId = String(firstReplay._id);
-        return res.send({ status: true, statusText: 'Run fetched.', data: { run: plain, audit, revision, trace: buildTrace(plain, audit) } });
+        const ownJob = runs.onComputer(plain) && caller.human && (await require('./computerRuns').ownerOfRun(companyId, plain)) === String(actor.userId || '');
+        const job = ownJob ? await require('./computerResults').finishedJob(companyId, plain, audit) : undefined;
+        return res.send({ status: true, statusText: 'Run fetched.', data: { run: plain, audit, revision, trace: buildTrace(plain, audit), ...(job ? { job } : {}) } });
     } catch (e) { logger.error(`getRun: ${e.message}`); return fail(res, e.message, 500); }
 };
 

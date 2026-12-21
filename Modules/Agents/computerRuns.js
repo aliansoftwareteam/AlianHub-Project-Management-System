@@ -124,6 +124,15 @@ const viewOf = async (companyId, run, extra = {}) => ({
     ...extra,
 });
 
+/* What the PC is given to start a job: the run, and the project's lessons for the lead's instructions. */
+const jobViewOf = async (companyId, run, extra = {}, read = new Map()) => {
+    const lessons = await require('./lessons').forRun(companyId, run, read).catch((e) => {
+        logger.error(`[agent-computer-run] ${run._id}: lessons were not read: ${e.message}`);
+        return [];
+    });
+    return viewOf(companyId, run, { ...extra, lessons });
+};
+
 const BUSY = Object.freeze({ TEAM: 'team', AGENT: 'agent' });
 
 /* A team works one job at a time, and an agent is in one team's job at a time (PRD 7.1). Two jobs of agents working
@@ -161,9 +170,9 @@ const take = async (companyId, { ownerId, runId, computerId, now = new Date() })
     const won = await conditional(companyId, { _id: run._id, status: STATUS.QUEUED, runsOn: runs.RUNS_ON.COMPUTER, computerId: null }, {
         status: STATUS.RUNNING, computerId: id, takenAt: now, lastSeenAt: now, waitReason: null,
     });
-    if (won) return { run: await viewOf(companyId, won), taken: true };
+    if (won) return { run: await jobViewOf(companyId, won), taken: true };
     const current = await runs.get(companyId, run._id);
-    if (current && takenByThis(current, id)) return { run: await viewOf(companyId, current), taken: false };
+    if (current && takenByThis(current, id)) return { run: await jobViewOf(companyId, current), taken: false };
     if (current && current.computerId) return { error: REFUSAL.TAKEN, status: 409, takenBy: await nameOfComputer(companyId, current.computerId) };
     return { error: `Run is already ${current ? current.status : 'gone'}.`, status: 409, takenBy: null };
 };
@@ -180,7 +189,8 @@ const waiting = async (companyId, { ownerId, computerId }) => {
         $or: [{ status: STATUS.QUEUED, computerId: null, agentId: { $in: onHere } }, { status: STATUS.RUNNING, computerId: String(pc.computer._id) }],
     }, {}, { sort: { startedAt: 1 }, limit: 200 }], 'find');
     const waitsFor = async (row) => (row.status === STATUS.QUEUED ? busyWith(companyId, row) : null);
-    return { runs: await Promise.all((rows || []).map(async (row) => viewOf(companyId, row, { waitsFor: await waitsFor(row) }))) };
+    const lessonsRead = new Map();
+    return { runs: await Promise.all((rows || []).map(async (row) => jobViewOf(companyId, row, { waitsFor: await waitsFor(row) }, lessonsRead))) };
 };
 
 const runOfThisComputer = async (companyId, { ownerId, runId, computerId, sessionId }) => {

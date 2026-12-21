@@ -71,3 +71,22 @@ exports.switchApp = handle('switchApp', async (req, res, companyId) => {
     const { statusText, ...data } = out;
     return answer(res, data, statusText || 'Agent updated.');
 });
+
+/* POST /api/v2/agents/lessons  body: { projectId, text, agentId?, teamId? } */
+exports.createLesson = handle('createLesson', async (req, res, companyId) => {
+    const { projectId, text, agentId, teamId } = req.body || {};
+    return answer(res, await require('./lessons').create(companyId, { userId: String(req.uid), projectId: String(projectId || ''), text, agentId, teamId }), 'Lesson saved. The next job in this project follows it.');
+});
+
+/* GET /api/v2/agents/lessons?projectId= */
+exports.listLessons = handle('listLessons', async (req, res, companyId) => answer(res, await require('./lessons').list(companyId, { userId: String(req.uid), projectId: String((req.query || {}).projectId || '') }), 'Lessons fetched.'));
+
+/* DELETE /api/v2/agents/lessons/:id */
+exports.deleteLesson = handle('deleteLesson', async (req, res, companyId) => answer(res, await require('./lessons').remove(companyId, { userId: String(req.uid), id: req.params.id }), 'Lesson deleted. The next job does not get it.'));
+
+/* GET /api/v2/agents/days?days=7 */
+exports.listDays = handle('listDays', async (req, res, companyId) => {
+    const { callerOf, readScopeOf } = require('./access');
+    const readScope = await readScopeOf(companyId, await callerOf(req, companyId));
+    return answer(res, await require('./computerResults').lastDays(companyId, { userId: String(req.uid), days: (req.query || {}).days, readScope }), 'Days fetched.');
+});
