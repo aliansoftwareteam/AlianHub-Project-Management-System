@@ -37,6 +37,21 @@ contextBridge.exposeInMainWorld('agents', {
   checkNow: () => ipcRenderer.invoke('agents:check-now'),
   setHelpersAtOnce: (count) => ipcRenderer.invoke('agents:set-helpers-at-once', Number(count)),
   probeResult: (result) => ipcRenderer.invoke('agents:probe-result', result),
+  talkState: () => ipcRenderer.invoke('agents:talk-state'),
+  talk: (to, text, teamId, name) => ipcRenderer.invoke('agents:talk-send', { to: String(to || 'lead'), text: String(text || ''), teamId: teamId ? String(teamId) : null, name: String(name || '') }),
+  talkQuick: (kind, to, teamId, name) => ipcRenderer.invoke('agents:talk-quick', String(kind || ''), { to: String(to || 'lead'), teamId: teamId ? String(teamId) : null, name: String(name || '') }),
+  closeUp: (key) => ipcRenderer.invoke('agents:close-up', String(key || '')),
+  stopAgent: (key) => ipcRenderer.invoke('agents:stop-agent', String(key || '')),
+  refreshQuestions: () => ipcRenderer.invoke('agents:questions-refresh'),
+  answerQuestion: (proposalId, yes) => ipcRenderer.invoke('agents:question-answer', String(proposalId || ''), yes === true),
+  changeQuestion: (proposalId, words) => ipcRenderer.invoke('agents:question-change', String(proposalId || ''), String(words || '')),
+  apps: () => ipcRenderer.invoke('agents:apps'),
+  switchApp: (agentId, appKey, on) => ipcRenderer.invoke('agents:app-switch', String(agentId || ''), String(appKey || ''), on === true),
+  onTalk: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('agents:talk', listener);
+    return () => ipcRenderer.removeListener('agents:talk', listener);
+  },
   onStep: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('agents:step', listener);

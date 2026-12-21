@@ -19,6 +19,9 @@ const { createClaude } = require('./claude');
 const { startJob } = require('./claude/runner');
 const { createJobStore } = require('./jobs/jobStore');
 const { createJobLoop } = require('./jobs/jobLoop');
+const { createCloseUp } = require('./jobs/closeUp');
+const { createTalk } = require('./jobs/talk');
+const { createQuestions } = require('./jobs/questions');
 const { clampAtOnce } = require('./claude/team');
 const { startFpsProbe } = require('./jobs/fpsProbe');
 const folders = require('./helpers/folder');
@@ -92,6 +95,7 @@ let state = {
   folder: { path: null, short: '', isDefault: true, ok: false, reason: null, cloud: null },
   agents: { phase: 'idle', list: [] },
   teams: { phase: 'idle', list: [] },
+  questions: { phase: 'idle', list: [], count: 0 },
   helpersAtOnce: 3,
   motion: true,
   probe: FPS_PROBE,
@@ -153,7 +157,12 @@ const jobLoop = createJobLoop({
   startJob: (options) => startJob({ ...options, log: (message) => log.info(`job: ${message}`) }),
   helpersAtOnce: () => clampAtOnce(settings.get('helpersAtOnce')),
   isOnline: async () => net.isOnline(),
-  onStep: (step, runId) => sendToWindow('agents:step', { runId, step }),
+  onStep: (step, runId) => {
+    closeUp.step(step, runId);
+    sendToWindow('agents:step', { runId, step });
+    talk.step(step, runId);
+  },
+  onLine: (line, runId) => closeUp.line(line, runId),
   mcpUrlFallback: () => {
     const { companyId } = api.identity();
     return companyId ? `${settings.get('workspace')}/mcp?companyId=${companyId}` : null;
@@ -175,6 +184,41 @@ const jobLoop = createJobLoop({
     if (before.phase !== next.phase || before.runId !== next.runId || before.waiting.length !== next.waiting.length) teamsSoon();
   },
 });
+
+const rosterName = (key) => {
+  const team = jobLoop.status().team;
+  const member = team && Array.isArray(team.roster) ? team.roster.find((m) => m.key === key) : null;
+  return (member && member.name) || key;
+};
+
+const closeUp = createCloseUp({ nameOf: rosterName });
+
+const talk = createTalk({
+  jobs: jobLoop,
+  api,
+  computerId: () => settings.get('computerId'),
+  closeUp,
+  giveTeamJob: async (teamId, text) => {
+    const given = await api.giveTeamJob(teamId, text);
+    if (given.outcome === 'ok') {
+      teamsSoon();
+      jobLoop.check().catch(() => null);
+    }
+    return given;
+  },
+  onChange: (snapshot) => sendToWindow('agents:talk', snapshot),
+  log: (message) => log.info(message),
+});
+
+const questions = createQuestions({
+  api,
+  computerId: () => settings.get('computerId'),
+  relay: (ask) => talk.relay(ask),
+  onChange: (snapshot) => setState({ questions: snapshot }),
+  log: (message) => log.info(message),
+});
+
+const refreshQuestions = () => questions.refresh().catch((error) => log.warn(`listing questions failed: ${error.message}`));
 
 const refreshFolder = () => {
   const chosen = agentsFolder();
@@ -277,6 +321,8 @@ const signOut = async ({ reason = null, callServer = true, deleteRecords = false
   if (callServer && secrets.refreshToken()) await api.logout();
   secrets.clear();
   settings.set({ computerId: null });
+  questions.clear();
+  talk.clear();
   setState({ phase: 'signedOut', error: reason ? { key: `errors.${reason}` } : null, notice: null, agents: { phase: 'idle', list: [] }, teams: { phase: 'idle', list: [] } });
   if (deleteRecords) records.deleteAll();
   else log.info(`signed out${reason ? ` (${reason})` : ''}`);
@@ -298,6 +344,9 @@ const handleNote = (kind, payload) => {
     jobLoop.check().catch((error) => log.warn(`job check failed: ${error.message}`));
     agentsSoon();
     teamsSoon();
+    refreshQuestions();
+  } else if (kind === 'proposal.changed' || kind === 'proposal.change') {
+    Promise.resolve(questions.note(kind, payload)).catch((error) => log.warn(`question note failed: ${error.message}`));
   } else if (kind === 'agents.changed') {
     agentsSoon();
     teamsSoon();
@@ -338,6 +387,7 @@ const registerComputer = async () => {
     startWork();
     agentsSoon();
     teamsSoon();
+    refreshQuestions();
     return;
   }
   if (outcome === 'removed') return handleRemoved();
@@ -598,6 +648,36 @@ ipcMain.handle('agents:probe-result', (event, result) => {
     });
   }
   return null;
+});
+ipcMain.handle('agents:talk-state', (event) => (fromOwnWindow(event) ? talk.snapshot() : null));
+ipcMain.handle('agents:talk-send', (event, message) => {
+  if (!fromOwnWindow(event) || !message || typeof message !== 'object' || typeof message.text !== 'string' || message.text.length > 4000) return { outcome: 'refused' };
+  const to = message.to === 'lead' || OBJECT_ID.test(String(message.to)) ? message.to : 'lead';
+  const teamId = OBJECT_ID.test(String(message.teamId)) ? message.teamId : null;
+  return talk.send({ to, teamId, text: message.text, name: typeof message.name === 'string' ? message.name.slice(0, 60) : '' });
+});
+ipcMain.handle('agents:talk-quick', (event, kind, message) => {
+  if (!fromOwnWindow(event) || !['everyone', 'pause', 'shorter'].includes(kind)) return { outcome: 'refused' };
+  const options = message && typeof message === 'object' ? message : {};
+  const to = options.to === 'lead' || OBJECT_ID.test(String(options.to)) ? options.to : 'lead';
+  const teamId = OBJECT_ID.test(String(options.teamId)) ? options.teamId : null;
+  return talk.quick(kind, { to, teamId, name: typeof options.name === 'string' ? options.name.slice(0, 60) : '' });
+});
+ipcMain.handle('agents:close-up', (event, key) => (fromOwnWindow(event) && typeof key === 'string' && key.length <= 60 ? closeUp.view(key) : null));
+ipcMain.handle('agents:stop-agent', (event, key) => (fromOwnWindow(event) && typeof key === 'string' && key.length <= 60 ? talk.stopAgent(key) : { outcome: 'refused' }));
+ipcMain.handle('agents:questions-refresh', (event) => (fromOwnWindow(event) ? refreshQuestions() : null));
+ipcMain.handle('agents:question-answer', (event, proposalId, yes) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(proposalId)) || typeof yes !== 'boolean') return { outcome: 'refused' };
+  return questions.answer(proposalId, yes);
+});
+ipcMain.handle('agents:question-change', (event, proposalId, words) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(proposalId)) || typeof words !== 'string' || words.length > 2000) return { outcome: 'refused' };
+  return questions.change(proposalId, words);
+});
+ipcMain.handle('agents:apps', async (event) => (fromOwnWindow(event) ? api.listApps() : { outcome: 'refused', agents: [], apps: [] }));
+ipcMain.handle('agents:app-switch', async (event, agentId, appKey, on) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(agentId)) || !/^[\w.-]{1,80}$/.test(String(appKey)) || typeof on !== 'boolean') return { outcome: 'refused' };
+  return api.switchApp(agentId, appKey, on);
 });
 ipcMain.handle('agents:pause', (event) => (fromOwnWindow(event) ? pauseEveryone() : null));
 ipcMain.handle('agents:carry-on', (event) => (fromOwnWindow(event) ? carryOn() : null));

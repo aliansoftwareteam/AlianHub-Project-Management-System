@@ -138,7 +138,8 @@
     "apps": "Apps",
     "settings": "Settings",
     "newTeam": "New team",
-    "later": "{name}, coming later"
+    "later": "{name}, coming later",
+    "needsYouCount": "{name}, {count} waiting"
   },
   "agents": {
     "meetTitle": "Meet your agents",
@@ -466,5 +467,153 @@
     "folderTitle": "The folder is missing",
     "folderBody": "It may have been moved or renamed. Your team rests until you choose it again.",
     "folderButton": "Choose it again"
+  },
+  "talk": {
+    "title": "Talk to your team",
+    "sub": "The lead passes it to the right one",
+    "label": "Talk to your team",
+    "to": "To",
+    "lead": "Lead",
+    "placeholder": "Ask or tell them anything",
+    "send": "Send",
+    "you": "You",
+    "appName": "AlianHub Agents",
+    "jobNote": "The job",
+    "quick": {
+      "everyone": "What’s everyone doing?",
+      "shorter": "Make it shorter",
+      "pause": "Pause everyone"
+    },
+    "commands": {
+      "everyone": [
+        "What’s everyone doing?",
+        "What is everyone doing?",
+        "What are you all doing?"
+      ],
+      "pause": [
+        "Pause",
+        "Pause everyone"
+      ]
+    },
+    "toWhom": "To {name}",
+    "waitingReply": "Waiting for the lead to answer",
+    "empty": "Write something first.",
+    "tooLong": "That is too long. Keep it under 4000 letters.",
+    "app": {
+      "everyone": "What everyone is doing",
+      "everyoneLine": "{name}: {line}",
+      "nobody": "Nobody is working right now.",
+      "allPaused": "Everyone is paused. Press Carry on to go on.",
+      "paused": "Everyone is paused. Nothing more happens until you press Carry on.",
+      "resting": "Your team is resting. The lead goes on later in the same job.",
+      "queued": "The team is resting. The lead gets this when work goes on.",
+      "passOn": "The lead will pass it on to {name} at the next step.",
+      "given": "The team has it as a new job. The lead starts soon.",
+      "giveFailed": "This could not reach AlianHub. Try again in a moment.",
+      "noJob": "There is no job right now. Open a team to give it one.",
+      "notYet": "{name} is not in this job, so it can’t answer by itself yet. Ask the lead, or give the team a job.",
+      "changeSent": "Your words went to {name}. The new version comes as a new question.",
+      "changeLost": "The job that asked has ended, so your words could not reach it. AlianHub keeps them with the old question.",
+      "stopped": "{name} stopped. The lead decides how to go on.",
+      "stopFailed": "{name} could not be stopped. It may have finished already."
+    }
+  },
+  "closeUp": {
+    "back": "Back to the team",
+    "watch": "Watch {name} up close",
+    "writing": "What {name} writes",
+    "nothingYet": "Nothing written yet.",
+    "desk": "On its desk",
+    "deskEmpty": "Nothing opened yet.",
+    "didTitle": "What it did so far",
+    "didNone": "Nothing yet.",
+    "tell": "Tell {name} something",
+    "tellLead": "Tell the lead something",
+    "stop": "Stop {name}",
+    "stopAsk": "Stop {name} alone? The others go on, and the lead decides how to go on without it.",
+    "stopYes": "Stop {name}",
+    "stopNo": "Keep it going",
+    "stopped": "{name} was stopped.",
+    "noJob": "This agent is not in a job right now.",
+    "did": {
+      "read": "Read {file}",
+      "readNoFile": "Read a file",
+      "looked": "Looked for {what}",
+      "lookedNoWhat": "Looked around",
+      "wrote": "Wrote {file}",
+      "wroteNoFile": "Wrote a file",
+      "alianhub": "Worked in AlianHub",
+      "gave": "Gave {name} a part",
+      "finished": "Finished its part"
+    }
+  },
+  "needs": {
+    "titleNone": "Nothing needs you",
+    "titleOne": "One thing needs you",
+    "titleMany": "{count} things need you",
+    "noneBody": "When an agent wants your yes, the question shows here and in AlianHub’s Inbox.",
+    "loading": "Getting the questions…",
+    "failed": "The questions could not be fetched. Try again in a moment.",
+    "tryAgain": "Try again",
+    "listLabel": "Questions, oldest first",
+    "whoFor": "{name}, for {where}",
+    "whoOnly": "{name}",
+    "open": "{title}. {who}",
+    "where": {
+      "task": "It goes on the task “{name}” in AlianHub.",
+      "project": "It goes in the project “{name}” in AlianHub.",
+      "app": "It goes to {name}, outside AlianHub.",
+      "none": "It stays in AlianHub."
+    },
+    "undoable": "You can undo this in AlianHub afterwards.",
+    "notUndoable": "This can’t be undone once it is done.",
+    "why": "Why: {why}",
+    "yes": "Yes, do it",
+    "change": "Change it",
+    "no": "No, skip it",
+    "changeLabel": "What should change?",
+    "changeSend": "Tell them",
+    "changeCancel": "Cancel",
+    "wordsEmpty": "Write what should change first.",
+    "done": "Done. It is gone from AlianHub’s Inbox too.",
+    "declined": "Skipped. Nothing was done.",
+    "changed": "Your words went back. The new version comes as a new question.",
+    "closedElsewhere": "This was already answered or changed elsewhere.",
+    "failedAnswer": "That did not reach AlianHub. The question is still open.",
+    "notAllowed": "AlianHub did not allow this answer.",
+    "never": "Nothing is ever done because you didn’t answer."
+  },
+  "apps": {
+    "title": "What your team can reach",
+    "intro": "Every app is reached through AlianHub. Nothing signs in to Google, Slack or any other app on this computer.",
+    "loading": "Getting the apps…",
+    "failed": "The apps could not be fetched. Try again in a moment.",
+    "tryAgain": "Try again",
+    "none": "No apps are connected in AlianHub yet.",
+    "folder": "Your folder",
+    "alianhub": "AlianHub",
+    "listLabel": "Apps",
+    "status": {
+      "ok": "Connected in AlianHub",
+      "later": "Later",
+      "other": "Not connected in AlianHub"
+    },
+    "later": "Later",
+    "laterBody": "Coming in a later version. It can’t be switched on yet.",
+    "whoTitle": "Who may use it",
+    "noAgents": "No agents on this computer yet.",
+    "switchLabel": "{agent} may use {app}",
+    "on": "On",
+    "off": "Off",
+    "partly": "Some of it",
+    "waiting": "Waiting for an owner or admin to approve.",
+    "saved": "{agent} {state} {app} now.",
+    "mayUse": "may use",
+    "mayNotUse": "may not use",
+    "refused": "AlianHub did not allow this change.",
+    "noTools": "{app} has nothing an agent could use yet.",
+    "failedSwitch": "The change did not reach AlianHub. Try again.",
+    "pick": "Open {app}",
+    "addInAlianHub": "Connect more apps in AlianHub, under Connectors."
   }
 }

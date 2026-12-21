@@ -74,7 +74,7 @@ const createJobLoop = ({
   checkFolder = () => ({ ok: true }), records = null, paused: startPaused = false, onPaused = () => {},
   model = null, mcpUrlFallback = () => null, words = strings.jobs, helpersAtOnce = () => 3, isOnline = async () => true,
   fs = nodeFs, timers = { setInterval, clearInterval, setTimeout, clearTimeout }, now = Date.now,
-  log = () => {}, onBusy = () => {}, onChange = () => {}, onStep = () => {},
+  log = () => {}, onBusy = () => {}, onChange = () => {}, onStep = () => {}, onLine = null,
   pollMs = POLL_MS, restRetryMs = REST_RETRY_MS, signedOutRetryMs = SIGNED_OUT_RETRY_MS, offlineRetryMs = OFFLINE_RETRY_MS, wakeDelayMs = WAKE_DELAY_MS,
 }) => {
   let poll = null;
@@ -246,6 +246,7 @@ const createJobLoop = ({
           ...teamJobOptions({ team, mcpUrl, model }),
           prompt: resume ? RESUME_PROMPT : promptFor(run, isTeam ? team : null, atOnce),
           log,
+          onLine: onLine ? (line) => { try { onLine(line, runId); } catch (error) { log(`a line handler failed: ${error.message}`); } } : null,
           onEvent: (event) => {
             if (event.type === 'session' && event.sessionId) store.set({ sessionId: event.sessionId });
             if (tracker.note(event)) store.set({ files: tracker.files() });
@@ -465,6 +466,13 @@ const createJobLoop = ({
 
   const forgetEnd = () => setStatus({ lastEnd: null });
 
+  /* Words for the open conversation; false when no Claude program is running to take them. */
+  const say = (text) => Boolean(current && current.job && current.job.say && current.job.say(text));
+
+  const stopTask = (taskId) => Boolean(taskId && current && current.job && current.job.stopTask && current.job.stopTask(taskId));
+
+  const runningId = () => (current ? current.runId : null);
+
   const steps = () => ({ runId: journal.runId, team: journal.team, steps: journal.steps.slice(), startedAt: journal.startedAt, lastStepAt: journal.lastStepAt });
 
   const notice = async (kind, payload = {}) => {
@@ -486,7 +494,7 @@ const createJobLoop = ({
     return undefined;
   };
 
-  return { start, halt, check, notice, pause, carryOn, stop, forgetStop, suspend, resumed, forgetWake, forgetEnd, steps, paused: () => paused, status: () => ({ ...status }), busy: () => busy };
+  return { start, halt, check, notice, pause, carryOn, stop, forgetStop, suspend, resumed, forgetWake, forgetEnd, steps, say, stopTask, runningId, paused: () => paused, status: () => ({ ...status }), busy: () => busy };
 };
 
 module.exports = { PHASE, POLL_MS, OFFLINE_RETRY_MS, RESUME_PROMPT, promptFor, idOf, createFileTracker, createJobLoop };

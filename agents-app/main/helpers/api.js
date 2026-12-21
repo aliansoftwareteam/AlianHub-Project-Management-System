@@ -192,9 +192,48 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
 
   const giveTeamJob = async (teamId, text) => teamAnswer(await authorised('POST', `/api/v2/agents/teams/${encodeURIComponent(teamId)}/jobs`, { text }));
 
+  const listQuestions = async (computerId) => {
+    const res = await authorised('GET', `/api/v2/agents/questions?computerId=${encodeURIComponent(computerId)}`);
+    const { questions } = dataOf(res);
+    return { outcome: runOutcome(res), questions: Array.isArray(questions) ? questions : [] };
+  };
+
+  const proposalPath = (proposalId, rest) => `/api/v2/agents/proposals/${encodeURIComponent(proposalId)}/${rest}`;
+
+  /* The Inbox's own routes. 409 means it was answered, changed or closed elsewhere. */
+  const answerProposal = async (proposalId, yes) => {
+    const res = await authorised('POST', proposalPath(proposalId, yes ? 'approve' : 'decline'), {});
+    return { outcome: runOutcome(res), code: (res.body && res.body.code) || null };
+  };
+
+  const changeProposal = async (proposalId, words) => {
+    const res = await authorised('POST', proposalPath(proposalId, 'change'), { words });
+    return { outcome: runOutcome(res), code: (res.body && res.body.code) || null, data: dataOf(res) };
+  };
+
+  const postTalk = async (runId, { from, agentId, text, computerId }) => {
+    const body = { from, text };
+    if (agentId) body.agentId = agentId;
+    if (computerId) body.computerId = computerId;
+    const res = await authorised('POST', runPath(runId, 'talk'), body);
+    return { outcome: runOutcome(res), turn: dataOf(res).turn || null };
+  };
+
+  const listApps = async () => {
+    const res = await authorised('GET', '/api/v2/agents/apps');
+    const data = dataOf(res);
+    return { outcome: runOutcome(res), agents: Array.isArray(data.agents) ? data.agents : [], apps: Array.isArray(data.apps) ? data.apps : [] };
+  };
+
+  const switchApp = async (agentId, appKey, on) => {
+    const res = await authorised('PUT', `/api/v2/agents/${encodeURIComponent(agentId)}/apps/${encodeURIComponent(appKey)}`, { on: on === true });
+    const data = dataOf(res);
+    return { outcome: runOutcome(res), code: (res.body && res.body.code) || null, app: data.app || null, waiting: data.waiting === true };
+  };
+
   const identity = () => ({ companyId: companyIdsFromToken(secrets.accessToken())[0] || null, userId: secrets.userId() });
 
-  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listTeams, draftTeam, saveTeam, giveTeamJob, identity };
+  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listTeams, draftTeam, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, listApps, switchApp, identity };
 };
 
 module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };

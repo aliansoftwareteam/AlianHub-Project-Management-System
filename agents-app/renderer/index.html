@@ -120,8 +120,8 @@
         <li><button class="rail__item" type="button" data-go="agents">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M12 7.5 6 15.5M12 7.5l6 8"/></svg>
           <span data-i18n="nav.teams"></span></button></li>
-        <li><button class="rail__item" type="button" aria-disabled="true" data-later="nav.needsYou">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v4M12 14v.5"/></svg>
+        <li><button class="rail__item" type="button" data-go="needs" id="nav-needs">
+          <span class="rail__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v4M12 14v.5"/></svg><span class="rail__badge" id="needs-badge" aria-hidden="true" hidden></span></span>
           <span data-i18n="nav.needsYou"></span></button></li>
         <li><button class="rail__item" type="button" aria-disabled="true" data-later="nav.today">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h10M5 17h7"/></svg>
@@ -129,7 +129,7 @@
         <li><button class="rail__item" type="button" aria-disabled="true" data-later="nav.wakeUps">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2 2M5 4 3 6M19 4l2 2"/></svg>
           <span data-i18n="nav.wakeUps"></span></button></li>
-        <li><button class="rail__item" type="button" aria-disabled="true" data-later="nav.apps">
+        <li><button class="rail__item" type="button" data-go="apps">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M17 14v6M14 17h6"/></svg>
           <span data-i18n="nav.apps"></span></button></li>
         <li><button class="rail__item" type="button" data-go="settings">
@@ -197,7 +197,8 @@
         <ul class="agent-grid" id="agents-grid" aria-labelledby="your-agents-title"></ul>
       </section>
 
-      <section class="page page--night page--team" id="page-team" aria-labelledby="team-title" hidden>
+      <section class="page page--with-talk" id="page-team" aria-labelledby="team-title" hidden>
+       <div class="page--night page--team">
         <header class="page__head">
           <div>
             <h1 class="page__title" id="team-title" tabindex="-1"></h1>
@@ -217,6 +218,94 @@
           <ul class="stage__faces" id="team-faces" aria-live="polite"></ul>
         </div>
         <ol class="steps" id="team-steps" data-i18n-label="team.stageLabel"></ol>
+       </div>
+        <aside class="talk" aria-labelledby="talk-title">
+          <header class="talk__head">
+            <div class="face face--lead face--tiny" aria-hidden="true"><span class="eye eye--left"></span><span class="eye eye--right"></span><span class="smile"></span></div>
+            <div>
+              <h2 class="talk__title" id="talk-title" data-i18n="talk.title"></h2>
+              <p class="talk__sub" data-i18n="talk.sub"></p>
+            </div>
+          </header>
+          <div class="talk__log" id="talk-log" role="log" aria-live="polite" tabindex="0" data-i18n-label="talk.label"></div>
+          <div class="talk__foot">
+            <div class="talk__quick">
+              <button class="chip" type="button" id="talk-everyone" data-i18n="talk.quick.everyone"></button>
+              <button class="chip" type="button" id="talk-shorter" data-i18n="talk.quick.shorter"></button>
+            </div>
+            <form class="talk__form" id="talk-form" novalidate>
+              <div class="talk__to">
+                <label class="talk__to-label" for="talk-to" data-i18n="talk.to"></label>
+                <select class="select" id="talk-to"></select>
+              </div>
+              <div class="talk__row">
+                <label class="sr-only" for="talk-text" data-i18n="talk.placeholder"></label>
+                <input class="field" id="talk-text" type="text" maxlength="4000" autocomplete="off" data-i18n-placeholder="talk.placeholder" aria-describedby="talk-message">
+                <button class="send" type="submit" data-i18n-label="talk.send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+              </div>
+              <p class="talk__message" id="talk-message" role="status"></p>
+            </form>
+          </div>
+        </aside>
+      </section>
+
+      <section class="page page--with-talk" id="page-closeUp" aria-labelledby="closeup-title" hidden>
+        <div class="page--night closeup">
+          <button class="back" type="button" id="closeup-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="closeUp.back"></span></button>
+          <h1 class="closeup__name" id="closeup-title" tabindex="-1"></h1>
+          <p class="night-status closeup__line" id="closeup-line"></p>
+          <div class="closeup__body">
+            <div class="closeup__face" id="closeup-face"></div>
+            <section class="paper" aria-labelledby="closeup-paper-title">
+              <h2 class="paper__title" id="closeup-paper-title"></h2>
+              <div class="paper__text" id="closeup-text" tabindex="0"></div>
+            </section>
+          </div>
+          <h2 class="closeup__desk-title" id="closeup-desk-title" data-i18n="closeUp.desk"></h2>
+          <ul class="desk" id="closeup-desk" aria-labelledby="closeup-desk-title"></ul>
+        </div>
+        <aside class="talk talk--closeup" aria-labelledby="closeup-did-title">
+          <h2 class="talk__title talk__title--big" id="closeup-did-title" data-i18n="closeUp.didTitle"></h2>
+          <ul class="did" id="closeup-did" aria-labelledby="closeup-did-title"></ul>
+          <div class="talk__foot">
+            <form class="talk__row" id="closeup-form" novalidate>
+              <label class="sr-only" for="closeup-tell" id="closeup-tell-label"></label>
+              <input class="field" id="closeup-tell" type="text" maxlength="4000" autocomplete="off" aria-describedby="closeup-message">
+              <button class="send" type="submit" data-i18n-label="talk.send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            </form>
+            <button class="btn btn--outline btn--wide" type="button" id="closeup-stop" hidden></button>
+            <div class="confirm confirm--light" id="closeup-stop-ask" role="group" aria-labelledby="closeup-stop-text" hidden>
+              <p id="closeup-stop-text"></p>
+              <div class="actions">
+                <button class="btn btn--danger" type="button" id="closeup-stop-yes"></button>
+                <button class="btn btn--outline" type="button" id="closeup-stop-no" data-i18n="closeUp.stopNo"></button>
+              </div>
+            </div>
+            <p class="talk__message" id="closeup-message" role="status"></p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="page page--light page--needs" id="page-needs" aria-labelledby="needs-title" hidden>
+        <h1 class="title" id="needs-title" tabindex="-1"></h1>
+        <p class="status" id="needs-status" role="status"></p>
+        <button class="btn btn--outline" type="button" id="needs-retry" hidden data-i18n="needs.tryAgain"></button>
+        <div class="needs">
+          <ul class="needs__list" id="needs-list" data-i18n-label="needs.listLabel"></ul>
+          <div class="needs__one" id="needs-one"></div>
+        </div>
+        <p class="card__note" data-i18n="needs.never"></p>
+      </section>
+
+      <section class="page page--split page--apps" id="page-apps" aria-labelledby="apps-title" hidden>
+        <div class="split__night apps__left">
+          <h1 class="apps__title" id="apps-title" tabindex="-1" data-i18n="apps.title"></h1>
+          <p class="night-status apps__intro" data-i18n="apps.intro"></p>
+          <p class="night-status" id="apps-status" role="status"></p>
+          <button class="btn btn--light" type="button" id="apps-retry" hidden data-i18n="apps.tryAgain"></button>
+          <ul class="apps" id="apps-list" data-i18n-label="apps.listLabel"></ul>
+        </div>
+        <div class="split__light apps__right" id="apps-detail"></div>
       </section>
 
       <section class="page page--split page--new" id="page-newTeam" hidden>

@@ -616,6 +616,13 @@
     }));
   };
 
+  const memberName = (agent, info) => {
+    if (!info.runId) return el('p', { className: 'member__name', text: agent.name });
+    const open = el('button', { className: 'member__name member__open', type: 'button', 'aria-label': t('closeUp.watch', { name: agent.name }), text: agent.name });
+    open.addEventListener('click', () => openCloseUp(agent.key));
+    return open;
+  };
+
   const buildStage = (info, { idle = false, team = null } = {}) => {
     const built = team || TeamView.createTeam(info.roster || [], { idle });
     const agents = [...built.agents.values()];
@@ -638,7 +645,7 @@
       }
       faces.set(agent.key, { face, line: lineNode, mood: moodNode, path, back: false });
       const item = el('li', { className: `member${agent.lead ? ' member--lead' : ''}` }, [
-        face, el('div', { className: 'member__text' }, [el('p', { className: 'member__name', text: agent.name }), moodNode, lineNode]),
+        face, el('div', { className: 'member__text' }, [memberName(agent, info), moodNode, lineNode]),
       ]);
       item.style.left = `${spot.x}%`;
       item.style.top = `${spot.y}%`;
@@ -683,8 +690,12 @@
     });
     if (grew) buildStage(live.info, { team: live.team });
     else changed.forEach((key) => paintAgent(live.team.agents.get(key)));
-    if (steps.length) paintTitle();
+    if (steps.length) {
+      applyAsking();
+      paintTitle();
+    }
     if (view === 'agents') renderTeams();
+    if (steps.length && view === 'team') renderTalk();
   };
 
   /* Steps wait at most one animation frame: what arrives together is painted together. */
@@ -710,6 +721,7 @@
       (journal.steps || []).forEach((step) => TeamView.applyStep(built, step));
       buildStage(journal.team, { team: built });
       live.lastStepAt = journal.lastStepAt || Date.now();
+      applyAsking();
       if (view === 'team') renderTeamPage();
       if (view === 'agents') renderTeams();
     }).catch(() => { syncing = false; });
@@ -930,6 +942,461 @@
     requestAnimationFrame(countFrames);
   };
 
+  /* Screens 05 (right side), 05b, 06, 07 and 12. Talk and questions live in the main process. */
+  let talkSnap = { runId: null, entries: [], awaitingReply: false };
+  let askingKeys = new Set();
+  const questionUi = new Map();
+  let uiVersion = 0;
+  let needsPick = null;
+  let needsNote = null;
+  let closeKey = null;
+  let closeSnap = null;
+  let askingStopAgent = false;
+  let closeQueued = false;
+  let apps = { phase: 'idle', agents: [], apps: [] };
+  let appPick = null;
+  let appNote = null;
+  const talkParts = { entries: null, ask: null, askKey: null };
+
+  const questionsNow = () => ((current && current.questions && current.questions.list) || []);
+  const rosterNow = () => (live && live.info && Array.isArray(live.info.roster) ? live.info.roster : []);
+  const isLiveJob = () => Boolean(live && live.runId && !live.replay && jobTeam() && live.runId === jobTeam().runId);
+  const memberOfAgent = (agentId) => rosterNow().find((m) => String(m.agentId) === String(agentId)) || null;
+
+  const applyAsking = () => {
+    if (!live || !live.runId || live.replay) return;
+    const keys = new Set(questionsNow().filter((q) => q.runId === live.runId).map((q) => (memberOfAgent(q.agentId) || {}).key).filter(Boolean));
+    keys.forEach((key) => {
+      const agent = live.team.agents.get(key);
+      if (!agent || agent.mood === 'asking') return;
+      TeamView.applyStep(live.team, { type: 'step', agent: key, kind: 'asking' });
+      paintAgent(agent);
+    });
+    const gone = [...askingKeys].some((key) => !keys.has(key));
+    askingKeys = keys;
+    if (gone) {
+      live = null;
+      syncLive();
+    }
+  };
+
+  const whereWords = (where) => {
+    const kind = where && where.kind;
+    return ['task', 'project', 'app'].includes(kind) ? t(`needs.where.${kind}`, { name: where.name || '' }) : t('needs.where.none');
+  };
+
+  const whoWords = (q) => (q.where && q.where.name ? t('needs.whoFor', { name: q.agentName || '', where: q.where.name }) : t('needs.whoOnly', { name: q.agentName || '' }));
+
+  const questionColour = (q) => {
+    const member = memberOfAgent(q.agentId);
+    if (member && member.role === 'lead') return 'lead';
+    return TeamView.roleColour(q.agentName, 0);
+  };
+
+  /* The question's own text without its title again at the start; nothing else is cut. */
+  const questionBody = (q) => {
+    const text = String(q.text || '');
+    const title = String(q.title || '');
+    return title && text.startsWith(title) ? text.slice(title.length).trim() : text;
+  };
+
+  const ANSWER_WORDS = { taken: 'needs.closedElsewhere', gone: 'needs.closedElsewhere', refused: 'needs.notAllowed' };
+
+  const setNote = (where, key, params = {}) => {
+    if (where === 'talk') say(byId('talk-message'), key, params);
+    else needsNote = key ? { key, params } : null;
+    if (view === 'needs') renderNeeds();
+  };
+
+  const answer = async (q, yes, where) => {
+    const res = await window.agents.answerQuestion(q.proposalId, yes);
+    const outcome = res && res.outcome;
+    let key = ANSWER_WORDS[outcome] || 'needs.failedAnswer';
+    if (outcome === 'ok') key = yes ? 'needs.done' : 'needs.declined';
+    questionUi.delete(q.proposalId);
+    uiVersion += 1;
+    setNote(where, key);
+    if (where === 'talk') renderTalk();
+  };
+
+  const sendChange = async (q, words, where, field) => {
+    if (!words.trim()) {
+      field.focus();
+      return setNote(where, 'needs.wordsEmpty');
+    }
+    const res = await window.agents.changeQuestion(q.proposalId, words);
+    const outcome = res && res.outcome;
+    let key = ANSWER_WORDS[outcome] || 'needs.failedAnswer';
+    if (outcome === 'ok') key = 'needs.changed';
+    if (outcome === 'refused' && res.code === 'words') key = 'needs.wordsEmpty';
+    if (outcome === 'ok' || outcome === 'taken' || outcome === 'gone') questionUi.delete(q.proposalId);
+    uiVersion += 1;
+    setNote(where, key);
+    if (where === 'talk') renderTalk();
+    return undefined;
+  };
+
+  /* One question in full: who asks, where it goes, whether it can be undone, then yes, change it, no. */
+  const questionCard = (q, { where = 'needs' } = {}) => {
+    const ui = questionUi.get(q.proposalId) || {};
+    const base = `q-${where}-${q.proposalId}`;
+    const compact = where === 'talk';
+    const body = questionBody(q);
+    const yes = el('button', { className: 'btn btn--primary', type: 'button', 'aria-describedby': `${base}-undo`, text: t('needs.yes') });
+    const change = el('button', { className: 'btn btn--outline', type: 'button', 'aria-expanded': String(Boolean(ui.changing)), text: t('needs.change') });
+    const no = el('button', { className: 'btn btn--text-danger', type: 'button', text: t('needs.no') });
+    const buttons = [yes, change, no];
+    const busy = (on) => buttons.forEach((b) => { b.disabled = on; });
+    yes.addEventListener('click', async () => { busy(true); await answer(q, true, where); });
+    no.addEventListener('click', async () => { busy(true); await answer(q, false, where); });
+    change.addEventListener('click', () => {
+      questionUi.set(q.proposalId, { changing: !ui.changing });
+      uiVersion += 1;
+      if (where === 'talk') renderTalk(true);
+      else renderNeeds();
+      const field = byId(`${base}-words`);
+      if (field) field.focus();
+    });
+    let changeForm = null;
+    if (ui.changing) {
+      const field = el('input', { className: 'field', id: `${base}-words`, type: 'text', maxlength: '2000', autocomplete: 'off', placeholder: t('needs.changeLabel') });
+      changeForm = el('form', { className: 'question__change', novalidate: true }, [
+        el('label', { className: 'sr-only', for: `${base}-words`, text: t('needs.changeLabel') }),
+        field,
+        el('button', { className: 'btn btn--primary', type: 'submit', text: t('needs.changeSend') }),
+      ]);
+      changeForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        sendChange(q, field.value, where, field);
+      });
+    }
+    return el('section', { className: `question${compact ? ' question--compact' : ''}`, 'aria-labelledby': `${base}-title` }, [
+      el('div', { className: 'question__head' }, [
+        faceNode(questionColour(q), { size: compact ? 'tiny' : 'mid', mood: 'asking' }),
+        el('div', { className: 'question__words' }, [
+          el(compact ? 'h3' : 'h2', { className: 'question__title', id: `${base}-title`, text: q.title || q.text || '' }),
+          el('p', { className: 'question__who', text: whoWords(q) }),
+          el('p', { className: 'question__where', text: whereWords(q.where) }),
+        ]),
+      ]),
+      body ? el('div', { className: 'question__text', text: body }) : null,
+      q.why ? el('p', { className: 'question__why', text: t('needs.why', { why: q.why }) }) : null,
+      el('p', { className: `question__undo${q.undoable ? '' : ' question__undo--no'}`, id: `${base}-undo`, text: t(q.undoable ? 'needs.undoable' : 'needs.notUndoable') }),
+      changeForm,
+      el('div', { className: 'actions question__actions' }, buttons),
+    ]);
+  };
+
+  /* Screen 07: what needs you, one question at a time. */
+  const renderNeeds = () => {
+    const questions = current.questions || { phase: 'idle', list: [] };
+    const list = questionsNow();
+    const count = list.length;
+    byId('needs-title').textContent = t(count === 0 ? 'needs.titleNone' : count === 1 ? 'needs.titleOne' : 'needs.titleMany', { count });
+    let status = needsNote;
+    if (!status && questions.phase === 'loading') status = { key: 'needs.loading' };
+    if (!status && questions.phase === 'failed') status = { key: 'needs.failed' };
+    if (!status && !count && questions.phase === 'ok') status = { key: 'needs.noneBody' };
+    showMessage(byId('needs-status'), status);
+    byId('needs-retry').hidden = questions.phase !== 'failed';
+    if (!list.some((q) => q.proposalId === needsPick)) needsPick = count ? list[0].proposalId : null;
+    const key = JSON.stringify([list.map((q) => q.proposalId), needsPick, uiVersion, current.jobs && current.jobs.runId]);
+    const listNode = byId('needs-list');
+    if (listNode.dataset.key === key) return;
+    listNode.dataset.key = key;
+    listNode.replaceChildren(...list.map((q) => {
+      const picked = q.proposalId === needsPick;
+      const item = el('button', { className: `needs__item${picked ? ' needs__item--on' : ''}`, type: 'button', 'aria-pressed': String(picked), 'aria-label': t('needs.open', { title: q.title || '', who: whoWords(q) }) }, [
+        faceNode(questionColour(q), { size: 'tiny', mood: picked ? 'ready' : 'asking' }),
+        el('span', { className: 'needs__item-text', 'aria-hidden': 'true' }, [
+          el('span', { className: 'needs__item-title', text: q.title || q.text || '' }),
+          el('span', { className: 'needs__item-who', text: whoWords(q) }),
+        ]),
+      ]);
+      item.addEventListener('click', () => {
+        needsPick = q.proposalId;
+        needsNote = null;
+        renderNeeds();
+      });
+      return el('li', {}, [item]);
+    }));
+    const picked = list.find((q) => q.proposalId === needsPick);
+    byId('needs-one').replaceChildren(...(picked ? [questionCard(picked)] : []));
+  };
+
+  const renderBadge = (state) => {
+    const count = (state.questions && state.questions.count) || 0;
+    const badge = byId('needs-badge');
+    badge.hidden = !count;
+    badge.textContent = count > 9 ? '9+' : String(count);
+    const nav = byId('nav-needs');
+    if (count) nav.setAttribute('aria-label', t('nav.needsYouCount', { name: t('nav.needsYou'), count }));
+    else nav.removeAttribute('aria-label');
+  };
+
+  /* Screen 05, right side: talk to your team. */
+  const recipients = () => {
+    const team = teamList().find((item) => idOf(item) === viewTeamId) || teamList().find((item) => idOf(item) === liveTeamId());
+    const members = team && Array.isArray(team.agents) ? team.agents : [];
+    if (members.length) return members.map((m) => (m.role === 'lead' ? { value: 'lead', name: t('talk.lead') } : { value: idOf(m), name: m.name || '' }));
+    return rosterNow().map((m) => (m.role === 'lead' ? { value: 'lead', name: t('talk.lead') } : { value: m.agentId, name: m.name || '' }));
+  };
+
+  const renderTalkTo = () => {
+    const select = byId('talk-to');
+    const options = recipients();
+    const key = JSON.stringify(options);
+    if (select.dataset.key === key) return;
+    const chosen = select.value;
+    select.dataset.key = key;
+    select.replaceChildren(...(options.length ? options : [{ value: 'lead', name: t('talk.lead') }]).map((o) => el('option', { value: o.value, 'data-name': o.name, text: o.name })));
+    if (options.some((o) => o.value === chosen)) select.value = chosen;
+  };
+
+  const entryNode = (entry) => {
+    if (entry.from === 'person') {
+      const who = entry.to && entry.to.name ? `${t('talk.you')} · ${t('talk.toWhom', { name: entry.to.name })}` : t('talk.you');
+      return el('div', { className: 'say say--you' }, [el('div', { className: 'say__body' }, [el('p', { className: 'say__who', text: who }), el('p', { className: 'say__text', text: entry.text })])]);
+    }
+    if (entry.from === 'app') {
+      return el('div', { className: 'say say--app' }, [el('div', { className: 'say__body' }, [el('p', { className: 'say__who', text: t('talk.appName') }), el('p', { className: 'say__text', text: entry.text })])]);
+    }
+    const agent = live && live.team.agents.get(entry.agentKey);
+    return el('div', { className: 'say' }, [
+      faceNode(agent ? agent.colour : 'lead', { size: 'tiny' }),
+      el('div', { className: 'say__body' }, [el('p', { className: 'say__who', text: agent ? agent.name : entry.agentName || '' }), el('p', { className: 'say__text', text: entry.text })]),
+    ]);
+  };
+
+  const renderTalk = (forceAsk = false) => {
+    if (!current) return;
+    renderTalkTo();
+    const log = byId('talk-log');
+    if (!talkParts.entries) {
+      talkParts.entries = el('div', { className: 'talk__entries' });
+      talkParts.ask = el('div', { className: 'talk__ask' });
+      log.replaceChildren(talkParts.entries, talkParts.ask);
+    }
+    const nearEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    const liveJob = isLiveJob();
+    const shown = liveJob || !jobTeam() ? talkSnap.entries : [];
+    const note = liveJob ? (live.info.note || live.info.taskName || '') : '';
+    talkParts.entries.replaceChildren(...[
+      note ? el('div', { className: 'talk__note' }, [el('p', { className: 'talk__note-label', text: t('talk.jobNote') }), el('p', { className: 'talk__note-text', text: note })]) : null,
+      ...shown.map(entryNode),
+      liveJob && talkSnap.awaitingReply ? el('p', { className: 'talk__waiting', text: t('talk.waitingReply') }) : null,
+    ].filter(Boolean));
+    const asked = liveJob ? questionsNow().find((q) => q.runId === live.runId) : null;
+    const askKey = asked ? `${asked.proposalId}:${uiVersion}` : null;
+    if (forceAsk || askKey !== talkParts.askKey) {
+      talkParts.askKey = askKey;
+      talkParts.ask.replaceChildren(...(asked ? [questionCard(asked, { where: 'talk' })] : []));
+    }
+    if (nearEnd) log.scrollTop = log.scrollHeight;
+  };
+
+  const TALK_WORDS = { empty: 'talk.empty', tooLong: 'talk.tooLong', refused: 'talk.app.giveFailed', failed: 'talk.app.giveFailed' };
+
+  const sendTalk = async (quickKind = null) => {
+    const select = byId('talk-to');
+    const option = select.selectedOptions && select.selectedOptions[0];
+    const name = option ? option.dataset.name : '';
+    const teamId = viewTeamId || liveTeamId();
+    const field = byId('talk-text');
+    const res = quickKind
+      ? await window.agents.talkQuick(quickKind, select.value || 'lead', teamId, name)
+      : await window.agents.talk(select.value || 'lead', field.value, teamId, name);
+    const outcome = res && res.outcome;
+    if (TALK_WORDS[outcome]) {
+      say(byId('talk-message'), TALK_WORDS[outcome]);
+      if (outcome === 'empty') field.focus();
+      return;
+    }
+    if (!quickKind || quickKind === 'shorter') field.value = '';
+    say(byId('talk-message'), null);
+  };
+
+  /* Screen 06: one agent up close. */
+  const openCloseUp = (key) => {
+    closeKey = key;
+    closeSnap = null;
+    askingStopAgent = false;
+    byId('closeup-message').hidden = true;
+    go('closeUp');
+    loadCloseUp();
+  };
+
+  const loadCloseUp = async () => {
+    const key = closeKey;
+    const snap = await window.agents.closeUp(key);
+    if (key !== closeKey) return;
+    closeSnap = snap;
+    if (view === 'closeUp') renderCloseUp();
+  };
+
+  const queueCloseUp = () => {
+    if (closeQueued) return;
+    closeQueued = true;
+    requestAnimationFrame(() => {
+      closeQueued = false;
+      loadCloseUp();
+    });
+  };
+
+  const renderCloseUp = () => {
+    const agent = live && live.team.agents.get(closeKey);
+    const member = rosterNow().find((m) => m.key === closeKey);
+    const name = (agent && agent.name) || (member && member.name) || closeKey || '';
+    const lead = Boolean(agent ? agent.lead : closeKey === 'lead');
+    byId('closeup-title').textContent = name;
+    byId('closeup-line').textContent = agent ? t(agent.line.key, agent.line.params) : t('closeUp.noJob');
+    const faceKey = JSON.stringify([agent && agent.colour, agent && agent.mood]);
+    const faceBox = byId('closeup-face');
+    if (faceBox.dataset.key !== faceKey) {
+      faceBox.dataset.key = faceKey;
+      faceBox.replaceChildren(faceNode(agent ? agent.colour : 'lead', { size: 'big', mood: agent ? agent.mood : 'asleep' }));
+    }
+    const snap = closeSnap || { texts: [], opened: [], steps: [], canStop: false, stopped: false };
+    byId('closeup-paper-title').textContent = t('closeUp.writing', { name });
+    const texts = snap.texts.slice(-6).map((item) => item.text);
+    byId('closeup-text').textContent = texts.length ? texts.join('\n\n') : t('closeUp.nothingYet');
+    byId('closeup-desk').replaceChildren(...(snap.opened.length
+      ? snap.opened.map((thing) => el('li', { className: 'desk__item', text: thing }))
+      : [el('li', { className: 'night-status', text: t('closeUp.deskEmpty') })]));
+    byId('closeup-did').replaceChildren(...(snap.steps.length
+      ? snap.steps.map((step) => el('li', { className: 'did__item' }, [el('span', { className: 'did__tick', 'aria-hidden': 'true' }), el('span', { text: t(step.key, step.params) })]))
+      : [el('li', { className: 'row__body', text: t('closeUp.didNone') })]));
+    const tell = byId('closeup-tell');
+    const tellWords = lead ? t('closeUp.tellLead') : t('closeUp.tell', { name });
+    tell.setAttribute('placeholder', tellWords);
+    byId('closeup-tell-label').textContent = tellWords;
+    const stop = byId('closeup-stop');
+    if (!snap.canStop) askingStopAgent = false;
+    stop.hidden = lead || !snap.canStop || askingStopAgent;
+    stop.textContent = t('closeUp.stop', { name });
+    byId('closeup-stop-ask').hidden = !askingStopAgent;
+    byId('closeup-stop-text').textContent = t('closeUp.stopAsk', { name });
+    byId('closeup-stop-yes').textContent = t('closeUp.stopYes', { name });
+  };
+
+  const tellCloseUp = async () => {
+    const field = byId('closeup-tell');
+    const member = rosterNow().find((m) => m.key === closeKey);
+    const lead = closeKey === 'lead' || (member && member.role === 'lead');
+    const name = (member && member.name) || closeKey;
+    const res = await window.agents.talk(lead ? 'lead' : (member && member.agentId) || '', field.value, liveTeamId(), name);
+    const outcome = res && res.outcome;
+    if (TALK_WORDS[outcome]) return say(byId('closeup-message'), TALK_WORDS[outcome]);
+    field.value = '';
+    const words = { passOn: 'talk.app.passOn', queued: 'talk.app.queued', notYet: 'talk.app.notYet', noJob: 'talk.app.noJob', given: 'talk.app.given', sent: 'talk.waitingReply' }[outcome];
+    return say(byId('closeup-message'), words || null, { name });
+  };
+
+  const stopCloseUp = async () => {
+    askingStopAgent = false;
+    const member = rosterNow().find((m) => m.key === closeKey);
+    const name = (member && member.name) || closeKey;
+    const res = await window.agents.stopAgent(closeKey);
+    say(byId('closeup-message'), res && res.outcome === 'stopped' ? 'talk.app.stopped' : 'talk.app.stopFailed', { name });
+    await loadCloseUp();
+    byId('closeup-tell').focus();
+  };
+
+  /* Screen 12: the apps connected in AlianHub, and which agents may use each. */
+  const loadApps = async () => {
+    if (!apps.apps.length) apps = { ...apps, phase: 'loading' };
+    renderApps();
+    const res = await window.agents.apps();
+    apps = res && res.outcome === 'ok' ? { phase: 'ok', agents: res.agents, apps: res.apps } : { ...apps, phase: 'failed' };
+    renderApps();
+  };
+
+  const appStatusWords = (app) => {
+    if (app.later) return t('apps.status.later');
+    return t(app.status === 'ok' ? 'apps.status.ok' : 'apps.status.other');
+  };
+
+  const switchApp = async (app, agent) => {
+    const res = await window.agents.switchApp(agent.agentId, app.key, !agent.on);
+    const outcome = res && res.outcome;
+    if (outcome === 'ok' && res.app) {
+      agent.on = res.app.on === true;
+      agent.partly = res.app.partly === true;
+      appNote = res.waiting
+        ? { key: 'apps.waiting' }
+        : { key: 'apps.saved', params: { agent: agent.name, app: app.name, state: t(agent.on ? 'apps.mayUse' : 'apps.mayNotUse') } };
+    } else if (res && res.code === 'no_tools') appNote = { key: 'apps.noTools', params: { app: app.name } };
+    else if (outcome === 'refused' || outcome === 'gone') appNote = { key: 'apps.refused' };
+    else appNote = { key: 'apps.failedSwitch' };
+    renderApps();
+    const again = document.querySelector(`[data-switch="${agent.agentId}"]`);
+    if (again) again.focus();
+  };
+
+  const appTile = (app, picked) => {
+    const tile = el('button', { className: `app-tile${picked ? ' app-tile--on' : ''}${app.later ? ' app-tile--later' : ''}`, type: 'button', 'aria-pressed': String(picked), 'aria-label': t('apps.pick', { app: `${app.name}, ${appStatusWords(app)}` }) }, [
+      el('span', { className: 'app-tile__mark', 'aria-hidden': 'true', text: String(app.name || '?').trim().charAt(0).toUpperCase() }),
+      el('span', { className: 'app-tile__name', 'aria-hidden': 'true', text: app.name || '' }),
+      app.later ? el('span', { className: 'app-tile__later', 'aria-hidden': 'true', text: t('apps.later') }) : null,
+    ]);
+    tile.addEventListener('click', () => {
+      appPick = app.key;
+      appNote = null;
+      renderApps();
+    });
+    return el('li', {}, [tile]);
+  };
+
+  const fixedTile = (key) => el('li', {}, [el('div', { className: 'app-tile app-tile--fixed' }, [
+    el('span', { className: 'app-tile__mark', 'aria-hidden': 'true', text: t(key).charAt(0) }),
+    el('span', { className: 'app-tile__name', text: t(key) }),
+  ])]);
+
+  const renderApps = () => {
+    if (view !== 'apps') return;
+    let status = null;
+    if (apps.phase === 'loading') status = { key: 'apps.loading' };
+    else if (apps.phase === 'failed') status = { key: 'apps.failed' };
+    else if (apps.phase === 'ok' && !apps.apps.some((a) => !a.later)) status = { key: 'apps.none' };
+    showMessage(byId('apps-status'), status);
+    byId('apps-retry').hidden = apps.phase !== 'failed';
+    if (!apps.apps.some((a) => a.key === appPick)) appPick = apps.apps.length ? apps.apps[0].key : null;
+    byId('apps-list').replaceChildren(fixedTile('apps.alianhub'), fixedTile('apps.folder'), ...apps.apps.map((app) => appTile(app, app.key === appPick)));
+    const app = apps.apps.find((a) => a.key === appPick);
+    if (!app) {
+      byId('apps-detail').replaceChildren(el('p', { className: 'card__note', text: t('apps.addInAlianHub') }));
+      return;
+    }
+    const rows = (app.agents || []).map((agent, index) => {
+      const labelId = `app-${app.key}-${agent.agentId}`;
+      const sw = el('button', {
+        className: 'switch', type: 'button', role: 'switch', 'aria-checked': String(agent.on === true), 'aria-labelledby': labelId,
+        'aria-disabled': app.later ? 'true' : null, 'data-switch': agent.agentId,
+      }, [el('span', { className: 'switch__knob', 'aria-hidden': 'true' })]);
+      if (app.later) sw.disabled = true;
+      else sw.addEventListener('click', () => switchApp(app, agent));
+      return el('li', { className: 'who' }, [
+        faceNode(TeamView.roleColour(agent.name, index), { size: 'tiny', mood: agent.on ? 'ready' : 'asleep' }),
+        el('div', { className: 'row__text' }, [
+          el('span', { className: 'row__title', id: labelId, text: agent.name || '' }),
+          el('span', { className: 'sr-only', text: t('apps.switchLabel', { agent: agent.name || '', app: app.name || '' }) }),
+          el('span', { className: 'row__body', text: agent.partly ? t('apps.partly') : t(agent.on ? 'apps.on' : 'apps.off') }),
+        ]),
+        sw,
+      ]);
+    });
+    byId('apps-detail').replaceChildren(...[
+      el('h2', { className: 'title title--page', text: app.name || '' }),
+      el('p', { className: 'card__body', text: appStatusWords(app) }),
+      app.later ? el('p', { className: 'message', text: t('apps.laterBody') }) : null,
+      el('h3', { className: 'apps__who-title', text: t('apps.whoTitle') }),
+      rows.length ? el('ul', { className: 'whos' }, rows) : el('p', { className: 'card__body', text: t('apps.noAgents') }),
+      el('p', { className: 'message', role: 'status', text: appNote ? t(appNote.key, appNote.params || {}) : '' }),
+      el('p', { className: 'card__note', text: t('apps.intro') }),
+      el('p', { className: 'card__note', text: t('apps.addInAlianHub') }),
+    ].filter(Boolean));
+  };
+
   const setupView = (state) => {
     if (state.probe) return null;
     if (WaitView.reasonOf(state) === 'signed_out' && !wantsSignIn) return 'wait';
@@ -939,7 +1406,7 @@
     return null;
   };
 
-  const PAGES = { agents: 'page-agents', agent: 'page-agent', settings: 'page-settings', team: 'page-team', newTeam: 'page-newTeam' };
+  const PAGES = { agents: 'page-agents', agent: 'page-agent', settings: 'page-settings', team: 'page-team', newTeam: 'page-newTeam', closeUp: 'page-closeUp', needs: 'page-needs', apps: 'page-apps' };
 
   const show = (next) => {
     if (next !== 'team' && live && live.replay) stopReplay();
@@ -950,17 +1417,19 @@
     byId('view-shell').hidden = !PAGES[next];
     Object.entries(PAGES).forEach(([name, id]) => { byId(id).hidden = name !== next; });
     document.querySelectorAll('[data-go]').forEach((node) => {
-      const here = node.dataset.go === next || (node.dataset.go === 'agents' && (next === 'agent' || next === 'team'));
+      const here = node.dataset.go === next || (node.dataset.go === 'agents' && ['agent', 'team', 'closeUp'].includes(next));
       if (here) node.setAttribute('aria-current', 'page');
       else node.removeAttribute('aria-current');
     });
     if (next === 'settings') renderCopies();
+    if (next === 'needs') needsNote = null;
     if (current) render(current);
+    if (next === 'apps') loadApps();
   };
 
   const go = (next) => {
     show(next);
-    const heading = { agents: 'agents-title', settings: 'settings-title', meet: 'meet-title', team: 'team-title', newTeam: 'new-title', wait: 'view-wait-title' }[next];
+    const heading = { agents: 'agents-title', settings: 'settings-title', meet: 'meet-title', team: 'team-title', newTeam: 'new-title', wait: 'view-wait-title', closeUp: 'closeup-title', needs: 'needs-title', apps: 'apps-title' }[next];
     if (heading) byId(heading).focus();
   };
 
@@ -986,8 +1455,15 @@
     if (view === 'meet') renderMeet();
     if (view === 'agents') renderAgentsPage();
     if (view === 'agent') renderAgentHero();
-    if (view === 'team') renderTeamPage();
+    if (view === 'team' || view === 'closeUp') renderTeamPage();
     else if (state.jobs && state.jobs.team) syncLive();
+    if (view === 'team') {
+      applyAsking();
+      renderTalk();
+    }
+    if (view === 'closeUp') renderCloseUp();
+    if (view === 'needs') renderNeeds();
+    renderBadge(state);
     renderSettings(state);
 
     if (previousPhase && previousPhase !== state.phase && view === 'connect') {
@@ -1038,6 +1514,30 @@
       go('agents');
     });
     on('team-from-start', () => replay());
+    byId('talk-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      sendTalk();
+    });
+    on('talk-everyone', () => sendTalk('everyone'));
+    on('talk-shorter', () => sendTalk('shorter'));
+    on('closeup-back', () => go('team'));
+    byId('closeup-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      tellCloseUp();
+    });
+    on('closeup-stop', () => {
+      askingStopAgent = true;
+      renderCloseUp();
+      byId('closeup-stop-no').focus();
+    });
+    on('closeup-stop-no', () => {
+      askingStopAgent = false;
+      renderCloseUp();
+      if (!byId('closeup-stop').hidden) byId('closeup-stop').focus();
+    });
+    on('closeup-stop-yes', () => stopCloseUp());
+    on('needs-retry', () => window.agents.refreshQuestions());
+    on('apps-retry', () => loadApps());
     on('team-to-now', () => {
       stopReplay();
       renderTeamPage();
@@ -1173,6 +1673,7 @@
         probe.steps += 1;
         return queueStep(step);
       }
+      if (view === 'closeUp' && step && (step.agent === closeKey || step.helper === closeKey || (closeKey === 'lead' && !step.agent))) queueCloseUp();
       if (live && live.replay) return undefined;
       if (live && live.runId === runId) return queueStep(step);
       const team = jobTeam();
@@ -1183,6 +1684,12 @@
       return undefined;
     });
     window.agents.onProbe(onProbe);
+    window.agents.onTalk((snapshot) => {
+      if (!snapshot) return;
+      talkSnap = snapshot;
+      if (view === 'team') renderTalk();
+    });
+    talkSnap = (await window.agents.talkState()) || talkSnap;
     setInterval(() => { if (view === 'team') renderTeamPage(); }, 5000);
     window.agents.onState(render);
     render(await window.agents.state());
