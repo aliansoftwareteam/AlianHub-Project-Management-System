@@ -110,7 +110,14 @@ const sendAlive = async () => {
 const registerComputer = async () => {
   heartbeat.stop();
   setState({ phase: 'registering', error: null });
-  const { outcome, computer } = await api.registerComputer({ installId: settings.ensureInstallId(), name: os.hostname(), appVersion: app.getVersion() });
+  const register = () => api.registerComputer({ installId: settings.ensureInstallId(), name: os.hostname(), appVersion: app.getVersion() });
+  let { outcome, computer } = await register();
+  // Removing a PC also ends its sign-in, so the app learns of it as a sign-out and keeps the old install id.
+  // After the person signs in again, that id is refused once; this PC then joins as a new one.
+  if (outcome === 'removed') {
+    settings.resetInstallId();
+    ({ outcome, computer } = await register());
+  }
   if (outcome === 'ok') {
     settings.set({ computerId: String(computer._id) });
     setState({ phase: 'connected', computerName: computer.name || os.hostname() });
