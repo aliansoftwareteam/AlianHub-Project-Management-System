@@ -33,19 +33,19 @@ Reports: [step 1](STEP-1-REPORT.md), [2](STEP-2-REPORT.md), [3](STEP-3-REPORT.md
 | 5.3 A pass per agent | Real jobs: 10 of 10, and 14 of 14 helper attempts refused. | `spikes/test-2-control/`, `spikes/team-job/`; `agent-run-pass-mcp` |
 | 5.4 Never the same job twice | Real jobs: app killed, one result. | `spikes/first-job/` case 2 |
 | 5.5 Survive a server restart | Real jobs. | `spikes/first-job/` case 3 |
-| 5.6 Cost is the person's own plan | Not proved yet. | — |
+| 5.6 Cost is the person's own plan | Tests. A workspace with no AI key and its budget used up refuses a server agent, yet a PC takes and finishes the job: the run is `viaAccount: personal`, `billedToWorkspace: false`, no AI usage row, the budget is never asked. The app adds no AI key to a job; a key the person set themselves passes through untouched (3.3). | `agent-computer-own-plan`, `agents-app-own-plan` |
 | 5.7 A second job waits | Real jobs. | `spikes/team-job/` case 4 |
 | 6.1–6.4 Agents on this PC | Tests. | `agent-computer-agents` |
 | 7.1 One agent in two teams | Tests. | `agent-teams` |
-| 7.2 Nothing saved before yes | Not proved yet. | — |
+| 7.2 Nothing saved before yes | Tests. The real window scripts run with a fake app: a suggestion, then leaving screen 10 or closing the window, calls only the draft; only Save sends the team. The draft route saves no agent or team. | `agents-app-new-team-unsaved`, `agent-teams` |
 | 7.3 New agents ask first | Tests. | `agent-action-choices-mcp` |
 | 7.4 Waiting for an admin | Tests. | `agent-teams` |
 | 7.5 A helper has only its own rights | Real jobs: 14 of 14 refused. | `spikes/team-job/` case 2 |
 | 8.1 A tester names each agent's work | Needs a person. | — |
 | 8.2 Move only on a reported step | Real jobs: median 2.4 ms. A recording replayed gives the same screen. | `spikes/test-1-live-steps/`, `spikes/team-job/` case 3, `spikes/results-teach/` case 3 |
-| 8.3 Taking longer than usual | Not proved yet. | — |
+| 8.3 Taking longer than usual | Tests with a fake clock on the real window scripts: quiet at 2 min 59 s, the text and a still stage after 3 min, cleared by the next step of the same job. | `agents-app-long-wait` |
 | 8.4 No animation | Tests. | `agents-app-polish` |
-| 8.5 Window closed, result still arrives | Not proved yet; the check scripts run the job loop with no window at all. | — |
+| 8.5 Window closed, result still arrives | Real job in the real app (Electron, throwaway data folder): the window closed 1.3 s into the job, which went on; the result arrived 2.0 s later as a comment. In that run the window had not been shown yet. A run with no job shows the window, closes it: hidden, not destroyed, the app alive, Quit ends it. | `spikes/window-closed/` |
 | 9.1–9.2 One agent up close | Tests. | `agents-app-talk-questions` |
 | 10.1, 10.3 A message mid-job | Real jobs. | `spikes/talk-approve/` case 1 |
 | 10.2 A free helper as itself | Real jobs. | `spikes/talk-approve/` case 6 |
@@ -77,7 +77,7 @@ Reports: [step 1](STEP-1-REPORT.md), [2](STEP-2-REPORT.md), [3](STEP-3-REPORT.md
 | 17.4 What leaves this PC | Needs a person (a network check). | — |
 | 17.5 Later wake-ups can't be switched on | Tests. | `agents-app-small-windows` |
 | 18.1–18.2 Apps per agent | Tests. | `agents-app-talk-questions`, `agent-connector-ticks-api` |
-| 18.3 No Google or Slack sign-in on the PC | Not proved yet. | — |
+| 18.3 No Google or Slack sign-in on the PC | Real job and tests. An agent with Google and Slack ticked, in a workspace holding both apps and connections made of canary values: Claude Code saw one MCP server, AlianHub; no canary, token shape or sign-in address in the app's data, job folder, recordings, transcript, arguments or environment. | `spikes/no-app-signins/`; `agents-app-no-app-signins` |
 | 19.1 Each action recorded with the PC | Real jobs and tests. | `spikes/safe-jobs/` |
 | 19.2 Support file without client text | Tests. | `agents-app-records-support` |
 | 19.3 Local records deleted after 30 days | Tests. | `agents-app-records-support`, `agents-app-results` |
