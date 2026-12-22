@@ -1496,7 +1496,6 @@
       el('h3', { className: 'apps__who-title', text: t('apps.whoTitle') }),
       rows.length ? el('ul', { className: 'whos' }, rows) : el('p', { className: 'card__body', text: t('apps.noAgents') }),
       el('p', { className: 'message', role: 'status', text: appNote ? t(appNote.key, appNote.params || {}) : '' }),
-      el('p', { className: 'card__note', text: t('apps.intro') }),
       el('p', { className: 'card__note', text: t('apps.addInAlianHub') }),
     ].filter(Boolean));
   };

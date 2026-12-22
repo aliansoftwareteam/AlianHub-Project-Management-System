@@ -120,3 +120,18 @@ describe('Meet your agents', () => {
         expect(html.slice(html.indexOf('id="view-meet"'))).toMatch(/<\/section>\s*<button class="btn btn--primary" type="button" id="meet-start">/);
     });
 });
+
+describe('Apps', () => {
+    it('says once, under the page title, that every app is reached through AlianHub', async () => {
+        const apps = { agents: [{ agentId: AGENT, name: 'Planner' }], apps: [{ key: 'slack', name: 'Slack', status: 'ok', later: false, agents: [{ agentId: AGENT, name: 'Planner', on: true, partly: false }] }] };
+        const ui = await openApp({ state: async () => STATE, apps: async () => ({ outcome: 'ok', ...apps }) });
+        ui.goTo('apps');
+        await ui.settle();
+        const intro = ui.document.querySelectorAll('[data-i18n="apps.intro"]');
+        expect(intro).toHaveLength(1);
+        expect(intro[0].textContent).toBe(strings.apps.intro);
+        expect(ui.byId('apps-detail').textContent).toContain('Slack');
+        expect(ui.byId('apps-detail').textContent).toContain(strings.apps.addInAlianHub);
+        expect(ui.byId('apps-detail').textContent).not.toContain(strings.apps.intro);
+    });
+});
