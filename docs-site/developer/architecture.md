@@ -15,7 +15,7 @@ AlianHub is one Node.js process that serves the API, the built web app and the S
  │   → every module's routes (Modules/*/init.js) → SPA fallback → errorHandler           │
  │                                                                                       │
  │ socket/socketinit.js   Socket.io, one namespace per person: userid_<company>_<user>   │
- │ cron.js (node-schedule)        Automations queue (@hokify/agenda on `global`)         │
+ │ cron.js (node-schedule)        Automations queue (agenda on `global`)                 │
  └───────────────┬───────────────────────────────────────┬───────────────────────────────┘
                  │ MongoDbCrudOpration(companyId, …)     │ common-storage/common-<STORAGE_TYPE>.js
                  ▼                                       ▼
@@ -59,7 +59,7 @@ A write emits `socketEmitter.emit('update' | 'insert' | 'delete', { module, comp
 | Kind | What runs it | Where |
 |---|---|---|
 | Fixed schedules (reminders, recurring tasks, scheduled reports, storage reconcile, the agents' daily look, retention sweeps) | `node-schedule`, in `CRON_TZ` (UTC by default). Off with `CRON_ENABLED=false` | `cron.js` |
-| Automation rules, workflow runs, recurring jobs of Agents and Knowledge | One `@hokify/agenda` queue per install, on the `global` database in `automation_jobs`; each job carries its `companyId` | `Modules/Automations/engine/queue/agendaDriver.js` |
+| Automation rules, workflow runs, recurring jobs of Agents and Knowledge | One `agenda` queue per install, on the `global` database in `automation_jobs`; each job carries its `companyId` | `Modules/Automations/engine/queue/agendaDriver.js` |
 
 `AUTOMATION_QUEUE_DRIVER` picks `agenda` (default) or `inline` (tests), and `AUTOMATION_ENGINE=false` turns the engine off. The reasoning is in ADR 002, summarised in [AI platform architecture](/ai/architecture).
 

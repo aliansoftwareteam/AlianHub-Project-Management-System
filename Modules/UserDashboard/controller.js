@@ -320,7 +320,7 @@ exports.updateDashboard = async (req, res) => {
 
         const updated = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.USERDASHBOARD,
-            data: [{ _id: doc._id }, { $set: { cards: change.cards, updatedBy: uid, updatedAt: new Date() } }, { new: true, useFindAndModify: false }],
+            data: [{ _id: doc._id }, { $set: { cards: change.cards, updatedBy: uid, updatedAt: new Date() } }, { returnDocument: 'after' }],
         }, "findOneAndUpdate");
         dropDashboardCaches(uid);
         return res.status(200).json({
@@ -3261,7 +3261,7 @@ exports.updateSharedDashboard = async (req, res) => {
         }
         const updated = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.USERDASHBOARD,
-            data: [{ _id: doc._id }, { $set: set }, { new: true, useFindAndModify: false }],
+            data: [{ _id: doc._id }, { $set: set }, { returnDocument: 'after' }],
         }, "findOneAndUpdate");
         dropDashboardCaches(dashboardOwner(doc));
         return res.status(200).json({ status: true, statusText: "Dashboard updated.", data: dashboardSummary(updated || doc, uid, {}) });
@@ -3283,7 +3283,7 @@ exports.updateSharedDashboardCards = async (req, res) => {
         const cards = sanitizeDashboardCards((req.body || {}).cards);
         const updated = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.USERDASHBOARD,
-            data: [{ _id: doc._id }, { $set: { cards, updatedBy: uid, updatedAt: new Date() } }, { new: true, useFindAndModify: false }],
+            data: [{ _id: doc._id }, { $set: { cards, updatedBy: uid, updatedAt: new Date() } }, { returnDocument: 'after' }],
         }, "findOneAndUpdate");
         dropDashboardCaches(dashboardOwner(doc));
         await forgetCardAnswers(companyId, doc._id, cards.map((c) => c.uid));
@@ -3345,7 +3345,7 @@ exports.deleteSharedDashboard = async (req, res) => {
         }
         await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.USERDASHBOARD,
-            data: [{ _id: doc._id }, { $set: { isDeleted: true, updatedBy: uid, updatedAt: new Date() } }, { new: true, useFindAndModify: false }],
+            data: [{ _id: doc._id }, { $set: { isDeleted: true, updatedBy: uid, updatedAt: new Date() } }, { returnDocument: 'after' }],
         }, "findOneAndUpdate");
         dropDashboardCaches(dashboardOwner(doc));
         await forgetCardAnswers(companyId, doc._id);

@@ -412,6 +412,7 @@ const resetSteps = async (companyId, runId, stepIds, { iteration = null } = {}) 
                 ...(iteration === null ? {} : { action: iterationTag(iteration) }),
             },
         }],
+        { updatePipeline: true },
     ], 'updateMany');
     return Number((result && result.modifiedCount) || 0);
 };

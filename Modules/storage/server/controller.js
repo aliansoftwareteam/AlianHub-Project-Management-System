@@ -97,7 +97,7 @@ exports.updateBucketOnStorage = (req,res) => {
         data: [
             { id : bucketId },
             { $set: { rule : rule } },
-            { new: true }
+            { returnDocument: 'after' }
         ]
     }
     try {

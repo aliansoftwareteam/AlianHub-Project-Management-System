@@ -17,12 +17,11 @@ const taskSchema = new Schema(schema.tasks, { strict: true, timestamps: true });
 taskSchema.pre('save', function dropExtraListsFromNewTask() {
     if (this.isNew) this.set('extraLists', undefined);
 });
-taskSchema.pre('insertMany', function dropExtraListsFromNewTasks(next, docs) {
+taskSchema.pre('insertMany', function dropExtraListsFromNewTasks(docs) {
     [].concat(docs || []).forEach((doc) => {
         if (doc && typeof doc.set === 'function') doc.set('extraLists', undefined);
         else if (doc) delete doc.extraLists;
     });
-    next();
 });
 const commentSchema = new Schema(schema.comments, { strict: true, timestamps: true });
 const timeSheetSchema = new Schema(schema.timesheet, { strict: true, timestamps: true });

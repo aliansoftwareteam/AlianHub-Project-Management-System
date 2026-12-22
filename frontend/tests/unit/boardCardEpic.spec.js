@@ -96,7 +96,7 @@ const EPICS = [
     { _id: 'e2', name: 'Old billing', color: '', deletedStatusKey: 2 }
 ];
 
-describe('board card epic chip (task 128 R14)', () => {
+describe('board card epic chip (task 130 R14)', () => {
     beforeEach(() => {
         epicsById.value = new Map(EPICS.map((epic) => [epic._id, epic]));
         openEpicsTab.mockClear();

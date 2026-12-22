@@ -1,5 +1,5 @@
 ---
-id: 128
+id: 130
 title: Epics, Jira parity — create from the timeline, Quick Create and an Epics panel; epic on cards; epic report; epic automation
 status: active
 priority: medium

@@ -126,3 +126,4 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
 - `tests/author-is-the-signed-in-person.test.js` made its epic in a project its fake database did not hold, so the new 404 broke it; it now has the project.
 - After the fixes: frontend suite 12,194 tests, 49 failing, all 49 from before the epics work (42 only on a CRLF checkout); conventions 492 of 492; the backend tests of the epics API pass.
 - Demo recorded as a video (14 steps, 16 checks, all passing); the file is about 7 MB and is kept out of git.
+- Merged `staging` (d2413480c) into `feat/epics`. The task is renumbered from 128 to 130: `staging` took 128 (MongoDB driver 7.8, Mongoose 9) and 129 first.
