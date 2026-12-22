@@ -30,6 +30,8 @@ To turn something off, set it in `.env` and restart: `MCP_OAUTH=off` stops apps 
 
 The lifetimes and limits of connected apps are set by `MCP_OAUTH_ACCESS_TOKEN_MINUTES` (15), `MCP_OAUTH_REFRESH_TOKEN_DAYS` (30), `MCP_OAUTH_GRANT_MAX_DAYS` (90), `MCP_OAUTH_RATE_LIMIT_PER_MIN` (30), `MCP_OAUTH_CLIENT_METADATA_CACHE_SECONDS` (300) and `MCP_OAUTH_TOKEN_SECRET`. The numbers in brackets are the defaults. `.env.example` explains each one.
 
+An app that names itself by a client ID metadata document connects as a public client: PKCE and no client secret. Its document must allow that, by leaving `token_endpoint_auth_method` out, setting it to `none`, or listing `none` in `token_endpoint_auth_methods_supported`. ChatGPT does the last: it prefers `private_key_jwt`, which AlianHub does not offer, and falls back to `none`. A document that allows only another method is refused with `invalid_client`.
+
 A tool's setting decides whether the server offers it. The person's token decides whether that person may use it. The Connect your AI page names each of `MCP_TOOLS_DATA`, `MCP_TOOLS_MANAGE` and `MCP_TOOLS_WORK` that is off.
 
 An owner or admin controls the rest from inside AlianHub:

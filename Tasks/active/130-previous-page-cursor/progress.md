@@ -45,3 +45,6 @@ None.
 ### 2026-12-21
 - Renumbered from 128 to 129: `staging` had already given 128 to the MongoDB driver and Mongoose 9 task, so the two rows clashed in `Tasks/index.md`. The feature commit `a3192af12` still says "Task 128" in its message.
 - Rechecked against PRD section 15: AC-1 to AC-13 and AC-15 to AC-25 hold, AC-22 waiting for the docs PR (`npm run api:doc` was run and reverted; it adds `prevCursor` and `hasPrevious` to `docs/API.md` and changes only the build hash in `openapi.json`). AC-14 keeps the exception logged on 2026-12-18. The seven feature suites pass, 352 tests. Other suites that failed on this Windows machine fail on path separators (`\` for `/`), git's `nul`, symlink rights or memory, and none reads a file this task changed.
+
+### 2026-12-22
+- Merged `staging` (#1908, #1910) to clear the PR conflict. `staging` had given 129 to the task-planning Saturday task, so this task moved to 130 and both rows stay in `Tasks/index.md`.
