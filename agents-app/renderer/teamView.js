@@ -77,6 +77,13 @@
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
 
+  /* The question's own text without its title again at the start; nothing else is cut. */
+  const questionBody = (q) => {
+    const text = String((q && q.text) || '');
+    const title = String((q && q.title) || '');
+    return title && text.startsWith(title) ? text.slice(title.length).trim() : text;
+  };
+
   /* While helpers work and the lead has nothing of its own going on, the lead waits for the one heard from last. */
   const refreshLead = (team, who, changed) => {
     const lead = leadOf(team);
@@ -205,5 +212,5 @@
     return { lead: below, helpers };
   };
 
-  return { MOODS, MOOD_LOOK, STAGES, roleColour, initialOf, createTeam, applyStep, flowSegments, timeWords, baseName };
+  return { MOODS, MOOD_LOOK, STAGES, roleColour, initialOf, createTeam, applyStep, flowSegments, timeWords, baseName, questionBody };
 });

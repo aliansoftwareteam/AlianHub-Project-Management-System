@@ -1040,6 +1040,8 @@ button.app-tile:hover { border-color: var(--line-strong); }
 /* The top padding and four whole lines, so no line is cut in half before you scroll. */
 .small-popup__text { margin: 0; padding: 10px 12px; line-height: 1.5; max-height: calc(4lh + 10px); overflow-y: auto; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-muted); border-radius: 8px; }
 
+.small-popup .question__undo { margin: 0; }
+
 .small-popup__actions { margin-top: 0; gap: 6px; }
 
 .small-popup__look { align-self: flex-start; }

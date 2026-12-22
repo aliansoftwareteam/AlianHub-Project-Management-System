@@ -1094,13 +1094,6 @@
     return Boolean(member && member.role === 'lead');
   };
 
-  /* The question's own text without its title again at the start; nothing else is cut. */
-  const questionBody = (q) => {
-    const text = String(q.text || '');
-    const title = String(q.title || '');
-    return title && text.startsWith(title) ? text.slice(title.length).trim() : text;
-  };
-
   const ANSWER_WORDS = { taken: 'needs.closedElsewhere', gone: 'needs.closedElsewhere', refused: 'needs.notAllowed' };
 
   const setNote = (where, key, params = {}) => {
@@ -1148,7 +1141,7 @@
     const ui = questionUi.get(q.proposalId) || {};
     const base = `q-${where}-${q.proposalId}`;
     const compact = where === 'talk';
-    const body = questionBody(q);
+    const body = TeamView.questionBody(q);
     const yes = el('button', { className: 'btn btn--primary', type: 'button', 'aria-describedby': `${base}-undo`, text: t(yesKey(q.yesKind)) });
     const change = el('button', { className: 'btn', type: 'button', 'aria-expanded': String(Boolean(ui.changing)), text: t('needs.change') });
     const no = el('button', { className: 'btn', type: 'button', text: t('needs.no') });

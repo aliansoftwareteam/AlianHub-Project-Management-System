@@ -160,7 +160,7 @@ describe('16.1 the small windows sit by the clock', () => {
         const work = { x: 0, y: 0, width: 1920, height: 1040 };
         expect(trayPosition({ x: 1800, y: 1045, width: 24, height: 30 }, work, SIZES.tray)).toEqual({ x: 1512, y: 412 });
         expect(trayPosition({ x: 1800, y: 0, width: 24, height: 30 }, { ...work, y: 40 }, SIZES.tray)).toEqual({ x: 1512, y: 40 + 8 });
-        expect(popupPosition(work, SIZES.popup, 1)).toEqual({ x: 1920 - 440 - 16, y: 1040 - 328 * 2 - 8 });
+        expect(popupPosition(work, SIZES.popup, 1)).toEqual({ x: 1920 - 440 - 16, y: 1040 - 364 * 2 - 8 });
     });
 });
 

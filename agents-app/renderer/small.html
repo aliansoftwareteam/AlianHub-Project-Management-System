@@ -62,8 +62,9 @@
       </div>
     </div>
     <p class="small-popup__text" id="popup-text" tabindex="0"></p>
+    <p class="question__undo" id="popup-undo"></p>
     <div class="actions small-popup__actions" id="popup-actions">
-      <button class="btn btn--primary" type="button" id="popup-yes" data-i18n="small.saveYes"></button>
+      <button class="btn btn--primary" type="button" id="popup-yes" aria-describedby="popup-undo" data-i18n="small.saveYes"></button>
       <button class="btn" type="button" id="popup-change" aria-expanded="false" data-i18n="small.changeIt"></button>
       <button class="btn" type="button" id="popup-no" data-i18n="small.no"></button>
       <button class="btn btn--ghost" type="button" id="popup-later" data-i18n="small.later"></button>

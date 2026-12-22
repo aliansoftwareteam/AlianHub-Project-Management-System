@@ -107,15 +107,19 @@
     const question = await window.small.question(proposalId);
     if (!question) {
       byId('popup-title').textContent = t('small.gone');
-      byId('popup-actions').hidden = true;
-      byId('popup-change-form').hidden = true;
+      ['popup-text', 'popup-undo', 'popup-actions', 'popup-change-form'].forEach((id) => { byId(id).hidden = true; });
       return;
     }
     byId('popup-title').textContent = question.title || '';
     byId('popup-yes').textContent = t(yesKey(question.yesKind));
     const where = question.where && question.where.name;
     byId('popup-who').textContent = where ? t('small.fromWhere', { name: question.agentName || '', where }) : t('small.from', { name: question.agentName || '' });
-    byId('popup-text').textContent = String(question.text || '').trim();
+    const body = TeamView.questionBody(question).trim();
+    byId('popup-text').textContent = body;
+    byId('popup-text').hidden = !body;
+    const undo = byId('popup-undo');
+    undo.className = `question__undo${question.undoable ? '' : ' question__undo--no'}`;
+    undo.replaceChildren(Icons.icon(question.undoable ? 'arrow-back-up' : 'alert-triangle'), el('span', '', t(question.undoable ? 'needs.undoable' : 'needs.notUndoable')));
     byId('popup-face').textContent = TeamView.initialOf(question.agentName);
   };
 

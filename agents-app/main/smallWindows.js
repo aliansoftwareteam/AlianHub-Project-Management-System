@@ -1,4 +1,4 @@
-const SIZES = Object.freeze({ tray: { width: 400, height: 620 }, ask: { width: 760, height: 440 }, popup: { width: 440, height: 320 } });
+const SIZES = Object.freeze({ tray: { width: 400, height: 620 }, ask: { width: 760, height: 440 }, popup: { width: 440, height: 356 } });
 const GAP = 8;
 /* --page in renderer/styles.css, so a window shows no other colour before its styles load. */
 const PAGE = '#F6F6F4';
