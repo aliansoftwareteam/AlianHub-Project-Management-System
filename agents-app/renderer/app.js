@@ -92,7 +92,7 @@
     byId('settings-claude-sign-in').hidden = !['signedOut', 'noPlan'].includes(phase);
   };
 
-  const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
   const jobsText = (state) => {
     if (state.phase !== 'connected') return t('jobs.signedOut');

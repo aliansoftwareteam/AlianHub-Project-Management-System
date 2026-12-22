@@ -120,14 +120,28 @@
       return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${t('shortcut.and')} ${parts[parts.length - 1]}`;
     };
 
+    /* A time field follows the computer's language and may show a 12-hour clock; the app's times are 24-hour, as on the agreed screens. */
+    const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+
+    const setTime = (select, value) => {
+      if (document.activeElement === select) return;
+      const times = HALF_HOURS.includes(value) ? HALF_HOURS : [...HALF_HOURS, value].sort();
+      const key = times.join();
+      if (select.dataset.key !== key) {
+        select.dataset.key = key;
+        select.replaceChildren(...times.map((time) => el('option', { value: time, text: time })));
+      }
+      select.value = value;
+    };
+
     const renderPrefs = (state) => {
       const prefs = state.prefs || {};
       ['stayAwake', 'byClock', 'sounds'].forEach((key) => byId(`pref-${key}`).setAttribute('aria-checked', String(Boolean(prefs[key]))));
       const quiet = prefs.quiet || { on: false, from: '20:00', to: '09:00' };
       byId('pref-quiet').setAttribute('aria-checked', String(Boolean(quiet.on)));
       byId('quiet-times').hidden = !quiet.on;
-      if (document.activeElement !== byId('quiet-from')) byId('quiet-from').value = quiet.from;
-      if (document.activeElement !== byId('quiet-to')) byId('quiet-to').value = quiet.to;
+      setTime(byId('quiet-from'), quiet.from);
+      setTime(byId('quiet-to'), quiet.to);
       const shortcut = state.shortcut || {};
       byId('keys-now').textContent = t('settings.keysNow', { keys: keysWords(shortcut.accelerator) });
       byId('keys-capture').hidden = !capturing;
