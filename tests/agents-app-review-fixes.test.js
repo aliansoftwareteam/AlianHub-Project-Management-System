@@ -1,6 +1,10 @@
 /* Small things found on review of the clean look: buttons that read alike, a time format of its own, a sentence twice and a button out of sight. */
+const fs = require('fs');
+const path = require('path');
 const strings = require('../agents-app/locales/en.json');
 const { loadRenderer } = require('./support/agentsRenderer');
+
+const RENDERER = path.join(__dirname, '..', 'agents-app', 'renderer');
 
 const AGENT = '6f00000000000000000000c1';
 const STATE = {
@@ -61,5 +65,17 @@ describe('Today', () => {
             expect(b.textContent).toBe(strings.today.openJob);
             expect(b.getAttribute('aria-label').startsWith(`${strings.today.openJob}: Planner, `)).toBe(true);
         });
+    });
+});
+
+describe('Meet your agents', () => {
+    it('keeps Start the team in sight at the foot of a short window, the way Connect keeps its button', () => {
+        const css = fs.readFileSync(path.join(RENDERER, 'styles.css'), 'utf8');
+        const rule = css.match(/([^{}]*#meet-start[^{}]*)\{([^}]*)\}/);
+        expect(rule).not.toBeNull();
+        expect(rule[1]).toMatch(/#connect-next/);
+        expect(rule[2]).toMatch(/position:\s*sticky/);
+        const html = fs.readFileSync(path.join(RENDERER, 'index.html'), 'utf8');
+        expect(html.slice(html.indexOf('id="view-meet"'))).toMatch(/<\/section>\s*<button class="btn btn--primary" type="button" id="meet-start">/);
     });
 });

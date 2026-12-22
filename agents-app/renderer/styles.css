@@ -364,9 +364,7 @@ h1, h2, h3 { font-weight: 500; }
 .footnote { margin: 14px 0 0; font-size: 12px; color: var(--ink-3); }
 
 /* Stays in sight at the foot of the scrolling page, so it is not hidden below a short window. */
-#connect-next { display: flex; position: sticky; bottom: 16px; margin: 16px 0 0 auto; }
-
-.setup__next { display: flex; justify-content: flex-end; margin-top: 18px; }
+#connect-next, #meet-start { display: flex; position: sticky; bottom: 16px; margin: 16px 0 0 auto; }
 
 /* Every row shares the list's columns, so a row without a button keeps its switch in line with the others. */
 .agent-list { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; list-style: none; margin: 12px 0 0; padding: 0 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
