@@ -65,3 +65,12 @@ export const decideEach = async (ids, decide, onResult = () => {}) => {
     }
     return results;
 };
+
+const YES_KINDS = Object.freeze(['comment', 'status', 'assign', 'task_create', 'task_update', 'draft', 'send', 'delete', 'files', 'other']);
+
+/* A row from before the server named its kind keeps the plain Approve. */
+export const yesKeyOf = (proposal) => {
+    const kind = proposal?.yesKind;
+    if (typeof kind !== 'string' || !kind) return 'Inbox.approve';
+    return `Inbox.yes_${YES_KINDS.includes(kind) ? kind : 'other'}`;
+};

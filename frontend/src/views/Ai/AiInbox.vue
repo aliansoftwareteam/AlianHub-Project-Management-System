@@ -205,7 +205,7 @@
                     <div v-if="error" class="ah-field__error" style="margin-top:12px">{{ error }}</div>
 
                     <div v-if="selected.status === 'pending' && canDecide && !declining" class="ai-actions">
-                        <button type="button" class="ah-btn ah-btn--primary" :disabled="busy || !editable.length" @click="onApprove">{{ checksAgain ? $t('Connectors.approval.check_again') : $t('Ai.approve') }}</button>
+                        <button type="button" class="ah-btn ah-btn--primary" :disabled="busy || !editable.length" @click="onApprove">{{ checksAgain ? $t('Connectors.approval.check_again') : $t(selected.yesKind ? yesKeyOf(selected) : 'Ai.approve') }}</button>
                         <button v-if="!selected.batch && selected.source !== SOURCE_MCP && !nothingToEdit(selected.changes)" type="button" class="ah-btn ah-btn--secondary" :disabled="busy" data-test="edit-then-approve" @click="toggleEditing">
                             {{ editing ? $t('Ai.done_editing') : $t('Ai.edit_then_approve') }}
                         </button>
@@ -260,7 +260,7 @@ import AiSidebar from "./AiSidebar.vue";
 import WorkflowApprovalRow from "./WorkflowApprovalRow.vue";
 import SlackPostPreview from "./SlackPostPreview.vue";
 import ConnectorWriteCard from "@/views/Inbox/ConnectorWriteCard.vue";
-import { changesEdited, deliveryOfChange, hasOutsideWrite, nothingToEdit, withShownRevision } from "@/views/Inbox/approvalQueue";
+import { changesEdited, deliveryOfChange, hasOutsideWrite, nothingToEdit, withShownRevision, yesKeyOf } from "@/views/Inbox/approvalQueue";
 import WorkflowApprovalDetail from "./WorkflowApprovalDetail.vue";
 import AgentReportDetail from "./AgentReportDetail.vue";
 import { useAgentReports } from "./useAgentReports";

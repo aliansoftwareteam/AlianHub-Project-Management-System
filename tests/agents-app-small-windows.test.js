@@ -89,11 +89,19 @@ describe('16.3 and 16.4 a message when the team needs a yes', () => {
         return { alerts, notify, shown, handles, openPopup, closePopup, answer };
     };
 
+    it('names what Yes does by the question\'s kind, with "Yes, do it" for a kind it does not know', () => {
+        const s = setup();
+        s.alerts.questionsChanged([{ ...question('p1'), yesKind: 'comment' }]);
+        expect(s.shown[0].actions[0].text).toBe('Yes, post the comment');
+        s.alerts.questionsChanged([{ ...question('p2'), yesKind: 'constructor' }]);
+        expect(s.shown.at(-1).actions[0].text).toBe('Yes, do it');
+    });
+
     it('shows the question with Yes, Change it and No, and answers from the buttons', async () => {
         const s = setup();
         s.alerts.questionsChanged([question('p1')]);
         expect(s.shown[0]).toMatchObject({ title: 'Is this reply good?', body: 'From Writer\nHi Sam, yes. One code each?', silent: true });
-        expect(s.shown[0].actions.map((a) => a.text)).toEqual([strings.alerts.yes, strings.alerts.change, strings.alerts.no]);
+        expect(s.shown[0].actions.map((a) => a.text)).toEqual([strings.needs.yesBy.other, strings.alerts.change, strings.alerts.no]);
         await s.handles[0].handlers.action(0);
         expect(s.answer).toHaveBeenCalledWith('p1', true);
         s.handles[0].handlers.action(1);

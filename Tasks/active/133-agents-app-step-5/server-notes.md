@@ -124,3 +124,14 @@ These are filed from a run pass. They now carry `runId` and `computerId`. The ti
 | `run.talk` | `runId, agentId` |
 | `proposal.changed` | `proposalId, status, runId` |
 | `proposal.change` | `proposalId, runId, agentId, words` |
+
+## yesKind — which "Yes, …" the button says
+
+Every question in `GET /api/v2/agents/questions` and every proposal in the Inbox's `GET /api/v2/agents/proposals` now has a field **`yesKind`**, a string, always one of:
+
+`comment` | `status` | `assign` | `task_create` | `task_update` | `draft` | `send` | `delete` | `files` | `other`
+
+- It comes from the proposal's change actions (`Modules/Agents/yesKind.js`): `task.status.*` → `status`; `task.assign`, `task.assignees.set` → `assign`; `task.create`, `task.add`, `subtask.*` → `task_create`; other `task.*` changes → `task_update`; comments (task, doc, chat) → `comment`; drafts and doc writes → `draft`; a connected app's write → `send` (or `draft` when the tool is a draft); anything deleting → `delete`; `pdf.*` → `files`.
+- A proposal whose changes are of different kinds, or that has no changes, or an action not known → `other`.
+- A job's held result (the comment it would post) is `comment`.
+- Words (web Inbox, `en.js` `AgentInbox.yes_<kind>`): comment "Yes, post the comment", status "Yes, change the status", assign "Yes, assign it", task_create "Yes, create the task", task_update "Yes, update the task", draft "Yes, save the draft", send "Yes, send it", delete "Yes, delete it", files "Yes, change the files", other "Yes, do it". An unknown value must fall back to "Yes, do it".

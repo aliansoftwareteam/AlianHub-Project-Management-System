@@ -261,6 +261,7 @@ describe('F11: what needs you', () => {
         expect(relay).toHaveBeenCalledWith({ runId: RUN, agentId: SCOUT_ID, words: 'Say it more warmly.', name: 'Scout' });
     });
 
+
     it('relays words changed elsewhere, to the helper through the lead', async () => {
         const jobs = fakeJobs();
         const talk = createTalk({ jobs, api: fakeTalkApi() });
@@ -331,6 +332,16 @@ describe('the job loop for talk', () => {
 });
 
 describe('words on screen', () => {
+    it('say what Yes does by the question\'s kind, and "Yes, do it" otherwise', () => {
+        expect(strings.needs.yesBy).toMatchObject({ comment: 'Yes, post the comment', status: 'Yes, change the status', other: 'Yes, do it' });
+        ['comment', 'status', 'assign', 'task_create', 'task_update', 'draft', 'send', 'delete', 'files', 'other'].forEach((kind) => {
+            expect(strings.needs.yesBy[kind]).toMatch(/^Yes, /);
+        });
+        expect(strings.needs.yes).toBe('Yes, do it');
+        expect(strings.needs.changeWorking).toBeTruthy();
+        expect(strings.needs.changeLater).toMatch(/when this PC is on/);
+    });
+
     it('come from locales/en.json in plain words', () => {
         const all = JSON.stringify({ talk: strings.talk, closeUp: strings.closeUp, needs: strings.needs, apps: strings.apps });
         expect(all).not.toMatch(/\b(token|CLI|MCP|API|run)\b/);

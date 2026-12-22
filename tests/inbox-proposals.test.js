@@ -183,3 +183,14 @@ describe('the approval queue in the Inbox', () => {
         expect((await call(ctrl.counts, OWNER)).primary).toBe(0);
     });
 });
+
+describe('the yes a row asks for', () => {
+    it('names the kind of each waiting proposal', async () => {
+        seedProposal('a status', { changes: [{ action: 'task.status.set', params: { taskId: T_OPEN, statusKey: 2 }, label: 'Change the status', reversible: true }] });
+        const rows = await queueOf(OWNER);
+        const kindOf = (what) => rows.find((row) => row.what === what).yesKind;
+        expect(kindOf('plain')).toBe('comment');
+        expect(kindOf('a status')).toBe('status');
+        expect(kindOf('reaching into a closed project')).toBe('other');
+    });
+});

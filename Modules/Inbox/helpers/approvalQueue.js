@@ -6,6 +6,7 @@ const intentPreview = require('../../Agents/intentPreview');
 const changeLabels = require('../../Agents/changeLabels');
 const proposalText = require('../../Agents/proposalText');
 const standingApprovals = require('../../Agents/standingApprovals');
+const yesKind = require('../../Agents/yesKind');
 const logger = require('../../../Config/loggerConfig');
 
 // The queue is a view of the proposals the agent API already lists for this person
@@ -40,6 +41,7 @@ const toRow = (previews, batches = new Map(), viewer = null, mine = () => false)
     requestedBy: proposal.requestedBy ? String(proposal.requestedBy) : '',
     what: proposalText.titleOf(proposal.what, proposal.changes),
     revision: proposal.revision || 0,
+    yesKind: yesKind.ofProposal(proposal),
     why: proposalText.reasonOf(proposal.why),
     changes: (Array.isArray(proposal.changes) ? proposal.changes : []).map((change, at) => {
         const preview = (previews.get(String(proposal._id)) || [])[at];

@@ -163,7 +163,7 @@
                         data-test="queue-approve"
                         :aria-label="t('Inbox.queue_approve_named', { what: titleOf(p) })"
                         @click="approve(p)"
-                    >{{ checksAgain(p) ? t('Connectors.approval.check_again') : t('Inbox.approve') }}</button>
+                    >{{ checksAgain(p) ? t('Connectors.approval.check_again') : t(yesKeyOf(p)) }}</button>
                     <button
                         v-if="p.editable && !nothingToEdit(p.changes)"
                         type="button"
@@ -236,7 +236,7 @@ import { proposalTitle } from '@/views/Ai/plainLabels';
 import { agentActionLabel, changeLabel } from '@/views/Ai/agentActionLabels';
 import { findingFix, findingReasons } from '@/views/Projects/ProjectDetail/findingText';
 import { plainReason } from '@/views/Ai/auditWords';
-import { changesEdited, decideEach, decideOne, hasOutsideWrite, nothingToEdit, withShownRevision } from './approvalQueue';
+import { changesEdited, decideEach, decideOne, hasOutsideWrite, nothingToEdit, withShownRevision, yesKeyOf } from './approvalQueue';
 import { fullText } from '@/utils/clockText';
 
 defineOptions({ name: 'ApprovalQueue' });

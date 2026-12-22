@@ -11,6 +11,8 @@
 
   const lookup = (key) => String(key || '').split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), strings);
 
+  const yesKey = (kind) => (typeof kind === 'string' && typeof lookup(`needs.yesBy.${kind}`) === 'string' ? `needs.yesBy.${kind}` : 'needs.yes');
+
   const t = (key, params = {}) => {
     const text = lookup(key);
     if (typeof text !== 'string') return '';
@@ -1048,7 +1050,7 @@
     const base = `q-${where}-${q.proposalId}`;
     const compact = where === 'talk';
     const body = questionBody(q);
-    const yes = el('button', { className: 'btn btn--primary', type: 'button', 'aria-describedby': `${base}-undo`, text: t('needs.yes') });
+    const yes = el('button', { className: 'btn btn--primary', type: 'button', 'aria-describedby': `${base}-undo`, text: t(yesKey(q.yesKind)) });
     const change = el('button', { className: 'btn btn--outline', type: 'button', 'aria-expanded': String(Boolean(ui.changing)), text: t('needs.change') });
     const no = el('button', { className: 'btn btn--text-danger', type: 'button', text: t('needs.no') });
     const buttons = [yes, change, no];

@@ -8,6 +8,7 @@
   let replyNode = null;
 
   const lookup = (key) => String(key || '').split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), strings);
+  const yesKey = (kind) => (typeof kind === 'string' && typeof lookup(`needs.yesBy.${kind}`) === 'string' ? `needs.yesBy.${kind}` : 'needs.yes');
   const t = (key, values = {}) => {
     const text = lookup(key);
     return typeof text === 'string' ? text.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name]))) : '';
@@ -98,6 +99,7 @@
       return;
     }
     byId('popup-title').textContent = question.title || '';
+    byId('popup-yes').textContent = t(yesKey(question.yesKind));
     const where = question.where && question.where.name;
     byId('popup-who').textContent = where ? t('small.fromWhere', { name: question.agentName || '', where }) : t('small.from', { name: question.agentName || '' });
     byId('popup-text').textContent = String(question.text || '').trim();

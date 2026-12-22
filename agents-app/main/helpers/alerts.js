@@ -18,12 +18,13 @@ const clip = (text) => {
  */
 const createAlerts = ({
   notify, openPopup, closePopup = () => {}, openNeeds = () => {}, answer, prefs, locked = () => false,
-  words = strings.alerts, now = () => new Date(), log = () => {},
+  words = strings.alerts, yesWords = strings.needs.yesBy, now = () => new Date(), log = () => {},
 }) => {
   const seen = new Set();
   const shown = new Map();
 
   const t = (key, params) => fill(words[key], params);
+  const yesOf = (kind) => (typeof kind === 'string' && Object.prototype.hasOwnProperty.call(yesWords, kind) ? yesWords[kind] : yesWords.other);
 
   const optionsFor = (q, count) => {
     const silent = !prefs().sounds;
@@ -34,7 +35,7 @@ const createAlerts = ({
       title: clip(q.title) || t('lockedTitle'),
       body: [who, clip(q.text)].filter(Boolean).join('\n'),
       silent,
-      actions: [{ type: 'button', text: t('yes') }, { type: 'button', text: t('change') }, { type: 'button', text: t('no') }],
+      actions: [{ type: 'button', text: yesOf(q.yesKind) }, { type: 'button', text: t('change') }, { type: 'button', text: t('no') }],
     };
   };
 

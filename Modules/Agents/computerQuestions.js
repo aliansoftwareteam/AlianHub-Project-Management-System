@@ -90,6 +90,7 @@ const questionOf = async (companyId, row) => {
         where: await whereOf(companyId, p),
         undoable: typeof p.undoable === 'boolean' ? p.undoable : proposals.undoableOf(p.changes),
         createdAt: p.createdAt || null,
+        yesKind: require('./yesKind').ofProposal(p),
     };
 };
 

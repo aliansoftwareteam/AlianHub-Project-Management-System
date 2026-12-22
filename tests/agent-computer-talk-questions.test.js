@@ -166,7 +166,7 @@ describe('F11 — questions of the person\'s jobs', () => {
         expect(r.code).toBe(200);
         expect(r.body.data.questions).toHaveLength(2);
         expect(r.body.data.questions[0]).toMatchObject({
-            proposalId, runId: String(run._id), agentId: WRITER, agentName: 'Writer', undoable: true,
+            proposalId, runId: String(run._id), agentId: WRITER, agentName: 'Writer', undoable: true, yesKind: 'comment',
             where: { kind: 'task', name: 'Write the intro', taskId: TASK_ID, key: 'AH-7' },
             text: 'Writer wants to post its answer on the task\n\nAll written.',
         });

@@ -607,6 +607,18 @@
     "notUndoable": "This can’t be undone once it is done.",
     "why": "Why: {why}",
     "yes": "Yes, do it",
+    "yesBy": {
+      "comment": "Yes, post the comment",
+      "status": "Yes, change the status",
+      "assign": "Yes, assign it",
+      "task_create": "Yes, create the task",
+      "task_update": "Yes, update the task",
+      "draft": "Yes, save the draft",
+      "send": "Yes, send it",
+      "delete": "Yes, delete it",
+      "files": "Yes, change the files",
+      "other": "Yes, do it"
+    },
     "change": "Change it",
     "no": "No, skip it",
     "changeLabel": "What should change?",
@@ -834,7 +846,6 @@
   },
   "alerts": {
     "from": "From {name}",
-    "yes": "Yes",
     "change": "Change it",
     "no": "No",
     "lockedTitle": "Your team needs a yes",

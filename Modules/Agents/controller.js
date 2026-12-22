@@ -864,6 +864,7 @@ const asCards = async (companyId, caller, listed, locks) => {
     const viewerId = caller.human ? String(caller.actor.userId || '') : '';
     return listed.map((p) => ({
         ...shownTo(p, viewerId),
+        yesKind: require('./yesKind').ofProposal(p),
         changes: (Array.isArray(p.changes) ? p.changes : []).map((change, at) => {
             const preview = (previews.get(String(p._id)) || [])[at];
             return { ...change, ...markOf(change), ...(preview ? { preview } : {}) };
