@@ -229,6 +229,7 @@ module.exports.AGENTS = '/api/v2/agents';
 module.exports.AGENT_METRICS = '/api/v2/agents/metrics';
 module.exports.AGENT_ALERTS = '/api/v2/agents/alerts';
 module.exports.AGENT_RUNS = '/api/v2/agents/runs';
+module.exports.AGENT_COMPUTERS = '/api/v2/agents/computers';
 module.exports.AGENT_REPORTS = '/api/v2/agents/reports';
 module.exports.AGENTS_RUNNABLE = '/api/v2/agents/runnable';
 module.exports.AGENTS_CONNECTED = '/api/v2/agents/connected';

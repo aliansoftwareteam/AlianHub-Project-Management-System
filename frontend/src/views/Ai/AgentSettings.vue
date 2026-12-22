@@ -225,6 +225,7 @@
                                     @update:model-value="form.runsOn = $event ? 'computer' : 'server'"
                                 />
                             </div>
+                            <AgentComputers />
                         </section>
 
                         <AgentSchedules
@@ -307,6 +308,7 @@ import AgentSchedules from "./AgentSchedules.vue";
 import AgentAudience from "./AgentAudience.vue";
 import AgentApprovalPanel from "./AgentApprovalPanel.vue";
 import AgentConnectors from "./AgentConnectors.vue";
+import AgentComputers from "./AgentComputers.vue";
 import AhSwitch from "@/components/molecules/Setting/AhSwitch.vue";
 import { tickCount } from "./agentConnectorTicks";
 import { useAgents, refusalCount } from "./useAgents";
