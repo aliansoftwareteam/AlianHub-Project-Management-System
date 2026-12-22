@@ -26,7 +26,7 @@ Every screen and small window of the Windows app gets the look of `docs/agents-a
   - Outline icons with labels. The Needs you count is an accent pill.
   - New team is a quiet secondary button at the bottom.
 - **Type:**
-  - Segoe UI Variable, then Segoe UI and system-ui. Two weights (400, 600). Sentence case.
+  - Segoe UI Variable, then Segoe UI and system-ui. Two weights (400, 500), as in the mockup. Sentence case.
   - Titles 18–20px, body 14px, secondary text 12–13px.
   - Inter Tight goes.
 - **Icons:**
@@ -34,7 +34,7 @@ Every screen and small window of the Windows app gets the look of `docs/agents-a
   - No icon font, no CDN, no new package.
 
 **The two fixes:**
-1. **Comment filler:** a change job's instructions say that its final answer is the comment itself, with no opener such as "The task asks… so here is the answer".
+1. **Comment filler:** a job's instructions say that its final answer is the comment itself, with no opener such as "The task asks… so here is the answer". Asked for change jobs; the real check showed every job doing it, so the rule is in every job's instructions.
 2. **Talk panel in solo jobs:** in a job with one agent and no team, messages from the talk panel reach that agent the same way they reach the lead in a team job. The person also needs a way to get there: the Teams page shows the running job, and the tray's Open shows it.
 
 ## Out of scope
