@@ -666,7 +666,8 @@ const createWindow = () => {
     minHeight: 560,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#F7F6F3',
+    /* --page in renderer/styles.css, so the window shows no other colour before its styles load. */
+    backgroundColor: '#F6F6F4',
     icon: path.join(__dirname, '..', 'resources', 'logo.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

@@ -1,7 +1,7 @@
 const SIZES = Object.freeze({ tray: { width: 400, height: 620 }, ask: { width: 760, height: 440 }, popup: { width: 440, height: 320 } });
 const GAP = 8;
-const NIGHT = '#15173D';
-const LIGHT = '#F7F6F3';
+/* --page in renderer/styles.css, so a window shows no other colour before its styles load. */
+const PAGE = '#F6F6F4';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
@@ -40,7 +40,7 @@ const createSmallWindows = ({ BrowserWindow, screen, preload, page, icon, log = 
       fullscreenable: false,
       skipTaskbar: kind !== 'popup',
       alwaysOnTop: true,
-      backgroundColor: kind === 'popup' ? LIGHT : NIGHT,
+      backgroundColor: PAGE,
       icon,
       webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false },
     });

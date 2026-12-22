@@ -4,7 +4,7 @@ const path = require('path');
 const vm = require('vm');
 
 const RENDERER = path.join(__dirname, '..', '..', 'agents-app', 'renderer');
-const SCRIPTS = ['teamView.js', 'waitView.js', 'pages.js', 'setup.js', 'app.js'];
+const SCRIPTS = ['icons.js', 'teamView.js', 'waitView.js', 'pages.js', 'setup.js', 'app.js'];
 
 const camel = (name) => name.replace(/-([a-z])/g, (m, c) => c.toUpperCase());
 

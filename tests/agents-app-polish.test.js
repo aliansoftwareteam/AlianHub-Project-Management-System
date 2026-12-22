@@ -1,4 +1,4 @@
-/* AlianHub Agents, step 6 polish: plain words, contrast of the palette, and what the keyboard needs. */
+/* AlianHub Agents polish: plain words, the clean look's palette and its contrast, and what the keyboard needs. */
 const fs = require('fs');
 const path = require('path');
 const strings = require('../agents-app/locales/en.json');
@@ -21,10 +21,15 @@ describe('no technical words on any screen', () => {
     });
 });
 
+const ROOT = /:root\s*\{([^}]*)\}/.exec(css);
+
 const palette = (() => {
-    const root = /:root\s*\{([^}]*)\}/.exec(css)[1];
     const vars = {};
-    root.replace(/--([\w-]+):\s*(#[0-9a-f]{6})\b/gi, (m, name, hex) => { vars[name] = hex; });
+    ROOT[1].replace(/--([\w-]+):\s*(#[0-9a-f]{6})\b/gi, (m, name, hex) => { vars[name] = hex; });
+    ROOT[1].replace(/--([\w-]+):\s*rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/gi, (m, name, r, g, b, alpha) => {
+        const over = (c) => Math.round(Number(c) * Number(alpha) + 255 * (1 - Number(alpha))).toString(16).padStart(2, '0');
+        vars[name] = `#${over(r)}${over(g)}${over(b)}`;
+    });
     return vars;
 })();
 
@@ -40,17 +45,26 @@ const contrast = (a, b) => {
 
 /* Text colours on the backgrounds they sit on without saying so in the same rule. */
 const INHERITED = [
-    ['ink', 'light'], ['ink', 'surface'], ['ink-quiet', 'light'], ['ink-quiet', 'surface'], ['ink', 'highlight'],
-    ['surface', 'night'], ['surface', 'ring-1'], ['surface', 'ring-2'], ['surface', 'ring-3'], ['surface', 'brand'],
-    ['night-quiet', 'night'], ['night-quiet', 'ring-1'], ['night-quiet', 'ring-2'], ['night-quiet', 'ring-3'],
-    ['highlight', 'night'], ['highlight', 'ring-2'], ['danger', 'surface'], ['danger', 'light'], ['safe', 'surface'],
-    ['brand', 'surface'], ['brand', 'light'], ['brand-hover', 'surface'], ['planner', 'night'],
+    ...['page', 'surface', 'surface-muted', 'accent-soft', 'ok-soft', 'wait-soft', 'bad-soft'].map((on) => ['ink', on]),
+    ...['page', 'surface', 'surface-muted'].flatMap((on) => [['ink-2', on], ['ink-3', on]]),
+    ['accent', 'surface'], ['accent', 'page'], ['accent', 'accent-soft'],
+    ['on-primary', 'primary'], ['on-primary', 'primary-hover'],
+    ['ok', 'ok-soft'], ['ok', 'surface'], ['wait', 'wait-soft'], ['wait', 'surface'], ['bad', 'bad-soft'], ['bad', 'surface'],
 ];
 
 describe('contrast of the palette', () => {
     it('has every colour the styles use in the palette', () => {
-        const used = [...new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]))].filter((name) => !['font', 'face-size'].includes(name));
+        const used = [...new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]))].filter((name) => name !== 'font');
         expect(used.filter((name) => !palette[name])).toEqual([]);
+    });
+
+    it('keeps every colour in the one palette, light, with no gradient and no soft shadow', () => {
+        const rest = css.replace(ROOT[0], '');
+        expect(rest.match(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|(?<![\w-])(?:white|black)(?![\w-])/gi)).toBeNull();
+        expect(css).not.toMatch(/gradient\(/);
+        [...css.matchAll(/box-shadow:\s*([^;}]+)/g)].forEach(([, value]) => expect(value).toMatch(/^(inset\s+)?-?\d+(px)?\s+-?\d+(px)?\s+0\s/));
+        ['page', 'surface', 'surface-muted', 'accent-soft'].forEach((name) => expect(luminance(palette[name])).toBeGreaterThan(0.8));
+        expect(css).not.toMatch(/background(-color)?:\s*var\(--accent\)/);
     });
 
     it('reaches 4.5:1 for every text and background pair set together in a rule', () => {
@@ -71,11 +85,10 @@ describe('contrast of the palette', () => {
         expect(low).toEqual([]);
     });
 
-    it('shows the focus ring at 3:1 or more on light and on night', () => {
-        expect(contrast('focus', 'light')).toBeGreaterThanOrEqual(3);
-        expect(contrast('focus', 'surface')).toBeGreaterThanOrEqual(3);
-        expect(contrast('focus-night', 'night')).toBeGreaterThanOrEqual(3);
-        expect(css).toMatch(/:focus-visible\s*\{\s*outline:\s*3px solid var\(--focus\)/);
+    it('shows the focus ring, field edges and switches at 3:1 or more', () => {
+        ['page', 'surface', 'surface-muted', 'accent-soft'].forEach((on) => expect(contrast('focus', on)).toBeGreaterThanOrEqual(3));
+        expect(contrast('field-edge', 'surface')).toBeGreaterThanOrEqual(3);
+        expect(css).toMatch(/:focus-visible\s*\{\s*outline:\s*2px solid var\(--focus\);\s*outline-offset:\s*2px/);
     });
 });
 
@@ -108,13 +121,15 @@ describe('keyboard', () => {
             return m[2];
         };
         const size = (body, prop) => Number(((new RegExp(`(^|[;\\s])${prop}:\\s*(\\d+)px`).exec(body)) || [])[2] || 0);
-        ['.btn', '.switch', '.chip', '.link', '.needs-bar', '.chart__bar', '.check', '.back', '.team-card', '.rail__item, .rail__new'].forEach((selector) => {
+        ['.btn', '.switch', '.chip', '.link', '.needs-bar', '.chart__bar', '.check', '.back', '.team-card', '.rail__item, .rail__new', '.agent-tab', '.needs__item', '.app-tile'].forEach((selector) => {
             const body = rule(selector);
             const tall = Math.max(size(body, 'min-height'), size(body, 'height'));
             expect({ selector, tall: tall >= 44 }).toEqual({ selector, tall: true });
         });
-        expect(size(rule('.send'), 'width')).toBeGreaterThanOrEqual(44);
+        expect(Math.max(size(rule('.send'), 'width'), size(rule('.send'), 'min-width'))).toBeGreaterThanOrEqual(44);
         expect(size(rule('.btn--small'), 'min-height')).toBeGreaterThanOrEqual(44);
+        const reach = /inset:\s*-(\d+)px/.exec(rule('.member__open::after'));
+        expect(size(rule('.member__open'), 'min-height') + 2 * Number(reach && reach[1])).toBeGreaterThanOrEqual(44);
     });
 
     it('lets nothing move when Windows or the person asks for less motion', () => {
