@@ -268,21 +268,22 @@ const listDrop = computed(() => (canCreate.value ? {
     },
 } : {}));
 
-/* The panel sits beside the view, from the view's own top, so toolbars above keep their full width. */
+/* The panel sits beside the view, from the view's own top, so toolbars above keep their full width.
+ * Measured from the ResizeObserver, whose first call comes after the browser's own layout and before paint:
+ * reading offsetTop on mount instead laid out the whole page on the click, most of the panel's opening time. */
 function place() {
     const view = panelEl.value?.parentElement?.querySelector(':scope > .epics-panel-view');
-    top.value = view ? view.offsetTop : 0;
+    const at = view ? view.offsetTop : 0;
+    if (top.value !== at) top.value = at;
 }
 
 let watcher = null;
 onMounted(() => {
     document.addEventListener('dragstart', onDragStart, true);
     document.addEventListener('dragend', forgetDrag, true);
-    place();
-    if (typeof ResizeObserver === 'function' && panelEl.value?.parentElement) {
-        watcher = new ResizeObserver(place);
-        watcher.observe(panelEl.value.parentElement);
-    }
+    if (typeof ResizeObserver !== 'function' || !panelEl.value?.parentElement) { place(); return; }
+    watcher = new ResizeObserver(place);
+    watcher.observe(panelEl.value.parentElement);
 });
 onBeforeUnmount(() => {
     if (growing) cancelAnimationFrame(growing);

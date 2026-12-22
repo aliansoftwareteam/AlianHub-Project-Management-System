@@ -44,6 +44,7 @@ const COND_PATTERNS = [
     { re: /^its epic is\s+(open|in[ _]progress|done|cancelled)$/i, build: (m) => ({ op: 'eq', field: 'epicStatus', value: epicStatusKey(m[1]) }) },
     { re: /^(?:the )?priority is not\s+(.+)$/i, build: (m) => ({ op: 'neq', field: 'Task_Priority', value: normPriority(m[1]) }) },
     { re: /^(?:the )?priority is\s+(.+)$/i, build: (m) => ({ op: 'eq', field: 'Task_Priority', value: normPriority(m[1]) }) },
+    { re: /^(?:the )?status was\s+(.+)$/i, build: (m) => ({ op: 'changedFrom', statusWord: unquote(m[1]) }) },
     { re: /^(?:the )?status is not\s+(.+)$/i, build: (m) => ({ op: 'neq', statusWord: unquote(m[1]) }) },
     { re: /^(?:the )?status is\s+(.+)$/i, build: (m) => ({ op: 'eq', statusWord: unquote(m[1]) }) },
     { re: /^(?:the )?title contains\s+(.+)$/i, build: (m) => ({ op: 'contains', field: 'TaskName', value: unquote(m[1]) }) },
@@ -302,6 +303,8 @@ const conditionSentence = (node) => {
         case 'statusRef:in': return `the status is ${statusWord(node)}`;
         case 'statusType:neq':
         case 'statusRef:notIn': return `the status is not ${statusWord(node)}`;
+        case 'statusType:changedFrom':
+        case 'statusRef:changedFrom': return `the status was ${statusWord(node)}`;
         case 'TaskName:contains': return `the title contains "${value}"`;
         case 'AssigneeUserId:empty': return 'it has no assignee';
         case 'AssigneeUserId:notEmpty': return 'it has an assignee';
@@ -380,7 +383,7 @@ const grammar = () => ({
     triggerValues: ['a task status changes to <status>', 'a task priority changes to <priority>'],
     conditions: [
         'the priority is <priority>', 'the priority is not <priority>',
-        'the status is <status>', 'the status is not <status>',
+        'the status is <status>', 'the status is not <status>', 'the status was <status>',
         'the title contains "<text>"', 'it has no assignee', 'it has an assignee',
         'it has no lead', 'it is a parent task',
     ],

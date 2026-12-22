@@ -381,7 +381,8 @@
   padding: 0!important;
   cursor: pointer!important;
 }
-.list-view-body--epics { position: relative; }
+/* Keyed on the panel being there, not on a class: a class on the view component would re-render the whole view each time the panel opens. */
+.list-view-body:has(> aside.esp) { position: relative; }
 @media (min-width: 768px) {
-  .list-view-body--epics > .epics-panel-view { width: calc(100% - 280px) !important; }
+  .list-view-body:has(> aside.esp) > .epics-panel-view { width: calc(100% - 280px) !important; }
 }

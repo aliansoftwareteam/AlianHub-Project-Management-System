@@ -57,6 +57,21 @@ const SCREENS = [
         },
     },
     {
+        name: 'Quick create, epic mode',
+        open: async (page, c) => {
+            await go(page, c, projectPath(c, 'ProjectListView'));
+            const tabBarNew = page.getByRole('navigation').getByRole('button', { name: 'New task', exact: true });
+            if (await tabBarNew.isVisible()) await tabBarNew.click();
+            else {
+                await page.evaluate(() => document.activeElement && document.activeElement.blur());
+                await page.keyboard.press('c');
+            }
+            await page.getByRole('group', { name: 'What to create' }).getByRole('button', { name: 'Epic', exact: true }).click();
+            await expect(page.getByRole('dialog', { name: 'New epic' })).toBeVisible();
+            await settle(page);
+        },
+    },
+    {
         name: 'Epics panel',
         open: async (page, c) => {
             await go(page, c, projectPath(c, 'ProjectListView'));

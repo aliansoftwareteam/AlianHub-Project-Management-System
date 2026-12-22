@@ -257,8 +257,7 @@
                                             activeTab !== 'EpicsView' &&
                                             (clientWidth > 767 || activeTab !== 'ProjectDetail')
                                 },
-                                {'board-veiw-main-parent': activeTab === 'ProjectKanban'},
-                                {'list-view-body--epics': epicsPanelShown}
+                                {'board-veiw-main-parent': activeTab === 'ProjectKanban'}
                             ]"
                         >
                             <ProjectFiltersToolbar
@@ -338,7 +337,8 @@
                             />
                             <component
                                 v-else-if="(clientWidth <= 767 && isVisible == true && isRuleData == false) || (clientWidth > 767 && isRuleData == false)"
-                                :class="[{'epics-panel-view': epicsPanelShown}, {'showProjectDetailRight':activeTab !== 'ProjectListView' && activeTab !== 'Calendar' && activeTab != 'EmbedViewItem' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'MapView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView'}]"
+                                class="epics-panel-view"
+                                :class="[{'showProjectDetailRight':activeTab !== 'ProjectListView' && activeTab !== 'Calendar' && activeTab != 'EmbedViewItem' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'MapView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView'}]"
                                 :is="getView(activeTab)"
                                 :data="selectedEmbedView"
                                 :sprints="sprints"
@@ -360,8 +360,8 @@
                                 :sprintLoading="sprintLoading"
                                 :commentType="'project'"
                             />
-                            <EpicsSidePanel
-                                v-if="epicsPanelShown"
+                            <EpicsPanelHost
+                                :shown="isEpicsPanelShown"
                                 :projectData="projectData"
                                 :chosen="chosenPanelEpic"
                                 :phone="clientWidth <= 767"
@@ -511,7 +511,7 @@ const DocsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "pro
 const TOKEN_BODY_TABS = ['ProjectDetail', 'Comments', 'ActivityLog', 'EpicsView'];
 const FormsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-forms" */ '@/views/Projects/FormsView/FormsView.vue'));
 const EpicsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-epics" */ '@/views/Projects/EpicsView/EpicsView.vue'));
-const EpicsSidePanel = defineAsyncComponent(() => import(/* webpackChunkName: "epics-panel" */ '@/components/molecules/Epics/EpicsSidePanel.vue'));
+import EpicsPanelHost from '@/components/molecules/Epics/EpicsPanelHost.vue';
 import NotFound from '../NotFound.vue';
 
 // EXTRACTED PIECES
@@ -808,6 +808,7 @@ const epicsPanelKey = computed(() => panelKey(userId?.value, projectData.value?.
 const epicsPanelOpen = ref(false);
 watch(epicsPanelKey, (key) => { epicsPanelOpen.value = readPanelOpen(window.localStorage, key); }, { immediate: true });
 const epicsPanelShown = computed(() => epicsPanelOpen.value && PANEL_TABS.includes(activeTab.value) && !showArchived.value);
+const isEpicsPanelShown = () => epicsPanelShown.value;
 function toggleEpicsPanel() {
     epicsPanelOpen.value = !epicsPanelOpen.value;
     writePanelOpen(window.localStorage, epicsPanelKey.value, epicsPanelOpen.value);

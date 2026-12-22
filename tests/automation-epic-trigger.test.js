@@ -234,4 +234,25 @@ describe('the epic status in a sentence', () => {
             expect(read.steps[0].config).toEqual({ status: 'in_progress' });
         }
     });
+
+    it('says which status the task left, for the reopen template, and reads it back', () => {
+        const left = { op: 'changedFrom', field: 'statusRef', value: ['p1:3'], label: 'Shipped' };
+        const rule = {
+            trigger: { type: 'event', event: 'task.status_changed' },
+            conditions: { op: 'and', args: [left, { op: 'eq', field: 'epicStatus', value: 'done' }] },
+            steps: [{ id: 's1', type: 'action', action: 'set_epic_status', config: { status: 'in_progress' } }],
+        };
+        const sentence = S.describeRule(rule);
+        expect(sentence).toContain('if the status was Shipped and its epic is done');
+
+        const statuses = [{ projectId: 'p1', key: 3, name: 'Shipped', type: 'close' }];
+        const { rule: read, errors } = S.parseSentence(sentence, { statuses });
+        expect(errors).toEqual([]);
+        expect(read.conditions.args[0]).toMatchObject({ op: 'changedFrom', field: 'statusRef', value: ['p1:3'], label: 'Shipped' });
+    });
+
+    it('names the status type when the rule was filled with no project to read', () => {
+        const rule = { trigger: { type: 'event', event: 'task.status_changed' }, conditions: { op: 'changedFrom', field: 'statusType', value: 'close' }, steps: [] };
+        expect(S.describeRule(rule)).toContain('if the status was done');
+    });
 });

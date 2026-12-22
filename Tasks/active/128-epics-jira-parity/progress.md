@@ -46,12 +46,13 @@
   - [x] The report and the sprint burndown read task history through one helper (PR 5 step 1)
   - [x] `e2e/specs/epics-panel.spec.js`: AC-3.1, AC-3.2 (five ticked rows, a second person live, "No epic", viewers), AC-3.3 menu, AC-4.1, AC-2.2 reload, AC-1.3 guest
   - [x] Dark mode and 390 px audit (`narrow-and-dark.spec.js`) on the panel, the timeline and the report
-  - [x] Panel timed at 200 epics (12.1): first paint 18 ms against 16 ms, no request on open
+  - [x] Panel timed at 200 epics (12.1): first paint 6.4 ms against 16 ms, no request on open
+- [x] Last open items: dry run and backtest read `epicStatus`; the rule sentence says "the status was <status>"; Quick Create epic mode in the dark and 390 px audit; panel first paint under budget
 - [ ] Docs PR into `staging` after merges
 
 ## Last step
 
-All six PRs, the QA fixes and the PRD gap fixes committed locally on `feat/epics`, not pushed. Left: the docs PR after merges. The panel's first paint at 200 epics is 18 ms against the 16 ms budget (see the log).
+All six PRs, the QA fixes and the PRD gap fixes committed locally on `feat/epics`, not pushed. Left: the docs PR after merges. Nothing else open in the PRD.
 
 ## Blockers
 
@@ -103,3 +104,8 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
   - Report, one epic of 1,000 tasks with 2,666 history lines: p50 about 200 ms, p95 233–380 ms over runs, under 500 ms. The last day read 666 done of 1,000, as the epic's progress.
   - Panel, 200 epics: first paint was 149 ms. A DropDown on every row was most of it; the row now draws a plain ⋯ button and gets its menu when pressed, the icon is one shared SVG symbol, drops are one handler on the list, and rows are drawn 10 first then 25 a frame. First paint is now 18 ms (the panel with no epics is 10 ms, the page laying out beside it), every row is in within about 180 ms without a long frame, and no request is sent. Left at 18 ms: the rest is `Projects.vue` layout, not the rows.
 - The e2e run used Chrome through a scratch config: this machine has no Playwright browser download, and none was fetched.
+- Last open items closed:
+  - Dry runs and backtests now read the epic status: a dry run reads the task's epic, and a backtest turns an `epicStatus` condition into one on the `epicId`s of the live epics with that status (an archived epic, or none, reads as empty). The read lives in `Modules/Automations/helpers/epicStatus.js`, shared with the matcher.
+  - A rule on "status changed from X" now says "if the status was X" in its sentence, and the sentence reads back; this covers the epic reopen template and `reopened_priority`.
+  - `narrow-and-dark.spec.js` covers Quick Create in Epic mode; both checks pass. On a phone it opens from the tab bar's "New task", as `c` does nothing there.
+  - Panel first paint at 200 epics: 18 ms → 6.4 ms (no epics: 10 → 3.6 ms). A CPU profile showed most of it was `place()` reading `offsetTop` on mount, which laid out the whole page on the click; the ResizeObserver now places the panel after the browser's own layout, before paint. Opening the panel also no longer re-renders the project page or the view: the `v-if` sits in `EpicsPanelHost.vue`, and the width rule keys on `:has(> aside.esp)` instead of a class on the view component. Click to the first painted frame is about 10 ms with no epics and about 46 ms p50 at 200, since that frame also draws the next 25 rows.
