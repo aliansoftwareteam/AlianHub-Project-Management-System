@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AlianHub Agents: the clean design approved on 2026-12-22</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<style>
+:root{--surface-2:#ffffff;--bg-neutral:#f1f1ef;--border:rgba(0,0,0,.10);--border-strong:rgba(0,0,0,.18);--text-primary:#1a1a1a;--text-secondary:#5f5f5f;--text-muted:#6b6b6b;--bg-accent:#e6f1fb;--text-accent:#185fa5;--bg-success:#eaf3de;--text-success:#3b6d11;--fill-primary:#191919;--on-primary:#ffffff;--radius:8px}
+body{margin:0;padding:24px;max-width:760px;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--text-primary);background:#fff}
+button{font:inherit;font-size:14px;height:34px;padding:0 14px;border-radius:var(--radius);border:1px solid var(--border-strong);background:transparent;color:var(--text-primary)}
+input{font:inherit;font-size:14px;height:34px;padding:0 12px;border-radius:var(--radius);border:1px solid var(--border-strong);background:#fff}
+.f{background:var(--bg-neutral);border-radius:12px;padding:14px;margin:0 0 1.25rem}
+.w{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;display:flex;min-height:330px;overflow:hidden}
+.r{width:150px;border-right:1px solid var(--border);padding:14px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.n{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:var(--radius);color:var(--text-secondary)}
+.n.on{background:var(--bg-accent);color:var(--text-accent)}
+.av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;flex:none}
+.m{flex:1;padding:18px 22px;min-width:0}
+.cap{font-size:12px;color:var(--text-muted);margin:0 0 6px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px}
+</style>
+</head>
+<body>
+
+<p class="cap">1 · Team at work</p>
+<div class="f"><div class="w">
+ <div class="r">
+  <div style="font-weight:500;font-size:14px;padding:4px 8px 12px">AlianHub Agents</div>
+  <div class="n on"><i class="ti ti-users" aria-hidden="true"></i>Teams</div>
+  <div class="n"><i class="ti ti-bell" aria-hidden="true"></i>Needs you <span class="pill" style="margin-left:auto;background:var(--bg-accent);color:var(--text-accent)">1</span></div>
+  <div class="n"><i class="ti ti-calendar" aria-hidden="true"></i>Today</div>
+  <div class="n"><i class="ti ti-clock" aria-hidden="true"></i>Wake-ups</div>
+  <div class="n"><i class="ti ti-apps" aria-hidden="true"></i>Apps</div>
+  <div class="n"><i class="ti ti-settings" aria-hidden="true"></i>Settings</div>
+ </div>
+ <div class="m">
+  <div style="display:flex;align-items:baseline;justify-content:space-between">
+   <div><div style="font-size:18px;font-weight:500">Website team</div><div style="font-size:13px;color:var(--text-secondary)">Redesign onboarding flow · started 4 min ago</div></div>
+   <button style="font-size:13px"><i class="ti ti-player-pause" aria-hidden="true"></i> Pause</button>
+  </div>
+  <div style="margin-top:14px">
+   <div class="row"><div class="av" style="background:var(--bg-accent);color:var(--text-accent)">M</div><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:500">Maya <span style="font-weight:400;color:var(--text-muted);font-size:12px">lead</span></div><div style="font-size:13px;color:var(--text-secondary)">Writing the summary comment for the task</div></div><span class="pill" style="background:var(--bg-success);color:var(--text-success)">Working</span></div>
+   <div class="row"><div class="av" style="background:var(--bg-neutral);color:var(--text-secondary)">R</div><div style="flex:1"><div style="font-size:14px;font-weight:500">Ravi</div><div style="font-size:13px;color:var(--text-secondary)">Read 3 files in Onboarding notes</div></div><span class="pill" style="background:var(--bg-neutral);color:var(--text-secondary)">Done</span></div>
+   <div class="row" style="border:none"><div class="av" style="background:var(--bg-neutral);color:var(--text-secondary)">L</div><div style="flex:1"><div style="font-size:14px;font-weight:500">Lina</div><div style="font-size:13px;color:var(--text-secondary)">Drafting welcome-email.md</div></div><span class="pill" style="background:var(--bg-success);color:var(--text-success)">Working</span></div>
+  </div>
+  <div style="margin-top:14px;display:flex;gap:8px"><input placeholder="Tell the team something" style="flex:1"><button>Send</button></div>
+ </div>
+</div></div>
+
+<p class="cap">2 · Needs you</p>
+<div class="f"><div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:20px 22px;max-width:480px;margin:0 auto">
+ <div style="display:flex;align-items:center;gap:10px"><div class="av" style="background:var(--bg-accent);color:var(--text-accent)">M</div><div style="font-size:13px;color:var(--text-secondary)">Maya wants to</div></div>
+ <div style="font-size:17px;font-weight:500;margin:10px 0 6px">Post a comment on Redesign onboarding flow</div>
+ <div style="font-size:14px;color:var(--text-secondary);background:var(--bg-neutral);border-radius:var(--radius);padding:10px 12px;line-height:1.6">The new flow cuts sign-up to three steps. Draft and notes are in the shared folder.</div>
+ <div style="font-size:12px;color:var(--text-muted);margin:10px 0 14px"><i class="ti ti-eye" aria-hidden="true"></i> A guest on this project can read it. You can delete it later.</div>
+ <div style="display:flex;gap:8px;justify-content:flex-end"><button>No</button><button>Change it</button><button style="background:var(--fill-primary);color:var(--on-primary);border:none">Yes, post the comment</button></div>
+</div></div>
+
+<p class="cap">3 · First start</p>
+<div class="f"><div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:22px 26px;max-width:480px;margin:0 auto">
+ <div style="font-size:18px;font-weight:500">Set up in three steps</div>
+ <div style="font-size:13px;color:var(--text-secondary);margin:2px 0 14px">You do this once. After that the app starts with Windows.</div>
+ <div class="row"><i class="ti ti-check" style="color:var(--text-success);font-size:18px" aria-hidden="true"></i><div style="flex:1;font-size:14px">AlianHub <span style="color:var(--text-muted);font-size:12px">· Alian Hub</span></div></div>
+ <div class="row"><i class="ti ti-check" style="color:var(--text-success);font-size:18px" aria-hidden="true"></i><div style="flex:1;font-size:14px">Your Claude plan <span style="color:var(--text-muted);font-size:12px">· Claude 2.1.353</span></div></div>
+ <div class="row" style="border:none"><i class="ti ti-folder" style="color:var(--text-secondary);font-size:18px" aria-hidden="true"></i><div style="flex:1;font-size:14px">A folder for your agents<div style="font-size:12px;color:var(--text-muted)">Documents\AlianHub Agents</div></div><button style="font-size:13px">Choose</button></div>
+ <div style="margin-top:14px;text-align:right"><button style="background:var(--fill-primary);color:var(--on-primary);border:none">Meet your agents <i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>
+</div></div>
+
+</body>
+</html>
