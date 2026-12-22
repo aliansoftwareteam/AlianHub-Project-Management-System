@@ -8,16 +8,19 @@ const NONE = Object.freeze({
     live: shallowRef([]),
     archived: shallowRef([]),
     byId: shallowRef(new Map()),
+    noEpicCount: shallowRef(null),
     want: () => () => {},
 });
 
-const read = (projectId, archived) => apiRequest("get", `/api/v2/epics?projectId=${projectId}${archived ? "&archived=1" : ""}`)
-    .then((response) => (response.data?.status ? response.data.data || [] : null));
+/* The live read carries the count of tasks in no epic, so the Epics panel shows it without a request of its own. */
+const read = (projectId, archived) => apiRequest("get", `/api/v2/epics?projectId=${projectId}${archived ? "&archived=1" : "&noEpic=1"}`)
+    .then((response) => (response.data?.status ? response.data : null));
 
 /* Nothing is read until a consumer wants the epics, so a project that shows no epic filter or column costs no request. */
 export function provideProjectEpics(projectId) {
     const live = shallowRef([]);
     const archived = shallowRef([]);
+    const noEpicCount = shallowRef(null);
     const wants = shallowRef([]);
     const id = computed(() => String(projectId() || ""));
     const wanted = computed(() => wants.value.some((want) => want()));
@@ -34,10 +37,11 @@ export function provideProjectEpics(projectId) {
         }
         loadingFor = asked;
         try {
-            const [liveRows, archivedRows] = await Promise.all([read(asked, false), read(asked, true)]);
-            if (asked === id.value && liveRows && archivedRows) {
-                live.value = liveRows;
-                archived.value = archivedRows;
+            const [liveRead, archivedRead] = await Promise.all([read(asked, false), read(asked, true)]);
+            if (asked === id.value && liveRead && archivedRead) {
+                live.value = liveRead.data || [];
+                archived.value = archivedRead.data || [];
+                noEpicCount.value = liveRead.noEpic ? Number(liveRead.noEpic.taskCount) || 0 : null;
                 loadedFor = asked;
             }
         } catch (error) {
@@ -55,6 +59,7 @@ export function provideProjectEpics(projectId) {
         if (now !== loadedFor) {
             live.value = [];
             archived.value = [];
+            noEpicCount.value = null;
             loadedFor = "";
         }
         if (now && on && !loadedFor && loadingFor !== now) load();
@@ -70,6 +75,7 @@ export function provideProjectEpics(projectId) {
         live,
         archived,
         byId: computed(() => new Map([...live.value, ...archived.value].map((epic) => [String(epic._id), epic]))),
+        noEpicCount,
         want(getter) {
             wants.value = [...wants.value, getter];
             return () => { wants.value = wants.value.filter((held) => held !== getter); };

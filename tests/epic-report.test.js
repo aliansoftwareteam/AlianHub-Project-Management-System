@@ -24,7 +24,6 @@ const C = 'c00000000000000000000001';
 const OWNER = 'a00000000000000000000001';
 const MEMBER = 'a00000000000000000000003';
 const MEMBER_ROLE = 3;
-const DAY = 24 * 60 * 60 * 1000;
 const TODO = 1;
 const DONE = 3;
 const call = epicCaller({ companyId: C, uid: OWNER });
@@ -169,5 +168,20 @@ describe('GET /api/v2/epics/:id/report', () => {
     it('refuses someone outside the project', async () => {
         mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId: 'a00000000000000000000009', roleType: MEMBER_ROLE, status: 2, isDelete: false });
         expect((await report({ as: 'a00000000000000000000009' })).statusCode).not.toBe(200);
+    });
+});
+
+describe('the epics list with the no-epic count', () => {
+    const list = (query, as = OWNER) => call('GET /api/v2/epics', { query: { projectId: String(project._id), ...query }, as });
+    it('counts the tasks in no epic only when asked, leaving out deleted ones and lists hidden from the caller', async () => {
+        seedTask({ TaskName: 'In the epic' });
+        seedTask({ TaskName: 'Loose', epicId: null });
+        seedTask({ TaskName: 'Never in one', epicId: undefined });
+        seedTask({ TaskName: 'Deleted', epicId: null, deletedStatusKey: 1 });
+        seedTask({ TaskName: 'Private', epicId: null, sprintId: String(privateList._id) });
+        expect((await list({})).body.noEpic).toBeUndefined();
+        expect((await list({ noEpic: '1' })).body.noEpic).toEqual({ taskCount: 3 });
+        expect((await list({ noEpic: '1' }, MEMBER)).body.noEpic).toEqual({ taskCount: 2 });
+        expect((await list({ noEpic: '1', archived: '1' })).body.noEpic).toBeUndefined();
     });
 });

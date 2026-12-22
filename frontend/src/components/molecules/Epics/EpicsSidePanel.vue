@@ -8,6 +8,9 @@
         :aria-label="$t('Epics.panel_title')"
         @keydown.esc="$emit('close')"
     >
+        <svg class="esp__defs" aria-hidden="true">
+            <symbol id="esp-dots" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="12" cy="19" r="1.4" /></symbol>
+        </svg>
         <div class="esp__head">
             <h3 class="esp__title ah-label">{{ $t('Epics.panel_title') }}</h3>
             <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm esp__close" :aria-label="$t('Epics.panel_close')" :title="$t('Epics.panel_close')" @click="$emit('close')">
@@ -37,19 +40,18 @@
             :aria-label="$t('Epics.search')"
         />
 
-        <ul class="esp__list ah-scroll" role="list">
+        <ul class="esp__list ah-scroll" role="list" v-on="listDrop">
             <li>
                 <button type="button" class="esp__entry" :class="{ 'is-chosen': !chosen }" :aria-pressed="!chosen" data-panel-all @click="pick('')">
                     <span class="esp__name">{{ $t('Epics.panel_all_tasks') }}</span>
                 </button>
             </li>
             <li
-                v-for="epic in shown"
+                v-for="epic in drawn"
                 :key="epic._id"
                 class="esp__item"
                 :class="{ 'is-over': overId === String(epic._id) }"
                 :data-panel-epic="epic._id"
-                v-on="dropTarget(String(epic._id))"
             >
                 <button
                     type="button"
@@ -62,13 +64,13 @@
                     <span class="esp__text">
                         <span class="esp__name" :title="epic.name">{{ epic.name }}</span>
                         <span class="esp__meta">
-                            <span>{{ $t(`Epics.status_${epic.status || 'open'}`) }}</span>
+                            <span>{{ statusText(epic.status) }}</span>
                             <span class="esp__count">{{ epic.completedCount || 0 }}/{{ epic.taskCount || 0 }}</span>
                         </span>
                         <span class="esp__bar" aria-hidden="true"><span class="esp__fill" :style="{ width: `${progressOf(epic)}%`, ...dotOf(epic) }"></span></span>
                     </span>
                 </button>
-                <DropDown mode="menu" themed :title="$t('Epics.panel_actions_of', { name: epic.name })" class="esp__more">
+                <DropDown v-if="menuFor === String(epic._id)" ref="menu" mode="menu" themed :title="$t('Epics.panel_actions_of', { name: epic.name })" class="esp__more">
                     <template #button="{ triggerAttrs }">
                         <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm esp__more-btn" :aria-label="$t('Epics.panel_actions_of', { name: epic.name })" :data-panel-menu="epic._id" v-bind="triggerAttrs">
                             <ShellIcon name="dots" :size="13" />
@@ -81,16 +83,21 @@
                         <DropDownOption v-if="canCreate" data-action="edit" @click="openEpicsTab(String(epic._id), { edit: true })">{{ $t('Epics.edit') }}</DropDownOption>
                     </template>
                 </DropDown>
+                <span v-else class="esp__more">
+                    <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm esp__more-btn" aria-haspopup="menu" :aria-label="$t('Epics.panel_actions_of', { name: epic.name })" :data-panel-menu="epic._id" @click="openMenu(epic)">
+                        <svg width="13" height="13" aria-hidden="true"><use href="#esp-dots" /></svg>
+                    </button>
+                </span>
             </li>
             <li
                 class="esp__item"
                 :class="{ 'is-over': overId === NO_EPIC }"
                 data-panel-epic="none"
-                v-on="dropTarget(NO_EPIC)"
             >
                 <button type="button" class="esp__entry" :class="{ 'is-chosen': chosen === NO_EPIC }" :aria-pressed="chosen === NO_EPIC" @click="choose(NO_EPIC)">
                     <span class="esp__dot esp__dot--none" aria-hidden="true"></span>
                     <span class="esp__name">{{ $t('Epics.no_epic') }}</span>
+                    <span v-if="noEpicCount !== null" class="esp__count esp__count--none" data-no-epic-count>{{ noEpicCount }}</span>
                 </button>
             </li>
         </ul>
@@ -99,7 +106,7 @@
 </template>
 
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useToast } from 'vue-toast-notification';
 import { apiRequest } from '@/services';
@@ -130,7 +137,18 @@ const { checkPermission } = useCustomComposable();
 const selection = useTaskSelection();
 const userId = inject('$userId');
 const openEpicsTab = inject('openEpicsTab', () => {});
-const { live } = useProjectEpics();
+const { live, noEpicCount } = useProjectEpics();
+
+/* One menu at a time: a DropDown on each of up to 200 rows cost most of the panel's render (12.1), so a row draws a
+ * plain button and gets its menu only when that button is pressed. */
+const menuFor = ref('');
+const menu = ref(null);
+async function openMenu(epic) {
+    menuFor.value = String(epic._id);
+    await nextTick();
+    const held = Array.isArray(menu.value) ? menu.value[0] : menu.value;
+    held?.open();
+}
 
 const panelEl = ref(null);
 const top = ref(0);
@@ -143,6 +161,26 @@ let draggedTaskId = '';
 const projectId = computed(() => String(props.projectData?._id || ''));
 const canCreate = computed(() => checkPermission('task.task_create', props.projectData?.isGlobalPermission) === true);
 const shown = computed(() => searchEpics(live.value, search.value));
+
+/* At 200 epics every row at once took several frames (12.1: under 16 ms), so the panel draws what fills it first and
+ * the rest a batch a frame; every row is in the page soon after, for the keyboard and for drops. */
+const FIRST_ROWS = 10;
+const ROWS_PER_FRAME = 25;
+const rowsDrawn = ref(FIRST_ROWS);
+const drawn = computed(() => (shown.value.length > rowsDrawn.value ? shown.value.slice(0, rowsDrawn.value) : shown.value));
+let growing = 0;
+function growRows() {
+    growing = 0;
+    if (rowsDrawn.value >= shown.value.length) return;
+    rowsDrawn.value += ROWS_PER_FRAME;
+    growing = requestAnimationFrame(growRows);
+}
+watch(() => shown.value.length, (length) => {
+    if (!growing && rowsDrawn.value < length && typeof requestAnimationFrame === 'function') growing = requestAnimationFrame(growRows);
+}, { immediate: true });
+
+const statusLabels = computed(() => Object.fromEntries(['open', 'in_progress', 'done', 'cancelled'].map((key) => [key, t(`Epics.status_${key}`)])));
+const statusText = (status) => statusLabels.value[status || 'open'] || t(`Epics.status_${status}`);
 
 const dotOf = (epic) => (epic.color ? { '--epic-color': epic.color } : null);
 const progressOf = (epic) => (epic.taskCount ? Math.round(((epic.completedCount || 0) / epic.taskCount) * 100) : 0);
@@ -204,20 +242,31 @@ async function dropOn(target) {
     }
 }
 
-const dropTarget = (target) => (canCreate.value ? {
+const rowTarget = (event) => {
+    const id = event.target?.closest?.('[data-panel-epic]')?.getAttribute('data-panel-epic') || '';
+    return id === 'none' ? NO_EPIC : id;
+};
+const listDrop = computed(() => (canCreate.value ? {
     dragover: (event) => {
-        if (!draggedTaskId) return;
+        const target = rowTarget(event);
+        if (!draggedTaskId || !target) {
+            overId.value = '';
+            return;
+        }
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
         overId.value = target;
     },
-    dragleave: () => { if (overId.value === target) overId.value = ''; },
+    dragleave: (event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) overId.value = '';
+    },
     drop: (event) => {
-        if (!draggedTaskId) return;
+        const target = rowTarget(event);
+        if (!draggedTaskId || !target) return;
         event.preventDefault();
         dropOn(target);
     },
-} : {});
+} : {}));
 
 /* The panel sits beside the view, from the view's own top, so toolbars above keep their full width. */
 function place() {
@@ -236,6 +285,7 @@ onMounted(() => {
     }
 });
 onBeforeUnmount(() => {
+    if (growing) cancelAnimationFrame(growing);
     document.removeEventListener('dragstart', onDragStart, true);
     document.removeEventListener('dragend', forgetDrag, true);
     watcher?.disconnect();
@@ -276,6 +326,8 @@ defineExpose({ dropOn, onDragStart });
 .esp__dot--none { background: none; border: 1px dashed var(--ink-3); }
 .esp__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .esp__name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.esp__defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.esp__count--none { margin-left: auto; color: var(--ink-2); font: var(--text-small); }
 .esp__meta { display: flex; justify-content: space-between; gap: 6px; color: var(--ink-2); font: var(--text-small); }
 .esp__bar { display: block; height: 3px; border-radius: 2px; background: var(--fill); overflow: hidden; }
 .esp__fill { display: block; height: 100%; background: var(--epic-color, var(--agent)); }

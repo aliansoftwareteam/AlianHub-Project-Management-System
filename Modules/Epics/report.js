@@ -1,5 +1,6 @@
 const { DateTime } = require('luxon');
 const { isClosedTask } = require('../Tasks/helpers/taskSignals');
+const { latestLineByTask } = require('../Tasks/helpers/taskHistoryLines');
 
 const MAX_DAYS = 365;
 const RATE_WINDOW = 14;
@@ -22,17 +23,10 @@ const calendarDay = (value) => {
 };
 const later = (a, b) => (!a ? b : !b ? a : (a > b ? a : b));
 
-const latestByTask = (history) => {
-    const latest = { [STATUS_KEY]: new Map(), [EPIC_KEY]: new Map() };
-    (history || []).forEach((row) => {
-        const byTask = latest[row && row.Key];
-        if (!byTask || !row.createdAt) return;
-        const key = String(row.TaskId);
-        const at = new Date(row.createdAt);
-        if (!byTask.has(key) || at > byTask.get(key)) byTask.set(key, at);
-    });
-    return latest;
-};
+const latestByTask = (history) => ({
+    [STATUS_KEY]: latestLineByTask(history, STATUS_KEY),
+    [EPIC_KEY]: latestLineByTask(history, EPIC_KEY),
+});
 
 /* Past membership cannot be rebuilt from `Task_Epic` lines (they carry names), so scope is the tasks in the epic now,
  * each counted from the later of its creation and its latest move into an epic (D-11). */

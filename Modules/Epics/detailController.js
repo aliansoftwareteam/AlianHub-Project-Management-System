@@ -8,6 +8,7 @@ const { announceEpic } = require('./helpers/epicTaskLink');
 const { MAX_LINKS, PAGE_SIZE, linkFrom, taskFilterFrom, summaryFacets, summaryFrom, totalsOnly, TASK_LITE_FIELDS, taskLite } = require('./helpers/epicDetail');
 const { mayListTasksIn } = require('../Tasks/helpers/taskListProjects');
 const { zoneOfUser } = require('../Mcp/dates');
+const { historyLinesOf } = require('../Tasks/helpers/taskHistoryLines');
 const { buildReport, emptyReport, HISTORY_KEYS } = require('./report');
 const { shared: { findEpic, countedTasks, withViewerCounts, NOT_FOUND, IS_ARCHIVED } } = require('./controller');
 
@@ -106,11 +107,7 @@ exports.epicReport = async (req, res) => {
             type: SCHEMA_TYPE.TASKS,
             data: [await tasksOf(companyId, req.uid, epic), { _id: 1, createdAt: 1, updatedAt: 1, statusType: 1, points: 1 }],
         }, 'find') || [];
-        const history = tasks.length ? await MongoDbCrudOpration(companyId, {
-            type: SCHEMA_TYPE.HISTORY,
-            // History keeps TaskId in whichever form its writer passed.
-            data: [{ Key: { $in: HISTORY_KEYS }, TaskId: { $in: tasks.flatMap((task) => [task._id, String(task._id)]) } }, { TaskId: 1, Key: 1, createdAt: 1 }],
-        }, 'find') || [] : [];
+        const history = await historyLinesOf(companyId, tasks, HISTORY_KEYS);
         return res.send({ status: true, statusText: 'Epic report fetched.', data: buildReport({ epic, tasks, history, zone }) });
     } catch (error) {
         logger.error(`ERROR in epic report: ${error.message}`);

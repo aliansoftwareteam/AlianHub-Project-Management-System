@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 
-const { apiRequest, assignOne, assignMany, openQuickCreate, perms, selected, clear, live } = vi.hoisted(() => ({
+const { apiRequest, assignOne, assignMany, openQuickCreate, perms, selected, clear, live, dropDownOpened } = vi.hoisted(() => ({
     apiRequest: vi.fn(),
     assignOne: vi.fn(),
     assignMany: vi.fn(),
@@ -9,7 +9,8 @@ const { apiRequest, assignOne, assignMany, openQuickCreate, perms, selected, cle
     perms: { create: true },
     selected: { value: [] },
     clear: vi.fn(),
-    live: { ref: null },
+    live: { ref: null, none: null },
+    dropDownOpened: vi.fn(),
 }));
 
 vi.mock('@/services', () => ({ apiRequest }));
@@ -19,7 +20,10 @@ vi.mock('@/components/organisms/QuickCreateTask/quickCreateTask', () => ({ openQ
 vi.mock('@/components/molecules/Epics/projectEpics', async () => {
     const { ref: vueRef } = await import('vue');
     live.ref = vueRef([]);
-    return { useProjectEpics: () => ({ live: live.ref }) };
+    live.none = vueRef(null);
+    return {
+        useProjectEpics: () => ({ live: live.ref, noEpicCount: live.none }),
+    };
 });
 vi.mock('@/components/molecules/Epics/epicAssign', () => ({
     assignTaskToEpic: assignOne,
@@ -29,7 +33,7 @@ vi.mock('@/components/molecules/Epics/epicAssign', () => ({
 
 import EpicsSidePanel from '@/components/molecules/Epics/EpicsSidePanel.vue';
 
-const DropDown = { template: '<div><slot name="button" :triggerAttrs="{}" /><slot name="options" /></div>' };
+const DropDown = { methods: { open: dropDownOpened }, template: '<div data-menu-open><slot name="button" :triggerAttrs="{}" /><slot name="options" /></div>' };
 const DropDownOption = { emits: ['click'], template: '<button type="button" @click="$emit(\'click\')"><slot /></button>' };
 const openEpicsTab = vi.fn();
 const PROJECT = { _id: 'p1', isGlobalPermission: true };
@@ -60,13 +64,18 @@ const dropOn = async (id) => {
     await target.trigger('drop');
     await flushPromises();
 };
+const openMenu = async (id) => {
+    await wrapper.find(`[data-panel-menu="${id}"]`).trigger('click');
+    await flushPromises();
+};
 const menu = (id, action) => wrapper.find(`[data-panel-epic="${id}"] [data-action="${action}"]`);
 
 beforeEach(() => {
     live.ref.value = EPICS;
+    live.none.value = null;
     perms.create = true;
     selected.value = [];
-    [apiRequest, assignOne, assignMany, openQuickCreate, clear, openEpicsTab].forEach((fn) => fn.mockReset());
+    [apiRequest, assignOne, assignMany, openQuickCreate, clear, openEpicsTab, dropDownOpened].forEach((fn) => fn.mockReset());
     apiRequest.mockResolvedValue({ data: { status: true, data: {} } });
     assignOne.mockResolvedValue({});
     assignMany.mockResolvedValue({ changed: 2 });
@@ -83,6 +92,22 @@ describe('the epics panel', () => {
         expect(rows[0].text()).toContain('Epics.status_in_progress');
         expect(rows[0].text()).toContain('1/4');
         expect(wrapper.find('[data-panel-search]').exists()).toBe(false);
+    });
+
+    it('draws the first rows at once and the rest a batch a frame, ending with "No epic"', async () => {
+        live.ref.value = Array.from({ length: 60 }, (_, i) => ({ _id: `e${i}`, name: `Epic ${i}`, status: 'open' }));
+        mountPanel();
+        expect(wrapper.findAll('[data-panel-epic]').length).toBeLessThan(61);
+        await vi.waitFor(() => expect(wrapper.findAll('[data-panel-epic]')).toHaveLength(61));
+        expect(wrapper.findAll('[data-panel-epic]').at(-1).attributes('data-panel-epic')).toBe('none');
+    });
+
+    it('shows the count of tasks in no epic once it is known', async () => {
+        mountPanel();
+        expect(wrapper.find('[data-no-epic-count]').exists()).toBe(false);
+        live.none.value = 7;
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-panel-epic="none"] [data-no-epic-count]').text()).toBe('7');
     });
 
     it('chooses an epic on a click and lets it go on a second click', async () => {
@@ -124,8 +149,13 @@ describe('the epics panel', () => {
         mountPanel();
         await wrapper.find('[data-panel-create]').setValue('Billing');
         await wrapper.find('form').trigger('submit');
+        expect(wrapper.findAll('[data-menu-open]')).toHaveLength(0);
+        await openMenu('e1');
+        expect(dropDownOpened).toHaveBeenCalledTimes(1);
         await menu('e1', 'task').trigger('click');
         await menu('e1', 'done').trigger('click');
+        await openMenu('e2');
+        expect(wrapper.findAll('[data-menu-open]')).toHaveLength(1);
         expect(menu('e2', 'done').exists()).toBe(false);
         await menu('e2', 'edit').trigger('click');
         expect(apiRequest).toHaveBeenCalledWith('post', '/api/v2/epics', { name: 'Billing', projectId: 'p1', priority: 'medium', ownerUserId: 'user-1' });
@@ -138,6 +168,7 @@ describe('the epics panel', () => {
         perms.create = false;
         mountPanel();
         expect(wrapper.find('[data-panel-create]').exists()).toBe(false);
+        await openMenu('e1');
         expect(['task', 'done', 'edit'].map((action) => menu('e1', action).exists())).toEqual([false, false, false]);
         await menu('e1', 'open').trigger('click');
         expect(openEpicsTab).toHaveBeenCalledWith('e1');

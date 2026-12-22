@@ -20,7 +20,7 @@
   - [x] 3.3 Drop zones on every epic and "No epic": the dragged task is read from its `data-task-nav` on `dragstart`; one task → `/epics/assign`, ticked tasks → `/epics/assign-many`; viewers get no drop
   - [x] 3.4 "+ New epic" input and ⋯ menu (Create task in epic, Mark as done, Open epic, Edit → the epic page opens with its form, `?edit=1`)
   - [x] 3.5 i18n keys and backfill; tests `epic-panel`, `epicsSidePanel.spec.js`; lint, `i18n:check`, `style:check`
-  - [x] 3.6 Checked in the running app (the drop through dispatched drag events: the test browser makes no native drag)
+  - [x] 3.6 Checked in the running app; real pointer drags from List and Board in `e2e/specs/epics-panel.spec.js`
 - [x] PR 4 `feat(epics): epic on board cards` (R14) (committed on `feat/epics`, not pushed)
   - [x] 4.1 `epic` in the Board catalogue of `viewColumns.js`, shown by default; the Board reads the epics only while it is shown
   - [x] 4.2 The card shows the Epic column chip (`TaskColumnCell.vue`): dot, name cut at the card width, archived epics marked; a click opens the epic
@@ -32,7 +32,7 @@
   - [x] 5.3 `EpicDetail.vue` Tasks | Report switch; a filter from the summary goes back to Tasks
   - [x] 5.4 Tests `epic-report.test.js` (12), `epicReport.spec.js` (9); agent route and convention suites pass; lint, `i18n:check`, `style:check`
   - [x] 5.5 Checked in the running app
-  - [ ] 5.6 Timed at 1,000 tasks (12.1)
+  - [x] 5.6 Timed at 1,000 tasks (12.1): p95 233–380 ms over 40 calls, under 500 ms
 - [x] PR 6 `feat(automations): epic status automation` (R18–R20) (committed on `feat/epics`, not pushed)
   - [x] 6.1 `engine/epicTrigger.js`: `task.epic_tasks_all_done` guarded by the epic's `tasksAllDone` (declared in the epics schema), claimed by a conditional write and cleared when a task of the epic is open; the bus snapshot now carries `epicId` and `deletedStatusKey`
   - [x] 6.2 `engine/actions/setEpicStatus.js` through `Epics/helpers/epicStatusChange.js` (live-epic write, same announce); skips a task with no epic, refuses an archived epic and an owner without `task.task_create`; audited as the rule
@@ -41,11 +41,17 @@
   - [x] 6.5 Tests `automation-epic-trigger.test.js` (17); automation, sentence, workflow, epic and every bus/schema suite pass; automation frontend specs (297); lint, `i18n:check`, `style:check`
   - [x] 6.6 Checked in the running app (AC-6.1, AC-6.2)
 - [x] Senior QA pass: review of the six PRs and a run of each in the app; fixes committed as `fix(epics): issues found in QA`
+- [x] PRD gap pass: every requirement and AC checked against the code; the gaps closed in `fix(epics): close the gaps to the PRD`
+  - [x] "No epic" count in the panel (R10), carried by the epics read the page already makes
+  - [x] The report and the sprint burndown read task history through one helper (PR 5 step 1)
+  - [x] `e2e/specs/epics-panel.spec.js`: AC-3.1, AC-3.2 (five ticked rows, a second person live, "No epic", viewers), AC-3.3 menu, AC-4.1, AC-2.2 reload, AC-1.3 guest
+  - [x] Dark mode and 390 px audit (`narrow-and-dark.spec.js`) on the panel, the timeline and the report
+  - [x] Panel timed at 200 epics (12.1): first paint 18 ms against 16 ms, no request on open
 - [ ] Docs PR into `staging` after merges
 
 ## Last step
 
-All six PRs and the QA fixes committed locally on `feat/epics`, not pushed. Left: the report timed at 1,000 tasks (5.6), and the docs PR after merges.
+All six PRs, the QA fixes and the PRD gap fixes committed locally on `feat/epics`, not pushed. Left: the docs PR after merges. The panel's first paint at 200 epics is 18 ms against the 16 ms budget (see the log).
 
 ## Blockers
 
@@ -73,7 +79,7 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
 - Prinsa: "implementation chalu kar" — PRD and D-7 to D-13 taken as proposed; task moved to `active`.
 - PR 1: Epic mode is not offered on the personal list (it has no Epics tab). The Epic select reads `GET /api/v2/epics?projectId=` once per project while the form is open in Task mode, as 12.1 allows.
 - PR 2: a click on a bar is a pointer release before the bar moved a whole day; a drag back to its place neither saves nor opens. A new epic is added to the list at once and its bar scrolled into view, then the list is read again.
-- PR 3: the panel is mounted by `Projects.vue` beside the view, not inside `ListView.vue` / `BoardView.vue` as section 10 says: inside them it would vanish whenever a filter left the view empty, and the click that undoes the filter is in the panel. "No epic" shows no count: `projectEpics.js` has none, and 12.1 allows no new request (a count would need the server to return it with the epics).
+- PR 3: the panel is mounted by `Projects.vue` beside the view, not inside `ListView.vue` / `BoardView.vue` as section 10 says: inside them it would vanish whenever a filter left the view empty, and the click that undoes the filter is in the panel. "No epic" had no count at first; it was added on 2026-12-22.
 - PR 4: a saved Board view that never chose its card fields shows the epic too, as new and reset ones do (R14's default applies to any field a view has not set). `viewColumnsAndFields.spec.js` had not listed the Table's Epic column since 081; it does now.
 - Full frontend suite after PR 1–4 (and PR 5 in the tree): 60 failures in 19 files, the same 60 on a clean `HEAD` (phone hit-area, token, i18n-production and first-paint specs on this Windows machine); none is an epics test.
 - PR 5: the report also returns `today`, `due`, `remaining` and `hasPoints`, which the chart needs; days after today up to the due date carry `null`, as the sprint burndown leaves unreached days. A task without `createdAt` is dated from its id. The forecast line is drawn for the task count only: R16 forecasts from tasks closed, not points.
@@ -86,3 +92,14 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
   - Panel on a phone: choosing an epic left the sheet over the filtered list; the sheet now closes on a choice.
   - Automations: `epicStatus` in a condition step always read empty (only rule conditions had it); the epic status options and sentences showed `in_progress` (now words, and both spellings still parse); the new audit keys had no words (`audit-event-labels` convention); the epic write permission is one constant, `EPIC_WRITE_PERMISSION`.
 - Seen in QA and left as they are: a task moved out of the filtered epic stays in the List until it is read again, as with any edited row; the stored `completedCount` is not stepped on a status change, but every screen counts live (081); the sentence of a rule on "status changed from Done" leaves that clause out, for `reopened_priority` too; Remaining and Forecast share a legend colour. `boardTableTokens` and `dashboardTokens` fail at a clean `HEAD` as well (phone floor 24 against 40).
+
+### 2026-12-22
+- PRD gap pass. All 20 requirements were built; these were open and are now closed:
+  - "No epic" count (R10): `GET /api/v2/epics?noEpic=1` adds `noEpic: { taskCount }` (deleted tasks and lists hidden from the caller left out, never on the archived list). `projectEpics.js` asks for it on the live read it already makes, so opening the panel sends no request; the other list readers do not ask and pay nothing.
+  - `Modules/Tasks/helpers/taskHistoryLines.js` (`historyLinesOf`, `latestLineByTask`) is shared by the epic report and `Modules/Sprints/burndown.js`, as PR 5 step 1 asks.
+  - `e2e/specs/epics-panel.spec.js` (4 tests, real pointer drags in Chrome): the panel stays open over a reload; five ticked rows dropped on an epic join it and a second person's panel shows it live; a drop on "No epic" takes a task out; "Mark as done" from the ⋯ menu; a Board card dropped on an epic, its chip hidden by Card fields and opening the epic; an epic inserted between two timeline rows keeps its place after a reload; a guest gets no Task / Epic switch and no drop, and can filter.
+  - `narrow-and-dark.spec.js` gained the Epics panel, the Epics timeline and the Epic report; 53 pass (the existing "Add view menu" skip at 390 px). On a phone the panel opens from the Filters sheet, as the toolbar puts its controls there.
+- 12.1 timings on the harness (Chrome, throwaway mongod on 27118):
+  - Report, one epic of 1,000 tasks with 2,666 history lines: p50 about 200 ms, p95 233–380 ms over runs, under 500 ms. The last day read 666 done of 1,000, as the epic's progress.
+  - Panel, 200 epics: first paint was 149 ms. A DropDown on every row was most of it; the row now draws a plain ⋯ button and gets its menu when pressed, the icon is one shared SVG symbol, drops are one handler on the list, and rows are drawn 10 first then 25 a frame. First paint is now 18 ms (the panel with no epics is 10 ms, the page laying out beside it), every row is in within about 180 ms without a long frame, and no request is sent. Left at 18 ms: the rest is `Projects.vue` layout, not the rows.
+- The e2e run used Chrome through a scratch config: this machine has no Playwright browser download, and none was fetched.

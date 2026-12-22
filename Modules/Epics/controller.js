@@ -76,6 +76,21 @@ const countsForProject = async (companyId, uid, projectId) => {
     }
 };
 
+/* The tasks of a project in no epic, as `uid` may see them, or null when the count fails. Asked for by the
+ * Epics panel only, so other readers of the list pay nothing for it. */
+const noEpicCount = async (companyId, uid, projectId) => {
+    try {
+        const rows = await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.TASKS,
+            data: [[{ $match: { ...(await countedTasks(companyId, uid, projectId)), epicId: null } }, { $count: 'n' }]],
+        }, 'aggregate');
+        return Number(rows && rows[0] && rows[0].n) || 0;
+    } catch (error) {
+        logger.error(`ERROR in no-epic count: ${error.message}`);
+        return null;
+    }
+};
+
 /* The epics as `uid` may see them. The stored counters cover every task, so when the live count
  * fails they are left only to someone who reads past sprint privacy. */
 const withViewerCounts = async (companyId, uid, projectId, epics) => {
@@ -139,7 +154,7 @@ exports.createEpic = async (req, res) => {
     }
 };
 
-/* GET /api/v2/epics?projectId=&archived=1 */
+/* GET /api/v2/epics?projectId=&archived=1&noEpic=1 — `noEpic=1` adds { noEpic: { taskCount } } beside `data`. */
 exports.listEpics = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
@@ -153,8 +168,13 @@ exports.listEpics = async (req, res) => {
             data: [{ ProjectID: new mongoose.Types.ObjectId(projectId), deletedStatusKey: archived ? EPIC_STATE.ARCHIVED : EPIC_STATE.LIVE }],
         }, 'find');
 
-        const data = (await withViewerCounts(companyId, req.uid, projectId, epics)).sort(byManualOrder);
-        return res.send({ status: true, statusText: 'Epics fetched.', data });
+        const withNoEpic = !archived && String(req.query?.noEpic || '') === '1';
+        const [counted, noEpic] = await Promise.all([
+            withViewerCounts(companyId, req.uid, projectId, epics),
+            withNoEpic ? noEpicCount(companyId, req.uid, projectId) : null,
+        ]);
+        const data = counted.sort(byManualOrder);
+        return res.send({ status: true, statusText: 'Epics fetched.', data, ...(noEpic === null ? {} : { noEpic: { taskCount: noEpic } }) });
     } catch (error) {
         logger.error(`ERROR in list epics: ${error.message}`);
         return res.status(500).send({ status: false, statusText: error.message });
