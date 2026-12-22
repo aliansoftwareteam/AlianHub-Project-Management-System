@@ -81,9 +81,17 @@ The app shows what they made, where it is, and which agent did what.
 
 ## Remove a computer
 
+On the computer itself:
+
 1. Open **Settings** and press **Sign out**.
 2. Tick **Delete this PC’s records** to also remove the app's own records of past jobs from this computer. Files in your agents' folder stay.
 3. To remove the app itself, use **Apps** in Windows Settings.
+
+From AlianHub, for example for a computer you no longer have:
+
+1. Open the settings of one of your agents and go to **Runs & limits**.
+2. Under **Runs on my computer**, **Your computers** lists each of your computers, when it was last seen and its app version.
+3. Press **Remove** next to the computer, and confirm. It is signed out and gets no more jobs. Jobs waiting for it stay for your other computers, except a **Change it** job waiting for that computer, which is ended.
 
 If your access is removed in AlianHub, for example when you leave the company, every computer of yours stops working for AlianHub at once and goes back to sign-in.
 
