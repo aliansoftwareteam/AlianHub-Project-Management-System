@@ -26,6 +26,7 @@
     const { t, el, byId, faceNode, TeamView } = ctx;
     const agents = () => window.agents;
     let capturing = false;
+    let wasReady = null;
 
     const say = (node, key, params) => {
       node.textContent = key ? t(key, params) : '';
@@ -59,7 +60,11 @@
       const folder = state.folder || {};
       byId('connect-folder-use').hidden = Boolean(state.folderChosen) || !folder.ok;
       byId('connect-folder-chosen').hidden = !progress.folder;
-      byId('connect-next').hidden = progress.done < 3;
+      const next = byId('connect-next');
+      const ready = progress.done >= 3;
+      next.hidden = !ready;
+      if (ready && wasReady === false && !byId('view-connect').hidden) next.focus();
+      wasReady = ready;
       return progress;
     };
 

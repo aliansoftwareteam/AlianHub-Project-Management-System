@@ -175,6 +175,8 @@ body {
 .rename-form { flex: 1; min-width: 0; padding: 4px 0; }
 
 .footnote { color: var(--ink-quiet); margin: 4px 0 40px; }
+/* Stays in sight at the foot of the scrolling column, so it is not hidden below a short window. */
+#connect-next { display: block; position: sticky; bottom: 24px; }
 
 .section-title { font-size: 24px; font-weight: 600; margin: 0 0 16px; }
 
