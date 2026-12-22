@@ -1,4 +1,4 @@
-/* Screen 05 as data: reported steps in, faces, lines and the step bar out. Loaded by the window and by the tests. */
+/* Screen 05 as data: reported steps in, agents, connectors and the step bar out. Loaded by the window and by the tests. */
 /* global module */
 ((root, factory) => {
   const api = factory();
@@ -176,25 +176,34 @@
     return { changed: [...changed], flow };
   };
 
-  /* Where each face sits, in percent of the stage: the lead in the middle, helpers in an arc below it. */
-  const layout = (count) => {
-    const spots = [{ x: 50, y: 26 }];
-    for (let i = 0; i < count; i += 1) {
-      const x = count === 1 ? 50 : 14 + (72 * i) / (count - 1);
-      const middle = Math.abs(i - (count - 1) / 2) < 1;
-      spots.push({ x, y: count > 2 && middle ? 74 : 62 });
+  const MOOD_LOOK = {
+    ready: { icon: 'point', tone: 'ready' },
+    reading: { icon: 'book', tone: 'work' },
+    searching: { icon: 'search', tone: 'work' },
+    writing: { icon: 'pencil', tone: 'work' },
+    checking: { icon: 'checks', tone: 'work' },
+    talking: { icon: 'message', tone: 'work' },
+    asking: { icon: 'help-circle', tone: 'ask' },
+    asleep: { icon: 'zzz', tone: 'rest' },
+    happy: { icon: 'check', tone: 'done' },
+  };
+
+  const initialOf = (name) => (Array.from(String(name || '').trim())[0] || '?').toLocaleUpperCase();
+
+  /* The connector under the lead runs down past every helper; a helper's dots travel the trunk from the lead to its own elbow, so every piece above it carries them too. */
+  const flowSegments = (keys, flows = {}) => {
+    const merge = (a, b) => (a === 'out' || b === 'out' ? 'out' : a || b);
+    const helpers = keys.map(() => ({ up: null, down: null, elbow: null }));
+    let below = null;
+    for (let i = keys.length - 1; i >= 0; i -= 1) {
+      const own = flows[keys[i]] || null;
+      helpers[i].elbow = own;
+      helpers[i].down = i === keys.length - 1 ? null : below;
+      below = merge(own, below);
+      helpers[i].up = below;
     }
-    return spots;
+    return { lead: below, helpers };
   };
 
-  /* A curve from the lead down to a helper, in a 1000 × 600 box. */
-  const pathTo = (from, to) => {
-    const ax = from.x * 10;
-    const ay = from.y * 6 + 40;
-    const bx = to.x * 10;
-    const by = to.y * 6 - 50;
-    return `M ${ax} ${ay} C ${ax} ${(ay + by) / 2}, ${bx} ${ay + 20}, ${bx} ${by}`;
-  };
-
-  return { MOODS, STAGES, roleColour, createTeam, applyStep, layout, pathTo, timeWords, baseName };
+  return { MOODS, MOOD_LOOK, STAGES, roleColour, initialOf, createTeam, applyStep, flowSegments, timeWords, baseName };
 });

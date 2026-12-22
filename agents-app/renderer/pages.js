@@ -115,13 +115,13 @@
   };
 
   const WAKE_UPS = [
-    { key: 'task', on: true }, { key: 'mention', on: true }, { key: 'message', on: true },
-    { key: 'email', on: false }, { key: 'time', on: false }, { key: 'meeting', on: false },
+    { key: 'task', on: true, icon: 'list-check' }, { key: 'mention', on: true, icon: 'at' }, { key: 'message', on: true, icon: 'message' },
+    { key: 'email', on: false, icon: 'mail' }, { key: 'time', on: false, icon: 'clock' }, { key: 'meeting', on: false, icon: 'calendar-event' },
   ];
 
-  /* The window's part: `ctx` brings the window's helpers, so these screens share its words and faces. */
+  /* The window's part: `ctx` brings the window's helpers, so these screens share its words and look. */
   const create = (ctx) => {
-    const { t, el, byId, faceNode, go } = ctx;
+    const { t, el, byId, avatarNode, go } = ctx;
     const agents = () => window.agents;
     let result = null;
     let today = null;
@@ -153,7 +153,7 @@
       list.replaceChildren(...lessons.map((lesson) => {
         const children = [el('span', { className: 'lessons__text', text: lesson.text || '' })];
         if (lesson.canDelete) {
-          const forget = el('button', { className: 'btn btn--outline btn--small', type: 'button', 'aria-label': t('result.forgetLabel', { text: lesson.text || '' }), text: t('result.forget') });
+          const forget = el('button', { className: 'btn btn--ghost btn--small', type: 'button', 'aria-label': t('result.forgetLabel', { text: lesson.text || '' }), text: t('result.forget') });
           forget.addEventListener('click', async () => {
             forget.disabled = true;
             const res = await agents().deleteLesson(result.runId, String(lesson._id));
@@ -217,10 +217,12 @@
           el('ul', {}, agent.things.map((thing) => el('li', { text: thing.name ? t('result.thing', { name: thing.name, state: t(`result.state${thing.state[0].toUpperCase()}${thing.state.slice(1)}`) }) : t('result.thingNoName', { state: t(`result.state${thing.state[0].toUpperCase()}${thing.state.slice(1)}`) }) }))),
         ]) : null;
         return el('li', { className: 'result__agent' }, [
-          faceNode(agent.colour, { size: 'mid', mood: model.state === 'done' ? 'happy' : 'asleep' }),
-          el('p', { className: 'result__name', text: agent.name }),
-          el('p', { className: 'result__line', text: [t(agent.line.key, agent.line.params), ...agent.notes.map((n) => t(n.key, n.params))].join('. ') }),
-          details,
+          avatarNode(agent.name, { lead: agent.lead }),
+          el('div', { className: 'result__who' }, [
+            el('p', { className: 'result__name', text: agent.name }),
+            el('p', { className: 'result__line', text: [t(agent.line.key, agent.line.params), ...agent.notes.map((n) => t(n.key, n.params))].join('. ') }),
+            details,
+          ]),
         ]);
       }));
       const rows = [];
@@ -320,13 +322,13 @@
       const day = row && row.days.find((d) => d.date === dayPick.date);
       card.hidden = !day;
       if (!day) return;
-      byId('today-day-face').replaceChildren(faceNode(row.colour, { size: 'mid', mood: day.done ? 'happy' : 'asleep' }));
+      byId('today-day-face').replaceChildren(avatarNode(row.name, { size: 'lg' }));
       byId('today-day-title').textContent = t('today.dayTitle', { name: row.name, day: dayWords(day.date, today.model.to) });
       const jobs = localJobsOn(today.local, row.name, day.date);
       const body = byId('today-day-body');
       body.textContent = day.total ? t('today.dayBody', day) : t('today.dayNone');
       const opens = jobs.map((job) => {
-        const open = el('button', { className: 'btn btn--light btn--small', type: 'button', 'aria-label': t('today.openJobLabel', { name: row.name, when: whenWords(job.endedAt) }), text: t('today.openJob') });
+        const open = el('button', { className: 'btn btn--small', type: 'button', 'aria-label': t('today.openJobLabel', { name: row.name, when: whenWords(job.endedAt) }), text: t('today.openJob') });
         open.addEventListener('click', () => openResult(job.runId));
         return open;
       });
@@ -359,14 +361,14 @@
           ...model.dates.map((date) => el('span', { className: 'chart__day', text: dayWords(date, model.to) })),
         ]);
         const rows = model.rows.map((row) => el('div', { className: 'chart__row' }, [
-          el('div', { className: 'chart__who' }, [faceNode(row.colour, { size: 'tiny', asleep: !row.days.some((d) => d.total) }), el('span', { className: 'chart__name', text: row.deleted ? t('today.deleted', { name: row.name }) : row.name })]),
+          el('div', { className: 'chart__who' }, [avatarNode(row.name, { tone: row.days.some((d) => d.total) ? '' : 'off' }), el('span', { className: 'chart__name', text: row.deleted ? t('today.deleted', { name: row.name }) : row.name })]),
           ...row.days.map((day) => {
             const picked = dayPick && dayPick.agentId === row.agentId && dayPick.date === day.date;
             const bar = el('button', {
               className: `chart__bar${picked ? ' chart__bar--on' : ''}`, type: 'button', 'aria-pressed': String(Boolean(picked)),
               'aria-label': t('today.bar', { name: row.name, day: dayWords(day.date, model.to), done: day.done, failed: day.failed, stopped: day.stopped }),
             }, [el('span', { className: 'chart__stack' }, [
-              part('stopped', day.stopped), part('failed', day.failed), part(`done chart__part--${row.colour}`, day.done),
+              part('stopped', day.stopped), part('failed', day.failed), part('done', day.done),
             ])]);
             bar.firstChild.style.height = `${Math.round(day.share * 100)}%`;
             bar.addEventListener('click', () => {
@@ -390,7 +392,7 @@
         here.replaceChildren(...local.slice(0, 20).map((job) => {
           const when = whenWords(job.endedAt);
           const words = job.agentName ? t('today.hereLine', { name: job.agentName, when }) : t('today.hereNoName', { when });
-          const open = el('button', { className: 'btn btn--outline btn--small', type: 'button', 'aria-label': t('today.openJobLabel', { name: job.agentName || '', when }), text: t('today.openJob') });
+          const open = el('button', { className: 'btn btn--small', type: 'button', 'aria-label': t('today.openJobLabel', { name: job.agentName || '', when }), text: t('today.openJob') });
           open.addEventListener('click', () => openResult(job.runId));
           return el('li', { className: 'here__item' }, [el('span', { className: 'here__text' }, [el('span', { className: 'here__title', text: words }), el('span', { className: 'here__state', text: stateWords(job.state) })]), open]);
         }));
@@ -438,17 +440,17 @@
       }
       const list = byId('wake-list');
       if (!list.childElementCount) {
-        list.replaceChildren(...WAKE_UPS.map((row, index) => {
+        list.replaceChildren(...WAKE_UPS.map((row) => {
           const title = t(`wakeUps.rows.${row.key}.title`);
           const id = `wake-${row.key}`;
           const status = row.on
-            ? el('span', { className: 'pill pill--on', id: `${id}-state`, text: t('wakeUps.on') })
+            ? el('span', { className: 'pill pill--work', id: `${id}-state`, text: t('wakeUps.on') })
             : el('button', {
               className: 'switch', type: 'button', role: 'switch', 'aria-checked': 'false', 'aria-disabled': 'true',
               'aria-label': t('wakeUps.laterLabel', { name: title }), id: `${id}-state`,
             }, [el('span', { className: 'switch__knob', 'aria-hidden': 'true' })]);
           return el('li', { className: `row wake${row.on ? '' : ' wake--later'}` }, [
-            faceNode(index < 3 ? 'lead' : 'planner', { size: 'small', asleep: !row.on }),
+            avatarNode('', { icon: row.icon, tone: row.on ? '' : 'off' }),
             el('div', { className: 'row__text' }, [
               el('span', { className: 'row__title', id: `${id}-title`, text: title }),
               el('span', { className: 'row__body', text: t(`wakeUps.rows.${row.key}.body`) }),

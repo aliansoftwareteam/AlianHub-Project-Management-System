@@ -6,13 +6,13 @@
   else root.WaitView = api;
 })(typeof self !== 'undefined' ? self : this, () => {
   const KINDS = {
-    signed_out: { title: 'wait.signedOutTitle', body: 'wait.signedOutBody', button: 'wait.signedOutButton', action: 'signIn' },
-    claude_signed_out: { title: 'wait.claudeTitle', body: 'wait.claudeBody', button: 'wait.claudeButton', action: 'claudeSignIn' },
-    plan_limit: { title: 'wait.planTitle', body: 'wait.planBody', button: 'wait.planButton', action: 'teams' },
-    offline: { title: 'wait.offlineTitle', body: 'wait.offlineBody', button: 'wait.offlineButton', action: 'retry' },
-    server_down: { title: 'wait.serverTitle', body: 'wait.serverBody', button: 'wait.serverButton', action: 'retry' },
-    asleep: { title: 'wait.asleepTitle', body: 'wait.asleepBody', button: 'wait.asleepButton', action: 'wake' },
-    folder_missing: { title: 'wait.folderTitle', body: 'wait.folderBody', button: 'wait.folderButton', action: 'folder' },
+    signed_out: { title: 'wait.signedOutTitle', body: 'wait.signedOutBody', button: 'wait.signedOutButton', action: 'signIn', icon: 'lock' },
+    claude_signed_out: { title: 'wait.claudeTitle', body: 'wait.claudeBody', button: 'wait.claudeButton', action: 'claudeSignIn', icon: 'user' },
+    plan_limit: { title: 'wait.planTitle', body: 'wait.planBody', button: 'wait.planButton', action: 'teams', icon: 'clock' },
+    offline: { title: 'wait.offlineTitle', body: 'wait.offlineBody', button: 'wait.offlineButton', action: 'retry', icon: 'wifi-off' },
+    server_down: { title: 'wait.serverTitle', body: 'wait.serverBody', button: 'wait.serverButton', action: 'retry', icon: 'cloud-off' },
+    asleep: { title: 'wait.asleepTitle', body: 'wait.asleepBody', button: 'wait.asleepButton', action: 'wake', icon: 'zzz' },
+    folder_missing: { title: 'wait.folderTitle', body: 'wait.folderBody', button: 'wait.folderButton', action: 'folder', icon: 'folder' },
   };
 
   const pad = (n) => String(n).padStart(2, '0');
@@ -46,6 +46,7 @@
       body: { key: until || reason !== 'plan_limit' ? kind.body : `${kind.body}NoTime`, params },
       button: { key: kind.button, params: {} },
       action: kind.action,
+      icon: kind.icon,
     };
   };
 

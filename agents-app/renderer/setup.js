@@ -5,7 +5,8 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Setup = api;
 })(typeof self !== 'undefined' ? self : this, () => {
-  const WELCOME_FACES = ['researcher', 'planner', 'lead', 'writer', 'checker'];
+  const WELCOME_TEAM = ['helper', 'helper', 'lead', 'helper', 'helper'];
+  const STEP_ICONS = { alianhub: 'world', claude: 'user', folder: 'folder' };
 
   /* How far the person got with the three things; every part of it is kept by the app across restarts. */
   const connectProgress = (state = {}) => {
@@ -23,7 +24,7 @@
     : { title: 'welcome.asleepTitle', body: 'welcome.asleepBody', button: 'welcome.wake', asleep: true, next: 'awake' });
 
   const create = (ctx) => {
-    const { t, el, byId, faceNode, TeamView } = ctx;
+    const { t, el, byId, avatarNode, Icons, TeamView } = ctx;
     const agents = () => window.agents;
     let capturing = false;
     let wasReady = null;
@@ -42,9 +43,11 @@
       const key = String(words.asleep);
       if (faces.dataset.key !== key) {
         faces.dataset.key = key;
-        faces.replaceChildren(...WELCOME_FACES.map((colour) => el('li', { className: `welcome__face${colour === 'lead' ? ' welcome__face--lead' : ''}` }, [
-          faceNode(colour, { size: colour === 'lead' ? 'big' : 'welcome', mood: words.asleep ? 'asleep' : (colour === 'lead' ? 'talking' : '') }),
-        ])));
+        faces.replaceChildren(...WELCOME_TEAM.map((role) => {
+          const lead = role === 'lead';
+          const icon = words.asleep ? 'zzz' : (lead ? 'message' : 'user');
+          return el('li', {}, [avatarNode('', { lead, size: 'lg', icon })]);
+        }));
       }
     };
 
@@ -57,6 +60,12 @@
     const renderConnect = (state) => {
       const progress = connectProgress(state);
       byId('connect-say').textContent = t(progress.key);
+      Object.entries(STEP_ICONS).forEach(([step, icon]) => {
+        const mark = byId(`mark-${step}`);
+        mark.classList.toggle('setup-step__mark--done', progress[step]);
+        const want = progress[step] ? 'check' : icon;
+        if (mark.dataset.icon !== want || !mark.childElementCount) Icons.draw(mark, want);
+      });
       const folder = state.folder || {};
       byId('connect-folder-use').hidden = Boolean(state.folderChosen) || !folder.ok;
       byId('connect-folder-chosen').hidden = !progress.folder;
@@ -93,7 +102,7 @@
         const key = JSON.stringify([lead.mood, lead.line]);
         if (now.dataset.key !== key) {
           now.dataset.key = key;
-          now.replaceChildren(faceNode('lead', { size: 'tiny', mood: lead.mood }), el('span', { text: t(lead.line.key, lead.line.params) }));
+          now.replaceChildren(avatarNode(lead.name, { lead: true, size: 'sm' }), el('span', { text: t(lead.line.key, lead.line.params) }));
         }
       }
       const statusKey = {

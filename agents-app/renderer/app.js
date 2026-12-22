@@ -1,13 +1,11 @@
 (() => {
-  const { TeamView, WaitView, Pages, Setup } = window;
+  const { TeamView, WaitView, Pages, Setup, Icons } = window;
   let strings = {};
   let current = null;
   let view = null;
 
   const KINDS = ['read', 'files', 'read_apps', 'comment', 'draft', 'tasks', 'send', 'delete'];
   const CHOICES = ['self', 'ask', 'never'];
-  const FACE_COLOURS = { lead: 'lead', researcher: 'researcher', planner: 'planner', writer: 'writer', checker: 'checker' };
-  const FACE_CYCLE = ['lead', 'researcher', 'planner', 'writer', 'checker'];
 
   const lookup = (key) => String(key || '').split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), strings);
 
@@ -144,12 +142,35 @@
     showMessage(byId('rename-error'), renaming ? state.renameError : null);
   };
 
-  /* Faces: the five team colours by role, otherwise in turn. */
-  const colourOf = (agent, index) => FACE_COLOURS[String(agent.role || '').toLowerCase()] || FACE_CYCLE[index % FACE_CYCLE.length];
+  const isLeadAgent = (agent) => String((agent && agent.role) || '').toLowerCase() === 'lead';
 
-  const faceNode = (colour, { asleep = false, size = '', mood = '' } = {}) => el('div', { className: `face face--${colour}${asleep ? ' face--asleep' : ''}${size ? ` face--${size}` : ''}${mood ? ` face--mood-${mood}` : ''}`, 'aria-hidden': 'true' }, [
-    el('span', { className: 'eye eye--left' }), el('span', { className: 'eye eye--right' }), el('span', { className: 'smile' }), el('span', { className: 'badge' }),
-  ]);
+  const avatarNode = (name, { lead = false, size = '', icon = '', tone = '' } = {}) => {
+    const node = el('span', { className: `avatar${lead ? ' avatar--lead' : ''}${tone ? ` avatar--${tone}` : ''}${size ? ` avatar--${size}` : ''}`, 'aria-hidden': 'true' });
+    if (icon) node.appendChild(Icons.icon(icon));
+    else node.textContent = TeamView.initialOf(name);
+    return node;
+  };
+
+  const TONES = { work: 'pill--work', ask: 'pill--ask' };
+
+  const statusParts = () => {
+    const icon = Icons.icon('point');
+    const word = el('span');
+    return { node: el('span', { className: 'pill' }, [icon, word]), icon, word };
+  };
+
+  const paintStatus = (parts, mood) => {
+    const look = TeamView.MOOD_LOOK[mood] || TeamView.MOOD_LOOK.ready;
+    parts.node.className = `pill${TONES[look.tone] ? ` ${TONES[look.tone]}` : ''}`;
+    if (parts.icon.dataset.icon !== look.icon) Icons.draw(parts.icon, look.icon);
+    parts.word.textContent = t(`team.moods.${mood}`);
+  };
+
+  const statusNode = (mood) => {
+    const parts = statusParts();
+    paintStatus(parts, mood);
+    return parts.node;
+  };
 
   const agentList = () => ((current && current.agents && current.agents.list) || []);
 
@@ -160,7 +181,7 @@
     const held = agent.heldBack ? t(`agents.heldBack.${agent.heldBack}`) : '';
     const shared = !agent.mine && !agent.on && !agent.heldBack ? t('agents.shared') : '';
     const sw = el('button', {
-      className: 'switch switch--night', type: 'button', role: 'switch', 'aria-checked': String(Boolean(agent.on)),
+      className: 'switch', type: 'button', role: 'switch', 'aria-checked': String(Boolean(agent.on)),
       'aria-label': t('agents.switchLabel', { name: agent.name || '' }), 'aria-describedby': held || shared ? noteId : null, 'data-agent': id,
     }, [el('span', { className: 'switch__knob', 'aria-hidden': 'true' })]);
     sw.addEventListener('click', async () => {
@@ -170,15 +191,17 @@
       if (!switched || !switched.ok) say(byId(`agent-${id}-error`), 'agents.switchFailed');
     });
     const children = [
-      faceNode(colourOf(agent, index), { asleep: !agent.on || Boolean(agent.heldBack) }),
-      el('h2', { className: 'agent__name', id: nameId, text: agent.name || '' }),
-      el('p', { className: 'agent__line', text: agent.description || t('agents.noDescription') }),
+      avatarNode(agent.name, { lead: isLeadAgent(agent), tone: !agent.on || agent.heldBack ? 'off' : '' }),
+      el('div', { className: 'agent__text' }, [
+        el('h2', { className: 'agent__name', id: nameId, text: agent.name || '' }),
+        el('p', { className: 'agent__line', text: agent.description || t('agents.noDescription') }),
+        held || shared ? el('p', { className: 'agent__note', id: noteId, text: held || shared }) : null,
+        el('p', { className: 'agent__error', id: `agent-${id}-error`, role: 'alert', hidden: true }),
+      ]),
       el('div', { className: 'agent__switch' }, [sw, el('span', { className: 'agent__state', 'aria-hidden': 'true', text: t(agent.on ? 'agents.on' : 'agents.off') })]),
-      held || shared ? el('p', { className: 'agent__note', id: noteId, text: held || shared }) : null,
-      el('p', { className: 'agent__error', id: `agent-${id}-error`, role: 'alert', hidden: true }),
     ];
     if (withChoices && agent.mine && agent.heldBack !== 'deleted') {
-      const more = el('button', { className: 'btn btn--night btn--small', type: 'button', 'aria-label': t('agents.mayDoLabel', { name: agent.name || '' }), text: t('agents.mayDo') });
+      const more = el('button', { className: 'btn btn--small', type: 'button', 'aria-label': t('agents.mayDoLabel', { name: agent.name || '' }), text: t('agents.mayDo') });
       more.addEventListener('click', () => openAgent(id));
       children.push(more);
     }
@@ -264,7 +287,8 @@
     byId('work-stop').hidden = !canStop || askingStop;
     byId('stop-ask').hidden = !askingStop;
     renderStopSummary(jobs.lastStop);
-    renderWait(byId('wait-panel'), 'wait');
+    const waiting = Boolean(renderWait(byId('wait-panel'), 'wait'));
+    byId('give-button').classList.toggle('btn--primary', !waiting);
     renderLastEnd(jobs.lastEnd);
     renderTeams();
     if (jobs.lastStop && jobs.lastStop.at !== shownStopAt && view === 'agents') {
@@ -291,16 +315,17 @@
     const agents = agentList();
     const index = agents.findIndex((agent) => String(agent._id) === agentId);
     const agent = agents[index] || { name: loadedChoices ? loadedChoices.agentName : '' };
-    const colour = colourOf(agent, Math.max(index, 0));
-    byId('agent-face').className = `face face--big face--${colour}`;
+    const hero = byId('agent-face');
+    hero.className = `avatar avatar--xl${isLeadAgent(agent) ? ' avatar--lead' : ''}`;
+    hero.textContent = TeamView.initialOf(agent.name);
     byId('agent-name').textContent = agent.name || '';
     byId('choices-title').textContent = t('choices.title', { name: agent.name || '' });
     byId('agent-summary').textContent = loadedChoices ? t('choices.summary', choiceCounts()) : '';
     byId('agent-tabs').replaceChildren(...agents.filter((a) => a.mine && a.heldBack !== 'deleted').map((a) => {
       const tab = el('button', {
-        className: `face-tab${String(a._id) === agentId ? ' face-tab--on' : ''}`, type: 'button',
+        className: `agent-tab${String(a._id) === agentId ? ' agent-tab--on' : ''}`, type: 'button',
         'aria-label': t('agents.mayDoLabel', { name: a.name || '' }), 'aria-pressed': String(String(a._id) === agentId),
-      }, [faceNode(colourOf(a, agents.indexOf(a)), { size: 'tiny' })]);
+      }, [avatarNode(a.name, { lead: isLeadAgent(a) })]);
       tab.addEventListener('click', () => openAgent(String(a._id)));
       return tab;
     }));
@@ -323,7 +348,7 @@
     ]);
     if (row.locked) {
       return el('div', { className: 'choice' }, [text, el('span', { className: 'choice__locked', 'aria-describedby': bodyId }, [
-        el('span', { className: 'lock', 'aria-hidden': 'true' }), el('span', { text: t('choices.alwaysOff') }),
+        Icons.icon('lock'), el('span', { text: t('choices.alwaysOff') }),
       ])]);
     }
     const value = picked[row.kind] || row.choice;
@@ -407,7 +432,7 @@
     }
     byId('copies-list').replaceChildren(...items.map((copy) => {
       const day = dayWords(copy.day);
-      const back = el('button', { className: 'btn btn--outline btn--small', type: 'button', 'aria-label': t('settings.putBackLabel', { file: copy.file, day }), text: t('settings.putBack') });
+      const back = el('button', { className: 'btn btn--small', type: 'button', 'aria-label': t('settings.putBackLabel', { file: copy.file, day }), text: t('settings.putBack') });
       back.addEventListener('click', async () => {
         const restored = await window.agents.restoreCopy(copy.id);
         say(byId('copies-message'), restored && restored.ok ? 'settings.putBackDone' : 'settings.putBackFailed', { file: copy.file });
@@ -467,6 +492,7 @@
     const button = byId(`${prefix}-button`);
     button.textContent = t(wait.button.key);
     button.dataset.action = wait.action;
+    Icons.draw(byId(`${prefix}-icon`), wait.icon);
     return wait;
   };
 
@@ -505,16 +531,17 @@
     const jobs = current.jobs || {};
     const working = liveTeamId() === id && jobs.phase === 'working';
     const line = teamLine(team);
-    const faces = members.map((member, index) => {
-      const lead = member.role === 'lead';
-      const colour = lead ? 'lead' : TeamView.roleColour(member.name, index - 1);
-      return el('div', { className: `team-card__member${lead ? ' team-card__member--lead' : ''}` }, [faceNode(colour, { size: lead ? 'mid' : 'tiny', mood: working ? 'ready' : 'asleep' })]);
-    });
-    const card = el('button', { className: `team-card${working ? ' team-card--working' : ''}`, type: 'button', 'aria-label': t('teams.open', { name: team.name || '', line }) }, [
-      el('div', { className: 'team-card__circle', 'aria-hidden': 'true' }, faces),
+    const crew = [...members.filter((m) => m.role === 'lead'), ...members.filter((m) => m.role !== 'lead')]
+      .map((member) => avatarNode(member.name, { lead: member.role === 'lead', size: 'sm' }));
+    const pills = [
+      working ? el('span', { className: 'pill pill--work', text: line }) : null,
+      team.waitingForAdmin ? el('span', { className: 'pill pill--ask', text: t('teams.waitingForAdmin') }) : null,
+    ].filter(Boolean);
+    const card = el('button', { className: 'team-card', type: 'button', 'aria-label': t('teams.open', { name: team.name || '', line }) }, [
+      el('span', { className: 'team-card__crew', 'aria-hidden': 'true' }, crew),
       el('span', { className: 'team-card__name', 'aria-hidden': 'true', text: team.name || '' }),
-      el('span', { className: 'team-card__line', 'aria-hidden': 'true', text: line }),
-      team.waitingForAdmin ? el('span', { className: 'team-card__note', 'aria-hidden': 'true', text: t('teams.waitingForAdmin') }) : null,
+      working ? null : el('span', { className: 'team-card__line', 'aria-hidden': 'true', text: line }),
+      pills.length ? el('span', { className: 'team-card__pills', 'aria-hidden': 'true' }, pills) : null,
     ]);
     card.addEventListener('click', () => {
       viewTeamId = id;
@@ -587,14 +614,56 @@
   const BACK_MS = 2500;
   const REPLAY_MS = 250;
   const SVG = 'http://www.w3.org/2000/svg';
+  const WAYS = { out: 'wire wire--out', back: 'wire wire--back' };
+
+  const wirePath = (d) => {
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class', 'wire');
+    return path;
+  };
+
+  const wireBox = (className, paths) => {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('class', className);
+    svg.setAttribute('viewBox', '0 0 30 64');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    paths.forEach((path) => path && svg.appendChild(path));
+    return svg;
+  };
+
+  const paintWires = () => {
+    if (!live) return;
+    const agents = [...live.team.agents.values()];
+    const helpers = agents.filter((agent) => !agent.lead);
+    const flows = {};
+    helpers.forEach((agent) => {
+      const nodes = live.faces.get(agent.key);
+      if (nodes && nodes.back) flows[agent.key] = 'back';
+      else if (agent.busy) flows[agent.key] = 'out';
+    });
+    const pieces = TeamView.flowSegments(helpers.map((agent) => agent.key), flows);
+    const paint = (path, way) => {
+      const want = WAYS[way] || 'wire';
+      if (path && path.getAttribute('class') !== want) path.setAttribute('class', want);
+    };
+    agents.filter((agent) => agent.lead).forEach((agent) => paint((live.faces.get(agent.key) || { wires: {} }).wires.down, pieces.lead));
+    helpers.forEach((agent, index) => {
+      const nodes = live.faces.get(agent.key);
+      if (!nodes) return;
+      paint(nodes.wires.up, pieces.helpers[index].up);
+      paint(nodes.wires.down, pieces.helpers[index].down);
+      paint(nodes.wires.elbow, pieces.helpers[index].elbow);
+    });
+  };
 
   const paintAgent = (agent) => {
     const nodes = live.faces.get(agent.key);
     if (!nodes) return;
-    nodes.face.className = `face face--${agent.colour} face--${agent.lead ? 'stage-lead' : 'stage'} face--mood-${agent.mood}`;
     nodes.line.textContent = t(agent.line.key, agent.line.params);
-    nodes.mood.textContent = t(`team.moods.${agent.mood}`);
-    if (nodes.path) nodes.path.setAttribute('class', `line${agent.busy ? ' line--busy' : ''}${nodes.back ? ' line--back' : ''}`);
+    paintStatus(nodes.status, agent.mood);
+    paintWires();
   };
 
   const stepState = (index) => {
@@ -621,39 +690,36 @@
   };
 
   const memberName = (agent, info) => {
-    if (!info.runId) return el('p', { className: 'member__name', text: agent.name });
-    const open = el('button', { className: 'member__name member__open', type: 'button', 'aria-label': t('closeUp.watch', { name: agent.name }), text: agent.name });
+    const tag = agent.lead ? el('span', { className: 'member__tag', text: t('team.lead') }) : null;
+    if (!info.runId) return el('p', { className: 'member__name' }, [el('span', { text: agent.name }), tag]);
+    const open = el('button', { className: 'member__open', type: 'button', 'aria-label': t('closeUp.watch', { name: agent.name }), text: agent.name });
     open.addEventListener('click', () => openCloseUp(agent.key));
-    return open;
+    return el('p', { className: 'member__name' }, [open, tag]);
   };
 
+  /* The lead's avatar sits where the helpers' connector starts, so the trunk drops straight from it. */
   const buildStage = (info, { idle = false, team = null } = {}) => {
     const built = team || TeamView.createTeam(info.roster || [], { idle });
     const agents = [...built.agents.values()];
-    const spots = TeamView.layout(agents.length - 1);
+    const helpers = agents.filter((agent) => !agent.lead);
     const faces = new Map();
-    const lines = byId('team-lines');
-    lines.replaceChildren();
-    const items = agents.map((agent, index) => {
-      const spot = spots[index] || spots[0];
-      const lineNode = el('p', { className: 'member__line' });
-      const moodNode = el('span', { className: 'sr-only' });
-      const face = faceNode(agent.colour, { size: agent.lead ? 'stage-lead' : 'stage', mood: agent.mood });
-      let path = null;
-      if (!agent.lead) {
-        path = document.createElementNS(SVG, 'path');
-        path.setAttribute('d', TeamView.pathTo(spots[0], spot));
-        path.setAttribute('class', 'line');
-        path.setAttribute('vector-effect', 'non-scaling-stroke');
-        lines.appendChild(path);
-      }
-      faces.set(agent.key, { face, line: lineNode, mood: moodNode, path, back: false });
-      const item = el('li', { className: `member${agent.lead ? ' member--lead' : ''}` }, [
-        face, el('div', { className: 'member__text' }, [memberName(agent, info), moodNode, lineNode]),
+    const items = [...agents.filter((agent) => agent.lead), ...helpers].map((agent) => {
+      const last = helpers.indexOf(agent) === helpers.length - 1;
+      const wires = agent.lead
+        ? { down: helpers.length ? wirePath('M15 47V64') : null }
+        : { up: wirePath('M15 0V32'), down: last ? null : wirePath('M15 32V64'), elbow: wirePath('M15 32H40') };
+      const box = agent.lead
+        ? (wires.down ? wireBox('member__down', [wires.down]) : null)
+        : wireBox('member__wires', [wires.up, wires.down, wires.elbow]);
+      const line = el('p', { className: 'member__line' });
+      const status = statusParts();
+      faces.set(agent.key, { line, status, wires, back: false });
+      return el('li', { className: `member${agent.lead ? ' member--lead' : ''}` }, [
+        box,
+        avatarNode(agent.name, { lead: agent.lead }),
+        el('div', { className: 'member__text' }, [memberName(agent, info), line]),
+        status.node,
       ]);
-      item.style.left = `${spot.x}%`;
-      item.style.top = `${spot.y}%`;
-      return item;
     });
     byId('team-faces').replaceChildren(...items);
     const kept = live && live.info === info ? live : null;
@@ -673,8 +739,7 @@
     const team = live;
     live.backTimers.set(key, setTimeout(() => {
       nodes.back = false;
-      const agent = team.team.agents.get(key);
-      if (agent && live === team) paintAgent(agent);
+      if (live === team) paintWires();
     }, BACK_MS));
   };
 
@@ -693,7 +758,10 @@
       if (result.flow && result.flow.way === 'back') flowBack(result.flow.helper);
     });
     if (grew) buildStage(live.info, { team: live.team });
-    else changed.forEach((key) => paintAgent(live.team.agents.get(key)));
+    else {
+      changed.forEach((key) => paintAgent(live.team.agents.get(key)));
+      paintWires();
+    }
     if (steps.length) {
       applyAsking();
       paintTitle();
@@ -795,9 +863,9 @@
   let draft = null;
 
   const renameField = (member) => {
-    const field = el('input', { className: 'field field--night field--small', type: 'text', maxlength: '60', 'aria-label': t('newTeam.renameField', { name: member.name }) });
+    const field = el('input', { className: 'field', type: 'text', maxlength: '60', 'aria-label': t('newTeam.renameField', { name: member.name }) });
     field.value = member.name;
-    const done = el('button', { className: 'btn btn--light btn--small', type: 'button', text: t('newTeam.renameDone') });
+    const done = el('button', { className: 'btn btn--small', type: 'button', text: t('newTeam.renameDone') });
     const finish = () => {
       const name = field.value.replace(/\s+/g, ' ').trim();
       if (!name || name.length > 60) return say(byId('new-save-message'), 'newTeam.renameEmpty');
@@ -817,10 +885,10 @@
     return el('div', { className: 'draft__edit' }, [field, done]);
   };
 
-  const memberRow = (member, role, index) => {
+  const memberRow = (member, role) => {
     const isNew = !member.existing;
     const children = [
-      faceNode(role === 'lead' ? 'lead' : TeamView.roleColour(member.name, index), { size: 'tiny' }),
+      avatarNode(member.name, { lead: role === 'lead' }),
       el('div', { className: 'draft__text' }, [
         el('span', { className: 'draft__role', text: t(role === 'lead' ? 'newTeam.lead' : 'newTeam.helper') }),
         el('span', { className: 'draft__name', text: member.name }),
@@ -829,7 +897,7 @@
     ];
     if (member.renaming) children.push(renameField(member));
     else if (isNew) {
-      const rename = el('button', { className: 'btn btn--night btn--small', type: 'button', 'data-focus': `rename-${member.ref}`, 'aria-label': t('newTeam.renameLabel', { name: member.name }), text: t('newTeam.rename') });
+      const rename = el('button', { className: 'btn btn--ghost btn--small draft__rename', type: 'button', 'data-focus': `rename-${member.ref}`, 'aria-label': t('newTeam.renameLabel', { name: member.name }), text: t('newTeam.rename') });
       rename.addEventListener('click', () => {
         member.renaming = true;
         renderDraft();
@@ -837,7 +905,7 @@
       children.push(rename);
     }
     if (role === 'helper' && draft.helpers.length > 1) {
-      const remove = el('button', { className: 'btn btn--night btn--small', type: 'button', 'aria-label': t('newTeam.removeLabel', { name: member.name }), text: t('newTeam.remove') });
+      const remove = el('button', { className: 'btn btn--ghost btn--small draft__remove', type: 'button', 'aria-label': t('newTeam.removeLabel', { name: member.name }), text: t('newTeam.remove') });
       remove.addEventListener('click', () => {
         draft.helpers = draft.helpers.filter((h) => h !== member);
         renderDraft('new-name');
@@ -850,8 +918,9 @@
   const renderDraft = (focusKey) => {
     byId('new-empty').hidden = Boolean(draft);
     byId('new-draft').hidden = !draft;
+    byId('new-build').classList.toggle('btn--primary', !draft);
     if (!draft) return;
-    byId('new-members').replaceChildren(memberRow(draft.lead, 'lead', 0), ...draft.helpers.map((h, i) => memberRow(h, 'helper', i)));
+    byId('new-members').replaceChildren(memberRow(draft.lead, 'lead'), ...draft.helpers.map((h) => memberRow(h, 'helper')));
     if (focusKey === 'new-name') byId('new-name').focus();
     else if (focusKey) {
       const again = byId('new-members').querySelector(`[data-focus="${focusKey}"]`);
@@ -995,10 +1064,9 @@
 
   const whoWords = (q) => (q.where && q.where.name ? t('needs.whoFor', { name: q.agentName || '', where: q.where.name }) : t('needs.whoOnly', { name: q.agentName || '' }));
 
-  const questionColour = (q) => {
+  const isLeadQuestion = (q) => {
     const member = memberOfAgent(q.agentId);
-    if (member && member.role === 'lead') return 'lead';
-    return TeamView.roleColour(q.agentName, 0);
+    return Boolean(member && member.role === 'lead');
   };
 
   /* The question's own text without its title again at the start; nothing else is cut. */
@@ -1057,8 +1125,8 @@
     const compact = where === 'talk';
     const body = questionBody(q);
     const yes = el('button', { className: 'btn btn--primary', type: 'button', 'aria-describedby': `${base}-undo`, text: t(yesKey(q.yesKind)) });
-    const change = el('button', { className: 'btn btn--outline', type: 'button', 'aria-expanded': String(Boolean(ui.changing)), text: t('needs.change') });
-    const no = el('button', { className: 'btn btn--text-danger', type: 'button', text: t('needs.no') });
+    const change = el('button', { className: 'btn', type: 'button', 'aria-expanded': String(Boolean(ui.changing)), text: t('needs.change') });
+    const no = el('button', { className: 'btn', type: 'button', text: t('needs.no') });
     const buttons = [yes, change, no];
     const busy = (on) => buttons.forEach((b) => { b.disabled = on; });
     yes.addEventListener('click', async () => { busy(true); await answer(q, true, where); });
@@ -1077,7 +1145,7 @@
       changeForm = el('form', { className: 'question__change', novalidate: true }, [
         el('label', { className: 'sr-only', for: `${base}-words`, text: t('needs.changeLabel') }),
         field,
-        el('button', { className: 'btn btn--primary', type: 'submit', text: t('needs.changeSend') }),
+        el('button', { className: 'btn', type: 'submit', text: t('needs.changeSend') }),
       ]);
       changeForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -1086,16 +1154,16 @@
     }
     return el('section', { className: `question${compact ? ' question--compact' : ''}`, 'aria-labelledby': `${base}-title` }, [
       el('div', { className: 'question__head' }, [
-        faceNode(questionColour(q), { size: compact ? 'tiny' : 'mid', mood: 'asking' }),
-        el('div', { className: 'question__words' }, [
-          el(compact ? 'h3' : 'h2', { className: 'question__title', id: `${base}-title`, text: q.title || q.text || '' }),
-          el('p', { className: 'question__who', text: whoWords(q) }),
-          el('p', { className: 'question__where', text: whereWords(q.where) }),
-        ]),
+        avatarNode(q.agentName, { lead: isLeadQuestion(q), size: compact ? 'sm' : '' }),
+        el('p', { className: 'question__who', text: whoWords(q) }),
       ]),
+      el(compact ? 'h3' : 'h2', { className: 'question__title', id: `${base}-title`, text: q.title || q.text || '' }),
+      el('p', { className: 'question__where', text: whereWords(q.where) }),
       body ? el('div', { className: 'question__text', text: body }) : null,
       q.why ? el('p', { className: 'question__why', text: t('needs.why', { why: q.why }) }) : null,
-      el('p', { className: `question__undo${q.undoable ? '' : ' question__undo--no'}`, id: `${base}-undo`, text: t(q.undoable ? 'needs.undoable' : 'needs.notUndoable') }),
+      el('p', { className: `question__undo${q.undoable ? '' : ' question__undo--no'}`, id: `${base}-undo` }, [
+        Icons.icon(q.undoable ? 'arrow-back-up' : 'alert-triangle'), el('span', { text: t(q.undoable ? 'needs.undoable' : 'needs.notUndoable') }),
+      ]),
       changeForm,
       el('div', { className: 'actions question__actions' }, buttons),
     ]);
@@ -1121,7 +1189,7 @@
     listNode.replaceChildren(...list.map((q) => {
       const picked = q.proposalId === needsPick;
       const item = el('button', { className: `needs__item${picked ? ' needs__item--on' : ''}`, type: 'button', 'aria-pressed': String(picked), 'aria-label': t('needs.open', { title: q.title || '', who: whoWords(q) }) }, [
-        faceNode(questionColour(q), { size: 'tiny', mood: picked ? 'ready' : 'asking' }),
+        avatarNode(q.agentName, { lead: isLeadQuestion(q) }),
         el('span', { className: 'needs__item-text', 'aria-hidden': 'true' }, [
           el('span', { className: 'needs__item-title', text: q.title || q.text || '' }),
           el('span', { className: 'needs__item-who', text: whoWords(q) }),
@@ -1177,7 +1245,7 @@
     }
     const agent = live && live.team.agents.get(entry.agentKey);
     return el('div', { className: 'say' }, [
-      faceNode(agent ? agent.colour : 'lead', { size: 'tiny' }),
+      avatarNode(agent ? agent.name : entry.agentName, { lead: Boolean(agent && agent.lead), size: 'sm' }),
       el('div', { className: 'say__body' }, [el('p', { className: 'say__who', text: agent ? agent.name : entry.agentName || '' }), el('p', { className: 'say__text', text: entry.text })]),
     ]);
   };
@@ -1265,11 +1333,12 @@
     const lead = Boolean(agent ? agent.lead : closeKey === 'lead');
     byId('closeup-title').textContent = name;
     byId('closeup-line').textContent = agent ? t(agent.line.key, agent.line.params) : t('closeUp.noJob');
-    const faceKey = JSON.stringify([agent && agent.colour, agent && agent.mood]);
+    const faceKey = JSON.stringify([name, lead, agent && agent.mood]);
     const faceBox = byId('closeup-face');
     if (faceBox.dataset.key !== faceKey) {
       faceBox.dataset.key = faceKey;
-      faceBox.replaceChildren(faceNode(agent ? agent.colour : 'lead', { size: 'big', mood: agent ? agent.mood : 'asleep' }));
+      faceBox.replaceChildren(avatarNode(name, { lead, size: 'lg' }));
+      byId('closeup-mood').replaceChildren(statusNode(agent ? agent.mood : 'asleep'));
     }
     const snap = closeSnap || { texts: [], opened: [], steps: [], canStop: false, stopped: false };
     byId('closeup-paper-title').textContent = t('closeUp.writing', { name });
@@ -1277,9 +1346,9 @@
     byId('closeup-text').textContent = texts.length ? texts.join('\n\n') : t('closeUp.nothingYet');
     byId('closeup-desk').replaceChildren(...(snap.opened.length
       ? snap.opened.map((thing) => el('li', { className: 'desk__item', text: thing }))
-      : [el('li', { className: 'night-status', text: t('closeUp.deskEmpty') })]));
+      : [el('li', { className: 'desk__none', text: t('closeUp.deskEmpty') })]));
     byId('closeup-did').replaceChildren(...(snap.steps.length
-      ? snap.steps.map((step) => el('li', { className: 'did__item' }, [el('span', { className: 'did__tick', 'aria-hidden': 'true' }), el('span', { text: t(step.key, step.params) })]))
+      ? snap.steps.map((step) => el('li', { className: 'did__item' }, [Icons.icon('check'), el('span', { text: t(step.key, step.params) })]))
       : [el('li', { className: 'row__body', text: t('closeUp.didNone') })]));
     const tell = byId('closeup-tell');
     const tellWords = lead ? t('closeUp.tellLead') : t('closeUp.tell', { name });
@@ -1382,7 +1451,7 @@
       byId('apps-detail').replaceChildren(el('p', { className: 'card__note', text: t('apps.addInAlianHub') }));
       return;
     }
-    const rows = (app.agents || []).map((agent, index) => {
+    const rows = (app.agents || []).map((agent) => {
       const labelId = `app-${app.key}-${agent.agentId}`;
       const sw = el('button', {
         className: 'switch', type: 'button', role: 'switch', 'aria-checked': String(agent.on === true), 'aria-labelledby': labelId,
@@ -1391,7 +1460,7 @@
       if (app.later) sw.disabled = true;
       else sw.addEventListener('click', () => switchApp(app, agent));
       return el('li', { className: 'who' }, [
-        faceNode(TeamView.roleColour(agent.name, index), { size: 'tiny', mood: agent.on ? 'ready' : 'asleep' }),
+        avatarNode(agent.name, { tone: agent.on ? '' : 'off' }),
         el('div', { className: 'row__text' }, [
           el('span', { className: 'row__title', id: labelId, text: agent.name || '' }),
           el('span', { className: 'sr-only', text: t('apps.switchLabel', { agent: agent.name || '', app: app.name || '' }) }),
@@ -1401,7 +1470,7 @@
       ]);
     });
     byId('apps-detail').replaceChildren(...[
-      el('h2', { className: 'title title--page', text: app.name || '' }),
+      el('h2', { className: 'page__title', text: app.name || '' }),
       el('p', { className: 'card__body', text: appStatusWords(app) }),
       app.later ? el('p', { className: 'message', text: t('apps.laterBody') }) : null,
       el('h3', { className: 'apps__who-title', text: t('apps.whoTitle') }),
@@ -1699,13 +1768,14 @@
     document.querySelectorAll('[aria-disabled="true"]').forEach((node) => node.addEventListener('click', (event) => event.preventDefault()));
   };
 
-  const pages = Pages.create({ t, el, byId, faceNode, go: (next) => go(next), replay: (journal) => replay(journal) });
-  const setup = Setup.create({ t, el, byId, faceNode, TeamView, lookup, current: () => current });
+  const pages = Pages.create({ t, el, byId, avatarNode, Icons, go: (next) => go(next), replay: (journal) => replay(journal) });
+  const setup = Setup.create({ t, el, byId, avatarNode, Icons, TeamView, lookup, current: () => current });
 
   const start = async () => {
     strings = await window.agents.strings();
     document.documentElement.lang = 'en';
     fillStaticText();
+    Icons.fill();
     renderExamples();
     wire();
     pages.wire();

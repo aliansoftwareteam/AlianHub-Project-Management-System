@@ -427,15 +427,15 @@
       "stopped": "The job ended"
     },
     "moods": {
-      "ready": "ready",
-      "reading": "reading",
-      "searching": "searching",
-      "writing": "writing",
-      "checking": "checking",
-      "talking": "talking",
-      "asking": "asking you",
-      "asleep": "asleep",
-      "happy": "done"
+      "ready": "Ready",
+      "reading": "Reading",
+      "searching": "Searching",
+      "writing": "Writing",
+      "checking": "Checking",
+      "talking": "Talking",
+      "asking": "Asking you",
+      "asleep": "Asleep",
+      "happy": "Done"
     },
     "line": {
       "ready": "Ready",

@@ -26,7 +26,7 @@ const fromLocale = (text) => allStrings().some((s) => s === text);
 const roster = [{ key: 'lead', name: 'Lead', role: 'lead' }, { key: 'researcher', name: 'Researcher', role: 'helper' }, { key: 'writer', name: 'Writer', role: 'helper' }];
 const step = (agent, kind, extra = {}) => ({ type: 'step', agent, kind, ...extra });
 
-describe('screen 05: faces, lines and the step bar', () => {
+describe('screen 05: agents, lines and the step bar', () => {
     it('starts with the lead reading the job and the helpers asleep', () => {
         const team = TeamView.createTeam(roster);
         expect([...team.agents.values()].map((a) => [a.key, a.colour, a.mood, words(a.line)])).toEqual([
@@ -113,11 +113,29 @@ describe('screen 05: faces, lines and the step bar', () => {
         });
     });
 
-    it('places the lead in the middle above its helpers', () => {
-        const spots = TeamView.layout(4);
-        expect(spots[0]).toEqual({ x: 50, y: 26 });
-        expect(spots.slice(1).every((s) => s.y > spots[0].y)).toBe(true);
-        expect(TeamView.pathTo(spots[0], spots[1])).toMatch(/^M 500 /);
+    it('runs a helper\'s dots down the connector from the lead to that helper only', () => {
+        const pieces = TeamView.flowSegments(['a', 'b', 'c'], { b: 'out' });
+        expect(pieces.lead).toBe('out');
+        expect(pieces.helpers).toEqual([
+            { up: 'out', down: 'out', elbow: null },
+            { up: 'out', down: null, elbow: 'out' },
+            { up: null, down: null, elbow: null },
+        ]);
+        expect(TeamView.flowSegments(['a', 'b'], { a: 'back', b: 'out' }).helpers[0]).toEqual({ up: 'out', down: 'out', elbow: 'back' });
+        expect(TeamView.flowSegments(['a'], {})).toEqual({ lead: null, helpers: [{ up: null, down: null, elbow: null }] });
+    });
+
+    it('shows every mood as an outline icon the app carries and a short word', () => {
+        const { PATHS } = require('../agents-app/renderer/icons');
+        TeamView.MOODS.forEach((mood) => {
+            const look = TeamView.MOOD_LOOK[mood];
+            expect(PATHS[look.icon]).toEqual(expect.any(Array));
+            expect(['ready', 'work', 'ask', 'rest', 'done']).toContain(look.tone);
+            expect(lookup(`team.moods.${mood}`)).toMatch(/^[A-Z]/);
+        });
+        expect(TeamView.initialOf('  ravi')).toBe('R');
+        expect(TeamView.initialOf('')).toBe('?');
+        Object.values(WaitView.KINDS).forEach((kind) => expect(PATHS[kind.icon]).toEqual(expect.any(Array)));
     });
 
     it('plays a recorded job for six agents in the frame-rate probe', () => {
