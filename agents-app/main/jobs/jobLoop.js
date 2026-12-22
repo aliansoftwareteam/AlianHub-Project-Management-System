@@ -25,7 +25,7 @@ const promptFor = (run, team = null, atOnce = 3) => {
       ? `Your job is the AlianHub task${run.task && run.task.name ? ` "${run.task.name}"` : ''} with id ${run.taskId}${run.projectId ? ` in the project with id ${run.projectId}` : ''}. Read it first with your AlianHub tools, then do what it asks.`
       : 'Do the job below.',
     'Work only with the files in the current folder.',
-    'Do not post your result as a comment yourself: your final answer is posted on the task for you. End with that answer in plain words.',
+    'Do not post your result as a comment yourself: your final message is posted on the task for you, word for word. Make it only that answer in plain words, with nothing before or after it: no words about the task, a change or what you did, such as "The task asks…", "Here is the answer" or "Posting".',
   ];
   if (team) lines.push('', ...leadLines(team, atOnce));
   const lessons = (Array.isArray(run.lessons) ? run.lessons : []).map((lesson) => String((lesson && lesson.text) || '').trim()).filter(Boolean);

@@ -108,6 +108,14 @@ describe('the job loop', () => {
         expect(promptFor(queued('r2'))).not.toMatch(/Change it/);
     });
 
+    it('asks every job, a "Change it" job too, for the comment\'s text alone, with no words about the task before or after it', () => {
+        const change = { words: 'Make it one line in French.', was: 'Asker wants to post its answer on the task' };
+        [promptFor(queued('r1')), promptFor(queued('r2', { trigger: 'change', change }))].forEach((prompt) => {
+            expect(prompt).toMatch(/your final message is posted on the task for you, word for word\. Make it only that answer in plain words, with nothing before or after it/);
+            expect(prompt).toMatch(/"The task asks…", "Here is the answer" or "Posting"/);
+        });
+    });
+
     it('tells Claude not to post the comment itself', () => {
         expect(promptFor(queued('r1'))).toMatch(/Do not post your result as a comment yourself/);
         expect(promptFor(queued('r1'))).toMatch(/task-r1/);
