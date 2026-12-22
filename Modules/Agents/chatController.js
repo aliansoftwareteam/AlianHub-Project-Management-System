@@ -35,3 +35,16 @@ exports.openDirect = async (req, res) => {
         return res.send({ status: true, statusText: 'Conversation opened.', data: conversation });
     } catch (e) { logger.error(`chat openDirect: ${e.message}`); return fail(res, e.message, 500); }
 };
+
+/* GET /api/v2/agents/chat/jobs?agentId= — the caller's own PC jobs of that agent that have a conversation, read-only. */
+exports.agentJobs = async (req, res) => {
+    try {
+        const companyId = companyOf(req);
+        if (!companyId) return fail(res, 'companyId is required.');
+        const { actor, human } = await humanActor(req);
+        if (!human) return fail(res, 'Only a person reads a job\'s conversation.', 403);
+        const out = await require('./chatJobs').ofAgent(companyId, { userId: actor.userId, agentId: (req.query || {}).agentId });
+        if (out.error) return fail(res, out.error, out.status);
+        return res.send({ status: true, statusText: 'Jobs fetched.', data: out });
+    } catch (e) { logger.error(`chat agentJobs: ${e.message}`); return fail(res, e.message, 500); }
+};

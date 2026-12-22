@@ -234,6 +234,7 @@ module.exports.AGENTS_RUNNABLE = '/api/v2/agents/runnable';
 module.exports.AGENTS_CONNECTED = '/api/v2/agents/connected';
 module.exports.AGENTS_CHAT_USABLE = '/api/v2/agents/chat/usable';
 module.exports.AGENTS_CHAT_DIRECT = '/api/v2/agents/chat/direct';
+module.exports.AGENTS_CHAT_JOBS = '/api/v2/agents/chat/jobs';
 module.exports.AGENT_SESSIONS = '/api/v2/agent-sessions';
 module.exports.TIMESHEET_HOURS_BY_SOURCE = '/api/v1/timesheet/hours-by-source';
 module.exports.AGENT_PROPOSALS = '/api/v2/agents/proposals';

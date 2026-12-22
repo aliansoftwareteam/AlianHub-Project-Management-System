@@ -45,7 +45,20 @@
                 </template>
                 <slot name="call-actions"></slot>
             </template>
-            <template #actions><slot name="header-actions"></slot></template>
+            <template #actions>
+                <button
+                    v-if="agentJobs.length"
+                    type="button"
+                    class="mc-icon-btn"
+                    :class="{ 'mc-icon-btn--on': rightPane === 'jobs' }"
+                    :title="$t('Chat.jobs_title')"
+                    :aria-label="$t('Chat.jobs_title')"
+                    :aria-expanded="rightPane === 'jobs'"
+                    data-test="agent-jobs-toggle"
+                    @click="toggleRightPane('jobs')"
+                ><ShellIcon name="monitor" :size="16" /></button>
+                <slot name="header-actions"></slot>
+            </template>
         </MainChatHeader>
 
         <MainChatMessageList
@@ -148,6 +161,13 @@
         @command="onCommand"
     />
 
+    <MainChatAgentJobs
+        v-else-if="rightPane === 'jobs'"
+        :jobs="agentJobs"
+        :agent-name="title"
+        @close="rightPane = ''"
+    />
+
     <MainChatSummary
         v-if="summaryState"
         :loading="summarizing"
@@ -236,13 +256,15 @@ import MainChatSearch from './MainChatSearch.vue';
 import MainChatThread from './MainChatThread.vue';
 import MainChatSummary from './MainChatSummary.vue';
 import MakeTaskSheet from './MakeTaskSheet.vue';
+import MainChatAgentJobs from './MainChatAgentJobs.vue';
+import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import { canUseAi, loadAiAvailability } from '@/composable/aiAvailability';
 import { useClipRecorder } from '@/composables/useClipRecorder';
 import { shellState } from '@/components/organisms/Shell/shellState';
 import CallIcon from '@/components/organisms/CallOverlay/CallIcon.vue';
 import { useCall } from '@/composable/useCall';
 import { useMainChatConversation } from './useMainChatConversation';
-import { fetchChatAgents, fetchOwnAiInChat } from '@/views/Ai/useRunnableAgents';
+import { fetchAgentJobs, fetchChatAgents, fetchOwnAiInChat } from '@/views/Ai/useRunnableAgents';
 
 const props = defineProps({
     // conversation target
@@ -294,6 +316,14 @@ const rightPane = ref('');
 function toggleRightPane(which) {
     rightPane.value = rightPane.value === which ? '' : which;
 }
+
+// A PC job's conversation is shown read-only beside the conversation with its agent; nothing here posts into it.
+const agentJobs = ref([]);
+watch(() => props.agentId, async (agentId) => {
+    agentJobs.value = [];
+    const jobs = await fetchAgentJobs(agentId);
+    if (agentId === props.agentId) agentJobs.value = jobs;
+}, { immediate: true });
 
 // In a one-to-one the "peer" is the other participant; used by the detail pane.
 const peerId = computed(() => {

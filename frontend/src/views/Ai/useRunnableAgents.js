@@ -95,3 +95,20 @@ export async function openAgentConversation(agentId) {
     if (!res?.data?.status) throw new Error(res?.data?.statusText || "");
     return res.data.data;
 }
+
+/* The caller's own PC jobs of this agent that have a conversation; none for an agent that is not theirs. */
+export async function fetchAgentJobs(agentId) {
+    if (!agentId) return [];
+    try {
+        const res = await apiRequest("get", `${env.AGENTS_CHAT_JOBS}?agentId=${encodeURIComponent(agentId)}`);
+        return res?.data?.status ? res.data.data?.jobs || [] : [];
+    } catch (error) {
+        return [];
+    }
+}
+
+export async function fetchJobTalk(runId) {
+    const res = await apiRequest("get", `${env.AGENT_RUNS}/${encodeURIComponent(runId)}/talk`);
+    if (!res?.data?.status) throw new Error(res?.data?.statusText || "");
+    return res.data.data?.turns || [];
+}

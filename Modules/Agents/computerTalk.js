@@ -15,6 +15,7 @@ const REFUSAL = Object.freeze({
     TEXT: `text must be the words of the turn, up to ${TEXT_MAX} characters.`,
     AGENT: 'agentId must name an agent of this job.',
     AGENT_NEEDED: 'A turn from an agent names the agent.',
+    NOT_COMPUTER: 'A job\'s conversation is read-only here: only the computer running the job adds to it.',
 });
 
 const computerRuns = () => require('./computerRuns');
@@ -28,15 +29,27 @@ const agentNameOf = async (companyId, run, agentId) => {
 
 const turnOf = (row) => ({ from: row.from, agentId: row.agentId || null, agentName: row.agentName || '', text: row.text, at: row.at });
 
-/* A turn from the person's own PC (any call signed in as the run's owner). A computerId that names another PC than
- * the one that took the run is refused, so a second PC cannot write into a job it is not running. */
-const post = async (companyId, { ownerId, runId, from, agentId, text, computerId, now = new Date() }) => {
+/* A computerId the app leaves out is read from the session its PC registered with. A session no PC registered with
+ * (the web app) gets none, so the thread it shows stays read-only. */
+const sentFromComputer = async (companyId, { ownerId, computerId, sessionId }) => {
+    if (computerId) return true;
+    if (!sessionId) return false;
+    const pc = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.AGENT_COMPUTERS, data: [{ ownerId: String(ownerId), sessionId: String(sessionId), removedAt: { $exists: false } }],
+    }, 'findOne').catch(() => null);
+    return Boolean(pc);
+};
+
+/* A turn from the person's own PC. A computerId that names another PC than the one that took the run is refused, so a
+ * second PC cannot write into a job it is not running. */
+const post = async (companyId, { ownerId, runId, from, agentId, text, computerId, sessionId, now = new Date() }) => {
     if (!Object.values(FROM).includes(from)) return { error: REFUSAL.FROM, status: 400, code: 'from' };
     const words = computerRuns().textOf(text, TEXT_MAX + 1);
     if (!words || words.length > TEXT_MAX) return { error: REFUSAL.TEXT, status: 400, code: 'text' };
     const run = await computerRuns().ownedRun(companyId, ownerId, runId);
     if (!run) return { error: computerRuns().REFUSAL.RUN_NOT_FOUND, status: 404 };
     if (computerId && String(computerId) !== String(run.computerId || '')) return { error: computerRuns().REFUSAL.TAKEN, status: 409 };
+    if (!(await sentFromComputer(companyId, { ownerId, computerId, sessionId }))) return { error: REFUSAL.NOT_COMPUTER, status: 403, code: 'read_only' };
     if (from === FROM.AGENT && !agentId) return { error: REFUSAL.AGENT_NEEDED, status: 400, code: 'agent' };
     if (agentId && !runPasses.agentsOfRun(run).includes(String(agentId))) return { error: REFUSAL.AGENT, status: 400, code: 'agent' };
     const turn = { from, agentId: agentId ? String(agentId) : null, agentName: await agentNameOf(companyId, run, agentId), text: words, at: now };

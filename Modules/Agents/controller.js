@@ -619,6 +619,13 @@ exports.spend = async (req, res) => {
     } catch (e) { logger.error(`spend: ${e.message}`); return fail(res, e.message, 500); }
 };
 
+/* A PC job's conversation is its owner's alone (GET /runs/:id/talk); a list or detail others can read leaves it out. */
+const withoutTalk = (row) => {
+    const plain = row && typeof row.toObject === 'function' ? row.toObject() : { ...row };
+    delete plain.talk;
+    return plain;
+};
+
 /* GET /api/v2/agents/runs?status=open|running|…&projectId=&agentId=&taskId=&errorType=&limit= */
 exports.listRuns = async (req, res) => {
     try {
@@ -628,7 +635,7 @@ exports.listRuns = async (req, res) => {
         if (q.errorType && !PROVIDER_ERROR_TYPES.includes(String(q.errorType))) return fail(res, `errorType must be one of: ${PROVIDER_ERROR_TYPES.join(', ')}.`, 400);
         const readScope = await readScopeOf(companyId, await callerOf(req, companyId));
         const [rows, summary] = await Promise.all([runs.list(companyId, { ...q, ...readScope }), runs.summary(companyId, { projectId: q.projectId, ...readScope })]);
-        return res.send({ status: true, statusText: 'Runs fetched.', data: rows || [], summary });
+        return res.send({ status: true, statusText: 'Runs fetched.', data: (rows || []).map(withoutTalk), summary });
     } catch (e) { logger.error(`listRuns: ${e.message}`); return fail(res, e.message, 500); }
 };
 
@@ -661,7 +668,7 @@ exports.getRun = async (req, res) => {
         }
         const auditRows = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AUDIT_LOGS, data: [{ 'meta.runId': String(run._id) }, {}, { sort: { createdAt: 1 }, limit: 200 }] }, 'find')
             .then((rows) => auditChain.foldRows(companyId, rows)).catch(() => []);
-        const plain = typeof run.toObject === 'function' ? run.toObject() : { ...run };
+        const plain = withoutTalk(run);
         const pinned = await revisions.forRun(companyId, plain);
         plain.agentRevision = Number(pinned.n);
         plain.skillRevision = plain.skillRevision || null;

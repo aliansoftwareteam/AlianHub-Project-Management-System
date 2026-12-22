@@ -29,7 +29,7 @@ const answer = (res, out, statusText) => {
 /* POST /api/v2/agents/runs/:id/talk  body: { from, agentId?, text, computerId? } */
 exports.postTalk = handle('postTalk', async (req, res, companyId) => {
     const { from, agentId, text, computerId } = req.body || {};
-    return answer(res, await computerTalk.post(companyId, { ownerId: req.uid, runId: req.params.id, from, agentId, text, computerId }), 'Turn kept.');
+    return answer(res, await computerTalk.post(companyId, { ownerId: req.uid, runId: req.params.id, from, agentId, text, computerId, sessionId: req.sessionId }), 'Turn kept.');
 });
 
 /* GET /api/v2/agents/runs/:id/talk — the run's owner alone. */
