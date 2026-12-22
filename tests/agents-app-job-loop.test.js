@@ -108,11 +108,13 @@ describe('the job loop', () => {
         expect(promptFor(queued('r2'))).not.toMatch(/Change it/);
     });
 
-    it('asks every job, a "Change it" job too, for the comment\'s text alone, with no words about the task before or after it', () => {
+    it('asks every job, a "Change it" job too, for the answer alone, naming the files it made, with no words about the task before or after it', () => {
         const change = { words: 'Make it one line in French.', was: 'Asker wants to post its answer on the task' };
         [promptFor(queued('r1')), promptFor(queued('r2', { trigger: 'change', change }))].forEach((prompt) => {
-            expect(prompt).toMatch(/your final message is posted on the task for you, word for word\. Make it only that answer in plain words, with nothing before or after it/);
-            expect(prompt).toMatch(/"The task asks…", "Here is the answer" or "Posting"/);
+            expect(prompt).toMatch(/your final message is posted on the task for you, word for word\. Make it the answer in plain words\./);
+            expect(prompt).toMatch(/If you made or changed files, say which ones and what is in them, in a line or two\./);
+            expect(prompt).toMatch(/nothing before the answer about the task or the change, such as "The task asks…" or "Here is the answer", no account of the steps you took, and nothing after it, such as "Posting"\./);
+            expect(prompt).not.toMatch(/what you did/);
         });
     });
 
