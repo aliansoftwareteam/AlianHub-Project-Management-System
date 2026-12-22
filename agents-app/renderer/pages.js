@@ -134,6 +134,8 @@
 
     const whenWords = (ms) => new Date(ms).toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' });
 
+    const clockOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
     const dayWords = (date, to) => {
       if (date === to) return t('today.todayWord');
       const [y, m, d] = String(date).split('-').map(Number);
@@ -328,7 +330,7 @@
       const body = byId('today-day-body');
       body.textContent = day.total ? t('today.dayBody', day) : t('today.dayNone');
       const opens = jobs.map((job) => {
-        const open = el('button', { className: 'btn btn--small', type: 'button', 'aria-label': t('today.openJobLabel', { name: row.name, when: whenWords(job.endedAt) }), text: t('today.openJob') });
+        const open = el('button', { className: 'btn btn--small', type: 'button', text: t('today.openJobAt', { time: clockOf(job.endedAt) }) });
         open.addEventListener('click', () => openResult(job.runId));
         return open;
       });
@@ -392,7 +394,7 @@
         here.replaceChildren(...local.slice(0, 20).map((job) => {
           const when = whenWords(job.endedAt);
           const words = job.agentName ? t('today.hereLine', { name: job.agentName, when }) : t('today.hereNoName', { when });
-          const open = el('button', { className: 'btn btn--small', type: 'button', 'aria-label': t('today.openJobLabel', { name: job.agentName || '', when }), text: t('today.openJob') });
+          const open = el('button', { className: 'btn btn--small', type: 'button', 'aria-label': t('today.openJobLabel', { line: words }), text: t('today.openJob') });
           open.addEventListener('click', () => openResult(job.runId));
           return el('li', { className: 'here__item' }, [el('span', { className: 'here__text' }, [el('span', { className: 'here__title', text: words }), el('span', { className: 'here__state', text: stateWords(job.state) })]), open]);
         }));

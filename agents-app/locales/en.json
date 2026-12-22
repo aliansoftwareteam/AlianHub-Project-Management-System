@@ -801,7 +801,8 @@
     "stateStopped": "stopped",
     "stateFailed": "didn’t finish",
     "openJob": "Open this job",
-    "openJobLabel": "Open the job of {name}, {when}"
+    "openJobAt": "Open the {time} job",
+    "openJobLabel": "Open this job: {line}"
   },
   "wakeUps": {
     "title": "What wakes them up",
