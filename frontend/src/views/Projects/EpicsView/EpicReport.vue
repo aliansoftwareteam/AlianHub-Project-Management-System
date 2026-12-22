@@ -120,4 +120,9 @@ defineExpose({ load });
 .er__forecast { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3); margin: 0; color: var(--ink); }
 .er__late { color: var(--warn-ink); }
 .er__chart { min-height: 320px; }
+.er__chart :deep(.apexcharts-tooltip.apexcharts-theme-light) { border-color: var(--border); background: var(--surface); color: var(--ink); }
+.er__chart :deep(.apexcharts-tooltip.apexcharts-theme-light .apexcharts-tooltip-title) { border-bottom-color: var(--hairline); background: var(--surface-2); }
+.er__chart :deep(.apexcharts-xaxistooltip) { border-color: var(--border); background: var(--surface-2); color: var(--ink); }
+.er__chart :deep(.apexcharts-xaxistooltip-bottom::before) { border-bottom-color: var(--border); }
+.er__chart :deep(.apexcharts-xaxistooltip-bottom::after) { border-bottom-color: var(--surface-2); }
 </style>

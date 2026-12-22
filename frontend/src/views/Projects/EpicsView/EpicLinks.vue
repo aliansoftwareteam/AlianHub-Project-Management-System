@@ -94,7 +94,7 @@ const remove = (link) => send('delete', `/api/v2/epics/${props.epic._id}/links/$
 .el__item { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .el__link { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--brand); font: var(--text-small); text-decoration: none; }
 .el__link:hover, .el__link:focus-visible { text-decoration: underline; }
-.el__remove { flex: none; padding: 0 4px; color: var(--ink-3); }
+.el__remove { flex: none; padding: 0 4px; color: var(--ink-2); }
 .el__none { margin: 0; }
 .el__form { display: flex; flex-direction: column; gap: 6px; }
 .el__add { align-self: flex-start; }

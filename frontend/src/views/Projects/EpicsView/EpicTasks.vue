@@ -311,7 +311,7 @@ const onSearchInput = debounce(search, SEARCH_WAIT_MS);
 }
 .et__name:hover .et__title { text-decoration: underline; }
 .et__name:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
-.et__key { flex: none; font: var(--text-data); color: var(--ink-3); }
+.et__key { flex: none; font: var(--text-data); color: var(--ink-2); }
 .et__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .et__cell { min-width: 0; display: flex; align-items: center; gap: 4px; }
 .et__status .ah-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; line-height: 18px; }

@@ -29,14 +29,25 @@ const byManualOrder = (a, b) => {
 const isObjectIdString = (id) => OBJECT_ID_PATTERN.test(String(id || ''));
 const isHexColor = (color) => HEX_COLOR_PATTERN.test(String(color || ''));
 
-/* Validate epic creation/update input. Returns { valid, reason }. */
+const asText = (value) => (['string', 'number'].includes(typeof value) ? String(value) : null);
+
+/* The name and the description as every epic write stores them, or { reason } for a value that cannot be one. */
+const nameFrom = (value) => {
+    const name = (asText(value) || '').trim();
+    return name && name.length <= MAX_NAME_LENGTH ? { name } : { reason: `A name up to ${MAX_NAME_LENGTH} characters is required.` };
+};
+const descriptionFrom = (value) => {
+    const description = value === undefined || value === null ? '' : asText(value);
+    return description !== null && description.length <= MAX_DESCRIPTION_LENGTH ? { description } : { reason: `A description up to ${MAX_DESCRIPTION_LENGTH} characters is allowed.` };
+};
+
+/* Validate epic creation input. Returns { valid, reason }. */
 const validateEpicInput = ({ companyId, name, projectId, color, priority, description }) => {
     if (!companyId) {
         return { valid: false, reason: 'companyId is required.' };
     }
-    if (!name || !String(name).trim() || String(name).length > MAX_NAME_LENGTH) {
-        return { valid: false, reason: `A name up to ${MAX_NAME_LENGTH} characters is required.` };
-    }
+    const reason = nameFrom(name).reason || descriptionFrom(description).reason;
+    if (reason) return { valid: false, reason };
     if (!isObjectIdString(projectId)) {
         return { valid: false, reason: 'A valid projectId is required.' };
     }
@@ -45,9 +56,6 @@ const validateEpicInput = ({ companyId, name, projectId, color, priority, descri
     }
     if (priority !== undefined && priority !== '' && priority !== null && !EPIC_PRIORITIES.includes(String(priority))) {
         return { valid: false, reason: `priority must be one of: ${EPIC_PRIORITIES.join(', ')}.` };
-    }
-    if (description !== undefined && description !== null && String(description).length > MAX_DESCRIPTION_LENGTH) {
-        return { valid: false, reason: `A description up to ${MAX_DESCRIPTION_LENGTH} characters is allowed.` };
     }
     return { valid: true, reason: '' };
 };
@@ -137,6 +145,8 @@ module.exports = {
     MAX_DESCRIPTION_LENGTH,
     isObjectIdString,
     isHexColor,
+    nameFrom,
+    descriptionFrom,
     validateEpicInput,
     validateAssignInput,
     validateAssignManyInput,

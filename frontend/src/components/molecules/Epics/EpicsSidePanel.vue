@@ -106,7 +106,7 @@
 </template>
 
 <script setup>
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useToast } from 'vue-toast-notification';
 import { apiRequest } from '@/services';
@@ -119,7 +119,7 @@ import { NAV_ATTR } from '@/components/organisms/TaskDetailOverlay/taskNavigatio
 import { openQuickCreate } from '@/components/organisms/QuickCreateTask/quickCreateTask';
 import { useProjectEpics } from './projectEpics';
 import { assignRefusal, assignTaskToEpic, assignTasksToEpic } from './epicAssign';
-import { NO_EPIC, droppedTaskIds, searchEpics, showsSearch } from './epicsPanel';
+import { NO_EPIC, droppedTaskIds, homeOf, returnHome, searchEpics, showsSearch } from './epicsPanel';
 
 defineOptions({ name: 'EpicsSidePanel' });
 
@@ -145,7 +145,8 @@ const menuFor = ref('');
 const menu = ref(null);
 async function openMenu(epic) {
     menuFor.value = String(epic._id);
-    await nextTick();
+    // Opened within this click, the menu takes it for a click outside and shuts: the button that was pressed is gone.
+    await new Promise((resolve) => { setTimeout(resolve); });
     const held = Array.isArray(menu.value) ? menu.value[0] : menu.value;
     held?.open();
 }
@@ -157,10 +158,16 @@ const newName = ref('');
 const creating = ref(false);
 const overId = ref('');
 let draggedTaskId = '';
+let draggedHome = null;
+let byFinger = false;
 
 const projectId = computed(() => String(props.projectData?._id || ''));
 const canCreate = computed(() => checkPermission('task.task_create', props.projectData?.isGlobalPermission) === true);
-const shown = computed(() => searchEpics(live.value, search.value));
+const shown = computed(() => searchEpics(live.value, showsSearch(live.value) ? search.value : ''));
+watch(projectId, () => {
+    search.value = '';
+    newName.value = '';
+});
 
 /* At 200 epics every row at once took several frames (12.1: under 16 ms), so the panel draws what fills it first and
  * the rest a batch a frame; every row is in the page soon after, for the keyboard and for drops. */
@@ -218,11 +225,18 @@ function markDone(epic) {
 function onDragStart(event) {
     const from = event.target?.closest?.(`[${NAV_ATTR}]`) || event.target?.querySelector?.(`[${NAV_ATTR}]`);
     draggedTaskId = from ? String(from.getAttribute(NAV_ATTR) || '') : '';
+    draggedHome = draggedTaskId ? homeOf(event.target) : null;
 }
 const forgetDrag = () => {
     draggedTaskId = '';
+    draggedHome = null;
+    byFinger = false;
     overId.value = '';
 };
+// On window, after the library's own document listener, which may put the item in an empty group that reaches behind the panel.
+function keepHome(event) {
+    if (draggedHome && panelEl.value?.contains(event.target)) returnHome(draggedHome);
+}
 
 async function dropOn(target) {
     const ids = droppedTaskIds(draggedTaskId, selection.selectedTaskIds.value);
@@ -268,6 +282,24 @@ const listDrop = computed(() => (canCreate.value ? {
     },
 } : {}));
 
+/* A finger sends no drag events: the library moves the card itself, and says only when it starts and ends. */
+function onLibraryStart(event) {
+    if (draggedTaskId || !event.item) return;
+    onDragStart({ target: event.item });
+    byFinger = Boolean(draggedTaskId);
+}
+function onFingerMove({ touches: [finger] }) {
+    if (!byFinger) return;
+    const target = document.elementFromPoint(finger.clientX, finger.clientY);
+    keepHome({ target });
+    overId.value = canCreate.value ? rowTarget({ target }) : '';
+}
+function onLibraryEnd() {
+    if (!byFinger) return;
+    if (overId.value) dropOn(overId.value);
+    else forgetDrag();
+}
+
 /* The panel sits beside the view, from the view's own top, so toolbars above keep their full width.
  * Measured from the ResizeObserver, whose first call comes after the browser's own layout and before paint:
  * reading offsetTop on mount instead laid out the whole page on the click, most of the panel's opening time. */
@@ -277,19 +309,43 @@ function place() {
     if (top.value !== at) top.value = at;
 }
 
-let watcher = null;
+/* The toolbars above the view can come, grow or go after the panel opened, and the page body around them keeps its size. */
+let sizes = null;
+let siblings = null;
+function followLayout() {
+    const body = panelEl.value?.parentElement;
+    if (typeof ResizeObserver !== 'function' || !body) { place(); return; }
+    sizes = new ResizeObserver(place);
+    const watchAll = () => {
+        sizes.disconnect();
+        [body, ...body.children].forEach((element) => { if (element !== panelEl.value) sizes.observe(element); });
+    };
+    siblings = new MutationObserver(watchAll);
+    siblings.observe(body, { childList: true });
+    watchAll();
+}
+
 onMounted(() => {
     document.addEventListener('dragstart', onDragStart, true);
     document.addEventListener('dragend', forgetDrag, true);
-    if (typeof ResizeObserver !== 'function' || !panelEl.value?.parentElement) { place(); return; }
-    watcher = new ResizeObserver(place);
-    watcher.observe(panelEl.value.parentElement);
+    window.addEventListener('dragover', keepHome);
+    document.addEventListener('start', onLibraryStart);
+    document.addEventListener('end', onLibraryEnd);
+    window.addEventListener('touchmove', onFingerMove, { passive: true });
+    window.addEventListener('touchcancel', forgetDrag, true);
+    followLayout();
 });
 onBeforeUnmount(() => {
     if (growing) cancelAnimationFrame(growing);
     document.removeEventListener('dragstart', onDragStart, true);
     document.removeEventListener('dragend', forgetDrag, true);
-    watcher?.disconnect();
+    window.removeEventListener('dragover', keepHome);
+    document.removeEventListener('start', onLibraryStart);
+    document.removeEventListener('end', onLibraryEnd);
+    window.removeEventListener('touchmove', onFingerMove);
+    window.removeEventListener('touchcancel', forgetDrag, true);
+    sizes?.disconnect();
+    siblings?.disconnect();
 });
 
 defineExpose({ dropOn, onDragStart });

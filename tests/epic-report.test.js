@@ -132,6 +132,13 @@ describe('the epic report maths', () => {
         expect(result.forecast).toBe('2027-01-04');
     });
 
+    it('does not round a whole number of days up', () => {
+        const rows = (n, extra) => Array.from({ length: n }, (_, i) => t(`${extra ? 'closed' : 'open'}${i}`, extra));
+        const closed = rows(17, { statusType: 'close', updatedAt: at('2026-12-20T06:00:00Z') });
+        expect(run({ tasks: [...closed, ...rows(17)] }).forecast).toBe('2027-01-04');
+        expect(run({ tasks: [...closed, ...rows(18)] }).forecast).toBe('2027-01-05');
+    });
+
     it('has no forecast when nothing closed lately or nothing remains', () => {
         expect(run({ tasks: [t('a')] }).forecast).toBeNull();
         expect(run({ tasks: [t('a', { statusType: 'close', updatedAt: at('2026-12-20T06:00:00Z') })] }).forecast).toBeNull();

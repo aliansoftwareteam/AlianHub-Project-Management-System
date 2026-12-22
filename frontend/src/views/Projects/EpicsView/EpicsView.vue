@@ -180,7 +180,7 @@ import EpicDetail from './EpicDetail.vue';
 import EpicRow from './EpicRow.vue';
 import EpicTimeline from './EpicTimeline.vue';
 import { epicIdFrom } from './epicDetail';
-import { EPIC_MODES, EPIC_SORTS, EPIC_STATUSES, EPIC_ZOOMS, NO_OWNER, filterEpics, placeAt, prefsKey, readPrefs, sortEpics, writePrefs } from './epicList';
+import { EPIC_MODES, EPIC_SORTS, EPIC_STATUSES, EPIC_ZOOMS, NO_OWNER, filterEpics, placeAt, placeNewAbove, prefsKey, readPrefs, sortEpics, writePrefs } from './epicList';
 
 defineOptions({ name: 'EpicsView' });
 
@@ -298,18 +298,26 @@ function startCreate() {
     else nextTick(() => createInput.value?.focus());
 }
 
-function createOnTimeline(fields) {
+/* `below` is the row the new epic goes right above; without it the server puts the epic on top. */
+async function createOnTimeline(fields, below) {
     if (creating.value) return;
     creating.value = true;
-    apiRequest('post', '/api/v2/epics', { ...fields, projectId: projectId.value, priority: 'medium', ownerUserId: userId?.value || undefined })
-        .then((response) => {
-            if (!ok(response)) return failed(response, 'Epics.save_failed');
-            epics.value = [...epics.value, response.data.data];
-            revealId.value = String(response.data.data._id);
-            return load();
-        })
-        .catch((error) => failed(error?.response, 'Epics.save_failed'))
-        .finally(() => { creating.value = false; });
+    try {
+        const { sortIndex, changes } = placeNewAbove(sortEpics(epics.value, 'manual'), below?._id);
+        if (changes.length && !(await saveOrder(changes))) return;
+        const response = await apiRequest('post', '/api/v2/epics', { ...fields, sortIndex, projectId: projectId.value, priority: 'medium', ownerUserId: userId?.value || undefined });
+        if (!ok(response)) {
+            failed(response, 'Epics.save_failed');
+            return;
+        }
+        epics.value = [...epics.value, response.data.data];
+        revealId.value = String(response.data.data._id);
+        load();
+    } catch (error) {
+        failed(error?.response, 'Epics.save_failed');
+    } finally {
+        creating.value = false;
+    }
 }
 
 const addTaskTo = (epic) => openQuickCreate({ projectId: projectId.value, epicId: String(epic._id) });
@@ -412,9 +420,7 @@ function deleteEpic() {
 }
 
 /* Moves are shown at once and written one by one; a refused write reloads the list as the server has it. */
-async function reorder(epic, toIndex) {
-    const changes = placeAt(sortEpics(epics.value, 'manual'), epic._id, toIndex);
-    if (!changes.length) return;
+async function saveOrder(changes) {
     const byId = new Map(changes.map((change) => [change._id, change.sortIndex]));
     epics.value = epics.value.map((row) => (byId.has(String(row._id)) ? { ...row, sortIndex: byId.get(String(row._id)) } : row));
     moving = true;
@@ -425,13 +431,20 @@ async function reorder(epic, toIndex) {
             const response = await apiRequest('put', `/api/v2/epics/${change._id}`, { sortIndex: change.sortIndex });
             if (!ok(response)) throw response;
         }
+        return true;
     } catch (error) {
         failed(error?.response || error, 'Epics.reorder_failed');
         reloadAfterMove = true;
+        return false;
     } finally {
         moving = false;
         if (reloadAfterMove) load();
     }
+}
+
+function reorder(epic, toIndex) {
+    const changes = placeAt(sortEpics(epics.value, 'manual'), epic._id, toIndex);
+    if (changes.length) saveOrder(changes);
 }
 
 function moveBy(epic, index, delta) {

@@ -89,7 +89,8 @@ const buildReport = ({ epic, tasks, history, zone, now = new Date() }) => {
     const closedLately = rows.filter((row) => row.doneDay && row.doneDay >= windowStart && row.doneDay <= today).length;
     const rate = closedLately / RATE_WINDOW;
     const remaining = rows.filter((row) => !row.doneDay).length;
-    const forecast = rate > 0 && remaining > 0 ? plusDays(zone, today, Math.ceil(remaining / rate)) : null;
+    // Whole numbers up to the one division: `remaining / rate` can land just above a whole day and add one.
+    const forecast = rate > 0 && remaining > 0 ? plusDays(zone, today, Math.ceil((remaining * RATE_WINDOW) / closedLately)) : null;
     return { from, to, today, due, days, rate, remaining, forecast, hasPoints: rows.some((row) => row.points > 0) };
 };
 

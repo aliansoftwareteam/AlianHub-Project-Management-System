@@ -140,7 +140,7 @@ function dateText(value) {
 }
 .tcc-epic:hover .tcc-epic__name { text-decoration: underline; }
 .tcc-epic:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
-.tcc-epic--archived { color: var(--ink-3); }
+.tcc-epic--archived { opacity: .75; }
 .tcc-epic__dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--epic-dot, var(--agent)); }
 .tcc-epic__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

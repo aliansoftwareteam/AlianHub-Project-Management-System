@@ -372,7 +372,7 @@ function deleteEpic() {
 .ed__dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--epic-color, var(--agent)); }
 .ed__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed__spacer { flex: 1; }
-.ed__menu-off { color: var(--ink-3); }
+.ed__menu-off { color: var(--ink-2); opacity: .55; }
 .ed__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font: var(--text-small); color: var(--ink); }
 .ed__owner { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .ed__archived { margin: 0; padding: 8px 12px; border-radius: var(--r-md, 6px); background: var(--fill); color: var(--ink-2); }

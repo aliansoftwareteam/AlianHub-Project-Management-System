@@ -110,6 +110,15 @@ const placeAt = (ordered, movedId, toIndex) => {
     return [...changes, { _id: String(moved._id), sortIndex: place }];
 };
 
+/* A new epic right above `belowId` of `ordered`: its own sortIndex, and the changes its neighbours need for that place to hold. */
+const placeNewAbove = (ordered, belowId) => {
+    const NEW = 'new';
+    const at = (ordered || []).findIndex((epic) => String(epic._id) === String(belowId));
+    if (at === -1) return { sortIndex: undefined, changes: [] };
+    const placed = placeAt([...ordered, { _id: NEW }], NEW, at);
+    return { sortIndex: placed.find((row) => row._id === NEW).sortIndex, changes: placed.filter((row) => row._id !== NEW) };
+};
+
 const prefsKey = (userId, projectId) => `epics.view.${userId || ''}.${projectId || ''}`;
 
 const readPrefs = (storage, key) => {
@@ -149,6 +158,7 @@ module.exports = {
     sortEpics,
     filterEpics,
     placeAt,
+    placeNewAbove,
     prefsKey,
     readPrefs,
     writePrefs,

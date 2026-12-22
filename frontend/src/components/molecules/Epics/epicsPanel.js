@@ -58,4 +58,18 @@ function searchEpics(epics, search) {
 
 const showsSearch = (epics) => (epics || []).length > SEARCH_FROM;
 
-module.exports = { PANEL_TABS, NO_EPIC, panelKey, readPanelOpen, writePanelOpen, chosenEpic, withEpicFilter, droppedTaskIds, searchEpics, showsSearch, isEpicRow };
+/* Where a dragged List row or Board card lies in its own list; vuedraggable marks each item it can drag. */
+function homeOf(element) {
+    const item = element && element.closest && element.closest('[data-draggable]');
+    const list = item && item.parentElement;
+    return list ? { item, list, index: [...list.children].indexOf(item) } : null;
+}
+
+/* The drag library moves the item into every group it crosses and leaves it in the last one when it is let go outside them.
+ * Back at the index it started from, the library sees no move and reports none. */
+function returnHome({ item, list, index }) {
+    const next = [...list.children].filter((child) => child !== item)[index] || null;
+    if (item.parentElement !== list || item.nextElementSibling !== next) list.insertBefore(item, next);
+}
+
+module.exports = { PANEL_TABS, NO_EPIC, panelKey, readPanelOpen, writePanelOpen, chosenEpic, withEpicFilter, droppedTaskIds, searchEpics, showsSearch, isEpicRow, homeOf, returnHome };

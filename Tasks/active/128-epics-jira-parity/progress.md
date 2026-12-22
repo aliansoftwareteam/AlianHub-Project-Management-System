@@ -48,11 +48,12 @@
   - [x] Dark mode and 390 px audit (`narrow-and-dark.spec.js`) on the panel, the timeline and the report
   - [x] Panel timed at 200 epics (12.1): first paint 6.4 ms against 16 ms, no request on open
 - [x] Last open items: dry run and backtest read `epicStatus`; the rule sentence says "the status was <status>"; Quick Create epic mode in the dark and 390 px audit; panel first paint under budget
+- [x] Second QA pass (API, browser, screens): 12 bugs, a finger drag onto the panel, and the 11 older frontend tests the epics commits had broken
 - [ ] Docs PR into `staging` after merges
 
 ## Last step
 
-All six PRs, the QA fixes and the PRD gap fixes committed locally on `feat/epics`, not pushed. Left: the docs PR after merges. Nothing else open in the PRD.
+All six PRs, the PRD gap fixes and the fixes of both QA passes committed locally on `feat/epics`, not pushed. Left: the docs PR after merges. Nothing else open in the PRD.
 
 ## Blockers
 
@@ -82,7 +83,7 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
 - PR 2: a click on a bar is a pointer release before the bar moved a whole day; a drag back to its place neither saves nor opens. A new epic is added to the list at once and its bar scrolled into view, then the list is read again.
 - PR 3: the panel is mounted by `Projects.vue` beside the view, not inside `ListView.vue` / `BoardView.vue` as section 10 says: inside them it would vanish whenever a filter left the view empty, and the click that undoes the filter is in the panel. "No epic" had no count at first; it was added on 2026-12-22.
 - PR 4: a saved Board view that never chose its card fields shows the epic too, as new and reset ones do (R14's default applies to any field a view has not set). `viewColumnsAndFields.spec.js` had not listed the Table's Epic column since 081; it does now.
-- Full frontend suite after PR 1–4 (and PR 5 in the tree): 60 failures in 19 files, the same 60 on a clean `HEAD` (phone hit-area, token, i18n-production and first-paint specs on this Windows machine); none is an epics test.
+- Full frontend suite after PR 1–4 (and PR 5 in the tree): 60 failures in 19 files, the same 60 on a clean `HEAD` (phone hit-area, token, i18n-production and first-paint specs on this Windows machine); none is an epics test. Corrected on 2026-12-22: that `HEAD` already held the epics commits. Against `6dcba8e35`, before them, 49 are old and 11 came from the epics work; those are fixed in the second QA pass.
 - PR 5: the report also returns `today`, `due`, `remaining` and `hasPoints`, which the chart needs; days after today up to the due date carry `null`, as the sprint burndown leaves unreached days. A task without `createdAt` is dated from its id. The forecast line is drawn for the task count only: R16 forecasts from tasks closed, not points.
 - PR 6: when the last open task leaves the epic or is deleted, the event goes out on a task still in the epic, not on the task that changed (R18 says the latter): the rule changes the epic of the task it runs on, and the task that left is no longer in it. Leaving is seen only when the bus saw the task before (its snapshot names the old epic), as with subtasks. `epicStatus` is read by the matcher, once per event and only when a rule on that trigger uses it; dry runs and backtests read stored tasks, which have no epic status, so they never match it. `tests/knowledge-file-ingest.test.js` crashes node (segfault, exit 139) on this machine before any test runs; it does not load any epics code.
 - QA (review plus a run of every PR on the e2e harness, its own server and a throwaway mongod on 27118; the cloud `.env` untouched). Fixed, each with a test:
@@ -109,3 +110,19 @@ Taken as proposed on 2026-12-21; the full text is in `task.md` section 5.
   - A rule on "status changed from X" now says "if the status was X" in its sentence, and the sentence reads back; this covers the epic reopen template and `reopened_priority`.
   - `narrow-and-dark.spec.js` covers Quick Create in Epic mode; both checks pass. On a phone it opens from the tab bar's "New task", as `c` does nothing there.
   - Panel first paint at 200 epics: 18 ms → 6.4 ms (no epics: 10 → 3.6 ms). A CPU profile showed most of it was `place()` reading `offsetTop` on mount, which laid out the whole page on the click; the ResizeObserver now places the panel after the browser's own layout, before paint. Opening the panel also no longer re-renders the project page or the view: the `v-if` sits in `EpicsPanelHost.vue`, and the width rule keys on `:has(> aside.esp)` instead of a class on the view component. Click to the first painted frame is about 10 ms with no epics and about 46 ms p50 at 200, since that frame also draws the next 25 rows.
+- Second QA pass (API script, browser scripts with pictures, the repo's suites; its own server and throwaway databases). Found and fixed, each with a test unless said:
+  - A task dropped on an epic past another group also took that group's status, and the status change was saved: the drag library moves the row into every list it crosses and leaves it in the last one. The panel now puts the row back in its own place while it is over the panel (`homeOf`, `returnHome` in `epicsPanel.js`), so the library reports no move.
+  - The same drag by a finger (a wide touch screen) sends no drag events, so the epic was never set and the status changed. The panel now follows the library's own `start` and `end` events and the finger.
+  - Two or more ticked Board cards could not be dragged onto an epic (R11): the Board shut every drag from two ticked on. It now lets them go to the open panel only; the columns still take none.
+  - The panel covered the toolbar when the page loaded slowly, as it only followed the page body's size; it now follows everything above the view.
+  - The panel's ⋯ menu shut on the click that opened it; the panel's search stayed after a change of project, with no field to clear it.
+  - The "+" between two timeline rows put the epic elsewhere when its neighbours had no `sortIndex` or the same one. It now goes through `placeNewAbove`, which numbers the neighbours first, as a drag does; `sortIndexBetween` is gone.
+  - On a phone the timeline cut the names to a letter, as "+ Task" kept its room while unseen. The report's tooltip was white on white in dark mode. Quick Create's Epic mode had a blank block under the summary (no unit test for these three: checked on screen).
+  - `PUT /epics/:id` had no limit on the description and stored an object as "[object Object]"; `POST` counted a name before trimming it, and made an epic in a project that does not exist or is in the trash (now 404). Create and edit share `nameFrom` and `descriptionFrom`.
+  - The forecast was a day late for some whole numbers (17 closed in 14 days, 17 left: 15 days, not 14), from dividing twice.
+  - At 1280 px the "Epics" button put the toolbar on two lines. The compact toolbar now starts at 1339 px instead of 1279. Between about 1200 and 1260 px the List's toolbar still takes two lines where it took one before the button.
+  - The 11 older frontend tests: faint `--ink-3` text in the epics screens, the "Epic" bulk action missing from `KEEP_ORDER` (so it went behind More first), and expectations that had not learnt the Epics tab and the Epic group.
+- Seen in that pass and left, none of it from the epics work: in the List a row dropped beside a task whose status was just changed elsewhere does not keep its place (`/api/v1/taskIndex` answers 400, "relevantIndex is required", as that task has no index yet); the grip of a List row cannot be used by a finger.
+- `tests/author-is-the-signed-in-person.test.js` made its epic in a project its fake database did not hold, so the new 404 broke it; it now has the project.
+- After the fixes: frontend suite 12,194 tests, 49 failing, all 49 from before the epics work (42 only on a CRLF checkout); conventions 492 of 492; the backend tests of the epics API pass.
+- Demo recorded as a video (14 steps, 16 checks, all passing); the file is about 7 MB and is kept out of git.

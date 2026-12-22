@@ -52,4 +52,51 @@ describe('creating an epic with a summary and a place', () => {
         expect((await create({ description: 'x'.repeat(10001) })).statusCode).toBe(400);
         expect((await create({ description: 'x'.repeat(10000) })).body.status).toBe(true);
     });
+
+    it.each([['an object', { $gt: '' }], ['a list', ['Checkout']], ['only spaces', '   '], ['121 characters', 'x'.repeat(121)]])('refuses a name that is %s', async (_, name) => {
+        const res = await create({ name });
+        expect([res.statusCode, res.body.statusText]).toEqual([400, 'A name up to 120 characters is required.']);
+    });
+
+    it('counts a name without the spaces around it', async () => {
+        expect((await create({ name: ` ${'x'.repeat(120)} ` })).body.data.name).toBe('x'.repeat(120));
+    });
+});
+
+describe('the project of a new epic', () => {
+    const epicsStored = () => (mockDb.store[SCHEMA_TYPE.EPICS] || []).length;
+
+    it('has to exist', async () => {
+        const res = await create({ projectId: oid() });
+        expect([res.statusCode, res.body.statusText, epicsStored()]).toEqual([404, 'Project not found.', 0]);
+    });
+
+    it('is not one in the trash, and may be an archived one', async () => {
+        project.deletedStatusKey = 1;
+        expect((await create({})).statusCode).toBe(404);
+        expect(epicsStored()).toBe(0);
+        project.deletedStatusKey = 2;
+        expect((await create({})).body.status).toBe(true);
+    });
+});
+
+describe('changing the name and the summary of an epic', () => {
+    let id;
+    const change = (body) => call('PUT /api/v2/epics/:id', { params: { id }, body });
+    const stored = () => mockDb.store[SCHEMA_TYPE.EPICS].find((row) => String(row._id) === id);
+    beforeEach(async () => { id = String((await create({ description: 'Pay faster' })).body.data._id); });
+
+    it('keeps to the limits a new epic has', async () => {
+        expect((await change({ description: 'x'.repeat(10001) })).body.statusText).toBe('A description up to 10000 characters is allowed.');
+        expect((await change({ name: 'x'.repeat(121) })).body.statusText).toBe('A name up to 120 characters is required.');
+        expect(stored()).toMatchObject({ name: 'Checkout', description: 'Pay faster' });
+        expect((await change({ description: 'x'.repeat(10000) })).body.data.description).toHaveLength(10000);
+    });
+
+    it('takes no object for a text, and empties the summary on null', async () => {
+        expect((await change({ name: { a: 1 } })).statusCode).toBe(400);
+        expect((await change({ description: { a: 1 } })).statusCode).toBe(400);
+        expect((await change({ description: null })).body.data.description).toBe('');
+        expect(stored().name).toBe('Checkout');
+    });
 });

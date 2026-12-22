@@ -136,7 +136,7 @@ import { useI18n } from 'vue-i18n';
 import { datesOf, progressOf } from './epicList';
 import { snappedBack } from '../GanttView/dragSnap';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
-import { DAY, PX_PER_DAY, newEpicDates, placeOf, shiftDates, sortIndexBetween, timelineOf, toDateInput } from './epicTimeline';
+import { DAY, PX_PER_DAY, newEpicDates, placeOf, shiftDates, timelineOf, toDateInput } from './epicTimeline';
 
 defineOptions({ name: 'EpicTimeline' });
 
@@ -322,8 +322,7 @@ function submitNew() {
     const name = newName.value.trim();
     if (!name || props.creating) return;
     const at = adding.value;
-    const sortIndex = typeof at === 'number' ? sortIndexBetween(rows.value[at - 1]?.epic, rows.value[at]?.epic) : undefined;
-    emit('create', { name, ...newEpicDates(now.value), ...(sortIndex !== undefined ? { sortIndex } : {}) });
+    emit('create', { name, ...newEpicDates(now.value) }, typeof at === 'number' ? rows.value[at]?.epic : undefined);
     newName.value = '';
     // Between two rows the gap is gone once the epic is in it; on top the input stays for the next one.
     if (typeof at === 'number') adding.value = null;
@@ -383,8 +382,9 @@ const tickLabel = (at) => new Date(at).toLocaleDateString(undefined, { day: prop
 }
 .et__name-text:hover { text-decoration: underline; }
 .et__name-text:focus-visible, .et__gap:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.et__add-task { flex: none; margin-left: auto; opacity: 0; }
-.et__row:hover .et__add-task, .et__row:focus-within .et__add-task { opacity: 1; }
+/* Out of the flow while unseen, so the name has the whole column. */
+.et__add-task { position: absolute; flex: none; margin-left: auto; opacity: 0; pointer-events: none; }
+.et__row:hover .et__add-task, .et__row:focus-within .et__add-task { position: relative; opacity: 1; pointer-events: auto; }
 .et__gap {
     position: absolute; top: 1px; left: 1px; z-index: 5;
     display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; padding: 0;
@@ -432,6 +432,7 @@ const tickLabel = (at) => new Date(at).toLocaleDateString(undefined, { day: prop
     .et__body { flex-direction: column; overflow: auto; }
     .et__main { flex: none; overflow: visible; overflow-x: auto; }
     .et__chart { --et-label: 120px; }
+    .et__add-task span { display: none; }
     .et__tray { width: auto; border-left: 0; border-top: 1px solid var(--hairline); }
 }
 </style>

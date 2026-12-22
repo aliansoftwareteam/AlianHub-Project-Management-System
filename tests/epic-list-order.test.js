@@ -1,4 +1,4 @@
-const { filterEpics, placeAt, prefsKey, readPrefs, sortEpics, writePrefs, NO_OWNER } = require('../frontend/src/views/Projects/EpicsView/epicList');
+const { filterEpics, placeAt, placeNewAbove, prefsKey, readPrefs, sortEpics, writePrefs, NO_OWNER } = require('../frontend/src/views/Projects/EpicsView/epicList');
 
 const epic = (name, extra = {}) => ({ _id: name, name, status: 'open', createdAt: '2026-01-01', ...extra });
 const names = (list) => list.map((row) => row.name);
@@ -81,6 +81,36 @@ describe('placing an epic in the manual order', () => {
         const changes = new Map(placeAt(legacy, 'C', 1).map((row) => [row._id, row.sortIndex]));
         const after = legacy.map((row) => (changes.has(row._id) ? { ...row, sortIndex: changes.get(row._id) } : row));
         expect(names(sortEpics(after, 'manual'))).toEqual(['A', 'C', 'B']);
+    });
+});
+
+describe('placing a new epic above another', () => {
+    const numbered = (...places) => places.map((sortIndex, i) => epic('ABC'[i], { sortIndex, createdAt: `2026-01-0${i + 1}` }));
+
+    it('takes the room between two numbered epics and moves nothing else', () => {
+        expect(placeNewAbove(numbered(1000, 2000, 3000), 'B')).toEqual({ sortIndex: 1500, changes: [] });
+        expect(placeNewAbove(numbered(-1000, -999), 'B')).toEqual({ sortIndex: -999.5, changes: [] });
+    });
+
+    it.each([
+        ['numbered', numbered(1000, 2000, 3000)],
+        ['never numbered', numbered(undefined, undefined, undefined)],
+        ['numbered alike', numbered(1, 1, 1)],
+        ['numbered at the top only', numbered(1000, undefined, undefined)],
+    ])('stays right above it in a list that is %s', (_, ordered) => {
+        ['A', 'B', 'C'].forEach((below, at) => {
+            const { sortIndex, changes } = placeNewAbove(ordered, below);
+            const moved = new Map(changes.map((row) => [row._id, row.sortIndex]));
+            const after = ordered.map((row) => (moved.has(row._id) ? { ...row, sortIndex: moved.get(row._id) } : row));
+            const expected = ['A', 'B', 'C'];
+            expected.splice(at, 0, 'New');
+            expect(names(sortEpics([...after, epic('New', { sortIndex, createdAt: '2026-06-01' })], 'manual'))).toEqual(expected);
+        });
+    });
+
+    it('leaves the place to the server when it goes above nothing', () => {
+        expect(placeNewAbove(numbered(1000), undefined)).toEqual({ sortIndex: undefined, changes: [] });
+        expect(placeNewAbove([], 'A')).toEqual({ sortIndex: undefined, changes: [] });
     });
 });
 

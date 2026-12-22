@@ -70,7 +70,7 @@ describe('creating epics on the timeline', () => {
         expect(wrapper.findAll('[data-gap]').map((gap) => gap.attributes('data-gap'))).toEqual(['1', '2']);
         await wrapper.find('[data-gap="2"]').trigger('click');
         await type('[data-add="gap"]', 'Between');
-        expect(created()).toEqual([{ name: 'Between', startDate: '2026-12-18', dueDate: '2026-12-31', sortIndex: 2500 }]);
+        expect(wrapper.emitted('create')).toEqual([[{ name: 'Between', startDate: '2026-12-18', dueDate: '2026-12-31' }, EPICS[2]]]);
         expect(wrapper.find('[data-add="gap"]').exists()).toBe(false);
         await wrapper.setProps({ canInsert: false });
         expect(wrapper.find('[data-gap]').exists()).toBe(false);

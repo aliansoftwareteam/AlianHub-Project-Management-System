@@ -3,7 +3,7 @@ const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries"
 const mongoose = require("mongoose");
 const logger = require("../../Config/loggerConfig");
 const socketEmitter = require('../../event/socketEventEmitter');
-const { validateEpicInput, validateAssignInput, isObjectIdString, isHexColor, EPIC_STATUSES, EPIC_PRIORITIES, MAX_NAME_LENGTH, parseEpicDates, EPIC_STATE, ARCHIVABLE_STATUSES, isArchivable, isSortIndex, sortIndexOnTop, byManualOrder } = require('./helpers/epicRules');
+const { nameFrom, descriptionFrom, validateEpicInput, validateAssignInput, isObjectIdString, isHexColor, EPIC_STATUSES, EPIC_PRIORITIES, parseEpicDates, EPIC_STATE, ARCHIVABLE_STATUSES, isArchivable, isSortIndex, sortIndexOnTop, byManualOrder } = require('./helpers/epicRules');
 const { getRoleType } = require('../../Config/permissionGuard');
 const { isPrivileged } = require('../../Config/roleTypes');
 const { hiddenSprintFilter } = require('../Sprints/helpers/sprintVisibility');
@@ -29,6 +29,12 @@ const findEpic = (companyId, id, projection) => MongoDbCrudOpration(companyId, {
     type: SCHEMA_TYPE.EPICS,
     data: [{ _id: new mongoose.Types.ObjectId(id), deletedStatusKey: notDeleted }, projection],
 }, 'findOne');
+
+/* A project in the trash takes no new epic. */
+const hasProject = async (companyId, id) => Boolean(await MongoDbCrudOpration(companyId, {
+    type: SCHEMA_TYPE.PROJECTS,
+    data: [{ _id: new mongoose.Types.ObjectId(id), deletedStatusKey: { $ne: 1 } }, { _id: 1 }],
+}, 'findOne'));
 
 /* Why `ownerUserId` cannot own an epic of this project, or '' when it is empty or names someone who can. */
 const ownerRefusal = async (companyId, projectId, ownerUserId) => {
@@ -121,6 +127,7 @@ exports.createEpic = async (req, res) => {
         if (!dateCheck.valid) {
             return res.status(400).send({ status: false, statusText: dateCheck.reason });
         }
+        if (!(await hasProject(companyId, projectId))) return res.status(404).send({ status: false, statusText: 'Project not found.' });
         const refusal = await ownerRefusal(companyId, projectId, ownerUserId);
         if (refusal) return res.status(400).send({ status: false, statusText: refusal });
         const [lowest] = placed ? [] : await MongoDbCrudOpration(companyId, {
@@ -130,8 +137,8 @@ exports.createEpic = async (req, res) => {
         const created = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.EPICS,
             data: {
-                name: String(name).trim(),
-                description: description ? String(description) : '',
+                ...nameFrom(name),
+                ...descriptionFrom(description),
                 ProjectID: new mongoose.Types.ObjectId(projectId),
                 color: color || '#7b68ee',
                 status: 'open',
@@ -212,16 +219,13 @@ exports.updateEpic = async (req, res) => {
         if (!stored) return res.status(404).send({ status: false, statusText: NOT_FOUND });
         if (stored.deletedStatusKey === EPIC_STATE.ARCHIVED) return res.status(409).send({ status: false, statusText: IS_ARCHIVED });
         const update = {};
-        if (name !== undefined) {
-            const trimmed = String(name === null ? '' : name).trim();
-            if (!trimmed || trimmed.length > MAX_NAME_LENGTH) return res.status(400).send({ status: false, statusText: `A name up to ${MAX_NAME_LENGTH} characters is required.` });
-            update.name = trimmed;
-        }
+        const texts = { ...(name === undefined ? {} : nameFrom(name)), ...(description === undefined ? {} : descriptionFrom(description)) };
+        if (texts.reason) return res.status(400).send({ status: false, statusText: texts.reason });
+        Object.assign(update, texts);
         if (color !== undefined) {
             if (!isHexColor(color)) return res.status(400).send({ status: false, statusText: 'color must be a #rrggbb hex value.' });
             update.color = color;
         }
-        if (description !== undefined) update.description = description === null ? '' : String(description);
         if (status !== undefined) {
             if (!EPIC_STATUSES.includes(status)) return res.status(400).send({ status: false, statusText: 'Invalid status.' });
             update.status = status;

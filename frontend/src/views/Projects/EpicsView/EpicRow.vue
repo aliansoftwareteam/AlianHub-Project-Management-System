@@ -124,8 +124,8 @@ const dates = computed(() => datesOf(props.epic, t));
 .epic-row:hover { background: var(--surface-hover); }
 .epic-row.is-editing { display: block; padding: 4px 16px; }
 .epic-row.is-dragging { opacity: .5; }
-.epic-row__menu-off { color: var(--ink-3); }
-.epic-row__grip { grid-column: 1; padding: 0; color: var(--ink-3); cursor: grab; }
+.epic-row__menu-off { color: var(--ink-2); opacity: .55; }
+.epic-row__grip { grid-column: 1; padding: 0; color: var(--ink-2); cursor: grab; }
 .epic-row__dot {
     grid-column: 2;
     width: 10px;

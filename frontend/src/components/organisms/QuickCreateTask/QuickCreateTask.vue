@@ -664,7 +664,8 @@ onBeforeUnmount(() => clearTimeout(doneTimer));
 .qct__name::placeholder { color: var(--ink-2); }
 .qct__name[aria-invalid="true"] { box-shadow: inset 0 -2px 0 var(--danger); }
 .qct__where { display: flex; flex-wrap: wrap; gap: 8px; }
-.qct__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 180px; margin: 0; }
+.qct__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
+.qct__where .qct__field { flex: 1 1 180px; }
 .qct__label { font: 500 11px/1 var(--font-ui); color: var(--ink-label); }
 .qct__select, .qct__chip select, .qct__chip input {
     font: 400 12.5px/1.2 var(--font-ui); color: var(--ink); background: transparent; border: 0; outline: none; min-width: 0;

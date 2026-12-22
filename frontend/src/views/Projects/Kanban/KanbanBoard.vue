@@ -48,7 +48,8 @@
                     <Draggable
                         class="kanban-cards"
                         :list="column.tasksArray"
-                        :group="{ name: 'tasks', put: (to, from, card) => !column.dropDisabled && groupTakesTask(column, card?.dataset?.taskType) }"
+                        :group="{ name: 'tasks', put: (to, from, card) => !manyTicked && !column.dropDisabled && groupTakesTask(column, card?.dataset?.taskType) }"
+                        :sort="!manyTicked"
                         item-key="id"
                         @change="updateEvent($event, column)"
                         @scroll="checkScroll($event, column)"
@@ -193,6 +194,7 @@ const subtasks = useSubtaskTree({
     searched: inject("searchedTask", ref(false))
 });
 const subtaskFor = ref("");
+const epicsPanel = inject("epicsPanel", null);
 provide("boardSubtaskTree", {
     ...subtasks,
     subtaskFor,
@@ -204,6 +206,7 @@ provide("boardSubtaskTree", {
 });
 
 // Computed properties
+const manyTicked = computed(() => selection.count.value >= 2);
 const isDisabled = computed(() => {
     // 12e keeps drag on the phone; the 250ms touch delay above lets a swipe
     // scroll the column instead of picking a card up.
@@ -211,7 +214,8 @@ const isDisabled = computed(() => {
     const shouldDisableOnPermission = (checkPermission('task.task_list', projectData.value?.isGlobalPermission) !== true || checkPermission(dropRight, projectData.value?.isGlobalPermission) !== true);
     const shouldDisableOnArchive = (showArchiveVar.value !== false);
     // With two or more cards selected, moving goes through the bulk bar, so a drag never means "move all".
-    const shouldDisableOnMultiSelect = selection.count.value >= 2;
+    // The Epics panel takes them all in one drop; the columns still take none.
+    const shouldDisableOnMultiSelect = manyTicked.value && !epicsPanel?.open.value;
     const finalDisabled = shouldDisableOnPermission || shouldDisableOnArchive || shouldDisableOnMultiSelect;
     return finalDisabled;
 });
