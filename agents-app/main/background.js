@@ -20,7 +20,7 @@ const { startJob } = require('./claude/runner');
 const { createJobStore } = require('./jobs/jobStore');
 const { createJobLoop } = require('./jobs/jobLoop');
 const { createCloseUp } = require('./jobs/closeUp');
-const { createTalk } = require('./jobs/talk');
+const { createTalk, askTeamId } = require('./jobs/talk');
 const { createFreeTalk } = require('./jobs/freeTalk');
 const { createQuestions } = require('./jobs/questions');
 const { clampAtOnce } = require('./claude/team');
@@ -154,6 +154,7 @@ const smallState = () => {
     phase: state.phase, paused: Boolean(jobs.paused), jobPhase: jobs.phase, agentName: (busy && busy.name) || jobs.agentName || null,
     note: (jobs.team && (jobs.team.note || jobs.team.taskName)) || '', line: busy ? busy.line : '', members,
     liveTeamId: (jobs.team && jobs.team.teamId) || null,
+    jobLive: Boolean(jobs.team && jobs.team.runId && jobs.team.runId === jobs.runId),
     teams: ((state.teams && state.teams.list) || []).map((item) => ({ _id: String(item._id || ''), name: item.name || '' })),
     questions: ((state.questions && state.questions.list) || []).map((q) => ({ proposalId: q.proposalId, title: q.title || '', agentName: q.agentName || '' })),
     shortcut: state.shortcut, motion: state.motion,
@@ -855,9 +856,8 @@ ipcMain.handle('small:question', (event, proposalId) => {
 });
 ipcMain.handle('small:ask', (event, text, teamId) => {
   if (!fromSmall(event) || typeof text !== 'string' || text.length > 4000 || state.phase !== 'connected') return { outcome: 'refused' };
-  const live = state.jobs.team && state.jobs.team.teamId;
-  const team = OBJECT_ID.test(String(teamId)) ? String(teamId) : (live || null);
-  return talk.send({ to: 'lead', text, teamId: team, name: '' });
+  const chosen = OBJECT_ID.test(String(teamId)) ? String(teamId) : null;
+  return talk.send({ to: 'lead', text, teamId: askTeamId(chosen, state.jobs), name: '' });
 });
 ipcMain.handle('small:everyone', (event) => (fromSmall(event) ? talk.quick('everyone', { to: 'lead' }) : { outcome: 'refused' }));
 ipcMain.handle('small:pause', (event) => (fromSmall(event) ? pauseEveryone() : null));

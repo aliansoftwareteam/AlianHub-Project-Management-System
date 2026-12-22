@@ -550,6 +550,31 @@
     return el('li', {}, [card]);
   };
 
+  /* A job given to one agent has no team, so it gets a card of its own while it runs. */
+  const soloCard = () => {
+    const jobs = current.jobs || {};
+    const team = jobTeam();
+    if (!team || !team.runId || team.runId !== jobs.runId || team.teamId) return null;
+    const roster = Array.isArray(team.roster) ? team.roster : [];
+    const agent = roster.find((m) => m.role === 'lead') || roster[0] || {};
+    const name = agent.name || jobs.agentName || '';
+    const working = jobs.phase === 'working';
+    let line = t('teams.lineResting');
+    if (working) line = live && live.runId === team.runId ? t(live.team.title.key, live.team.title.params) : t('teams.lineWorking');
+    const card = el('button', { className: 'team-card', type: 'button', 'aria-label': t('teams.openSolo', { name, line }) }, [
+      el('span', { className: 'team-card__crew', 'aria-hidden': 'true' }, [avatarNode(name, { lead: true, size: 'sm' })]),
+      el('span', { className: 'team-card__name', 'aria-hidden': 'true', text: name }),
+      working
+        ? el('span', { className: 'team-card__pills', 'aria-hidden': 'true' }, [el('span', { className: 'pill pill--work', text: line })])
+        : el('span', { className: 'team-card__line', 'aria-hidden': 'true', text: line }),
+    ]);
+    card.addEventListener('click', () => {
+      viewTeamId = null;
+      go('team');
+    });
+    return el('li', {}, [card]);
+  };
+
   const teamsTitle = () => {
     const jobs = current.jobs || {};
     const teams = current.teams || {};
@@ -565,10 +590,10 @@
     const teams = current.teams || { phase: 'idle', list: [] };
     byId('agents-title').textContent = teamsTitle();
     const grid = byId('teams-grid');
-    const key = JSON.stringify([teams.list, current.jobs && current.jobs.phase, current.jobs && current.jobs.waiting, liveTeamId(), live && live.team.title]);
+    const key = JSON.stringify([teams.list, current.jobs && current.jobs.phase, current.jobs && current.jobs.waiting, liveTeamId(), jobTeam() && jobTeam().runId, live && live.team.title]);
     if (grid.dataset.key !== key) {
       grid.dataset.key = key;
-      grid.replaceChildren(...teams.list.map(teamCard));
+      grid.replaceChildren(...[soloCard(), ...teams.list.map(teamCard)].filter(Boolean));
     }
     let status = '';
     if (teams.phase === 'loading') status = t('teams.loading');
@@ -1221,7 +1246,9 @@
     const team = teamList().find((item) => idOf(item) === viewTeamId) || teamList().find((item) => idOf(item) === liveTeamId());
     const members = team && Array.isArray(team.agents) ? team.agents : [];
     if (members.length) return members.map((m) => (m.role === 'lead' ? { value: 'lead', name: t('talk.lead') } : { value: idOf(m), name: m.name || '' }));
-    return rosterNow().map((m) => (m.role === 'lead' ? { value: 'lead', name: t('talk.lead') } : { value: m.agentId, name: m.name || '' }));
+    const roster = rosterNow();
+    if (roster.length === 1 && !liveTeamId()) return [{ value: 'lead', name: roster[0].name || t('talk.lead') }];
+    return roster.map((m) => (m.role === 'lead' ? { value: 'lead', name: t('talk.lead') } : { value: m.agentId, name: m.name || '' }));
   };
 
   const renderTalkTo = () => {
@@ -1781,7 +1808,9 @@
     pages.wire();
     setup.wire();
     window.agents.onGo((page) => {
-      if (PAGES[page] && current && current.phase === 'connected' && current.setupDone) go(page);
+      if (!PAGES[page] || !current || current.phase !== 'connected' || !current.setupDone) return;
+      if (page === 'team' && jobTeam()) viewTeamId = null;
+      go(page);
     });
     window.agents.onTryOut((snapshot) => {
       if (current) current = { ...current, tryOut: snapshot };

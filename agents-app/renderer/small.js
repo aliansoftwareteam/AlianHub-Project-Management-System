@@ -86,7 +86,7 @@
     const keys = state.shortcut && state.shortcut.ok && state.shortcut.accelerator;
     byId('ask-foot').textContent = keys ? t('small.footnote', { keys: keysWords(state.shortcut.accelerator) }) : t('small.footnoteNone');
     const select = byId('ask-to');
-    const showTeams = !state.liveTeamId && state.teams.length > 1;
+    const showTeams = !state.jobLive && state.teams.length > 1;
     byId('ask-to-row').hidden = !showTeams;
     const options = state.teams.map((team) => `${team._id}|${team.name}`).join(',');
     if (select.dataset.key !== options) {

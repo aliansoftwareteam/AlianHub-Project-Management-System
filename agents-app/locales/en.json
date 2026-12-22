@@ -346,6 +346,7 @@
     "lineJobs": "{count} jobs open",
     "lineOneJob": "One job open",
     "open": "{name}: {line}. Open the team",
+    "openSolo": "{name}: {line}. Open the job",
     "agentsTitle": "Your agents",
     "give": {
       "label": "What do you need done?",

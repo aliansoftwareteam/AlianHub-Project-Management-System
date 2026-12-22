@@ -22,6 +22,13 @@ const commandOf = (text, words = strings) => {
   return Object.keys(commands).find((name) => (commands[name] || []).some((phrase) => normalise(phrase) === said)) || null;
 };
 
+/* While a job runs, the tray's words go to it, with a team or on its own; only with no job do they give the chosen team a new one. */
+const askTeamId = (chosen, jobs = {}) => {
+  const team = jobs.team && jobs.team.runId && jobs.team.runId === jobs.runId ? jobs.team : null;
+  if (team) return team.teamId ? String(team.teamId) : null;
+  return chosen || null;
+};
+
 const passOnText = (member, text) => `The person asks you to pass this on to your helper "${member.key}" (${member.name}) at its next step, and to use it in the result: ${text}`;
 const stoppedText = (member) => `The person stopped your helper "${member.key}" (${member.name}). Decide how to go on: give its part to another helper, do it yourself, or ask the person. Say in one line what you chose.`;
 const changeText = (words) => `The person answered your question with "Change it". Their words: ${words}\nMake a new version that follows them and ask again. The earlier version can no longer be approved.`;
@@ -284,4 +291,4 @@ const createTalk = ({
   return { send, quick, relay, stopAgent, step, everyoneText, snapshot, clear, freeSettled };
 };
 
-module.exports = { TEXT_MAX, commandOf, createTalk };
+module.exports = { TEXT_MAX, commandOf, askTeamId, createTalk };
