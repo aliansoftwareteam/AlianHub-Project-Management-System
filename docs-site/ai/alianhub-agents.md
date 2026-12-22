@@ -49,7 +49,7 @@ When an agent wants to change something in AlianHub, it asks you first.
 
 - The question shows in **Needs you**, in AlianHub's Inbox, and as a Windows message.
 - Answer with **Yes**, **Change it** or **No**. Answer in one place and the question closes everywhere.
-- In **Quiet hours** (8 pm to 9 am unless you change them) there is no sound and no pop-up. They still work, and the questions wait for you.
+- In **Quiet hours** (20:00 to 09:00 unless you change them) there is no sound and no pop-up. They still work, and the questions wait for you.
 - When your computer is locked, the Windows message shows no client text.
 
 You can also press **Ctrl, Shift and Space** in any program to ask your team something. Change the keys in **Settings**. If another program already uses them, the app says so.
