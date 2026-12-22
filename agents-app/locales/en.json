@@ -628,6 +628,8 @@
     "done": "Done. It is gone from AlianHub’s Inbox too.",
     "declined": "Skipped. Nothing was done.",
     "changed": "Your words went back. The new version comes as a new question.",
+    "changeWorking": "Working on your change. The new version comes as a new question.",
+    "changeLater": "Your change will be done when this PC is on and your team can work. The new version comes as a new question.",
     "closedElsewhere": "This was already answered or changed elsewhere.",
     "failedAnswer": "That did not reach AlianHub. The question is still open.",
     "notAllowed": "AlianHub did not allow this answer.",

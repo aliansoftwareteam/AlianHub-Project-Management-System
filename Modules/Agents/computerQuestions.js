@@ -45,17 +45,19 @@ const ownProposal = async (companyId, ownerId, proposalId) => {
     return { proposal: p, run };
 };
 
-/* "Change it": the old version is closed for good and the PC is told the person's words, so its agent files a new one. */
+/* "Change it": the old version is closed for good. A job still running is told the words; an ended one gets a new job. */
 const change = async (companyId, { userId, personName, proposalId, words, ip }) => {
     const text = computerRuns().textOf(words, WORDS_MAX + 1);
     if (!text || text.length > WORDS_MAX) return { error: REFUSAL.WORDS, status: 400, code: 'words' };
     const own = await ownProposal(companyId, userId, proposalId);
     if (own.error) return own;
+    const later = require('./computerChange');
+    if (later.isEnded(own.run)) return later.queue(companyId, { userId, personName, proposal: own.proposal, run: own.run, words: text, ip });
     const out = await require('./proposals').supersede(companyId, proposalId, { decider: { kind: 'human', userId: String(userId), personName: personName || '' }, words: text, ip });
     if (out.error) return out;
     const runId = String(own.run._id);
     computerRuns().tellOwner(companyId, userId, NOTE.CHANGE, { proposalId: String(proposalId), runId, agentId: String(own.proposal.agentId || ''), words: text });
-    return { proposalId: String(proposalId), status: out.proposal.status, runId, agentId: String(own.proposal.agentId || '') };
+    return { proposalId: String(proposalId), status: out.proposal.status, queued: false, runId, agentId: String(own.proposal.agentId || '') };
 };
 
 const bodyOf = (params) => {
@@ -88,9 +90,9 @@ const questionOf = async (companyId, row) => {
         proposalId: String(p._id), runId: String(p.runId), agentId: String(p.agentId || ''), agentName: shown.agentName,
         text: [shown.what, ...details].join('\n\n'), title: shown.what, why: shown.why,
         where: await whereOf(companyId, p),
+        yesKind: require('./yesKind').ofProposal(p),
         undoable: typeof p.undoable === 'boolean' ? p.undoable : proposals.undoableOf(p.changes),
         createdAt: p.createdAt || null,
-        yesKind: require('./yesKind').ofProposal(p),
     };
 };
 

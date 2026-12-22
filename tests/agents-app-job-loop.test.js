@@ -92,6 +92,22 @@ describe('the job loop', () => {
         expect(store.get()).toBeNull();
     });
 
+    it('runs a "Change it" job like any other, with the first request and the person\'s change in its prompt', async () => {
+        const change = { proposalId: 'p1', fromRunId: 'r0', words: 'Make it two lines.', was: 'Writer wants to post its answer on the task' };
+        const server = fakeServer([queued('r1', { trigger: 'change', note: 'Write the intro.', change })]);
+        const claude = fakeClaude([{ outcome: OUTCOME.DONE, text: 'Two lines now.' }]);
+        const { loop } = makeLoop({ server, claude });
+        await loop.start();
+        await new Promise((r) => setImmediate(r));
+        const { prompt } = claude.started[0].options;
+        expect(prompt).toMatch(/task-r1/);
+        expect(prompt).toMatch(/The message that started this job: Write the intro\./);
+        expect(prompt).toMatch(/What you asked: Writer wants to post its answer on the task/);
+        expect(prompt).toMatch(/"Change it"\. Their words: Make it two lines\./);
+        expect(server.states).toEqual([{ id: 'r1', state: 'working' }, { id: 'r1', state: 'done', result: 'Two lines now.' }]);
+        expect(promptFor(queued('r2'))).not.toMatch(/Change it/);
+    });
+
     it('tells Claude not to post the comment itself', () => {
         expect(promptFor(queued('r1'))).toMatch(/Do not post your result as a comment yourself/);
         expect(promptFor(queued('r1'))).toMatch(/task-r1/);

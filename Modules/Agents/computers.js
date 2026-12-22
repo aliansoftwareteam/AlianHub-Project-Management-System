@@ -110,6 +110,22 @@ const endSession = async (ownerId, sessionId) => {
 
 /* `caller` is { uid, privileged }: the owner removes their own PC, a workspace owner or admin anyone's. Someone
  * else's PC answers as not found, so a member learns nothing about another's computers. */
+/* A queued job pinned to this PC (a "Change it" job) could never be taken by another one, so it ends with the PC. */
+const PINNED_OUTCOME = 'computer_removed';
+const endPinnedJobs = async (companyId, computerId) => {
+    const runs = require('./runs');
+    const pinned = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.AGENT_RUNS, data: [{ forComputerId: String(computerId), status: runs.STATUS.QUEUED }, '_id'],
+    }, 'find');
+    const ended = [];
+    for (const row of pinned || []) {
+        // eslint-disable-next-line no-await-in-loop
+        const run = await runs.finish(companyId, row._id, { status: runs.STATUS.SKIPPED, outcome: PINNED_OUTCOME, onlyIf: runs.STATUS.QUEUED });
+        if (run) ended.push(String(row._id));
+    }
+    return ended;
+};
+
 const remove = async (companyId, { id, caller, now = new Date() }) => {
     if (!OBJECT_ID.test(String(id || ''))) return { error: REFUSAL.NOT_FOUND, status: 404 };
     const row = await query(companyId, [{ _id: oid(id) }], 'findOne');
@@ -121,7 +137,11 @@ const remove = async (companyId, { id, caller, now = new Date() }) => {
     tell(companyId, removed);
     const computerRuns = require('./computerRuns');
     computerRuns.tellOwner(companyId, removed.ownerId, computerRuns.NOTE.REMOVED, { computerId: String(removed._id) });
-    return { computer: { _id: String(removed._id), removedAt: removed.removedAt } };
+    const skipped = await endPinnedJobs(companyId, removed._id).catch((e) => {
+        logger.error(`[agent-computers] ${removed._id}: its pinned jobs were not ended: ${e.message}`);
+        return [];
+    });
+    return { computer: { _id: String(removed._id), removedAt: removed.removedAt }, skippedRunIds: skipped };
 };
 
-module.exports = { ONLINE_MS, COMPUTER, REFUSAL, RENAME_MAX, register, list, alive, rename, remove, viewOf };
+module.exports = { PINNED_OUTCOME, ONLINE_MS, COMPUTER, REFUSAL, RENAME_MAX, register, list, alive, rename, remove, viewOf };

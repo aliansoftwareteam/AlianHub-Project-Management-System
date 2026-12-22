@@ -52,7 +52,7 @@ const createQuestions = ({ api, computerId, relay = () => 'ended', onChange = ()
     return { outcome: answered.outcome };
   };
 
-  /* "Change it": the old question closes for good and the person's words go to the agent that asked. */
+  /* "Change it": the old question closes for good. A running job gets the words; for an ended one the server queues a new job. */
   const change = async (proposalId, words) => {
     const said = String(words || '').trim();
     if (!said || said.length > WORDS_MAX) return { outcome: 'refused', code: 'words' };
@@ -66,6 +66,7 @@ const createQuestions = ({ api, computerId, relay = () => 'ended', onChange = ()
       return { outcome: sent.outcome, code: sent.code };
     }
     drop(proposalId);
+    if (sent.data && sent.data.queued === true) return { outcome: 'ok', queued: true, runId: sent.data.runId || null };
     const relayed = await relay({ runId: asked.runId, agentId: asked.agentId, words: said, name: asked.agentName });
     return { outcome: 'ok', relayed };
   };

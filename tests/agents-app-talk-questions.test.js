@@ -261,6 +261,16 @@ describe('F11: what needs you', () => {
         expect(relay).toHaveBeenCalledWith({ runId: RUN, agentId: SCOUT_ID, words: 'Say it more warmly.', name: 'Scout' });
     });
 
+    it('"Change it" on a question whose job has ended relays nothing: the server queued a new job', async () => {
+        const api = fakeQuestionsApi([question(P1)]);
+        api.changeProposal.mockResolvedValue({ outcome: 'ok', data: { proposalId: P1, status: 'superseded', queued: true, runId: 'r-new' } });
+        const relay = jest.fn(() => 'ended');
+        const questions = createQuestions({ api, computerId: () => 'pc1', relay });
+        await questions.refresh();
+        expect(await questions.change(P1, 'Two lines.')).toEqual({ outcome: 'ok', queued: true, runId: 'r-new' });
+        expect(relay).not.toHaveBeenCalled();
+        expect(questions.count()).toBe(0);
+    });
 
     it('relays words changed elsewhere, to the helper through the lead', async () => {
         const jobs = fakeJobs();

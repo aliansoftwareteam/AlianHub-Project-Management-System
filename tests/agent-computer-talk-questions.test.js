@@ -182,12 +182,17 @@ describe('F11 — questions of the person\'s jobs', () => {
         expect(proposals.undoableOf([{ action: 'task.update', params: {}, rating: { write: true, reversible: false, scope: 'task', money: false } }])).toBe(false);
     });
 
-    it('"Change it" closes the old version for good and sends the words to the PC', async () => {
-        const { run, proposalId } = await askedRun();
+    it('"Change it" closes the old version for good and sends the words to the PC while the job runs', async () => {
+        const run = await takenRun();
+        const asked = await proposals.create(CID, {
+            agent: agentRow(WRITER), runId: String(run._id), computerId: pcA, taskId: TASK_ID, projectId: PROJECT,
+            what: 'Writer wants to comment on a task', changes: [{ action: 'task.comment', params: { taskId: TASK_ID, body: 'Hello' } }],
+        });
+        const proposalId = String(asked._id);
         socketEmitter.emit.mockClear();
         const r = await changeIt(proposalId, 'Say it in one line.');
         expect(r.code).toBe(200);
-        expect(r.body.data).toEqual({ proposalId, status: 'superseded', runId: String(run._id), agentId: WRITER });
+        expect(r.body.data).toEqual({ proposalId, status: 'superseded', queued: false, runId: String(run._id), agentId: WRITER });
         expect(notes('proposal.change')).toEqual([expect.objectContaining({ userId: ANNA, proposalId, runId: String(run._id), agentId: WRITER, words: 'Say it in one line.' })]);
         expect(notes('proposal.changed')).toEqual([expect.objectContaining({ userId: ANNA, proposalId, status: 'superseded' })]);
         expect(await proposals.approve(CID, proposalId, { decider: { kind: 'human', userId: ANNA }, isPrivileged: false })).toMatchObject({ status: 409 });

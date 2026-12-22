@@ -41,7 +41,7 @@ exports.listQuestions = handle('listQuestions', async (req, res, companyId) => a
 /* POST /api/v2/agents/proposals/:id/change  body: { words } */
 exports.changeProposal = handle('changeProposal', async (req, res, companyId) => {
     const out = await computerQuestions.change(companyId, { userId: req.uid, proposalId: req.params.id, words: (req.body || {}).words, ip: req.ip || '' });
-    return answer(res, out, 'Sent back to the agent. Its new version comes as a new question.');
+    return answer(res, out, out && out.queued ? 'A new job on your computer will make the change. Its new version comes as a new question.' : 'Sent back to the agent. Its new version comes as a new question.');
 });
 
 /* GET /api/v2/agents/apps */

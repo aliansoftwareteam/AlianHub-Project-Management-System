@@ -1348,6 +1348,12 @@ const schema = {
         offlineToldAt: { type: Date, required: false },
         // [{ from: person | agent, agentId, agentName, text, at }] — the person's talk with the job's team, read by the run's owner alone (Agents/computerTalk.js)
         talk: { type: Array, default: undefined, required: false },
+        // A "Change it" job (Agents/computerChange.js): only this PC may take it; the question it changes, the job that asked, the person's words and what was asked.
+        forComputerId: { type: String, required: false },
+        changeOf: { type: String, required: false },
+        fromRunId: { type: String, required: false },
+        changeWords: { type: String, required: false },
+        changeWas: { type: String, required: false },
     },
     // Modules/Agents/schedules — when an L3 agent runs a report, and as whom
     agentSchedules: {

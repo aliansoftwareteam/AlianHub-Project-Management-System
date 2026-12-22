@@ -1027,6 +1027,12 @@
     if (where === 'talk') renderTalk();
   };
 
+  const changeQueuedKey = () => {
+    const jobs = current.jobs || {};
+    const canWork = current.phase === 'connected' && !jobs.paused && !['off', 'notReady', 'resting'].includes(jobs.phase);
+    return canWork ? 'needs.changeWorking' : 'needs.changeLater';
+  };
+
   const sendChange = async (q, words, where, field) => {
     if (!words.trim()) {
       field.focus();
@@ -1035,7 +1041,7 @@
     const res = await window.agents.changeQuestion(q.proposalId, words);
     const outcome = res && res.outcome;
     let key = ANSWER_WORDS[outcome] || 'needs.failedAnswer';
-    if (outcome === 'ok') key = 'needs.changed';
+    if (outcome === 'ok') key = res.queued ? changeQueuedKey() : 'needs.changed';
     if (outcome === 'refused' && res.code === 'words') key = 'needs.wordsEmpty';
     if (outcome === 'ok' || outcome === 'taken' || outcome === 'gone') questionUi.delete(q.proposalId);
     uiVersion += 1;

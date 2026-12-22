@@ -16,6 +16,8 @@ const NOTE = Object.freeze({ WAITING: 'run.waiting', STOP: 'run.stop', REMOVED: 
 const { STATUS } = runs;
 /* A free helper's talk (./computerFreeTalk): never a job the PC picks up, and its answer is never posted on a task. */
 const TALK = 'talk';
+/* "Change it" after the job ended (./computerChange): only the PC that ran the first job may take it. */
+const CHANGE = 'change';
 
 const REFUSAL = Object.freeze({
     RUN_NOT_FOUND: 'Run not found.',
@@ -23,6 +25,7 @@ const REFUSAL = Object.freeze({
     COMPUTER_REMOVED: 'This computer was removed from AlianHub. Sign in again to add it back.',
     COMPUTER_ID: 'computerId is required.',
     TAKEN: 'Another computer took this run.',
+    OTHER_COMPUTER: 'This job is for another of your computers.',
     NOT_TAKEN: 'This computer has not taken this run.',
     AGENT_OFF: 'This agent is switched off on this computer.',
     TEAM_BUSY: 'This team is already on a job. This one waits until that job ends.',
@@ -130,6 +133,7 @@ const viewWith = (run, team, task, extra) => ({
     taskId: run.taskId || null, projectId: run.projectId ? String(run.projectId) : null, task, note: noteOf(run),
     computerId: run.computerId || null, startedAt: run.startedAt || null, takenAt: run.takenAt || null, lastSeenAt: run.lastSeenAt || null,
     waitReason: run.waitReason || null, resumeAt: run.resumeAt || null, finishedAt: run.finishedAt || null, result: run.result || null,
+    ...(run.trigger === CHANGE ? { change: { proposalId: run.changeOf || null, fromRunId: run.fromRunId || null, words: run.changeWords || '', was: run.changeWas || '' } } : {}),
     ...extra,
 });
 
@@ -162,6 +166,8 @@ const conditional = async (companyId, filter, set) => {
     return updated;
 };
 
+const forThis = (computerId) => [{ forComputerId: null }, { forComputerId: String(computerId) }];
+
 const takenByThis = (run, computerId) => run.status === STATUS.RUNNING && String(run.computerId || '') === String(computerId);
 
 /* One conditional update decides the race: only the PC whose write finds the run still queued and untaken wins. */
@@ -172,11 +178,12 @@ const take = async (companyId, { ownerId, runId, computerId, now = new Date() })
     if (pc.error) return pc;
     const id = String(pc.computer._id);
     if (!require('./computerAgents').isOn(pc.computer, await agentOf(companyId, run.agentId), ownerId)) return { error: REFUSAL.AGENT_OFF, status: 403 };
+    if (run.forComputerId && String(run.forComputerId) !== id) return { error: REFUSAL.OTHER_COMPUTER, status: 409, code: 'other_computer', takenBy: await nameOfComputer(companyId, run.forComputerId) };
     if (run.status === STATUS.QUEUED && !run.computerId) {
         const busy = await busyWith(companyId, run);
         if (busy) return { error: busy === BUSY.TEAM ? REFUSAL.TEAM_BUSY : REFUSAL.AGENT_BUSY, status: 409, code: `${busy}_busy`, takenBy: null };
     }
-    const won = await conditional(companyId, { _id: run._id, status: STATUS.QUEUED, runsOn: runs.RUNS_ON.COMPUTER, computerId: null }, {
+    const won = await conditional(companyId, { _id: run._id, status: STATUS.QUEUED, runsOn: runs.RUNS_ON.COMPUTER, computerId: null, $or: forThis(id) }, {
         status: STATUS.RUNNING, computerId: id, takenAt: now, lastSeenAt: now, waitReason: null,
     });
     if (won) return { run: await jobViewOf(companyId, won), taken: true };
@@ -195,7 +202,10 @@ const waiting = async (companyId, { ownerId, computerId }) => {
     const onHere = (agents || []).filter((a) => isOn(pc.computer, a, ownerId)).map((a) => String(a._id));
     const rows = await runQuery(companyId, [{
         runsOn: runs.RUNS_ON.COMPUTER, trigger: { $ne: TALK },
-        $or: [{ status: STATUS.QUEUED, computerId: null, agentId: { $in: onHere } }, { status: STATUS.RUNNING, computerId: String(pc.computer._id) }],
+        $or: [
+            { status: STATUS.QUEUED, computerId: null, agentId: { $in: onHere }, $or: forThis(pc.computer._id) },
+            { status: STATUS.RUNNING, computerId: String(pc.computer._id) },
+        ],
     }, {}, { sort: { startedAt: 1 }, limit: 200 }], 'find');
     const waitsFor = async (row) => (row.status === STATUS.QUEUED ? busyWith(companyId, row) : null);
     const lessonsRead = new Map();
@@ -370,4 +380,4 @@ const markSilent = async (companyId, now = new Date()) => {
     return { marked };
 };
 
-module.exports = { TALK, STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, viewOf, tellOwner, ownedRun, ownerOfRun, textOf, taskOf, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, setState, stampAlive, markSilent };
+module.exports = { TALK, CHANGE, STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, viewOf, tellOwner, ownedRun, ownerOfRun, textOf, taskOf, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, setState, stampAlive, markSilent };

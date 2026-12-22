@@ -31,6 +31,12 @@ const promptFor = (run, team = null, atOnce = 3) => {
   const lessons = (Array.isArray(run.lessons) ? run.lessons : []).map((lesson) => String((lesson && lesson.text) || '').trim()).filter(Boolean);
   if (lessons.length) lines.push('', 'The person taught these rules for this project. Follow every one of them:', ...lessons.map((text) => `- ${text}`));
   if (typeof run.note === 'string' && run.note.trim()) lines.push('', `The message that started this job: ${run.note.trim()}`);
+  const change = run.change && typeof run.change.words === 'string' && run.change.words.trim() ? run.change : null;
+  if (change) {
+    lines.push('', 'You did this job before and asked the person for a yes.');
+    if (typeof change.was === 'string' && change.was.trim()) lines.push(`What you asked: ${change.was.trim()}`);
+    lines.push(`They answered "Change it". Their words: ${change.words.trim()}`, 'Do the job again so that it follows their words, and ask again where you need a yes. The earlier version can no longer be approved.');
+  }
   return lines.join('\n');
 };
 
