@@ -1,5 +1,5 @@
 <template>
-    <li class="pr" :class="{ 'is-ticked': ticked, 'has-tick': canTick }" :data-task="task._id">
+    <li class="pr" :class="{ 'is-ticked': ticked, 'has-tick': canTick, 'is-locked': task.archived }" :data-task="task._id" :data-carried="carried > 1 ? carried : null">
         <input
             v-if="canTick"
             type="checkbox"
@@ -48,6 +48,8 @@ const props = defineProps({
     epic: { type: Object, default: null },
     canTick: { type: Boolean, default: false },
     ticked: { type: Boolean, default: false },
+    /** How many tasks a drag of this row takes along. */
+    carried: { type: Number, default: 1 },
 });
 defineEmits(['tick', 'open']);
 
@@ -111,6 +113,22 @@ const people = computed(() => props.task.AssigneeUserId.map(personOf).filter(Boo
 .pr__people { grid-area: people; display: flex; align-items: center; gap: 2px; }
 .pr__points { grid-area: points; justify-self: center; font: var(--text-data); color: var(--ink); font-variant-numeric: tabular-nums; }
 .pr__points.is-empty { color: var(--ink-2); }
+
+.pr.sortable-ghost { opacity: .45; box-shadow: inset 0 2px 0 var(--brand); }
+.pr.sortable-fallback { box-shadow: var(--shadow-pop); }
+.pr.sortable-fallback[data-carried]::after {
+    content: attr(data-carried);
+    position: absolute;
+    top: -8px;
+    inset-inline-end: -8px;
+    min-width: 20px;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: var(--brand);
+    color: var(--on-brand);
+    font: var(--fw-strong) var(--fs-sm)/20px var(--font-ui);
+    text-align: center;
+}
 
 @container plan-section (max-width: 619px) {
     .pr { grid-template-columns: minmax(0, 1fr) auto 34px auto; grid-template-areas: "name name name actions" "tags people points points"; row-gap: 2px; }

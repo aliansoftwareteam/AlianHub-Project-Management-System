@@ -30,6 +30,8 @@ const { escapeText, TaskWriteRefusal, statusInProject, NOT_A_PROJECT_STATUS } = 
 const { projectHoldsTag, TAG_NOT_IN_PROJECT } = require('../taskItemHistory');
 const { ancestorsOf, loadSubtree, canNest } = require('../taskTree');
 const { listLeftBy, conversionRules } = require('../taskWritePlacement');
+const { deriveState, STATE_CLOSED } = require('../../../Sprints/scrumRules');
+const { CLOSED_SPRINT } = require('../../../Sprints/helpers/planningRules');
 const {
     taskAssigneeAdd, taskAssigneeRemove, taskAssigneeReplace,
     taskStatusChange, taskPriorityChange, shownStatus, shownPriority,
@@ -897,6 +899,8 @@ module.exports = {
                 if (!companyId) return reject(new Error('companyId required'));
                 if (!sprintObj || !sprintObj.id) return reject(new Error('sprintObj required'));
                 if (!projectData || !projectData.id) return reject(new Error('projectData required'));
+                const destSprint = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.SPRINTS, data: [{ _id: new mongoose.Types.ObjectId(String(sprintObj.id)) }, 'isScrum state endDate'] }, 'findOne');
+                if (destSprint && deriveState(destSprint) === STATE_CLOSED) return reject(new TaskWriteRefusal(409, CLOSED_SPRINT));
 
                 const { tasks, skipped } = await loadScopedTasks(companyId, taskIds, { includeArchived: false });
                 const updated = [];

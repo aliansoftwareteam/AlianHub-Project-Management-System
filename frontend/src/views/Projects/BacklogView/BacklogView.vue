@@ -6,7 +6,13 @@
         </p>
         <p v-else-if="!plan" class="bv__note ah-muted" role="status">{{ $t('Backlog.loading') }}</p>
         <p v-else-if="!plan.canListTasks" class="bv__note ah-muted">{{ $t('Backlog.no_access') }}</p>
-        <div v-else class="bv__panes">
+        <template v-else>
+        <div v-if="ticked.list.value.length" class="bv__picked" role="region" :aria-label="$t('Backlog.selection')">
+            <span>{{ $t('Backlog.selected', { count: ticked.list.value.length }, ticked.list.value.length) }}</span>
+            <TaskMenuPopup :items="places('')" :label="$t('Backlog.move_selected')" trigger-class="ah-btn ah-btn--secondary ah-btn--sm" @choose="movePicked">{{ $t('Backlog.move_to') }}</TaskMenuPopup>
+            <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="ticked.clear()">{{ $t('Backlog.clear_selection') }}</button>
+        </div>
+        <div class="bv__panes">
             <section class="bv__pane bv__pane--backlog" :aria-label="$t('Backlog.backlog')">
                 <header class="bv__head">
                     <div class="bv__title">
@@ -46,6 +52,7 @@
                         <p class="ah-small">{{ $t('Backlog.who_sets_up') }}</p>
                     </div>
                     <template v-else>
+                        <p v-if="filtered && canRank" class="ah-small bv__order-off">{{ $t('Backlog.order_off') }}</p>
                         <PlanTasks v-bind="tasksOf(source)" :empty="$t(filtered ? 'Backlog.nothing_matches' : 'Backlog.empty')" v-on="tasksEvents(source)" />
                         <p v-if="source.totals?.done && !filtered" class="ah-small bv__hidden">{{ $t('Backlog.finished_hidden', { count: source.totals.done }, source.totals.done) }}</p>
                     </template>
@@ -76,23 +83,31 @@
                 </div>
             </section>
         </div>
+        </template>
+        <p class="ah-sr-only" aria-live="polite">{{ said }}</p>
     </div>
 </template>
 
 <script setup>
-import { computed, inject, ref } from 'vue';
+import { computed, inject, nextTick, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useToast } from 'vue-toast-notification';
 import { useStore } from 'vuex';
-import { useCustomComposable } from '@/composable';
+import { useCustomComposable, useGetterFunctions } from '@/composable';
 import { SEARCH_TEXT_MAX } from '@/utils/searchText';
 import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import { openTask } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import SprintStateChip from '@/components/molecules/SprintScrum/SprintStateChip.vue';
+import TaskMenuPopup from '@/views/Projects/components/taskMenu/TaskMenuPopup.vue';
 import { useEpicPeople } from '../EpicsView/epicPeople';
 import PlanTasks from './PlanTasks.vue';
 import PlanTotals from './PlanTotals.vue';
 import { useBacklogPlan } from './useBacklogPlan';
+import { usePlanLive } from './usePlanLive';
+import { usePlanMoves } from './usePlanMoves';
 import { useTicked } from './useTicked';
+import { anchorAt } from './planMath';
 
 defineOptions({ name: 'BacklogView' });
 
@@ -102,18 +117,28 @@ const props = defineProps({
 
 const NONE = 'none';
 
+const TO_TOP = 'top';
+const TO_BOTTOM = 'bottom';
+
 const { getters } = useStore();
 const { checkPermission } = useCustomComposable();
+const { getUser } = useGetterFunctions();
+const { t } = useI18n();
+const toast = useToast();
 const companyId = inject('$companyId', ref(''));
+const userId = inject('$userId', ref(''));
 
 const open = computed(() => props.projectData.status !== 'close');
 const can = (key) => open.value && checkPermission(key, props.projectData.isGlobalPermission) === true;
-const canMove = computed(() => can('task.task_move') || can('task.task_status'));
+const canRank = computed(() => can('task.task_move'));
+const canMove = computed(() => canRank.value || can('task.task_status'));
 
-const { plan, failed, pageOf, filters, filtered, sources, source, sprints, load, loadTasks, chooseSource, clearFilters } = useBacklogPlan(
-    () => String(props.projectData._id || ''),
+const projectId = () => String(props.projectData._id || '');
+const board = useBacklogPlan(
+    projectId,
     () => can('project.project_sprint_create'),
 );
+const { plan, failed, pageOf, filters, filtered, sources, source, sprints, shown, load, loadTasks, chooseSource, clearFilters } = board;
 const ticked = useTicked((sectionId) => pageOf(sectionId).items);
 
 const epics = useProjectEpics();
@@ -127,20 +152,86 @@ const fold = (id) => {
     folded.value = next;
 };
 
+const nameOf = (section) => (section.isBacklog ? t('Backlog.backlog') : section.name);
+const userData = () => {
+    const me = getUser(userId.value);
+    return { id: me?.id || String(userId.value || ''), Employee_Name: me?.Employee_Name || '', companyOwnerId: getters['settings/companyOwnerDetail']?.userId || '' };
+};
+
+let live = null;
+const { move, busy, said, say, holding } = usePlanMoves({
+    board: { ...board, markStale: (ids) => live.markStale(ids) },
+    project: () => props.projectData,
+    mayRank: () => canRank.value,
+    userData,
+    nameOf,
+    t,
+    toast,
+});
+live = usePlanLive({ projectId, sectionIds: () => shown.value.map((section) => section._id), holding, busy: () => busy.value, refresh: board.refresh });
+
+const ordersIn = (sectionId) => canRank.value && !(filtered.value && sectionId === source.value?._id);
+
+/* Every ticked row goes along with a ticked one, in the order they are on the screen. */
+const carriedWith = (taskId) => {
+    if (!ticked.has(taskId)) return [taskId];
+    return shown.value.flatMap((section) => pageOf(section._id).items).map((task) => task._id).filter(ticked.has);
+};
+
+function drop(sectionId, { taskId, index }) {
+    const ids = carriedWith(taskId);
+    const page = pageOf(sectionId);
+    const items = page.items.filter((task) => task._id !== taskId);
+    ticked.clear();
+    move(ids, sectionId, ordersIn(sectionId) ? anchorAt(items, ids, index, page) : {});
+}
+
+const places = (fromId) => [
+    ...(fromId && ordersIn(fromId) ? [{ id: TO_TOP, label: t('Backlog.to_top') }, { id: TO_BOTTOM, label: t('Backlog.to_bottom') }] : []),
+    ...shown.value.filter((section) => section._id !== fromId).map((section, index) => ({ id: section._id, label: nameOf(section), separated: Boolean(fromId) && ordersIn(fromId) && index === 0 })),
+];
+
+const focusMoved = (taskId) => nextTick(() => document.querySelector(`[data-task="${taskId}"] .pk__move`)?.focus());
+
+async function choose(fromId, { taskId, place }) {
+    if (place !== TO_TOP && place !== TO_BOTTOM) {
+        const ids = carriedWith(taskId);
+        ticked.clear();
+        const done = move(ids, place);
+        focusMoved(taskId);
+        await done;
+        return;
+    }
+    const { items } = pageOf(fromId);
+    const done = move([taskId], fromId, place === TO_TOP ? anchorAt(items, [taskId], 0) : {});
+    focusMoved(taskId);
+    say(t(place === TO_TOP ? 'Backlog.moved_to_top' : 'Backlog.moved_to_bottom', { name: nameOf(shown.value.find((section) => section._id === fromId)) }));
+    await done;
+}
+
+function movePicked(sectionId) {
+    const [first] = ticked.list.value;
+    if (first) choose('', { taskId: first, place: sectionId });
+}
+
 const chipOf = (sprint) => ({ ...sprint, isScrum: true, state: sprint.state === 'overdue' ? 'active' : sprint.state });
 
-const tasksOf = (section) => ({ sectionId: section._id, page: pageOf(section._id), projectData: props.projectData, canTick: canMove.value, ticked });
+const tasksOf = (section) => ({ sectionId: section._id, page: pageOf(section._id), projectData: props.projectData, canMove: canMove.value, canOrder: ordersIn(section._id), places, ticked });
 const tasksEvents = (section) => ({
     open: (task) => openTask({ companyId: companyId.value, projectId: task.ProjectID, sprintId: task.sprintId, folderId: task.folderId, taskId: task._id }),
     more: () => loadTasks(section._id, { more: true }),
     retry: () => loadTasks(section._id),
+    drop: (change) => drop(section._id, change),
+    choose: (choice) => choose(section._id, choice),
 });
 </script>
 
 <style scoped>
-.bv { height: 100%; min-height: 0; background: var(--canvas); color: var(--ink); font: var(--text-small); }
+.bv { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--canvas); color: var(--ink); font: var(--text-small); }
 .bv__note { display: flex; align-items: center; gap: 10px; margin: 0; padding: 16px; }
-.bv__panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; height: 100%; min-height: 0; padding: 12px; }
+.bv__panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; flex: 1; min-height: 0; padding: 12px; }
+.bv__picked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--hairline); background: var(--brand-tint); }
+.bv__order-off { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--hairline); }
 .bv__pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); overflow: hidden; }
 .bv__pane--sprints { border: 0; background: none; border-radius: 0; }
 .bv__head { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--hairline); }
@@ -167,6 +258,7 @@ const tasksEvents = (section) => ({
 
 @media (max-width: 767px) {
     .bv { height: auto; overflow: visible; }
+    .bv__picked { position: sticky; top: 0; z-index: 2; }
     .bv__panes { grid-template-columns: minmax(0, 1fr); height: auto; padding: 8px; }
     .bv__pane { overflow: visible; }
     .bv__pane--sprints { order: -1; }

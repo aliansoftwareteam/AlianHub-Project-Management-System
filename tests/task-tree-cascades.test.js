@@ -317,6 +317,21 @@ describe('move', () => {
         expect([sprint(SPRINT).tasks, sprint(OTHER_SPRINT).tasks]).toEqual([1, 4]);
     });
 
+    test('a moved task loses its place in the plan of the list it left', async () => {
+        stored(ROOT).planIndex = 65536;
+        await call(BULK, { action: 'bulkMove', companyId: CID, taskIds: [ROOT], sprintObj: { ...TARGET_ELEMENT }, projectData: { id: OPEN_PROJECT, ProjectCode: 'PAR', ProjectName: 'Parity' }, userData: USER });
+        expect(String(stored(ROOT).sprintId)).toBe(OTHER_SPRINT);
+        expect(stored(ROOT)).not.toHaveProperty('planIndex');
+    });
+
+    test('a completed sprint takes no task from a bulk move, and says so', async () => {
+        Object.assign(sprint(OTHER_SPRINT), { isScrum: true, state: 'closed' });
+        const res = await call(BULK, { action: 'bulkMove', companyId: CID, taskIds: [ROOT], sprintObj: { ...TARGET_ELEMENT }, projectData: { id: OPEN_PROJECT, ProjectCode: 'PAR', ProjectName: 'Parity' }, userData: USER });
+
+        expect(res).toMatchObject({ code: 409, body: { status: false, statusText: 'That sprint is already completed. Pick one that is still open.' } });
+        expect(placements()).toEqual(FAMILY.map(() => [SPRINT, SPRINT, FOLDER]));
+    });
+
     test('a bulk move skips a subtask selected without its root, and moves it once when the root is selected too', async () => {
         const alone = await call(BULK, { action: 'bulkMove', companyId: CID, taskIds: [GRANDCHILD, CHILD], sprintObj: { ...TARGET_ELEMENT }, projectData: { id: OPEN_PROJECT, ProjectCode: 'PAR', ProjectName: 'Parity' }, userData: USER });
         expect(alone.body.data.skipped.map((entry) => `${entry.taskId} ${entry.reason}`).sort()).toEqual([`${CHILD} subtask-moves-with-its-parent`, `${GRANDCHILD} subtask-moves-with-its-parent`]);

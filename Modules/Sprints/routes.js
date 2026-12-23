@@ -97,6 +97,8 @@ exports.init = (app) => {
     const askedList = (req) => req.query && req.query.sprintId;
     app.get('/api/v2/sprints/planning', planning.requireId(askedProject, 'projectId'), ...guard(READ, askedProject), planning.getPlan);
     app.get('/api/v2/sprints/planning/tasks', planning.requireId(askedList, 'sprintId'), ...guard(READ, sprintProject(askedList)), onSprint(askedList), planning.getPlanTasks);
+    const rankedList = (req) => bodyOf(req).sprintId;
+    app.post('/api/v2/sprints/planning/rank', agentsRefused('sprint.update'), planning.requireId(rankedList, 'sprintId'), ...guard(WRITE, sprintProject(rankedList), () => ['task.task_move']), onSprint(rankedList), planning.rankTasks);
 
     const addsSprint = projectIdsFrom({ records: [[SCHEMA_TYPE.FOLDERS, (req) => bodyOf(req).folder && bodyOf(req).folder.folderId]], direct: (req) => bodyOf(req).projectId });
     app.post('/api/v1/sprint', listsByPeople, ...guard(WRITE, addsSprint, () => [SPRINT_CREATE]), withActingUser, newSprintNamesOnlyMembers, ctrl.addSprint);

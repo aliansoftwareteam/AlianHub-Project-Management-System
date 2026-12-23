@@ -48,8 +48,10 @@ beforeEach(() => {
 
 describe('task.sprint.move writes the sprint element the app reads', () => {
     it('stores the target sprint as sprintArray.id and its folder as sprintArray.folderId, both ObjectIds', async () => {
+        storedTask().planIndex = 65536;
         await move(FOLDER_SPRINT);
         const t = storedTask();
+        expect(t).not.toHaveProperty('planIndex');
         expect(t.sprintArray.id).toBeInstanceOf(mongoose.Types.ObjectId);
         expect(String(t.sprintArray.id)).toBe(FOLDER_SPRINT);
         expect(t.sprintArray.folderId).toBeInstanceOf(mongoose.Types.ObjectId);

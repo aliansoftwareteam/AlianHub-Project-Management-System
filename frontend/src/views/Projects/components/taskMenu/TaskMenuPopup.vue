@@ -16,7 +16,7 @@
         <div v-if="open" ref="menu" class="ah-pop task-menu" :style="menuStyle" role="menu" :aria-label="label" @keydown="onMenuKey">
             <template v-for="item in items" :key="item.id">
                 <div v-if="item.separated" class="ah-pop__sep" role="separator"></div>
-                <button type="button" class="ah-pop__item" :class="{ 'task-menu__danger': item.danger }" role="menuitem" :data-item="item.id" @click="choose(item.id)">{{ t(item.labelKey) }}</button>
+                <button type="button" class="ah-pop__item" :class="{ 'task-menu__danger': item.danger }" role="menuitem" :data-item="item.id" @click="choose(item.id)">{{ item.label || t(item.labelKey) }}</button>
             </template>
         </div>
     </teleport>

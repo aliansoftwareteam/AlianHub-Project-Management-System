@@ -5,8 +5,10 @@ const logger = require('../../Config/loggerConfig');
 const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
 const { mayListTasksIn } = require('../Tasks/helpers/taskListProjects');
 const { canSeeSprint, sprintIdentities } = require('./helpers/sprintVisibility');
-const { PAGE_SIZE, ARCHIVED, isSprint, planOf, taskFilterFrom, TASK_FIELDS, taskLite } = require('./helpers/planningRules');
-const { DONE_STATUS_TYPE } = require('./scrumRules');
+const { PAGE_SIZE, ARCHIVED, CLOSED_SPRINT, isSprint, planOf, taskFilterFrom, TASK_FIELDS, taskLite } = require('./helpers/planningRules');
+const { DONE_STATUS_TYPE, STATE_CLOSED, deriveState } = require('./scrumRules');
+const { reorder, placesFor } = require('./helpers/planOrder');
+const { announceList } = require('./helpers/listEvents');
 
 /* The planning screen: a project's backlog beside its open sprints. */
 
@@ -14,6 +16,8 @@ const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const LAST = Number.MAX_SAFE_INTEGER;
 const LIVE = [0, null];
 const NONE_GIVEN = 'none';
+const MAX_RANKED = 500;
+const GONE = 'That task is no longer in this list.';
 const LIST_FIELDS = 'name goal state startDate endDate isScrum isBacklog private AssigneeUserId folderId projectId mainChat deletedStatusKey';
 
 const asId = (id) => new mongoose.Types.ObjectId(String(id));
@@ -22,6 +26,8 @@ const refuse = (res, code, statusText) => res.status(code).send({ status: false,
 /* The same scope as the commitment a sprint start stores (scrum.js), so the two can be compared. */
 const COUNTED = { deletedStatusKey: { $in: [0, ARCHIVED, null] }, isParentTask: true, mainChat: { $ne: true } };
 const TO_PLAN = { ...COUNTED, deletedStatusKey: { $in: LIVE }, statusType: { $ne: DONE_STATUS_TYPE } };
+
+const IN_PLAN_ORDER = [{ $addFields: { place: { $ifNull: ['$planIndex', LAST] } } }, { $sort: { place: 1, _id: 1 } }];
 
 const requireId = (pick, name) => (req, res, next) => (OBJECT_ID.test(String(pick(req) || '')) ? next() : refuse(res, 400, `A valid ${name} is required.`));
 
@@ -88,7 +94,7 @@ exports.getPlanTasks = async (req, res) => {
                 { $project: TASK_FIELDS },
                 {
                     $facet: {
-                        page: [{ $addFields: { place: { $ifNull: ['$planIndex', LAST] } } }, { $sort: { place: 1, _id: 1 } }, { $skip: skip }, { $limit: PAGE_SIZE }],
+                        page: [...IN_PLAN_ORDER, { $skip: skip }, { $limit: PAGE_SIZE }],
                         counted: [{ $count: 'total' }],
                     },
                 },
@@ -98,6 +104,46 @@ exports.getPlanTasks = async (req, res) => {
         return answer(page.map(taskLite), counted[0] ? counted[0].total : 0);
     } catch (error) {
         logger.error(`ERROR in sprint planning tasks: ${error.message}`);
+        return refuse(res, 500, error.message);
+    }
+};
+
+const askedOrder = ({ taskIds, beforeId, afterId } = {}) => {
+    if (!Array.isArray(taskIds) || !taskIds.length || taskIds.length > MAX_RANKED) return { reason: `taskIds must hold 1 to ${MAX_RANKED} tasks.` };
+    const ids = [...new Set(taskIds.map(String))];
+    if (!ids.every((id) => OBJECT_ID.test(id))) return { reason: 'taskIds must be task ids.' };
+    if (beforeId && !OBJECT_ID.test(String(beforeId))) return { reason: 'beforeId is not valid.' };
+    if (afterId && !OBJECT_ID.test(String(afterId))) return { reason: 'afterId is not valid.' };
+    return { ids, anchor: { beforeId: String(beforeId || ''), afterId: String(afterId || '') } };
+};
+
+/* POST /api/v2/sprints/planning/rank { sprintId, taskIds, beforeId?, afterId? } */
+exports.rankTasks = async (req, res) => {
+    try {
+        const companyId = req.headers['companyid'] || '';
+        const { ids, anchor, reason } = askedOrder(req.body);
+        if (reason) return refuse(res, 400, reason);
+        const list = await listOfRequest(companyId, req.body.sprintId);
+        if (!list) return refuse(res, 404, 'Sprint not found.');
+        if (deriveState(list) === STATE_CLOSED) return refuse(res, 409, CLOSED_SPRINT);
+
+        const rows = await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.TASKS,
+            data: [[{ $match: { sprintId: list._id, ...COUNTED } }, { $project: { planIndex: 1 } }, ...IN_PLAN_ORDER]],
+        }, 'aggregate') || [];
+        const placed = reorder(rows, ids, anchor);
+        if (!placed) return refuse(res, 400, GONE);
+        const places = placesFor(placed.order, placed.at, ids.length);
+        await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.TASKS,
+            data: [places.map(({ _id, planIndex }) => ({ updateOne: { filter: { _id, sprintId: list._id }, update: { $set: { planIndex } }, timestamps: false } })), { ordered: false }],
+        }, 'bulkWrite');
+        announceList('update', companyId, list);
+        const asked = new Set(ids);
+        const moved = places.filter(({ _id }) => asked.has(String(_id)));
+        return res.send({ status: true, statusText: 'Order saved.', data: moved.map(({ _id, planIndex }) => ({ _id: String(_id), planIndex })) });
+    } catch (error) {
+        logger.error(`ERROR in sprint planning rank: ${error.message}`);
         return refuse(res, 500, error.message);
     }
 };

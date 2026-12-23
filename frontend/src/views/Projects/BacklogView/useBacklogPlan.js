@@ -90,6 +90,23 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
         await Promise.all(wanted.map((id) => loadTasks(id, { atLeast: Math.max(PAGE_SIZE, pageOf(id).items.length) })));
     }
 
+    const setTotals = (sectionId, totals) => {
+        const at = (sections) => sections.map((section) => (section._id === sectionId ? { ...section, totals } : section));
+        const { backlog } = plan.value;
+        plan.value = { ...plan.value, backlog: backlog && at([backlog])[0], sources: at(plan.value.sources), sprints: at(plan.value.sprints) };
+    };
+
+    /* Drops the reads still on their way, whose answer would be older than the change about to be shown. Answers the
+     * sections they were for, which have to be read again. */
+    function interrupt() {
+        asked += 1;
+        return Object.keys(pages).filter((id) => pages[id].loading).map((id) => {
+            tickets.set(id, (tickets.get(id) || 0) + 1);
+            pages[id].loading = false;
+            return id;
+        });
+    }
+
     function chooseSource(id) {
         sourceId.value = id;
         writeSource(projectId(), id);
@@ -123,5 +140,5 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
         clearTimeout(searchTimer);
     });
 
-    return { plan, loading, failed, pages, pageOf, filters, filtered, sources, source, sprints, shown, load, loadTasks, refresh, chooseSource, clearFilters };
+    return { plan, loading, failed, pages, pageOf, filters, filtered, sources, source, sprints, shown, load, loadTasks, refresh, setTotals, interrupt, chooseSource, clearFilters };
 }

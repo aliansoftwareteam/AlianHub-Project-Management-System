@@ -6,6 +6,7 @@ const NONE = 'none';
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const MAX_SEARCH = 200;
 const ARCHIVED = 2;
+const CLOSED_SPRINT = 'That sprint is already completed. Pick one that is still open.';
 
 const isSprint = (list) => list.isScrum === true;
 const isRunning = (state) => state === STATE_ACTIVE || state === STATE_OVERDUE;
@@ -131,4 +132,4 @@ const taskLite = (task) => ({
     archived: task.deletedStatusKey === ARCHIVED,
 });
 
-module.exports = { PAGE_SIZE, NONE, ARCHIVED, isSprint, timeOf, planOf, taskFilterFrom, TASK_FIELDS, taskLite };
+module.exports = { PAGE_SIZE, NONE, ARCHIVED, CLOSED_SPRINT, isSprint, timeOf, planOf, taskFilterFrom, TASK_FIELDS, taskLite };
