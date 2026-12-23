@@ -196,8 +196,6 @@
     happy: { icon: 'check', tone: 'done' },
   };
 
-  const initialOf = (name) => (Array.from(String(name || '').trim())[0] || '?').toLocaleUpperCase();
-
   /* The connector under the lead runs down past every helper; a helper's dots travel the trunk from the lead to its own elbow, so every piece above it carries them too. */
   const flowSegments = (keys, flows = {}) => {
     const merge = (a, b) => (a === 'out' || b === 'out' ? 'out' : a || b);
@@ -213,5 +211,5 @@
     return { lead: below, helpers };
   };
 
-  return { MOODS, MOOD_LOOK, STAGES, SLOW_MS, roleColour, initialOf, createTeam, applyStep, flowSegments, timeWords, baseName, questionBody };
+  return { MOODS, MOOD_LOOK, STAGES, SLOW_MS, roleColour, createTeam, applyStep, flowSegments, timeWords, baseName, questionBody };
 });

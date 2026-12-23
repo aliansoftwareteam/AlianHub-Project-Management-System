@@ -133,8 +133,6 @@ describe('screen 05: agents, lines and the step bar', () => {
             expect(['ready', 'work', 'ask', 'rest', 'done']).toContain(look.tone);
             expect(lookup(`team.moods.${mood}`)).toMatch(/^[A-Z]/);
         });
-        expect(TeamView.initialOf('  ravi')).toBe('R');
-        expect(TeamView.initialOf('')).toBe('?');
         Object.values(WaitView.KINDS).forEach((kind) => expect(PATHS[kind.icon]).toEqual(expect.any(Array)));
     });
 

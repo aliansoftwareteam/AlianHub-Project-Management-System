@@ -1,5 +1,5 @@
 (() => {
-  const { Icons, TeamView } = window;
+  const { Icons, TeamView, Faces } = window;
   const params = new URLSearchParams(window.location.search);
   const kind = ['tray', 'ask', 'popup'].includes(params.get('kind')) ? params.get('kind') : 'tray';
   const proposalId = params.get('proposalId') || '';
@@ -7,6 +7,8 @@
   let state = null;
   let sentAt = 0;
   let replyNode = null;
+  let slowTimer = 0;
+  const trayRows = new Map();
 
   const lookup = (key) => String(key || '').split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), strings);
   const yesKey = (kind) => (typeof kind === 'string' && typeof lookup(`needs.yesBy.${kind}`) === 'string' ? `needs.yesBy.${kind}` : 'needs.yes');
@@ -34,12 +36,6 @@
     return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${t('shortcut.and')} ${parts[parts.length - 1]}`;
   };
 
-  const avatar = (name, lead) => {
-    const node = el('span', `avatar avatar--sm${lead ? ' avatar--lead' : ''}`, TeamView.initialOf(name));
-    node.setAttribute('aria-hidden', 'true');
-    return node;
-  };
-
   const status = (mood) => {
     const look = TeamView.MOOD_LOOK[mood] || TeamView.MOOD_LOOK.ready;
     const tone = { work: ' pill--work', ask: ' pill--ask' }[look.tone] || '';
@@ -53,6 +49,24 @@
     return count === 1 ? t('small.needsOne') : t('small.needsMany', { count });
   };
 
+  const trayRow = (member) => {
+    const face = Faces.node(document, member.name, { lead: member.lead, size: 'sm', mood: member.mood, live: true });
+    const pill = status(member.mood);
+    const row = el('li', 'small-crew__row');
+    row.append(face, el('span', 'small-crew__name', member.name || ''), pill);
+    return { row, face, pill, mood: member.mood };
+  };
+
+  /* Like the team screen, the faces stop moving after three minutes without a step. */
+  const slowNow = () => Boolean(state.jobPhase === 'working' && state.lastStepAt && Date.now() - state.lastStepAt > TeamView.SLOW_MS);
+
+  const watchSlow = () => {
+    clearTimeout(slowTimer);
+    if (state.jobPhase !== 'working' || !state.lastStepAt) return;
+    const left = state.lastStepAt + TeamView.SLOW_MS - Date.now();
+    if (left > 0) slowTimer = setTimeout(() => render(state), left + 50);
+  };
+
   /* Screen 15. */
   const renderTray = () => {
     let title = t('small.idle');
@@ -62,15 +76,27 @@
     else if (state.jobPhase === 'resting') title = t('small.resting');
     byId('tray-title').textContent = title;
     const crew = byId('tray-faces');
-    const key = JSON.stringify(state.members.map((m) => [m.name, m.lead, m.mood]));
+    const key = JSON.stringify(state.members.map((m) => [m.key, m.name, m.lead]));
     if (crew.dataset.key !== key) {
       crew.dataset.key = key;
+      trayRows.clear();
       crew.replaceChildren(...state.members.map((member) => {
-        const row = el('li', 'small-crew__row');
-        row.append(avatar(member.name, member.lead), el('span', 'small-crew__name', member.name || ''), status(member.mood));
-        return row;
+        const parts = trayRow(member);
+        trayRows.set(member.key, parts);
+        return parts.row;
       }));
     }
+    state.members.forEach((member) => {
+      const parts = trayRows.get(member.key);
+      if (!parts || parts.mood === member.mood) return;
+      parts.mood = member.mood;
+      Faces.paint(parts.face, member.mood);
+      const pill = status(member.mood);
+      parts.pill.replaceWith(pill);
+      parts.pill = pill;
+    });
+    crew.classList.toggle('stage--still', slowNow());
+    watchSlow();
     const count = state.questions.length;
     byId('tray-needs').hidden = count === 0;
     byId('tray-needs-text').textContent = needsWords(count);
@@ -120,12 +146,14 @@
     const undo = byId('popup-undo');
     undo.className = `question__undo${question.undoable ? '' : ' question__undo--no'}`;
     undo.replaceChildren(Icons.icon(question.undoable ? 'arrow-back-up' : 'alert-triangle'), el('span', '', t(question.undoable ? 'needs.undoable' : 'needs.notUndoable')));
-    byId('popup-face').textContent = TeamView.initialOf(question.agentName);
+    const lead = Boolean(state && (state.members || []).some((m) => m.lead && m.name === question.agentName));
+    byId('popup-face').replaceChildren(Faces.node(document, question.agentName, { lead, mood: 'asking', live: true }));
   };
 
   const render = (next) => {
     if (!next) return;
     state = next;
+    document.body.classList.toggle('motion-off', next.motion === false);
     if (kind === 'tray') renderTray();
     if (kind === 'ask') renderAsk();
   };
@@ -242,6 +270,7 @@
     if (kind === 'ask') wireAsk();
     if (kind === 'popup') {
       wirePopup();
+      state = await window.small.state();
       await renderPopup();
       byId('popup-title').focus();
     }

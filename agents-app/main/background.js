@@ -139,8 +139,9 @@ const trayTeam = () => {
   if (!team || !team.runId) return null;
   if (trayView.runId !== team.runId) {
     const built = TeamView.createTeam(team.roster || []);
-    ((jobLoop.steps() || {}).steps || []).forEach((step) => TeamView.applyStep(built, step));
-    trayView = { runId: team.runId, team: built };
+    const journal = jobLoop.steps() || {};
+    (journal.steps || []).forEach((step) => TeamView.applyStep(built, step));
+    trayView = { runId: team.runId, team: built, lastStepAt: journal.lastStepAt || Date.now() };
   }
   return trayView.team;
 };
@@ -157,7 +158,7 @@ const smallState = () => {
     jobLive: Boolean(jobs.team && jobs.team.runId && jobs.team.runId === jobs.runId),
     teams: ((state.teams && state.teams.list) || []).map((item) => ({ _id: String(item._id || ''), name: item.name || '' })),
     questions: ((state.questions && state.questions.list) || []).map((q) => ({ proposalId: q.proposalId, title: q.title || '', agentName: q.agentName || '' })),
-    shortcut: state.shortcut, motion: state.motion,
+    shortcut: state.shortcut, motion: state.motion, lastStepAt: team ? trayView.lastStepAt : null,
   };
 };
 
@@ -232,6 +233,7 @@ const jobLoop = createJobLoop({
     talk.step(step, runId);
     if (trayView.runId === runId && trayView.team) {
       TeamView.applyStep(trayView.team, step);
+      trayView.lastStepAt = (step && step.at) || Date.now();
       smallSoon();
     }
   },
