@@ -8,6 +8,7 @@ const { announceList } = require('./helpers/listEvents');
 const rules = require('./scrumRules');
 const { actingUser } = require('./helpers/actingUser');
 const { backlogsIn } = require('./helpers/backlogs');
+const { canEditProject } = require('../../Config/projectAccess');
 
 /**
  * Scrum sprint lifecycle — opt in, start, complete.
@@ -35,6 +36,7 @@ const { backlogsIn } = require('./helpers/backlogs');
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const MAX_GOAL_LENGTH = 500;
 const BACKLOG_NAME = 'Backlog';
+const SPRINT_CREATE = 'project.project_sprint_create';
 
 // Sprint scope, defined exactly as Modules/Sprints/burndown.js defines it, so
 // the commitment snapshot and the chart can never disagree about what was in.
@@ -164,9 +166,13 @@ exports.getBacklog = async (req, res) => {
         const companyId = req.headers['companyid'] || '';
         if (!companyId) return fail(res, 'companyId is required.');
         const body = req.body || {};
-        const { backlog, error } = await ensureBacklog(companyId, body.projectId, await actingUser(req), { readsAlone: Boolean(req.refuseMaking) });
+        const mayMake = (await canEditProject(companyId, req.uid, body.projectId, [SPRINT_CREATE])).allowed;
+        const { backlog, error } = await ensureBacklog(companyId, body.projectId, await actingUser(req), { readsAlone: Boolean(req.refuseMaking) || !mayMake });
         if (error) return fail(res, error);
-        if (!backlog) return await req.refuseMaking();
+        if (!backlog && req.refuseMaking) return await req.refuseMaking();
+        if (!backlog) {
+            return res.status(403).send({ status: false, statusText: 'You do not have permission to perform this action.', error: 'Forbidden', permission: SPRINT_CREATE });
+        }
         return res.send({ status: true, statusText: 'Backlog ready.', data: backlog });
     } catch (err) {
         logger.error(`getBacklog: ${err.message}`);

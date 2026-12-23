@@ -25,6 +25,7 @@ const VIEW_CATALOGUE = Object.freeze([
     view("Docs", 17, "DocsView", "docsview"),
     view("Forms", 20, "FormsView", "formsview"),
     view("Epics", 21, "EpicsView", "epicsview"),
+    view("Backlog", 22, "BacklogView", "backlogview"),
 ]);
 
 const missingViews = (rows) => {

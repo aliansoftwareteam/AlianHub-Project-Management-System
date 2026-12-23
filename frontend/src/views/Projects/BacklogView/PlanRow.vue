@@ -1,0 +1,120 @@
+<template>
+    <li class="pr" :class="{ 'is-ticked': ticked, 'has-tick': canTick }" :data-task="task._id">
+        <input
+            v-if="canTick"
+            type="checkbox"
+            class="ah-check pr__tick"
+            :checked="ticked"
+            :disabled="task.archived"
+            :aria-label="$t('Backlog.tick', { name: task.TaskName })"
+            @click="$emit('tick', { range: $event.shiftKey })"
+        />
+        <button type="button" class="pr__name" :title="task.TaskName" @click="$emit('open')">
+            <TaskTypeIcon v-if="type" :taskType="type" class="pr__type" />
+            <span class="pr__key">{{ task.TaskKey }}</span>
+            <span class="pr__title">{{ task.TaskName }}</span>
+        </button>
+        <span class="pr__tags">
+            <span v-if="task.archived" class="ah-chip ah-chip--sm">{{ $t('Backlog.archived') }}</span>
+            <span v-if="epic" class="ah-chip ah-chip--sm pr__epic" :title="epic.name"><i class="pr__dot" :style="{ background: epic.color }"></i><span>{{ epic.name }}</span></span>
+            <span v-if="priority" class="ah-chip ah-chip--sm" :class="priority.tone">{{ priority.name }}</span>
+            <span class="ah-chip ah-chip--sm ah-status-ink pr__status" :style="statusStyle">{{ statusName }}</span>
+        </span>
+        <span class="pr__people">
+            <span v-for="person in people.slice(0, SHOWN_PEOPLE)" :key="person.id" class="ah-avatar ah-avatar--sm" role="img" :aria-label="person.name" :title="person.name">
+                <AvatarImage :src="person.image">{{ person.initial }}</AvatarImage>
+            </span>
+            <span v-if="people.length > SHOWN_PEOPLE" class="ah-small">{{ $t('Epics.more_count', { n: people.length - SHOWN_PEOPLE }) }}</span>
+        </span>
+        <span class="pr__points" :class="{ 'is-empty': task.points === null }" :title="$t('Scrum.story_points_empty')">{{ task.points === null ? '–' : task.points }}</span>
+        <slot name="actions"></slot>
+    </li>
+</template>
+
+<script setup>
+import { computed } from 'vue';
+import { useStore } from 'vuex';
+import { statusChipStyle } from '@/utils/statusChipColors';
+import { priorityMeta } from '@/components/molecules/Home/homeFormat';
+import AvatarImage from '@/components/atom/AvatarImage/AvatarImage.vue';
+import TaskTypeIcon from '@/components/atom/TaskTypeIcon/TaskTypeIcon.vue';
+import { useEpicPeople } from '../EpicsView/epicPeople';
+
+defineOptions({ name: 'PlanRow' });
+
+const props = defineProps({
+    task: { type: Object, required: true },
+    projectData: { type: Object, required: true },
+    epic: { type: Object, default: null },
+    canTick: { type: Boolean, default: false },
+    ticked: { type: Boolean, default: false },
+});
+defineEmits(['tick', 'open']);
+
+const SHOWN_PEOPLE = 2;
+
+const { getters } = useStore();
+const { personOf } = useEpicPeople();
+
+const type = computed(() => (props.projectData.taskTypeCounts || []).find((item) => item.key === props.task.TaskTypeKey) || null);
+const priority = computed(() => {
+    const found = (getters['settings/companyPriority'] || []).find((item) => item.value === props.task.Task_Priority);
+    return found ? { name: found.name, tone: priorityMeta(found.value).cls } : null;
+});
+const status = computed(() => (props.projectData.taskStatusData || []).find((item) => item.key === props.task.statusKey));
+const statusName = computed(() => status.value?.name || props.task.statusText);
+const statusStyle = computed(() => (status.value?.textColor ? statusChipStyle(status.value) : null));
+const people = computed(() => props.task.AssigneeUserId.map(personOf).filter(Boolean));
+</script>
+
+<style scoped>
+.pr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto 34px auto;
+    grid-template-areas: "name tags people points actions";
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 4px 10px;
+    border-bottom: 1px solid var(--hairline);
+    background: var(--surface);
+    list-style: none;
+}
+.pr.has-tick { grid-template-columns: 16px minmax(0, 1fr) auto auto 34px auto; grid-template-areas: "tick name tags people points actions"; }
+.pr:hover { background: var(--surface-hover); }
+.pr.is-ticked { background: var(--brand-tint); }
+.pr__tick { grid-area: tick; }
+.pr__name {
+    grid-area: name;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: var(--text-body);
+    text-align: start;
+    cursor: pointer;
+}
+.pr__name:hover .pr__title { text-decoration: underline; }
+.pr__name:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+.pr__name :deep(.pr__type) { width: 16px; height: 16px; }
+.pr__key { flex: none; font: var(--text-data); color: var(--ink-2); }
+.pr__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr__tags { grid-area: tags; display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+.pr__epic { max-width: 110px; gap: 4px; }
+.pr__epic > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.pr__status { display: inline-block; max-width: 110px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr__people { grid-area: people; display: flex; align-items: center; gap: 2px; }
+.pr__points { grid-area: points; justify-self: center; font: var(--text-data); color: var(--ink); font-variant-numeric: tabular-nums; }
+.pr__points.is-empty { color: var(--ink-2); }
+
+@container plan-section (max-width: 619px) {
+    .pr { grid-template-columns: minmax(0, 1fr) auto 34px auto; grid-template-areas: "name name name actions" "tags people points points"; row-gap: 2px; }
+    .pr.has-tick { grid-template-columns: 16px minmax(0, 1fr) auto 34px auto; grid-template-areas: "tick name name name actions" ". tags people points points"; }
+    .pr__tags { justify-content: flex-start; overflow: hidden; }
+}
+</style>

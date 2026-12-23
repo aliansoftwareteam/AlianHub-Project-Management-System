@@ -255,6 +255,7 @@
                                             activeTab !== 'DocsView' &&
                                             activeTab !== 'FormsView' &&
                                             activeTab !== 'EpicsView' &&
+                                            activeTab !== 'BacklogView' &&
                                             (clientWidth > 767 || activeTab !== 'ProjectDetail')
                                 },
                                 {'board-veiw-main-parent': activeTab === 'ProjectKanban'}
@@ -338,7 +339,7 @@
                             <component
                                 v-else-if="(clientWidth <= 767 && isVisible == true && isRuleData == false) || (clientWidth > 767 && isRuleData == false)"
                                 class="epics-panel-view"
-                                :class="[{'showProjectDetailRight':activeTab !== 'ProjectListView' && activeTab !== 'Calendar' && activeTab != 'EmbedViewItem' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'MapView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView'}]"
+                                :class="[{'showProjectDetailRight':activeTab !== 'ProjectListView' && activeTab !== 'Calendar' && activeTab != 'EmbedViewItem' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'MapView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView' && activeTab !== 'BacklogView'}]"
                                 :is="getView(activeTab)"
                                 :data="selectedEmbedView"
                                 :sprints="sprints"
@@ -368,7 +369,7 @@
                                 @choose="filterByPanelEpic"
                                 @close="toggleEpicsPanel"
                             />
-                            <ProjectDetailRightSide v-if="activeTab !== 'ProjectListView' && clientWidth > 767 && activeTab !== 'Calendar' && activeTab != 'EmbedView' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView'" :projectData="projectData" @rightSideBarEmit="handleEmitProjectRightSide" @description="handleDescription"/>
+                            <ProjectDetailRightSide v-if="activeTab !== 'ProjectListView' && clientWidth > 767 && activeTab !== 'Calendar' && activeTab != 'EmbedView' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView' && activeTab !== 'BacklogView'" :projectData="projectData" @rightSideBarEmit="handleEmitProjectRightSide" @description="handleDescription"/>
                         </div>
                         <div class="position-ab z-index-1 p-5px border-radius-5-px text-center p0x-15px archived_wrapper" v-if="projectData?.deletedStatusKey === 2">
                             <div>
@@ -508,9 +509,10 @@ const MapViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "proj
 const DashboardViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-dashboard" */ './DashboardView/DashboardView.vue'));
 const DocsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-docs" */ '@/views/Projects/DocsView/DocsView.vue'));
 /* The tabs whose body is the theme canvas; every other tab keeps the legacy light grey until its view is converted. */
-const TOKEN_BODY_TABS = ['ProjectDetail', 'Comments', 'ActivityLog', 'EpicsView'];
+const TOKEN_BODY_TABS = ['ProjectDetail', 'Comments', 'ActivityLog', 'EpicsView', 'BacklogView'];
 const FormsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-forms" */ '@/views/Projects/FormsView/FormsView.vue'));
 const EpicsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-epics" */ '@/views/Projects/EpicsView/EpicsView.vue'));
+const BacklogViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-backlog" */ '@/views/Projects/BacklogView/BacklogView.vue'));
 import EpicsPanelHost from '@/components/molecules/Epics/EpicsPanelHost.vue';
 import NotFound from '../NotFound.vue';
 
@@ -1347,6 +1349,8 @@ function getView(val) {
             return FormsViewComp;
         case 'EpicsView':
             return EpicsViewComp;
+        case 'BacklogView':
+            return BacklogViewComp;
         default:
             return NotFound;
     }
