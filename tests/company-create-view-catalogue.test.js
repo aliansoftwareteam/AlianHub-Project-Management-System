@@ -77,12 +77,12 @@ beforeEach(() => {
 describe('POST /api/v2/company/create', () => {
     const create = (body) => app.call('POST', '/api/v2/company/create', { token: signSession(CALLER, [COMPANY]), body });
 
-    it('completes the preset company catalogue to all 20 views, keeping the rows it had', async () => {
+    it('completes the preset company catalogue to all 21 views, keeping the rows it had', async () => {
         const res = await create({ companyName: 'Fresh Co', logtimeDays: 8, eventId: 'ev_test' });
 
         expect(res.body).toMatchObject({ status: true, companyId: PRESET });
-        expect(rows()).toHaveLength(20);
-        expect(new Set(rows().map((row) => row.keyName)).size).toBe(20);
+        expect(rows()).toHaveLength(21);
+        expect(new Set(rows().map((row) => row.keyName)).size).toBe(21);
         PRESET_ROWS.forEach((row) => expect(rows().find((r) => r.keyName === row.keyName)._id).toBe(row._id));
     });
 
@@ -92,6 +92,6 @@ describe('POST /api/v2/company/create', () => {
 
         await create({ companyName: 'Fresh Co', logtimeDays: 8, eventId: 'ev_test', teamFocus: 'software' });
 
-        expect(viewsAtSample).toBe(20);
+        expect(viewsAtSample).toBe(21);
     });
 });

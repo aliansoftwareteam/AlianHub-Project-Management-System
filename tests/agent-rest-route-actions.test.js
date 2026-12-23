@@ -1131,6 +1131,7 @@ const ASKED_THE_PROJECT = {
     'adding an epic': ['POST /api/v2/epics', { projectId: P_OPEN, name: 'Launch' }, {}, 'epic.create'],
     'changing an epic': ['PUT /api/v2/epics/:id', { name: 'Renamed' }, { id: EPIC }, 'epic.update'],
     'putting a task in an epic': ['POST /api/v2/epics/assign', { taskId: T_OPEN, epicId: EPIC }, {}, 'epic.assign'],
+    'putting many tasks in an epic': ['POST /api/v2/epics/assign-many', { taskIds: [T_OPEN], epicId: EPIC }, {}, 'epic.assign'],
     'renaming a project': [UPDATE, { updateObject: { ProjectName: 'Renamed' } }, inProject, 'project.update'],
     'adding an item to the checklist of a project': ['POST /api/v1/project/checklist', { id: P_OPEN, operation: 'push', checklistItem: { id: 'item-1', name: 'Sign the contract', isChecked: false } }, {}, 'project.update'],
     'drawing on the whiteboard of a list': ['PATCH /api/v2/whiteboards/:projectId/:sprintId', { revision: 0, upsert: [] }, onBoard, 'whiteboard.update'],
@@ -1139,6 +1140,9 @@ const ASKED_THE_PROJECT = {
     'moving a task up or down its column': ['POST /api/v1/taskIndex', dropped, {}, 'task.reorder'],
     'giving a task its place in a column the first time the column is shown': ['POST /api/v1/updateTaskIndexOnload', { taskUpdate: { data: T_OPEN, item: { indexName: 'groupByStatusIndex', searchKey: 'statusKey', searchValue: 1 } } }, {}, 'task.reorder'],
     'counting the tasks of an epic again': ['POST /api/v2/epics/:id/recount', {}, { id: EPIC }, 'epic.update'],
+    'archiving an epic': ['POST /api/v2/epics/:id/archive', {}, { id: EPIC }, 'epic.update'],
+    'restoring an epic': ['POST /api/v2/epics/:id/restore', {}, { id: EPIC }, 'epic.update'],
+    'adding a link to an epic': ['POST /api/v2/epics/:id/links', { url: 'https://example.com/spec' }, { id: EPIC }, 'epic.update'],
     'working out the computed fields of a task': ['POST /api/v2/custom-fields/compute', { taskIds: [T_OPEN] }, {}, 'task.fields.compute'],
     'starring a list': ['PUT /api/v1/project/sprint/:id', { key: '$addToSet', updateObject: { favouriteTasks: { userId: OWNER } } }, { id: L_OPEN }, 'sprint.favourite'],
 };

@@ -24,6 +24,8 @@ const { taskListProjectIds } = require('../Tasks/helpers/taskListProjects');
 const { hiddenSprintIds } = require('../Sprints/helpers/sprintVisibility');
 const { othersPersonalListIds } = require('../PersonalList/ownership');
 const { idForms } = require('../../utils/mongo-handler/objectIdKeys');
+const { EPIC_STATE } = require('../Epics/helpers/epicRules');
+const { usesField, epicStatusOf } = require('./helpers/epicStatus');
 
 const NOT_FOUND = 'Not found.';
 const APPLY_REFUSED = 'You cannot edit every task this automation targets.';
@@ -460,7 +462,9 @@ exports.dryRun = async (req, res) => {
         }, 'findOne');
         if (!task || !(await canReadTask(companyId, String(req.uid), task))) return refuse(res, 404, NOT_FOUND);
         const statuses = await loadStatuses(companyId, [String(task.ProjectID)]).catch(() => []);
-        const plan = dryRunPlan.plan({ rule, task: task.toObject ? task.toObject() : task, uid: req.uid, triggerLabel: trigger.label, statuses });
+        const asksEpic = usesField(rule.conditions, 'epicStatus') || (rule.steps || []).some((step) => usesField(step.condition, 'epicStatus'));
+        const epicStatus = asksEpic ? await epicStatusOf(companyId, task.epicId) : undefined;
+        const plan = dryRunPlan.plan({ rule, task: task.toObject ? task.toObject() : task, uid: req.uid, triggerLabel: trigger.label, statuses, epicStatus });
         await previewAssignments(companyId, rule, task, plan);
         await previewNotices(companyId, task, plan);
         const state = await triggerState.of(companyId, trigger.key, task);
@@ -518,6 +522,30 @@ const WINDOW_DAYS = 30;
 /* Change operators are skipped deliberately: a "changed to" clause needs a
  * before/after that no longer exists on the task, and counting it as matched would
  * overstate the number. */
+/* The epic's status is not on the task, so for the backtest's task query a condition on it becomes one on `epicId`:
+ * the live epics of the searched projects with that status. A task with no epic, or an archived one, reads as empty. */
+const epicStatusAsEpicIds = async (companyId, conditions, projectIds) => {
+    if (!usesField(conditions, 'epicStatus')) return conditions;
+    const epics = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.EPICS,
+        data: [{ ProjectID: { $in: projectIds.map((id) => oid(id)).filter(Boolean) }, deletedStatusKey: EPIC_STATE.LIVE }, { status: 1 }],
+    }, 'find').catch(() => []) || [];
+    const idsWith = (status) => epics.filter((epic) => status === undefined || (epic.status || 'open') === status).map((epic) => String(epic._id)).flatMap((id) => idForms(id));
+    const swap = (node) => {
+        if (!node || typeof node !== 'object') return node;
+        if (Array.isArray(node.args)) return { ...node, args: node.args.map(swap) };
+        if (node.field !== 'epicStatus') return node;
+        switch (node.op) {
+            case 'eq': return { op: 'in', field: 'epicId', value: idsWith(node.value) };
+            case 'neq': return { op: 'notIn', field: 'epicId', value: idsWith(node.value) };
+            case 'notEmpty': return { op: 'in', field: 'epicId', value: idsWith() };
+            case 'empty': return { op: 'notIn', field: 'epicId', value: idsWith() };
+            default: return node;
+        }
+    };
+    return swap(conditions);
+};
+
 const backtestMatch = (node) => {
     if (!node || !node.op) return {};
     if (node.op === 'and') return { $and: (node.args || []).map(backtestMatch).filter((m) => Object.keys(m).length) };
@@ -555,7 +583,7 @@ exports.backtest = async (req, res) => {
         }
         const statuses = await loadStatuses(companyId, projectIds.map(String)).catch(() => []);
         const conditions = statusConditions.normaliseStatusConditions(rule.conditions, statuses, rule.scope).conditions;
-        const conditionMatch = backtestMatch(conditions);
+        const conditionMatch = backtestMatch(await epicStatusAsEpicIds(companyId, conditions, projectIds));
         const basis = await triggerState.backtestBasis(companyId, rule.trigger && rule.trigger.event, { since, projectIds, windowDays: WINDOW_DAYS });
         const match = { ...basis.match };
         if (Object.keys(conditionMatch).length) Object.assign(match, conditionMatch);

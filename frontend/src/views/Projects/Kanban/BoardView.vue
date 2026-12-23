@@ -45,7 +45,7 @@
                     />
                     <ViewDensityControl :model-value="density" @update:model-value="setDensity" />
                 </div>
-                <KanbanBoard :data="processedBoardData" :group="grouped" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
+                <KanbanBoard @refused="refusedDrops += 1" :data="processedBoardData" :group="grouped" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
             </template>
             <template v-else>
                 <div class="board-view__empty">
@@ -75,7 +75,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, inject, provide, defineProps, defineEmits } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, inject, provide, defineProps, defineEmits } from 'vue';
 import { useStore } from 'vuex';
 import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
 import CreateTask from '@/components/atom/CreateTask/CreateTask.vue';
@@ -95,6 +95,7 @@ import ViewColumnChooser from '@/views/Projects/components/columns/ViewColumnCho
 import ViewDensityControl from '@/views/Projects/components/columns/ViewDensityControl.vue';
 import { useViewSettings } from '@/views/Projects/composables/viewSettingsContext';
 import { columnCatalogue, useViewColumns } from '@/views/Projects/composables/viewColumns';
+import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import ListSortControl from '@/views/Projects/ListView/ListSortControl.vue';
 import { sortChoices, sortTasks, useListSort } from '@/views/Projects/composables/viewSort';
 import { useProjectCustomFields } from '@/views/Projects/composables/projectCustomFields';
@@ -139,6 +140,7 @@ const customFields = useProjectCustomFields(project, { archived: showArchiveVar 
 const cardCatalogue = computed(() => columnCatalogue('board', { fields: customFields.defs.value }));
 const cardFields = useViewColumns(computed(() => project.value?._id), 'board', cardCatalogue);
 provide('boardCardFields', cardFields.visibleColumns);
+useProjectEpics(() => cardFields.isVisible('epic'));
 provide('boardFieldTasks', customFields.allTasks);
 
 /* The card menu's rights and the two actions it borrows from the List, built once for the
@@ -188,8 +190,12 @@ const taskSourceArray = computed(() => {
     return [];
 });
 
+/* The board moves a card in its own copy of a column before the server answers, so a refusal has the columns built again. */
+const refusedDrops = ref(0);
+
 // The core logic: Computed property that processes tasks based on grouping
 const processedBoardData = computed(() => {
+    void refusedDrops.value;
 
     if (!internalGroupedTasks.value[0]?.items || !taskSourceArray.value) {
         return [];
@@ -221,7 +227,7 @@ const processedBoardData = computed(() => {
                 tasksForGroup.sort((a, b) => a.groupByPriorityIndex - b.groupByPriorityIndex);
                 break;
             default:
-                tasksForGroup = filteredSourceTasks.filter(task => (group.customFieldId || group.agentWork ? taskInGroup(task, group) : task[group.searchKey] === group.searchValue));
+                tasksForGroup = filteredSourceTasks.filter(task => (group.customFieldId || group.agentWork || group.epicGroup ? taskInGroup(task, group) : task[group.searchKey] === group.searchValue));
                 break;
         }
         tasksForGroup = sortTasks(tasksForGroup, boardSort.sort.value, sortContext.value);
@@ -281,6 +287,24 @@ useGroupSource(project, () => props.grouped, () => {
         }
     }, { firstPageOnly: true });
 });
+
+/* As in the List: the store raises the marker when a change from the server moved a task between columns it cannot
+ * count itself (a custom field, an epic, a team). */
+let countTimer = null;
+watch(() => [
+    `${project.value?._id}|${internalGroupedTasks.value[0]?.id}`,
+    getters['projectData/tasks']?.[project.value?._id]?.[internalGroupedTasks.value[0]?.id]?.countsStale || 0,
+], ([sprintKey, stale], [previousKey, previousStale]) => {
+    if (sprintKey !== previousKey || stale <= previousStale) return;
+    clearTimeout(countTimer);
+    countTimer = setTimeout(() => {
+        const sprint = internalGroupedTasks.value[0];
+        if (!sprint?.items?.length || !project.value?._id) return;
+        getGroupCounts({ projectId: project.value._id, sprintId: sprint.id, items: sprint.items, projectData: project.value })
+            .catch((error) => console.error("ERROR in board column counts: ", error));
+    }, 400);
+});
+onBeforeUnmount(() => clearTimeout(countTimer));
 
 onMounted(async () => {
     markFirstRunStep(FIRST_RUN_STEPS.BOARD_VIEW);

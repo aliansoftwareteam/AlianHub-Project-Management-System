@@ -1,21 +1,53 @@
-// Epic rules. Pure — no I/O — shared by controller and tests.
-
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const MAX_NAME_LENGTH = 120;
-const EPIC_STATUSES = Object.freeze(['open', 'in_progress', 'done']);
+const MAX_DESCRIPTION_LENGTH = 10000;
+const EPIC_STATUSES = Object.freeze(['open', 'in_progress', 'done', 'cancelled']);
+// The permission catalogue has no epic key until task 031, so an epic write needs what creating a
+// task needs: a role left read-only in the project (a guest, by default) does not change its epics.
+const EPIC_WRITE_PERMISSION = 'task.task_create';
+const ARCHIVABLE_STATUSES = Object.freeze(['done', 'cancelled']);
 const EPIC_PRIORITIES = Object.freeze(['low', 'medium', 'high']);
+const EPIC_STATE = Object.freeze({ LIVE: 0, DELETED: 1, ARCHIVED: 2 });
+const SORT_STEP = 1000;
+const MAX_ASSIGN_MANY = 200;
+
+const isArchivable = (epic) => Boolean(epic) && ARCHIVABLE_STATUSES.includes(epic.status);
+const isSortIndex = (value) => typeof value === 'number' && Number.isFinite(value);
+
+/* A new epic goes on top of the manual order. */
+const sortIndexOnTop = (lowest) => (isSortIndex(lowest) ? lowest : 0) - SORT_STEP;
+
+/* Manual order first; an epic stored before the order existed has no sortIndex and follows, oldest first. */
+const byManualOrder = (a, b) => {
+    const x = isSortIndex(a.sortIndex) ? a.sortIndex : Infinity;
+    const y = isSortIndex(b.sortIndex) ? b.sortIndex : Infinity;
+    if (x !== y) return x < y ? -1 : 1;
+    return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+};
 
 const isObjectIdString = (id) => OBJECT_ID_PATTERN.test(String(id || ''));
+const isHexColor = (color) => HEX_COLOR_PATTERN.test(String(color || ''));
 
-/* Validate epic creation/update input. Returns { valid, reason }. */
-const validateEpicInput = ({ companyId, name, projectId, color, priority }) => {
+const asText = (value) => (['string', 'number'].includes(typeof value) ? String(value) : null);
+
+/* The name and the description as every epic write stores them, or { reason } for a value that cannot be one. */
+const nameFrom = (value) => {
+    const name = (asText(value) || '').trim();
+    return name && name.length <= MAX_NAME_LENGTH ? { name } : { reason: `A name up to ${MAX_NAME_LENGTH} characters is required.` };
+};
+const descriptionFrom = (value) => {
+    const description = value === undefined || value === null ? '' : asText(value);
+    return description !== null && description.length <= MAX_DESCRIPTION_LENGTH ? { description } : { reason: `A description up to ${MAX_DESCRIPTION_LENGTH} characters is allowed.` };
+};
+
+/* Validate epic creation input. Returns { valid, reason }. */
+const validateEpicInput = ({ companyId, name, projectId, color, priority, description }) => {
     if (!companyId) {
         return { valid: false, reason: 'companyId is required.' };
     }
-    if (!name || !String(name).trim() || String(name).length > MAX_NAME_LENGTH) {
-        return { valid: false, reason: `A name up to ${MAX_NAME_LENGTH} characters is required.` };
-    }
+    const reason = nameFrom(name).reason || descriptionFrom(description).reason;
+    if (reason) return { valid: false, reason };
     if (!isObjectIdString(projectId)) {
         return { valid: false, reason: 'A valid projectId is required.' };
     }
@@ -38,6 +70,18 @@ const validateAssignInput = ({ companyId, taskId, epicId }) => {
     }
     if (epicId !== null && epicId !== '' && epicId !== undefined && !isObjectIdString(epicId)) {
         return { valid: false, reason: 'epicId must be a valid id, or empty to remove.' };
+    }
+    return { valid: true, reason: '' };
+};
+
+const validateAssignManyInput = ({ companyId, taskIds, epicId }) => {
+    if (!companyId) return { valid: false, reason: 'companyId is required.' };
+    if (!Array.isArray(taskIds) || !taskIds.length) return { valid: false, reason: 'taskIds must list at least one task.' };
+    if (taskIds.length > MAX_ASSIGN_MANY) return { valid: false, reason: `At most ${MAX_ASSIGN_MANY} tasks at once.` };
+    if (!taskIds.every(isObjectIdString)) return { valid: false, reason: 'Every taskId must be a valid id.' };
+    // A missing epicId is a mistake here, not a removal: it would take up to 200 tasks out of their epics.
+    if (epicId !== null && epicId !== '' && (typeof epicId !== 'string' || !isObjectIdString(epicId))) {
+        return { valid: false, reason: 'epicId must be a valid id, or null to remove.' };
     }
     return { valid: true, reason: '' };
 };
@@ -87,12 +131,26 @@ const parseEpicDates = ({ startDate, dueDate }) => {
 };
 
 module.exports = {
+    SORT_STEP,
     EPIC_STATUSES,
+    EPIC_WRITE_PERMISSION,
+    ARCHIVABLE_STATUSES,
+    EPIC_STATE,
+    isArchivable,
+    isSortIndex,
+    sortIndexOnTop,
+    byManualOrder,
     EPIC_PRIORITIES,
     MAX_NAME_LENGTH,
+    MAX_DESCRIPTION_LENGTH,
     isObjectIdString,
+    isHexColor,
+    nameFrom,
+    descriptionFrom,
     validateEpicInput,
     validateAssignInput,
+    validateAssignManyInput,
+    MAX_ASSIGN_MANY,
     parseEpicDates,
     countDeltas,
 };

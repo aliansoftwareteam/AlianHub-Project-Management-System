@@ -19,7 +19,8 @@ const LABELS = {
     doneBy: 'Provenance.col_done_by',
     summary: 'List.col_summary',
     risk: 'List.col_risk',
-    area: 'List.col_area'
+    area: 'List.col_area',
+    epic: 'Epics.epic'
 };
 
 const AI_COLUMNS = ['summary', 'risk', 'area'];
@@ -28,32 +29,32 @@ const AI_COLUMNS = ['summary', 'risk', 'area'];
 const VIEWS = {
     list: {
         lead: ['28px', 'var(--lv2-title-track)'],
-        columns: ['tags', 'assignee', 'due', 'start', 'priority', 'estimate', 'points', 'created', 'updated', 'risk', 'doneBy'],
+        columns: ['tags', 'assignee', 'due', 'start', 'priority', 'estimate', 'points', 'epic', 'created', 'updated', 'risk', 'doneBy'],
         defaults: ['tags', 'assignee', 'due', 'priority', 'estimate', 'risk', 'doneBy'],
         base: ['tags', 'assignee', 'due', 'priority', 'estimate', 'risk', 'doneBy'],
         fieldsShown: false,
         tracks: {
             tags: 'minmax(56px, .45fr)', assignee: '56px', due: '64px', start: '64px', priority: '72px', estimate: '48px',
-            points: '44px', created: '72px', updated: '72px', risk: '80px', doneBy: '88px'
+            points: '44px', epic: '120px', created: '72px', updated: '72px', risk: '80px', doneBy: '88px'
         },
         fieldTrack: '112px'
     },
     table: {
         lead: ['28px', 'minmax(220px, 1fr)'],
-        columns: ['status', 'assignee', 'due', 'start', 'priority', 'estimate', 'points', 'tags', 'created', 'updated', 'summary', 'risk', 'area', 'doneBy'],
+        columns: ['status', 'assignee', 'due', 'start', 'priority', 'estimate', 'points', 'tags', 'epic', 'created', 'updated', 'summary', 'risk', 'area', 'doneBy'],
         defaults: ['status', 'assignee', 'due', 'priority', 'estimate', 'points', 'tags', 'summary', 'risk', 'area', 'doneBy'],
         base: [],
         fieldsShown: true,
         tracks: {
             status: '110px', assignee: '72px', due: '96px', start: '96px', priority: '96px', estimate: '84px', points: '64px',
-            tags: '170px', created: '96px', updated: '96px', summary: 'minmax(200px, 1.3fr)', risk: '110px', area: '140px', doneBy: '96px'
+            tags: '170px', epic: '150px', created: '96px', updated: '96px', summary: 'minmax(200px, 1.3fr)', risk: '110px', area: '140px', doneBy: '96px'
         },
         fieldTrack: '150px'
     },
     board: {
         lead: [],
-        columns: ['points'],
-        defaults: [],
+        columns: ['epic', 'points'],
+        defaults: ['epic'],
         base: [],
         fieldsShown: false,
         tracks: {},

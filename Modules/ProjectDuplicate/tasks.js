@@ -4,6 +4,8 @@ const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries'
 const { MAX_DEPTH, ancestorsFor, canNest } = require('../Tasks/helpers/taskTree');
 const { storableFieldValues } = require('../CustomField/helpers/fieldValueWrite');
 const { copyFieldLinks } = require('../CustomField/helpers/fieldLinks');
+const { isClosedTask } = require('../Tasks/helpers/taskSignals');
+const { announceEpic } = require('../Epics/helpers/epicTaskLink');
 const logger = require('../../Config/loggerConfig');
 const rules = require('./rules');
 
@@ -52,7 +54,7 @@ const reserveKeys = async (companyId, projectRef, rows) => {
 
 const peopleOf = (row) => [...(row.AssigneeUserId || []).map(String), ...rules.peopleIn(row.checklistArray || [])];
 
-const taskCopy = (row, { parent, key, placement, projectRef, companyId, caller, include, kept, subTasks }) => ({
+const taskCopy = (row, { parent, key, placement, projectRef, companyId, caller, include, kept, subTasks, epicId }) => ({
     ...rules.pick(row, rules.TASK_FIELDS),
     ...(include.dates ? rules.pick(row, rules.TASK_DATES) : {}),
     ...placement,
@@ -64,6 +66,7 @@ const taskCopy = (row, { parent, key, placement, projectRef, companyId, caller, 
     ParentTaskId: parent ? parent._id : '',
     ancestors: parent ? ancestorsFor(parent) : [],
     subTasks,
+    ...(epicId ? { epicId: asId(epicId) } : {}),
     Task_Leader: caller,
     AssigneeUserId: (row.AssigneeUserId || []).filter((id) => kept.has(String(id))),
     watchers: [],
@@ -76,6 +79,17 @@ const countOnLists = (companyId, docs) => {
     docs.forEach((doc) => perList.set(String(doc.sprintId), (perList.get(String(doc.sprintId)) || 0) + 1));
     const ops = [...perList].map(([listId, count]) => ({ updateOne: { filter: { _id: asId(listId) }, update: { $inc: { tasks: count } } } }));
     return MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.SPRINTS, data: [ops, { ordered: false }] }, 'bulkWrite');
+};
+
+const countOnEpics = async (companyId, docs) => {
+    const perEpic = new Map();
+    docs.filter((doc) => doc.epicId).forEach((doc) => {
+        const counts = perEpic.get(String(doc.epicId)) || { taskCount: 0, completedCount: 0 };
+        perEpic.set(String(doc.epicId), { taskCount: counts.taskCount + 1, completedCount: counts.completedCount + (isClosedTask(doc) ? 1 : 0) });
+    });
+    if (!perEpic.size) return;
+    const ops = [...perEpic].map(([epicId, counts]) => ({ updateOne: { filter: { _id: asId(epicId) }, update: { $inc: counts } } }));
+    await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.EPICS, data: [ops, { ordered: false }] }, 'bulkWrite');
 };
 
 /* Written straight to the collection in batches: the create path would fire the task-created event,
@@ -101,6 +115,7 @@ const copyTasks = async ({ companyId, caller, copy, plan, include, readRows, onP
             const docs = placed.map(({ row, parent, placement }, at) => taskCopy(row, {
                 parent, placement, projectRef, companyId, caller, include, kept,
                 key: `${code}-${first + at + 1}`,
+                epicId: copy.ids.get(rules.idOf(row.epicId)),
                 subTasks: depth < MAX_DEPTH ? (plan.childrenOf.get(String(row._id)) || []).length : 0,
             }));
             for (const doc of docs) {
@@ -108,6 +123,7 @@ const copyTasks = async ({ companyId, caller, copy, plan, include, readRows, onP
             }
             await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.TASKS, data: [docs] }, 'insertMany');
             await countOnLists(companyId, docs);
+            await countOnEpics(companyId, docs);
             placed.forEach(({ row }, at) => made.set(String(row._id), { _id: String(docs[at]._id), ancestors: docs[at].ancestors }));
             created += docs.length;
             await onProgress(created);
@@ -115,6 +131,8 @@ const copyTasks = async ({ companyId, caller, copy, plan, include, readRows, onP
     }
     await copyFieldLinks({ companyId, actorId: caller, pairs: new Map([...made].map(([source, copy]) => [source, copy._id])), announce: false })
         .catch((error) => logger.error(`field links copy on project duplicate: ${error && error.message}`));
+    // A browser reads every epic of the project again on one event.
+    if (copy.epics && copy.epics.length) announceEpic('update', companyId, copy.epics[0]);
     return created;
 };
 
