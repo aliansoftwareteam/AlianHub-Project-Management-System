@@ -1,6 +1,7 @@
 const ctrl = require('./controller');
 const burndown = require('./burndown');
 const hours = require('./hours');
+const capacity = require('./capacity');
 const scrum = require('./scrum');
 const planning = require('./planning');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
@@ -80,6 +81,8 @@ exports.init = (app) => {
     const burndownSprint = (req) => bodyOf(req).sprintId || (req.query && req.query.sprintId);
     app.post('/api/v2/sprints/burndown', ...guard(READ, sprintProject(burndownSprint)), onSprint(burndownSprint), burndown.getSprintBurndown);
     app.post('/api/v2/sprints/hours', ...guard(READ, sprintProject((req) => bodyOf(req).sprintId)), onSprint((req) => bodyOf(req).sprintId), hours.getSprintHours);
+    const capacitySprint = (req) => req.query && req.query.sprintId;
+    app.get('/api/v2/sprints/capacity', ...guard(READ, sprintProject(capacitySprint)), onSprint(capacitySprint), capacity.getSprintCapacity);
 
     // Scrum lifecycle. Deliberately under /api/v2/sprints: setMiddleware.js
     // registers that as a PREFIX, so these are behind a token by default.
