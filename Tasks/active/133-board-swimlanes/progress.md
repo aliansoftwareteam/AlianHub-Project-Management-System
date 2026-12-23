@@ -3,16 +3,25 @@
 ## Checklist
 
 - [x] PRD confirmed by Prinsa, decisions D-1 to D-7 approved as proposed (2026-12-23)
-- [ ] PR 1 `feat(board): swimlanes` (R1–R8)
+- [x] PR 1 `feat(board): swimlanes` (R1–R8), committed locally
   - [x] R1 `laneBy` in the view settings, the toolbar state and the saved view
   - [x] R2 Rows menu beside Group by (`BoardRowsMenu.vue`)
   - [x] R3–R5 `KanbanLanes.vue`, `boardLanes.js`, `boardLaneState.js`
   - [x] R6 one count query for the whole board, asked again on `lanesStale` (at most once per 400 ms)
   - [x] R7 "N more" and the first page of a cell once it is seen
   - [x] R8 what the plain Board and the rows share moved to `useBoardColumns.js`, `useWipLimits.js`, `KanbanColumnHead.vue`
-- [ ] PR 2 `feat(board): drag and add in swimlanes` (R9–R14)
+- [x] PR 2 `feat(board): drag and add in swimlanes` (R9–R14), committed locally
+  - [x] R9–R12 `useLaneDrop.js`: the row's value first, then status and place; people swapped by `peopleAfterDrop`
+  - [x] R13 a cell that would be refused is not offered as a target
+  - [x] R14 "+" in a cell
+- [ ] Pushed, reviewed and merged (Prinsa)
 
 ## Log
 
 - 2026-12-23: PRD written, rewritten in the section format of the Epics PRD, and approved by Prinsa.
 - 2026-12-23: PR 1 built on `feat/board-swimlanes` (from `staging` at `ea2122923`).
+- 2026-12-23: PR 2 built, then both PRs checked in the running app on a throwaway database, with a production build. Faults this found, all fixed:
+  - A card could land one row off: rows changed height while a card was lifted or passed over them, and an empty cell pulled a card from 24 px away. Rows now keep their height during a drag, and only the cell under the pointer takes the card.
+  - The message after a person change showed its key: the key was misspelt in every locale.
+  - Replacing the people of a task wrote a false "removed from Watcher" history line (server, older than this work).
+- Seen on the card itself, with rows on or off, and left alone: the "+1" on the avatars cannot be read in dark mode, and the assignee button sits inside another button.

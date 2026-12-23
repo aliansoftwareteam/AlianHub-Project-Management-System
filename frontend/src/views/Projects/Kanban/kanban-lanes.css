@@ -93,6 +93,21 @@
 /* An empty cell is as low as a control, and fills its row so a card can be dropped anywhere in it. */
 .kanban-board.kanban-lanes .kanban-cards { flex: 1 0 auto; min-height: var(--hit-min); overflow: visible; }
 .kanban-board.kanban-lanes .kanban-column--danger .kanban-card { border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+/* The button shows when its cell is pointed at or reached by keyboard; in an empty cell it adds no height. */
+.kanban-lane__cell { position: relative; }
+.kanban-lane__add {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 100%; min-height: var(--hit-min);
+    border: 0; border-radius: var(--r-sm, 4px); background: none; color: var(--ink-2); cursor: pointer; opacity: 0;
+}
+.kanban-lane__cell.is-empty .kanban-lane__add { position: absolute; top: var(--sp-2); right: 0; width: var(--hit-min); }
+.kanban-lane__cell:hover .kanban-lane__add,
+.kanban-lane__add:focus-visible { opacity: 1; }
+.kanban-lane__add:hover { background: var(--surface-hover); color: var(--ink); }
+.kanban-lane__add:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (hover: none) { .kanban-lane__add { opacity: 1; } }
+.kanban-lane__create { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card, 8px); }
+
 .kanban-lanes__note { position: sticky; left: 0; width: max-content; margin: 0; padding: var(--sp-3) var(--sp-4); color: var(--ink-2); font: var(--text-small); }
 
 /* On a phone the name sits above its cells and stays in view while they are swiped sideways. */

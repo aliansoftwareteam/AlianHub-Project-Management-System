@@ -70,7 +70,6 @@
 <script setup>
 import { ref, defineProps, defineEmits, inject, watch, onMounted, computed } from 'vue'
 import Draggable from 'vuedraggable'
-import { useStore } from "vuex";
 import { useI18n } from "vue-i18n";
 import { useToast } from "vue-toast-notification";
 import { isAddedRow, putBack } from "@/views/Projects/composables/taskHomeMark";
@@ -84,11 +83,8 @@ import KanbanColumnHead from '@/views/Projects/Kanban/KanbanColumnHead.vue'
 // Utils
 import { useUpdateTasks } from "../helper";
 import { groupTakesTask } from "@/views/Projects/composables/customFieldQuery";
-import * as env from '@/config/env';
-import { plainGroupValue } from "@/views/Projects/composables/taskGroupIndex";
-import { apiRequest } from "../../../services";
 import { useBoardColumns } from "@/views/Projects/Kanban/useBoardColumns";
-import { tabUpdateMarker } from "@/utils/taskUpdateMarker";
+import { usePlaceCard } from "@/views/Projects/Kanban/usePlaceCard";
 import { taskNavAttrs } from "@/components/organisms/TaskDetailOverlay/taskNavigation";
 
 //Props
@@ -126,7 +122,6 @@ const { boardRoot, projectData, may, viewedList, runFor, proposalFor, manyTicked
 const clientWidth = inject("$clientWidth");
 const hoveredColumnIndex = ref(null)
 const timer = ref(null)
-const { commit } = useStore()
 const { t } = useI18n()
 const $toast = useToast();
 const { updateTaskByGroup } = useUpdateTasks()
@@ -178,119 +173,28 @@ const onColumnDragLeave = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) hoveredColumnIndex.value = null;
 }
 
+const placeCard = usePlaceCard({ projectData, groupValue, listId: () => columns.value[0].sprintId });
+
 const updateEvent = (event, task) => {
-    let element = null;
-    let index = null;
+    const change = event.added || event.moved;
+    if (!change) return;
+    const { element, newIndex: index } = change;
     if (event.added) {
-        element = event.added.element
-        index = event.added.newIndex
+        updateTaskByGroup(element, task, groupValue.value, null, true).catch((error) => {
+            console.error("ERROR in board drop: ", error);
+            emit("refused");
+        });
     }
-    else if (event.moved) {
-        element = event.moved.element
-        index = event.moved.newIndex
+    /* A card of a task added to this list takes the column it is dropped in; its place is kept by the list it lives in. */
+    if (isAddedRow(element, columns.value[0]?.sprintId || props.sprintId)) {
+        if (event.moved) {
+            putBack(task.tasksArray, event.moved);
+            $toast.info(t("TaskLists.order_kept_at_home"), { position: "top-right" });
+        }
+        return;
     }
-    if (element) {
-        if (event.added) {
-            updateTaskByGroup(element, task, groupValue.value, null, true).catch((error) => {
-                console.error("ERROR in board drop: ", error);
-                emit("refused");
-            });
-        }
-        /* A card of a task added to this list takes the column it is dropped in; its place is kept by the list it lives in. */
-        if (isAddedRow(element, columns.value[0]?.sprintId || props.sprintId)) {
-            if (event.moved) {
-                putBack(task.tasksArray, event.moved);
-                $toast.info(t("TaskLists.order_kept_at_home"), { position: "top-right" });
-            }
-            return;
-        }
-        if (task.customFieldId || task.epicGroup) return;
-        let relevantIndex
-        let tempIndex;
-        let taskDt = columns.value.find((x) => x.searchValue === task.searchValue);
-        if (index === 0 && taskDt.tasksArray.length === 1) {
-            tempIndex = 0
-        }
-        else if ((index + 1) === taskDt.tasksArray.length) {
-            tempIndex = taskDt.tasksArray[taskDt.tasksArray.length - 2][task.indexName] + 65536
-        } else {
-            if (index === 0) {
-                tempIndex = taskDt.tasksArray[1][task.indexName] - 65536
-            } else {
-                tempIndex = (taskDt.tasksArray[index - 1][task.indexName] + taskDt.tasksArray[index + 1][task.indexName]) / 2
-            }
-        }
-        if (taskDt.tasksArray.length !== 1 && taskDt.tasksArray.length !== 0) {
-            if (index === 0) {
-                relevantIndex = taskDt.tasksArray[1][task.indexName]
-            } else {
-                relevantIndex = taskDt.tasksArray[index - 1][task.indexName]
-            }
-        } else {
-            relevantIndex = 0
-        }
-        let UpdateData
-        let uniqueeTime = new Date().getTime()
-        if (groupValue.value === 0) {
-            const updatedStatus = {
-                'text': task.name,
-                'key': task.key,
-                'type': task.type,
-            }
-            UpdateData = {
-                status: updatedStatus,
-                'statusType': task.type,
-                'statusKey': task.key,
-                'updateToken': tabUpdateMarker(uniqueeTime),
-                'islocalSnapStop': true
-            }
-        }
-        if (groupValue.value === 2) {
-            UpdateData = {
-                Task_Priority: task.value,
-                'updateToken': tabUpdateMarker(uniqueeTime),
-                'islocalSnapStop': true,
-                Updated_At: new Date()
-            }
-        }
-        if (groupValue.value === 1) {
-            UpdateData = {
-                AssigneeUserId: task.value !== '' ? task.value.split("_") : [],
-                'updateToken': tabUpdateMarker(uniqueeTime),
-                'islocalSnapStop': true
-            }
-        }
-        if (groupValue.value === 3) {
-            UpdateData = {
-                DueDate: new Date(task.searchValue * 1000),
-                'updateToken': tabUpdateMarker(uniqueeTime),
-                Updated_At: new Date(),
-                'islocalSnapStop': true
-            }
-        }
-        apiRequest("post", env.UPDATA_TASK_INDEX, {
-            relevantIndex: relevantIndex,
-            projectId: element.ProjectID,
-            companyId: element.CompanyId,
-            taskId: element._id,
-            isFirst: index === 0 ? true : false,
-            isFirstWithRecord: (index === 0 && taskDt.tasksArray.length !== 1 && taskDt.tasksArray.length !== 0) ? true : false,
-            indexName: task.indexName,
-            sprintId: element.sprintId,
-            relevantKey: plainGroupValue(task.searchValue),
-            searchKey: task.searchKey,
-            taskKey: element.TaskKey,
-            updateData: UpdateData
-        }).then(() => {
-            element = { ...element, ...UpdateData, [task.indexName]: tempIndex }
-            element.updateTimeStamp = uniqueeTime;
-            var newObj = { pid: projectData.value._id, sprintId: columns.value[0].sprintId, task: element };
-            commit("projectData/mutateTaskForDragAndDrop", newObj)
-        })
-        .catch((error) => {
-            console.error("ERROR in update project history: ", error);
-        })
-    }
+    if (task.customFieldId || task.epicGroup) return;
+    placeCard({ element, index, column: task, cards: columns.value.find((x) => x.searchValue === task.searchValue).tasksArray });
 }
 
 function checkScroll(e,task) {

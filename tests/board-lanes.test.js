@@ -1,4 +1,4 @@
-const { assigneeLanes, cellItem, cellsByTask, countCells, currentCounts, drawnLanes, epicLanes, lanesOf, placeInLanes, priorityLanes } = require('../frontend/src/views/Projects/composables/boardLanes');
+const { assigneeLanes, cellItem, cellsByTask, countCells, currentCounts, drawnLanes, epicLanes, lanesOf, peopleAfterDrop, placeInLanes, priorityLanes } = require('../frontend/src/views/Projects/composables/boardLanes');
 const { inEpicGroup } = require('../frontend/src/views/Projects/composables/epicGroups');
 
 /* The rule of ListView/listFilter.js `taskInGroup` for the three fields a row can be; frontend/tests/unit/kanbanLanes.spec.js runs the real one. */
@@ -118,5 +118,34 @@ describe('cards and counts', () => {
         const item = cellItem(column, lanes.find((lane) => lane.value === 'neha'));
         expect(item).toMatchObject({ cell: true, searchKey: 'cell', searchValue: '2|assignee:neha', indexName: 'groupByStatusIndex' });
         expect(item.conditions).toEqual([{ $and: [{ statusKey: { $eq: 2 } }, { AssigneeUserId: { $in: ['neha', 'tId_t1'] } }] }]);
+    });
+});
+
+describe('who holds a task after its card changes rows', () => {
+    const lanes = people();
+    const row = (name) => lanes.find((lane) => lane.name === name);
+    const after = (ids, from, to) => peopleAfterDrop(task('a', { AssigneeUserId: ids }), row(from), row(to));
+
+    test('only the row\'s person is swapped', () => {
+        expect(after(['ravi', 'neha'], 'Ravi', 'Zoya')).toEqual({ people: ['me', 'neha'] });
+        expect(after(['ravi'], 'Ravi', 'Neha')).toEqual({ people: ['neha'] });
+    });
+
+    test('a person who already holds it is not named twice', () => {
+        expect(after(['ravi', 'neha'], 'Ravi', 'Neha')).toEqual({ people: ['neha'] });
+    });
+
+    test('Unassigned takes everyone off, and from Unassigned the row\'s person takes it', () => {
+        expect(after(['ravi', 'neha'], 'Ravi', 'Unassigned')).toEqual({ people: [] });
+        expect(after([], 'Unassigned', 'Neha')).toEqual({ people: ['neha'] });
+    });
+
+    test('someone who holds it only through a team is not swapped; the team is named', () => {
+        expect(after(['tId_t1'], 'Neha', 'Ravi')).toEqual({ team: 'tId_t1' });
+        expect(after(['tId_t1', 'neha'], 'Neha', 'Ravi')).toEqual({ people: ['tId_t1', 'ravi'] });
+    });
+
+    test('a team nobody is in stays on the task when a person takes it', () => {
+        expect(after(['tId_empty'], 'Other assignees', 'Ravi')).toEqual({ people: ['tId_empty', 'ravi'] });
     });
 });

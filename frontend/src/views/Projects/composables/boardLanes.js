@@ -71,6 +71,16 @@ function priorityLanes({ priorities = [], words }) {
     ];
 }
 
+/* Who holds a task after its card moves between rows: the row's person is swapped and nobody else is touched. Someone who
+ * holds it only through a team cannot be swapped, so the team is named instead. "Unassigned" takes everyone off. */
+function peopleAfterDrop(task, from, to) {
+    const held = namesOf(task);
+    if (to.none) return { people: [] };
+    if (!from.none && !from.rest && !held.includes(from.value)) return { team: held.find((id) => from.teamIds.includes(id)) || held.find(isTeam) || '' };
+    const people = held.includes(from.value) ? held.map((id) => (id === from.value ? to.value : id)) : [...held, to.value];
+    return { people: [...new Set(people)] };
+}
+
 /* Every row a task sits in: a shared task is in the row of each of its people. What no row takes goes to the one marked `rest`. */
 function lanesOf(task, lanes, inGroup) {
     const hits = lanes.filter((lane) => !lane.rest && inGroup(task, lane));
@@ -137,4 +147,4 @@ const cellItem = (column, lane) => ({
     conditions: [{ $and: [column.conditions[0], lane.condition] }],
 });
 
-module.exports = { TEAM_PREFIX, cellKey, assigneeLanes, epicLanes, priorityLanes, lanesOf, drawnLanes, placeInLanes, countCells, cellsByTask, currentCounts, cellItem };
+module.exports = { TEAM_PREFIX, cellKey, assigneeLanes, epicLanes, priorityLanes, peopleAfterDrop, lanesOf, drawnLanes, placeInLanes, countCells, cellsByTask, currentCounts, cellItem };

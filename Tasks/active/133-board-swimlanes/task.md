@@ -277,22 +277,22 @@ PR 1 and PR 2 are released together, because rows take no drags until PR 2. Rows
 
 **PR 1**
 
-- [ ] AC-1.1 Rows can be set and saved with the view, and are there after a reload and for a second person. An older view opens without an unsaved mark.
-- [ ] AC-1.2 With Rows set to None the Board looks and works as before. When it is not grouped by status, Rows is disabled with a reason.
-- [ ] AC-1.3 For each choice, every task of the list is in at least one row, including a removed priority, an archived epic and a person who left. Members with no tasks have a row.
-- [ ] AC-1.4 Status headers and row headers stay in view while scrolling. A collapsed row shows its counts and stays collapsed after a reload, for that person only.
-- [ ] AC-1.5 In a column of 100 tasks each cell count matches the database, and "N more" brings the rest of that cell. Another person's change updates the counts without a reload.
-- [ ] AC-1.6 Sort, filters, card fields, multi-select, subtasks, the Epics panel, WIP chips and cards from other projects still work.
-- [ ] AC-1.7 i18n, style checks and tests pass; it works in dark mode and at 390 px.
+- [x] AC-1.1 Rows can be set and saved with the view, and are there after a reload and for a second person. An older view opens without an unsaved mark.
+- [x] AC-1.2 With Rows set to None the Board looks and works as before. When it is not grouped by status, Rows is disabled with a reason.
+- [x] AC-1.3 For each choice, every task of the list is in at least one row, including a removed priority, an archived epic and a person who left. Members with no tasks have a row.
+- [x] AC-1.4 Status headers and row headers stay in view while scrolling. A collapsed row shows its counts and stays collapsed after a reload, for that person only.
+- [x] AC-1.5 In a column of 100 tasks each cell count matches the database, and "N more" brings the rest of that cell. Another person's change updates the counts without a reload.
+- [x] AC-1.6 Sort, filters, card fields, multi-select, subtasks, the Epics panel, WIP chips and cards from other projects still work.
+- [x] AC-1.7 i18n, style checks and tests pass; it works in dark mode and at 390 px.
 
 **PR 2**
 
-- [ ] AC-2.1 A drop along a row changes only the status; a drop between rows changes only the row's value; the history shows exactly that.
-- [ ] AC-2.2 With Ravi and Neha on a task, dragging it from Ravi to Amit leaves Neha and Amit.
-- [ ] AC-2.3 A drop on another row and column saves both, and the place holds after a reload.
-- [ ] AC-2.4 When the server refuses, the card ends where the saved task says, and the message says what was not saved.
-- [ ] AC-2.5 A team-only task is not moved to another person, and the message names the team. A person without the right cannot make that drop.
-- [ ] AC-2.6 A task added in Neha's "In Progress" cell is assigned to Neha and in progress.
+- [x] AC-2.1 A drop along a row changes only the status; a drop between rows changes only the row's value; the history shows exactly that.
+- [x] AC-2.2 With Ravi and Neha on a task, dragging it from Ravi to Amit leaves Neha and Amit.
+- [x] AC-2.3 A drop on another row and column saves both, and the place holds after a reload.
+- [x] AC-2.4 When the server refuses, the card ends where the saved task says, and the message says what was not saved.
+- [x] AC-2.5 A team-only task is not moved to another person, and the message names the team. A person without the right cannot make that drop.
+- [x] AC-2.6 A task added in Neha's "In Progress" cell is assigned to Neha and in progress.
 
 ## 17. Delivery plan
 

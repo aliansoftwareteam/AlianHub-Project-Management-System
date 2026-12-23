@@ -6,7 +6,12 @@ import { createI18n } from 'vue-i18n';
 import { defineComponent, h, provide, ref } from 'vue';
 import en from '@/locales/en';
 
-const { server } = vi.hoisted(() => ({ server: { tasks: [], calls: [] } }));
+const { server, refusals, said } = vi.hoisted(() => ({ server: { tasks: [], calls: [] }, refusals: new Set(), said: [] }));
+
+vi.mock('vue-toast-notification', () => {
+    const say = (message) => said.push(message);
+    return { useToast: () => ({ success: say, error: say, info: say, warning: say, clear: () => {} }) };
+});
 
 vi.mock('@/services', () => {
     const holds = (have, want) => {
@@ -54,6 +59,7 @@ vi.mock('@/services', () => {
     return {
         apiRequest: vi.fn((method, url, body) => {
             if (String(url).endsWith('/tasks/everything')) return Promise.resolve({ data: { status: true, data: { rows: [], projects: {}, nextCursor: null } } });
+            if (refusals.has(body?.action)) return Promise.resolve({ status: 200, data: { status: false, statusText: 'Refused' } });
             if (!body?.findQuery) return Promise.resolve({ status: 200, data: { status: true, data: [] } });
             server.calls.push(body.findQuery);
             return Promise.resolve({ status: 200, data: answer(body.findQuery) });
@@ -61,12 +67,12 @@ vi.mock('@/services', () => {
     };
 });
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: { tab: 'ProjectKanban' }, params: {} }), useRouter: () => ({ resolve: () => ({ href: '/task' }), hasRoute: () => false, push: vi.fn() }) }));
-vi.mock('@/utils/TaskOperations', () => ({ default: {} }));
 vi.mock('@/views/Projects/Kanban/useProjectAgents', () => ({ useProjectAgents: () => ({ start: () => {}, stop: () => {}, runFor: () => null, proposalFor: () => null, summary: { value: null } }) }));
 vi.mock('@/components/organisms/TaskDetailOverlay/useTaskOverlay', () => ({ openTask: vi.fn(), useTaskSequenceSource: () => {} }));
 vi.mock('@/composable/firstRunProgress', () => ({ markFirstRunStep: vi.fn(), FIRST_RUN_STEPS: { BOARD_VIEW: 'board' } }));
 
 import Store from '@/store/index';
+import { apiRequest } from '@/services';
 import BoardView from '@/views/Projects/Kanban/BoardView.vue';
 import BoardRowsMenu from '@/views/Projects/components/BoardRowsMenu.vue';
 import { laneStorageKey, provideBoardLanes } from '@/views/Projects/composables/boardLaneState';
@@ -252,5 +258,109 @@ describe('the Board in rows', () => {
         grouped.value = 0;
         await settle();
         expect(rows().map(([name]) => name)).toEqual(['High', 'Low']);
+    });
+});
+
+describe('a card dropped in a cell', () => {
+    const cell = (row, column) => wrapper.findAllComponents(DraggableStub).find((el) => el.element.closest('[data-cell]').dataset.cell === `${column}|assignee:${row}`);
+    const cardIn = (row, column, id) => cell(row, column).props('list').find((card) => card._id === id);
+    const requests = () => apiRequest.mock.calls.filter(([, , body]) => !body?.findQuery).map(([method, url, body]) => ({ method, url: String(url), body }));
+    const writes = () => requests().filter(({ method, url }) => method === 'patch' || url.endsWith('taskIndex'));
+
+    async function drag(id, from, to, newIndex = 0) {
+        const source = cell(...from);
+        const target = cell(...to);
+        const element = cardIn(...from, id);
+        await source.vm.$emit('start');
+        target.props('list').splice(newIndex, 0, element);
+        target.vm.$emit('change', { added: { element, newIndex } });
+        await settle();
+    }
+
+    beforeEach(async () => {
+        apiRequest.mockClear();
+        refusals.clear();
+        said.length = 0;
+        laneBy.value = 'assignee';
+        await open();
+        apiRequest.mockClear();
+    });
+
+    it('along a row saves the status and the place, and nothing about people', async () => {
+        await drag('t1', ['u2', 1], ['u2', 2]);
+        expect(writes().map(({ body }) => body.action || 'place')).toEqual(['updateStatus', 'place']);
+        expect(rows().find(([name]) => name === 'Ravi')[1]).toEqual([[], ['Task 1', 'Task 2']]);
+    });
+
+    it('in another row of the same column swaps that person only, with no status or place written', async () => {
+        await drag('t2', ['u2', 2], ['u1', 2]);
+        expect(writes()).toHaveLength(1);
+        expect(writes()[0].body).toMatchObject({ action: 'updateAssignee', type: 'replace', firebaseObj: { AssigneeUserId: ['u1', 'u3'] }, employeeName: ['Zoya'] });
+        expect(rows().filter(([, cells]) => cells[1].includes('Task 2')).map(([name]) => name)).toEqual(['Zoya', 'Neha']);
+    });
+
+    it('in another row and column saves the person first, and the stored card keeps both', async () => {
+        await drag('t1', ['u2', 1], ['u3', 2]);
+        expect(writes().map(({ body }) => body.action || 'place')).toEqual(['updateAssignee', 'updateStatus', 'place']);
+        expect(Store.state.projectData.tasks[PID][SPRINT].tasks.find((row) => row._id === 't1')).toMatchObject({ statusKey: 2, AssigneeUserId: ['u3'] });
+        expect(counts()).toMatchObject({ Ravi: 1, Neha: 2 });
+    });
+
+    it('goes back and sends nothing else when the person is refused', async () => {
+        refusals.add('updateAssignee');
+        await drag('t1', ['u2', 1], ['u3', 2]);
+        expect(writes().map(({ body }) => body.action)).toEqual(['updateAssignee']);
+        expect(rows().find(([name]) => name === 'Ravi')[1][0]).toEqual(['Task 1']);
+        expect(rows().find(([name]) => name === 'Neha')[1]).toEqual([[], ['Task 2']]);
+    });
+
+    it('stays with the new person in the old status when the status is refused, and says so', async () => {
+        refusals.add('updateStatus');
+        await drag('t1', ['u2', 1], ['u3', 2]);
+        expect(writes().map(({ body }) => body.action)).toEqual(['updateAssignee', 'updateStatus']);
+        expect(rows().find(([name]) => name === 'Neha')[1]).toEqual([['Task 1'], ['Task 2']]);
+        expect(said).toContain('Moved to Neha, but the status was not changed.');
+    });
+
+    it('of a team is not given to another person, and the message names the team', async () => {
+        Store.state.settings.teams = [{ _id: 'd1', name: 'Design', assigneeUsersArray: ['u3'] }];
+        const stored = Store.state.projectData.tasks[PID][SPRINT].tasks;
+        stored.splice(stored.findIndex((row) => row._id === 't1'), 1, { ...stored.find((row) => row._id === 't1'), AssigneeUserId: ['tId_d1'] });
+        await settle();
+        await drag('t1', ['u3', 1], ['u2', 1]);
+        expect(writes()).toHaveLength(0);
+        expect(rows().find(([name]) => name === 'Ravi')[1][0]).toEqual([]);
+        expect(rows().find(([name]) => name === 'Neha')[1][0]).toEqual(['Task 1']);
+        expect(said).toEqual(['This task is assigned through the team Design. Change it in the task.']);
+    });
+
+    it('keeps every row as tall as it was while a card is dragged, so no row moves under the pointer', async () => {
+        const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(90);
+        cell('u2', 1).vm.$emit('start');
+        await settle();
+        const heights = () => wrapper.findAll('.kanban-lane').map((row) => row.element.style.height);
+        expect(new Set(heights())).toEqual(new Set(['90px']));
+        cell('u2', 1).vm.$emit('end');
+        await settle();
+        expect(new Set(heights())).toEqual(new Set(['']));
+        tall.mockRestore();
+    });
+
+    it('is not offered a cell that needs a right the person does not have', async () => {
+        const offered = (row, column) => cell(row, column).props('group').put();
+        await cell('u2', 1).vm.$emit('start');
+        expect([offered('u2', 2), offered('u3', 1), offered('u3', 2)]).toEqual([true, true, true]);
+        Store.state.settings.companyUserDetail = { userId: 'u1', roleType: 3 };
+        Store.state.settings.rules = { task: { task_list: { roles: [{ key: 3, permission: true }] }, task_status: { roles: [{ key: 3, permission: true }] }, task_assignee: { roles: [{ key: 3, permission: false }] } } };
+        await settle();
+        await cell('u2', 1).vm.$emit('start');
+        expect([offered('u2', 2), offered('u3', 1), offered('u3', 2)]).toEqual([true, false, false]);
+    });
+
+    it('"+" opens the form of that cell, which starts with the row\'s person', async () => {
+        await lane('Neha').findAll('.kanban-lane__cell')[1].find('.kanban-lane__add').trigger('click');
+        const form = wrapper.findComponent({ name: 'BoardViewTaskCreate' });
+        expect(form.props('lane')).toMatchObject({ value: 'u3' });
+        expect(form.props('data')).toMatchObject({ searchValue: 2 });
     });
 });

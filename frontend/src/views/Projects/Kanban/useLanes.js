@@ -55,7 +55,13 @@ export function useLanes({ columns, otherRows, laneBy, listId }) {
 
     const tasksByStatus = computed(() => Object.fromEntries(columns().map((column) => [column.searchValue, column.tasksArray])));
     const placeEach = (byStatus) => Object.fromEntries(Object.entries(byStatus).map(([statusKey, tasks]) => [statusKey, placeInLanes(tasks, allLanes.value, taskInGroup)]));
-    const placed = computed(() => placeEach(tasksByStatus.value));
+    const drawn = ref(0);
+    const placed = computed(() => {
+        void drawn.value;
+        return placeEach(tasksByStatus.value);
+    });
+    /* The drag library has already moved a dropped card in the cells' own lists. */
+    const rebuild = () => { drawn.value += 1; };
     // The drag library edits a cell's own list, so the lists are reactive copies and are built again from the tasks.
     const cells = ref({});
     watch(placed, (now) => { cells.value = now; }, { immediate: true });
@@ -127,5 +133,5 @@ export function useLanes({ columns, otherRows, laneBy, listId }) {
         }
     }
 
-    return { lanes, searched, placedOthers, unplacedOthers, cardsOf, countOf, laneCount, loadCell };
+    return { lanes, searched, placedOthers, unplacedOthers, cardsOf, countOf, laneCount, loadCell, rebuild };
 }

@@ -1,6 +1,6 @@
 /* eslint-env browser */
 const { test, expect, asRole } = require('../support/test');
-const { createProject, createTask, uniqueSuffix } = require('../support/fixtures');
+const { createProject, createTask, readTask, uniqueSuffix } = require('../support/fixtures');
 const { skipFirstRun } = require('../support/pages');
 const { newMember } = require('../support/twoPeople');
 
@@ -59,5 +59,76 @@ test.describe('the Board in rows', () => {
         await expect(count(person(page, owner.uid))).toHaveText('1');
         await createTask(owner.api, { project, name: `Second ${uniqueSuffix()}`, user: state.users.owner, companyOwnerId: owner.uid, assigneeIds: [owner.uid] });
         await expect(count(person(page, owner.uid))).toHaveText('2');
+    });
+});
+
+/* A real pointer drag, as the Board library listens for it. `at` picks the point in the target cell. */
+async function dragTo(page, card, cell) {
+    await card.scrollIntoViewIfNeeded();
+    const a = await card.boundingBox();
+    const b = await cell.boundingBox();
+    await page.mouse.move(a.x + a.width / 2, a.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(a.x + a.width / 2 + 8, a.y + 20, { steps: 4 });
+    await page.mouse.move(b.x + b.width / 2, b.y + 14, { steps: 20 });
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+}
+
+test.describe('work in the rows', () => {
+    test.use(asRole('owner'));
+    test.beforeEach(async ({ page }) => skipFirstRun(page));
+
+    const held = async (api, task) => {
+        const now = await readTask(api, task._id);
+        return { people: now.AssigneeUserId.map(String).sort(), status: now.statusKey };
+    };
+    const cellOf = (page, statusKey, id) => page.locator(`[data-cell="${statusKey}|assignee:${id}"]`);
+    const cardIn = (cell, task) => cell.locator('.kanban-card', { hasText: task.TaskName });
+
+    test('a drop swaps only the row\'s person, a drop on another row and column saves both, and both hold after a reload', async ({ page, state, loginAs }) => {
+        const { owner, member } = await newMember({ state, loginAs, firstName: 'Neha' });
+        const third = (await newMember({ state, loginAs, firstName: 'Amit' })).member;
+        const { project, tasks, url } = await boardOf({ state, owner, people: [member.userId, third.userId], tasks: { Shared: [owner.uid, member.userId], Mine: [owner.uid] } });
+        const todo = project.taskStatusData.find((row) => row.type === 'default_active').key;
+        const doing = project.taskStatusData.find((row) => row.type === 'active').key;
+
+        await page.goto(url);
+        await expect(page.getByText(tasks.Shared.TaskName)).toBeVisible();
+        await chooseRows(page, 'assignee');
+
+        await dragTo(page, cardIn(cellOf(page, todo, owner.uid), tasks.Shared), cellOf(page, todo, third.userId));
+        await expect.poll(() => held(owner.api, tasks.Shared)).toEqual({ people: [member.userId, third.userId].map(String).sort(), status: todo });
+        await expect(cardIn(cellOf(page, todo, third.userId), tasks.Shared)).toBeVisible();
+        await expect(cardIn(cellOf(page, todo, member.userId), tasks.Shared)).toBeVisible();
+
+        await dragTo(page, cardIn(cellOf(page, todo, owner.uid), tasks.Mine), cellOf(page, doing, member.userId));
+        await expect.poll(() => held(owner.api, tasks.Mine)).toEqual({ people: [String(member.userId)], status: doing });
+
+        await dragTo(page, cardIn(cellOf(page, todo, member.userId), tasks.Shared), cellOf(page, doing, member.userId));
+        await expect.poll(() => held(owner.api, tasks.Shared)).toEqual({ people: [member.userId, third.userId].map(String).sort(), status: doing });
+
+        await page.reload();
+        await expect(page.getByText(tasks.Mine.TaskName)).toBeVisible();
+        await chooseRows(page, 'assignee');
+        await expect(cardIn(cellOf(page, doing, member.userId), tasks.Mine)).toBeVisible();
+        await expect(cardIn(cellOf(page, doing, member.userId), tasks.Shared)).toBeVisible();
+    });
+
+    test('a task added in a cell has its person and its status', async ({ page, state, loginAs }) => {
+        const { owner, member } = await newMember({ state, loginAs, firstName: 'Neha' });
+        const { project, tasks, url } = await boardOf({ state, owner, people: [member.userId], tasks: { First: [owner.uid] } });
+        const doing = project.taskStatusData.find((row) => row.type === 'active').key;
+        await page.goto(url);
+        await expect(page.getByText(tasks.First.TaskName)).toBeVisible();
+        await chooseRows(page, 'assignee');
+        const cell = cellOf(page, doing, member.userId);
+        await cell.hover();
+        await cell.locator('.kanban-lane__add').click();
+        const name = `Added ${uniqueSuffix()}`;
+        await cell.locator('.input__type-taskname input, input.input__type-taskname').first().fill(name);
+        await page.keyboard.press('Enter');
+        await expect(cell.locator('.kanban-card', { hasText: name })).toBeVisible();
+        await expect(count(person(page, member.userId))).toHaveText('1');
     });
 });

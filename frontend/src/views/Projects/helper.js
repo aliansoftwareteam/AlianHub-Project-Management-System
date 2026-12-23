@@ -504,13 +504,13 @@ export function useUpdateTasks(project) {
         });
     }
 
-    function updateTaskByGroup(task, updateTo, groupType, assigneeType = null ,isUpdateTask = true) {
+    function updateTaskByGroup(task, updateTo, groupType, assigneeType = null ,isUpdateTask = true, announce = true) {
         if (customFieldIdOf(groupType)) return updateCustomFieldGroup(task, updateTo).then(() => true);
         if (groupType === EPIC_GROUP) return updateEpicGroup(task, updateTo).then(() => true);
         return new Promise((resolve, reject) => {
             try {
                 if(groupType === undefined || groupType === null) return reject(new Error(`No group type found`));
-                returnMethodByGroupType(groupType)(task, updateTo, assigneeType,isUpdateTask)
+                returnMethodByGroupType(groupType)(task, updateTo, assigneeType,isUpdateTask, announce)
                 .then(() => {
                     resolve(true);
                 })
@@ -532,7 +532,7 @@ export function useUpdateTasks(project) {
         };
     }
 
-    const updateStatus = (task, newStatusValue,assigneeType,isUpdateTask) => {
+    const updateStatus = (task, newStatusValue,assigneeType,isUpdateTask, announce = true) => {
         return new Promise((resolve, reject) => {
             try {
                 let prevStatus = getTaskStatus(task.statusKey)
@@ -564,9 +564,9 @@ export function useUpdateTasks(project) {
                     ProjectName: projectData.value.ProjectName,
                     ProjectCode: projectData.value.ProjectCode
                 }
-                taskClass.updateStatus({ newStatus, prevStatus: prevStatusObj, projectData: project, task: task, userData , isUpdateTask : isUpdateTask, announce: true})
+                taskClass.updateStatus({ newStatus, prevStatus: prevStatusObj, projectData: project, task: task, userData , isUpdateTask : isUpdateTask, announce})
                 .then(() => {
-                    $toast.success(t(`Toast.Status_changed_successfully`), {position: "top-right"})
+                    if (announce) $toast.success(t(`Toast.Status_changed_successfully`), {position: "top-right"})
                     resolve();
                 })
                 .catch((error) => {
