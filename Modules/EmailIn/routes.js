@@ -1,9 +1,9 @@
 const ctrl = require('./controller');
-const rateLimit = require('express-rate-limit');
+const { rateLimiter } = require('../../Config/cache/rateLimiter');
 
 // The inbound webhook is unauthenticated — rate-limit by IP so a leaked inbox
 // address can't be hammered to spam tasks.
-const inboundLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+const inboundLimiter = rateLimiter('email-in', { windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
 const { agentsRefused } = require('../Agents/guard');
 
 exports.init = (app) => {

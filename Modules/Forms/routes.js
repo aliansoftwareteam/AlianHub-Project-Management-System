@@ -1,4 +1,4 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimiter } = require('../../Config/cache/rateLimiter');
 const ctrl = require('./controller');
 const publicForm = require('./publicForm');
 const formUpload = require('./helpers/formUpload');
@@ -6,8 +6,8 @@ const formUpload = require('./helpers/formUpload');
 // The public form is unauthenticated, so cap it by IP: reading is cheap but
 // scriptable, and every submission writes a task. Matched to the public-share
 // limits rather than invented.
-const publicReadLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
-const publicWriteLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
+const publicReadLimiter = rateLimiter('forms-read', { windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+const publicWriteLimiter = rateLimiter('forms-write', { windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
 const { agentsRefused } = require('../Agents/guard');
 
 exports.init = (app) => {

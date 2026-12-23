@@ -526,7 +526,7 @@ const undoCreation = async (companyMongoId, userId) => {
         }, 'deleteOne', companyId) },
     ];
     const results = await Promise.allSettled(takeBack.map((step) => step.run()));
-    removeCache(`company_users:${companyId}`);
+    await removeCache(`company_users:${companyId}`);
     return takeBack.filter((step, index) => results[index].status === "rejected").map((step) => step.name);
 };
 
@@ -760,7 +760,7 @@ exports.deleteCompany = async (req, res) => {
         };
         await updateUserFun(dbCollections.GLOBAL, findObj, "updateMany", companyId, '', true);
         // A cached membership or role would let the next request pass and reopen, so recreate, the database.
-        removeCache(companyId, true);
+        await removeCache(companyId, true);
 
         logger.info(`Company ${companyId} deleted by ${req.uid}`);
         return res.send({ status: true, statusText: "Done" });

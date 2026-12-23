@@ -100,7 +100,7 @@ removeCache('UserProjectData:', true);
 socketEmitter.emit('update', { type: 'update', companyId, data: saved.project, updatedFields: { agentPolicy: saved.agentPolicy }, module: 'project' });
 ```
 
-`removeCache(key)` deletes one key; `removeCache(prefix, true)` deletes every key containing the prefix. The cache is `node-cache` in process memory (`myCache` in `Config/config.js`).
+`removeCache(key)` deletes one key; `removeCache(prefix, true)` deletes every key containing the prefix. Await both. The cache is `Config/cache`: process memory, or Redis when `REDIS_URL` is set.
 
 ## Files and storage
 

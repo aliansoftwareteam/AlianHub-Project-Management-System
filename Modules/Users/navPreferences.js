@@ -18,8 +18,8 @@ exports.updateOwnNavPreferences = async (req, res) => {
             data: [{ _id: new mongoose.Types.ObjectId(String(req.uid)) }, checked.update, { returnDocument: "after" }]
         }, "findOneAndUpdate");
         if (!updated) return refuse(res, 404, "User not found");
-        removeCache(`UserData:${req.uid}`);
-        removeCache("UserAllData:", true);
+        await removeCache(`UserData:${req.uid}`);
+        await removeCache("UserAllData:", true);
         const stored = JSON.parse(JSON.stringify(updated.navPreferences || {}));
         const data = { pinned: stored.pinned || [], ...(stored.mode ? { mode: stored.mode } : {}) };
         return res.status(200).json({ status: true, statusText: "Navigation saved", data });

@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const logger = require("./loggerConfig");
 const mongoC = require("../utils/mongo-handler/mongoQueries");
 const { dbCollections } = require("../Config/collections.js");
-const {myCache} = require('./config');
+const cache = require('./cache');
 // Personal API token (PAT) support — pure helpers only (node crypto), no
 // circular dependency risk. The controller is lazy-required inside
 // verifyApiTokenRequest below.
@@ -65,7 +65,7 @@ const verifyCompanyMembership = async (uid, companyId) => {
     }
     if (isRetiring(companyId)) return false;
     const cacheKey = `${MEMBERSHIP_CACHE_PREFIX}${uid}:${companyId}`;
-    const cached = myCache.get(cacheKey);
+    const cached = await cache.get(cacheKey, { nearSeconds: cache.NEAR_SECONDS });
     if (cached === true) return true;
     if (cached === false) return false;
     try {
@@ -81,8 +81,7 @@ const verifyCompanyMembership = async (uid, companyId) => {
         // It is read only after AssignCompany matched, so a header naming any other id opens no connection.
         const isMember = !!(resData && resData._id) && await holdsActiveSeat(uid, companyId);
         const ttl = getMembershipCacheTtlSeconds();
-        // node-cache keeps a value set with a TTL of 0 forever.
-        if (ttl > 0) myCache.set(cacheKey, isMember, ttl);
+        if (ttl > 0) await cache.set(cacheKey, isMember, ttl);
         return isMember;
     } catch (error) {
         logger.error(`verifyCompanyMembership error for uid=${uid} companyId=${companyId}: ${error.message || error}`);
@@ -90,16 +89,13 @@ const verifyCompanyMembership = async (uid, companyId) => {
     }
 };
 
-const invalidateMembershipCache = (uid, companyId) => {
+const invalidateMembershipCache = async (uid, companyId) => {
     if (!uid) return;
     if (companyId) {
-        myCache.del(`${MEMBERSHIP_CACHE_PREFIX}${uid}:${companyId}`);
+        await cache.del(`${MEMBERSHIP_CACHE_PREFIX}${uid}:${companyId}`);
         return;
     }
-    const prefix = `${MEMBERSHIP_CACHE_PREFIX}${uid}:`;
-    myCache.keys()
-        .filter((k) => k.indexOf(prefix) === 0)
-        .forEach((k) => myCache.del(k));
+    await cache.delByPrefix(`${MEMBERSHIP_CACHE_PREFIX}${uid}:`);
 };
 
 
@@ -225,14 +221,14 @@ const bearerFrom = (req) => {
     return token;
 };
 
-const removeCacheAndCookie = (key, cacheKey, res, refreshToken) => {
+const removeCacheAndCookie = async (key, cacheKey, res, refreshToken) => {
     if (key === "accessToken") {
         res.clearCookie('accessToken', clearOptions(res.req));
         return;
     }
-    myCache.del(cacheKey);
     res.clearCookie('accessToken', clearOptions(res.req));
     res.clearCookie('refreshToken', clearOptions(res.req));
+    await cache.del(cacheKey);
     if (typeof refreshToken === 'string' && refreshToken) {
         let obj = {
             type: dbCollections.SESSIONS,
@@ -296,11 +292,11 @@ const resolveAccessSession = async (payload) => {
     const { uid, sid, rti, sexp } = access;
     const cacheKey = sessionCacheKey(uid, sid, rti);
     if (sexp * 1000 <= Date.now()) {
-        myCache.del(cacheKey);
+        await cache.del(cacheKey);
         sessionsQuery(uid, sid, "deleteMany").catch((error) => logger.error(`Expired session remove error ${error.message || error}`));
         return { ok: false, reason: 'expired', uid, sid };
     }
-    if (myCache.get(cacheKey)) return { ok: true, uid, sid };
+    if (await cache.get(cacheKey, { nearSeconds: cache.NEAR_SECONDS })) return { ok: true, uid, sid };
     let session;
     try {
         session = await sessionsQuery(uid, sid, "findOne");
@@ -310,13 +306,13 @@ const resolveAccessSession = async (payload) => {
     }
     if (!(session && session._id)) return { ok: false, reason: 'ended', uid, sid };
     if (session.refreshTokenJti !== rti) return { ok: false, reason: 'rotated', uid, sid };
-    myCache.set(cacheKey, JSON.stringify({ _id: session._id, userId: uid }), SESSION_CACHE_SECONDS);
+    await cache.set(cacheKey, JSON.stringify({ _id: session._id, userId: uid }), SESSION_CACHE_SECONDS);
     return { ok: true, uid, sid };
 };
 
 const checkToken = async (isValid, req, res, next) => {
     if (!isValid) {
-        removeCacheAndCookie("accessToken", "", res);
+        await removeCacheAndCookie("accessToken", "", res);
         return refuseForRefresh(res);
     }
     req.uid = isValid.uid;

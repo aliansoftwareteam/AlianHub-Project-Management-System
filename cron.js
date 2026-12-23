@@ -1,6 +1,7 @@
 const schedule = require("node-schedule");
 const logger = require("./Config/loggerConfig");
 const { recordCronRun } = require("./Config/instanceState");
+const { oncePerInstall } = require("./Config/cache/oncePerInstall");
 const taskIndexRef = require("./Modules/taskIndex/controller");
 const { handleBucketSizeUpdateCron } = require(`./common-storage/common-${process.env.STORAGE_TYPE}.js`);
 const aiRef = require("./Modules/AI/controller");
@@ -26,12 +27,15 @@ const updateChecker = require("./Modules/Instance/updateChecker");
 // UTC unless the operator pins another zone: the only choice that survives a DST
 // switch, a container reboot or a base-image swap without shifting schedules.
 const CRON_TZ = process.env.CRON_TZ || 'UTC';
+const HOUR = 60 * 60;
 
-const job = (name, rule, run) => schedule.scheduleJob({ rule, tz: CRON_TZ }, async () => {
+/* `onEvery` is for work on this process's own memory; the rest runs on one server of the install (`everySeconds` where
+ * the minute is drawn per process). */
+const job = (name, rule, run, { onEvery = false, everySeconds = 0 } = {}) => schedule.scheduleJob({ rule, tz: CRON_TZ }, async (fireDate) => {
     logger.info(`[Cron] ${name}`);
     try {
-        await run();
-        recordCronRun(name);
+        const { ran } = onEvery ? { ran: true, result: await run() } : await oncePerInstall(name, fireDate, run, { everySeconds });
+        if (ran) recordCronRun(name);
     } catch (err) {
         recordCronRun(name, { ok: false, error: err });
         logger.error(`[Cron] ${name} failed: ${err && err.message ? err.message : err}`);
@@ -48,11 +52,11 @@ job('aiRequestCountReset', '0 0 * * *', () => aiRef.resetAiRequestCount());
 writer('screenshotRetention', '30 0 * * *', () => screenshotRetention.runRetentionForAllCompanies());
 writer('autoArchive', '0 1 * * *', () => autoArchive.runAutoArchiveForAllCompanies());
 job('auditRetention', '0 2 * * *', () => auditRecorder.runAuditRetentionForAllCompanies());
-job('auditChainMirror', '* * * * *', () => require('./Modules/Audit/chain').flushMirrors());
+job('auditChainMirror', '* * * * *', () => require('./Modules/Audit/chain').flushMirrors(), { onEvery: true });
 writer('projectAutoClose', '0 3 * * *', () => projectClose.runAutoCloseForAllCompanies());
 job('ssoDomainRecheck', '30 3 * * *', () => ssoDomainRecheck.runSsoDomainRecheckForAllCompanies());
 // A random minute after 03:30, so the instances sharing a bucket do not all list it at once.
-job('storageUsage', `${30 + Math.floor(Math.random() * 30)} 3 * * *`, () => storageReconcile.reconcileAll());
+job('storageUsage', `${30 + Math.floor(Math.random() * 30)} 3 * * *`, () => storageReconcile.reconcileAll(), { everySeconds: 12 * HOUR });
 job('taskIndex', '0 * * * *', () => taskIndexRef.createUnIndexTask());
 writer('scheduledReports', '0 * * * *', () => scheduledReports.runScheduledReportsForAllCompanies());
 job('credentialExpiryNotices', '15 * * * *', () => credentialExpiryNotices.runForAllCompanies());
@@ -66,11 +70,11 @@ writer('timeReminders', '0 17 * * *', () => timeReminders.runRemindersForAllComp
 // Hosted only: a missed entitlements push is recovered within 6 hours, and a support session ends on
 // time even when the process restarted after it began.
 if (require("./Config/hostingMode").isManaged()) {
-    job('platformEntitlementsPull', `${Math.floor(Math.random() * 60)} */6 * * *`, () => platformEntitlements.pullEntitlements());
+    job('platformEntitlementsPull', `${Math.floor(Math.random() * 60)} */6 * * *`, () => platformEntitlements.pullEntitlements(), { everySeconds: 3 * HOUR });
     job('platformSupportExpiry', '* * * * *', () => platformSupport.expireDueSupportSession());
     job('mailQueue', '*/10 * * * *', () => require("./Modules/Entitlements/mailCap").flushQueue());
 }
 
-job('updateCheck', `${Math.floor(Math.random() * 60)} 4 * * *`, () => updateChecker.checkForUpdate());
+job('updateCheck', `${Math.floor(Math.random() * 60)} 4 * * *`, () => updateChecker.checkForUpdate(), { everySeconds: 12 * HOUR });
 
 module.exports = { job, writer, CRON_TZ };

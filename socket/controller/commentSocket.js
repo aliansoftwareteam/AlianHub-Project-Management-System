@@ -5,7 +5,7 @@ const {
     removeRoom,
     findRoomsByPrefix,
 } = require('../helper');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 const logger = require('../../Config/loggerConfig');
 const { onJoin, roomFor, prefixOfOwnRoom, canOpenComments, pageCommentRoomOf, readablePage, mayReceiveComments, forTheViewer, inOrder } = require('../roomAccess');
 const { THREAD_MODULE } = require('../../Modules/Comments/helpers/chatThreads');
@@ -125,10 +125,10 @@ exports.relayPageComment = async (changeData) => {
 
 const relayOrLog = (changeData) => exports.relayPageComment(changeData)
     .catch((error) => logger.error(`Page comment relay failed: ${error.message || error}`));
-socketEmitter.on('pageComments:insert', relayOrLog);
-socketEmitter.on('pageComments:update', relayOrLog);
-socketEmitter.on('comments:update', changeData => handleCommentChange(changeData, true));
-socketEmitter.on('comments:insert', changeData => handleCommentChange(changeData, false));
-socketEmitter.on(`${THREAD_MODULE}:update`, changeData => handleCommentChange(changeData, true));
-socketEmitter.on('comments_project:update', changeData => handleCommentChange(changeData, true));
-socketEmitter.on('comments_project:insert', changeData => handleCommentChange(changeData, false));
+onAnyServer('pageComments:insert', relayOrLog);
+onAnyServer('pageComments:update', relayOrLog);
+onAnyServer('comments:update', changeData => handleCommentChange(changeData, true));
+onAnyServer('comments:insert', changeData => handleCommentChange(changeData, false));
+onAnyServer(`${THREAD_MODULE}:update`, changeData => handleCommentChange(changeData, true));
+onAnyServer('comments_project:update', changeData => handleCommentChange(changeData, true));
+onAnyServer('comments_project:insert', changeData => handleCommentChange(changeData, false));

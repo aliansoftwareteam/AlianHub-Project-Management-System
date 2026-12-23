@@ -1,12 +1,13 @@
 const { ACCOUNTS_PATH } = require('./lib/env');
 const { assertLocalTarget } = require('./lib/guard');
 const { parseArgs, run } = require('./lib/cli');
+const { changingData } = require('../lib/savedCopies');
 
 run(async () => {
     const argv = process.argv.slice(2);
     assertLocalTarget(process.env, argv);
     const { seedDemoTeam } = require('./lib/seed');
-    const report = await seedDemoTeam({ company: parseArgs(argv).company, accountsPath: ACCOUNTS_PATH });
+    const report = await changingData(() => seedDemoTeam({ company: parseArgs(argv).company, accountsPath: ACCOUNTS_PATH }));
 
     const lines = [
         '',

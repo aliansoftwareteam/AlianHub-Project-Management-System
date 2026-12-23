@@ -1,5 +1,6 @@
 const events = require('events');
 const { keepStreamOpen } = require('../Agents/engine/timeouts');
+const relay = require('../../Config/cache/relay');
 
 const eventEmitter = new events.EventEmitter();
 // Allow more listeners — multiple SSE clients per node could subscribe to
@@ -17,6 +18,22 @@ const buffers = new Map();          // jobId -> payload[]
 const BUFFER_TTL_MS = 120000;
 const MAX_BUFFERED = 500;
 
+/* The browser's stream may be open on another server than the one running the job, so what nobody here listens to
+ * is told to all of them and each keeps it for a stream that is still to come. */
+const TOPIC = 'ai-progress';
+const WATCHING = 'ai-progress:watching';
+const watchedElsewhere = new Set();
+
+relay.on(TOPIC, ({ jobId, payload }) => { if (!deliver(jobId, payload)) keep(jobId, payload); });
+relay.on(WATCHING, ({ jobId, watching }) => {
+    if (!watching) {
+        watchedElsewhere.delete(jobId);
+        return;
+    }
+    watchedElsewhere.add(jobId);
+    buffers.delete(jobId);
+});
+
 /**
  * Emit a progress payload to whoever is listening on `jobId`. If no subscriber
  * has connected yet, the payload is buffered and replayed on connect.
@@ -24,11 +41,18 @@ const MAX_BUFFERED = 500;
  * @param {object} payload
  */
 function emit(jobId, payload) {
-    if (!jobId) return;
-    if (eventEmitter.listenerCount(jobId) > 0) {
-        eventEmitter.emit(jobId, payload);
-        return;
-    }
+    if (!jobId || deliver(jobId, payload)) return;
+    relay.publish(TOPIC, { jobId, payload });
+    if (!watchedElsewhere.has(jobId)) keep(jobId, payload);
+}
+
+function deliver(jobId, payload) {
+    if (!eventEmitter.listenerCount(jobId)) return false;
+    eventEmitter.emit(jobId, payload);
+    return true;
+}
+
+function keep(jobId, payload) {
     let buf = buffers.get(jobId);
     if (!buf) {
         buf = [];
@@ -69,11 +93,15 @@ function handleEvents(req, res) {
             }
         };
 
+        let watching = true;
         const cleanup = () => {
             eventEmitter.off(jobId, onPayload);
+            if (watching) relay.publish(WATCHING, { jobId, watching: false });
+            watching = false;
         };
 
         eventEmitter.on(jobId, onPayload);
+        relay.publish(WATCHING, { jobId, watching: true });
 
         // Heartbeat to keep proxies from closing the connection.
         const hb = setInterval(() => {

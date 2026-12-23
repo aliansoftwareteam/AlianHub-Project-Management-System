@@ -68,7 +68,7 @@ exports.updatePreferences = async (req, res) => {
             ]
         }, "findOneAndUpdate");
         if (!updated) return res.status(404).json({ status: false, message: "Notification settings not found." });
-        removeCache(`notification:${req.uid}:${companyId}`);
+        await removeCache(`notification:${req.uid}:${companyId}`);
         return res.status(200).json({ status: true, statusText: "Notification preferences updated", data: updated });
     } catch (error) {
         return res.status(500).json({ status: false, message: error.message || error });

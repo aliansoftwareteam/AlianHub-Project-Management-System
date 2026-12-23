@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { removeCache } = require("../../../utils/commonFunctions");
 const {HandleBothNotification} = require("../../Tasks/helpers/handleNotification");
 const logger = require("../../../Config/loggerConfig");
@@ -58,12 +58,12 @@ exports.getMilestoneByProject = async (req, res) => {
         }
 
         const cacheKey = `milestone:${pid}:${companyId}`;
-        const value = myCache.get(cacheKey);
+        const value = await cache.get(cacheKey);
 
         if (value) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(JSON.parse(value));
         }
@@ -74,7 +74,7 @@ exports.getMilestoneByProject = async (req, res) => {
         };
 
         const response = await MongoDbCrudOpration(companyId, query, "find");
-        myCache.set( cacheKey, JSON.stringify(response && response.length ? response : []), 604800 );
+        await cache.set( cacheKey, JSON.stringify(response && response.length ? response : []), cache.LONG_TTL_SECONDS );
         return res.status(200).json(response && response.length ? response : []);
     } catch (error) {
         return res.status(500).json({
@@ -120,7 +120,7 @@ exports.updateWeeklyRangeMilestone = async (req, res) => {
 
         const response = await MongoDbCrudOpration(companyId, query, "updateOne");
 
-        removeCache(`milestoneRange:${companyId}`);
+        await removeCache(`milestoneRange:${companyId}`);
         if (response && Object.keys(response).length) {
             return res.status(200).json(response);
         } else {

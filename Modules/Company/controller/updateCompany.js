@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const {removeCache} = require('../../../utils/commonFunctions');
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
@@ -97,7 +97,7 @@ exports.updateCompany = async(req,res) => {
             return res.status(400).json({ message: "company not updated" });
         }
 
-        removeCache(`companyData_${companyId}`,true);
+        await removeCache(`companyData_${companyId}`,true);
         socketEmitter.emit('update', { type: 'update', data: { data: company }, updatedFields: mongoObj.data[1].$set, module: 'companies' });
 
         return res.status(200).json(company);
@@ -139,9 +139,9 @@ exports.getCompanyDataFun = async(companyIds,fetchAllCompany = false) => {
             const notInCacheIds = [];
             const companyCacheData = [];
 
-            companyIds.forEach((companyId) => {
-                const companyCache = `companyData_${companyId}`;
-                const cachedCompany = myCache.get(companyCache);
+            const cachedCompanies = await Promise.all(companyIds.map((companyId) => cache.get(`companyData_${companyId}`)));
+            companyIds.forEach((companyId, index) => {
+                const cachedCompany = cachedCompanies[index];
 
                 if(cachedCompany){
                     companyCacheData.push(cachedCompany);
@@ -167,10 +167,8 @@ exports.getCompanyDataFun = async(companyIds,fetchAllCompany = false) => {
 
                 const companyData =  await MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, companyObj, 'find');
 
-                companyData.forEach((company) => {
-                    myCache.set(`companyData_${company._id.toString()}`,company,604800);
-                    companyCacheData.push(company);
-                })
+                await Promise.all(companyData.map((company) => cache.set(`companyData_${company._id.toString()}`, company, cache.LONG_TTL_SECONDS)));
+                companyCacheData.push(...companyData);
             }
             resolve(companyCacheData);
         } catch (error) {
@@ -197,7 +195,7 @@ exports.updateCompanyFun = (type,companyObj,method,companyId = "",isSocketUpdate
                 }, module: 'companies' });
             }
 
-            removeCache(`companyData_${companyId}`,true);
+            await removeCache(`companyData_${companyId}`,true);
 
             return resolve({message: "company updated",data: companyData || {}});
         } catch (error) {
@@ -249,11 +247,11 @@ exports.getCompanyRefferCode = async (req,res) => {
         }
 
         const companyRefferalCache = `companyRefferal_${companyId}`;
-        const cachedRefferal = myCache.get(companyRefferalCache);
+        const cachedRefferal = await cache.get(companyRefferalCache);
         if(cachedRefferal) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(companyRefferalCache)
+                'cacheExpireTime': await cache.expiresAt(companyRefferalCache)
             });
             res.status(200).json({data:cachedRefferal});
             return;
@@ -268,7 +266,7 @@ exports.getCompanyRefferCode = async (req,res) => {
                 ]
             }, 'findOne');
             
-            myCache.set(companyRefferalCache,companyRferalData.code,604800)
+            await cache.set(companyRefferalCache,companyRferalData.code,cache.LONG_TTL_SECONDS)
             res.status(200).json({data: companyRferalData.code})
         }
     } catch (error) {

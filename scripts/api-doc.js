@@ -549,7 +549,7 @@ function renderDocs(grouped, context, facts) {
 function staleFiles(files, read, root = ROOT) {
     return Object.entries(files)
         .filter(([file, content]) => read(file) !== content)
-        .map(([file]) => `out of date: ${path.relative(root, file)} (run ${REGENERATE})`);
+        .map(([file]) => `out of date: ${path.relative(root, file).split(path.sep).join('/')} (run ${REGENERATE})`);
 }
 
 const loadMeta = () => JSON.parse(fs.readFileSync(META_FILE, 'utf8'));

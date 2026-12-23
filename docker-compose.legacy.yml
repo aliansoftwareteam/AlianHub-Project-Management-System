@@ -14,6 +14,8 @@ services:
     container_name: ${ALIANHUB_MONGO_CONTAINER:-alianhub-mongo}
   coturn:
     container_name: ${ALIANHUB_COTURN_CONTAINER:-alianhub-coturn}
+  redis:
+    container_name: ${ALIANHUB_REDIS_CONTAINER:-alianhub-redis}
 
 volumes:
   alianhub_mongo_data:
@@ -24,6 +26,8 @@ volumes:
     name: alianhub_logs
   alianhub_backups:
     name: alianhub_backups
+  alianhub_redis_data:
+    name: alianhub_redis_data
 
 networks:
   alianhub:

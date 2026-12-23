@@ -73,7 +73,8 @@ Storage abstraction supports:
 ### Caching & Scheduling
 | Package | Version | Purpose |
 |---------|---------|---------|
-| **node-cache** | 5.1.2 | In-memory caching (frequently accessed data) |
+| **node-cache** | 5.1.2 | In-memory caching (frequently accessed data), behind `Config/cache` |
+| **ioredis** | 5.11.1 | Shared cache and messages between servers, only when `REDIS_URL` is set |
 | **node-schedule** | 2.1.1 | Cron jobs and scheduled tasks |
 
 Cache stores:

@@ -1,4 +1,4 @@
-const { myCache } = require("../../../../Config/config");
+const cache = require("../../../../Config/cache");
 const { removeCache } = require("../../../../utils/commonFunctions");
 const { dbCollections } = require("../../../../Config/collections");
 const { MongoDbCrudOpration } = require("../../../../utils/mongo-handler/mongoQueries");
@@ -38,7 +38,7 @@ exports.insertTaskStatusTemplate = async (req, res) => {
             data: updateObjectDate
         };
         const response = await MongoDbCrudOpration(companyId, query, 'save');
-        removeCache(`taskStatusTemplate:${companyId}`);
+        await removeCache(`taskStatusTemplate:${companyId}`);
         return res.status(200).json(response);
     } catch (error) {
         console.error(`Error updating or inserting custom field:`, error);
@@ -93,7 +93,7 @@ exports.updateTaskStatusTemplate = async (req, res) => {
             ]
         };
         const response = await MongoDbCrudOpration(companyId, query, type);
-        removeCache(`taskStatusTemplate:${companyId}`);
+        await removeCache(`taskStatusTemplate:${companyId}`);
         return res.status(200).json(response);
     } catch (error) {
         console.error(`Error updating or inserting custom field:`, error);
@@ -136,7 +136,7 @@ exports.deleteTaskStatusTemplate = async (req, res) => {
         }
 
         const response = await MongoDbCrudOpration(companyId, params, "deleteOne");
-        removeCache(`taskStatusTemplate:${companyId}`);
+        await removeCache(`taskStatusTemplate:${companyId}`);
         return res.status(200).json(response);
     } catch (error) {
         console.error(`Error deleting task status template:`, error);
@@ -164,12 +164,12 @@ exports.getTaskStatusTemplate = async (req, res) => {
             });
         }
         const cacheKey = `taskStatusTemplate:${companyId}`;
-        const value = myCache.get(cacheKey);
+        const value = await cache.get(cacheKey);
         
         if (value) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(JSON.parse(value));
         }
@@ -180,7 +180,7 @@ exports.getTaskStatusTemplate = async (req, res) => {
         }
 
         const response = await MongoDbCrudOpration(companyId, object, "find");
-        myCache.set( cacheKey, JSON.stringify(response && response.length ? response : []), 604800 );
+        await cache.set( cacheKey, JSON.stringify(response && response.length ? response : []), cache.LONG_TTL_SECONDS );
         return res.status(200).json(response && response.length ? response : []);
     } catch (error) {
         console.error(`Error getting task status template:`, error);

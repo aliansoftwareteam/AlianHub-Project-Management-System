@@ -21,7 +21,7 @@ const { refusalError } = require('../Entitlements/answers');
 const SCIM_DEACTIVATED = 0;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 
-let invalidateRoleCache = () => {};
+let invalidateRoleCache = async () => {};
 try { ({ invalidateRoleCache } = require('../../Config/permissionGuard')); } catch (e) { /* optional */ }
 
 /* A SCIM id is the member's userId, or the member row's own _id while an invitation has no account behind it yet. */
@@ -60,14 +60,14 @@ const announceSeatChange = (companyId, uid, before, active) => {
     else if (!holdsSeat(before)) knowledgeEvents.publishMemberActivated(companyId, uid);
 };
 
-const clearUserCaches = (companyId, uid) => {
+const clearUserCaches = async (companyId, uid) => {
     try {
-        removeCache(`company_users:${companyId}`);
-        removeCache(`UserData:${uid}`, false);
-        removeCache(`UserAllData:${companyId}`);
-        if (uid) removeCache(`UserProjectData:${companyId}:${uid}`);
-        invalidateRoleCache(companyId, uid);
-        if (uid) invalidateMembershipCache(String(uid), String(companyId));
+        await removeCache(`company_users:${companyId}`);
+        await removeCache(`UserData:${uid}`, false);
+        await removeCache(`UserAllData:${companyId}`);
+        if (uid) await removeCache(`UserProjectData:${companyId}:${uid}`);
+        await invalidateRoleCache(companyId, uid);
+        if (uid) await invalidateMembershipCache(String(uid), String(companyId));
     } catch (e) { /* cache is best-effort */ }
 };
 
@@ -128,7 +128,7 @@ const provision = async (companyId, { email, firstName, lastName, externalId, ac
         await revokeMemberTokens(companyId, uid);
         await endMemberConnections(companyId, uid);
     }
-    clearUserCaches(companyId, uid);
+    await clearUserCaches(companyId, uid);
     announceSeatChange(companyId, uid, existing, active !== false);
     return { uid, created: !existing };
 };
@@ -154,7 +154,7 @@ const invite = async (companyId, { email, firstName, lastName, externalId, defau
     if (!sent.status) logger.info(`scim invite ${companyId}: invitation saved, mail not sent (${sent.statusText})`);
     const set = scimFields({ externalId, firstName, lastName });
     if (Object.keys(set).length) await updateRow(companyId, row, set);
-    clearUserCaches(companyId, row.userId);
+    await clearUserCaches(companyId, row.userId);
     return getCompanyUser(companyId, row._id);
 };
 
@@ -169,7 +169,7 @@ const setActive = async (companyId, id, active) => {
     }
     if (!sharedRecordVisible(cu)) {
         if (!active) await updateRow(companyId, cu, { status: SEAT_CANCELLED, isDelete: true });
-        clearUserCaches(companyId, cu.userId);
+        await clearUserCaches(companyId, cu.userId);
         return getCompanyUser(companyId, cu._id);
     }
     if (active && !(await mayReactivate(companyId, cu))) return cu;
@@ -182,7 +182,7 @@ const setActive = async (companyId, id, active) => {
         isDelete: !active,
         ...(!active && holdsSeat(cu) ? { scimDeactivatedSeatAt: new Date() } : {}),
     });
-    clearUserCaches(companyId, cu.userId);
+    await clearUserCaches(companyId, cu.userId);
     announceSeatChange(companyId, cu.userId, cu, active);
     return getCompanyUser(companyId, cu._id);
 };
@@ -192,7 +192,7 @@ const updateName = async (companyId, id, { givenName, familyName }) => {
     const cu = await getCompanyUser(companyId, id);
     if (!cu) return;
     await updateRow(companyId, cu, scimFields({ firstName: givenName, lastName: familyName }));
-    clearUserCaches(companyId, cu.userId);
+    await clearUserCaches(companyId, cu.userId);
 };
 
 const listMembers = async (companyId, email, skip, limit) => {

@@ -146,7 +146,7 @@ const refusesFinancial = (caller, cfg, res) => {
 const saveReport = async (caller, name, cfg) => {
     const data = { name, ...cfg, createdBy: caller.uid, deletedStatusKey: 0 };
     const saved = await MongoDbCrudOpration(caller.companyId, { type: SCHEMA_TYPE.SAVED_REPORTS, data }, 'save');
-    removeCache(`saved_reports:${caller.companyId}`);
+    await removeCache(`saved_reports:${caller.companyId}`);
     return saved;
 };
 
@@ -217,7 +217,7 @@ exports.updateReport = async (req, res) => {
             data: [{ _id: rep._id }, { $set: set }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) return reply(res, 404, 'Not found.');
-        removeCache(`saved_reports:${caller.companyId}`);
+        await removeCache(`saved_reports:${caller.companyId}`);
         return res.json({ status: true, statusText: 'Report updated.', data: updated });
     } catch (e) { return serverError(res, 'updateReport', e); }
 };
@@ -232,7 +232,7 @@ exports.deleteReport = async (req, res) => {
             type: SCHEMA_TYPE.SAVED_REPORTS,
             data: [{ _id: rep._id }, { $set: { deletedStatusKey: 1, updatedBy: caller.uid } }],
         }, 'updateOne');
-        removeCache(`saved_reports:${caller.companyId}`);
+        await removeCache(`saved_reports:${caller.companyId}`);
         return res.json({ status: true, statusText: 'Report removed.' });
     } catch (e) { return serverError(res, 'deleteReport', e); }
 };

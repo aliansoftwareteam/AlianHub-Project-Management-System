@@ -68,7 +68,7 @@ describe('a route that reads a file from the request', () => {
     it('is the only kind of route the upload library is loaded for', () => {
         const loaders = SERVER_DIRS.flatMap((dir) => filesUnder(path.join(ROOT, dir)))
             .filter((file) => /require\((['"])([./]*utils\/contextMulter|multer|busboy|formidable|express-fileupload|multiparty)\1\)/.test(fs.readFileSync(file, 'utf8')))
-            .map((file) => path.relative(ROOT, file)).sort();
+            .map((file) => path.relative(ROOT, file).split(path.sep).join('/')).sort();
 
         expect(loaders).toEqual([
             'Modules/AI/transcribe.js', 'Modules/AIProjectGenerator/briefExtractor.js', 'Modules/AIProjectGenerator/controller.js', 'Modules/Company/routes.js',

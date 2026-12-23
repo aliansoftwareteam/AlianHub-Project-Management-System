@@ -3,6 +3,7 @@ const { dbCollections } = require('../../Config/collections');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { removeCache } = require('../../utils/commonFunctions');
 const logger = require('../../Config/loggerConfig');
+const { acrossServers } = require('../../Config/cache/acrossServers');
 
 /* "AI off", at two levels. The instance owner sets AI_ENABLED=false (Instance › Settings or the
  * environment); a workspace owner or admin sets the company row's `aiSwitch.enabled` to false.
@@ -30,6 +31,8 @@ const remember = (companyId, enabled, ttlMs = CACHE_TTL_MS) => {
     cache.set(companyId, { enabled, until: Date.now() + ttlMs });
     return enabled;
 };
+
+const switched = acrossServers('copy:ai-switch', (companyId, enabled) => { remember(companyId, enabled); });
 
 const cached = (companyId) => {
     const hit = cache.get(String(companyId || ''));
@@ -73,8 +76,8 @@ async function setWorkspaceEnabled(companyId, enabled, actor = '') {
         data: [{ _id: new mongoose.Types.ObjectId(id) }, { $set: { [COMPANY_FIELD]: value } }],
     }, 'updateOne');
     if (!written || written.matchedCount < 1) throw Object.assign(new Error('No such workspace.'), { statusCode: 404 });
-    removeCache(`companyData_${id}`);
-    remember(id, value.enabled);
+    await removeCache(`companyData_${id}`);
+    switched(id, value.enabled);
     return value;
 }
 

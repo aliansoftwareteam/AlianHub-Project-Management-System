@@ -64,6 +64,22 @@
                         <dt v-if="health.agenda.error">{{ $t('Instance.error') }}</dt><dd v-if="health.agenda.error" class="ah-mono">{{ health.agenda.error }}</dd>
                     </dl>
                 </section>
+                <section v-if="health.cache" class="ah-card in-card">
+                    <div class="in-card__head"><span class="ah-dot" :class="cacheDot"></span><span class="in-card__title">{{ $t('Instance.card_cache') }}</span></div>
+                    <dl class="in-kv">
+                        <dt>{{ $t('Instance.driver') }}</dt><dd>{{ health.cache.configured ? 'Redis' : $t('Instance.cache_memory') }}</dd>
+                        <template v-if="health.cache.configured">
+                            <dt>{{ $t('Instance.detail') }}</dt><dd>{{ health.cache.connected ? $t('Instance.cache_connected') : $t('Instance.cache_unreachable') }}</dd>
+                        </template>
+                        <template v-if="health.cache.connected">
+                            <dt>{{ $t('Instance.cache_used') }}</dt><dd>{{ health.cache.maxBytes ? $t('Instance.cache_used_of', { used: formatBytes(health.cache.usedBytes), max: formatBytes(health.cache.maxBytes) }) : formatBytes(health.cache.usedBytes) }}</dd>
+                            <dt>{{ $t('Instance.cache_hit_rate') }}</dt><dd class="ah-mono">{{ hitRate }}</dd>
+                        </template>
+                    </dl>
+                    <div v-if="health.cache.configured && !health.cache.connected" class="in-banner in-banner--warn"><ShellIcon name="alert" :size="15" /><span>{{ $t('Instance.cache_unreachable_note') }}</span></div>
+                    <div v-else-if="health.cache.nearlyFull" class="in-banner in-banner--warn"><ShellIcon name="alert" :size="15" /><span>{{ $t('Instance.cache_nearly_full') }}</span></div>
+                    <button type="button" class="ah-btn ah-btn--outline ah-btn--sm" :disabled="busy" @click="clearCache">{{ $t('Instance.cache_clear') }}</button>
+                </section>
                 <section class="ah-card in-card">
                     <div class="in-card__head"><span class="ah-dot" :class="health.lastBackup ? 'ah-dot--ok' : 'ah-dot--warn'"></span><span class="in-card__title">{{ $t('Instance.card_backup') }}</span></div>
                     <dl class="in-kv">
@@ -122,6 +138,14 @@ const uptime = computed(() => {
     return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
 });
 const mailDot = computed(() => (!health.value?.mail.configured ? "ah-dot--warn" : health.value.mail.ok === false ? "ah-dot--danger" : "ah-dot--ok"));
+const cacheDot = computed(() => {
+    const cache = health.value?.cache || {};
+    return cache.configured && (!cache.connected || cache.nearlyFull) ? "ah-dot--warn" : "ah-dot--ok";
+});
+const hitRate = computed(() => {
+    const rate = health.value?.cache?.hitRate;
+    return rate === null || rate === undefined ? "—" : `${Math.round(rate * 100)}%`;
+});
 const cronRows = computed(() => Object.entries(health.value?.cron.jobs || {}).map(([name, v]) => ({ name, ...v })));
 const readinessSteps = computed(() => {
     const r = health.value?.readiness || {};
@@ -154,6 +178,20 @@ async function toggleMaintenance() {
         if (on && !window.confirm(t("Instance.maintenance_confirm"))) return;
         await post(env.INSTANCE_MAINTENANCE, { on });
         await load();
+    } catch (e) {
+        $toast.error(message(e));
+    } finally {
+        busy.value = false;
+    }
+}
+
+async function clearCache() {
+    if (!window.confirm(t("Instance.cache_clear_confirm"))) return;
+    busy.value = true;
+    try {
+        await post(env.INSTANCE_CACHE_CLEAR);
+        await load();
+        $toast.success(t("Instance.cache_cleared"));
     } catch (e) {
         $toast.error(message(e));
     } finally {

@@ -1,5 +1,5 @@
 const { toCompanyRoom } = require('../roomAccess');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 
 const EVENT = 'dispatcherChanged';
 const MODULES = Object.freeze(['dispatchDecisions', 'dispatcherSettings', 'dispatcherAgents']);
@@ -8,6 +8,6 @@ const MODULES = Object.freeze(['dispatchDecisions', 'dispatcherSettings', 'dispa
  * reads the dispatcher again through the API, which decides what it may see. */
 const relay = (change) => toCompanyRoom(change && change.companyId, (entry) => entry.namespace.to(entry.roomName).emit(EVENT, { kind: change.module }));
 
-MODULES.forEach((module) => socketEmitter.on(`${module}:update`, relay));
+MODULES.forEach((module) => onAnyServer(`${module}:update`, relay));
 
 module.exports = { EVENT, MODULES, relay };

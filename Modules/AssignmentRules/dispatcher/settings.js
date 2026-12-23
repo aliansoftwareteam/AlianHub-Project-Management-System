@@ -143,7 +143,7 @@ async function save(companyId, projectId, body, actorId, { revision } = {}) {
             await wait(attempt);
         }
     }
-    removeCache(cacheKey(companyId, projectId));
+    await removeCache(cacheKey(companyId, projectId));
     socketEmitter.emit('update', {
         type: 'update', module: 'dispatcherSettings', companyId: String(companyId), data: { projectId: String(projectId), revision: dispatcher.revision },
     });

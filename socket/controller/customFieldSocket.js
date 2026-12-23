@@ -1,5 +1,5 @@
 const { toCompanyRoom } = require('../roomAccess');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 
 const EVENT = 'customFieldsChanged';
 
@@ -7,6 +7,6 @@ const EVENT = 'customFieldsChanged';
    definitions again through the API. */
 const relay = (change) => toCompanyRoom(change && change.companyId, (entry) => entry.namespace.to(entry.roomName).emit(EVENT, { type: change.type }));
 
-['insert', 'update'].forEach((type) => socketEmitter.on(`customFields:${type}`, relay));
+['insert', 'update'].forEach((type) => onAnyServer(`customFields:${type}`, relay));
 
 module.exports = { EVENT, relay };

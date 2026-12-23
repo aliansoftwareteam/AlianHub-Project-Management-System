@@ -6,6 +6,7 @@ const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const logger = require('../Config/loggerConfig');
 const telemetry = require('../Config/telemetry');
 const socketEmitter = require('./socketEventEmitter');
+const { onOtherServers } = require('./anyServer');
 const { normalizeChangedFields, createSnapshotStore, isNotAnEdit } = require('../utils/entityEvents');
 const actingAgent = require('../Modules/Agents/actingAgent');
 const providerContext = require('../Modules/AICore/providerContext');
@@ -388,11 +389,18 @@ const listenForPages = () => listenFor('page', ['pages'], classifyPageEvent, tri
 const listenForComments = () => listenFor('comment', ['comments', 'comments_project'], classifyCommentEvent, trimComment);
 const listenForCalls = () => listenFor('transcript', ['calls'], classifyTranscriptEvent, trimCall);
 
+/* A change made on another server is published there; here it only becomes what the next change is compared with. */
+function rememberTask(payload) {
+    const doc = payload?.data;
+    if (doc && doc._id && doc.mainChat !== true) taskSnapshots.remember(String(doc._id), trimTask(doc));
+}
+
 function start() {
     if (started) return;
     started = true;
     socketEmitter.on('task:update', onTaskEvent('update'));
     socketEmitter.on('task:insert', onTaskEvent('insert'));
+    ['task:update', 'task:insert'].forEach((name) => onOtherServers(name, rememberTask));
     logger.info(`${LOG_PREFIX} listening for task events (recording=${recording})`);
 }
 

@@ -1,5 +1,6 @@
 const hostingMode = require('../../Config/hostingMode');
 const logger = require('../../Config/loggerConfig');
+const relay = require('../../Config/cache/relay');
 const { verifyEntitlementsToken } = require('./entitlementsToken');
 const { STATE_IDS, readState, writeState } = require('./platformState');
 
@@ -36,7 +37,7 @@ async function loadEntitlements() {
 }
 
 /* 064 owns enforcement. Until Modules/Entitlements exists the document is only stored. */
-async function applyDownstream(payload) {
+async function applyDownstream(payload, options) {
     let entitlementsModule;
     try {
         entitlementsModule = require('../Entitlements');
@@ -49,9 +50,16 @@ async function applyDownstream(payload) {
         throw error;
     }
     if (typeof entitlementsModule.applyEntitlements !== 'function') return false;
-    await entitlementsModule.applyEntitlements(payload);
+    await entitlementsModule.applyEntitlements(payload, options);
     return true;
 }
+
+/* The server that took the document wrote the plan and told the browsers; the others only take it into memory. */
+relay.on('platform:entitlements', () => {
+    loadEntitlements()
+        .then(() => applyDownstream(currentEntitlements(), { writePlanFeatures: async () => null, broadcast: () => null }))
+        .catch((error) => logger.error(`[platform] entitlements could not be read again: ${error.message}`));
+});
 
 const refused = (verdict) => Object.assign(new Error(verdict.message), { code: verdict.code, statusCode: 400 });
 
@@ -65,6 +73,7 @@ async function acceptEntitlementsToken(token, { source = 'push', now = Date.now(
     if (payload.version <= storedVersion()) return { applied: false, version: storedVersion() };
     stored = await writeState(STATE_IDS.ENTITLEMENTS, { token: String(token), payload, version: payload.version, source, kid: header.kid ? String(header.kid) : '', appliedAt: new Date(now) });
     await applyDownstream(payload);
+    relay.publish('platform:entitlements');
     return { applied: true, version: payload.version };
 }
 

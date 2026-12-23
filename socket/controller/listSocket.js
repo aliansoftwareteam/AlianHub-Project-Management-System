@@ -3,7 +3,7 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { findRoomsByPrefix } = require('../helper');
 const { COMPANY_ROOM, inOrder, mayReceiveCompany, mayReceiveProject, seesList } = require('../roomAccess');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 
 const LIST_EVENT = 'listChanged';
 const FOLDER_EVENT = 'foldersChanged';
@@ -60,8 +60,8 @@ const relayFolder = relayOf({
 });
 
 ['insert', 'update'].forEach((type) => {
-    socketEmitter.on(`sprints:${type}`, relayList);
-    socketEmitter.on(`folders:${type}`, relayFolder);
+    onAnyServer(`sprints:${type}`, relayList);
+    onAnyServer(`folders:${type}`, relayFolder);
 });
 
 module.exports = { LIST_EVENT, FOLDER_EVENT, relayList, relayFolder };

@@ -259,8 +259,8 @@ exports.logout = async (req, res) => {
                     { $set: { isOnline: false, lastActive: new Date() } }
                 ]
             }, "updateOne");
-            removeCache(`UserData:${req.uid}`)
-            removeCache('UserAllData:',true)
+            await removeCache(`UserData:${req.uid}`)
+            await removeCache('UserAllData:',true)
         }
 
         res.cookie("accessToken","deleted",{...deleteCookie})
@@ -309,9 +309,9 @@ exports.generateTokenV2 = async (req, res) => {
         const rotated = await refreshSession.rotateRefreshSession(resolved);
         if (!rotated.ok) return refuseRefresh(res, rotated.reason);
 
-        generateTokenV2Fun(rotated.userId, rotated.refreshToken, (gData) => {
+        generateTokenV2Fun(rotated.userId, rotated.refreshToken, async (gData) => {
             if (!(gData && gData.status)) {
-                removeCacheAndCookie("", "", res, rotated.refreshToken);
+                await removeCacheAndCookie("", "", res, rotated.refreshToken);
                 res.status(400).json(gData);
                 return;
             }
@@ -327,7 +327,7 @@ exports.generateTokenV2 = async (req, res) => {
         });
     } catch (error) {
         logger.error(`Generate Jwt Token Error: ${error}`);
-        removeCacheAndCookie("", "", res, refreshToken);
+        await removeCacheAndCookie("", "", res, refreshToken);
         res.status(400).json({
             status: false,
             isLogout: true,

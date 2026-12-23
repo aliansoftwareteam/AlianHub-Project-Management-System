@@ -92,7 +92,7 @@ exports.getOrCreatePersonalProject = async (req, res) => {
             const result = await createProject({ body: personalProjectBody(companyId, uid, await personalViews(companyId)) });
             project = result && result.data;
             created = true;
-            removeCache("UserProjectData:", true);
+            await removeCache("UserProjectData:", true);
             socketEmitter.emit("insert", { type: "insert", companyId: String(companyId), data: project, module: "project" });
         }
 

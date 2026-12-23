@@ -1,6 +1,6 @@
 # Environment variables
 
-Every variable the AlianHub server and web app read, grouped the way the code groups them: 333 in all. Most installs set five or six (see [Requirements](./requirements) and [Install with Docker](./install-docker)); everything else has a sensible default or switches on an optional feature.
+Every variable the AlianHub server and web app read, grouped the way the code groups them: 335 in all. Most installs set five or six (see [Requirements](./requirements) and [Install with Docker](./install-docker)); everything else has a sensible default or switches on an optional feature.
 
 ## Where the values come from
 
@@ -424,6 +424,8 @@ Sections: [Server](#server) · [Database](#database) · [Auth](#auth) · [Mail](
 | `NODEMAILER_PORT` |  | `587` | 587 (STARTTLS) or 465 (SSL) | `Config/config.js` |
 | `NOOFPRESETCOMPANY` |  | `10` | Number of preset companies seeded at first run. | `Config/config.js` |
 | `PLATFORM_URL` |  |  | With HOSTING_MODE=managed, the https:// address of the AlianHub Cloud platform; also the account portal the app links to until entitlements name one. | `Config/hostingMode.js`, `Modules/Platform/entitlements.js` |
+| `REDIS_KEY_PREFIX` |  | `ah` | First part of every Redis key this install writes, followed by its instance id. Change it only to tell AlianHub apart from another program in the same Redis; changing it starts with an empty cache. | `Config/cache/index.js` |
+| `REDIS_URL` (secret) |  |  | Address of an optional Redis server, for example redis://:password@host:6379, or rediss:// for one reached over a network you do not control. Empty keeps the cache in this process's memory, which is right for one server. With it set the cache, sign-in links in progress, AI plans and rate limits survive a restart, and several servers can work on the same database. Redis being down never stops AlianHub: it reads from the database and keeps trying to connect. The address holds the password, so it is never logged or shown. | `Config/cache/index.js` |
 | `RESEND_API_KEY` (secret) |  |  | Get from resend.com | `Config/config.js` |
 | `RESEND_FROM_EMAIL` |  | `onboarding@resend.dev` | Use verified domain in production | `Config/config.js` |
 | `TRACKER_MIN_VERSION` |  | `6.0.0` | Oldest desktop tracker version this server accepts, sent in the tracker handshake; an older tracker asks its user to update before it connects. Raise it only once the matching tracker release is on the stable channel. | `Modules/DesktopTracker/handshake.js` |

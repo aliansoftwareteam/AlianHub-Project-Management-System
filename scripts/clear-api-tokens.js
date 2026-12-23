@@ -10,6 +10,7 @@ require('dotenv').config();
 
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { changingData } = require('./lib/savedCopies');
 
 const fail = (message) => { console.error(`\nERROR: ${message}\n`); process.exit(1); };
 
@@ -24,7 +25,7 @@ const main = async () => {
         process.exit(0);
     }
 
-    const tokens = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.API_TOKENS, data: [{}] }, 'deleteMany');
+    const tokens = await changingData(() => MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.API_TOKENS, data: [{}] }, 'deleteMany'));
     const logs = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.API_ACTIVITY_LOGS, data: [{}] }, 'deleteMany').catch(() => ({ deletedCount: 0 }));
 
     console.log(`\nDeleted ${tokens?.deletedCount ?? 0} api token(s) and ${logs?.deletedCount ?? 0} activity log(s) for company ${companyId}.\n`);

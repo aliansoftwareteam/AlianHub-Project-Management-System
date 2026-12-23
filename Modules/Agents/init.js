@@ -2,12 +2,15 @@ const routes = require('./routes');
 const { dbCollections } = require('../../Config/collections');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const logger = require('../../Config/loggerConfig');
+const relay = require('../../Config/cache/relay');
 const runs = require('./runs');
 const proposals = require('./proposals');
 const engine = require('../Automations/engine');
 const alerts = require('./alerts');
 const schedules = require('./schedules/scheduler');
 
+// A working run writes its row on every step, so one this quiet belongs to a server that is gone.
+const ABANDONED_RUN_MS = 30 * 60 * 1000;
 const REAP_PROPOSALS_JOB = 'agent.reap-stuck-proposals';
 const REAP_PROPOSALS_EVERY_MS = 5 * 60 * 1000;
 
@@ -24,7 +27,10 @@ const forEachCompany = async (label, fn) => {
 /* A restart kills every in-flight run with the process; without this they stay
  * "running" in every counter until someone stops them by hand. */
 const reapStaleRuns = async () => {
-    const reaped = await forEachCompany('reap runs', async (companyId) => (await runs.reapStale(companyId)).reaped);
+    const alone = !(await relay.hasOtherServers());
+    const untouchedSince = alone ? null : new Date(Date.now() - ABANDONED_RUN_MS);
+    if (!alone) setTimeout(() => reapStaleRuns().catch((e) => logger.error(`[agents] reap failed: ${e.message}`)), ABANDONED_RUN_MS).unref();
+    const reaped = await forEachCompany('reap runs', async (companyId) => (await runs.reapStale(companyId, { untouchedSince })).reaped);
     if (reaped) logger.info(`[agents] marked ${reaped} run(s) from a previous process as failed`);
     return { reaped };
 };

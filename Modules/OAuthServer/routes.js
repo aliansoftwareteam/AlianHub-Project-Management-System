@@ -1,5 +1,5 @@
 const path = require('path');
-const rateLimit = require('express-rate-limit');
+const { rateLimiter } = require('../../Config/cache/rateLimiter');
 const config = require('./config');
 const ctrl = require('./controller');
 const admin = require('./admin');
@@ -9,7 +9,7 @@ const personalGrants = require('./personalGrants');
 
 const INDEX_FILE = path.join(__dirname, '..', '..', 'frontend', 'dist', 'index.html');
 
-const limiter = (env) => rateLimit({
+const limiter = (name, env) => rateLimiter(name, {
     windowMs: 60 * 1000,
     limit: config.rateLimitPerMinute(env),
     standardHeaders: true,
@@ -30,8 +30,8 @@ exports.init = (app, env = process.env, { indexFile = INDEX_FILE } = {}) => {
     }
     config.assertIssuer(env);
     const { verifyJWTTokenWithCV2, verifyJWTTokenV2 } = require('../../Config/jwt');
-    const authorizeLimit = limiter(env);
-    const tokenLimit = limiter(env);
+    const authorizeLimit = limiter('oauth-authorize', env);
+    const tokenLimit = limiter('oauth-token', env);
 
     app.get('/.well-known/oauth-authorization-server', ctrl.metadata);
     app.get('/oauth/authorize', authorizeLimit, ctrl.authorize);
@@ -41,7 +41,7 @@ exports.init = (app, env = process.env, { indexFile = INDEX_FILE } = {}) => {
     app.post('/oauth/consent/approval-request', authorizeLimit, verifyJWTTokenV2, consent.requestApproval);
     app.post('/oauth/token', tokenLimit, ctrl.token);
     app.post('/oauth/revoke', tokenLimit, ctrl.revoke);
-    if (config.dcrOn(env)) app.post('/oauth/register', limiter(env), ctrl.register);
+    if (config.dcrOn(env)) app.post('/oauth/register', limiter('oauth-register', env), ctrl.register);
 
     app.get('/api/v2/oauth-clients', verifyJWTTokenWithCV2, admin.list);
     app.post('/api/v2/oauth-clients', verifyJWTTokenWithCV2, admin.create);

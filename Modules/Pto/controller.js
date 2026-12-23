@@ -83,7 +83,7 @@ exports.createPto = async (req, res) => {
         const data = { ...check.value, createdBy: String(req.uid || ''), deletedStatusKey: 0 };
         if (check.value.status === 'approved') data.approvedBy = String(req.uid || '');
         const saved = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.PTO_ENTRIES, data }, 'save');
-        removeCache(`pto:${companyId}`);
+        await removeCache(`pto:${companyId}`);
         audit(req, { action: 'pto.create', entityType: 'pto', entityId: String(saved._id), meta: { type: data.type, userId: targetUser } });
         return res.status(201).json({ status: true, statusText: 'PTO entry created.', data: saved });
     } catch (e) { return failed(res, 'createPto', e); }
@@ -176,7 +176,7 @@ exports.updatePtoStatus = async (req, res) => {
             data: [{ _id: new mongoose.Types.ObjectId(String(id)) }, { $set: { status, approvedBy: String(req.uid || ''), decisionReason: String(req.body.reason || '').slice(0, 500) } }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) return res.status(404).json({ status: false, statusText: 'Not found.' });
-        removeCache(`pto:${companyId}`);
+        await removeCache(`pto:${companyId}`);
         audit(req, { action: `pto.${status}`, entityType: 'pto', entityId: String(id) });
         // Notify the requester (in-app + email) — best-effort, never blocks.
         if (status === 'approved' || status === 'rejected') {
@@ -208,7 +208,7 @@ exports.deletePto = async (req, res) => {
             type: SCHEMA_TYPE.PTO_ENTRIES,
             data: [{ _id: new mongoose.Types.ObjectId(String(id)) }, { $set: { deletedStatusKey: 1 } }],
         }, 'updateOne');
-        removeCache(`pto:${companyId}`);
+        await removeCache(`pto:${companyId}`);
         return res.json({ status: true, statusText: 'PTO entry removed.' });
     } catch (e) { return failed(res, 'deletePto', e); }
 };

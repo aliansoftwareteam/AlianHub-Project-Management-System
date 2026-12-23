@@ -54,9 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    [...__internals.calls.values()].forEach((call) => { if (call.timer) clearTimeout(call.timer); });
-    __internals.calls.clear();
-    __internals.activeByUser.clear();
+    __internals.reset();
     sockets.forEach(removeBySocket);
 });
 
@@ -115,7 +113,7 @@ describe('declining a call', () => {
         await caller.send('call:invite', { chatId: String(chat._id) });
         const { callId } = rung()[0].payload;
 
-        callee.send('call:reject', { callId, reason: { html: '<b>x</b>' } });
+        await callee.send('call:reject', { callId, reason: { html: '<b>x</b>' } });
         expect(sent.filter(({ event }) => event === 'call:rejected').map(({ payload }) => payload)).toEqual([{ callId, reason: 'declined' }]);
     });
 
@@ -125,7 +123,7 @@ describe('declining a call', () => {
         await caller.send('call:invite', { chatId: String(chat._id) });
         const { callId } = rung()[0].payload;
 
-        callee.send('call:reject', { callId, reason: 'busy' });
+        await callee.send('call:reject', { callId, reason: 'busy' });
         expect(sent.filter(({ event }) => event === 'call:rejected').map(({ payload }) => payload)).toEqual([{ callId, reason: 'busy' }]);
     });
 });

@@ -181,7 +181,7 @@ describe('/plan', () => {
 
     it('trims the views again at /execute, whatever plan the client sends back', async () => {
         jest.spyOn(projectCreate, 'refusedFor').mockResolvedValue({ project: '', parts: [] });
-        const planId = planStash.rememberPlan({ uid: U, companyId: C, plan: { ...validPlan([1, 2, 3, 4, 5, 6].map(named)), viewsDropped: [] } });
+        const planId = await planStash.rememberPlan({ uid: U, companyId: C, plan: { ...validPlan([1, 2, 3, 4, 5, 6].map(named)), viewsDropped: [] } });
         const r = res();
         await ctrl.execute(req({ planId, plan: validPlan([1, 2, 3, 4, 5, 6, 7, 8].map(named)), source: 'other' }), r);
         expect(r.body).toMatchObject({ status: true });
@@ -201,7 +201,7 @@ describe('/plan', () => {
 
         jest.spyOn(projectCreate, 'refusedFor').mockResolvedValue({ project: '', parts: [] });
         const r = res();
-        const planId = planStash.rememberPlan({ uid: U, companyId: C, plan: validPlan([{ name: 'Theirs', kind: 'list', look: { assigneeIds: [STRANGER] } }]) });
+        const planId = await planStash.rememberPlan({ uid: U, companyId: C, plan: validPlan([{ name: 'Theirs', kind: 'list', look: { assigneeIds: [STRANGER] } }]) });
         await ctrl.execute(req({ planId, plan: validPlan([{ name: 'Mine', kind: 'list', look: { assigneeIds: [MEMBER] } }]), source: 'other' }), r);
         await sleep(350);
         expect(orchestrator.executePlan.mock.calls[0][0].plan.views.map((view) => view.name)).toEqual(['Theirs']);

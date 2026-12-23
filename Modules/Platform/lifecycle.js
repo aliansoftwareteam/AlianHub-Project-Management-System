@@ -1,4 +1,6 @@
 const { STATE_IDS, readState, writeState } = require('./platformState');
+const relay = require('../../Config/cache/relay');
+const logger = require('../../Config/loggerConfig');
 
 const LIFECYCLE_STATES = Object.freeze(['active', 'past_due', 'read_only', 'suspended']);
 const TEXT_MAX = 500;
@@ -14,6 +16,8 @@ const shapeOf = (doc) => (doc && LIFECYCLE_STATES.includes(doc.state)
 /* Read by 064's request guards on every call, so it lives in memory. */
 const lifecycle = () => current.state;
 const lifecycleState = () => ({ ...current });
+
+relay.on('platform:lifecycle', () => { loadLifecycle().catch((error) => logger.error(`[platform] lifecycle could not be read again: ${error.message}`)); });
 
 async function loadLifecycle() {
     current = shapeOf(await readState(STATE_IDS.LIFECYCLE));
@@ -38,6 +42,7 @@ async function setLifecycle(data, { broadcast = require('../../socket/controller
     const previous = current.state;
     await writeState(STATE_IDS.LIFECYCLE, { ...data, previous, changedAt: now });
     current = { ...data, changedAt: now };
+    relay.publish('platform:lifecycle');
     const { LIFECYCLE_EVENT } = require('../../socket/controller/instanceSocket');
     broadcast(LIFECYCLE_EVENT, { state: data.state, message: data.message, graceUntil: data.graceUntil, changedAt: now });
     return { state: data.state, previous, changed: previous !== data.state };

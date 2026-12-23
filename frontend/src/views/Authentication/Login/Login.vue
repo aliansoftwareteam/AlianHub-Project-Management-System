@@ -182,7 +182,7 @@ import { useDemoIndustry } from "@/composable/useDemoIndustry";
 import { isSignInLanding } from "@/router/sessionCheck";
 import { returnsInto } from "@/utils/loginReturn";
 
-const SSO_ERRORS = { not_allowed: "Auth.sso_not_allowed", seat_limit: "Plan.refused.seat_limit", config: "Auth.sso_not_configured" };
+const SSO_ERRORS = { not_allowed: "Auth.sso_not_allowed", seat_limit: "Plan.refused.seat_limit", config: "Auth.sso_not_configured", retry: "Auth.sign_in_try_again" };
 
 const { t } = useI18n();
 const { industryOf } = useDemoIndustry();
@@ -257,6 +257,7 @@ onMounted(() => {
     if (route.query.reason === "expired") banner.value = { kind: "warn", text: t("Auth.two_factor_session_expired") };
     if (route.query.magic === "invalid") banner.value = { kind: "danger", text: t("Auth.magic_invalid") };
     if (route.query.magic === "disabled") banner.value = { kind: "warn", text: t("Auth.magic_unavailable") };
+    if (route.query.magic === "retry") banner.value = { kind: "warn", text: t("Auth.magic_try_again") };
     if (route.query.ssoError) banner.value = { kind: "danger", text: t(SSO_ERRORS[route.query.ssoError] || "Auth.sso_failed") };
     const landingFailure = route.query.magic === "ok" ? "Auth.magic_invalid" : route.query.sso === "ok" ? "Auth.sso_failed" : "";
     if (landingFailure && route.query.uid) {

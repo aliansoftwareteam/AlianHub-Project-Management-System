@@ -98,7 +98,7 @@ module.exports = {
         const { removeCache } = require('../utils/commonFunctions');
         await ctx.forEachCompany(async (companyId) => {
             const counts = await upCompany(ctx, companyId);
-            removeCache(`rules:${companyId}`);
+            await removeCache(`rules:${companyId}`);
             ctx.logger.info(`[migrations] ${ID} ${companyId}: ${JSON.stringify(counts)}`);
             return counts;
         });
@@ -107,7 +107,7 @@ module.exports = {
         const { removeCache } = require('../utils/commonFunctions');
         await ctx.forEachCompany(async (companyId) => {
             const counts = await revertCompany(ctx, companyId);
-            if (counts.removed) removeCache(`rules:${companyId}`);
+            if (counts.removed) await removeCache(`rules:${companyId}`);
             ctx.logger.info(`[migrations] ${ID} down ${companyId}: ${JSON.stringify(counts)}`);
             return counts;
         });

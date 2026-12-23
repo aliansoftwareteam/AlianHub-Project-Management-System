@@ -47,7 +47,7 @@ Changes made by others appear only after a reload, or the browser console shows 
 - The proxy must forward WebSocket upgrades: `Upgrade` and `Connection` headers in nginx, nothing extra in Caddy. See [HTTPS and reverse proxy](./https#nginx).
 - Without WebSockets Socket.io falls back to long polling; if polling also fails, the proxy is blocking `/socket.io/` entirely.
 - A proxy or load balancer idle timeout shorter than the app's keep-alive (65 s, `SERVER_KEEP_ALIVE_TIMEOUT_MS`) drops idle sockets; raise the proxy's timeout.
-- Behind several app processes, a load balancer must keep each client on the same process (sticky sessions).
+- Behind several app processes, a load balancer must keep each client on the same process (sticky sessions), and every process needs the same `REDIS_URL`. See [Run several servers](./several-servers).
 
 ## Cookies and plain HTTP
 

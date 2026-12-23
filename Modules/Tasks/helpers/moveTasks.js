@@ -19,7 +19,7 @@ const moveTasks = async (companyId, filter, update, updatedFields, { announce = 
             socketEmitter.emit("update", { type: "update", data: { ...plain, ...updatedFields }, updatedFields, module: "task", companyId });
         });
     }
-    removeCache("UserProjectData:", true);
+    await removeCache("UserProjectData:", true);
     return result;
 };
 

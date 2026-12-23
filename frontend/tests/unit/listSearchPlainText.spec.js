@@ -83,7 +83,7 @@ describe('every search the web app and the desktop tracker send', () => {
         if (entry.isDirectory()) return ['locales', 'node_modules'].includes(entry.name) ? [] : sourceFiles(full);
         return /\.(js|jsx|vue)$/.test(entry.name) ? [full] : [];
     });
-    const senders = CLIENTS.flatMap(sourceFiles).map((file) => [path.relative(ROOT, file), readFileSync(file, 'utf8')]).filter(([, text]) => text.includes('$regex'));
+    const senders = CLIENTS.flatMap(sourceFiles).map((file) => [path.relative(ROOT, file).split(path.sep).join('/'), readFileSync(file, 'utf8')]).filter(([, text]) => text.includes('$regex'));
 
     it('leave the typed text as it is: escaping it is the server\'s work, done once', () => {
         expect(senders.map(([file]) => file)).toContain('time-tracker-app/renderer/components/TrackerSelection/TrackerSelection.jsx');

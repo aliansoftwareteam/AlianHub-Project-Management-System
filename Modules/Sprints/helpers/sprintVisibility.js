@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { getRoleType, isPrivileged } = require('../../../Config/permissionGuard');
 const logger = require('../../../Config/loggerConfig');
 const { teamIdentitiesKey } = require('../../Teams/cacheKeys');
@@ -21,14 +21,14 @@ const asObjectIds = (ids) => (ids || [])
  * write drops it as soon as a membership changes, and never reaches another company. */
 const sprintIdentities = async (companyId, uid) => {
     const key = teamIdentitiesKey(companyId, uid);
-    const cached = myCache.get(key);
+    const cached = await cache.get(key);
     if (cached !== undefined) return cached;
     const teams = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.TEAMS_MANAGEMENT,
         data: [{ assigneeUsersArray: { $in: [String(uid)] } }, { _id: 1 }],
     }, 'find').catch(() => []);
     const identities = [String(uid), ...(teams || []).map((team) => `${TEAM_PREFIX}${team._id}`)];
-    myCache.set(key, identities, IDENTITY_TTL_SECONDS);
+    await cache.set(key, identities, IDENTITY_TTL_SECONDS);
     return identities;
 };
 

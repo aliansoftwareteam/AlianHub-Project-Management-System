@@ -39,7 +39,10 @@ function applyEnvMap(map, { override = true } = {}) {
         if (AWS_KEYS[key]) awsRef[AWS_KEYS[key]] = value;
         if (!envWins) applied.push(key);
     }
-    if (touchesStorage(applied)) require('../common-storage/s3Client').reloadStorageClient();
+    if (touchesStorage(applied)) {
+        // A url left in the cache expires within twenty minutes.
+        require('../common-storage/s3Client').reloadStorageClient().catch(() => null);
+    }
     return applied;
 }
 

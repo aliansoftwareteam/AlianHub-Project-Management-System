@@ -31,19 +31,14 @@ function resetS3Client() {
     cached = null;
 }
 
-const SIGNED_URL_CACHE = /^(image|imageExists):/;
+const SIGNED_URL_CACHE = ['image:', 'imageExists:'];
 
 /* Called whenever a storage setting is applied (Config/applyEnv.js), so a rotated key is used by the next
  * request; urls signed with the old key are dropped too, since they stop working once it is revoked. */
-function reloadStorageClient() {
+async function reloadStorageClient() {
     resetS3Client();
-    try {
-        const { myCache } = require('../Config/config');
-        const stale = myCache.keys().filter((key) => SIGNED_URL_CACHE.test(key));
-        if (stale.length) myCache.del(stale);
-    } catch (error) {
-        // The cache is a nicety; a url it still holds expires within twenty minutes.
-    }
+    const cache = require('../Config/cache');
+    await Promise.all(SIGNED_URL_CACHE.map((prefix) => cache.delByPrefix(prefix)));
 }
 
 module.exports = { getS3Client, resetS3Client, reloadStorageClient, buildS3Client, clientOptions };

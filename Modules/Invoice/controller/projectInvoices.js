@@ -118,7 +118,7 @@ const saveDraft = async ({ companyId, req, projectId, ctx, source, lines, period
         },
     }, 'save');
 
-    removeCache(cacheKeyFor(projectId, companyId));
+    await removeCache(cacheKeyFor(projectId, companyId));
     socketEmitter.emit('update', { type: 'add', data: saved, module: 'projectInvoice' });
     recordAuditFromReq(req, {
         action: 'billing.invoice.draft',
@@ -356,7 +356,7 @@ exports.updateInvoice = async (req, res) => {
             data: [{ _id: id }, { $set: set }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
 
-        removeCache(cacheKeyFor(String(invoice.ProjectID), companyId));
+        await removeCache(cacheKeyFor(String(invoice.ProjectID), companyId));
         socketEmitter.emit('update', { type: 'update', data: saved, module: 'projectInvoice' });
         recordAuditFromReq(req, {
             action: 'billing.invoice.update',
@@ -410,7 +410,7 @@ const transition = async (req, res, target) => {
         data: [{ _id: id }, { $set: set }, { returnDocument: 'after' }],
     }, 'findOneAndUpdate');
 
-    removeCache(cacheKeyFor(String(invoice.ProjectID), companyId));
+    await removeCache(cacheKeyFor(String(invoice.ProjectID), companyId));
     socketEmitter.emit('update', { type: 'update', data: saved, module: 'projectInvoice' });
     recordAuditFromReq(req, {
         action: `billing.invoice.${target}`,
@@ -457,7 +457,7 @@ exports.deleteInvoice = async (req, res) => {
         }, 'findOneAndUpdate');
         if (!deleted) return res.status(409).json(notDraft);
 
-        removeCache(cacheKeyFor(projectId, companyId));
+        await removeCache(cacheKeyFor(projectId, companyId));
         socketEmitter.emit('update', { type: 'delete', data: { _id: id, ProjectID: projectId }, module: 'projectInvoice' });
         recordAuditFromReq(req, {
             action: 'billing.invoice.delete',

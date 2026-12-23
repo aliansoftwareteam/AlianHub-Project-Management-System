@@ -155,13 +155,13 @@ describe.each([
         expect(logger.error).toHaveBeenCalled();
     });
 
-    it.failing('names the failure when a rule fails (the reason is read from a misspelt error.messge)', async () => {
+    it('names the failure when a rule fails', async () => {
         importer('importUserNotifications').mockRejectedValue(new Error('write failed'));
         const answer = await runImport(fn(), { companyId: COMPANY, uid: ME, email: 'a@x.io', rules: ['importUserNotifications'] });
         expect(answer.statusText).toEqual(expect.any(String));
     });
 
-    it.failing('names the problem when rules is not a list (the reason is read from a misspelt error.messge)', async () => {
+    it('names the problem when rules is not a list', async () => {
         const answer = await runImport(fn(), { companyId: COMPANY, uid: ME, email: 'a@x.io', rules: null });
         expect(answer.status).toBe(false);
         expect(answer.statusText).toEqual(expect.any(String));

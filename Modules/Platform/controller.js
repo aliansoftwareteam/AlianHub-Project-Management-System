@@ -1,5 +1,5 @@
 const logger = require('../../Config/loggerConfig');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { state: instanceState } = require('../../Config/instanceState');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
@@ -96,7 +96,7 @@ exports.putConfig = async (req, res) => {
     if (Object.keys(errors).length) return fail(res, 400, 'Some keys are not the platform\'s to set.', { errors });
     try {
         const result = await settings.savePlatformSettings(values, `platform:${req.platform.requestId || 'api'}`);
-        myCache.del(PUBLIC_CONFIG_KEY);
+        await cache.del(PUBLIC_CONFIG_KEY);
         socketEmitter.emit('update', { module: 'instanceSettings', event: 'INSTANCE_SETTINGS_UPDATED', keys: result.applied });
         note(req, `keys: ${Object.keys(values).join(', ') || 'none'}; applied: ${result.applied.join(', ') || 'none'}`);
         return ok(res, 'Applied.', result);

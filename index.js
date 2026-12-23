@@ -229,6 +229,7 @@ async function applySavedSettings() {
     if (process.env.MONGODB_URL) {
         try { await require('./Config/instanceId').ensureInstanceId(); }
         catch (error) { console.error(`instanceId: ${error.message}`); }
+        await require('./Config/cache/boot').connectShared();
     }
     if (!process.env.STORAGE_TYPE) applyEnvMap({ STORAGE_TYPE: 'wasabi' });
     if (process.env.MONGODB_URL) {

@@ -1,6 +1,6 @@
 const { default: mongoose } = require('mongoose');
 const logger = require('../../../Config/loggerConfig');
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { schema } = require('../../../utils/mongo-handler/schema');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
@@ -19,6 +19,7 @@ const { openProject, isChatSpace, startsOwnConversation, listOf, listRef, listLe
 
 const { IMPORT_MARK_FIELDS } = require('./importMark');
 const { byline } = require('../../Agents/actingAgent');
+const { withoutCredentials } = require('../../Users/helpers/userAccessRules');
 
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 
@@ -177,8 +178,8 @@ const holdsTaskType = (payload, stored) => {
  * from the stored task. `actor` are the params that receive the signed-in user. `strict` refuses a body key the
  * action does not take, for an action no existing client sends extra fields to.
  */
-const spec = ({ params, writes = {}, owns = [], company = [], fieldNames = [], ids = [], scalars = [], numbers = [], searchKeys = [], objects = [], task = null, others = [], listed = null, project = [], taskIds = [], taskNames = [], projectNames = [], stored = false, status = null, held = null, destination = null, chat = null, list = null, parent = null, mapping = null, attachments = null, people = null, carries = [], landing = null, lands = null, rules = null, leaves = [], strict = false, actor }) => Object.freeze({
-    params, writes, owns, company, fieldNames, ids, scalars, numbers, searchKeys, objects, task, others, listed, project, taskIds, taskNames, projectNames, stored, status, held, destination, chat, list, parent, mapping, attachments, people, carries, landing, lands, rules, leaves, strict,
+const spec = ({ params, writes = {}, owns = [], company = [], fieldNames = [], ids = [], scalars = [], numbers = [], searchKeys = [], objects = [], task = null, others = [], listed = null, project = [], taskIds = [], taskNames = [], projectNames = [], stored = false, status = null, held = null, destination = null, chat = null, list = null, parent = null, mapping = null, attachments = null, people = null, carries = [], landing = null, lands = null, rules = null, leaves = [], strict = false, conversation = false, actor }) => Object.freeze({
+    params, writes, owns, company, fieldNames, ids, scalars, numbers, searchKeys, objects, task, others, listed, project, taskIds, taskNames, projectNames, stored, status, held, destination, chat, list, parent, mapping, attachments, people, carries, landing, lands, rules, leaves, strict, conversation,
     actor: actor || (params.includes('userData') ? ['userData'] : []),
 });
 
@@ -252,7 +253,7 @@ const TASK_ACTION_FIELDS = Object.freeze({
     updateTaskCustomField: spec({ params: ['companyId', 'taskId', 'updateDetail', 'customFieldId', ...HISTORY_USER], company: companyId, fieldNames: [['customFieldId']], ids: TASK_ID, task: TASK_ID[0], stored: true }),
     updateFlag: spec({ params: ['companyId', 'taskId', 'flagged', 'reason', ...HISTORY_USER], company: companyId, ids: TASK_ID, task: TASK_ID[0], stored: true }),
     updateMarkAsFavourite: spec({ params: ['companyId', 'taskId', 'updateDetail', 'type'], company: companyId, ids: [...TASK_ID, ['updateDetail']], task: TASK_ID[0] }),
-    updateLastMessageTime: spec({ params: ['companyId', 'taskId', 'msgObj'], company: companyId, ids: TASK_ID, task: TASK_ID[0] }),
+    updateLastMessageTime: spec({ params: ['companyId', 'taskId', 'msgObj'], company: companyId, ids: TASK_ID, task: TASK_ID[0], conversation: true }),
     updateQueueList: spec({ params: ['CompanyId', 'projectId', 'sprintId', 'taskId', 'userId', 'actionType', 'taskName', ...HISTORY_USER], company: [['CompanyId']], ids: [...TASK_ID, ['userId']], task: TASK_ID[0], project: PROJECT_ID, people: PEOPLE.updateQueueList }),
     updateArchiveDelete: spec({ params: ['companyId', 'projectData', 'sprintId', 'task', 'deletedStatusKey', ...HISTORY_USER], company: companyId, ids: [...TASK, ['task', 'ParentTaskId']], task: TASK[0], project: PROJECT_DATA }),
 
@@ -535,7 +536,7 @@ const userCacheKey = (uid) => `UserData:${uid}`;
 
 const employeeNameOf = async (uid) => {
     let user = null;
-    const cached = myCache.get(userCacheKey(uid));
+    const cached = await cache.get(userCacheKey(uid));
     if (cached) {
         try {
             user = JSON.parse(cached);
@@ -545,7 +546,7 @@ const employeeNameOf = async (uid) => {
     }
     if (!user) {
         user = await MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, { type: SCHEMA_TYPE.USERS, data: [{ _id: new mongoose.Types.ObjectId(uid) }] }, 'findOne');
-        if (user) myCache.set(userCacheKey(uid), JSON.stringify(user), USER_CACHE_SECONDS);
+        if (user) await cache.set(userCacheKey(uid), JSON.stringify(withoutCredentials(user)), USER_CACHE_SECONDS);
     }
     const name = user && user.Employee_Name ? String(user.Employee_Name).trim() : '';
     return name || UNKNOWN_USER;
@@ -573,12 +574,13 @@ const storedTaskOf = (company, id) => MongoDbCrudOpration(company, { type: SCHEM
 const storedProjectOf = (company, id) => MongoDbCrudOpration(company, { type: SCHEMA_TYPE.PROJECTS, data: [{ _id: new mongoose.Types.ObjectId(id) }] }, 'findOne');
 
 /* A task the caller cannot read answers as if it did not exist, as the project routes do: its project
- * must be one they can open, and its list one they may see. */
-const visibleTaskOf = async (req, company, taskId) => {
+ * must be one they can open, and its list one they may see. A direct message has no project, so only an
+ * action made for conversations reaches it, and only for the people in it. */
+const visibleTaskOf = async (req, company, taskId, { conversation = false } = {}) => {
     const stored = await storedTaskOf(company, taskId);
     if (!stored) throw taskNotFound();
     const access = await canReadProject(company, req.uid, String(stored.ProjectID));
-    if (!access.allowed) throw new TaskWriteRefusal(access.statusCode || 404, 'Task not found');
+    if (!access.allowed && !(conversation && access.missing)) throw new TaskWriteRefusal(access.statusCode || 404, 'Task not found');
     if (!(await canReadTask(company, req.uid, stored))) throw taskNotFound();
     return stored;
 };
@@ -770,7 +772,7 @@ const prepareTaskRequest = async (req, taskSpec, label) => {
     if (taskSpec.task) {
         const taskId = valueAt(payload, taskSpec.task);
         if (typeof taskId !== 'string' || !taskId) refuse(400, `${nameOf(taskSpec.task)} is required.`);
-        const stored = await visibleTaskOf(req, company, taskId);
+        const stored = await visibleTaskOf(req, company, taskId, { conversation: taskSpec.conversation });
         prepared.task = stored;
         taskSpec.project.forEach((path) => setAt(payload, path, String(stored.ProjectID)));
         taskSpec.taskIds.forEach((path) => setAt(payload, path, String(stored._id)));

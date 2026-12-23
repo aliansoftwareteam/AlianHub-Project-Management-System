@@ -77,7 +77,7 @@ exports.createFeed = async (req, res) => {
                 deletedStatusKey: 0,
             },
         }, 'save');
-        clearFeedCache(companyId);
+        await clearFeedCache(companyId);
         return res.status(200).json({ status: true, statusText: 'Feed created.', data: withLink(req, saved, token) });
     } catch (error) {
         return fail(res, 'createFeed', error);
@@ -111,7 +111,7 @@ exports.regenerateFeed = async (req, res) => {
             data: [ownFeed(companyId, userId, req.params.id), { $set: { tokenHash: R.hashFeedToken(token) }, $unset: { token: '' } }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) return reject(res, 404, FEED_NOT_FOUND);
-        clearFeedCache(companyId);
+        await clearFeedCache(companyId);
         return res.status(200).json({ status: true, statusText: 'Feed link regenerated.', data: withLink(req, updated, token) });
     } catch (error) {
         return fail(res, 'regenerateFeed', error);
@@ -129,7 +129,7 @@ exports.deleteFeed = async (req, res) => {
             data: [ownFeed(companyId, userId, req.params.id), { $set: { deletedStatusKey: 1, enabled: false }, $unset: { token: '', tokenHash: '' } }],
         }, 'updateOne');
         if (!result || !(result.matchedCount || result.modifiedCount)) return reject(res, 404, FEED_NOT_FOUND);
-        clearFeedCache(companyId);
+        await clearFeedCache(companyId);
         return res.status(200).json({ status: true, statusText: 'Feed removed.' });
     } catch (error) {
         return fail(res, 'deleteFeed', error);

@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const sharedCache = require("../../../Config/cache");
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
 const { settingsCollectionDocs } = require('../../../Config/collections');
@@ -17,17 +17,17 @@ exports.getCompanyUserStatus = async (req, res) => {
         const companyId = req.headers['companyid'];
 
         const cache = `companyUserStatus:${companyId}`;
-        let companyUserStatus = myCache.get(cache);
+        let companyUserStatus = await sharedCache.get(cache);
         let isFromCache = true;
         if(!companyUserStatus){
             isFromCache = false;
             companyUserStatus =  await MongoDbCrudOpration(companyId, mongoObj, 'find');
-            myCache.set(cache, companyUserStatus, 604800);
+            await sharedCache.set(cache, companyUserStatus, sharedCache.LONG_TTL_SECONDS);
         }
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cache)
+                'cacheExpireTime': await sharedCache.expiresAt(cache)
             });
         }
         res.status(200).json(companyUserStatus);

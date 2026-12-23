@@ -3,7 +3,7 @@ const { dbCollections } = require("../../Config/collections");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
 const mongoose = require("mongoose");
 const logger = require("../../Config/loggerConfig");
-const { myCache } = require("../../Config/config");
+const cache = require("../../Config/cache");
 const {
     SCOPES, MIN_EXPIRY_DAYS, STRICT_GRACE_DAYS, LAST_USED_WRITE_INTERVAL_MS,
     generateToken, hashToken, tokenPrefixOf, looksLikeToken, isStrict, validateCreateInput, isExpired, effectiveScopes, graceStanding, lastUsedIsStale,
@@ -456,7 +456,7 @@ exports.resolveToken = async (companyId, rawToken) => {
                 return { token: null, refusal: `This API token expires later than the maximum lifetime of ${maxDays} days allows and ${when}. Create a new token with a shorter expiry.` };
             }
         }
-        recordLastUsed(companyId, doc, now);
+        await recordLastUsed(companyId, doc, now);
         return { token: doc, refusal: null };
     } catch (error) {
         logger.error(`ERROR in verify api token: ${error.message}`);
@@ -466,10 +466,9 @@ exports.resolveToken = async (companyId, rawToken) => {
 
 /* The stored value is the throttle, so a restart or a second server does not add
  * writes; the cache only collapses a burst that arrives before the first write lands. */
-const recordLastUsed = (companyId, doc, now) => {
+const recordLastUsed = async (companyId, doc, now) => {
     const throttleKey = `patLastUsed:${companyId}:${doc._id}`;
-    if (!lastUsedIsStale(doc, now) || myCache.get(throttleKey)) return;
-    myCache.set(throttleKey, true, LAST_USED_WRITE_INTERVAL_MS / 1000);
+    if (!lastUsedIsStale(doc, now) || !(await cache.claim(throttleKey, true, LAST_USED_WRITE_INTERVAL_MS / 1000))) return;
     const staleBefore = new Date(now.getTime() - LAST_USED_WRITE_INTERVAL_MS);
     MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.API_TOKENS,

@@ -407,7 +407,7 @@ exports.updateBillingContract = async (req, res) => {
             ],
         }, 'findOneAndUpdate');
 
-        removeCache(contractCacheKey(projectId, companyId));
+        await removeCache(contractCacheKey(projectId, companyId));
         socketEmitter.emit('update', { type: 'update', data: saved, module: 'billingContract' });
         recordAuditFromReq(req, {
             action: 'billing.contract.update',
@@ -459,7 +459,7 @@ exports.createBillingMilestone = async (req, res) => {
             },
         }, 'save');
 
-        removeCache(`milestone:${projectId}:${companyId}`);
+        await removeCache(`milestone:${projectId}:${companyId}`);
         socketEmitter.emit('update', { type: 'add', data: saved, module: 'milestone' });
         recordAuditFromReq(req, {
             action: 'billing.milestone.create',
@@ -516,7 +516,7 @@ exports.updateBillingMilestone = async (req, res) => {
         }, 'findOneAndUpdate');
         if (!saved) return res.send({ status: false, statusText: 'Milestone not found.' });
 
-        removeCache(`milestone:${projectId}:${companyId}`);
+        await removeCache(`milestone:${projectId}:${companyId}`);
         socketEmitter.emit('update', { type: 'update', data: saved, module: 'milestone' });
         recordAuditFromReq(req, {
             action: 'billing.milestone.update',

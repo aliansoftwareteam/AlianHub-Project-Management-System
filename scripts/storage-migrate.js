@@ -181,7 +181,7 @@ async function main(argv = process.argv.slice(2), log = console.log) {
         sourceLayout, targetLayout, send, sdk, apply: args.apply, log,
     });
     if (args.switchSettings) {
-        if (report.complete) await switchSettings({ bucket: targetLayout.bucket, prefix: targetLayout.prefix, log });
+        if (report.complete) await require('./lib/savedCopies').changingData(() => switchSettings({ bucket: targetLayout.bucket, prefix: targetLayout.prefix, log }));
         else log('Not switching: the copy is not complete.');
     }
     return report.exitCode;

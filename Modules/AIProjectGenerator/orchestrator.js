@@ -1153,7 +1153,7 @@ async function executePlan({ plan, companyId, uid, userData, jobId, approvedBrie
         });
 
         // 11. Cache busts (mirror createProject).
-        try { removeCache('UserProjectData:', true); } catch (_e) { /* ignore */ }
+        try { await removeCache('UserProjectData:', true); } catch (_e) { /* ignore */ }
 
         // 12. Guide agent and the runs for agent-labelled tasks (task 015).
         const agentWork = await executeAgents.start({
@@ -1514,7 +1514,7 @@ async function executeTasksIntoProject({ tasksPlan, projectId, companyId, uid, u
 
             const links = await applyTaskLinks({ companyId, links: tasksPlan.links, refMap, userData });
 
-            try { removeCache('UserProjectData:', true); } catch (_e) { /* ignore */ }
+            try { await removeCache('UserProjectData:', true); } catch (_e) { /* ignore */ }
             emit({ event: 'complete', projectId: String(projectDoc._id), totals: { sprints: 0, tasks: tracker.tasks.length, links } });
             return { ok: true, projectId: String(projectDoc._id), totals: { sprints: 0, tasks: tracker.tasks.length, links } };
         }
@@ -1549,7 +1549,7 @@ async function executeTasksIntoProject({ tasksPlan, projectId, companyId, uid, u
 
         // Sprints-only: stop here — no tasks at all.
         if (m === 'sprints') {
-            try { removeCache('UserProjectData:', true); } catch (_e) { /* ignore */ }
+            try { await removeCache('UserProjectData:', true); } catch (_e) { /* ignore */ }
             emit({ event: 'complete', projectId: String(projectDoc._id), totals: { sprints: tracker.sprints.length, tasks: 0 } });
             return { ok: true, projectId: String(projectDoc._id), totals: { sprints: tracker.sprints.length, tasks: 0 } };
         }
@@ -1579,7 +1579,7 @@ async function executeTasksIntoProject({ tasksPlan, projectId, companyId, uid, u
 
         const links = await applyTaskLinks({ companyId, links: tasksPlan.links, refMap, userData });
 
-        try { removeCache('UserProjectData:', true); } catch (_e) { /* ignore */ }
+        try { await removeCache('UserProjectData:', true); } catch (_e) { /* ignore */ }
 
         emit({
             event: 'complete',

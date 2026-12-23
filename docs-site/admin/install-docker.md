@@ -24,6 +24,7 @@ Open `http://<host>:4000`. A fresh database sends you to the setup page; see [Fi
 | `app` | AlianHub: `ghcr.io/aliansoftwareteam/alianhub:${ALIANHUB_VERSION:-latest}` (Node 24, the built web app served by the API) |
 | `mongo` | MongoDB 7, on the project network only (not published on the host) |
 | `coturn` | Optional TURN relay for calls, only with `--profile calling` |
+| `redis` | Optional shared cache, only with `--profile redis`; on the project network only |
 | volume `<project>_alianhub_mongo_data` | the databases (`/data/db`) |
 | volume `<project>_alianhub_storage` | uploaded files when `STORAGE_TYPE=server`, the image default (`/app/storage`) |
 | volume `<project>_alianhub_logs` | rotating logs, readable from **Settings › Instance › Logs** (`/app/log`) |
@@ -129,6 +130,25 @@ Calls are peer-to-peer and most connect without help. Behind symmetric NAT or st
 3. Start it: `docker compose --profile calling up -d`.
 
 coturn uses host networking so it can advertise an address reachable from outside. `TURN_URLS` and `TURN_STATIC_AUTH_SECRET` can also be set under **Settings › Instance › Settings › Calling**.
+
+## Shared cache on Redis (optional)
+
+Without Redis AlianHub keeps its cache in its own memory, which is right for one app container. Add Redis when you want login links, AI plans and rate limits to survive a restart, or when you want to run [several servers](./several-servers).
+
+1. Add to `.env` (letters and digits only, since the address carries the password too):
+
+   ```bash
+   REDIS_PASSWORD=<openssl rand -hex 32>
+   REDIS_URL=redis://:<the same value>@redis:6379
+   # REDIS_MAXMEMORY=256mb
+   ```
+
+2. Start it: `docker compose --profile redis up -d`.
+3. Open **Settings › Instance**. The **Saved copies** card says **Connected**.
+
+The container is not published on the host. It drops the least used saved copies when its memory is full (`volatile-lru`) and writes to the volume `<project>_alianhub_redis_data`, so a restart of Redis keeps what it holds. It holds nothing that has to be in a backup.
+
+When Redis stops, AlianHub keeps working: it reads from MongoDB, counts rate limits per server, and asks people who use a login link or single sign-on to try again. It connects by itself when Redis is back.
 
 ## Useful commands
 

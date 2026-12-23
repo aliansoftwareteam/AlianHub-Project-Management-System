@@ -254,7 +254,7 @@ async function createFields({ companyId, projectId, ownerId, fields }) {
         const saved = plain(await insertCustomFieldPromise(fieldInsertFrom(fieldDefinitionFrom(draft, { projectId, userId: ownerId })), 'save', companyId));
         made[field.key] = { id: String(saved._id), type: field.type, options: Object.fromEntries(options.map((option) => [option.label, option.id])) };
     }
-    removeCache(`customField:${companyId}`);
+    await removeCache(`customField:${companyId}`);
     return made;
 }
 

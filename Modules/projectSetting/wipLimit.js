@@ -69,7 +69,7 @@ async function setWipLimit(req, res) {
             return res.send({ status: false, statusText: 'Project not updated.' });
         }
 
-        removeCache('UserProjectData:', true);
+        await removeCache('UserProjectData:', true);
         socketEmitter.emit('update', {
             type: 'update',
             companyId: String(companyId),

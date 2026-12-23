@@ -153,7 +153,7 @@ exports.createInbox = async (req, res) => {
             deletedStatusKey: 0,
         };
         const saved = await MongoDbCrudOpration(GLOBAL, { type: SCHEMA_TYPE.EMAIL_INBOXES, data: doc }, 'save');
-        removeCache(`email_inboxes:${companyId}`);
+        await removeCache(`email_inboxes:${companyId}`);
         return res.send({ status: true, statusText: 'Inbox created.', data: withAddress(saved) });
     } catch (e) { logger.error(`createInbox: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
 };
@@ -222,7 +222,7 @@ exports.updateInbox = async (req, res) => {
             data: [own, { $set: set }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) return res.status(404).send(NOT_FOUND);
-        removeCache(`email_inboxes:${companyId}`);
+        await removeCache(`email_inboxes:${companyId}`);
         return res.send({ status: true, statusText: 'Inbox updated.', data: withAddress(updated) });
     } catch (e) { logger.error(`updateInbox: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
 };
@@ -238,7 +238,7 @@ exports.deleteInbox = async (req, res) => {
             type: SCHEMA_TYPE.EMAIL_INBOXES,
             data: [own, { $set: { deletedStatusKey: 1, enabled: false } }],
         }, 'updateOne');
-        removeCache(`email_inboxes:${companyId}`);
+        await removeCache(`email_inboxes:${companyId}`);
         return res.send({ status: true, statusText: 'Inbox removed.' });
     } catch (e) { logger.error(`deleteInbox: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
 };

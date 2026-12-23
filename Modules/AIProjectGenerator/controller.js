@@ -1,7 +1,6 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const logger = require('../../Config/loggerConfig');
-const { myCache } = require('../../Config/config');
 const { dbCollections } = require('../../Config/collections');
 const { ACTIVE_SEAT } = require('../../Config/seatStatus');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
@@ -22,7 +21,7 @@ const planViews = require('./planViews');
 const planDashboard = require('./planDashboard');
 const planPicks = require('./planPicks');
 const sseEmitter = require('./sseEmitter');
-const { PLAN_EXPIRED, PLAN_IN_USE, PLANS_BUSY, cacheKey, rememberPlan, hasRoomForPlan, storedPlan, storedGuide, claimPlan, releasePlan, keepClaimWhile, isClaimed, forgetPlan, rememberTasksPlan, storedTasksPlan, forgetTasksPlan } = require('./planStash');
+const { PLAN_EXPIRED, PLAN_IN_USE, PLANS_BUSY, rememberPlan, hasRoomForPlan, storedPlan, storedGuide, claimPlan, releasePlan, keepClaimWhile, isClaimed, forgetPlan, rememberTasksPlan, storedTasksPlan, forgetTasksPlan, rememberBrief, storedBrief } = require('./planStash');
 const orchestrator = require('./orchestrator');
 const clarifier = require('./clarifier');
 const memoryStore = require('../Agents/memory');
@@ -294,7 +293,7 @@ async function generatePlanForJob({ jobId, uid, companyId, description, addition
         if (board.dropped) plan.dashboardDropped = board.dropped;
         Object.assign(plan, planPicks.marksOf(await planPicks.locksFor({ companyId, uid, plan })));
 
-        const planId = rememberPlan({ uid, companyId, plan, approvedBrief, assumptions });
+        const planId = await rememberPlan({ uid, companyId, plan, approvedBrief, assumptions });
         if (!planId) {
             const busy = new Error(PLANS_BUSY);
             busy.code = 'PLANS_BUSY';
@@ -378,7 +377,7 @@ exports.uploadBrief = [
             safeUnlink(req.file.path);
 
             const briefId = token();
-            myCache.set(cacheKey('brief', uid, briefId), {
+            await rememberBrief(uid, briefId, {
                 text: extracted.text,
                 companyId,
                 uid,
@@ -417,7 +416,7 @@ exports.plan = async (req, res) => {
         const approvedBrief = String((req.body && req.body.approvedBrief) || '').trim().slice(0, MAX_APPROVED_BRIEF_CHARS);
         if (approvedBrief.length < 20 && description.length < 20) return sendError(res, 400, 'Description must be at least 20 characters');
         const assumptions = sanitizeAssumptions(req.body && req.body.assumptions);
-        if (!hasRoomForPlan(uid)) return plansBusy(res);
+        if (!(await hasRoomForPlan(uid))) return plansBusy(res);
 
         // "Additional requirements" textarea from Step 1 of the wizard — the
         // single biggest "match my requirements" lever. Capped at 2000 chars
@@ -425,7 +424,7 @@ exports.plan = async (req, res) => {
         const additionalRequirements = String((req.body && req.body.additionalRequirements) || '').trim().slice(0, 2000);
         let briefText = '';
         if (req.body && req.body.briefId) {
-            const stash = myCache.get(cacheKey('brief', uid, req.body.briefId));
+            const stash = await storedBrief(uid, req.body.briefId);
             if (stash && stash.companyId === companyId) briefText = stash.text;
         }
 
@@ -504,7 +503,7 @@ exports.clarify = async (req, res) => {
         const additionalRequirements = String((req.body && req.body.additionalRequirements) || '').trim().slice(0, 2000);
         let briefText = '';
         if (req.body && req.body.briefId) {
-            const stash = myCache.get(cacheKey('brief', uid, req.body.briefId));
+            const stash = await storedBrief(uid, req.body.briefId);
             if (stash && stash.companyId === companyId) briefText = stash.text;
         }
 
@@ -612,7 +611,7 @@ exports.brief = async (req, res) => {
         const additionalRequirements = String((req.body && req.body.additionalRequirements) || '').trim().slice(0, 2000);
         let briefText = '';
         if (req.body && req.body.briefId) {
-            const stash = myCache.get(cacheKey('brief', uid, req.body.briefId));
+            const stash = await storedBrief(uid, req.body.briefId);
             if (stash && stash.companyId === companyId) briefText = stash.text;
         }
         const answers = sanitizeClarifications(req.body && req.body.answers) || [];
@@ -654,12 +653,12 @@ exports.execute = async (req, res) => {
         if (!companyId) return sendError(res, 403, 'Company access denied');
 
         const planId = req.body && req.body.planId;
-        const stored = storedPlan({ uid, companyId, planId });
+        const stored = await storedPlan({ uid, companyId, planId });
         if (!stored) return planExpired(res);
-        if (isClaimed({ uid, planId })) return planInUse(res);
+        if (await isClaimed({ uid, planId })) return planInUse(res);
         let plan = JSON.parse(JSON.stringify(stored.plan));
         const { approvedBrief, assumptions } = stored;
-        const guide = editedGuide(storedGuide({ uid, companyId, planId }), req.body && req.body.edits);
+        const guide = editedGuide(await storedGuide({ uid, companyId, planId }), req.body && req.body.edits);
         const withGuide = Boolean((approvedBrief && String(approvedBrief).trim()) || guide);
 
         const editsRaw = req.body && req.body.edits;
@@ -737,8 +736,8 @@ exports.execute = async (req, res) => {
             companyOwnerId: companyId,
         };
 
-        const claim = { uid, planId, token: claimPlan({ uid, planId }) };
-        if (!claim.token) return storedPlan({ uid, companyId, planId }) ? planInUse(res) : planExpired(res);
+        const claim = { uid, planId, token: await claimPlan({ uid, planId }) };
+        if (!claim.token) return (await storedPlan({ uid, companyId, planId })) ? planInUse(res) : planExpired(res);
         const jobId = token();
 
         // Reply right away with the jobId; client opens SSE on /execute/events/:jobId.
@@ -750,8 +749,8 @@ exports.execute = async (req, res) => {
             keepClaimWhile(claim, orchestrator.executePlan({ plan, companyId, uid: String(uid), userData, jobId, approvedBrief, assumptions, guide, withGuideAgent: picked.withGuideAgent }))
                 .then((out) => (out && out.ok ? forgetPlan(claim) : releasePlan(claim)))
                 .catch((e) => {
-                    releasePlan(claim);
                     logger.error(`AIPG execute error: ${e && e.message ? e.message : e}`);
+                    return releasePlan(claim).catch(() => {});
                 });
         }, 200);
     } catch (error) {
@@ -929,7 +928,7 @@ async function generateTasksPlanForJob({ jobId, uid, companyId, projectId, addit
         }
         plan = reCheck.data;
 
-        const planId = rememberTasksPlan({ uid, companyId, projectId, mode, plan });
+        const planId = await rememberTasksPlan({ uid, companyId, projectId, mode, plan });
 
         emit({
             event: 'complete',
@@ -974,7 +973,7 @@ exports.tasksPlan = async (req, res) => {
         const additionalRequirements = String((req.body && req.body.additionalRequirements) || '').trim().slice(0, 2000);
         let briefText = '';
         if (req.body && req.body.briefId) {
-            const stash = myCache.get(cacheKey('brief', uid, req.body.briefId));
+            const stash = await storedBrief(uid, req.body.briefId);
             if (stash && stash.companyId === companyId) briefText = stash.text;
         }
         const clarifications = sanitizeClarifications(req.body && req.body.clarifications);
@@ -1024,10 +1023,10 @@ exports.tasksExecute = async (req, res) => {
         if (!(await guardTaskTarget(res, { companyId, uid, projectId, mode }))) return;
 
         const planId = req.body && req.body.planId;
-        const stored = storedTasksPlan({ uid, companyId, projectId, planId });
+        const stored = await storedTasksPlan({ uid, companyId, projectId, planId });
         if (!stored) return planExpired(res);
         if (stored.mode !== mode) return sendError(res, 400, 'mode does not match the generated plan');
-        if (isClaimed({ uid, planId, kind: 'tasksplan' })) return planInUse(res);
+        if (await isClaimed({ uid, planId, kind: 'tasksplan' })) return planInUse(res);
         const keep = req.body && req.body.keep;
         if (!Array.isArray(keep)) return sendError(res, 400, 'keep must be a list of item places');
         const reCheck = tasksPlanSchemaForMode(mode).safeParse(keptTaskPlan(stored.plan, mode, keep));
@@ -1050,8 +1049,8 @@ exports.tasksExecute = async (req, res) => {
             companyOwnerId: companyId,
         };
 
-        const claim = { uid, planId, kind: 'tasksplan', token: claimPlan({ uid, planId, kind: 'tasksplan' }) };
-        if (!claim.token) return storedTasksPlan({ uid, companyId, projectId, planId }) ? planInUse(res) : planExpired(res);
+        const claim = { uid, planId, kind: 'tasksplan', token: await claimPlan({ uid, planId, kind: 'tasksplan' }) };
+        if (!claim.token) return (await storedTasksPlan({ uid, companyId, projectId, planId })) ? planInUse(res) : planExpired(res);
         const jobId = token();
         res.send({ status: true, jobId });
 
@@ -1059,8 +1058,8 @@ exports.tasksExecute = async (req, res) => {
             keepClaimWhile(claim, orchestrator.executeTasksIntoProject({ tasksPlan: plan, projectId, companyId, uid: String(uid), userData, jobId, mode, targetSprintId }))
                 .then((out) => (out && out.ok ? forgetTasksPlan(claim) : releasePlan(claim)))
                 .catch((e) => {
-                    releasePlan(claim);
                     logger.error(`AIPG tasksExecute error: ${e && e.message ? e.message : e}`);
+                    return releasePlan(claim).catch(() => {});
                 });
         }, 200);
     } catch (error) {

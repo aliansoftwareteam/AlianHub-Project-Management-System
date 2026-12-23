@@ -21,10 +21,8 @@ const ensureCommentNoticeItems = async (companyId, userIds) => {
             ],
         }, 'updateMany');
     }
-    ids.forEach((id) => {
-        done.add(`${company}:${id}`);
-        removeCache(`notification:${id}:${company}`);
-    });
+    ids.forEach((id) => done.add(`${company}:${id}`));
+    await Promise.all(ids.map((id) => removeCache(`notification:${id}:${company}`)));
 };
 
 const forgetHealed = () => done.clear();

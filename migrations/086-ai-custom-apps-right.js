@@ -12,7 +12,7 @@ module.exports = {
         const { removeCache } = require('../utils/commonFunctions');
         await ctx.forEachCompany(async (companyId) => {
             const repair = await repairCompanyRules(companyId);
-            if (repair.repaired) removeCache(`rules:${companyId}`);
+            if (repair.repaired) await removeCache(`rules:${companyId}`);
             ctx.logger.info(`[migrations] ${ID} ${companyId}: ${JSON.stringify({ repaired: Boolean(repair.repaired), ...(repair.skipped ? { skipped: repair.skipped } : {}) })}`);
             return { repaired: Boolean(repair.repaired) };
         });

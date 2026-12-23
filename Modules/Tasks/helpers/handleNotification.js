@@ -5,7 +5,7 @@ const {handleNotificationtFun} = require("../../../Modules/notification/prepare-
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const mongoose = require("mongoose");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 
 const narrowRecipients = async (keepRecipients, users, leader = '') => {
     if (typeof keepRecipients !== 'function') return { users, leader };
@@ -217,7 +217,7 @@ exports.HandleBothNotification = ({ type, companyId, projectId, taskId, folderId
 
                         if (chatData?.private === false) {
                             const cacheKey = `company_users:${companyId}`;
-                            const hasCache = myCache.get(cacheKey);
+                            const hasCache = await cache.get(cacheKey);
 
                             if (hasCache) {
                                 const userArray = JSON.parse(hasCache);
@@ -228,7 +228,7 @@ exports.HandleBothNotification = ({ type, companyId, projectId, taskId, folderId
                                 const params = { type: SCHEMA_TYPE.COMPANY_USERS, data: [] };
                                 const response = await MongoDbCrudOpration(companyId, params, 'find');
                                 chatData.watchers = response.filter(x => x.status === 2).map(x => x?._id ? JSON.parse(JSON.stringify(x?.userId)) : '');
-                                myCache.set(cacheKey, JSON.stringify(response), 604800);
+                                await cache.set(cacheKey, JSON.stringify(response), cache.LONG_TTL_SECONDS);
                             }
                         } else {
                             chatData.watchers = chatData.watchers && chatData.watchers.length ? chatData.watchers : chatData?.AssigneeUserId && chatData?.AssigneeUserId?.length ? [...chatData.AssigneeUserId] : []

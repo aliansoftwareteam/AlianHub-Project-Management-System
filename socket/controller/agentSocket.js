@@ -1,5 +1,5 @@
 const { toCompanyRoom } = require('../roomAccess');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 
 const EVENT = 'agentsChanged';
 const APPLIED_CHANGE = 'change';
@@ -58,6 +58,6 @@ const relay = (change) => {
     return toCompanyRoom(companyId, (entry) => entry.namespace.to(entry.roomName).emit(EVENT, { kind: data.kind }));
 };
 
-socketEmitter.on('agent:update', relay);
+onAnyServer('agent:update', relay);
 
 module.exports = { EVENT, relay, forget: () => lastStatus.clear() };

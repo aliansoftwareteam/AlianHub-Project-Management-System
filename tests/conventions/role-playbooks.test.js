@@ -46,7 +46,7 @@ const parse = (file) => {
     return { text, meta, body: match[2] };
 };
 
-const FILES = playbooks(ROOT).map((file) => ({ file, rel: path.relative(ROOT, file), ...parse(file) }));
+const FILES = playbooks(ROOT).map((file) => ({ file, rel: path.relative(ROOT, file).split(path.sep).join('/'), ...parse(file) }));
 const allTools = (meta) => [...meta.tools, ...(Array.isArray(meta.tools_optional) ? meta.tools_optional : [])];
 const QUEUE = ['queue.list', 'queue.claim', 'queue.release'];
 const toolName = /^[a-z_]+(\.[a-z_]+)+$/;
@@ -140,7 +140,7 @@ describe('role playbooks', () => {
     });
 
     it('are named by their slug, in the folder of their blueprint', () => {
-        const wrong = FILES.filter(({ rel, meta }) => rel !== path.join(meta.blueprint, `${meta.slug}.md`)).map(({ rel }) => rel);
+        const wrong = FILES.filter(({ rel, meta }) => rel !== path.posix.join(meta.blueprint, `${meta.slug}.md`)).map(({ rel }) => rel);
         expect(wrong).toEqual([]);
     });
 

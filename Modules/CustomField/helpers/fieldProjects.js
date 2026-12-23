@@ -42,9 +42,9 @@ const applyLinks = async (companyId, field, { add, remove }) => {
 
 /* Other tabs learn only that the company's definitions changed and read them again: see
  * socket/controller/customFieldSocket.js. */
-const announceFields = (companyId, type = 'update') => {
-    removeCache(`customField:${companyId}`);
-    removeCache(`computedFields:${companyId}`);
+const announceFields = async (companyId, type = 'update') => {
+    await removeCache(`customField:${companyId}`);
+    await removeCache(`computedFields:${companyId}`);
     socketEmitter.emit(type, { type, companyId: String(companyId), module: 'customFields' });
 };
 

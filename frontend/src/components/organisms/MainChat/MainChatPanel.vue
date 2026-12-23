@@ -303,6 +303,7 @@ const peerId = computed(() => {
 // Set once a brand-new DM has been created, so subsequent sends address the task.
 const createdTaskId = ref('');
 const creating = ref(false);
+let opening = Promise.resolve();
 
 const isDefaultProject = computed(() => !!(projectData && projectData.value && projectData.value.default));
 
@@ -785,7 +786,7 @@ watch(
     () => [conversationKey.value, props.newChat, props.taskId],
     ([, newChat, taskId], [, wasNew, previousTaskId] = []) => {
         if (newChat && (!wasNew || taskId !== previousTaskId)) createdTaskId.value = '';
-        open();
+        opening = open();
     },
     { immediate: true },
 );
@@ -902,6 +903,8 @@ async function ensureConversation() {
         createdTaskId.value = newId;
         emit('created', newId);
         await nextTick();
+        // The new conversation loads as an empty one, which would wipe a message sent before it finished.
+        await opening;
         attach();
         return true;
     } catch (error) {

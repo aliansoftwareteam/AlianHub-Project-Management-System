@@ -72,7 +72,7 @@ const buildProject = async ({ companyId, caller, bundle, name, code, include, pl
             copy.counts.tasks = await copyTasks({ companyId, caller, copy, plan, include, readRows });
         }
 
-        removeCache('UserProjectData:', true);
+        await removeCache('UserProjectData:', true);
         const project = (await liveProject(companyId, made.projectId)) || copy.project;
         announceProject(companyId, 'insert', project);
         recordProjectCreated({ companyId, project, actorId: caller }).catch(logged('recording the creation'));

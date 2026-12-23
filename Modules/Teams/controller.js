@@ -1,6 +1,6 @@
 const { SCHEMA_TYPE } = require("../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { removeCache } = require("../../utils/commonFunctions");
 const { teamsCachePrefix, teamsListKey } = require("./cacheKeys");
 const { newTeamFrom, teamUpdateFrom, teamIdFrom, TeamWriteError } = require("./teamWrites");
@@ -16,18 +16,18 @@ exports.getTeams = async(req,res) => {
         };
 
         const teamCache = teamsListKey(companyId);
-        let teams = myCache.get(teamCache);
+        let teams = await cache.get(teamCache);
         let isFromCache = true;
         if(!teams){
             isFromCache = false;
             teams =  await MongoDbCrudOpration(companyId, teamsObj, 'find');
-            myCache.set(teamCache, teams, 604800);
+            await cache.set(teamCache, teams, cache.LONG_TTL_SECONDS);
         }
 
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(teamCache)
+                'cacheExpireTime': await cache.expiresAt(teamCache)
             });
         }
 
@@ -48,7 +48,7 @@ exports.addTeam = async (req,res) => {
         if (!response) {
             return res.status(400).json({ message: "Teams not added" });
         }
-        removeCache(teamsCachePrefix(req.headers['companyid']), true);
+        await removeCache(teamsCachePrefix(req.headers['companyid']), true);
         return res.status(200).json(response);
     } catch (error) {
         if (error instanceof TeamWriteError) return refuseWrite(res, error);
@@ -78,9 +78,9 @@ exports.updateTeam = async(req,res) => {
         if (!team) {
             return res.status(400).json({ message: "Team not updated" });
         }
-        removeCache(teamsCachePrefix(req.headers['companyid']), true);
+        await removeCache(teamsCachePrefix(req.headers['companyid']), true);
         // Team membership decides which private projects a member's list holds.
-        removeCache(`UserProjectData:${req.headers['companyid']}:`, true);
+        await removeCache(`UserProjectData:${req.headers['companyid']}:`, true);
         return res.status(200).json(team);
 
     } catch (error) {

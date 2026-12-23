@@ -67,7 +67,7 @@ async function syncTrackerCount(companyId) {
 }
 
 async function afterSeatChange(companyId) {
-    removeCache(`company_users:${companyId}`);
+    await removeCache(`company_users:${companyId}`);
     require('../Entitlements/seats').forgetSeats();
     await syncTrackerCount(companyId);
 }
@@ -146,7 +146,7 @@ async function grantTrackerToNewRoles(companyId, roleKeys) {
         await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.RULES, data: [{ _id: rule._id }, { $set: { roles } }] }, 'updateOne');
         granted += missing.length;
     }
-    if (granted) removeCache(`rules:${companyId}`);
+    if (granted) await removeCache(`rules:${companyId}`);
     return granted;
 }
 

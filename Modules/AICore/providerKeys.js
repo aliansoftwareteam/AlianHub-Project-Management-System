@@ -56,7 +56,7 @@ const writeMapping = async (companyId, mapping) => {
         type: dbCollections.COMPANIES, data: [{ _id: oid(companyId) }, { $set: { [COMPANY_FIELD]: mapping } }],
     }, 'updateOne');
     if (!written || written.matchedCount < 1) throw new store.SecretsStoreError('not_found', 'No such workspace.');
-    removeCache(`companyData_${companyId}`);
+    await removeCache(`companyData_${companyId}`);
 };
 
 const labelOf = (provider) => `${provider.charAt(0).toUpperCase()}${provider.slice(1)} API key`;

@@ -24,7 +24,7 @@
  *     1 | 2 = "Own" | "Everyone" on the selection fields.
  */
 const mongoose = require("mongoose");
-const { myCache } = require("./config");
+const cache = require("./cache");
 const { idForms } = require("../utils/mongo-handler/objectIdKeys");
 const { SCHEMA_TYPE } = require("./schemaType");
 const { MongoDbCrudOpration } = require("../utils/mongo-handler/mongoQueries");
@@ -83,7 +83,7 @@ const getRoleType = async (companyId, uid, { seat = 'active', throwOnError = fal
     const seatFilter = SEAT_SCOPES[seat];
     if (!seatFilter) throw new Error(`getRoleType: unknown seat scope ${seat}`);
     const cacheKey = `roleType:${seat}:${companyId}:${uid}`;
-    const cached = myCache.get(cacheKey);
+    const cached = await cache.get(cacheKey, { nearSeconds: cache.NEAR_SECONDS });
     if (cached !== undefined) return cached;
     try {
         const companyUser = await MongoDbCrudOpration(companyId, {
@@ -91,7 +91,7 @@ const getRoleType = async (companyId, uid, { seat = 'active', throwOnError = fal
             data: [{ userId: String(uid), ...seatFilter }, { roleType: 1 }],
         }, "findOne");
         const roleType = companyUser && typeof companyUser.roleType === "number" ? companyUser.roleType : null;
-        myCache.set(cacheKey, roleType, ROLE_CACHE_TTL_SECONDS);
+        await cache.set(cacheKey, roleType, ROLE_CACHE_TTL_SECONDS);
         return roleType;
     } catch (error) {
         logger.error(`getRoleType error company=${companyId} uid=${uid}: ${error.message || error}`);
@@ -103,10 +103,10 @@ const getRoleType = async (companyId, uid, { seat = 'active', throwOnError = fal
 /* Same cache key as Modules/projectRules, so an edit there invalidates this too. */
 const loadProjectRules = async (companyId, projectId) => {
     const key = `projectRules:${projectId}`;
-    const cached = myCache.get(key);
+    const cached = await cache.get(key, { nearSeconds: cache.NEAR_SECONDS });
     if (Array.isArray(cached) && cached.length) return cached;
     const rules = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.PROJECT_RULES, data: [{ projectId: { $in: idForms(String(projectId)) } }] }, 'find');
-    myCache.set(key, rules || [], PROJECT_RULES_TTL_SECONDS);
+    await cache.set(key, rules || [], PROJECT_RULES_TTL_SECONDS);
     return rules || [];
 };
 
@@ -558,8 +558,8 @@ const evaluateMany = async (companyId, uid, keys = MCP_PERMISSION_KEYS, { projec
 };
 
 /** Invalidate the cached roleType (call from member add/remove/role-change flows). */
-const invalidateRoleCache = (companyId, uid) => {
-    if (companyId && uid) Object.keys(SEAT_SCOPES).forEach((seat) => myCache.del(`roleType:${seat}:${companyId}:${uid}`));
+const invalidateRoleCache = async (companyId, uid) => {
+    if (companyId && uid) await cache.del(Object.keys(SEAT_SCOPES).map((seat) => `roleType:${seat}:${companyId}:${uid}`));
 };
 
 module.exports = {

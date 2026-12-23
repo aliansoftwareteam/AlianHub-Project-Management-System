@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { removeCache } = require("../../../utils/commonFunctions");
 const {HandleBothNotification} = require("../../Tasks/helpers/handleNotification");
 const logger = require("../../../Config/loggerConfig");
@@ -70,8 +70,8 @@ exports.clearMilestoneStatus = async (req, res) => {
                     {...typsObj}
                 ]
             }
-            await MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                removeCache(`milestone:${req.body.projectId}:${companyId}`);
+            await MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                await removeCache(`milestone:${req.body.projectId}:${companyId}`);
                 res.send({
                     status: true,
                     statusText: "Milestone Clear Status",
@@ -143,8 +143,8 @@ exports.cancelMilestoneStatus = async (req, res) => {
             "milestoneAmount": -req.body.onlyNumber
         }
         await updateProjectInternal(companyId, req.body.projectId, updateObject, "$inc", []).then(async() => {
-            await MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                removeCache(`milestone:${req.body.projectId}:${companyId}`);
+            await MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                await removeCache(`milestone:${req.body.projectId}:${companyId}`);
                 res.send({
                     status: true,
                     statusText: "Milestone Cancel Status",
@@ -237,8 +237,8 @@ exports.refundAmount = async (req, res) => {
             "milestoneAmount": -req.body.onlyNumber
         }
         await updateProjectInternal(companyId, req.body.projectId, updateObject, "$inc", []).then(async() => {
-            await MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                removeCache(`milestone:${req.body.projectId}:${companyId}`);
+            await MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                await removeCache(`milestone:${req.body.projectId}:${companyId}`);
                 res.send({
                     status: true,
                     statusText: "Milestone Refund Amount",
@@ -296,8 +296,8 @@ exports.draggableMilestone = async (req, res) => {
                 {...object}
             ]
         };
-        MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-            removeCache(`milestone:${req.body.projectId}:${companyId}`);
+        MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+            await removeCache(`milestone:${req.body.projectId}:${companyId}`);
             res.send({
                 status: true,
                 statusText: "Milestone Drag",

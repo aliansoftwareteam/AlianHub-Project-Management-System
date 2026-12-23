@@ -3,7 +3,7 @@ const {
     upsertRoom,
     findRoomsByPrefix,
 } = require('../helper');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 const { onJoin, roomFor, isSelf, toSeated } = require('../roomAccess');
 const { CHAT_NOTICE_EVENT } = require('../../Modules/Comments/helpers/chatNotices');
 
@@ -44,6 +44,6 @@ exports.userNotificationCountHandler = ({ socket, namespace }) => {
     });
 };
 
-socketEmitter.on('userIdNotification:update', changeData => handleUserNotificationChange(changeData, true));
-socketEmitter.on('userIdNotification:insert', changeData => handleUserNotificationChange(changeData, false));
-socketEmitter.on(CHAT_NOTICE_EVENT, relayChatNotice);
+onAnyServer('userIdNotification:update', changeData => handleUserNotificationChange(changeData, true));
+onAnyServer('userIdNotification:insert', changeData => handleUserNotificationChange(changeData, false));
+onAnyServer(CHAT_NOTICE_EVENT, relayChatNotice);

@@ -1,7 +1,7 @@
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
 const mongoose = require("mongoose")
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { removeCache } = require('../../../utils/commonFunctions');
 const socketEmitter = require('../../../event/socketEventEmitter');
 const reportingLine = require('../../Users/helpers/reportingLine');
@@ -61,21 +61,21 @@ const findMemberRow = (companyId, id) => MongoDbCrudOpration(companyId, {
 }, 'findOne');
 
 /* A changed role or seat must take effect now, not when the 60-second role and membership caches expire. */
-const forgetMembership = (companyId, userId) => {
+const forgetMembership = async (companyId, userId) => {
     if (!userId) return;
-    invalidateRoleCache(companyId, userId);
-    require('../../../Config/jwt').invalidateMembershipCache(String(userId), companyId);
+    await invalidateRoleCache(companyId, userId);
+    await require('../../../Config/jwt').invalidateMembershipCache(String(userId), companyId);
 };
 
-const clearMemberCaches = (companyId, userId) => {
-    removeCache(`company_users:${companyId}`);
-    removeCache("UserProjectData:", true);
-    removeCache(`UserData:${userId}`, false);
-    removeCache(`UserAllData:${companyId}`);
+const clearMemberCaches = async (companyId, userId) => {
+    await removeCache(`company_users:${companyId}`);
+    await removeCache("UserProjectData:", true);
+    await removeCache(`UserData:${userId}`, false);
+    await removeCache(`UserAllData:${companyId}`);
 };
 
-const cachedMemberRows = (companyId) => {
-    const cached = myCache.get(`company_users:${companyId}`);
+const cachedMemberRows = async (companyId) => {
+    const cached = await cache.get(`company_users:${companyId}`);
     return cached ? JSON.parse(cached) : null;
 };
 
@@ -87,17 +87,17 @@ exports.getMembers = async (req, res) => {
         // The AlianHub Support seat is not a member: only that account itself sees its own row.
         const listed = (rows) => rows.filter((row) => !row.isSupportUser || String(row.userId) === String(req.uid)).map(rowView);
 
-        const cached = cachedMemberRows(companyId);
+        const cached = await cachedMemberRows(companyId);
         if (cached) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json({ status: true, data: listed(cached) });
         }
 
         const response = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.COMPANY_USERS, data: [] }, 'find');
-        myCache.set(cacheKey, JSON.stringify(response), 604800);
+        await cache.set(cacheKey, JSON.stringify(response), cache.LONG_TTL_SECONDS);
 
         if (response) {
             return res.status(200).json({ status: true, data: listed(response) });
@@ -126,11 +126,11 @@ exports.getMembersById = async (req, res) => {
         const wanted = memberById(await viewerOf(companyId, req.uid), String(req.params.id || ''));
         const cacheKey = `company_users:${companyId}`;
 
-        const member = (cachedMemberRows(companyId) || []).find(wanted.matches);
+        const member = (await cachedMemberRows(companyId) || []).find(wanted.matches);
         if (member) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(await withOwnTrackerAccess(companyId, req.uid, wanted.view(member)));
         }
@@ -262,7 +262,7 @@ exports.handlePrivateView = async (req, res) => {
 
         const response = await MongoDbCrudOpration(companyId, params, 'updateOne');
 
-        clearMemberCaches(companyId, req.uid);
+        await clearMemberCaches(companyId, req.uid);
         socketEmitter.emit('update', {
             type: 'update',
             data: { data: { _id: String(id), userId: String(req.uid) } },
@@ -389,9 +389,9 @@ exports.updateMember = async (req, res) => {
             knowledgeEvents.publishMemberActivated(companyId, subject.userId);
         }
 
-        clearMemberCaches(companyId, response.userId);
+        await clearMemberCaches(companyId, response.userId);
         if (MEMBERSHIP_FIELDS.some((field) => Object.prototype.hasOwnProperty.call(data, field))) {
-            forgetMembership(companyId, subject.userId);
+            await forgetMembership(companyId, subject.userId);
         }
         if (Object.prototype.hasOwnProperty.call(data, 'roleType') && response.isTrackerUser === true) releaseSeatsLater(companyId);
         socketEmitter.emit('update', {
@@ -430,10 +430,10 @@ exports.updateMemberFunction = (companyId, queryObject, method) => {
 
             const response = await MongoDbCrudOpration(companyId, query, method);
 
-            removeCache(`company_users:${companyId}`);
-            if (response && response.userId) removeCache(`UserProjectData:${companyId}:${response.userId}`);
-            removeCache(`UserData:${queryObject.userId}`, false);
-            removeCache(`UserAllData:${companyId}`);
+            await removeCache(`company_users:${companyId}`);
+            if (response && response.userId) await removeCache(`UserProjectData:${companyId}:${response.userId}`);
+            await removeCache(`UserData:${queryObject.userId}`, false);
+            await removeCache(`UserAllData:${companyId}`);
 
             return resolve({ message: "Member updated", data: response || {} });
         } catch (error) {
@@ -490,8 +490,8 @@ exports.rootUpdateMember = async (req, res) => {
             return refuse(res, 403, 'That invitation is no longer valid.');
         }
 
-        clearMemberCaches(companyId, req.uid);
-        forgetMembership(companyId, req.uid);
+        await clearMemberCaches(companyId, req.uid);
+        await forgetMembership(companyId, req.uid);
         if (holdsSeat(response) && !holdsSeat(invite)) knowledgeEvents.publishMemberActivated(companyId, req.uid);
         socketEmitter.emit('update', {
             type: 'update',

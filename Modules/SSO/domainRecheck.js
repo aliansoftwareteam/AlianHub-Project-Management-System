@@ -52,7 +52,7 @@ const recheckCompanyDomains = async (companyId) => {
         data: [{ deletedStatusKey: 0, domainVerificationToken: token }, { $set: { verifiedDomains: stillVerified, lapsedDomains } }],
     }, 'findOneAndUpdate');
     if (!saved) return { lapsed: [] };
-    if (lapsed.length) forgetSsoOnInstance();
+    if (lapsed.length) await forgetSsoOnInstance();
 
     lapsed.forEach(({ domain, failedChecks }) => {
         try {

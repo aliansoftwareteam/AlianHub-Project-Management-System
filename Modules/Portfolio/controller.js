@@ -9,7 +9,7 @@ const { hiddenSprintFilter } = require('../Sprints/helpers/sprintVisibility');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { idForms } = require('../../utils/mongo-handler/objectIdKeys');
 const { removeCache } = require('../../utils/commonFunctions');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const logger = require('../../Config/loggerConfig');
 const R = require('./helpers/portfolioRules');
 const { getProvider, isAnyProviderConfigured } = require('../AICore/llmProvider');
@@ -67,7 +67,7 @@ exports.createPortfolio = async (req, res) => {
             createdBy: String(req.uid || ''), deletedStatusKey: 0,
         };
         const saved = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.PORTFOLIOS, data }, 'save');
-        removeCache(`portfolios:${companyId}`);
+        await removeCache(`portfolios:${companyId}`);
         return res.status(201).json({ status: true, statusText: 'Portfolio created.', data: saved });
     } catch (e) { return failed(res, 'createPortfolio', e); }
 };
@@ -108,7 +108,7 @@ exports.updatePortfolio = async (req, res) => {
             data: [{ _id: oid(req.params.id), deletedStatusKey: { $ne: 1 } }, { $set: set }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) return notFound(res);
-        removeCache(`portfolios:${companyId}`);
+        await removeCache(`portfolios:${companyId}`);
         /* Answered to the editor even when they just removed the last project that let them see it. */
         const data = shown(updated, await openableIn(companyId, req.uid, updated), found.view.canDelete);
         return res.json({ status: true, statusText: 'Portfolio updated.', data });
@@ -128,7 +128,7 @@ exports.deletePortfolio = async (req, res) => {
             type: SCHEMA_TYPE.PORTFOLIOS,
             data: [{ _id: oid(req.params.id) }, { $set: { deletedStatusKey: 1 } }],
         }, 'updateOne');
-        removeCache(`portfolios:${companyId}`);
+        await removeCache(`portfolios:${companyId}`);
         return res.json({ status: true, statusText: 'Portfolio removed.' });
     } catch (e) { return failed(res, 'deletePortfolio', e); }
 };
@@ -243,7 +243,7 @@ exports.getPortfolioSummary = async (req, res) => {
 
         // Callers see different projects and sprints, so one caller's paragraph must never be served to another.
         const cacheKey = `portfolio_summary:${companyId}:${portfolioId}:${dayStamp()}:${audience}`;
-        const cached = myCache.get(cacheKey);
+        const cached = await cache.get(cacheKey);
         if (cached) return res.json({ status: true, data: { ...cached, cached: true } });
 
         let result;
@@ -264,7 +264,7 @@ exports.getPortfolioSummary = async (req, res) => {
         const summary = String((result && result.content) || '').trim();
         if (!summary) return res.json({ status: true, data: { summary: null, reason: 'unavailable' } });
         const payload = { summary, model: (result && result.model) || '', generatedAt: new Date().toISOString() };
-        myCache.set(cacheKey, payload, 86400);
+        await cache.set(cacheKey, payload, 86400);
         return res.json({ status: true, data: payload });
     } catch (e) { return failed(res, 'getPortfolioSummary', e); }
 };

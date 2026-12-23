@@ -105,14 +105,16 @@ exports.updateProjectInternal = async (companyId, projectId, updateObject, key, 
             type: SCHEMA_TYPE.PROJECTS,
             data: data
         }
-        const project = MongoDbCrudOpration(companyId, mongoObj, 'findOneAndUpdate');
-        if (knowledgeEvents.guideTouched(updateObject)) Promise.resolve(project).then(() => knowledgeEvents.publishGuideSaved(companyId, projectId), () => null);
+        const saved = MongoDbCrudOpration(companyId, mongoObj, 'findOneAndUpdate');
+        if (knowledgeEvents.guideTouched(updateObject)) Promise.resolve(saved).then(() => knowledgeEvents.publishGuideSaved(companyId, projectId), () => null);
 
-        if (!project) {
+        if (!saved) {
             reject("Project not updated");
         }
-        removeCache('UserProjectData:',true);
-        return resolve(project);
+        return resolve(Promise.resolve(saved).then(async (project) => {
+            await removeCache('UserProjectData:', true);
+            return project;
+        }));
     })
 };
 

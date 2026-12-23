@@ -32,6 +32,6 @@ module.exports = {
             await ctx.global({ type, data: [{ cfType: tile.cfType }, { $set: tile }, { upsert: true }] }, 'updateOne');
         }
         const { removeCache } = require('../utils/commonFunctions');
-        removeCache('customField:global');
+        await removeCache('customField:global');
     },
 };

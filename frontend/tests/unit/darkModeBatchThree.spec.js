@@ -95,7 +95,7 @@ describe('a chip reads on every surface of every theme', () => {
     test('no text is painted with the agent fill colour', () => {
         const offenders = walk(SRC).flatMap((file) => rules(fs.readFileSync(file, 'utf8'))
             .filter((rule) => /(^|[;\s])color:\s*var\(--agent\)/.test(rule.body))
-            .map((rule) => `${path.relative(SRC, file)} ${rule.selector.split('\n').pop().trim()}`));
+            .map((rule) => `${path.relative(SRC, file).split(path.sep).join('/')} ${rule.selector.split('\n').pop().trim()}`));
         expect(offenders).toEqual([]);
     });
 
@@ -323,7 +323,7 @@ describe('a picture beside a written name is not read out as well', () => {
     };
 
     test('the table covers every place a picture is drawn', () => {
-        const users = walk(SRC).filter((file) => file.endsWith('.vue') && /<UserProfile[\s>]/.test(fs.readFileSync(file, 'utf8').split('<script')[0])).map((file) => path.relative(SRC, file)).sort();
+        const users = walk(SRC).filter((file) => file.endsWith('.vue') && /<UserProfile[\s>]/.test(fs.readFileSync(file, 'utf8').split('<script')[0])).map((file) => path.relative(SRC, file).split(path.sep).join('/')).sort();
         expect(users).toEqual(Object.keys(BESIDE_A_NAME).sort());
     });
 

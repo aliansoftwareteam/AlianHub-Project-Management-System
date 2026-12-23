@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { settingsCollectionDocs } = require("../../../Config/collections");
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
@@ -22,7 +22,7 @@ exports.getProjectSkills = async (req, res) => {
         if (!companyId) return res.status(400).json({ message: "CompanyId is required" });
 
         const cacheKey = cacheKeyFor(companyId);
-        let skills = myCache.get(cacheKey);
+        let skills = await cache.get(cacheKey);
         let isFromCache = true;
         if (!skills) {
             isFromCache = false;
@@ -31,10 +31,10 @@ exports.getProjectSkills = async (req, res) => {
                 data: [{ name: settingsCollectionDocs.PROJECT_SKILLS }]
             };
             skills = await MongoDbCrudOpration(companyId, skillsObj, 'find');
-            myCache.set(cacheKey, skills, 604800);
+            await cache.set(cacheKey, skills, cache.LONG_TTL_SECONDS);
         }
         if (isFromCache) {
-            res.set({ 'FromCache': 'true', 'cacheExpireTime': myCache.getTtl(cacheKey) });
+            res.set({ 'FromCache': 'true', 'cacheExpireTime': await cache.expiresAt(cacheKey) });
         }
         return res.status(200).json(skills);
     } catch (error) {
@@ -122,7 +122,7 @@ exports.updateProjectSkills = async (req, res) => {
         const updated = await MongoDbCrudOpration(companyId, mongoObj, 'findOneAndUpdate');
         if (!updated) return res.status(400).json({ message: "Project skills not updated" });
 
-        removeCache(cacheKeyFor(companyId), true);
+        await removeCache(cacheKeyFor(companyId), true);
         return res.status(200).json({ skill: responseSkill, maxPerProject: MAX_SKILLS_PER_PROJECT });
     } catch (error) {
         return res.status(500).json({ message: "An error occurred while updating the project skills", error: error.message });

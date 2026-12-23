@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { settingsCollectionDocs } = require("../../../Config/collections");
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
@@ -20,17 +20,17 @@ exports.getRoles = async (req,res) => {
         const companyId = req.headers['companyid'];
 
         const roleCache = `role:${companyId}`;
-        let role = myCache.get(roleCache);
+        let role = await cache.get(roleCache);
         let isFromCache = true;
         if(!role){
             isFromCache = false;
             role =  await MongoDbCrudOpration(companyId, roleObj, 'find');
-            myCache.set(roleCache, role, 604800);
+            await cache.set(roleCache, role, cache.LONG_TTL_SECONDS);
         }
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(roleCache)
+                'cacheExpireTime': await cache.expiresAt(roleCache)
             });
         }
 
@@ -66,7 +66,7 @@ exports.updateRole = async(req,res) => {
         if (!updateRoles) {
             return res.status(400).json({ message: "Role not updated" });
         }
-        removeCache(`role:${companyId}`,true);
+        await removeCache(`role:${companyId}`,true);
         const added = queryObj && queryObj.$push && queryObj.$push.settings;
         if (added) {
             const roleKeys = [].concat(added.$each || added).map((role) => role && role.key);

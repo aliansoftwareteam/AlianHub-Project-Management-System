@@ -1,4 +1,4 @@
-const { myCache } = require("../../Config/config");
+const cache = require("../../Config/cache");
 const { SCHEMA_TYPE } = require("../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
 const { idForms } = require("../../utils/mongo-handler/objectIdKeys");
@@ -172,12 +172,12 @@ exports.getDashboard = async (req, res) => {
         }
 
         const cacheKey = `dashboard_${id}`;
-        const cachedDashboard = myCache.get(cacheKey);
+        const cachedDashboard = await cache.get(cacheKey);
 
         if (cachedDashboard) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(cachedDashboard);
         }
@@ -186,7 +186,7 @@ exports.getDashboard = async (req, res) => {
         const response = await MongoDbCrudOpration(req.headers['companyid'], params, 'find');
 
         if (response?.length) {
-            myCache.set(cacheKey, response, 86400);
+            await cache.set(cacheKey, response, 86400);
             return res.status(200).json(response);
         }
 
@@ -214,7 +214,7 @@ exports.getDashboard = async (req, res) => {
                 return res.status(400).json({ status: false, message: "Error while saving default dashboard." });
             }
 
-            myCache.set(cacheKey, [dataSaveRes], 86400);
+            await cache.set(cacheKey, [dataSaveRes], 86400);
             return res.status(200).json([dataSaveRes]);
         } catch (apiError) {
             logger.error(`Error fetching default dashboard: ${apiError}`);
@@ -228,12 +228,12 @@ exports.getDashboard = async (req, res) => {
 exports.getCardComponent = async (req, res) => {
     try {
         const cacheKey = `dashboard_card_component`;
-        const cachedDashboard = myCache.get(cacheKey);
+        const cachedDashboard = await cache.get(cacheKey);
 
         if (cachedDashboard) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(cachedDashboard);
         }
@@ -245,7 +245,7 @@ exports.getCardComponent = async (req, res) => {
                 return res.status(400).json({ status: false, message: "Error while saving default dashboard." });
             }
 
-            myCache.set(cacheKey, dataSaveRes, 86400);
+            await cache.set(cacheKey, dataSaveRes, 86400);
             return res.status(200).json(dataSaveRes);
         } catch (apiError) {
             logger.error(`Error fetching default dashboard: ${apiError}`);
@@ -322,7 +322,7 @@ exports.updateDashboard = async (req, res) => {
             type: SCHEMA_TYPE.USERDASHBOARD,
             data: [{ _id: doc._id }, { $set: { cards: change.cards, updatedBy: uid, updatedAt: new Date() } }, { returnDocument: 'after' }],
         }, "findOneAndUpdate");
-        dropDashboardCaches(uid);
+        await dropDashboardCaches(uid);
         return res.status(200).json({
             status: true,
             statusText: "Dashboard updated.",
@@ -3119,8 +3119,8 @@ function dashboardSummary(doc, uid, nameMap) {
     };
 }
 
-const dropDashboardCaches = (userId) => {
-    if (userId) myCache.del(`dashboard_${userId}`);
+const dropDashboardCaches = async (userId) => {
+    if (userId) await cache.del(`dashboard_${userId}`);
 };
 
 // A failed clean-up leaves rows nobody can reach, so it never fails the save it follows.
@@ -3216,7 +3216,7 @@ exports.createSharedDashboard = async (req, res) => {
                 updatedAt: new Date(),
             },
         }, "save");
-        dropDashboardCaches(uid);
+        await dropDashboardCaches(uid);
         return res.status(200).json({ status: true, statusText: "Dashboard created.", data: dashboardSummary(saved, uid, {}) });
     } catch (error) {
         logger.error(`createSharedDashboard error: ${error && error.message ? error.message : error}`);
@@ -3263,7 +3263,7 @@ exports.updateSharedDashboard = async (req, res) => {
             type: SCHEMA_TYPE.USERDASHBOARD,
             data: [{ _id: doc._id }, { $set: set }, { returnDocument: 'after' }],
         }, "findOneAndUpdate");
-        dropDashboardCaches(dashboardOwner(doc));
+        await dropDashboardCaches(dashboardOwner(doc));
         return res.status(200).json({ status: true, statusText: "Dashboard updated.", data: dashboardSummary(updated || doc, uid, {}) });
     } catch (error) {
         logger.error(`updateSharedDashboard error: ${error && error.message ? error.message : error}`);
@@ -3285,7 +3285,7 @@ exports.updateSharedDashboardCards = async (req, res) => {
             type: SCHEMA_TYPE.USERDASHBOARD,
             data: [{ _id: doc._id }, { $set: { cards, updatedBy: uid, updatedAt: new Date() } }, { returnDocument: 'after' }],
         }, "findOneAndUpdate");
-        dropDashboardCaches(dashboardOwner(doc));
+        await dropDashboardCaches(dashboardOwner(doc));
         await forgetCardAnswers(companyId, doc._id, cards.map((c) => c.uid));
         return res.status(200).json({ status: true, statusText: "Dashboard saved.", data: { cards: (updated && updated.cards) || cards } });
     } catch (error) {
@@ -3326,7 +3326,7 @@ exports.duplicateSharedDashboard = async (req, res) => {
                 updatedAt: new Date(),
             },
         }, "save");
-        dropDashboardCaches(uid);
+        await dropDashboardCaches(uid);
         return res.status(200).json({ status: true, statusText: "Dashboard duplicated.", data: dashboardSummary(saved, uid, {}) });
     } catch (error) {
         logger.error(`duplicateSharedDashboard error: ${error && error.message ? error.message : error}`);
@@ -3347,7 +3347,7 @@ exports.deleteSharedDashboard = async (req, res) => {
             type: SCHEMA_TYPE.USERDASHBOARD,
             data: [{ _id: doc._id }, { $set: { isDeleted: true, updatedBy: uid, updatedAt: new Date() } }, { returnDocument: 'after' }],
         }, "findOneAndUpdate");
-        dropDashboardCaches(dashboardOwner(doc));
+        await dropDashboardCaches(dashboardOwner(doc));
         await forgetCardAnswers(companyId, doc._id);
         return res.status(200).json({ status: true, statusText: "Dashboard deleted.", data: { _id: String(doc._id) } });
     } catch (error) {

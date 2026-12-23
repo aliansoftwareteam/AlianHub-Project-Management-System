@@ -3,6 +3,7 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { memberProfiles } = require('../../utils/companyMembers');
 const logger = require('../../Config/loggerConfig');
+const { acrossServers } = require('../../Config/cache/acrossServers');
 const socketEmitter = require('../../event/socketEventEmitter');
 const { supersedesPending } = require('../../event/domainEventBus');
 const { createSnapshotStore, isNotAnEdit } = require('../../utils/entityEvents');
@@ -63,9 +64,7 @@ async function getCompanyWebhooks(companyId) {
 }
 
 /* The controller calls this after CRUD so changes apply immediately. */
-function invalidateCompanyCache(companyId) {
-    hookCache.delete(String(companyId));
-}
+const invalidateCompanyCache = acrossServers('copy:webhooks', (companyId) => { hookCache.delete(String(companyId)); });
 
 async function logDelivery(companyId, webhookId, entry) {
     try {

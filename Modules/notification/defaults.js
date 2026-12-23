@@ -14,6 +14,6 @@ exports.ensureNotificationDefaults = async (companyId, userId) => {
     const existing = await MongoDbCrudOpration(companyId, query, 'findOne');
     if (existing) return existing;
     await importData.importUserNotifications(companyId, String(userId));
-    removeCache(cacheKey(companyId, userId));
+    await removeCache(cacheKey(companyId, userId));
     return MongoDbCrudOpration(companyId, query, 'findOne');
 };

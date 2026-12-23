@@ -3,8 +3,8 @@ const os = require('os');
 const path = require('path');
 const axios = require('axios');
 const logger = require('../../Config/loggerConfig');
-const { myCache } = require('../../Config/config');
-const { state } = require('../../Config/instanceState');
+const cache = require('../../Config/cache');
+const { state, setMaintenanceMode } = require('../../Config/instanceState');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { repository } = require('../../package.json');
@@ -45,7 +45,7 @@ exports.putSettings = async (req, res) => {
     if (!valid) return fail(res, 400, 'Some settings are not valid.', { errors });
     try {
         const result = await settings.saveInstanceSettings(values, req.uid || req.instanceAdmin);
-        myCache.del(PUBLIC_CONFIG_KEY);
+        await cache.del(PUBLIC_CONFIG_KEY);
         socketEmitter.emit('update', { module: 'instanceSettings', event: 'INSTANCE_SETTINGS_UPDATED', keys: result.applied });
         return ok(res, result.restartRequired.length ? 'Saved. Restart the server to apply the marked settings.' : 'Saved.', { ...result, settings: settings.describe() });
     } catch (error) {
@@ -75,10 +75,10 @@ const ssoOffered = async (switchedOn) => {
 };
 
 exports.publicConfig = async (req, res) => {
-    let payload = myCache.get(PUBLIC_CONFIG_KEY);
+    let payload = await cache.get(PUBLIC_CONFIG_KEY);
     if (!payload) {
         payload = settings.publicConfig();
-        myCache.set(PUBLIC_CONFIG_KEY, payload, 60);
+        await cache.set(PUBLIC_CONFIG_KEY, payload, 60);
     }
     const sso = await ssoOffered(payload.auth.sso);
     return ok(res, 'Public config.', { ...payload, auth: { ...payload.auth, sso } });
@@ -139,10 +139,11 @@ function customerHealth(full) {
 exports.health = async (req, res) => {
     const probeMail = String(req.query.probe || '') === 'mail';
     const migrations = require('../../migrations');
-    const [db, storage, agenda, migrationStatus, mail] = await Promise.all([
+    const [db, storage, agenda, migrationStatus, mail, sharedCache] = await Promise.all([
         checkDb(), storageHealth(), agendaCounts(),
         migrations.migrationStatus(migrations.liveDeps()).catch((error) => ({ error: error.message, applied: [], pending: [], failed: [] })),
         probeMail ? PROBES.mail().then((r) => ({ ...mailHealth(), ok: r.status, detail: r.statusText })) : Promise.resolve(mailHealth()),
+        cache.status(),
     ]);
     const backupList = backups.listBackups();
     const readiness = {
@@ -160,7 +161,7 @@ exports.health = async (req, res) => {
         bootedAt: state.bootedAt,
         memoryRssBytes: process.memoryUsage().rss,
         maintenance: state.maintenance,
-        db, storage, mail, agenda,
+        db, storage, mail, agenda, cache: sharedCache,
         cron: { enabled: process.env.CRON_ENABLED !== 'false', tz: process.env.CRON_TZ || 'UTC', jobs: state.cron },
         migrations: { applied: migrationStatus.applied.length, pending: migrationStatus.pending.map((m) => m.id), failed: migrationStatus.failed, error: state.migrationError },
         lastBackup: backupList[0] || null,
@@ -169,8 +170,20 @@ exports.health = async (req, res) => {
     return ok(res, 'Instance health.', ownerOnHostedInstance(req) ? customerHealth(full) : full);
 };
 
+/* Only copies of what the database holds: sign-ins in progress, counters and running calls stay. */
+exports.clearCache = async (req, res) => {
+    try {
+        await cache.clearCached();
+        const status = await cache.status();
+        if (status.configured && !status.connected) return fail(res, 503, 'Redis is not reachable. The saved copies are cleared by themselves when it is back.');
+        return ok(res, 'Saved copies cleared.', status);
+    } catch (error) {
+        return fail(res, 500, error.message);
+    }
+};
+
 exports.setMaintenance = (req, res) => {
-    state.maintenance = req.body?.on === true || req.body?.on === 'true';
+    setMaintenanceMode(req.body?.on === true || req.body?.on === 'true');
     return ok(res, state.maintenance ? 'Maintenance mode is on.' : 'Maintenance mode is off.', { maintenance: state.maintenance });
 };
 
@@ -183,7 +196,7 @@ function repoSlug() {
 }
 
 async function latestRelease() {
-    const cached = myCache.get(LATEST_RELEASE_KEY);
+    const cached = await cache.get(LATEST_RELEASE_KEY);
     if (cached) return cached;
     const slug = repoSlug();
     if (!slug) return null;
@@ -192,11 +205,11 @@ async function latestRelease() {
             timeout: 8000, headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'AlianHub-Instance' },
         });
         const release = { version: String(data.tag_name || '').replace(/^v/, ''), url: data.html_url, publishedAt: data.published_at, name: data.name };
-        myCache.set(LATEST_RELEASE_KEY, release, 6 * 3600);
+        await cache.set(LATEST_RELEASE_KEY, release, 6 * 3600);
         return release;
     } catch (error) {
         logger.error(`latest release lookup failed: ${error.message}`);
-        myCache.set(LATEST_RELEASE_KEY, { error: error.message }, 600);
+        await cache.set(LATEST_RELEASE_KEY, { error: error.message }, 600);
         return { error: error.message };
     }
 }
@@ -395,7 +408,7 @@ exports.auditExport = async (req, res) => {
  * node, so this answers for the node that served the request, not the cluster. */
 exports.checkUpdate = async (req, res) => {
     const updateChecker = require('./updateChecker');
-    updateChecker.clearCache();
+    await updateChecker.clearCache();
     const result = await updateChecker.checkForUpdate();
     return ok(res, 'Update check.', result);
 };

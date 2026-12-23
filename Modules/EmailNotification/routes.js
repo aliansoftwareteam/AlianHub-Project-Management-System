@@ -1,7 +1,7 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimiter } = require('../../Config/cache/rateLimiter');
 const { sendSupportMail } = require('./supportMail');
 
-const supportMailLimiter = rateLimit({
+const supportMailLimiter = rateLimiter('support-mail', {
     windowMs: 15 * 60 * 1000,
     limit: 10,
     standardHeaders: true,

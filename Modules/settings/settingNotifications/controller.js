@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { removeCache } = require("../../../utils/commonFunctions");
 const { dbCollections } = require("../../../Config/collections");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
@@ -54,7 +54,7 @@ exports.updateNotifications = async (req, res) => {
         };
 
         const response = await MongoDbCrudOpration(companyId, query, "updateOne");
-        removeCache(`notification:${userId}:${companyId}`);
+        await removeCache(`notification:${userId}:${companyId}`);
         return res.status(200).json(response);
     } catch (error) {
         console.error("Error updating notifications:", error);
@@ -86,12 +86,12 @@ exports.getNotifications = async (req, res) => {
         await ensureDocNoticeSection(companyId, [id]);
         await ensureGoalNoticeSection(companyId, [id]);
         const cacheKey = `notification:${id}:${companyId}`;
-        const value = myCache.get(cacheKey);
+        const value = await cache.get(cacheKey);
 
         if (value) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(JSON.parse(value));
         }
@@ -106,7 +106,7 @@ exports.getNotifications = async (req, res) => {
         };
 
         const response = (await MongoDbCrudOpration(companyId, query, "findOne")) || (await ensureNotificationDefaults(companyId, id));
-        myCache.set( cacheKey, JSON.stringify(response || {}), 604800 );
+        await cache.set( cacheKey, JSON.stringify(response || {}), cache.LONG_TTL_SECONDS );
         return res.status(200).json(response || {});
     } catch (error) {
         console.error("Error getting notifications:", error);

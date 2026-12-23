@@ -13,7 +13,7 @@ const mongoose = require("mongoose")
 
 const fs = require("fs");
 const { updateUserFun } = require('../../Users/controller');
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { updateProjectInternal } = require('../../Project/controller/updateProject');
 const loggerConfig = require('../../../Config/loggerConfig');
 const socketEmitter = require('../../../event/socketEventEmitter.js');

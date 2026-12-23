@@ -229,7 +229,7 @@ exports.setMode = async (req, res) => {
                 ? { $unset: { [COMPANY_FIELD]: '' } }
                 : { $set: { [COMPANY_FIELD]: { mode: wanted, since, updatedBy: String(req.uid || req.instanceAdmin || '') } } };
             await MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, { type: SCHEMA_TYPE.COMPANIES, data: [{ _id: new mongoose.Types.ObjectId(id) }, update] }, 'updateOne');
-            enforcement.invalidateEnforcementMode(id);
+            await enforcement.invalidateEnforcementMode(id);
         }
         const effectiveMode = enforcement.effectiveMode(wanted === INHERIT ? null : wanted);
         if (changed) auditModeChange(req, id, company, { from, to: wanted, effectiveMode });

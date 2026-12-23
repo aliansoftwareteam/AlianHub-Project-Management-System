@@ -200,8 +200,8 @@ const deliver = async (companyId, userIds, alert, state) => {
 
 const plainOf = (doc) => (doc && typeof doc.toObject === 'function' ? doc.toObject() : { ...doc });
 
-const announce = (companyId, alert) => {
-    removeCache(cacheKey(companyId));
+const announce = async (companyId, alert) => {
+    await removeCache(cacheKey(companyId));
     socketEmitter.emit('update', { type: 'update', module: 'agent', companyId: String(companyId), data: { kind: 'alert', alert }, updatedFields: { kind: 'alert' }, actor: { kind: 'agent' }, depth: 1 });
 };
 
@@ -223,7 +223,7 @@ const openIncident = async (companyId, breach, now, traceId, recipientsFor) => {
     const notified = await deliver(companyId, await recipientsFor(breach.type), saved, STATUS.OPEN);
     await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AI_ALERTS, data: [{ _id: saved._id }, { $set: { notifiedUserIds: notified } }] }, 'updateOne');
     const alert = { ...saved, notifiedUserIds: notified };
-    announce(companyId, alert);
+    await announce(companyId, alert);
     return alert;
 };
 
@@ -235,7 +235,7 @@ const resolveIncident = async (companyId, incident, now) => {
     if (!resolved) return null;
     const alert = plainOf(resolved);
     await deliver(companyId, (alert.notifiedUserIds || []).map(String), alert, STATUS.RESOLVED);
-    announce(companyId, alert);
+    await announce(companyId, alert);
     return alert;
 };
 
@@ -281,7 +281,7 @@ const evaluateCompany = async (companyId, { now = new Date() } = {}) => {
         const alert = await resolveIncident(companyId, incident, now);
         if (alert) summary.resolved.push({ _id: String(alert._id), type: alert.type, key: alert.key });
     }
-    if (summary.updated.length) removeCache(cacheKey(companyId));
+    if (summary.updated.length) await removeCache(cacheKey(companyId));
     return summary;
 };
 
@@ -323,11 +323,11 @@ const incidents = async (companyId, { now = new Date() } = {}) => {
 };
 
 const cachedIncidents = async (companyId) => {
-    const { myCache } = require('../../Config/config');
-    const hit = myCache.get(cacheKey(companyId));
+    const cache = require('../../Config/cache');
+    const hit = await cache.get(cacheKey(companyId));
     if (hit !== undefined) return hit;
     const value = await incidents(companyId);
-    myCache.set(cacheKey(companyId), value, CACHE_SECONDS);
+    await cache.set(cacheKey(companyId), value, CACHE_SECONDS);
     return value;
 };
 

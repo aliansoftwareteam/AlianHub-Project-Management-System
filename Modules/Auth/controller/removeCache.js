@@ -1,4 +1,4 @@
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { getRoleType, isPrivileged } = require('../../../Config/permissionGuard');
 
 const OBJECT_ID_PATTERN = /^[a-f0-9]{24}$/i;
@@ -10,10 +10,10 @@ const belongsToCaller = (key, { companyId, uid }) =>
     (OBJECT_ID_PATTERN.test(companyId) && key.includes(companyId))
     || (OBJECT_ID_PATTERN.test(uid) && key.includes(uid));
 
-const removeCallerCache = ({ cacheKey, isPrefix, companyId, uid }) => {
-    const candidates = isPrefix ? myCache.keys().filter((key) => key.includes(cacheKey)) : [cacheKey];
+const removeCallerCache = async ({ cacheKey, isPrefix, companyId, uid }) => {
+    const candidates = isPrefix ? await cache.keysMatching(cacheKey) : [cacheKey];
     const removable = candidates.filter((key) => belongsToCaller(key, { companyId, uid }));
-    if (removable.length) myCache.del(removable);
+    if (removable.length) await cache.del(removable);
     return removable;
 };
 
@@ -44,10 +44,10 @@ const companyOfKey = (key) => {
     return slot === undefined ? null : parts[slot];
 };
 
-const removeCompanyCache = (companyId) => {
+const removeCompanyCache = async (companyId) => {
     if (!OBJECT_ID_PATTERN.test(companyId)) return [];
-    const removable = myCache.keys().filter((key) => companyOfKey(key) === companyId);
-    if (removable.length) myCache.del(removable);
+    const removable = (await cache.keysMatching(companyId)).filter((key) => companyOfKey(key) === companyId);
+    if (removable.length) await cache.del(removable);
     return removable;
 };
 
@@ -59,7 +59,7 @@ const removeCacheHandler = async (req, res) => {
             if (!isPrivileged(await getRoleType(scope.companyId, scope.uid))) {
                 return res.status(403).json({ status: false, statusText: 'Forbidden', message: 'Only an owner or an admin can clear the company cache.' });
             }
-            const removed = removeCompanyCache(scope.companyId);
+            const removed = await removeCompanyCache(scope.companyId);
             return res.status(200).json({ status: true, statusText: 'Cache cleared successfully', data: { removed: removed.length } });
         }
         if (typeof cacheKey !== 'string' || !cacheKey) {
@@ -68,7 +68,7 @@ const removeCacheHandler = async (req, res) => {
         if (!isPrefix && !belongsToCaller(cacheKey, scope)) {
             return res.status(403).json({ status: false, statusText: 'Forbidden', message: 'That cache key does not belong to your company.' });
         }
-        const removed = removeCallerCache({ cacheKey, isPrefix: Boolean(isPrefix), ...scope });
+        const removed = await removeCallerCache({ cacheKey, isPrefix: Boolean(isPrefix), ...scope });
         return res.status(200).json({ status: true, statusText: 'Cache cleared successfully', data: { removed: removed.length } });
     } catch (error) {
         return res.status(500).json({ status: false, statusText: 'Internal Server Error', message: error.message });

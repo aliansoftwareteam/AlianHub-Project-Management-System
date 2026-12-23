@@ -82,7 +82,7 @@ async function createSampleFields({ companyId, projectId, ownerId }) {
         recordFieldCreated({ companyId, field: saved, actorId: ownerId })
             .catch((error) => logger.error(`sample field history: ${error && error.message}`));
     }
-    removeCache(`customField:${companyId}`);
+    await removeCache(`customField:${companyId}`);
     return made;
 }
 

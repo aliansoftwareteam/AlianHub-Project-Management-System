@@ -221,7 +221,7 @@ describe('/plan and /execute', () => {
     it('trims the rules again at /execute', async () => {
         permissionGuard.getRoleType.mockResolvedValue(ROLE_OWNER);
         const sneaked = { name: 'Sneaked in', trigger: 'task.created', actions: [{ action: 'run_agent', config: {} }], enabled: true };
-        const planId = planStash.rememberPlan({ uid: U, companyId: C, plan: { ...validPlan([sneaked, TELL_CREATOR, REVIEW_SUBTASK, OVERDUE_HIGH, REVIEW_SUBTASK]), rulesDropped: [] } });
+        const planId = await planStash.rememberPlan({ uid: U, companyId: C, plan: { ...validPlan([sneaked, TELL_CREATOR, REVIEW_SUBTASK, OVERDUE_HIGH, REVIEW_SUBTASK]), rulesDropped: [] } });
         const r = res();
         await ctrl.execute(req({ planId, source: 'other' }), r);
         expect(r.body).toMatchObject({ status: true });
@@ -234,7 +234,7 @@ describe('/plan and /execute', () => {
 
     it('leaves the rules out at /execute for a person who may not manage automations, even when ticked', async () => {
         permissionGuard.getRoleType.mockResolvedValue(ROLE_MEMBER);
-        const planId = planStash.rememberPlan({ uid: U, companyId: C, plan: validPlan([TELL_CREATOR]) });
+        const planId = await planStash.rememberPlan({ uid: U, companyId: C, plan: validPlan([TELL_CREATOR]) });
         const r = res();
         await ctrl.execute(req({ planId, picks: { lists: [0], tasks: [0], rules: [0] }, source: 'other' }), r);
         expect(r.body).toMatchObject({ status: true });

@@ -1,4 +1,5 @@
 const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 
 const LIFECYCLE_EVENT = 'INSTANCE_LIFECYCLE_CHANGED';
 const SUPPORT_EVENT = 'INSTANCE_SUPPORT_ACCESS_CHANGED';
@@ -11,9 +12,9 @@ const relay = (event) => (payload) => {
     if (everyone) everyone.emit(event, payload);
 };
 
-socketEmitter.on(`instance:${LIFECYCLE_EVENT}`, relay(LIFECYCLE_EVENT));
-socketEmitter.on(`instance:${SUPPORT_EVENT}`, relay(SUPPORT_EVENT));
-socketEmitter.on(`instance:${PLAN_EVENT}`, relay(PLAN_EVENT));
+onAnyServer(`instance:${LIFECYCLE_EVENT}`, relay(LIFECYCLE_EVENT));
+onAnyServer(`instance:${SUPPORT_EVENT}`, relay(SUPPORT_EVENT));
+onAnyServer(`instance:${PLAN_EVENT}`, relay(PLAN_EVENT));
 
 const attach = (parentNamespace) => { everyone = parentNamespace; };
 

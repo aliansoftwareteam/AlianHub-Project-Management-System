@@ -1,6 +1,7 @@
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
 const logger = require('../../../Config/loggerConfig');
+const { acrossServers } = require('../../../Config/cache/acrossServers');
 const { evaluate } = require('./expression');
 const statusConditions = require('../helpers/statusConditions');
 const { loadStatuses } = require('../helpers/projectStatuses');
@@ -67,7 +68,7 @@ async function loadRules(companyId) {
 /* The enabled rules a company holds on one trigger, from the same cache the matcher walks. */
 const rulesFor = async (companyId, eventType) => (await loadRules(String(companyId))).get(eventType) || [];
 
-const invalidate = (companyId) => { ruleCache.delete(String(companyId)); };
+const invalidate = acrossServers('copy:automation-rules', (companyId) => { ruleCache.delete(String(companyId)); });
 const invalidateAll = () => { ruleCache.clear(); };
 
 /* The context a condition is evaluated against. Deliberately the envelope and

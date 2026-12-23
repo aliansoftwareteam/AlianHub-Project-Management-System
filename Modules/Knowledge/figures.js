@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const flag = require('./flag');
 const embeddings = require('./embeddings');
 const { INDEXED_SOURCES } = require('./sources');
@@ -228,17 +228,17 @@ const readFigures = async (company, now, refresh) => {
     };
 };
 
-const forget = (companyId) => { myCache.del(`${CACHE_PREFIX}${String(companyId)}`); };
+const forget = (companyId) => cache.del(`${CACHE_PREFIX}${String(companyId)}`);
 
 /* Held for a minute per workspace, since one read walks the whole figures index; `refresh` reads again. */
 const workspaceFigures = async (companyId, { now = Date.now(), refresh = false } = {}) => {
     const company = String(companyId);
     const key = `${CACHE_PREFIX}${company}`;
-    const cached = refresh ? undefined : myCache.get(key);
+    const cached = refresh ? undefined : await cache.get(key);
     if (cached) return cached;
     try {
         const figures = await readFigures(company, now, refresh);
-        myCache.set(key, figures, CACHE_SECONDS);
+        await cache.set(key, figures, CACHE_SECONDS);
         return figures;
     } catch (error) {
         if (timedOut(error)) throw Object.assign(new Error(`The figures of ${company} took longer than ${maxTimeMS()} ms.`), { code: TIMED_OUT });

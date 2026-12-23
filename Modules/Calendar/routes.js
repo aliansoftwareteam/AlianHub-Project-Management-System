@@ -1,8 +1,8 @@
 const ctrl = require('./controller');
-const rateLimit = require('express-rate-limit');
+const { rateLimiter } = require('../../Config/cache/rateLimiter');
 const { requireProjectAccess } = require('../../Config/projectAccess');
 
-const icsLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+const icsLimiter = rateLimiter('calendar-ics', { windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
 
 const feedsIntoProject = requireProjectAccess({
     projectIds: (req) => (req.body && req.body.scope === 'project' ? req.body.projectId : null),

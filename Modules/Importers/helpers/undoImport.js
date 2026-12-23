@@ -74,9 +74,9 @@ const removeUnusedFields = async (companyId, jobId) => {
         removed.push(field.fieldTitle);
     }
     if (removed.length) {
-        announceFields(companyId, 'update');
-        removeCache(`customField:${companyId}`);
-        removeCache(`aiFieldAutoRefill:${companyId}`);
+        await announceFields(companyId, 'update');
+        await removeCache(`customField:${companyId}`);
+        await removeCache(`aiFieldAutoRefill:${companyId}`);
     }
     return { fieldsRemoved: removed, fieldsKept: kept };
 };

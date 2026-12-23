@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { dbCollections } = require('../../Config/collections');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const serviceIdentity = require('./serviceIdentity');
 const { toolNameOf, VIA_EXTERNAL, VIA_PERSONAL } = require('./actingAgent');
 
@@ -30,7 +30,7 @@ const viaFromMode = (mode) => (VIA.includes(mode) ? mode : null);
 const userAgentAccount = async (userId) => {
     if (!OBJECT_ID.test(String(userId || ''))) return null;
     const key = `agentAccount:${userId}`;
-    const cached = myCache.get(key);
+    const cached = await cache.get(key);
     if (cached !== undefined) return cached;
     let account = null;
     try {
@@ -40,11 +40,11 @@ const userAgentAccount = async (userId) => {
         }, 'findOne');
         account = user ? { ...(user.agentAccount || {}), name: user.Employee_Name || '' } : null;
     } catch (e) { account = null; }
-    myCache.set(key, account, 60);
+    await cache.set(key, account, 60);
     return account;
 };
 
-const invalidateAgentAccountCache = (userId) => myCache.del(`agentAccount:${userId}`);
+const invalidateAgentAccountCache = (userId) => cache.del(`agentAccount:${userId}`);
 
 /* Build the actor for a request. `req.agentRun` (set by the run engine) and
  * `req.mcp` (set by the MCP server) both mark the caller as an agent. */

@@ -1,6 +1,6 @@
 const { SCHEMA_TYPE } = require("../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 
 exports.getApps = async (req, res) => {
     const companyId = req.headers['companyid'];
@@ -8,7 +8,7 @@ exports.getApps = async (req, res) => {
 
     try {
         const appCacheKey = `apps:${companyId}`;
-        let apps = myCache.get(appCacheKey);
+        let apps = await cache.get(appCacheKey);
         let isFromcache = true;
         if (!apps) {
             isFromcache = false;
@@ -16,7 +16,7 @@ exports.getApps = async (req, res) => {
                 type: SCHEMA_TYPE.APPS,
                 data: fetchAllApps ? [{}] : []
             }, 'find');
-            myCache.set(appCacheKey, apps, 604800);
+            await cache.set(appCacheKey, apps, cache.LONG_TTL_SECONDS);
         }
 
         const data = (apps || []).filter(app => app.key !== 'IncompleteWarning');
@@ -24,7 +24,7 @@ exports.getApps = async (req, res) => {
         if (isFromcache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(appCacheKey)
+                'cacheExpireTime': await cache.expiresAt(appCacheKey)
             });
         }
         return res.status(200).json({ status: true, statusText: 'Apps fetched.', data });

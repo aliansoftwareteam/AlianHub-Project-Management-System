@@ -48,7 +48,12 @@ function onVisible(visible) {
     else document.removeEventListener('pointerdown', onPressOutside, true);
 }
 
-watch(() => route?.fullPath, close);
+// A page still loading writes the view it opened into its own address, which is nobody leaving the menu.
+watch(() => ({ full: route?.fullPath, path: route?.path, tab: route?.query?.tab }), (now, before) => {
+    if (now.full === before.full) return;
+    if (now.path === before.path && now.tab && !before.tab) return;
+    close();
+});
 watch(() => props.activeView, close);
 
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onPressOutside, true));

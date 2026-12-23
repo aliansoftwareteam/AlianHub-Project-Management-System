@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { CATALOG, OWNERS, byKey, describeSettings, platformOwnedKeys, validateSettings } = require('../Modules/Instance/settingsCatalog');
 const { applyEnvMap, isSet } = require('./applyEnv');
 const hostingMode = require('./hostingMode');
+const relay = require('./cache/relay');
 
 const DOC_ID = 'instance';
 const ENC_PREFIX = 'enc:v1:';
@@ -109,6 +110,20 @@ async function loadInstanceSettings(logger) {
     return saved;
 }
 
+/* Read again when another server saved them; a value that is gone is emptied as the save itself does. */
+async function reloadInstanceSettings() {
+    const before = saved;
+    const beforePlatform = platformValues;
+    await loadInstanceSettings(require('./loggerConfig'));
+    applyInstanceSettings(Object.fromEntries(Object.keys(before).filter((key) => saved[key] === undefined).map((key) => [key, ''])));
+    applyPlatformValues(platformValues, beforePlatform);
+}
+
+const RELOAD_TOPIC = 'instance-settings';
+relay.on(RELOAD_TOPIC, () => {
+    reloadInstanceSettings().catch((error) => require('./loggerConfig').error(`instance settings: could not be read again, ${error.message}`));
+});
+
 async function saveInstanceSettings(values, updatedBy = '') {
     const next = { ...saved };
     for (const [key, value] of Object.entries(values)) {
@@ -117,6 +132,7 @@ async function saveInstanceSettings(values, updatedBy = '') {
     }
     await deps().run([{ _id: DOC_ID }, { $set: { values: encodeStored(next), updatedAt: new Date(), updatedBy } }, { upsert: true }], 'findOneAndUpdate');
     saved = next;
+    relay.publish(RELOAD_TOPIC);
     const applied = applyInstanceSettings(values);
     const restartRequired = applied.filter((key) => byKey.get(key).restart);
     return { applied, restartRequired };
@@ -142,6 +158,7 @@ async function savePlatformSettings(values = {}, updatedBy = 'platform') {
     await deps().run([{ _id: DOC_ID }, { $set: { platformValues: encodeStored(next), platformUpdatedAt: new Date(), platformUpdatedBy: updatedBy } }, { upsert: true }], 'findOneAndUpdate');
     const previous = platformValues;
     platformValues = next;
+    relay.publish(RELOAD_TOPIC);
     const applied = applyPlatformValues(next, previous);
     return { applied, restartRequired: applied.filter((key) => byKey.get(key).restart) };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
+import { pathToFileURL } from 'url';
 import path from 'path';
 
 const require = createRequire(import.meta.url);
@@ -12,7 +13,7 @@ const FRONTEND = path.resolve(__dirname, '../..');
 const SCENARIO = `
 const [jit] = process.argv.slice(-1);
 globalThis.__INTLIFY_JIT_COMPILATION__ = jit === 'true';
-const { createI18n } = await import(${JSON.stringify(require.resolve('vue-i18n/dist/vue-i18n.mjs', { paths: [FRONTEND] }))});
+const { createI18n } = await import(${JSON.stringify(pathToFileURL(require.resolve('vue-i18n/dist/vue-i18n.mjs', { paths: [FRONTEND] })).href)});
 const i18n = createI18n({
     legacy: false, locale: 'en', fallbackLocale: 'en', missingWarn: false, fallbackWarn: false,
     messages: { en: {

@@ -5,6 +5,7 @@ const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries'
 const { removeCache } = require('../../utils/commonFunctions');
 const { ROLE_OWNER, ROLE_ADMIN } = require('../../Config/permissionGuard');
 const logger = require('../../Config/loggerConfig');
+const { acrossServers } = require('../../Config/cache/acrossServers');
 const runs = require('./runs');
 const spend = require('../AICore/spend');
 const { routerEnabled } = require('../AICore/llmProvider/normalise');
@@ -40,15 +41,15 @@ const limitsCacheMs = () => {
 /* The last budget read per company, kept after it expires: it answers a read that fails. */
 const knownLimits = new Map();
 
-const forgetLimits = (companyId) => {
-    if (companyId === undefined) knownLimits.clear();
+const forgetLimits = acrossServers('copy:ai-limits', (companyId) => {
+    if (companyId === undefined || companyId === null) knownLimits.clear();
     else knownLimits.delete(String(companyId));
-};
+});
 
 const writeCompany = async (companyId, set) => {
     await MongoDbCrudOpration(dbCollections.GLOBAL, { type: dbCollections.COMPANIES, data: [{ _id: oid(companyId) }, { $set: set }] }, 'updateOne');
     forgetLimits(companyId);
-    removeCache(`companyData_${companyId}`);
+    await removeCache(`companyData_${companyId}`);
 };
 
 const settingsOf = (company) => {

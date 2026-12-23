@@ -214,9 +214,9 @@ const isRunning = async (companyId, runId) => {
 };
 
 /* Runs a previous process left "running" can never finish — the worker died
- * with them. Called once at boot for every company. */
-const reapStale = async (companyId) => {
-    const stale = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_RUNS, data: [{ status: STATUS.RUNNING }, '_id'] }, 'find');
+ * with them. `untouchedSince` spares the runs another server of this install is still working on. */
+const reapStale = async (companyId, { untouchedSince = null } = {}) => {
+    const stale = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_RUNS, data: [{ status: STATUS.RUNNING, ...(untouchedSince ? { updatedAt: { $lt: untouchedSince } } : {}) }, '_id'] }, 'find');
     for (const r of stale || []) {
         // eslint-disable-next-line no-await-in-loop
         await finish(companyId, r._id, { status: STATUS.FAILED, outcome: 'server restarted', onlyIf: STATUS.RUNNING });

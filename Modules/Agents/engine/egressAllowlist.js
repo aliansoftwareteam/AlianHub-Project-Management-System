@@ -1,4 +1,5 @@
 const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
 const logger = require('../../../Config/loggerConfig');
@@ -19,7 +20,8 @@ const emptyKey = (companyId) => `${EMPTY_PREFIX}${companyId}`;
  * have added hosts, so the read refuses. */
 const EMPTY_MEMORY_MS = CACHE_TTL_SECONDS * 1000;
 
-// A monotonic clock, so setting the system clock can neither stretch the window nor cut it short.
+// A monotonic clock, so setting the system clock can neither stretch the window nor cut it short. It counts from
+// this process's own start, so this one entry stays in the process's memory and is never shared.
 const rememberEmptiness = (companyId, hosts) => {
     if (hosts.length) myCache.del(emptyKey(companyId));
     else myCache.set(emptyKey(companyId), performance.now(), 0);
@@ -38,7 +40,7 @@ const readList = async (companyId) => MongoDbCrudOpration(String(companyId), { t
  * blind, unless the list was seen empty within the last window. The failure is not cached. */
 const hostsFor = async (companyId) => {
     const key = cacheKey(companyId);
-    const cached = myCache.get(key);
+    const cached = await cache.get(key);
     if (cached !== undefined) return cached;
     let doc;
     try {
@@ -49,13 +51,13 @@ const hostsFor = async (companyId) => {
         throw new Error('the workspace egress allowlist could not be read, so the fetch was refused');
     }
     const hosts = hostsOf(doc);
-    myCache.set(key, hosts, CACHE_TTL_SECONDS);
+    await cache.set(key, hosts, CACHE_TTL_SECONDS);
     rememberEmptiness(companyId, hosts);
     return hosts;
 };
 
-const invalidate = (companyId) => {
-    if (companyId) myCache.del(cacheKey(String(companyId)));
+const invalidate = async (companyId) => {
+    if (companyId) await cache.del(cacheKey(String(companyId)));
 };
 
 const versionOf = (doc) => (doc && Number.isInteger(doc.version) ? doc.version : 0);
@@ -87,7 +89,7 @@ const replaceHosts = async (companyId, hosts, updatedBy, expectedVersion) => {
         doc = null;
     }
     if (conditional && !doc) return null;
-    invalidate(companyId);
+    await invalidate(companyId);
     rememberEmptiness(companyId, list);
     return { hosts: list, updatedBy: by, updatedAt, version: versionOf(doc) };
 };

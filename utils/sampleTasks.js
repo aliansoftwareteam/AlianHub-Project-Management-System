@@ -382,8 +382,8 @@ async function seedSampleTasks(project, sprint, rows, ownerId) {
                 .catch((error) => logger.error(`seedSampleTasks: extras skipped — ${error.message}`));
         }
 
-        removeCache(`project:${String(project._id)}`);
-        removeCache(`projectList:${companyId}`);
+        await removeCache(`project:${String(project._id)}`);
+        await removeCache(`projectList:${companyId}`);
 
         return docs.length;
     } catch (error) {

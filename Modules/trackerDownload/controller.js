@@ -3,7 +3,7 @@ const { default: mongoose } = require("mongoose");
 const { SCHEMA_TYPE } = require("../../Config/schemaType.js");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries.js");
 const { dbCollections } = require("../../Config/collections.js");
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { removeCache } = require("../../utils/commonFunctions");
 const { escapeRegex } = require("../../utils/escapeRegex");
 exports.deleteTracker = async (req, res) => {
@@ -26,7 +26,7 @@ exports.deleteTracker = async (req, res) => {
         // Perform the delete operation
         const result = await MongoDbCrudOpration('global', deleteObj, 'deleteOne');
         if (result.deletedCount === 1) {
-            removeCache('trackers:frontend');
+            await removeCache('trackers:frontend');
             return res.status(200).send({
                 status: true,
                 statusText: "Item deleted successfully"
@@ -68,7 +68,7 @@ exports.saveTracker = async (req, res) => {
         await MongoDbCrudOpration('global', obj, 'save').then((res) => {
             response = res;
         })
-        removeCache('trackers:frontend');
+        await removeCache('trackers:frontend');
         res.send({
             status: true,
             statusText: "Tracker saved successfully",
@@ -113,7 +113,7 @@ exports.updateTracker = async (req, res) => {
                 statusText: "Tracker not found"
             });
         }
-        removeCache('trackers:frontend');
+        await removeCache('trackers:frontend');
         res.send({
             status: true,
             statusText: "Tracker updated successfully",
@@ -159,7 +159,7 @@ exports.getTracker = async (req, res) => {
 
         const trackerCacheKey = source === 'front' ? 'trackers:frontend' : '';
 
-        let trackers = myCache.get(trackerCacheKey);
+        let trackers = await cache.get(trackerCacheKey);
 
         const skips = ((positiveInt(currentPage) || 1) - 1) * (batchSize || 1);
         const sortObj = sortFrom(sort);
@@ -205,7 +205,7 @@ exports.getTracker = async (req, res) => {
                 });
 
                 if (source === 'front') {
-                    myCache.set(trackerCacheKey, response, 604800);
+                    await cache.set(trackerCacheKey, response, cache.LONG_TTL_SECONDS);
                 }
             } else {
                 res.send({

@@ -16,7 +16,8 @@ async function batchUpdate(arr) {
             // tasks BATCH FUNCTION
             let count = 0;
             let batch = 1;
-            const perBatch = 8;
+            // One import writes many rows at once; more of them together than this leaves some waiting past the pool's limit.
+            const perBatch = 4;
             const next = () => {
                 batch++;
                 loopFun();
@@ -180,27 +181,27 @@ exports.importSettingsFunction = (req, cb) => {
         });
 
         batchUpdate(rulesToBeApplied)
-        .then(() => {
-            removeCache(`company_users:${companyId}`);
+        .then(async () => {
+            await removeCache(`company_users:${companyId}`);
             cb({
                 status: true,
                 statusText: "Settings has been imported successfully"
             })
         })
         .catch((error) => {
-            console.error(`ERROR in import company settings: ${error.messge}`);
-            logger.error(`ERROR in import company settings: ${error.messge}`);
+            console.error(`ERROR in import company settings: ${error.message}`);
+            logger.error(`ERROR in import company settings: ${error.message}`);
             cb({
                 status: false,
-                statusText: error.messge
+                statusText: error.message
             });
         });
 
     } catch (error) {
-        logger.error(`Import Default Settings Catch Error: ${error.messge}`);
+        logger.error(`Import Default Settings Catch Error: ${error.message}`);
         cb({
             status: false,
-            statusText: error.messge
+            statusText: error.message
         });
     }
 };
@@ -283,27 +284,27 @@ exports.importSettingsV2Function = (req, cb) => {
         });
 
         batchUpdate(rulesToBeApplied)
-        .then(() => {
-            removeCache(`company_users:${companyId}`);
+        .then(async () => {
+            await removeCache(`company_users:${companyId}`);
             cb({
                 status: true,
                 statusText: "Settings has been imported successfully"
             })
         })
         .catch((error) => {
-            console.error(`ERROR in import company settings: ${error.messge}`);
-            logger.error(`ERROR in import company settings: ${error.messge}`);
+            console.error(`ERROR in import company settings: ${error.message}`);
+            logger.error(`ERROR in import company settings: ${error.message}`);
             cb({
                 status: false,
-                statusText: error.messge
+                statusText: error.message
             });
         });
 
     } catch (error) {
-        logger.error(`Import Default Settings Catch Error: ${error.messge}`);
+        logger.error(`Import Default Settings Catch Error: ${error.message}`);
         cb({
             status: false,
-            statusText: error.messge
+            statusText: error.message
         });
     }
 };
@@ -361,8 +362,8 @@ exports.importTemplate = async (req, res) => {
         }
         const problem = templatesProblem(templates);
         if (problem) return res.status(400).json({ status: false, statusText: problem, message: problem });
-        importData.importSettingTemplate(companyId, templates, (data) => {
-            removeCache(`project_template_${companyId}`);
+        importData.importSettingTemplate(companyId, templates, async (data) => {
+            await removeCache(`project_template_${companyId}`);
             res.json(data);
         });
     } catch (error) {

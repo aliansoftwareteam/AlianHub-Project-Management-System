@@ -147,8 +147,8 @@ exports.createProjectFun = async(req, res) => {
     try {
         exports.checkProjectPlan(req).then((data) => {
             if(data.status) {
-                exports.createProject(req).then((cData) => {
-                    removeCache("UserProjectData:", true);
+                exports.createProject(req).then(async (cData) => {
+                    await removeCache("UserProjectData:", true);
                     res.send(cData);
                     if (cData && cData.status === true && cData.data) {
                         announceProject(companyId, 'insert', cData.data);
@@ -653,7 +653,7 @@ exports.createProject = async (req) => {
                                 reject({status: false, statusText: 'error in creating project'});
                                 return;
                             }
-                            announceFields(companyId, 'insert');
+                            await announceFields(companyId, 'insert');
                         }
 
                         // Awaited because clients create their first task straight from this response and a task needs a sprint.

@@ -1,5 +1,5 @@
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const { rateLimiter } = require('../../Config/cache/rateLimiter');
 const ctrl = require('./controller');
 const { OFF, modeOf } = require('../../Config/contentSecurityPolicy');
 
@@ -16,7 +16,7 @@ const refuseBody = (err, req, res, next) => res.status(err && err.type === 'enti
  * While the policy is off no browser has been told to report, so the route does not exist. */
 exports.init = (app, env = process.env) => {
     if (modeOf(env) === OFF) return;
-    const limiter = rateLimit({ windowMs: 60 * 1000, limit: REPORTS_PER_MINUTE, standardHeaders: true, legacyHeaders: false, handler: (req, res) => res.status(429).end() });
+    const limiter = rateLimiter('csp-report', { windowMs: 60 * 1000, limit: REPORTS_PER_MINUTE, standardHeaders: true, legacyHeaders: false, handler: (req, res) => res.status(429).end() });
     app.post('/api/v2/csp-report', limiter, reportsOnly, express.raw({ type: REPORT_TYPES, limit: MAX_BODY_BYTES }), ctrl.receive, refuseBody);
 };
 

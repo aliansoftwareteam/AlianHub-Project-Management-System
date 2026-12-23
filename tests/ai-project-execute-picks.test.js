@@ -56,7 +56,7 @@ const TAMPERED = { project: { ProjectName: 'Other' }, sprints: [{ sprintName: 'E
 /* The plan and brief are stored as /plan stores them; the body carries a different plan and brief, which are ignored. */
 const run = async ({ plan: proposed, approvedBrief = '', ...body }) => {
     orchestrator.executePlan.mockClear();
-    const planId = planStash.rememberPlan({ uid: U, companyId: C, plan: proposed, approvedBrief });
+    const planId = await planStash.rememberPlan({ uid: U, companyId: C, plan: proposed, approvedBrief });
     const r = res();
     await ctrl.execute(req({ ...body, planId, plan: TAMPERED, approvedBrief: approvedBrief ? '' : '## Brief from the body' }), r);
     await sleep(300);

@@ -26,7 +26,7 @@ async function main() {
     if (command === 'down') {
         const id = positional[1];
         if (!id) throw new Error('Usage: migrate down <migration id> [--confirm]');
-        const result = await rollbackMigration(deps, id, { confirmed: flags.has('--confirm') });
+        const result = await require('./lib/savedCopies').changingData(() => rollbackMigration(deps, id, { confirmed: flags.has('--confirm') }));
         if (result.skipped) { console.log(`Skipped: ${result.skipped} (another process is migrating).`); return; }
         Object.entries(result.companies || {}).forEach(([companyId, outcome]) => console.log(`  ${outcome.ok ? '✓' : '✗'} ${companyId} ${JSON.stringify(outcome)}`));
         console.log(`Rolled back ${id}.`);
@@ -58,7 +58,8 @@ async function main() {
     }
     if (command === 'up') {
         await require('../Config/buildInfo').start();
-        const result = await runMigrations(deps);
+        await require('../Config/cache').connect();
+        const result = await require('./lib/savedCopies').changingData(() => runMigrations(deps));
         if (result.skipped) { console.log(`Skipped: ${result.skipped} (another process is migrating).`); return; }
         result.applied.forEach((id) => console.log(`  ✓ ${id}`));
         if (result.failed) throw new Error(`${result.failed.id} failed: ${result.failed.error}`);

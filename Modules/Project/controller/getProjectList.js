@@ -1,6 +1,6 @@
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
-const {myCache} = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { fetchRules } = require("../../settings/securityPermissions/controller");
 const { isPrivileged } = require("../../../Config/roleTypes");
 const { ACTIVE_SEAT } = require("../../../Config/seatStatus");
@@ -27,11 +27,11 @@ exports.getProjectList = async (req, res) => {
         }
 
         const cacheKey = `UserProjectData:${companyId}:${uid}`;
-        const value = myCache.get(cacheKey);
+        const value = await cache.get(cacheKey);
         if (value) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(JSON.parse(value));
         }
@@ -90,7 +90,7 @@ exports.getProjectList = async (req, res) => {
         };
 
         const projects = await MongoDbCrudOpration(companyId, projectObj, 'aggregate');
-        myCache.set( cacheKey, JSON.stringify(projects), 480 );
+        await cache.set( cacheKey, JSON.stringify(projects), 480 );
         res.status(200).json(projects);
     } catch (error) {
         res.status(500).json({ message: "An error occurred while fetching the projects", error: error?.message || error });

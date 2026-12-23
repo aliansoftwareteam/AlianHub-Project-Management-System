@@ -34,8 +34,8 @@ const companyOf = (req) => req.headers['companyid'];
 const oid = (id) => (/^[0-9a-fA-F]{24}$/.test(String(id || '')) ? new mongoose.Types.ObjectId(String(id)) : null);
 const refuse = (res, code, statusText) => res.status(code).send({ status: false, statusText });
 
-const rulesChanged = (companyId) => {
-    removeCache(`automation_rules:${companyId}`);
+const rulesChanged = async (companyId) => {
+    await removeCache(`automation_rules:${companyId}`);
     matcher.invalidate(companyId);
 };
 
@@ -97,7 +97,7 @@ exports.createRule = async (req, res) => {
         if (denied) return refuse(res, denied.code, denied.statusText);
         const data = { _id: new mongoose.Types.ObjectId(), ...check.value, enabled: req.body.enabled === true, lastRunCount: 0, createdBy: String(req.uid || ''), deletedStatusKey: 0 };
         const saved = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AUTOMATION_RULES, data }, 'save');
-        rulesChanged(companyId);
+        await rulesChanged(companyId);
         return res.send({ status: true, statusText: 'Automation created.', data: saved });
     } catch (e) { logger.error(`createRule: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
 };
@@ -136,7 +136,7 @@ exports.updateRule = async (req, res) => {
             type: SCHEMA_TYPE.AUTOMATION_RULES, data: [{ _id: target.id, deletedStatusKey: { $ne: 1 } }, { $set: set }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) return refuse(res, 404, NOT_FOUND);
-        rulesChanged(companyId);
+        await rulesChanged(companyId);
         return res.send({ status: true, statusText: 'Automation updated.', data: updated });
     } catch (e) { logger.error(`updateRule: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
 };
@@ -151,7 +151,7 @@ exports.deleteRule = async (req, res) => {
         await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.AUTOMATION_RULES, data: [{ _id: target.id }, { $set: { deletedStatusKey: 1, enabled: false } }],
         }, 'updateOne');
-        rulesChanged(companyId);
+        await rulesChanged(companyId);
         return res.send({ status: true, statusText: 'Automation removed.' });
     } catch (e) { logger.error(`deleteRule: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
 };
@@ -208,7 +208,7 @@ exports.applyRule = async (req, res) => {
         await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.AUTOMATION_RULES, data: [{ _id: id }, { $set: { lastRunAt: new Date(), lastRunCount: modified } }],
         }, 'updateOne').catch(() => {});
-        rulesChanged(companyId);
+        await rulesChanged(companyId);
         return res.send({ status: true, statusText: `Applied to ${modified} task(s).`, data: { modified } });
     } catch (e) { logger.error(`applyRule: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
 };
@@ -296,7 +296,7 @@ exports.createRuleV2 = async (req, res) => {
             createdBy: String(req.uid || ''), deletedStatusKey: 0,
         };
         const saved = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AUTOMATION_RULES, data }, 'save');
-        rulesChanged(companyId);
+        await rulesChanged(companyId);
         return res.send({ status: true, statusText: 'Automation created.', data: v2Summary(saved, people) });
     } catch (e) { logger.error(`createRuleV2: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
 };
@@ -319,7 +319,7 @@ exports.updateRuleV2 = async (req, res) => {
             data: [{ _id: target.id, deletedStatusKey: { $ne: 1 } }, { $set: check.value, $unset: { needsReview: 1 } }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) return refuse(res, 404, NOT_FOUND);
-        rulesChanged(companyId);
+        await rulesChanged(companyId);
         return res.send({ status: true, statusText: 'Automation updated.', data: v2Summary(updated, people) });
     } catch (e) { logger.error(`updateRuleV2: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
 };
@@ -339,7 +339,7 @@ exports.setRuleEnabled = async (req, res) => {
             data: [{ _id: target.id, deletedStatusKey: { $ne: 1 } }, { $set: { enabled } }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) return refuse(res, 404, NOT_FOUND);
-        rulesChanged(companyId);
+        await rulesChanged(companyId);
         return res.send({ status: true, statusText: enabled ? 'Automation on.' : 'Automation off.', data: v2Summary(updated, await assignees.peopleNamedIn([updated])) });
     } catch (e) { logger.error(`setRuleEnabled: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
 };

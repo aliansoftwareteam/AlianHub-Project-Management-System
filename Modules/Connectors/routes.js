@@ -1,4 +1,4 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimiter } = require('../../Config/cache/rateLimiter');
 const flag = require('../Agents/connectors/flag');
 const ctrl = require('./controller');
 const providers = require('./connectorsController');
@@ -9,14 +9,14 @@ const registry = require('./registry');
 const { agentsRefused } = require('../Agents/guard');
 
 // Connecting or ending a connection calls the provider.
-const providerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
+const providerLimiter = rateLimiter('connectors-provider', { windowMs: 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
 // Reachable without a session, so it has a limiter of its own.
-const callbackLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+const callbackLimiter = rateLimiter('connectors-callback', { windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
 // The attachment picker: a token or a thumbnail per pick/render, so looser than a provider call; an import streams bytes, so it is kept modest.
-const pickerLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
-const importLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+const pickerLimiter = rateLimiter('connectors-picker', { windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+const importLimiter = rateLimiter('connectors-import', { windowMs: 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
 // A tool switch calls no provider, and a person may flip several in a row.
-const switchLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+const switchLimiter = rateLimiter('connectors-switch', { windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
 
 const appRoutes = (app) => {
     // Owners and admins only, never an API token; the handlers check the seat themselves. No route returns a client secret.

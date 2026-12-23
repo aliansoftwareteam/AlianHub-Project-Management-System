@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('./schemaType');
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
-const { myCache } = require('./config');
+const cache = require('./cache');
 const { isRetiring } = require('../middlewares/mongoConnector/retiring');
 const logger = require('./loggerConfig');
 
@@ -17,14 +17,14 @@ const isKnownCompany = async (companyId) => {
     const id = String(companyId || '');
     if (!OBJECT_ID.test(id) || isRetiring(id)) return false;
     const cacheKey = `${CACHE_PREFIX}${id}`;
-    if (myCache.get(cacheKey) === true) return true;
+    if (await cache.get(cacheKey) === true) return true;
     try {
         const company = await MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, {
             type: SCHEMA_TYPE.COMPANIES,
             data: [{ _id: new mongoose.Types.ObjectId(id), deletingAt: { $exists: false } }, { _id: 1 }],
         }, 'findOne');
         if (!company) return false;
-        myCache.set(cacheKey, true, CACHE_TTL_SECONDS);
+        await cache.set(cacheKey, true, CACHE_TTL_SECONDS);
         return true;
     } catch (error) {
         logger.error(`isKnownCompany ${id}: ${error.message}`);

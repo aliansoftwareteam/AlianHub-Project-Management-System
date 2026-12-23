@@ -67,6 +67,9 @@ exports.connect = (db) => {
                     waitQueueTimeoutMS: Number(process.env.MONGO_WAIT_QUEUE_TIMEOUT_MS) || 5000,
                     maxPoolSize: Number(process.env.MONGO_POOL_SIZE) || 10,
                     minPoolSize: Number(process.env.MONGO_MIN_POOL_SIZE) || 2,
+                    // schemaBuild.js makes the collections and indexes instead, a few at a time.
+                    autoCreate: false,
+                    autoIndex: false,
                     ...mongoTimeoutOptions(),
                 }
             );

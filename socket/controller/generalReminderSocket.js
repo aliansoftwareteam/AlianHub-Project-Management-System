@@ -9,7 +9,7 @@ const {
     upsertRoom,
     findRoomsByPrefix,
 } = require('../helper');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 const { onJoin, roomFor, isSelf, toSeated } = require('../roomAccess');
 
 const handleReminderChange = (changeData) => {
@@ -47,6 +47,6 @@ exports.generalReminderSocketHandler = ({ socket, namespace }) => {
     });
 };
 
-socketEmitter.on('generalReminder:insert', (changeData) => handleReminderChange(changeData));
-socketEmitter.on('generalReminder:update', (changeData) => handleReminderChange(changeData));
-socketEmitter.on('generalReminder:delete', (changeData) => handleReminderChange(changeData));
+onAnyServer('generalReminder:insert', (changeData) => handleReminderChange(changeData));
+onAnyServer('generalReminder:update', (changeData) => handleReminderChange(changeData));
+onAnyServer('generalReminder:delete', (changeData) => handleReminderChange(changeData));

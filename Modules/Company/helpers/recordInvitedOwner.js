@@ -20,6 +20,6 @@ exports.recordInvitedOwner = async ({ companyId, invitation, userId }) => {
         ]
     }, 'findOneAndUpdate');
 
-    removeCache(`companyData_${companyId}`, true);
+    await removeCache(`companyData_${companyId}`, true);
     return true;
 };

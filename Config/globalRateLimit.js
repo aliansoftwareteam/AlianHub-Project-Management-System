@@ -1,4 +1,4 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimiter } = require('./cache/rateLimiter');
 
 const WINDOW_MS = 60 * 1000;
 const DEFAULT_PER_MIN = 1000;
@@ -33,7 +33,7 @@ const refuse = (req, res) => {
 const install = (app, env = process.env) => {
     const limit = limitOf(env);
     if (!limit) return false;
-    app.use(rateLimit({ windowMs: WINDOW_MS, max: limit, standardHeaders: true, legacyHeaders: false, skip: uncounted, handler: refuse }));
+    app.use(rateLimiter('global', { windowMs: WINDOW_MS, max: limit, standardHeaders: true, legacyHeaders: false, skip: uncounted, handler: refuse }));
     return true;
 };
 

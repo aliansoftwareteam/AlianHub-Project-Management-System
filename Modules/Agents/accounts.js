@@ -64,7 +64,7 @@ const link = async (companyId, userId, { mode, provider, label, email }) => {
     }
     const account = { mode, provider: PROVIDERS.includes(provider) ? provider : 'other', label: String(label || '').slice(0, 80), email: String(email || '').slice(0, 200), linkedAt: new Date() };
     await MongoDbCrudOpration(dbCollections.GLOBAL, { type: dbCollections.USERS, data: [{ _id: oid(userId) }, { $set: { agentAccount: account } }] }, 'updateOne');
-    invalidateAgentAccountCache(userId);
+    await invalidateAgentAccountCache(userId);
     return { account };
 };
 
@@ -74,7 +74,7 @@ const unlink = async (companyId, userId) => {
     const revoked = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.API_TOKENS, data: [{ userId: String(userId), $or: [{ kind: 'agent' }, { 'agentAccount.mode': { $exists: true } }] }, { $set: { active: false } }],
     }, 'updateMany').catch(() => ({ modifiedCount: 0 }));
-    invalidateAgentAccountCache(userId);
+    await invalidateAgentAccountCache(userId);
     await require('./manager/chatQuestions').connectionEnded(companyId, userId);
     return { revokedTokens: (revoked && (revoked.modifiedCount || revoked.nModified)) || 0 };
 };

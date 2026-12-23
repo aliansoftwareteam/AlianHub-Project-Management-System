@@ -76,6 +76,46 @@ services:
     networks:
       - alianhub
 
+  # Shared cache (optional). Without it AlianHub keeps its cache in the app's own memory, which is right for one
+  # app container. With it the cache survives a restart and several app containers can work together.
+  #
+  # Set in .env:
+  #   REDIS_PASSWORD="<a long random value, letters and digits only>"
+  #   REDIS_URL="redis://:<the same value>@redis:6379"
+  #
+  # then start it with:
+  #   docker compose --profile redis up -d
+  #
+  # The password is checked inside the container for the same reason as coturn's values below.
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    profiles: ["redis"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}
+      REDIS_MAXMEMORY: ${REDIS_MAXMEMORY:-256mb}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        if [ -z "$$REDISCLI_AUTH" ]; then
+          echo "redis: set REDIS_PASSWORD in .env" >&2; exit 1;
+        fi;
+        exec docker-entrypoint.sh redis-server
+        --requirepass "$$REDISCLI_AUTH"
+        --maxmemory "$$REDIS_MAXMEMORY"
+        --maxmemory-policy volatile-lru
+        --appendonly yes
+    volumes:
+      - alianhub_redis_data:/data
+    # Not published on the host: only the app talks to it, over the project network.
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - alianhub
+
   # TURN relay for audio/video calling (optional).
   #
   # Calls are peer-to-peer, so most connect browser-to-browser with no help.
@@ -130,6 +170,7 @@ volumes:
   alianhub_storage: {}
   alianhub_logs: {}
   alianhub_backups: {}
+  alianhub_redis_data: {}
 
 networks:
   alianhub:

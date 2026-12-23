@@ -1,11 +1,11 @@
 const { SCHEMA_TYPE } = require("../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 
 exports.planFeature = async (req, res) => {
     try {
         const planFeatureCacheKey = 'planfeature'; 
-        let planFeature = myCache.get(planFeatureCacheKey);
+        let planFeature = await cache.get(planFeatureCacheKey);
         let isFromCache = true;
         if (!planFeature) {
             isFromCache = false;
@@ -23,10 +23,10 @@ exports.planFeature = async (req, res) => {
             if (isFromCache) {
                 res.set({
                     'FromCache': 'true',
-                    'cacheExpireTime': myCache.getTtl(planFeatureCacheKey)
+                    'cacheExpireTime': await cache.expiresAt(planFeatureCacheKey)
                 });
             }
-            myCache.set(planFeatureCacheKey, planFeature, 604800);
+            await cache.set(planFeatureCacheKey, planFeature, cache.LONG_TTL_SECONDS);
         }
 
         res.status(200).json(planFeature);
@@ -38,7 +38,7 @@ exports.planFeature = async (req, res) => {
 exports.planFeatureDisplay = async (req, res) => {
     try {
         const planFeatureDisplayCacheKey = 'planfeaturedisplay'; 
-        let planFeatureDisplay = myCache.get(planFeatureDisplayCacheKey);
+        let planFeatureDisplay = await cache.get(planFeatureDisplayCacheKey);
         let isFromCache = true;
         if (!planFeatureDisplay) {
             isFromCache = false;
@@ -53,12 +53,12 @@ exports.planFeatureDisplay = async (req, res) => {
                 return res.status(404).json({ message: 'No plan feature display found' });
             }
 
-            myCache.set(planFeatureDisplayCacheKey, planFeatureDisplay, 604800);
+            await cache.set(planFeatureDisplayCacheKey, planFeatureDisplay, cache.LONG_TTL_SECONDS);
         }
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(planFeatureDisplayCacheKey)
+                'cacheExpireTime': await cache.expiresAt(planFeatureDisplayCacheKey)
             });
         }
         res.status(200).json(planFeatureDisplay);

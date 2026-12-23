@@ -60,7 +60,7 @@ const saveProjectManager = async (req, res) => {
         await agentAudit.recordProjectPolicyChange(companyId, caller.actor, {
             projectId: at.projectId, projectName: saved.project.ProjectName, from: { manager: saved.from.on }, to: { manager: saved.to.on }, ip: req.ip || '',
         });
-        removeCache('UserProjectData:', true);
+        await removeCache('UserProjectData:', true);
         socketEmitter.emit('update', { type: 'update', companyId, data: saved.project, updatedFields: { agentManager: saved.agentManager }, module: 'project' });
         // No relay sends a project's event to a browser; an open task reads its hand-over offer again on this one.
         workQueue.announce(companyId);

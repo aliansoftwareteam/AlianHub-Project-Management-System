@@ -39,6 +39,15 @@ const pick = (doc, fields) => {
     }, {});
 };
 
+const CREDENTIAL_FIELD = /password|token|secret|otp/i;
+
+/* The stored account as it may sit in the shared cache: reset, verification and push tokens stay in the database. */
+const withoutCredentials = (doc) => {
+    const source = plain(doc);
+    if (!source) return source;
+    return Object.fromEntries(Object.entries(source).filter(([field]) => !CREDENTIAL_FIELD.test(field)));
+};
+
 const toSelfView = (doc) => pick(doc, SELF_FIELDS);
 
 const toAuthView = (doc) => (doc ? pick(doc, AUTH_FIELDS) : null);
@@ -149,6 +158,7 @@ module.exports = {
     AUTH_FIELDS,
     SELF_WRITABLE,
     isObjectId,
+    withoutCredentials,
     toSelfView,
     toAuthView,
     toMemberView,

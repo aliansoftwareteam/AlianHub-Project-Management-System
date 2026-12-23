@@ -68,7 +68,7 @@ const saveProjectLimits = async (req, res) => {
         if (saved.pausedNow) {
             await Promise.all([workQueue.dropClaimsIn(companyId, at.projectId), runs.stopIn(companyId, at.projectId, STOPPED_BY_PAUSE)]);
         }
-        removeCache('UserProjectData:', true);
+        await removeCache('UserProjectData:', true);
         socketEmitter.emit('update', { type: 'update', companyId, data: saved.project, updatedFields: { agentLimits: saved.agentLimits }, module: 'project' });
         return res.json({ status: true, statusText: 'Limits updated.', data: await answer(companyId, at.projectId, true) });
     } catch (e) { logger.error(`saveProjectLimits: ${e.message}`); return fail(res, 500, e.message); }

@@ -72,6 +72,8 @@ const optionalOf = (meta, fail) => {
     return { starterRules, tags, fields: fieldsOf(meta.fields || [], fail) };
 };
 
+const relativeTo = (root, file) => path.relative(root, file).split(path.sep).join('/');
+
 const parse = (text, rel) => {
     const fail = (why) => { throw new PlaybookError(`Role playbook ${rel}: ${why}`); };
     const match = String(text).replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
@@ -83,7 +85,7 @@ const parse = (text, rel) => {
     const notLists = [...LISTS, ...OPTIONAL_LISTS.filter((key) => meta[key] !== undefined)].filter((key) => !Array.isArray(meta[key]));
     if (notLists.length) fail(`${notLists.join(', ')} must be a [list]`);
     if (![meta.slug, meta.blueprint, meta.team].every((value) => SLUG.test(value))) fail('the slug, the blueprint and the team must be lower-case words joined by hyphens');
-    if (rel !== undefined && rel !== path.join(meta.blueprint, `${meta.slug}.md`)) fail(`it must live at ${path.join(meta.blueprint, `${meta.slug}.md`)}`);
+    if (rel !== undefined && rel !== path.posix.join(meta.blueprint, `${meta.slug}.md`)) fail(`it must live at ${path.posix.join(meta.blueprint, `${meta.slug}.md`)}`);
     const body = match[2].trim();
     if (!body) fail('the playbook text is empty');
     const optional = optionalOf(meta, fail);
@@ -110,12 +112,12 @@ const readAll = (root = ROOT, report = (message) => logger.error(message)) => {
     const seen = new Map();
     const roles = filesUnder(root).sort().flatMap((file) => {
         try {
-            const role = parse(fs.readFileSync(file, 'utf8'), path.relative(root, file));
+            const role = parse(fs.readFileSync(file, 'utf8'), relativeTo(root, file));
             if (seen.has(role.slug)) throw new PlaybookError(`Role playbook ${role.blueprint}/${role.slug}.md: the slug "${role.slug}" is also used by ${seen.get(role.slug)}/${role.slug}.md`);
             seen.set(role.slug, role.blueprint);
             return [Object.freeze(role)];
         } catch (error) {
-            report(error instanceof PlaybookError ? error.message : `Role playbook ${path.relative(root, file)}: ${error.message}`);
+            report(error instanceof PlaybookError ? error.message : `Role playbook ${relativeTo(root, file)}: ${error.message}`);
             return [];
         }
     });

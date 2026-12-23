@@ -35,6 +35,8 @@ function serverEnv({ port, mongoUrl, workDir, embeddingsUrl, gitlabApiUrl }) {
         APIURL: `${baseURL}/`,
         WEBURL: baseURL,
         MONGODB_URL: mongoUrl,
+        // Set on a machine whose disk is too slow to make a new company's collections within the default wait.
+        MONGO_WAIT_QUEUE_TIMEOUT_MS: process.env.MONGO_WAIT_QUEUE_TIMEOUT_MS,
         JWT_SECRET: crypto.randomBytes(32).toString('hex'),
         JWT_EXP: '24h',
         JWT_ALGORITHM: 'HS256',
