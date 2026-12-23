@@ -5902,6 +5902,14 @@ const schema = {
         durationMs: { type: Number, required: false },
         error: { type: String, required: false },
     },
+    pluginData: {
+        pluginId: { type: String, required: true },
+        scope: { type: String, required: true, enum: ['company', 'user'] },
+        userId: { type: String, required: false, default: '' },
+        key: { type: String, required: true },
+        json: { type: String, required: true },
+        size: { type: Number, required: true },
+    },
     pluginRegistry: {
         pluginId: { type: String, required: true },
         name: { type: String, required: true },

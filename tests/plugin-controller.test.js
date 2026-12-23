@@ -10,6 +10,7 @@ const { myCache } = require('../Config/config');
 const controller = require('../Modules/Plugins/controller');
 const lifecycle = require('../Modules/Plugins/helpers/lifecycle');
 const catalog = require('../Modules/Plugins/registry/catalog');
+const { SCHEMA_TYPE } = require('../Config/schemaType');
 
 const C = '6f0000000000000000000c01';
 const USER = '6f0000000000000000000001';
@@ -60,7 +61,8 @@ describe('detail', () => {
         const res = reply();
         await controller.detail(req({ params: { pluginId: 'a' } }), res);
         expect(res.body.data.projectSettings).toBe(3);
-        expect(MongoDbCrudOpration).toHaveBeenLastCalledWith(C, expect.objectContaining({
+        expect(MongoDbCrudOpration).toHaveBeenCalledWith(C, expect.objectContaining({
+            type: SCHEMA_TYPE.PLUGIN_SETTINGS,
             data: [{ pluginId: 'a', projectId: { $ne: '_hook_log' } }],
         }), 'countDocuments');
     });
@@ -70,7 +72,15 @@ describe('detail', () => {
         const res = reply();
         await controller.detail(req({ params: { pluginId: 'a' } }), res);
         expect(res.body.data.projectSettings).toBe(0);
-        expect(MongoDbCrudOpration).toHaveBeenCalledTimes(1);
+        expect(MongoDbCrudOpration.mock.calls.some(([, op]) => op.type === SCHEMA_TYPE.PLUGIN_SETTINGS)).toBe(false);
+    });
+
+    it('counts the items the app saved, so the uninstall dialog can say they go too', async () => {
+        MongoDbCrudOpration.mockResolvedValueOnce({ pluginId: 'a', projectToggle: false }).mockResolvedValueOnce(12);
+        const res = reply();
+        await controller.detail(req({ params: { pluginId: 'a' } }), res);
+        expect(res.body.data.dataItems).toBe(12);
+        expect(MongoDbCrudOpration).toHaveBeenLastCalledWith(C, { type: SCHEMA_TYPE.PLUGIN_DATA, data: [{ pluginId: 'a' }] }, 'countDocuments');
     });
 
     it('returns 404 for unknown plugin', async () => {

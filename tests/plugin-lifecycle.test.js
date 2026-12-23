@@ -9,6 +9,7 @@ const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const { myCache } = require('../Config/config');
 const socketEmitter = require('../event/socketEventEmitter');
 const lifecycle = require('../Modules/Plugins/helpers/lifecycle');
+const { SCHEMA_TYPE } = require('../Config/schemaType');
 const { adjustInstallCount } = require('../Modules/Plugins/registry/catalog');
 
 const C = '6f0000000000000000000c01';
@@ -99,6 +100,14 @@ describe('deactivatePlugin', () => {
 });
 
 describe('uninstallPlugin', () => {
+    it('deletes the app\'s saved data, company and personal', async () => {
+        MongoDbCrudOpration.mockResolvedValueOnce({ pluginId: 'p', bundled: false });
+        await lifecycle.uninstallPlugin(C, 'p');
+        const dataCall = MongoDbCrudOpration.mock.calls.find(([, op]) => op.type === SCHEMA_TYPE.PLUGIN_DATA);
+        expect(dataCall[1].data).toEqual([{ pluginId: 'p' }]);
+        expect(dataCall[2]).toBe('deleteMany');
+    });
+
     it('soft-deletes a bundled plugin', async () => {
         MongoDbCrudOpration
             .mockResolvedValueOnce({ pluginId: 'p', bundled: true })

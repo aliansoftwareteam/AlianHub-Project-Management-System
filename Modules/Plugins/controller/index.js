@@ -1,4 +1,5 @@
 const lifecycle = require('../helpers/lifecycle');
+const pluginData = require('../helpers/pluginData');
 const catalog = require('../registry/catalog');
 
 /* A registry plugin is installed by id, from the catalog's own manifest; a body manifest stays for bundled and test installs. */
@@ -25,8 +26,11 @@ exports.detail = async (req, res) => {
         const companyId = req.headers['companyid'];
         const plugin = await lifecycle.getPlugin(companyId, req.params.pluginId);
         if (!plugin) return res.status(404).json({ status: false, statusText: 'Plugin not found.' });
-        const projectSettings = plugin.projectToggle ? await lifecycle.countProjectSettings(companyId, req.params.pluginId) : 0;
-        return res.json({ status: true, statusText: 'Plugin fetched.', data: { ...(plugin.toObject ? plugin.toObject() : plugin), projectSettings } });
+        const [projectSettings, dataItems] = await Promise.all([
+            plugin.projectToggle ? lifecycle.countProjectSettings(companyId, req.params.pluginId) : 0,
+            pluginData.countAll(companyId, req.params.pluginId),
+        ]);
+        return res.json({ status: true, statusText: 'Plugin fetched.', data: { ...(plugin.toObject ? plugin.toObject() : plugin), projectSettings, dataItems } });
     } catch (error) {
         return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });
     }

@@ -1506,6 +1506,18 @@
     "description": "With HOSTING_MODE=managed, the https:// address of the AlianHub Cloud platform; also the account portal the app links to until entitlements name one.",
     "managed": "bootstrap"
   },
+  "PLUGIN_DATA_MAX_KEYS": {
+    "group": "limits",
+    "description": "Most keys one installed app may keep in one data area (the company area, or one person's area).",
+    "default": "1000",
+    "managed": "fixed"
+  },
+  "PLUGIN_DATA_MAX_VALUE_BYTES": {
+    "group": "limits",
+    "description": "Largest value, in bytes of JSON, an installed app may store under one key.",
+    "default": "1048576",
+    "managed": "fixed"
+  },
   "PM2_HOME": {
     "group": "updates",
     "description": "Set by PM2 when the process runs under PM2. The update executor reads it to detect the process manager and restart the instance after a one-click update.",

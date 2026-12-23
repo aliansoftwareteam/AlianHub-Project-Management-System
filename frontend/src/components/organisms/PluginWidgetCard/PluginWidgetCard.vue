@@ -160,6 +160,9 @@ const handleMessage = (event) => bridge.value?.handleMessage(event);
 let themeObserver;
 
 watch(() => props.refreshTrigger, load);
+watch(() => store.getters['plugins/dataChange'], (change) => {
+    if (change?.pluginId === plugin.value?.pluginId) bridge.value?.sendDataChanged(change.key);
+});
 watch(() => widget.value?.key, load);
 
 onMounted(() => {

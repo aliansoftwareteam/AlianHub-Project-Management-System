@@ -19,3 +19,13 @@ export function firstPartyAppOf(pluginId) {
 }
 
 export const FIRST_PARTY_APP_IDS = Object.freeze(Object.keys(FIRST_PARTY_APPS));
+
+/* Task tabs drawn by AlianHub itself, for apps whose manifest declares a taskPanel without a url. */
+const FIRST_PARTY_TASK_PANELS = Object.freeze({});
+const panelComponents = new Map();
+
+export function firstPartyTaskPanelOf(pluginId) {
+    if (!Object.prototype.hasOwnProperty.call(FIRST_PARTY_TASK_PANELS, pluginId)) return null;
+    if (!panelComponents.has(pluginId)) panelComponents.set(pluginId, defineAsyncComponent(FIRST_PARTY_TASK_PANELS[pluginId]));
+    return panelComponents.get(pluginId);
+}

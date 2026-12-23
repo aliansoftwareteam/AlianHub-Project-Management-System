@@ -217,6 +217,14 @@
                         <LinkedTasks ref="linkedTasksRef" :task="task" @changed="fetchRelations" />
                         <p class="ah-detail__relations-note ah-small">{{ $t('TaskPanel.relations_note') }}</p>
                     </div>
+                    <PluginTaskPanel
+                        v-else-if="activePluginTab && task._id"
+                        :key="activePluginTab.id"
+                        :plugin="activePluginTab.plugin"
+                        :task="task"
+                        :projectId="String(projectId || '')"
+                        :companyId="String(companyId || '')"
+                    />
                 </div>
 
                 <section v-if="!isMobile || activeTab === 'activity'" class="ah-detail__activity" ref="activityEl">
@@ -408,6 +416,8 @@ import TaskAgentStrip from "./TaskAgentStrip.vue";
 import TaskAgentClaim from "./TaskAgentClaim.vue";
 import TaskListsRow from "./TaskListsRow.vue";
 import TaskGoals from "./TaskGoals.vue";
+import PluginTaskPanel from "@/views/Marketplace/PluginTaskPanel.vue";
+import { useTaskPanelTabs, pluginIdOfTab } from "@/views/Marketplace/taskPanels";
 import TaskFlagIcon from "@/components/molecules/TaskFlag/TaskFlagIcon.vue";
 import { isFlagged, useTaskFlag } from "@/views/Projects/composables/taskFlag";
 import AiResultPreview from "@/components/molecules/AiPreview/AiResultPreview.vue";
@@ -580,6 +590,8 @@ const subtaskCompletion = computed(() => {
     return { total: trueTotal, completed: loadedCompleted };
 });
 
+const pluginTabs = useTaskPanelTabs(computed(() => props.projectId));
+
 const tabs = computed(() => {
     const list = [];
     if (isMobile.value && canComment.value) list.push({ id: "activity", label: t("TaskPanel.activity") });
@@ -592,8 +604,10 @@ const tabs = computed(() => {
         list.push({ id: "files", label: t("TaskPanel.files"), count: task.value?.attachments?.length || "" });
     }
     list.push({ id: "relations", label: t("TaskPanel.relations_tab"), count: relations.value.length || "" });
-    return list;
+    return [...list, ...pluginTabs.value];
 });
+
+const activePluginTab = computed(() => pluginTabs.value.find((item) => item.id === activeTab.value) || null);
 
 const descriptionSections = { tags: false, subtasks: false, linkedTasks: false, attachments: false };
 const filesSections = { tags: false, description: false, subtasks: false, linkedTasks: false, linkedDocs: false, epic: false, customFields: false, checklist: false, attachments: true };
@@ -974,6 +988,11 @@ watch(() => props.tab, (value) => {
 
 watch(isMobile, (mobile) => {
     if (!mobile && activeTab.value === "activity") activeTab.value = "description";
+});
+
+/* An app tab goes when the app is switched off or the next task is in a project without it. */
+watch(tabs, (list) => {
+    if (pluginIdOfTab(activeTab.value) && !list.some((item) => item.id === activeTab.value)) activeTab.value = "description";
 });
 
 function openActionItem(item) {

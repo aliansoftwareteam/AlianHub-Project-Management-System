@@ -54,6 +54,15 @@ describe('plugin changes reach the open tabs of the company', () => {
         expect(mine.mock.calls).toEqual([[EVENT, { action: 'uninstalled', pluginId: 'p1' }], [EVENT, { action: 'project_toggled', pluginId: 'p1' }]]);
     });
 
+    it('passes on the key of a company data change, and a key only for that action', async () => {
+        const mine = join(C, 's5');
+
+        await relay({ module: 'plugins', companyId: C, data: { action: 'data_changed', pluginId: 'notes', key: 'board' } });
+        await relay({ module: 'plugins', companyId: C, data: { action: 'activated', pluginId: 'notes', key: 'stray' } });
+
+        expect(mine.mock.calls).toEqual([[EVENT, { action: 'data_changed', pluginId: 'notes', key: 'board' }], [EVENT, { action: 'activated', pluginId: 'notes' }]]);
+    });
+
     it('skips a socket that left the company room and does nothing without a company', async () => {
         const left = join(C, 's4', { inRoom: false });
         const mine = join(C, 's5');

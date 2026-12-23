@@ -134,7 +134,14 @@ const METHODS = {
     async getConfig({ api }) {
         return api.getConfig();
     },
+
+    getData: ({ api, args }) => api.getData({ key: args.key, scope: args.scope }),
+    listData: ({ api, args }) => api.listData({ scope: args.scope, prefix: args.prefix }),
+    setData: ({ api, args }) => api.setData({ key: args.key, value: args.value, scope: args.scope }),
+    deleteData: ({ api, args }) => api.deleteData({ key: args.key, scope: args.scope }),
 };
+
+const NEEDS_NO_READER = new Set(['getConfig', 'getUsers', 'getData', 'listData', 'setData', 'deleteData']);
 
 const BRIDGE_METHODS = Object.freeze(Object.keys(METHODS));
 
@@ -143,8 +150,8 @@ async function callBridge({ companyId, uid, plugin, method, args }) {
     if (!Object.prototype.hasOwnProperty.call(METHODS, method)) throw bridgeError('unknown_method', `Unknown method "${method}".`, 400);
     if (args !== undefined && !isPlainObject(args)) throw invalid('args must be an object.');
     if (!plugin || plugin.status !== 'active') throw bridgeError('not_active', 'This plugin is not active.', 404);
-    const api = createPluginApi(companyId, plugin);
-    const reader = method === 'getConfig' || method === 'getUsers' ? null : await readerFor(companyId, String(uid), plugin);
+    const api = createPluginApi(companyId, plugin, { uid });
+    const reader = NEEDS_NO_READER.has(method) ? null : await readerFor(companyId, String(uid), plugin);
     try {
         return await METHODS[method]({ api, companyId, reader, args: args || {} });
     } catch (error) {

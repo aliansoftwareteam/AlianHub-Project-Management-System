@@ -23,20 +23,24 @@ defineEmits(['confirm', 'cancel']);
 
 const { t } = useI18n();
 const projectSettings = ref(0);
+const dataItems = ref(0);
 
 const description = computed(() => {
-    const base = t('Marketplace.uninstall_body', { name: props.plugin.name });
-    if (!projectSettings.value) return base;
-    return `${base} ${t('Marketplace.uninstall_projects', { n: projectSettings.value }, projectSettings.value)}`;
+    const parts = [t('Marketplace.uninstall_body', { name: props.plugin.name })];
+    if (projectSettings.value) parts.push(t('Marketplace.uninstall_projects', { n: projectSettings.value }, projectSettings.value));
+    if (dataItems.value) parts.push(t('Marketplace.uninstall_data', { n: dataItems.value }, dataItems.value));
+    return parts.join(' ');
 });
 
 onMounted(async () => {
-    if (!props.plugin.projectToggle) return;
     try {
         const res = await apiRequest('get', `/api/v2/plugins/${props.plugin.pluginId}`);
-        projectSettings.value = res?.data?.data?.projectSettings || 0;
+        const detail = res?.data?.data || {};
+        projectSettings.value = props.plugin.projectToggle ? detail.projectSettings || 0 : 0;
+        dataItems.value = detail.dataItems || 0;
     } catch {
         projectSettings.value = 0;
+        dataItems.value = 0;
     }
 });
 </script>

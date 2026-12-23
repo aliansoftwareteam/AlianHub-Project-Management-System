@@ -11,6 +11,7 @@ const VALID_PERMISSIONS = [
     'time:read', 'time:write',
     'custom-fields:read', 'custom-fields:write',
     'settings:read',
+    'data:read', 'data:write',
 ];
 
 const VALID_PLUGIN_TYPES = ['feature', 'app'];
@@ -32,6 +33,7 @@ const MAX_SCREENSHOTS = 8;
 const MAX_CAPTION = 200;
 const MAX_URL = 2048;
 const RELEASE_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_PANEL_LABEL = 40;
 
 /* An app runs in an iframe beside the user's session: a javascript: or data: URL would run as AlianHub itself. */
 function isAppUrl(value) {
@@ -61,6 +63,18 @@ function validateScreenshots(screenshots) {
             errors.push(`screenshots[${i}].caption must be text of at most ${MAX_CAPTION} characters`);
         }
     });
+    return errors;
+}
+
+/* A task tab: its label, and an app URL unless a first-party app draws it. */
+function validateTaskPanel(panel) {
+    if (!panel || typeof panel !== 'object' || Array.isArray(panel)) return ['entryPoints.taskPanel must be an object'];
+    const errors = [];
+    if (typeof panel.label !== 'string' || !panel.label.trim() || panel.label.length > MAX_PANEL_LABEL) {
+        errors.push(`entryPoints.taskPanel.label must be text of 1 to ${MAX_PANEL_LABEL} characters`);
+    }
+    if (panel.url !== undefined && !isAppUrl(panel.url)) errors.push('entryPoints.taskPanel.url must be an https URL (http only on localhost)');
+    if (panel.icon !== undefined && typeof panel.icon !== 'string') errors.push('entryPoints.taskPanel.icon must be a string');
     return errors;
 }
 
@@ -146,6 +160,8 @@ function validateManifest(manifest) {
     }
     if (manifest.entryPoints && typeof manifest.entryPoints !== 'object') {
         errors.push('entryPoints must be an object');
+    } else if (manifest.entryPoints && manifest.entryPoints.taskPanel !== undefined) {
+        errors.push(...validateTaskPanel(manifest.entryPoints.taskPanel));
     }
     if (manifest.sidebar) {
         if (typeof manifest.sidebar !== 'object') {

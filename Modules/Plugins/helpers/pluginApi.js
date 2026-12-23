@@ -1,14 +1,16 @@
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
+const pluginData = require('./pluginData');
 
 function hasPermission(plugin, required) {
     return (plugin.permissions || []).includes(required);
 }
 
-function createPluginApi(companyId, plugin) {
+/* `uid` is the person the call is made for; personal data belongs to them. */
+function createPluginApi(companyId, plugin, { uid } = {}) {
     const assert = (perm) => {
         if (!hasPermission(plugin, perm)) {
-            throw Object.assign(new Error(`Plugin "${plugin.pluginId}" lacks permission: ${perm}`), { statusCode: 403 });
+            throw Object.assign(new Error(`Plugin "${plugin.pluginId}" lacks permission: ${perm}`), { statusCode: 403, code: 'permission_denied' });
         }
     };
 
@@ -47,6 +49,26 @@ function createPluginApi(companyId, plugin) {
 
         getConfig() {
             return plugin.config || {};
+        },
+
+        async getData({ key, scope } = {}) {
+            assert('data:read');
+            return pluginData.getData({ companyId, uid, pluginId: plugin.pluginId, key, scope });
+        },
+
+        async listData({ scope, prefix } = {}) {
+            assert('data:read');
+            return pluginData.listData({ companyId, uid, pluginId: plugin.pluginId, scope, prefix });
+        },
+
+        async setData({ key, value, scope } = {}) {
+            assert('data:write');
+            return pluginData.setData({ companyId, uid, pluginId: plugin.pluginId, key, value, scope });
+        },
+
+        async deleteData({ key, scope } = {}) {
+            assert('data:write');
+            return pluginData.deleteData({ companyId, uid, pluginId: plugin.pluginId, key, scope });
         },
     };
 }

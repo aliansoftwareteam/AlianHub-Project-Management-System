@@ -11,6 +11,7 @@ const catalog = require('../registry/catalog');
 const { adjustInstallCount } = catalog;
 const { mergeConfig, updateOf } = require('./updates');
 const { checkConfig, settingsFieldsOf } = require('./settingsFields');
+const pluginData = require('./pluginData');
 
 const BUNDLED_DIR = path.join(__dirname, '..', 'bundled');
 const CACHE_PREFIX = 'plugins';
@@ -187,6 +188,7 @@ async function uninstallPlugin(companyId, pluginId) {
         type: SCHEMA_TYPE.PLUGIN_HOOK_LOGS,
         data: [{ pluginId }],
     }, 'deleteMany').catch((err) => logger.warn(`Plugin webhook history cleanup for ${pluginId}: ${err.message}`));
+    await pluginData.removeAll(companyId, pluginId).catch((err) => logger.warn(`Plugin data cleanup for ${pluginId}: ${err.message}`));
 
     clearPluginCache(companyId);
     if (plugin.status !== 'uninstalled') await adjustInstallCount(pluginId, -1);

@@ -8,6 +8,10 @@ export const BRIDGE_METHODS = Object.freeze({
     getUsers: 'users:read',
     getComments: 'comments:read',
     getConfig: null,
+    getData: 'data:read',
+    listData: 'data:read',
+    setData: 'data:write',
+    deleteData: 'data:write',
 });
 
 const MAX_REQUEST_ID = 64;
@@ -90,9 +94,10 @@ export function createPluginBridge({ plugin, target, context, callApi, navigate,
 
     const sendInit = () => post('init', context());
     const sendContextChanged = () => {
-        const { projectId, locale, theme } = context();
-        post('context-changed', { projectId, locale, theme });
+        const { projectId, locale, theme, taskId } = context();
+        post('context-changed', taskId === undefined ? { projectId, locale, theme } : { projectId, locale, theme, taskId });
     };
+    const sendDataChanged = (key) => post('data-changed', { key });
 
-    return { origin, handleMessage, sendInit, sendContextChanged };
+    return { origin, handleMessage, sendInit, sendContextChanged, sendDataChanged };
 }

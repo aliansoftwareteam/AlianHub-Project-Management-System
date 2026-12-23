@@ -316,6 +316,9 @@ function onIframeLoad() {
 const handlePluginMessage = (event) => bridge.value?.handleMessage(event);
 const sendContextChanged = () => bridge.value?.sendContextChanged();
 watch([projectId, locale], sendContextChanged);
+watch(() => store.getters['plugins/dataChange'], (change) => {
+    if (change?.pluginId === plugin.value?.pluginId) bridge.value?.sendDataChanged(change.key);
+});
 
 function updateConfigField(key, value) {
     pendingConfig.value = { ...pendingConfig.value, [key]: value };

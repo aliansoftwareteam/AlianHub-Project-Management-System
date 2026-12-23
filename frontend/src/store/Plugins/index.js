@@ -7,6 +7,7 @@ export default {
         loaded: false,
         loadFailed: false,
         projectToggleTick: 0,
+        dataChange: null,
     }),
     getters: {
         allPlugins: (state) => state.list,
@@ -39,6 +40,8 @@ export default {
         loaded: (state) => state.loaded,
         loadFailed: (state) => state.loadFailed,
         projectToggleTick: (state) => state.projectToggleTick,
+        dataChange: (state) => state.dataChange,
+        taskPanels: (state) => state.list.filter((p) => p.status === 'active' && p.entryPoints?.taskPanel?.label),
     },
     mutations: {
         SET_PLUGINS(state, plugins) {
@@ -65,6 +68,9 @@ export default {
         BUMP_PROJECT_TOGGLES(state) {
             state.projectToggleTick += 1;
         },
+        DATA_CHANGED(state, { pluginId, key }) {
+            state.dataChange = { pluginId, key, tick: (state.dataChange?.tick || 0) + 1 };
+        },
     },
     actions: {
         async fetchPlugins({ commit }) {
@@ -79,6 +85,10 @@ export default {
             if (!data) return;
             if (data.action === 'project_toggled') {
                 commit('BUMP_PROJECT_TOGGLES');
+                return;
+            }
+            if (data.action === 'data_changed' && data.pluginId) {
+                commit('DATA_CHANGED', { pluginId: data.pluginId, key: data.key });
                 return;
             }
             if (data.action === 'uninstalled' && data.pluginId) {

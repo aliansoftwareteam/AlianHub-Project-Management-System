@@ -312,10 +312,67 @@ Tests: `tests/plugin-catalog-query.test.js`, `frontend/tests/marketplacePage.spe
 - Quota: configurable (default 1000 keys, 1 MB per key).
 - Data deleted on uninstall (confirmation dialog warns about this).
 
+**Design** (2026-12-23, choices confirmed by the user):
+- Two areas per app: `company` (shared by everyone who can open the app; any of them may read
+  and write) and `user` (private to one person, reached only through that app). `scope` defaults
+  to `company`.
+- New manifest permissions `data:read` (get, list) and `data:write` (set, delete); an app without
+  them is refused with `permission_denied`. They show on the app page and in the update dialog
+  like the other permissions.
+- Calls: `getData({ key, scope })`, `setData({ key, value, scope })`, `deleteData({ key, scope })`
+  and `listData({ scope, prefix })` (keys and dates, no values), on the iframe bridge and on
+  `pluginApi`. A key is 1–200 characters of letters, digits and `. _ : -`; a value is any JSON,
+  stored as its JSON text (so no value can carry a MongoDB operator or field name), at most 1 MB.
+- `plugin_data` lives in the company database (which is the company scope):
+  `{ pluginId, scope, userId ('' for company), key, json, size }`, unique on
+  `{ pluginId, scope, userId, key }`. Quota per area: 1000 keys (`PLUGIN_DATA_MAX_KEYS`), 1 MB per
+  value (`PLUGIN_DATA_MAX_VALUE_BYTES`); over it the call fails with `quota_exceeded` (413).
+- Only an active app reaches its data; deactivating keeps it, uninstalling deletes both areas,
+  and the uninstall dialog says how many saved items go with it.
+- A change to company data emits `data_changed` (`pluginId`, `key`) on the plugins channel; an
+  open app iframe hears it as `alianhub:v1:data-changed`. Personal changes are not broadcast.
+- The REST routes take the signed-in person, as the bridge does. Keys for servers outside
+  AlianHub come with Phase 4.
+
+**As built** (2026-12-23): `helpers/pluginData.js` (areas, key and value checks, quotas from
+`PLUGIN_DATA_MAX_KEYS` / `PLUGIN_DATA_MAX_VALUE_BYTES`, upsert with one retry on a racing first
+write, `countAll`, `removeAll`); `pluginApi` gains `getData`/`listData`/`setData`/`deleteData`
+behind `data:read`/`data:write` and takes the caller's `uid`; the bridge answers the four methods
+without reading project visibility; `controller/data.js` serves the four routes; uninstall deletes
+the app's data and the plugin detail returns `dataItems`, which `UninstallConfirm.vue` turns into
+"N items it saved will be deleted too". The socket relay (`socket/controller/pluginSocket.js`)
+carries the key of a `data_changed`; the store keeps it as `dataChange`, and the app page, widget
+cards and task tabs pass it to their iframe. Both limits are described in
+`scripts/env-doc.meta.json`. Tests: `tests/plugin-data.test.js`, the uninstall, detail and relay
+cases, `frontend/tests/pluginTaskPanels.spec.js`, and `e2e/specs/marketplace-task-panel.spec.js`
+with the `e2e/fixtures/task-panel-plugin.html` notes app.
+
 ### 3.6 Task detail panel extension
 - Plugins declare `entryPoints.taskPanel` in their manifest.
 - An extra tab on the task detail view for active plugins with a task panel.
 - Panel content: iframe or first-party component, receives task context via postMessage.
+
+**Design** (2026-12-23):
+- Manifest: `entryPoints.taskPanel: { label, url?, icon? }`; `label` is 1–40 characters, `url` an
+  app URL (https, http only on localhost). Without `url` the tab shows only for a first-party app
+  that registers a panel component.
+- The tab (`plugin:<pluginId>`) follows the built-in tabs on every task while the app is active,
+  except in projects where an admin switched the app off (read from the project setting, refreshed
+  on `project_toggled`).
+- The iframe loads only when its tab is open, with the app page's sandbox, and gets
+  `alianhub:v1:init` with `entryPoint: 'taskPanel'`, `taskId` and `projectId`; opening another
+  task sends `context-changed` with the new `taskId`. It reads through the same bridge, so it sees
+  only what the person can see, and may resize (capped) and navigate.
+
+**As built** (2026-12-23): the manifest check validates `entryPoints.taskPanel`; the store's
+`taskPanels` getter lists active apps that declare one; `views/Marketplace/taskPanels.js`
+(`useTaskPanelTabs`) drops apps switched off in the task's project (an unreadable setting hides the
+tab) and apps with nothing to draw; `PluginTaskPanel.vue` frames the panel (320–2400 px, Reload
+after an app error) or draws a first-party component registered in `firstPartyApps.js`
+(`FIRST_PARTY_TASK_PANELS`, empty for now); `TaskDetailPanel.vue` appends the tabs after the
+built-in ones and falls back to Description when the open app tab goes away. Tests:
+`frontend/tests/pluginTaskPanels.spec.js`, two cases in `frontend/tests/TaskDetailPanel.spec.js`,
+and the e2e spec above.
 
 ### Acceptance criteria (Phase 3)
 1. Webhook payloads are signed and delivered with retry on failure.
@@ -469,11 +526,14 @@ createdAt       Date
 ### `pluginData` collection (Phase 3, company-scoped)
 ```
 pluginId        String required
+scope           String required  company | user
+userId          String           '' for company data
 key             String required
-value           Mixed
-updatedAt       Date
+json            String required  the value as JSON text
+size            Number           bytes of json
+createdAt/updatedAt Date
 ```
-Compound unique index: `{companyId, pluginId, key}`.
+Unique index: `{pluginId, scope, userId, key}` (the database is the company's).
 
 ---
 
@@ -510,10 +570,10 @@ Compound unique index: `{companyId, pluginId, key}`.
 | GET | `/api/v2/plugins/:pluginId/hooks/history` | Admin | Webhook delivery log |
 | POST | `/api/v2/plugins/:pluginId/hooks/test` | Admin | Test webhook delivery |
 | GET | `/api/v2/plugins/:pluginId/hooks/secret` | Admin | Reveal the installation's signing secret |
-| GET | `/api/v2/plugins/:pluginId/data` | Plugin API | List data keys |
-| GET | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Get value |
-| PUT | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Set value |
-| DELETE | `/api/v2/plugins/:pluginId/data/:key` | Plugin API | Delete value |
+| GET | `/api/v2/plugins/:pluginId/data` | User (app's `data:read`) | List data keys (`scope`, `prefix`) |
+| GET | `/api/v2/plugins/:pluginId/data/:key` | User (app's `data:read`) | Get value (`scope`) |
+| PUT | `/api/v2/plugins/:pluginId/data/:key` | User (app's `data:write`) | Set value: body `{ value, scope }` |
+| DELETE | `/api/v2/plugins/:pluginId/data/:key` | User (app's `data:write`) | Delete value (`scope`) |
 | GET | `/api/v2/plugins/:pluginId/widgets/:key/data` | User | A counter or chart widget's data, from the plugin |
 | GET | `/api/v2/registry/categories` | User | List categories with counts |
 | GET | `/api/v2/registry/featured` | User | Featured plugins |
