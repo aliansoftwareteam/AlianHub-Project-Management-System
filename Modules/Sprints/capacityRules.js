@@ -99,6 +99,14 @@ const taskMinutes = (tasks, plannedByTask) => {
 
 const isPerson = (id) => OBJECT_ID.test(id);
 
+/* Whole minutes that add up to the task: the minutes lost by cutting each share go to the largest cut parts, so the
+ * people of a sprint and what nobody has never add up to more than the team. */
+const wholeShares = (shares, minutes) => {
+    const cut = Object.entries(shares).map(([id, share]) => ({ id, whole: Math.floor(share), left: share - Math.floor(share) }));
+    const missing = minutes - cut.reduce((sum, entry) => sum + entry.whole, 0);
+    return Object.fromEntries(cut.sort((a, b) => b.left - a.left).map(({ id, whole }, at) => [id, whole + (at < missing ? 1 : 0)]));
+};
+
 /* A share that belongs to nobody in particular, or to a team, is not assigned. */
 const assignedWork = (tasks, plannedByTask = {}) => {
     const added = taskMinutes(tasks, plannedByTask);
@@ -108,10 +116,11 @@ const assignedWork = (tasks, plannedByTask = {}) => {
     let withoutEstimate = 0;
     tasks.forEach((task) => {
         const id = String(task._id);
-        const { minutes, unestimated } = added.get(id);
+        const { unestimated } = added.get(id);
+        const minutes = Math.round(added.get(id).minutes);
         const assignees = [...new Set((task.AssigneeUserId || []).map(String).filter(Boolean))];
         const planned = Object.fromEntries(Object.entries(plannedByTask[id] || {}).filter(([userId]) => assignees.includes(userId)));
-        const shares = pointShares({ points: minutes, AssigneeUserId: assignees }, planned);
+        const shares = wholeShares(pointShares({ points: minutes, AssigneeUserId: assignees }, planned), minutes);
         totalMinutes += minutes;
         if (unestimated) withoutEstimate += 1;
         const persons = assignees.filter(isPerson);
@@ -123,13 +132,13 @@ const assignedWork = (tasks, plannedByTask = {}) => {
                 _id: id,
                 TaskKey: task.TaskKey || '',
                 TaskName: task.TaskName || '',
-                minutes: Math.round(shares[userId] || 0),
+                minutes: shares[userId] || 0,
                 unestimated,
                 done: String(task.statusType || '') === DONE_STATUS_TYPE,
             });
         });
     });
-    return { people, totalMinutes: Math.round(totalMinutes), unassignedMinutes: Math.round(unassignedMinutes), withoutEstimate };
+    return { people, totalMinutes, unassignedMinutes, withoutEstimate };
 };
 
 const STATUS = { over: 'over', full: 'full', under: 'free' };
@@ -169,7 +178,7 @@ const capacityOf = ({ days, week, tasks, plannedByTask, chosen = [], users = {},
             isAdded: Boolean(entry),
             hasLeft,
             ...availability,
-            ...loadOf(availability.availableMinutes, Math.round(assigned.minutes)),
+            ...loadOf(availability.availableMinutes, assigned.minutes),
             tasks: assigned.tasks.sort((a, b) => b.minutes - a.minutes),
         };
     }).sort((a, b) => freeMinutes(a) - freeMinutes(b) || a.name.localeCompare(b.name));

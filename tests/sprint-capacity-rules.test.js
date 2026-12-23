@@ -82,6 +82,17 @@ describe('assigned hours', () => {
         expect(result.team.assignedMinutes).toBe(10 * HOUR);
     });
 
+    it('minutes that do not divide evenly are neither lost nor counted twice', () => {
+        const CARA = 'a00000000000000000000003';
+        [[RAVI, NEHA], [RAVI, NEHA, CARA]].forEach((AssigneeUserId) => [100, 101, 47].forEach((totalEstimatedTime) => {
+            const result = capacity({ tasks: [task({ AssigneeUserId, totalEstimatedTime }), task({ AssigneeUserId, totalEstimatedTime })] });
+            const each = result.people.map((person) => person.assignedMinutes);
+            expect(each.reduce((sum, minutes) => sum + minutes, 0)).toBe(2 * totalEstimatedTime);
+            expect(each.every(Number.isInteger)).toBe(true);
+            result.people.forEach((person) => expect(person.tasks.reduce((sum, entry) => sum + entry.minutes, 0)).toBe(person.assignedMinutes));
+        }));
+    });
+
     it('a shared task follows the hours each assignee has planned, and nobody else\'s', () => {
         const shared = task({ AssigneeUserId: [RAVI, NEHA], totalEstimatedTime: 12 * HOUR });
         const plannedByTask = { [shared._id]: { [RAVI]: 180, [NEHA]: 60, a00000000000000000000009: 600 } };

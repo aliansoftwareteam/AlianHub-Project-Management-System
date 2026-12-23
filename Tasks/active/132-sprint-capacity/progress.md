@@ -26,3 +26,5 @@
 - A check at the start that finds nobody over but unassigned work above the team's time does not warn: R9 warns about people.
 - Opening a task, the workspace-wide filter and the archive list joined whole sprint rows; the set hours are left out of those as well.
 - Measured on the integration server with 900 tasks and subtasks, 26 people and 20,000 planned-hours rows: p50 177 ms, p95 200 ms over 40 calls. The PRD asked for at most 6 reads and p95 under 300 ms: the time is met, the count is not. One call makes 11 reads, access checks included, all through an index, and the number does not grow with the team or the tasks.
+- QA pass on a real server and in the browser, four faults fixed: a save dropped the keyboard focus out of the panel; an open panel kept old figures when a task changed; one lead's save wiped a person another lead had just added; shares that do not divide evenly added up to a minute more than the team.
+- The figures kept at the start (team totals, number of people over, no names) are read by every member, in the sprint report and on the sprint itself. R13 sets no limit; whether D-5 should apply there is open.

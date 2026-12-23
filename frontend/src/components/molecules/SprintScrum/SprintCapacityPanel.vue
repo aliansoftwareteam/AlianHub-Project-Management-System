@@ -43,7 +43,7 @@
                                     <span class="ah-small scp__detail">{{ detailOf(person) }}</span>
                                 </button>
                                 <div v-if="opened === person.userId" :id="`scp-tasks-${person.userId}`" class="scp__tasks">
-                                    <div v-if="capacity.canEdit" class="scp__edit">
+                                    <div v-if="capacity.canEdit && !person.hasLeft" class="scp__edit">
                                         <label class="scp__hours">
                                             <span class="ah-small">{{ $t('Scrum.capacity_hours_in_sprint') }}</span>
                                             <input
@@ -52,14 +52,15 @@
                                                 min="0"
                                                 max="24"
                                                 step="0.5"
-                                                :value="person.hasOwnHours ? '' : person.hoursPerDay"
+                                                :value="draft.userId === person.userId ? draft.hours : hoursSetFor(person)"
                                                 :placeholder="String(person.ownHoursPerDay)"
                                                 :disabled="saving"
                                                 data-test="capacity-hours"
+                                                @input="draft = { userId: person.userId, hours: $event.target.value }"
                                                 @change="setHours(person, $event.target)"
                                             />
                                         </label>
-                                        <button v-if="person.isAdded && !person.tasks.length" type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :disabled="saving" data-test="capacity-remove" @click="save(chosen.filter((entry) => entry.userId !== person.userId))">{{ $t('Scrum.capacity_remove') }}</button>
+                                        <button v-if="person.isAdded && !person.tasks.length" type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :disabled="saving" data-test="capacity-remove" @click="save((team) => without(team, person.userId))">{{ $t('Scrum.capacity_remove') }}</button>
                                     </div>
                                     <p v-if="!person.tasks.length" class="ah-small">{{ $t('Scrum.capacity_no_tasks') }}</p>
                                     <button v-for="task in person.tasks" :key="task._id" type="button" class="scp__task" data-test="capacity-task" @click="show(task)">
@@ -94,14 +95,14 @@
 </template>
 
 <script setup>
-import { computed, defineEmits, defineProps, inject, onMounted, ref, watch } from 'vue';
+import { computed, defineEmits, defineProps, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import { useGetterFunctions } from '@/composable';
 import { formatMinutes } from '@/composable/useResourceWorkload';
 import { useFocusTrap } from '@/composable/useFocusTrap';
 import { useDialogEscape } from '@/composable/useDialogEscape';
-import { isOver, loadLabel, readCapacity, resultLabel } from '@/views/Projects/composables/sprintCapacity';
+import { isOver, loadLabel, readCapacity, rereadOnChange, resultLabel } from '@/views/Projects/composables/sprintCapacity';
 import { setSprintPeople } from '@/views/Projects/sprintActions';
 import { openTask } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
@@ -133,17 +134,28 @@ const title = computed(() => t('Scrum.capacity_title', { sprint: props.sprint.na
 useFocusTrap(panel, ref(true));
 useDialogEscape(ref(true), () => emit('close'));
 
+let reads = 0;
 async function read() {
+    reads += 1;
+    const mine = reads;
     loading.value = !capacity.value;
+    let answer = null;
     try {
-        capacity.value = await readCapacity(sprintId.value);
+        answer = await readCapacity(sprintId.value);
     } catch (error) {
-        capacity.value = null;
+        // Figures already on screen stay when reading them again fails.
+        answer = capacity.value;
     }
+    if (mine !== reads) return;
+    capacity.value = answer;
     loading.value = false;
 }
 onMounted(read);
-watch(() => [props.sprint.startDate, props.sprint.endDate], read);
+onBeforeUnmount(() => { reads += 1; });
+rereadOnChange({
+    sprint: () => props.sprint,
+    tasks: () => store.getters['projectData/tasks']?.[props.project._id]?.[sprintId.value]?.tasks
+}, read);
 
 const nameOf = (person) => person.name || t('Scrum.capacity_unknown_person');
 const fillOf = (person) => {
@@ -163,9 +175,13 @@ const detailOf = (person) => {
 
 const saving = ref(false);
 const problem = ref('');
-const chosen = computed(() => (capacity.value?.people || [])
+/* What is being typed, so figures read again meanwhile do not put the old hours back. */
+const draft = ref({});
+const hoursSetFor = (person) => (person.hasOwnHours ? '' : person.hoursPerDay);
+const without = (team, userId) => team.filter((entry) => entry.userId !== userId);
+const chosenIn = ({ people }) => people
     .filter((person) => person.isAdded)
-    .map((person) => ({ userId: person.userId, hoursPerDay: person.hasOwnHours ? null : person.hoursPerDay })));
+    .map((person) => ({ userId: person.userId, hoursPerDay: person.hasOwnHours ? null : person.hoursPerDay }));
 
 /* The people the server lets onto the sprint: everyone on an open project; its people, their teams, owners and admins on a private one. */
 const candidates = computed(() => {
@@ -180,31 +196,42 @@ const candidates = computed(() => {
         .sort((a, b) => a.name.localeCompare(b.name));
 });
 
-async function save(people) {
+/* The whole team is sent, so the change is made to the team as it is now, not as it was when the panel opened. */
+async function save(change) {
+    const from = document.activeElement;
     saving.value = true;
     problem.value = '';
-    const result = await setSprintPeople(store, sprintId.value, people);
-    if (result.ok) await read();
-    else problem.value = result.message || t('Toast.something_went_wrong');
+    try {
+        const result = await setSprintPeople(store, sprintId.value, change(chosenIn(await readCapacity(sprintId.value))));
+        if (result.ok) await read();
+        else problem.value = result.message || t('Toast.something_went_wrong');
+    } catch (error) {
+        problem.value = t('Toast.something_went_wrong');
+    }
+    draft.value = {};
     saving.value = false;
+    await nextTick();
+    // The field was disabled, moved or removed by the save, which drops the keyboard focus out of the dialog.
+    if (panel.value && !panel.value.contains(document.activeElement)) (panel.value.contains(from) ? from : panel.value).focus();
 }
 
 const add = (select) => {
     const userId = select.value;
     select.value = '';
-    if (userId) save([...chosen.value, { userId, hoursPerDay: null }]);
+    if (userId) save((team) => [...without(team, userId), { userId, hoursPerDay: null }]);
 };
 
 /* An empty field gives the person their own hours back; with work here they stay on the team without an entry. */
 function setHours(person, input) {
     if (!input.checkValidity()) {
         problem.value = t('Scrum.capacity_hours_range');
-        input.value = person.hasOwnHours ? '' : person.hoursPerDay;
+        draft.value = {};
+        input.value = hoursSetFor(person);
         return;
     }
-    const others = chosen.value.filter((entry) => entry.userId !== person.userId);
     const hoursPerDay = input.value === '' ? null : Number(input.value);
-    save(hoursPerDay === null && person.tasks.length ? others : [...others, { userId: person.userId, hoursPerDay }]);
+    const leavesTeam = hoursPerDay === null && person.tasks.length > 0;
+    save((team) => [...without(team, person.userId), ...(leavesTeam ? [] : [{ userId: person.userId, hoursPerDay }])]);
 }
 
 function show(task) {

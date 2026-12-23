@@ -192,6 +192,21 @@ describe('the panel', () => {
         expect(openTask).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', sprintId: 's1', folderId: 'f1', taskId: 't1' }));
     });
 
+    it('follows the sprint while it is open, and keeps hours being typed', async () => {
+        vi.useFakeTimers();
+        const wrapper = await panel();
+        inBody('[data-test="capacity-person"] button').click();
+        await nextTick();
+        const field = inBody('[data-test="capacity-hours"]');
+        field.value = '3';
+        field.dispatchEvent(new Event('input'));
+        capacityAnswer = async () => capacityOf([{ ...RAVI, assignedMinutes: 20 * HOUR, overMinutes: 0, status: 'free' }]);
+        await wrapper.setProps({ sprint: { ...SPRINT, updatedAt: '2026-01-06T00:00:00Z' } });
+        await vi.advanceTimersByTimeAsync(600);
+        expect(text(inBody('[data-test="capacity-team"]'))).toContain('20h of 64h');
+        expect(field.value).toBe('3');
+    });
+
     it('closes with Escape', async () => {
         const wrapper = await panel();
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -238,7 +253,41 @@ describe('the team and hours in the panel', () => {
         await open(capacityOf([RAVI, OMAR]));
         await set('[data-test="capacity-hours"]', '4.5');
         expect(sent()).toEqual([['/api/v2/sprints/capacity', { sprintId: 's1', people: [{ userId: 'omar', hoursPerDay: 4 }, { userId: 'ravi', hoursPerDay: 4.5 }] }]]);
-        expect(reads()).toHaveLength(2);
+        expect(reads()).toHaveLength(3);
+    });
+
+    it('keeps the people another lead added while the panel was open', async () => {
+        await open(capacityOf([RAVI]));
+        capacityAnswer = async () => capacityOf([RAVI, OMAR]);
+        await set('[data-test="capacity-hours"]', '5');
+        expect(sent()[0][1].people).toEqual([{ userId: 'omar', hoursPerDay: 4 }, { userId: 'ravi', hoursPerDay: 5 }]);
+    });
+
+    it('sends nothing when the team cannot be read first, and says so', async () => {
+        await open(capacityOf([RAVI]));
+        capacityAnswer = async () => { throw new Error('down'); };
+        await set('[data-test="capacity-hours"]', '5');
+        expect(sent()).toEqual([]);
+        expect(text(inBody('[role="alert"]'))).not.toBe('');
+        expect(inBody('[data-test="capacity-team"]')).not.toBeNull();
+    });
+
+    it('keeps the keyboard focus in the dialog after a save', async () => {
+        await open(capacityOf([RAVI]));
+        const field = inBody('[data-test="capacity-hours"]');
+        field.focus();
+        field.value = '5';
+        field.dispatchEvent(new Event('change'));
+        await nextTick();
+        field.blur();
+        await flushPromises();
+        expect(document.activeElement).toBe(field);
+    });
+
+    it('offers no hours for someone who has left', async () => {
+        await open(capacityOf([{ ...RAVI, hasLeft: true }]));
+        expect(allInBody('[data-test="capacity-task"]')).toHaveLength(1);
+        expect(inBody('[data-test="capacity-hours"]')).toBeNull();
     });
 
     it('refuses hours a day cannot have, and sends nothing', async () => {
@@ -285,7 +334,8 @@ describe('the team and hours in the panel', () => {
 
     it('says why the server refused', async () => {
         await open(capacityOf([RAVI]));
-        apiRequest.mockImplementation(async () => ({ data: { status: false, statusText: 'A completed sprint cannot be edited.' } }));
+        const answer = apiRequest.getMockImplementation();
+        apiRequest.mockImplementation(async (...args) => (args[0] === 'put' ? { data: { status: false, statusText: 'A completed sprint cannot be edited.' } } : answer(...args)));
         await set('[data-test="capacity-hours"]', '4');
         expect(text(inBody('[role="alert"]'))).toBe('A completed sprint cannot be edited.');
     });

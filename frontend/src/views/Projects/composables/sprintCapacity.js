@@ -1,3 +1,4 @@
+import { onBeforeUnmount, watch } from "vue";
 import { apiRequest } from "@/services";
 import { formatMinutes } from "@/composable/useResourceWorkload";
 
@@ -8,6 +9,23 @@ export async function readCapacity(sprintId) {
     const { data: answer } = await apiRequest("get", `/api/v2/sprints/capacity?${query}`);
     if (!answer?.status || !answer.data) throw new Error(answer?.statusText || "");
     return answer.data;
+}
+
+const REREAD_DELAY_MS = 600;
+
+/* Reads again shortly after the sprint or its tasks change, whoever changed them. */
+export function rereadOnChange({ sprint, tasks }, read) {
+    let timer = null;
+    const soon = () => {
+        clearTimeout(timer);
+        timer = setTimeout(read, REREAD_DELAY_MS);
+    };
+    watch(() => {
+        const { startDate, endDate, capacity, updatedAt } = sprint() || {};
+        return [startDate, endDate, capacity, updatedAt];
+    }, soon, { deep: true });
+    watch(tasks, soon, { deep: true });
+    onBeforeUnmount(() => clearTimeout(timer));
 }
 
 /* The figures the header speaks for: the team's, or the caller's own when that is all they may read. */

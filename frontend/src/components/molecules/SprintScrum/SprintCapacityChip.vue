@@ -25,11 +25,9 @@
 <script setup>
 import { computed, defineEmits, defineProps, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { headlineOf, isOver, loadLabel, readCapacity, resultLabel } from '@/views/Projects/composables/sprintCapacity';
+import { headlineOf, isOver, loadLabel, readCapacity, rereadOnChange, resultLabel } from '@/views/Projects/composables/sprintCapacity';
 
 defineOptions({ name: 'SprintCapacityChip' });
-
-const REREAD_DELAY_MS = 600;
 
 const props = defineProps({
     sprint: { type: Object, required: true },
@@ -61,16 +59,9 @@ async function read() {
     }
 }
 
-let timer = null;
-const readSoon = () => {
-    clearTimeout(timer);
-    timer = setTimeout(read, REREAD_DELAY_MS);
-};
-
 watch(sprintId, () => { capacity.value = null; read(); }, { immediate: true });
-watch(() => [props.sprint.startDate, props.sprint.endDate, props.sprint.capacity, props.sprint.updatedAt], readSoon, { deep: true });
-watch(() => props.tasks, readSoon, { deep: true });
-onBeforeUnmount(() => { clearTimeout(timer); reads += 1; });
+rereadOnChange({ sprint: () => props.sprint, tasks: () => props.tasks }, read);
+onBeforeUnmount(() => { reads += 1; });
 </script>
 
 <style scoped>
