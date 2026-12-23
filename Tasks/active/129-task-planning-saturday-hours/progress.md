@@ -12,7 +12,7 @@
 
 ## Last step
 
-Fixed on `fix/task-planning-saturday-hours`, checked in a running app and by the owner's manual test. PR open into `staging`.
+Merged as #1908 (15.1.1-beta.5). Nothing left to build.
 
 ## Blockers
 
