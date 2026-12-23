@@ -8,7 +8,7 @@ const { apiRequest, rights, toastError, create, updatePoints, commit } = vi.hois
 vi.mock('@/services', () => ({ apiRequest }));
 vi.mock('@/utils/TaskOperations', () => ({ default: { create, updatePoints } }));
 vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [], 'settings/companyUsers': [], 'settings/getSocketInstance': null, 'projectData/sprints': {} }, state: {}, commit }) }));
-vi.mock('vue-toast-notification', () => ({ useToast: () => ({ error: toastError }) }));
+vi.mock('vue-toast-notification', () => ({ useToast: () => ({ error: toastError, success: vi.fn() }) }));
 vi.mock('vue-i18n', async (original) => ({ ...(await original()), useI18n: () => ({ t: (...args) => enText(...args) }) }));
 vi.mock('@/composable', () => ({
     useCustomComposable: () => ({ checkPermission: (key) => rights.value(key) }),
@@ -18,6 +18,9 @@ vi.mock('@/components/organisms/TaskDetailOverlay/useTaskOverlay', () => ({ open
 
 import { enText } from '../helpers/enText';
 import BacklogView from '@/views/Projects/BacklogView/BacklogView.vue';
+import { runToastAction, undoToast } from '@/composable/useUndoToast';
+import { openTask } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';
+import { firstDay } from '@/components/molecules/SprintScrum/sprintDates';
 import SprintSetupModal from '@/components/molecules/SprintScrum/SprintSetupModal.vue';
 
 const totals = (tasks, points) => ({ tasks, points, minutes: 0, done: 0, donePoints: 0, withoutPoints: 0 });
@@ -97,6 +100,27 @@ describe('"New sprint"', () => {
         expect(wrapper.findComponent({ name: 'SprintSetupModal' }).exists() || wrapper.html().includes('sprint-setup-modal')).toBe(true);
     });
 
+    it('starts today by the reader\'s calendar when no sprint is running or planned', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 9) });
+        plan.suggestedNext = { name: 'Sprint 1', startDate: null, lengthDays: 14, startWeekday: null };
+        await open();
+        await wrapper.find('.bv__new').trigger('click');
+        expect([field('start').element.value, field('end').element.value]).toEqual(['2026-12-23', '2027-01-05']);
+        expect([firstDay(null, 1), firstDay(null, 3), firstDay(new Date(2026, 11, 30), 0)].map((day) => day.toDateString())).toEqual(['Mon Dec 28 2026', 'Wed Dec 23 2026', 'Sun Jan 03 2027']);
+        vi.useRealTimers();
+    });
+
+    it('shows a name with markup in it as text', async () => {
+        await open();
+        answers.list = () => Promise.resolve({ data: { status: true, data: { _id: 'l9', name: '<img src=x onerror=alert(1)>' } } });
+        answers.scrum = () => Promise.resolve({ data: { status: false, statusText: '"<b>S</b>" is still running' } });
+        await wrapper.find('.bv__new').trigger('click');
+        await wrapper.find('.nsf').trigger('submit');
+        await flushPromises();
+        expect(toastError.mock.calls[0][0]).not.toContain('<');
+        expect(toastError.mock.calls[0][0]).toContain('&lt;b&gt;S&lt;/b&gt;');
+    });
+
     it('keeps the form with the reason when the list is refused, and is not offered to a viewer', async () => {
         await open();
         answers.list = () => Promise.resolve({ data: { status: false, isUpgrade: true } });
@@ -136,6 +160,23 @@ describe('filling a section', () => {
         await flushPromises();
         expect(add.find('input').element.value).toBe('Another');
         expect(toastError).toHaveBeenCalledWith('No room.', expect.anything());
+    });
+
+    it('says where a new task is when the section does not show it, and only then', async () => {
+        await open();
+        create.mockResolvedValue({ status: true, id: 't9' });
+        const add = wrapper.find('.bv__pane--backlog .pa');
+        await add.find('input').setValue('Far down');
+        await add.trigger('submit');
+        await flushPromises();
+        expect(undoToast.current.message).toBe('Far down was added, but is not among the tasks shown.');
+        await runToastAction();
+        expect(openTask).toHaveBeenCalledWith(expect.objectContaining({ taskId: 't9', sprintId: 'b1', projectId: 'p1' }));
+        create.mockResolvedValue({ status: true, id: 't1' });
+        await add.find('input').setValue('Near');
+        await add.trigger('submit');
+        await flushPromises();
+        expect(undoToast.current).toBeNull();
     });
 
     it('changes the points and the total at once, and puts both back when refused', async () => {

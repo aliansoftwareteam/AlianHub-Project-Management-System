@@ -28,6 +28,8 @@ const { removeLinksOfTasks } = require('../../../CustomField/helpers/fieldLinkSt
 const { listLeftBy } = require('../taskWritePlacement');
 const { folderForList } = require('../../../Sprints/helpers/folderTree');
 const epicLinks = require('../../../Epics/helpers/epicTaskLink');
+const { sprintState, isCompleted } = require('../../../Sprints/helpers/completedSprint');
+const { CLOSED_SPRINT } = require('../../../Sprints/helpers/planningRules');
 
 const NOT_ITS_PROJECT = 'A task becomes a list of the project it is in.';
 module.exports = {
@@ -213,6 +215,10 @@ module.exports = {
                     }
                     if (!rowOnly && move.ParentTaskId) {
                         reject(new TaskWriteRefusal(400, 'A subtask moves with its parent.', 'SUBTASK_MOVES_WITH_PARENT'));
+                        return;
+                    }
+                    if (!rowOnly && String(move.sprintId) !== String(sprintObj.id) && isCompleted(await sprintState(companyId, sprintObj.id))) {
+                        reject(new TaskWriteRefusal(409, CLOSED_SPRINT));
                         return;
                     }
                     moveTaskArray.push(move);

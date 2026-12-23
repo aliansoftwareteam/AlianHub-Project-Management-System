@@ -1,6 +1,7 @@
 import taskClass from "@/utils/TaskOperations";
 import { defaultStatus } from "@/components/organisms/QuickCreateTask/quickCreateTask";
 import { placedSprint } from "../composables/taskPlacement";
+import { showUndoToast } from "@/composable/useUndoToast";
 import { shiftTotals } from "./planMath";
 
 const reasonOf = (failure) => {
@@ -9,7 +10,7 @@ const reasonOf = (failure) => {
 };
 
 /* Adds a task to a section of the planning screen, and changes the points of one. */
-export function usePlanEdits({ board, project, userData, folderNameOf, t, toast }) {
+export function usePlanEdits({ board, project, userData, folderNameOf, openRow, t, toast }) {
     const complain = (message) => toast.error(message, { position: "top-right" });
 
     /* Whether the task was made. */
@@ -45,6 +46,7 @@ export function usePlanEdits({ board, project, userData, folderNameOf, t, toast 
             statusType: status.type,
             statusKey: status.key,
         };
+        let madeId = "";
         try {
             const made = await taskClass.create({
                 data,
@@ -55,11 +57,16 @@ export function usePlanEdits({ board, project, userData, folderNameOf, t, toast 
             if (made?.isUpgrade) complain(t("Toast.create_task_plan_limit_message").replace("TASK_SPRINT", section.name));
             else if (!made?.status) complain(t("Backlog.add_failed"));
             if (!made?.status) return false;
+            madeId = String(made.id || "");
         } catch (error) {
             complain(reasonOf(error) || t("Backlog.add_failed"));
             return false;
         }
         await board.refresh([section._id]);
+        if (madeId && !board.pageOf(section._id).items.some((task) => task._id === madeId)) {
+            const run = () => openRow({ _id: madeId, ProjectID: _id, sprintId: section._id, folderId: section.folderId });
+            showUndoToast({ message: t("Backlog.added_unseen", { name }), action: { label: t("Backlog.open_added"), run }, wrap: true });
+        }
         return true;
     }
 

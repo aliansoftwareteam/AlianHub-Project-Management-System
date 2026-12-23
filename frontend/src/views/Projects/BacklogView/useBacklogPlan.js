@@ -118,6 +118,8 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
     watch(() => ({ ...filters }), (now, before) => {
         clearTimeout(searchTimer);
         if (!source.value) return;
+        const page = pageOf(source.value._id);
+        if (!page.items.length) page.loaded = false;
         const reload = () => source.value && loadTasks(source.value._id);
         if (now.search !== before.search) searchTimer = setTimeout(reload, SEARCH_WAIT_MS);
         else reload();

@@ -306,7 +306,7 @@
 // PACKAGES
 import { computed, defineComponent, defineEmits, defineProps, inject, onMounted, onUnmounted, ref, watch} from 'vue';
 import { useCustomComposable, useGetterFunctions } from '@/composable';
-import { useToast } from 'vue-toast-notification';
+import { useTextToast } from '@/composable/useTextToast';
 
 // COMPONENTS
 import WasabiIamgeCompp from '@/components/atom/WasabiIamgeCompp/WasabiIamgeCompp.vue';
@@ -353,7 +353,7 @@ const userId = inject("$userId");
 const modalStartDate = ref(null);
 const modalEndDate = ref(null);
 const initialDate = ref(0);
-const $toast = useToast();
+const $toast = useTextToast();
 const {getters, commit} = useStore();
 const route = useRoute()
 const {getUser} = useGetterFunctions()

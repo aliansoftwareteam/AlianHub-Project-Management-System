@@ -64,7 +64,9 @@ const answer = (method, url, body) => {
     }
     if (url.includes('/planning/tasks')) {
         const id = new URL(url, 'http://x').searchParams.get('sprintId');
-        return ok({ items: world.tasks[id], total: world.tasks[id].length, hasMore: false });
+        const wanted = new URL(url, 'http://x').searchParams.get('search') || '';
+        const items = world.tasks[id].filter((row) => row.TaskName.includes(wanted));
+        return ok({ items, total: items.length, hasMore: false });
     }
     return ok({ canListTasks: true, backlog: withTotals(world.backlog), sources: [], sprints: world.sprints.map(withTotals) });
 };
@@ -229,6 +231,33 @@ describe('"Move to…"', () => {
         document.querySelector('.task-menu [data-item="s2"]').click();
         await flushPromises();
         expect(rows('s2')).toEqual(['T1', 'T2']);
+    });
+});
+
+describe('ticks a search has hidden', () => {
+    const search = async (text) => {
+        await wrapper.find('.bv__search').setValue(text);
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        await flushPromises();
+    };
+
+    it('are counted, moved with the rest, and brought back by Undo', async () => {
+        await open();
+        await tick('t1');
+        await tick('t2');
+        await search('T2');
+        expect(rows('b1')).toEqual(['T2']);
+        expect(wrapper.find('.bv__picked').text()).toContain('2 selected');
+        await wrapper.find('.bv__picked [aria-haspopup]').trigger('click');
+        document.querySelector('.task-menu [data-item="s2"]').click();
+        await flushPromises();
+        expect(posted('/tasks/bulk')[0].taskIds.sort()).toEqual(['t1', 't2']);
+        expect(world.tasks.s2.map((row) => row._id).sort()).toEqual(['t1', 't2']);
+        expect([points('b1'), points('s2')]).toEqual(['7', '3']);
+        await runUndo();
+        await flushPromises();
+        expect(world.tasks.s2).toEqual([]);
+        expect(world.tasks.b1.map((row) => row._id).sort()).toEqual(['t1', 't2', 't3', 't4']);
     });
 });
 

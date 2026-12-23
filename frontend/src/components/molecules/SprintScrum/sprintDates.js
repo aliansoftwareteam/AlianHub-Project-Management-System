@@ -32,6 +32,12 @@ export const addDays = (value, days) => {
     return d;
 };
 
+/* The first day a sprint may start: `from`, or today, or the next `weekday` (0 is Sunday) when the project has one. */
+export const firstDay = (from, weekday = null) => {
+    const day = from ? new Date(from) : new Date();
+    return weekday === null ? day : addDays(day, (weekday - day.getDay() + 7) % 7);
+};
+
 /* The preset that covers both dates, or CUSTOM. */
 export const presetFor = (startDate, endDate, whenUnreadable = 7) => {
     const from = fromInputDate(startDate);

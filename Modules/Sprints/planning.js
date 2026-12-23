@@ -61,10 +61,7 @@ const countedByList = (companyId, lists) => MongoDbCrudOpration(companyId, {
 
 const PACE_SPRINTS = 3;
 
-const cadenceOf = async (companyId, projectId) => {
-    const project = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.PROJECTS, data: [{ _id: asId(projectId) }, 'sprintCadence'] }, 'findOne');
-    return (project && project.sprintCadence) || {};
-};
+const projectOf = (companyId, projectId) => MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.PROJECTS, data: [{ _id: asId(projectId) }, 'sprintCadence'] }, 'findOne');
 
 /* The points usually finished, as the velocity report has it; null when no closed sprint can be measured. */
 const paceOf = async (companyId, uid, projectId) => {
@@ -77,16 +74,17 @@ exports.getPlan = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
         const projectId = String(req.query.projectId);
+        const project = await projectOf(companyId, projectId);
+        if (!project) return refuse(res, 404, 'Project not found.');
         const [lists, canListTasks] = await Promise.all([visibleLists(companyId, req.uid, projectId), mayListTasksIn(companyId, req.uid, projectId)]);
-        const [groups, pace, cadence] = await Promise.all([
+        const [groups, pace] = await Promise.all([
             canListTasks && lists.length ? countedByList(companyId, lists) : [],
             canListTasks ? paceOf(companyId, req.uid, projectId) : null,
-            cadenceOf(companyId, projectId),
         ]);
         return res.send({
             status: true,
             statusText: 'Plan fetched.',
-            data: { canListTasks, pace, suggestedNext: suggestedSprint(lists, cadence), ...planOf(lists, canListTasks ? groups || [] : null) },
+            data: { canListTasks, pace, suggestedNext: suggestedSprint(lists, project.sprintCadence), ...planOf(lists, canListTasks ? groups || [] : null) },
         });
     } catch (error) {
         logger.error(`ERROR in sprint planning: ${error.message}`);

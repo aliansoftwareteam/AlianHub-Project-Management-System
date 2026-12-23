@@ -75,7 +75,7 @@ describe('the backlog tab', () => {
         expect(wrapper.find('[data-section="s1"]').text()).toContain('Ship it');
         expect(wrapper.find('[data-section="s1"] .ptot').text()).toContain('1h 30m');
         expect(rowsIn('[data-section="s1"]')).toEqual(['Task 1', 'Task 2']);
-        expect(wrapper.find('[data-section="s2"]').text()).toContain('No tasks in this sprint yet');
+        expect(wrapper.find('[data-section="s2"]').text()).toContain('Drop tasks here');
         expect(wrapper.find('.bv__hidden').text()).toBe('2 finished tasks are not shown');
     });
 
@@ -101,6 +101,11 @@ describe('the backlog tab', () => {
         await vi.advanceTimersByTimeAsync(300);
         await flushPromises();
         expect(wrapper.find('.bv__pane--backlog').text()).toContain('Nothing matches');
+        await search.setValue('');
+        expect(wrapper.find('.bv__pane--backlog').text()).not.toContain('The backlog is empty');
+        await vi.advanceTimersByTimeAsync(300);
+        await flushPromises();
+        expect(rowsIn('.bv__pane--backlog')).toHaveLength(50);
         vi.useRealTimers();
     });
 

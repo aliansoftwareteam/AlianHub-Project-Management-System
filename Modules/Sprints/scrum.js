@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const logger = require('../../Config/loggerConfig');
+const { scheduleReconciliation } = require('../Tasks/helpers/reconcileTaskCount');
 const HandleHistoryref = require('../Tasks/helpers/helper');
 const { addSprintFun } = require('./controller');
 const { announceList } = require('./helpers/listEvents');
@@ -557,6 +558,46 @@ async function resolveDestination(companyId, sprint, plan, body) {
     return { target: stamped || created.data, created: true };
 }
 
+/* Moves unfinished tasks of a sprint, with their subtasks, into `target`. */
+async function carryOver(companyId, plan, target, tasks, actor) {
+    // Required here rather than at the top: a require cycle runs
+    // Sprints -> Tasks -> Sprints, and pulling the task layer in at
+    // module load would hand back a half-built export.
+    const { taskMongo } = require('../Tasks/helpers/task_class_Mongo');
+    return taskMongo.bulkMove({
+        companyId,
+        userData: actor,
+        taskIds: tasks.map((t) => String(t._id)),
+        sprintObj: {
+            id: String(target._id),
+            name: target.name || '',
+            folderId: target.folderId ? String(target.folderId) : null,
+            folderName: '',
+        },
+        projectData: {
+            id: String(plan.project._id),
+            ProjectName: plan.project.ProjectName || '',
+            ProjectCode: plan.project.ProjectCode || '',
+        },
+    });
+}
+
+/* Tasks someone moved in between the plan of a completion and its close. The sprint is closed already, so a failure
+   here is logged and does not undo it. */
+async function carryLateTasks(companyId, sprint, plan, target, body) {
+    try {
+        const late = rules.splitByDone(await scopeTasks(companyId, sprint._id)).notDone;
+        if (!late.length) return;
+        let to = target || (await resolveDestination(companyId, sprint, plan, body)).target;
+        if (!to) to = (await resolveDestination(companyId, sprint, plan, { ...body, incompleteDestination: 'backlog' })).target;
+        if (!to) throw new Error('there is no list for them');
+        await carryOver(companyId, plan, to, late, body.actor);
+        scheduleReconciliation(companyId, [sprint._id, to._id]);
+    } catch (error) {
+        logger.error(`completeSprint ${sprint._id}, tasks that came in late: ${error.message}`);
+    }
+}
+
 /* POST /api/v2/sprints/complete
    body: { sprintId, incompleteDestination: 'next' | '<sprintId>', createNext?, userData? } */
 exports.completeSprint = async (req, res) => {
@@ -587,38 +628,15 @@ exports.completeSprint = async (req, res) => {
         if (!actor) return fail(res, 'Could not identify who is completing this sprint. Sign in again and retry.');
 
         let movedTo = null;
+        let target = null;
         let moveSummary = { updated: 0, skipped: 0, errors: 0 };
 
         if (plan.notDone.length) {
             const destination = await resolveDestination(companyId, sprint, plan, { ...body, actor });
             if (destination.error) return fail(res, destination.error);
 
-            const target = destination.target;
-            // Required here rather than at the top: a require cycle runs
-            // Sprints -> Tasks -> Sprints, and pulling the task layer in at
-            // module load would hand back a half-built export.
-            const { taskMongo } = require('../Tasks/helpers/task_class_Mongo');
-
-            // bulkMove carries a parent's subtasks with it, so nothing orphans in
-            // the sprint that just closed. It used to need isSubTask: true here;
-            // bulk move now does it unconditionally, because a subtask in a
-            // different sprint from its parent renders in neither.
-            const result = await taskMongo.bulkMove({
-                companyId,
-                userData: actor,
-                taskIds: plan.notDone.map((t) => String(t._id)),
-                sprintObj: {
-                    id: String(target._id),
-                    name: target.name || '',
-                    folderId: target.folderId ? String(target.folderId) : null,
-                    folderName: '',
-                },
-                projectData: {
-                    id: String(plan.project._id),
-                    ProjectName: plan.project.ProjectName || '',
-                    ProjectCode: plan.project.ProjectCode || '',
-                },
-            });
+            target = destination.target;
+            const result = await carryOver(companyId, plan, target, plan.notDone, actor);
 
             moveSummary = (result && result.totals) || moveSummary;
             movedTo = { sprintId: String(target._id), name: target.name || '', created: destination.created === true };
@@ -647,6 +665,7 @@ exports.completeSprint = async (req, res) => {
             state: rules.STATE_ACTIVE,
         }, { state: rules.STATE_CLOSED, closeReport });
         if (!closed) return fail(res, 'This sprint was just completed somewhere else.');
+        await carryLateTasks(companyId, sprint, plan, target, { ...body, actor });
 
         HandleHistoryref.HandleHistory('project', companyId, String(sprint.projectId), null, {
             key: 'Sprint_Completed',

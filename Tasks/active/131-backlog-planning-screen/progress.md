@@ -7,7 +7,7 @@
 - [x] PR 3: sprint actions, add task, points, velocity hint (R12–R16)
 
 ## Last step
-All three parts built on `feat/backlog-planning-screen`.
+All three parts built on `feat/backlog-planning-screen`, then tested as a whole; the seven faults found are fixed.
 
 ## Blockers
 None.
@@ -32,3 +32,17 @@ None.
   - The suggested dates are counted from the moment the last sprint ends, not from the server's midnight, so a server in another time zone does not suggest a day of the last sprint.
   - The dates of the new form and of the sprint settings share `sprintDates.js`.
 - Seen in Chrome on a throwaway database: desktop, dark and 390 px. A bulk move of 12 tasks answered in about 0.4 s.
+- Tested as a whole (server rules, tenants, load with 2,000 tasks, races, keyboard, touch, two people). Seven faults found and fixed:
+  - Completing a sprint while tasks were being moved into it left them open in the closed sprint. A bulk move now stops when its sprint closes and puts back what landed there; completing looks once more for unfinished tasks after it closes. Such tasks are reported as skipped with `sprint-completed`.
+  - A list or sprint name, or an answer of the server holding one, was shown as HTML in toasts. `useTextToast` escapes it on the backlog, in the list menu, the sprint settings and the sprint list. Other screens that toast names still use the library directly.
+  - Ticked tasks hidden by a search were counted but not moved. They now move, and Undo brings them back.
+  - A task added to a section with more tasks than it shows was nowhere to be seen. A toast now says so and opens it.
+  - The first sprint could be suggested for yesterday when the browser is behind the server. The server gives a first free moment or nothing, and the browser picks the day, also for the project's own weekday.
+  - The planning read answered 200 for a project that does not exist. It is 404 now.
+  - Three tests of the view catalogue still counted 21 views; there are 22.
+- Read the whole PRD again against the code. All 16 requirements were there; two details were not and now are:
+  - An empty sprint invites a drop ("Drop tasks here"), as N2 asks.
+  - A completed sprint takes no task from the task's own Move either (section 5), not only from a bulk move. The Move dialog shows the reason; before, it stayed silent when a move was refused.
+- Measured on a throwaway database with 2,000 tasks and 10 sprints: plan p95 38 ms, a page of tasks p95 under 75 ms, first numbering 1.0 s, a bulk move of 12 tasks 1.2 s and of 50 tasks 2.1 s.
+- The screen was 9 px too tall, under the empty filter bar: the bar of the ticked tasks was cut off, and the click on "Move to…" scrolled the page, which closed the menu. The screen takes the room that is left now.
+- A recorded walk through the screen showed three more faults, fixed: the dates in a sprint's header were hidden on screens of 1440 px and less (R5); clearing a search showed "The backlog is empty" for a moment; the bar of the ticked tasks pushed the rows down at the first tick, so the next click hit another row. The bar is at the foot of the screen now.

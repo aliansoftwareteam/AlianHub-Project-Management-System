@@ -81,7 +81,7 @@ export default { name: 'SprintSetupModal' };
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, defineProps, defineEmits } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useToast } from 'vue-toast-notification';
+import { useTextToast } from '@/composable/useTextToast';
 import { apiRequest } from '@/services';
 import { CUSTOM, DURATIONS, addDays, dateProblem, fromInputDate, presetFor, toInputDate } from './sprintDates';
 
@@ -91,7 +91,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'saved']);
 
 const { t } = useI18n();
-const $toast = useToast();
+const $toast = useTextToast();
 
 const sprintName = computed(() => props.sprint?.name || '');
 

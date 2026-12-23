@@ -55,7 +55,7 @@ export function usePlanMoves({ board, project, mayRank, userData, nameOf, t, toa
         from.filter((section) => section._id !== to._id).forEach((section) => {
             const page = board.pageOf(section._id);
             const leaving = page.items.filter((task) => ids.has(task._id));
-            board.setTotals(section._id, shiftTotals(section, leaving, -1));
+            board.setTotals(section._id, shiftTotals(section, tasks.filter((task) => task.sprintId === section._id), -1));
             Object.assign(page, { items: page.items.filter((task) => !ids.has(task._id)), total: page.total - leaving.length });
         });
         const page = board.pageOf(to._id);
@@ -83,8 +83,9 @@ export function usePlanMoves({ board, project, mayRank, userData, nameOf, t, toa
         }
     }
 
-    async function undo(moved, snapshot, to) {
-        const bySource = snapshot.map(({ id, page }) => ({ section: sectionOf(id), page, taskIds: page.items.map((task) => task._id).filter((taskId) => moved.has(taskId)) }))
+    async function undo(moved, snapshot, to, hidden) {
+        const heldBy = (id, page) => [...page.items, ...hidden.filter((task) => task.sprintId === id)].map((task) => task._id);
+        const bySource = snapshot.map(({ id, page }) => ({ section: sectionOf(id), page, taskIds: heldBy(id, page).filter((taskId) => moved.has(taskId)) }))
             .filter(({ section, taskIds }) => section && section._id !== to._id && taskIds.length);
         await held([to, ...bySource.map(({ section }) => section)], async () => {
             for (const { section, page, taskIds } of bySource) {
@@ -99,11 +100,12 @@ export function usePlanMoves({ board, project, mayRank, userData, nameOf, t, toa
         });
     }
 
-    /* `anchor` is { beforeId } or { afterId }; without one the tasks go last. */
-    async function move(taskIds, toId, anchor = {}) {
+    /* `anchor` is { beforeId } or { afterId }; without one the tasks go last. `hidden` are the tasks among `taskIds` that no
+     * section shows now, because of a search. */
+    async function move(taskIds, toId, anchor = {}, hidden = []) {
         const to = sectionOf(toId);
-        const from = [...new Set(taskIds.map(holding).filter(Boolean))];
-        const tasks = from.flatMap((section) => board.pageOf(section._id).items).filter((task) => taskIds.includes(task._id) && !task.archived);
+        const from = [...new Set([...taskIds.map(holding), ...hidden.map((task) => sectionOf(task.sprintId))].filter(Boolean))];
+        const tasks = [...from.flatMap((section) => board.pageOf(section._id).items), ...hidden].filter((task) => taskIds.includes(task._id) && !task.archived);
         if (!to || !tasks.length) return;
         const crossing = tasks.filter((task) => task.sprintId !== toId).map((task) => task._id);
         const touched = [...new Set([...from, to])];
@@ -120,7 +122,7 @@ export function usePlanMoves({ board, project, mayRank, userData, nameOf, t, toa
                 const gone = crossing.filter((id) => moved.has(id));
                 if (!gone.length) putBack(snapshot);
                 if (report) complain(report);
-                if (gone.length) announceMove(gone, to, () => undo(new Set(gone), snapshot, to), { quiet: Boolean(report) });
+                if (gone.length) announceMove(gone, to, () => undo(new Set(gone), snapshot, to, hidden), { quiet: Boolean(report) });
             }
             if (!landed.length || !mayRank()) return;
             const ranked = await sendRank(toId, landed, anchor);

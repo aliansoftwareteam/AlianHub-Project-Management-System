@@ -46,10 +46,10 @@ describe('056-project-view-catalogue', () => {
         const ctx = contextFor([PARTIAL, EMPTY]);
         await migration.up(ctx);
 
-        expect(ctx.companies[PARTIAL]).toEqual({ ok: true, added: 18 });
-        expect(ctx.companies[EMPTY]).toEqual({ ok: true, added: 21 });
-        expect(rows(PARTIAL)).toHaveLength(21);
-        expect(rows(EMPTY)).toHaveLength(21);
+        expect(ctx.companies[PARTIAL]).toEqual({ ok: true, added: 19 });
+        expect(ctx.companies[EMPTY]).toEqual({ ok: true, added: 22 });
+        expect(rows(PARTIAL)).toHaveLength(22);
+        expect(rows(EMPTY)).toHaveLength(22);
         expect(rows(PARTIAL).find((row) => row.keyName === 'ProjectListView')).toEqual(LIST);
         expect(rows(PARTIAL).find((row) => row.keyName === 'ProjectDashboard')).toEqual(DASHBOARD);
         expect(removeCache).toHaveBeenCalledWith(`ProjectTabs:${PARTIAL}`);

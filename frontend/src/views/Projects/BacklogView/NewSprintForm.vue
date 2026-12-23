@@ -34,7 +34,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
-import { CUSTOM, DURATIONS, addDays, dateProblem, fromInputDate, toInputDate } from '@/components/molecules/SprintScrum/sprintDates';
+import { CUSTOM, DURATIONS, addDays, dateProblem, firstDay, fromInputDate, toInputDate } from '@/components/molecules/SprintScrum/sprintDates';
 import { createSprint } from './createSprint';
 
 defineOptions({ name: 'NewSprintForm' });
@@ -42,7 +42,7 @@ defineOptions({ name: 'NewSprintForm' });
 const props = defineProps({
     companyId: { type: String, default: '' },
     projectId: { type: String, required: true },
-    /** { name, startDate, lengthDays } from the server. */
+    /** { name, startDate, lengthDays, startWeekday } from the server; no startDate means today. */
     suggestion: { type: Object, default: null },
 });
 /* `half` carries a list that was made but could not be turned into a sprint, and the reason. */
@@ -56,7 +56,7 @@ const store = useStore();
 const nameField = ref(null);
 const name = ref(props.suggestion?.name || '');
 const goal = ref('');
-const startDate = ref(toInputDate(props.suggestion?.startDate) || toInputDate(new Date()));
+const startDate = ref(toInputDate(firstDay(props.suggestion?.startDate, props.suggestion?.startWeekday ?? null)));
 const lengthDays = props.suggestion?.lengthDays || 7;
 const endDate = ref(toInputDate(addDays(fromInputDate(startDate.value), lengthDays - 1)));
 const days = ref(DURATIONS.some((option) => option.days === lengthDays) ? lengthDays : CUSTOM);

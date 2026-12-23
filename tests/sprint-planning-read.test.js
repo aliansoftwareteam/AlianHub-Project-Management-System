@@ -71,6 +71,10 @@ describe('GET /api/v2/sprints/planning', () => {
         expect(read.sources.map((row) => row.name)).toEqual(['Open list', 'Private list']);
     });
 
+    it('is 404 for a project that does not exist', async () => {
+        expect((await callRoute(PLAN, { as: OWNER, query: { projectId: id(999) } })).statusCode).toBe(404);
+    });
+
     it('counts a whole sprint as the commitment of its start does', async () => {
         const list = sprint(10, 'Sprint 8', { startDate: new Date(), endDate: new Date(Date.now() + 7 * DAY) });
         for (let i = 0; i < 60; i += 1) task(list, { points: 2, totalEstimatedTime: 30 });

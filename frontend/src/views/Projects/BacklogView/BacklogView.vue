@@ -7,11 +7,6 @@
         <p v-else-if="!plan" class="bv__note ah-muted" role="status">{{ $t('Backlog.loading') }}</p>
         <p v-else-if="!plan.canListTasks" class="bv__note ah-muted">{{ $t('Backlog.no_access') }}</p>
         <template v-else>
-            <div v-if="ticked.list.value.length" class="bv__picked" role="region" :aria-label="$t('Backlog.selection')">
-                <span>{{ $t('Backlog.selected', { count: ticked.list.value.length }, ticked.list.value.length) }}</span>
-                <TaskMenuPopup :items="places('')" :label="$t('Backlog.move_selected')" trigger-class="ah-btn ah-btn--secondary ah-btn--sm" @choose="movePicked">{{ $t('Backlog.move_to') }}</TaskMenuPopup>
-                <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="ticked.clear()">{{ $t('Backlog.clear_selection') }}</button>
-            </div>
             <div class="bv__panes">
                 <section class="bv__pane bv__pane--backlog" :aria-label="$t('Backlog.backlog')">
                     <header class="bv__head">
@@ -83,11 +78,16 @@
                                 <p v-if="sprint.goal" class="ah-small bv__goal">{{ sprint.goal }}</p>
                                 <PlanTotals :totals="sprint.totals" :pace="plan.pace ?? null" sprint />
                             </header>
-                            <PlanTasks v-if="!folded.has(sprint._id)" v-bind="tasksOf(sprint)" :empty="$t('Backlog.sprint_empty')" v-on="tasksEvents(sprint)" />
+                            <PlanTasks v-if="!folded.has(sprint._id)" v-bind="tasksOf(sprint)" :empty="$t(canMove ? 'Backlog.sprint_drop_here' : 'Backlog.sprint_empty')" v-on="tasksEvents(sprint)" />
                             <PlanAdd v-if="canAdd && !folded.has(sprint._id)" :place="sprint.name" :add="(name) => addTask(sprint, name)" />
                         </article>
                     </div>
                 </section>
+            </div>
+            <div v-if="ticked.list.value.length" class="bv__picked" role="region" :aria-label="$t('Backlog.selection')">
+                <span>{{ $t('Backlog.selected', { count: ticked.list.value.length }, ticked.list.value.length) }}</span>
+                <TaskMenuPopup :items="places('')" :label="$t('Backlog.move_selected')" trigger-class="ah-btn ah-btn--secondary ah-btn--sm" @choose="movePicked">{{ $t('Backlog.move_to') }}</TaskMenuPopup>
+                <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="ticked.clear()">{{ $t('Backlog.clear_selection') }}</button>
             </div>
         </template>
         <SprintSetupModal v-if="settingUp" :sprint="settingUp" @close="settingUp = null" @saved="(saved) => sprintChanged(store, saved)" />
@@ -98,7 +98,7 @@
 <script setup>
 import { computed, defineAsyncComponent, inject, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useToast } from 'vue-toast-notification';
+import { useTextToast } from '@/composable/useTextToast';
 import { useStore } from 'vuex';
 import { useCustomComposable, useGetterFunctions } from '@/composable';
 import { SEARCH_TEXT_MAX } from '@/utils/searchText';
@@ -139,7 +139,7 @@ const { getters } = store;
 const { checkPermission } = useCustomComposable();
 const { getUser } = useGetterFunctions();
 const { t } = useI18n();
-const toast = useToast();
+const toast = useTextToast();
 const companyId = inject('$companyId', ref(''));
 const userId = inject('$userId', ref(''));
 
@@ -188,7 +188,10 @@ const { move, busy, said, say, holding, folderNameOf } = usePlanMoves({
 });
 live = usePlanLive({ projectId, sectionIds: () => shown.value.map((section) => section._id), holding, busy: () => busy.value, refresh: board.refresh });
 
-const { addTask, setPoints } = usePlanEdits({ board, project: () => props.projectData, userData, folderNameOf, t, toast });
+watch(() => source.value?._id, (now, before) => { if (before) ticked.clear(); });
+
+const openRow = (task) => openTask({ companyId: companyId.value, projectId: task.ProjectID, sprintId: task.sprintId, folderId: task.folderId, taskId: task._id });
+const { addTask, setPoints } = usePlanEdits({ board, project: () => props.projectData, userData, folderNameOf, openRow, t, toast });
 
 const adding = ref(false);
 const settingUp = ref(null);
@@ -216,15 +219,18 @@ const ordersIn = (sectionId) => canRank.value && !(filtered.value && sectionId =
 /* Every ticked row goes along with a ticked one, in the order they are on the screen. */
 const carriedWith = (taskId) => {
     if (!ticked.has(taskId)) return [taskId];
-    return shown.value.flatMap((section) => pageOf(section._id).items).map((task) => task._id).filter(ticked.has);
+    const onScreen = shown.value.flatMap((section) => pageOf(section._id).items).map((task) => task._id).filter(ticked.has);
+    return [...new Set([...onScreen, ...ticked.list.value])];
 };
+const hiddenAmong = (ids) => ticked.tasks().filter((task) => ids.includes(task._id) && !holding(task._id));
 
 function drop(sectionId, { taskId, index }) {
     const ids = carriedWith(taskId);
     const page = pageOf(sectionId);
     const items = page.items.filter((task) => task._id !== taskId);
+    const hidden = hiddenAmong(ids);
     ticked.clear();
-    move(ids, sectionId, ordersIn(sectionId) ? anchorAt(items, ids, index, page) : {});
+    move(ids, sectionId, ordersIn(sectionId) ? anchorAt(items, ids, index, page) : {}, hidden);
 }
 
 const places = (fromId) => [
@@ -237,8 +243,9 @@ const focusMoved = (taskId) => nextTick(() => document.querySelector(`[data-task
 async function choose(fromId, { taskId, place }) {
     if (place !== TO_TOP && place !== TO_BOTTOM) {
         const ids = carriedWith(taskId);
+        const hidden = hiddenAmong(ids);
         ticked.clear();
-        const done = move(ids, place);
+        const done = move(ids, place, {}, hidden);
         focusMoved(taskId);
         await done;
         return;
@@ -259,7 +266,7 @@ const chipOf = (sprint) => ({ ...sprint, isScrum: true, state: sprint.state === 
 
 const tasksOf = (section) => ({ sectionId: section._id, page: pageOf(section._id), projectData: props.projectData, canMove: canMove.value, canOrder: ordersIn(section._id), canSize: canSize.value, places, ticked });
 const tasksEvents = (section) => ({
-    open: (task) => openTask({ companyId: companyId.value, projectId: task.ProjectID, sprintId: task.sprintId, folderId: task.folderId, taskId: task._id }),
+    open: openRow,
     more: () => loadTasks(section._id, { more: true }),
     retry: () => loadTasks(section._id),
     drop: (change) => drop(section._id, change),
@@ -269,10 +276,11 @@ const tasksEvents = (section) => ({
 </script>
 
 <style scoped>
-.bv { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--canvas); color: var(--ink); font: var(--text-small); }
+:global(.list-view-body:has(> .bv)) { display: flex; flex-direction: column; }
+.bv { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; background: var(--canvas); color: var(--ink); font: var(--text-small); }
 .bv__note { display: flex; align-items: center; gap: 10px; margin: 0; padding: 16px; }
 .bv__panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; flex: 1; min-height: 0; padding: 12px; }
-.bv__picked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--hairline); background: var(--brand-tint); }
+.bv__picked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--hairline); background: var(--brand-tint); }
 .bv__order-off { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--hairline); }
 .bv__pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); overflow: hidden; }
 .bv__pane--sprints { border: 0; background: none; border-radius: 0; }
@@ -289,6 +297,7 @@ const tasksEvents = (section) => ({
 .bv__card { flex: none; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); overflow: hidden; }
 .bv__card-head { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--hairline); background: var(--surface-2); }
 .bv__card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.bv__card-top :deep(.ssc__range), .bv__card-top :deep(.ssc__days) { display: inline; }
 .bv__fold { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: var(--text-body); font-weight: var(--fw-title); text-align: start; cursor: pointer; }
 .bv__fold:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 .bv__card-name { overflow-wrap: anywhere; }
@@ -299,8 +308,9 @@ const tasksEvents = (section) => ({
 .bv__hidden { margin: 0; padding: 10px 12px; }
 
 @media (max-width: 767px) {
-    .bv { height: auto; overflow: visible; }
-    .bv__picked { position: sticky; top: 0; z-index: 2; }
+    :global(.list-view-body:has(> .bv)) { display: block; }
+    .bv { overflow: visible; }
+    .bv__picked { position: sticky; bottom: 0; z-index: 2; }
     .bv__panes { grid-template-columns: minmax(0, 1fr); height: auto; padding: 8px; }
     .bv__pane { overflow: visible; }
     .bv__pane--sprints { order: -1; }

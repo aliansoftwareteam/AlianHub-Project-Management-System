@@ -58,19 +58,18 @@ describe('the suggested sprint', () => {
         const lists = [{ _id: 'a', name: 'Sprint 7', isScrum: true, endDate: '2026-12-10' }, { _id: 'b', name: 'Sprint 8', isScrum: true, endDate: '2026-12-30T23:59:59.999Z' }, { _id: 'c', name: 'Ideas' }];
         const next = suggestedSprint(lists, { lengthDays: 14 }, now);
         expect(next.name).toBe('Sprint 9');
-        expect([next.startDate.toISOString(), next.endDate.toISOString()]).toEqual(['2026-12-31T00:00:00.000Z', '2027-01-13T23:59:59.999Z']);
+        expect([next.startDate.toISOString(), next.lengthDays]).toEqual(['2026-12-31T00:00:00.000Z', 14]);
     });
 
-    it('starts on the project\'s own weekday, at the hour the last one ended', () => {
+    it('names the project\'s own weekday and leaves the day to the reader', () => {
         const next = suggestedSprint([{ _id: 'a', name: 'Sprint 7', isScrum: true, endDate: '2026-12-30T18:29:59.999Z' }], { lengthDays: 7, startWeekday: 1 }, now);
-        expect(next.startDate.toISOString()).toMatch(/T18:30:00.000Z$/);
-        expect(next.startDate.getDay()).toBe(1);
+        expect([next.startDate.toISOString(), next.startWeekday]).toEqual(['2026-12-30T18:30:00.000Z', 1]);
     });
 
-    it('skips a name that is taken, and starts no earlier than now after a sprint long over', () => {
+    it('skips a name that is taken, and gives no day after a sprint long over', () => {
         const next = suggestedSprint([{ _id: 'a', name: 'Sprint 7', isScrum: true, endDate: '2026-01-10' }, { _id: 'b', name: 'sprint 8' }], {}, now);
         expect(next.name).toBe('Sprint 9');
-        expect(new Date(next.endDate).getTime()).toBeGreaterThan(now.getTime());
+        expect(next.startDate).toBeNull();
     });
 
     it('comes with the plan and does not tell of a sprint the person cannot see', async () => {
