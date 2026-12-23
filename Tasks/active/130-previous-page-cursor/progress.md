@@ -11,12 +11,12 @@
 - [x] Run the unit and conventions suites
 - [x] Scale probe: backward query plan with up to 200 projects (AC-14), on a local MongoDB
 - [x] Live check: both servers, the Everything view and `prevCursor` through the running API
-- [ ] Commit and open the PR into `staging`
-- [ ] Docs PR into `staging` after merge: `npm run api:doc`, commit `docs/API.md`, `npm run version:log`
+- [x] Commit and open the PR into `staging` — #1909 `48dd55cc` (15.2.0-beta.7)
+- [x] Docs PR into `staging` after merge: `npm run api:doc`, commit `docs/API.md`, `npm run version:log`
 
 ## Last step
 
-Built, tested and checked against a running server and MongoDB; committed on `feat/my-work`. Left: the PR into `staging`, and the docs PR after merge.
+Merged as #1909 (15.2.0-beta.7), docs PR done. Nothing left to build.
 
 ## Blockers
 

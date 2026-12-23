@@ -14,9 +14,10 @@
 - [x] Unit + conventions suite green (apart from Windows-only failures, see log)
 - [x] Integration suite green against a throwaway mongod (171/180 locally; the rest Windows/no-frontend-build only)
 - [x] Smoke: agenda jobs (incl. rows hokify wrote), agent checkpoints (incl. ones 1.4.1 wrote), migrations
-- [ ] PR into staging opened and green
-- [ ] Docker workflow dispatched on the branch; scan passes; link on the PR
-- [ ] After merge: `npm run version:log`, BETA-LOG committed in the docs PR
+- [x] PR into staging opened and green — #1905 `91b30f43` (15.1.1-beta.4)
+- [x] Docker workflow dispatched on the branch; scan passes (run 49754488014)
+- [x] After merge: `npm run version:log`, BETA-LOG committed in the docs PR
+- [ ] Staging server checked by hand: automations, scheduled jobs and agent runs
 
 ## Update pipeline audit
 
@@ -38,7 +39,7 @@ aggregation-only operators (`$setUnion`, `$literal`, `$concatArrays`, `$cond`, `
 
 ## Last step
 
-Code, tests and smoke checks done; committing and opening the PR into staging.
+Merged as #1905 (15.1.1-beta.4). The staging server first ran it on 2026-12-23. Left: the hand check there before release.
 
 ## Blockers
 
@@ -89,3 +90,6 @@ None.
     converted a hex `ProjectId` to ObjectId, left `''` alone, kept `updatedAt`. `verify`: 19 pass, 0 fail.
     A second `up` on that existing database: "Nothing to do".
 - Lint on every changed file: 0 errors (33 existing warnings).
+
+### 2026-12-23
+- The staging deploy restarted another PM2 process, so the server kept running the code from before this change until #1912 (15.2.0-beta.9). It then started on Node 24 and connected to every workspace's database.

@@ -35,7 +35,7 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
   - [x] 3.6 Tests; lint, `i18n:check`, `style:check`
   - [x] 3.7 Checked in the running app (AC-3.1, 3.2, 3.3, 3.4)
   - [x] 3.8 Senior test pass: code review, attack script on a real server, fixes with tests
-- [ ] Docs PR into staging for PR 0–3 (`npm run version:log`, `npm run api:doc`)
+- [x] Docs PR into staging for PR 0–3 (`npm run version:log`, `npm run api:doc`)
 - [x] PR 4 `feat(epics): group by epic and bulk set` (committed on `feat/epics`, not pushed)
   - [x] 4.1 `POST /api/v2/epics/assign-many` (`bulkController.js`), limit before the guard, agent action `epic.assign`
   - [x] 4.2 `EPIC_GROUP` in `viewSettings.js`, "Epic" in `groupByOptions.js`, `epicGroups.js`
@@ -54,11 +54,11 @@ Steps follow section 14 of `task.md`. Tick a step only when its "Done when" chec
   - [x] 6.2 Project duplicate copies the live epics and keeps each task in its epic
   - [x] 6.3 Tests `epic-history`, `epic-duplicate`; help article
   - [x] 6.4 Checked in the running app (AC-6.1, 6.2)
-- [ ] Docs PR into staging for PR 4–6
+- [x] Docs PR into staging for PR 4–6
 
 ## Last step
 
-PR 0 committed on `feat/epics` (`d247c67d4`), PR 1 as `fcf981c71` plus a fix commit from the senior test pass. PR 1 is checked in the running app on a throwaway database and AC-1.1 is confirmed; the last PR 1 gaps (N1's List | Timeline switch, the 404 message, the 13.1 list budget) are closed in a third commit. PR 2 (filter and column by epic, epic follows the project) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 at Prinsa's order as `feat(epics): filter and column by epic`, not pushed. PR 3 (epic detail page: tasks, summary, members, links, description, and the task index with migration 092) is built, tested, put through a senior test pass (review, attack script on a real server, fixes) and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epic detail page`, with the help article the PRD asks for after PR 3 as `docs(guide): epics`; not pushed. PR 4 (group by epic in List and Board, `assign-many`, "Set epic" in the bulk bar) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): group by epic and bulk set`, not pushed. PR 5 (timeline zoom, drag and resize) is built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18 as `feat(epics): epics timeline`, not pushed. A gap pass over PR 0–5 and PR 6 (task history and project duplicate) are built, tested and checked in the running app on a throwaway database; committed on `feat/epics` on 2026-12-18, not pushed. The fixes of the senior test pass on PR 6, and the history line of a task that leaves its epic with its project, are committed on `feat/epics` on 2026-12-18, not pushed. Every requirement in section 8 is built. Next: Prinsa pushes and merges, then the docs PR into staging.
+PR 0–6 merged with task 136 as #1911 `ea212292` (15.2.0-beta.8), docs PR done. Left: the hand test on the staging server listed in #1911.
 
 ## Blockers
 
