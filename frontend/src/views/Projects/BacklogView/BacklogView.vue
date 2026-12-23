@@ -7,89 +7,96 @@
         <p v-else-if="!plan" class="bv__note ah-muted" role="status">{{ $t('Backlog.loading') }}</p>
         <p v-else-if="!plan.canListTasks" class="bv__note ah-muted">{{ $t('Backlog.no_access') }}</p>
         <template v-else>
-        <div v-if="ticked.list.value.length" class="bv__picked" role="region" :aria-label="$t('Backlog.selection')">
-            <span>{{ $t('Backlog.selected', { count: ticked.list.value.length }, ticked.list.value.length) }}</span>
-            <TaskMenuPopup :items="places('')" :label="$t('Backlog.move_selected')" trigger-class="ah-btn ah-btn--secondary ah-btn--sm" @choose="movePicked">{{ $t('Backlog.move_to') }}</TaskMenuPopup>
-            <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="ticked.clear()">{{ $t('Backlog.clear_selection') }}</button>
-        </div>
-        <div class="bv__panes">
-            <section class="bv__pane bv__pane--backlog" :aria-label="$t('Backlog.backlog')">
-                <header class="bv__head">
-                    <div class="bv__title">
-                        <h2 class="ah-h3">{{ source && !source.isBacklog ? source.name : $t('Backlog.backlog') }}</h2>
-                        <select v-if="plan.sources.length" class="ah-input bv__pick bv__source" :value="source?._id || ''" :aria-label="$t('Backlog.source')" @change="chooseSource($event.target.value)">
-                            <option v-if="!source" value="" disabled>{{ $t('Backlog.choose_source') }}</option>
-                            <option v-for="section in sources" :key="section._id" :value="section._id">{{ section.isBacklog ? $t('Backlog.backlog') : section.name }}</option>
-                        </select>
+            <div v-if="ticked.list.value.length" class="bv__picked" role="region" :aria-label="$t('Backlog.selection')">
+                <span>{{ $t('Backlog.selected', { count: ticked.list.value.length }, ticked.list.value.length) }}</span>
+                <TaskMenuPopup :items="places('')" :label="$t('Backlog.move_selected')" trigger-class="ah-btn ah-btn--secondary ah-btn--sm" @choose="movePicked">{{ $t('Backlog.move_to') }}</TaskMenuPopup>
+                <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="ticked.clear()">{{ $t('Backlog.clear_selection') }}</button>
+            </div>
+            <div class="bv__panes">
+                <section class="bv__pane bv__pane--backlog" :aria-label="$t('Backlog.backlog')">
+                    <header class="bv__head">
+                        <div class="bv__title">
+                            <h2 class="ah-h3">{{ source && !source.isBacklog ? source.name : $t('Backlog.backlog') }}</h2>
+                            <select v-if="plan.sources.length" class="ah-input bv__pick bv__source" :value="source?._id || ''" :aria-label="$t('Backlog.source')" @change="chooseSource($event.target.value)">
+                                <option v-if="!source" value="" disabled>{{ $t('Backlog.choose_source') }}</option>
+                                <option v-for="section in sources" :key="section._id" :value="section._id">{{ section.isBacklog ? $t('Backlog.backlog') : section.name }}</option>
+                            </select>
+                        </div>
+                        <PlanTotals v-if="source" :totals="source.totals" />
+                        <div v-if="source" class="bv__filters">
+                            <input v-model="filters.search" type="search" class="ah-input bv__search" :maxlength="SEARCH_TEXT_MAX" :placeholder="$t('Backlog.search')" :aria-label="$t('Backlog.search')" />
+                            <select v-model="filters.assignee" class="ah-input bv__pick" :aria-label="$t('Backlog.filter_assignee')">
+                                <option value="">{{ $t('Backlog.all_assignees') }}</option>
+                                <option :value="NONE">{{ $t('Backlog.unassigned') }}</option>
+                                <option v-for="person in candidates" :key="person.id" :value="person.id">{{ person.name }}</option>
+                            </select>
+                            <select v-if="epics.live.value.length" v-model="filters.epic" class="ah-input bv__pick" :aria-label="$t('Backlog.filter_epic')">
+                                <option value="">{{ $t('Backlog.all_epics') }}</option>
+                                <option :value="NONE">{{ $t('Epics.no_epic') }}</option>
+                                <option v-for="epic in epics.live.value" :key="epic._id" :value="String(epic._id)">{{ epic.name }}</option>
+                            </select>
+                            <select v-model="filters.priority" class="ah-input bv__pick" :aria-label="$t('Backlog.filter_priority')">
+                                <option value="">{{ $t('Backlog.all_priorities') }}</option>
+                                <option v-for="priority in priorities" :key="priority.value" :value="priority.value">{{ priority.name }}</option>
+                            </select>
+                            <select v-model="filters.type" class="ah-input bv__pick" :aria-label="$t('Backlog.filter_type')">
+                                <option value="">{{ $t('Backlog.all_types') }}</option>
+                                <option v-for="type in projectData.taskTypeCounts || []" :key="type.key" :value="String(type.key)">{{ type.name }}</option>
+                            </select>
+                            <button v-if="filtered" type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="clearFilters">{{ $t('Backlog.clear_filters') }}</button>
+                        </div>
+                    </header>
+                    <div class="bv__body">
+                        <div v-if="!source" class="bv__blank">
+                            <p class="bv__blank-title">{{ $t('Backlog.not_set_up') }}</p>
+                            <p class="ah-small">{{ $t('Backlog.who_sets_up') }}</p>
+                        </div>
+                        <template v-else>
+                            <p v-if="filtered && canRank" class="ah-small bv__order-off">{{ $t('Backlog.order_off') }}</p>
+                            <PlanTasks v-bind="tasksOf(source)" :empty="$t(filtered ? 'Backlog.nothing_matches' : 'Backlog.empty')" v-on="tasksEvents(source)" />
+                            <PlanAdd v-if="canAdd" :place="nameOf(source)" :add="(name) => addTask(source, name)" />
+                            <p v-if="source.totals?.done && !filtered" class="ah-small bv__hidden">{{ $t('Backlog.finished_hidden', { count: source.totals.done }, source.totals.done) }}</p>
+                        </template>
                     </div>
-                    <PlanTotals v-if="source" :totals="source.totals" />
-                    <div v-if="source" class="bv__filters">
-                        <input v-model="filters.search" type="search" class="ah-input bv__search" :maxlength="SEARCH_TEXT_MAX" :placeholder="$t('Backlog.search')" :aria-label="$t('Backlog.search')" />
-                        <select v-model="filters.assignee" class="ah-input bv__pick" :aria-label="$t('Backlog.filter_assignee')">
-                            <option value="">{{ $t('Backlog.all_assignees') }}</option>
-                            <option :value="NONE">{{ $t('Backlog.unassigned') }}</option>
-                            <option v-for="person in candidates" :key="person.id" :value="person.id">{{ person.name }}</option>
-                        </select>
-                        <select v-if="epics.live.value.length" v-model="filters.epic" class="ah-input bv__pick" :aria-label="$t('Backlog.filter_epic')">
-                            <option value="">{{ $t('Backlog.all_epics') }}</option>
-                            <option :value="NONE">{{ $t('Epics.no_epic') }}</option>
-                            <option v-for="epic in epics.live.value" :key="epic._id" :value="String(epic._id)">{{ epic.name }}</option>
-                        </select>
-                        <select v-model="filters.priority" class="ah-input bv__pick" :aria-label="$t('Backlog.filter_priority')">
-                            <option value="">{{ $t('Backlog.all_priorities') }}</option>
-                            <option v-for="priority in priorities" :key="priority.value" :value="priority.value">{{ priority.name }}</option>
-                        </select>
-                        <select v-model="filters.type" class="ah-input bv__pick" :aria-label="$t('Backlog.filter_type')">
-                            <option value="">{{ $t('Backlog.all_types') }}</option>
-                            <option v-for="type in projectData.taskTypeCounts || []" :key="type.key" :value="String(type.key)">{{ type.name }}</option>
-                        </select>
-                        <button v-if="filtered" type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="clearFilters">{{ $t('Backlog.clear_filters') }}</button>
-                    </div>
-                </header>
-                <div class="bv__body">
-                    <div v-if="!source" class="bv__blank">
-                        <p class="bv__blank-title">{{ $t('Backlog.not_set_up') }}</p>
-                        <p class="ah-small">{{ $t('Backlog.who_sets_up') }}</p>
-                    </div>
-                    <template v-else>
-                        <p v-if="filtered && canRank" class="ah-small bv__order-off">{{ $t('Backlog.order_off') }}</p>
-                        <PlanTasks v-bind="tasksOf(source)" :empty="$t(filtered ? 'Backlog.nothing_matches' : 'Backlog.empty')" v-on="tasksEvents(source)" />
-                        <p v-if="source.totals?.done && !filtered" class="ah-small bv__hidden">{{ $t('Backlog.finished_hidden', { count: source.totals.done }, source.totals.done) }}</p>
-                    </template>
-                </div>
-            </section>
+                </section>
 
-            <section class="bv__pane bv__pane--sprints" :aria-label="$t('Backlog.sprints')">
-                <header class="bv__head bv__head--sprints"><h2 class="ah-h3">{{ $t('Backlog.sprints') }}</h2></header>
-                <div class="bv__body bv__body--cards">
-                    <div v-if="!sprints.length" class="bv__blank">
-                        <p class="bv__blank-title">{{ $t('Backlog.no_sprints') }}</p>
-                        <p class="ah-small">{{ $t('Backlog.no_sprints_hint') }}</p>
+                <section class="bv__pane bv__pane--sprints" :aria-label="$t('Backlog.sprints')">
+                    <header class="bv__head bv__head--sprints"><h2 class="ah-h3">{{ $t('Backlog.sprints') }}</h2>
+                        <button v-if="canPlan && !adding" type="button" class="ah-btn ah-btn--secondary ah-btn--sm bv__new" @click="adding = true">{{ $t('Backlog.new_sprint') }}</button>
+                    </header>
+                    <div class="bv__body bv__body--cards">
+                        <NewSprintForm v-if="adding" :companyId="companyId" :projectId="projectId()" :suggestion="plan.suggestedNext" @close="adding = false" @made="sprintMade" @half="halfMade" />
+                        <div v-if="!sprints.length && !adding" class="bv__blank">
+                            <p class="bv__blank-title">{{ $t('Backlog.no_sprints') }}</p>
+                            <p class="ah-small">{{ $t(canPlan ? 'Backlog.no_sprints_hint' : 'Backlog.no_sprints_viewer') }}</p>
+                        </div>
+                        <article v-for="sprint in sprints" :key="sprint._id" class="bv__card" :data-section="sprint._id" :aria-label="sprint.name">
+                            <header class="bv__card-head">
+                                <div class="bv__card-top">
+                                    <button type="button" class="bv__fold" :aria-expanded="String(!folded.has(sprint._id))" @click="fold(sprint._id)">
+                                        <ShellIcon :name="folded.has(sprint._id) ? 'chevronRight' : 'chevronDown'" :size="14" />
+                                        <span class="bv__card-name">{{ sprint.name }}</span>
+                                    </button>
+                                    <SprintStateChip :sprint="chipOf(sprint)" />
+                                    <ListMenu v-if="open" :project="projectData" :sprint="listOf(sprint)" />
+                                </div>
+                                <p v-if="sprint.goal" class="ah-small bv__goal">{{ sprint.goal }}</p>
+                                <PlanTotals :totals="sprint.totals" :pace="plan.pace ?? null" sprint />
+                            </header>
+                            <PlanTasks v-if="!folded.has(sprint._id)" v-bind="tasksOf(sprint)" :empty="$t('Backlog.sprint_empty')" v-on="tasksEvents(sprint)" />
+                            <PlanAdd v-if="canAdd && !folded.has(sprint._id)" :place="sprint.name" :add="(name) => addTask(sprint, name)" />
+                        </article>
                     </div>
-                    <article v-for="sprint in sprints" :key="sprint._id" class="bv__card" :data-section="sprint._id" :aria-label="sprint.name">
-                        <header class="bv__card-head">
-                            <div class="bv__card-top">
-                                <button type="button" class="bv__fold" :aria-expanded="String(!folded.has(sprint._id))" @click="fold(sprint._id)">
-                                    <ShellIcon :name="folded.has(sprint._id) ? 'chevronRight' : 'chevronDown'" :size="14" />
-                                    <span class="bv__card-name">{{ sprint.name }}</span>
-                                </button>
-                                <SprintStateChip :sprint="chipOf(sprint)" />
-                            </div>
-                            <p v-if="sprint.goal" class="ah-small bv__goal">{{ sprint.goal }}</p>
-                            <PlanTotals :totals="sprint.totals" sprint />
-                        </header>
-                        <PlanTasks v-if="!folded.has(sprint._id)" v-bind="tasksOf(sprint)" :empty="$t('Backlog.sprint_empty')" v-on="tasksEvents(sprint)" />
-                    </article>
-                </div>
-            </section>
-        </div>
+                </section>
+            </div>
         </template>
+        <SprintSetupModal v-if="settingUp" :sprint="settingUp" @close="settingUp = null" @saved="(saved) => sprintChanged(store, saved)" />
         <p class="ah-sr-only" aria-live="polite">{{ said }}</p>
     </div>
 </template>
 
 <script setup>
-import { computed, inject, nextTick, ref } from 'vue';
+import { computed, defineAsyncComponent, inject, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useToast } from 'vue-toast-notification';
 import { useStore } from 'vuex';
@@ -98,16 +105,23 @@ import { SEARCH_TEXT_MAX } from '@/utils/searchText';
 import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import { openTask } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
+import ListMenu from '@/components/molecules/ListMenu/ListMenu.vue';
 import SprintStateChip from '@/components/molecules/SprintScrum/SprintStateChip.vue';
 import TaskMenuPopup from '@/views/Projects/components/taskMenu/TaskMenuPopup.vue';
 import { useEpicPeople } from '../EpicsView/epicPeople';
+import { sprintChanged } from '../sprintActions';
+import NewSprintForm from './NewSprintForm.vue';
+import PlanAdd from './PlanAdd.vue';
 import PlanTasks from './PlanTasks.vue';
 import PlanTotals from './PlanTotals.vue';
 import { useBacklogPlan } from './useBacklogPlan';
+import { usePlanEdits } from './usePlanEdits';
 import { usePlanLive } from './usePlanLive';
 import { usePlanMoves } from './usePlanMoves';
 import { useTicked } from './useTicked';
 import { anchorAt } from './planMath';
+
+const SprintSetupModal = defineAsyncComponent(() => import('@/components/molecules/SprintScrum/SprintSetupModal.vue'));
 
 defineOptions({ name: 'BacklogView' });
 
@@ -120,7 +134,8 @@ const NONE = 'none';
 const TO_TOP = 'top';
 const TO_BOTTOM = 'bottom';
 
-const { getters } = useStore();
+const store = useStore();
+const { getters } = store;
 const { checkPermission } = useCustomComposable();
 const { getUser } = useGetterFunctions();
 const { t } = useI18n();
@@ -130,13 +145,16 @@ const userId = inject('$userId', ref(''));
 
 const open = computed(() => props.projectData.status !== 'close');
 const can = (key) => open.value && checkPermission(key, props.projectData.isGlobalPermission) === true;
+const canPlan = computed(() => can('project.project_sprint_create'));
+const canAdd = computed(() => can('task.task_create'));
+const canSize = computed(() => can('task.task_estimated_hours'));
 const canRank = computed(() => can('task.task_move'));
 const canMove = computed(() => canRank.value || can('task.task_status'));
 
 const projectId = () => String(props.projectData._id || '');
 const board = useBacklogPlan(
     projectId,
-    () => can('project.project_sprint_create'),
+    () => canPlan.value,
 );
 const { plan, failed, pageOf, filters, filtered, sources, source, sprints, shown, load, loadTasks, chooseSource, clearFilters } = board;
 const ticked = useTicked((sectionId) => pageOf(sectionId).items);
@@ -159,7 +177,7 @@ const userData = () => {
 };
 
 let live = null;
-const { move, busy, said, say, holding } = usePlanMoves({
+const { move, busy, said, say, holding, folderNameOf } = usePlanMoves({
     board: { ...board, markStale: (ids) => live.markStale(ids) },
     project: () => props.projectData,
     mayRank: () => canRank.value,
@@ -169,6 +187,29 @@ const { move, busy, said, say, holding } = usePlanMoves({
     toast,
 });
 live = usePlanLive({ projectId, sectionIds: () => shown.value.map((section) => section._id), holding, busy: () => busy.value, refresh: board.refresh });
+
+const { addTask, setPoints } = usePlanEdits({ board, project: () => props.projectData, userData, folderNameOf, t, toast });
+
+const adding = ref(false);
+const settingUp = ref(null);
+const listOf = (section) => ({ ...section, id: section._id, isScrum: true, projectId: projectId(), deletedStatusKey: 0 });
+
+function sprintMade(sprint) {
+    adding.value = false;
+    say(t('Backlog.sprint_made', { name: sprint.name }));
+    board.refresh([sprint._id]);
+}
+
+function halfMade({ list, message }) {
+    adding.value = false;
+    toast.error([t('Backlog.sprint_half_made', { name: list.name }), message].filter(Boolean).join(' '), { position: 'top-right' });
+    settingUp.value = list;
+}
+
+/* What the menu, the tree or another person did to a list of this project reaches the store first. */
+const listsNow = () => ((getters['projectData/sprints'] || {})[projectId()] || [])
+    .map((list) => [list._id || list.id, list.name, list.isScrum, list.state, list.goal, list.startDate, list.endDate, list.deletedStatusKey, list.folderId].join('|')).sort().join();
+watch(listsNow, (now, before) => { if (before) live.markStale(shown.value.map((section) => section._id)); });
 
 const ordersIn = (sectionId) => canRank.value && !(filtered.value && sectionId === source.value?._id);
 
@@ -216,13 +257,14 @@ function movePicked(sectionId) {
 
 const chipOf = (sprint) => ({ ...sprint, isScrum: true, state: sprint.state === 'overdue' ? 'active' : sprint.state });
 
-const tasksOf = (section) => ({ sectionId: section._id, page: pageOf(section._id), projectData: props.projectData, canMove: canMove.value, canOrder: ordersIn(section._id), places, ticked });
+const tasksOf = (section) => ({ sectionId: section._id, page: pageOf(section._id), projectData: props.projectData, canMove: canMove.value, canOrder: ordersIn(section._id), canSize: canSize.value, places, ticked });
 const tasksEvents = (section) => ({
     open: (task) => openTask({ companyId: companyId.value, projectId: task.ProjectID, sprintId: task.sprintId, folderId: task.folderId, taskId: task._id }),
     more: () => loadTasks(section._id, { more: true }),
     retry: () => loadTasks(section._id),
     drop: (change) => drop(section._id, change),
     choose: (choice) => choose(section._id, choice),
+    points: ({ task, value }) => setPoints(section, task, value),
 });
 </script>
 

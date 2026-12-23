@@ -35,6 +35,8 @@
                             :canTick="canMove"
                             :ticked="ticked.has(task._id)"
                             :carried="ticked.has(task._id) ? ticked.list.value.length : 1"
+                            :canSize="canSize && !task.archived"
+                            @points="$emit('points', { task, value: $event })"
                             @tick="ticked.toggle(task._id, sectionId, $event)"
                             @open="$emit('open', task)"
                         >
@@ -55,8 +57,8 @@
 </template>
 
 <script setup>
-import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import Draggable from 'vuedraggable';
+import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import TaskMenuPopup from '@/views/Projects/components/taskMenu/TaskMenuPopup.vue';
 import PlanRow from './PlanRow.vue';
@@ -70,11 +72,12 @@ const props = defineProps({
     empty: { type: String, default: '' },
     canMove: { type: Boolean, default: false },
     canOrder: { type: Boolean, default: false },
+    canSize: { type: Boolean, default: false },
     /** The "Move to…" entries for a task of this section. */
     places: { type: Function, default: () => [] },
     ticked: { type: Object, required: true },
 });
-const emit = defineEmits(['open', 'more', 'retry', 'drop', 'choose']);
+const emit = defineEmits(['open', 'more', 'retry', 'drop', 'choose', 'points']);
 
 /* A drag that crosses sections is told to the one it lands in; the one it leaves hears "removed", which needs nothing. */
 function onDrop({ added, moved }) {

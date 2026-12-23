@@ -139,5 +139,5 @@ export function usePlanMoves({ board, project, mayRank, userData, nameOf, t, toa
         if (!quiet) say(message);
     }
 
-    return { move, busy, said, say, holding };
+    return { move, busy, said, say, holding, folderNameOf };
 }

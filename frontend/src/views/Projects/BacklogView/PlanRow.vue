@@ -26,7 +26,16 @@
             </span>
             <span v-if="people.length > SHOWN_PEOPLE" class="ah-small">{{ $t('Epics.more_count', { n: people.length - SHOWN_PEOPLE }) }}</span>
         </span>
-        <span class="pr__points" :class="{ 'is-empty': task.points === null }" :title="$t('Scrum.story_points_empty')">{{ task.points === null ? '–' : task.points }}</span>
+        <StoryPoints
+            v-if="canSize"
+            class="pr__points pr__points--edit"
+            :pointsVal="task.points"
+            :estimationScale="projectData.estimationScale || 'fibonacci'"
+            emptyLabel="–"
+            :buttonLabel="$t('Backlog.points_of', { name: task.TaskName, points: task.points ?? '–' })"
+            @select="$emit('points', $event)"
+        />
+        <span v-else class="pr__points" :class="{ 'is-empty': task.points === null }" :title="$t('Scrum.story_points_empty')">{{ task.points === null ? '–' : task.points }}</span>
         <slot name="actions"></slot>
     </li>
 </template>
@@ -37,6 +46,7 @@ import { useStore } from 'vuex';
 import { statusChipStyle } from '@/utils/statusChipColors';
 import { priorityMeta } from '@/components/molecules/Home/homeFormat';
 import AvatarImage from '@/components/atom/AvatarImage/AvatarImage.vue';
+import StoryPoints from '@/components/atom/StoryPoints/StoryPoints.vue';
 import TaskTypeIcon from '@/components/atom/TaskTypeIcon/TaskTypeIcon.vue';
 import { useEpicPeople } from '../EpicsView/epicPeople';
 
@@ -48,10 +58,11 @@ const props = defineProps({
     epic: { type: Object, default: null },
     canTick: { type: Boolean, default: false },
     ticked: { type: Boolean, default: false },
+    canSize: { type: Boolean, default: false },
     /** How many tasks a drag of this row takes along. */
     carried: { type: Number, default: 1 },
 });
-defineEmits(['tick', 'open']);
+defineEmits(['tick', 'open', 'points']);
 
 const SHOWN_PEOPLE = 2;
 
@@ -114,13 +125,14 @@ const people = computed(() => props.task.AssigneeUserId.map(personOf).filter(Boo
 .pr__points { grid-area: points; justify-self: center; font: var(--text-data); color: var(--ink); font-variant-numeric: tabular-nums; }
 .pr__points.is-empty { color: var(--ink-2); }
 
+.pr__points--edit :deep(.sp-menu) { left: auto; right: 0; }
 .pr.sortable-ghost { opacity: .45; box-shadow: inset 0 2px 0 var(--brand); }
 .pr.sortable-fallback { box-shadow: var(--shadow-pop); }
 .pr.sortable-fallback[data-carried]::after {
     content: attr(data-carried);
     position: absolute;
     top: -8px;
-    inset-inline-end: -8px;
+    inset-inline-start: -8px;
     min-width: 20px;
     padding: 0 5px;
     border-radius: 10px;

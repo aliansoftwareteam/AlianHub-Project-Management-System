@@ -6,7 +6,9 @@ const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
 const { mayListTasksIn } = require('../Tasks/helpers/taskListProjects');
 const { canSeeSprint, sprintIdentities } = require('./helpers/sprintVisibility');
 const { PAGE_SIZE, ARCHIVED, CLOSED_SPRINT, isSprint, planOf, taskFilterFrom, TASK_FIELDS, taskLite } = require('./helpers/planningRules');
+const { suggestedSprint } = require('./helpers/nextSprint');
 const { DONE_STATUS_TYPE, STATE_CLOSED, deriveState } = require('./scrumRules');
+const { velocityFor } = require('../AgileReports/velocity');
 const { reorder, placesFor } = require('./helpers/planOrder');
 const { announceList } = require('./helpers/listEvents');
 
@@ -57,14 +59,35 @@ const countedByList = (companyId, lists) => MongoDbCrudOpration(companyId, {
     ]],
 }, 'aggregate');
 
+const PACE_SPRINTS = 3;
+
+const cadenceOf = async (companyId, projectId) => {
+    const project = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.PROJECTS, data: [{ _id: asId(projectId) }, 'sprintCadence'] }, 'findOne');
+    return (project && project.sprintCadence) || {};
+};
+
+/* The points usually finished, as the velocity report has it; null when no closed sprint can be measured. */
+const paceOf = async (companyId, uid, projectId) => {
+    const { sprints } = await velocityFor(companyId, uid, projectId, { limit: PACE_SPRINTS });
+    return sprints.length ? sprints[sprints.length - 1].rollingAvg : null;
+};
+
 /* GET /api/v2/sprints/planning?projectId= */
 exports.getPlan = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
         const projectId = String(req.query.projectId);
         const [lists, canListTasks] = await Promise.all([visibleLists(companyId, req.uid, projectId), mayListTasksIn(companyId, req.uid, projectId)]);
-        const groups = canListTasks && lists.length ? await countedByList(companyId, lists) || [] : [];
-        return res.send({ status: true, statusText: 'Plan fetched.', data: { canListTasks, ...planOf(lists, canListTasks ? groups : null) } });
+        const [groups, pace, cadence] = await Promise.all([
+            canListTasks && lists.length ? countedByList(companyId, lists) : [],
+            canListTasks ? paceOf(companyId, req.uid, projectId) : null,
+            cadenceOf(companyId, projectId),
+        ]);
+        return res.send({
+            status: true,
+            statusText: 'Plan fetched.',
+            data: { canListTasks, pace, suggestedNext: suggestedSprint(lists, cadence), ...planOf(lists, canListTasks ? groups || [] : null) },
+        });
     } catch (error) {
         logger.error(`ERROR in sprint planning: ${error.message}`);
         return refuse(res, 500, error.message);

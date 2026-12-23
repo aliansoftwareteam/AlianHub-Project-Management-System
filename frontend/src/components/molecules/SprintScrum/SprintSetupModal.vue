@@ -83,6 +83,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, defineProps, defineEm
 import { useI18n } from 'vue-i18n';
 import { useToast } from 'vue-toast-notification';
 import { apiRequest } from '@/services';
+import { CUSTOM, DURATIONS, addDays, dateProblem, fromInputDate, presetFor, toInputDate } from './sprintDates';
 
 const props = defineProps({
     sprint: { type: Object, required: true },
@@ -92,39 +93,7 @@ const emit = defineEmits(['close', 'saved']);
 const { t } = useI18n();
 const $toast = useToast();
 
-const CUSTOM = 0;
-const DURATIONS = [
-    { days: 7, label: 'Scrum.one_week' },
-    { days: 14, label: 'Scrum.two_weeks' },
-    { days: 21, label: 'Scrum.three_weeks' },
-    { days: 28, label: 'Scrum.four_weeks' },
-    { days: CUSTOM, label: 'Scrum.custom' },
-];
-
 const sprintName = computed(() => props.sprint?.name || '');
-
-// <input type="date"> speaks YYYY-MM-DD in the viewer's own calendar, which is
-// what a sprint box means. Going through toISOString() would shift the day for
-// anyone east or west of UTC.
-const toInputDate = (value) => {
-    if (!value) return '';
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return '';
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
-const fromInputDate = (value, endOfDay) => {
-    if (!value) return null;
-    const [y, m, d] = String(value).split('-').map(Number);
-    if (!y || !m || !d) return null;
-    return endOfDay ? new Date(y, m - 1, d, 23, 59, 59, 999) : new Date(y, m - 1, d, 0, 0, 0, 0);
-};
-
-const addDays = (value, days) => {
-    const d = new Date(value);
-    d.setDate(d.getDate() + days);
-    return d;
-};
 
 const isScrum = ref(props.sprint?.isScrum === true);
 const goal = ref(props.sprint?.goal || '');
@@ -134,14 +103,7 @@ const busy = ref(false);
 
 // An existing sprint whose box matches a preset reopens on that preset rather
 // than as "Custom".
-const initialDuration = () => {
-    const from = fromInputDate(startDate.value);
-    const to = fromInputDate(endDate.value);
-    if (!from || !to) return 7;
-    const span = Math.round((new Date(to.getFullYear(), to.getMonth(), to.getDate()) - from) / 86400000) + 1;
-    return DURATIONS.some((option) => option.days === span) ? span : CUSTOM;
-};
-const durationDays = ref(props.sprint?.endDate ? initialDuration() : 7);
+const durationDays = ref(props.sprint?.endDate ? presetFor(startDate.value, endDate.value) : 7);
 
 const applyDuration = () => {
     if (durationDays.value === CUSTOM) return;
@@ -154,12 +116,8 @@ watch([startDate, durationDays], applyDuration, { immediate: true });
 
 const problem = computed(() => {
     if (!isScrum.value) return '';
-    if (!startDate.value || !endDate.value) return t('Scrum.need_both_dates');
-    const from = fromInputDate(startDate.value);
-    const to = fromInputDate(endDate.value, true);
-    if (!from || !to) return t('Scrum.dates_unreadable');
-    if (to.getTime() <= from.getTime()) return t('Scrum.end_after_start');
-    return '';
+    const key = dateProblem(startDate.value, endDate.value);
+    return key ? t(key) : '';
 });
 
 const save = async () => {

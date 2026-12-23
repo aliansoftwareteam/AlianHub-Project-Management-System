@@ -4,10 +4,10 @@
 - [x] Decisions D-1 to D-6 confirmed
 - [x] PR 1: view, planning read, totals (R1–R5)
 - [x] PR 2: drag, order, undo, live updates (R6–R11)
-- [ ] PR 3: sprint actions, add task, points, velocity hint (R12–R16)
+- [x] PR 3: sprint actions, add task, points, velocity hint (R12–R16)
 
 ## Last step
-PR 1 and PR 2 built on `feat/backlog-planning-screen`.
+All three parts built on `feat/backlog-planning-screen`.
 
 ## Blockers
 None.
@@ -28,3 +28,7 @@ None.
   - A bulk move into a completed sprint is refused with 409, from every screen.
   - Live events only mark a section as stale. It is read again at most once every 800 ms, because a move is told twice.
   - While the backlog is filtered its order cannot be changed, and a task dropped there goes last.
+- PR 3 built: "New sprint", the list menu on each sprint, "Add a task", points in the row, the usual pace, the help article and one end-to-end spec. Choices worth knowing:
+  - The suggested dates are counted from the moment the last sprint ends, not from the server's midnight, so a server in another time zone does not suggest a day of the last sprint.
+  - The dates of the new form and of the sprint settings share `sprintDates.js`.
+- Seen in Chrome on a throwaway database: desktop, dark and 390 px. A bulk move of 12 tasks answered in about 0.4 s.

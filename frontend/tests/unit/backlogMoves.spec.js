@@ -19,6 +19,8 @@ const { apiRequest, rights, socket, toastError } = vi.hoisted(() => {
     };
 });
 vi.mock('@/services', () => ({ apiRequest }));
+vi.mock('@/utils/TaskOperations', () => ({ default: {} }));
+vi.mock('@/components/molecules/ListMenu/ListMenu.vue', () => ({ default: { template: '<i></i>' } }));
 vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [], 'settings/companyUsers': [], 'settings/getSocketInstance': socket }, state: {}, commit: vi.fn() }) }));
 vi.mock('vue-toast-notification', () => ({ useToast: () => ({ error: toastError }) }));
 vi.mock('vue-i18n', async (original) => ({ ...(await original()), useI18n: () => ({ t: (...args) => enText(...args) }) }));
@@ -77,7 +79,7 @@ const open = async () => {
     await flushPromises();
 };
 const rows = (id) => wrapper.findAll(`${id === 'b1' ? '.bv__pane--backlog' : `[data-section="${id}"]`} .pr__title`).map((row) => row.text());
-const points = (id) => wrapper.find(`${id === 'b1' ? '.bv__pane--backlog' : `[data-section="${id}"]`} .pt`).attributes('data-points');
+const points = (id) => wrapper.find(`${id === 'b1' ? '.bv__pane--backlog' : `[data-section="${id}"]`} .ptot`).attributes('data-points');
 const listOf = (id) => wrapper.findAllComponents({ name: 'draggable' })[['b1', 's1', 's2'].indexOf(id)];
 const dropIn = (id, taskId, newIndex, kind = 'added') => listOf(id).vm.$emit('change', { [kind]: { element: { _id: taskId }, newIndex } });
 const tick = (taskId) => wrapper.find(`[data-task="${taskId}"] input`).trigger('click');

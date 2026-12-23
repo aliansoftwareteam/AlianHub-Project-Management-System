@@ -97,12 +97,12 @@ describe('GET /api/v2/sprints/planning', () => {
         expect((await plan()).backlog.totals).toEqual({ tasks: 1, points: 3, minutes: 0, done: 1, donePoints: 5, withoutPoints: 0 });
     });
 
-    it('reads all totals with one list query and one aggregation, however many sprints there are', async () => {
+    it('reads all totals with one aggregation, and the lists once for the plan and once for the pace, however many sprints there are', async () => {
         for (let n = 10; n < 20; n += 1) task(sprint(n, `Sprint ${n}`));
         mockDb.calls.length = 0;
         await plan();
         expect(mockDb.calls.filter((call) => call.type === TASKS).map((call) => call.method)).toEqual(['aggregate']);
-        expect(mockDb.calls.filter((call) => call.type === SPRINTS)).toHaveLength(1);
+        expect(mockDb.calls.filter((call) => call.type === SPRINTS)).toHaveLength(2);
     });
 
     it('tells nobody of a private list they are not on', async () => {

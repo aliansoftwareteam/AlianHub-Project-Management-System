@@ -4,6 +4,8 @@ import { ref } from 'vue';
 
 const { apiRequest, rights, openTask } = vi.hoisted(() => ({ apiRequest: vi.fn(), rights: { value: () => true }, openTask: vi.fn() }));
 vi.mock('@/services', () => ({ apiRequest }));
+vi.mock('@/utils/TaskOperations', () => ({ default: {} }));
+vi.mock('@/components/molecules/ListMenu/ListMenu.vue', () => ({ default: { template: '<i></i>' } }));
 vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [{ value: 'HIGH', name: 'High' }], 'settings/companyUsers': [], 'settings/getSocketInstance': null }, state: {}, commit: vi.fn() }) }));
 vi.mock('@/composable', () => ({
     useCustomComposable: () => ({ checkPermission: (key) => rights.value(key) }),
@@ -65,13 +67,13 @@ afterEach(() => wrapper?.unmount());
 describe('the backlog tab', () => {
     it('shows the backlog beside the open sprints, each with the totals the server counted', async () => {
         await open();
-        const head = wrapper.find('.bv__pane--backlog .pt');
+        const head = wrapper.find('.bv__pane--backlog .ptot');
         expect(head.attributes('data-tasks')).toBe('60');
         expect(head.attributes('data-points')).toBe('90');
         expect(head.text()).toContain('3 without points');
         expect(wrapper.findAll('.bv__card-name').map((name) => name.text())).toEqual(['Sprint 8', 'Sprint 9']);
         expect(wrapper.find('[data-section="s1"]').text()).toContain('Ship it');
-        expect(wrapper.find('[data-section="s1"] .pt').text()).toContain('1h 30m');
+        expect(wrapper.find('[data-section="s1"] .ptot').text()).toContain('1h 30m');
         expect(rowsIn('[data-section="s1"]')).toEqual(['Task 1', 'Task 2']);
         expect(wrapper.find('[data-section="s2"]').text()).toContain('No tasks in this sprint yet');
         expect(wrapper.find('.bv__hidden').text()).toBe('2 finished tasks are not shown');
