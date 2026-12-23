@@ -183,7 +183,9 @@ test('the fixture the web app is tested against is what the handler answers to t
     expect(recorded.withDone.response.data.groups).toEqual([{ key: null, count: 6 }]);
     expect(recorded.withSubtasks.response.data.groups).toEqual([{ key: null, count: 6 }]);
     expect(taskNames(recorded.mine)).toEqual(['Rotate the keys', 'Draw the home page']);
-    expect(recorded.nothing.response.data).toEqual({ rows: [], groups: [{ key: null, count: 0 }], nextCursor: null, projects: {} });
+    expect(recorded.nothing.response.data).toEqual({ rows: [], groups: [{ key: null, count: 0 }], nextCursor: null, prevCursor: null, hasPrevious: false, projects: {} });
+    expect(recorded.all.response.data).toMatchObject({ prevCursor: null, hasPrevious: false });
+    expect(recorded.allNext.response.data).toMatchObject({ prevCursor: expect.any(String), hasPrevious: true });
 
     expect(recorded.statusCounts.response.data.groups).toEqual([{ key: 'Doing', count: 3 }, { key: 'To Do', count: 2 }]);
     expect(taskNames(recorded.statusDoing)).toEqual(['Rotate the keys', 'Fix the footer']);

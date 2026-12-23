@@ -38,25 +38,31 @@ const stable = (value) => {
     return JSON.stringify(value === undefined ? null : value);
 };
 
-/* The page size may change between pages; anything else in the arguments is the query. */
-const queryHash = (tool, args = {}) => {
+const BEFORE = 'b';
+
+/* The page size may change between pages; anything else in the arguments is the query. A previous
+ * cursor's hash also covers its direction, so a server that knows only next cursors refuses it
+ * instead of reading it forwards. */
+const queryHash = (tool, args = {}, before = false) => {
     const query = Object.fromEntries(Object.entries(args || {}).filter(([k]) => k !== 'cursor' && k !== 'limit'));
-    return crypto.createHash('sha256').update(`${tool}\n${stable(query)}`).digest('base64url');
+    return crypto.createHash('sha256').update(`${tool}\n${stable(query)}${before ? '\nbefore' : ''}`).digest('base64url');
 };
 
-const binding = (ctx, tool, args) => ({
+const binding = (ctx, tool, args, before = false) => ({
     c: String(ctx.companyId),
     u: String(ctx.userId),
     k: String((ctx.token && ctx.token._id) || ''),
-    q: queryHash(tool, args),
+    q: queryHash(tool, args, before),
 });
 
-const issue = (ctx, tool, args, offset) => {
-    const body = Buffer.from(JSON.stringify({ ...binding(ctx, tool, args), o: offset, x: Date.now() + TTL_MS })).toString('base64url');
+const issue = (ctx, tool, args, offset, { before = false } = {}) => {
+    const claims = { ...binding(ctx, tool, args, before), o: offset, ...(before ? { d: BEFORE } : {}), x: Date.now() + TTL_MS };
+    const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
     return `${body}.${sign(body)}`;
 };
 
-/* The offset a cursor carries, once it proves it was issued here for this company, caller, token and query. */
+/* Where a cursor points, once it proves it was issued here for this company, caller, token and
+ * query: the offset, and whether the page wanted ends there instead of starting there. */
 const open = (ctx, tool, args, cursor) => {
     const [body, mac, extra] = String(cursor || '').split('.');
     if (!body || !mac || extra !== undefined) throw invalid();
@@ -65,19 +71,41 @@ const open = (ctx, tool, args, cursor) => {
     if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) throw invalid();
     let claims;
     try { claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); } catch (e) { throw invalid(); }
-    const want = binding(ctx, tool, args);
+    if (claims.d !== undefined && claims.d !== BEFORE) throw invalid();
+    const before = claims.d === BEFORE;
+    const want = binding(ctx, tool, args, before);
     if (Object.keys(want).some((k) => claims[k] !== want[k])) throw invalid();
-    if (!Number.isInteger(claims.o) || claims.o < 0 || !(Number(claims.x) > Date.now())) throw invalid();
-    return claims.o;
+    if (!Number.isInteger(claims.o) || claims.o < (before ? 1 : 0) || !(Number(claims.x) > Date.now())) throw invalid();
+    return { offset: claims.o, before };
 };
 
-/* One page of a find: asks for one row more than it returns, so it knows whether another page exists. */
+const START = Object.freeze({ offset: 0, before: false });
+
+/* One page of a find: asks for one row more than it returns, so it knows whether another page exists.
+ * A previous cursor reads the rows that end where its page started, so a page size that changed in
+ * between never overlaps the page it came from; finding none, it answers with the first page. */
 const page = async (ctx, tool, args, readRows) => {
     const size = pageSize(args.limit);
-    const offset = args.cursor === undefined || args.cursor === null || args.cursor === '' ? 0 : open(ctx, tool, args, args.cursor);
-    const rows = (await readRows({ skip: offset, limit: size + 1 })) || [];
+    const at = args.cursor === undefined || args.cursor === null || args.cursor === '' ? START : open(ctx, tool, args, args.cursor);
+    if (at.before) {
+        const start = Math.max(at.offset - size, 0);
+        const rows = (await readRows({ skip: start, limit: at.offset - start })) || [];
+        if (!rows.length) return page(ctx, tool, { ...args, cursor: undefined }, readRows);
+        return {
+            rows,
+            nextCursor: issue(ctx, tool, args, at.offset),
+            prevCursor: start > 0 ? issue(ctx, tool, args, start, { before: true }) : undefined,
+        };
+    }
+    const rows = (await readRows({ skip: at.offset, limit: size + 1 })) || [];
     const more = rows.length > size;
-    return { rows: rows.slice(0, size), nextCursor: more ? issue(ctx, tool, args, offset + size) : undefined };
+    return {
+        rows: rows.slice(0, size),
+        nextCursor: more ? issue(ctx, tool, args, at.offset + size) : undefined,
+        prevCursor: at.offset > 0 ? issue(ctx, tool, args, at.offset, { before: true }) : undefined,
+    };
 };
 
-module.exports = { PAGE_DEFAULT, PAGE_MAX, TTL_MS, KEY_MIN_LENGTH, assertKey, pageSize, issue, open, page };
+const links = ({ nextCursor, prevCursor }) => ({ ...(nextCursor ? { nextCursor } : {}), ...(prevCursor ? { prevCursor } : {}) });
+
+module.exports = { PAGE_DEFAULT, PAGE_MAX, TTL_MS, KEY_MIN_LENGTH, assertKey, pageSize, issue, open, page, links };

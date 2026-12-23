@@ -40,10 +40,10 @@ const TOOLS = [
             const readable = await goalTokens.readableIds(ctx.companyId, listed.map((goal) => goal._id), ctx.projectIds);
             const all = listed.filter((goal) => readable.has(goal._id));
             const slice = ({ skip, limit }) => all.slice(skip, skip + limit);
-            const { rows, nextCursor } = v2.enabled()
+            const paged = v2.enabled()
                 ? await cursor.page(ctx, 'goals.list', args, slice)
                 : { rows: slice({ skip: 0, limit: cursor.pageSize(args.limit) }) };
-            return { goals: rows, ...(nextCursor ? { nextCursor } : {}) };
+            return { goals: paged.rows, ...cursor.links(paged) };
         },
     },
     {
