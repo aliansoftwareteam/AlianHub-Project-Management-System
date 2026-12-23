@@ -40,18 +40,34 @@ The reference is `clean-design.html` in this folder: open it in a browser. Its p
 | Cards, rail and talk panel | white #FFFFFF with 1 px hairlines rgba(0,0,0,0.09); quiet boxes #F1F1EF |
 | Corners | 12 px on cards, 8 px on buttons and fields |
 | Text | #1A1A1A, quiet text #5F5F5F and #6B6B6B |
-| Accent: the open rail item, counts, links, the lead's avatar and the focus ring | #185FA5 on #E6F1FB |
+| Accent: the open rail item, counts, links and the focus ring | #185FA5 on #E6F1FB |
 | Main button, one per view | #191919 with white text, hover #333333. Other buttons are outlined or plain |
 | Working | #3B6D11 on #EAF3DE |
 | Asking you, waiting | #854F0B on #FAEEDA |
 | Failed, danger | #A32D2D on #FCEBEB |
 | Done | #5F5F5F on #F1F1EF |
 | Focus ring | 2 px #185FA5, 2 px away from the control |
+| Faces | Ten soft shapes with dark eyes #1B1B1F: the lead blue #5B9DF5, helpers in eight bright colours, grey #DADAD6 when off |
 
-Every colour is a CSS custom property in one place: `:root` in `agents-app/renderer/styles.css`. There are no gradients, no soft shadows and no dark surfaces.
+Every colour is a CSS custom property in one place: `:root` in `agents-app/renderer/styles.css`. There are no soft shadows and no dark surfaces. The faces are the only place with a gradient: a soft shine across each face.
 
-Each agent is a round avatar with its first letter: the lead in the accent tint, helpers in grey. What it is doing shows as a pill with an outline icon and a short word: Ready, Reading, Searching, Writing, Checking, Talking, Asking you, Asleep and Done. The PRD's table "From Claude's steps to the screen" says which reported step sets which word. The icons are Tabler outline icons (MIT licence), kept with their licence in `agents-app/renderer/icons.js`.
+Each agent has a face (task 137): a soft, glossy shape in a bright colour with two dark eyes, drawn by `agents-app/renderer/faces.js`. The shape comes from the agent's name, so an agent looks the same in every window. The lead is always blue; a helper takes one of eight other colours from its name, and the seven usual helper names (Researcher, Planner, Writer, Checker, Reviewer, Scout, Editor) each get their own shape and colour. An agent that is off turns grey. The first-start screen shows a made-up team of five.
 
-Movement: on screen 5, helpers sit under the lead on thin connectors. Green dots run down a connector from the lead to a helper when work goes out, and grey dots come back when it returns. With Windows animations off, or after 3 minutes without a step, nothing moves, and every state still shows in the still picture. Buttons and other things to press are at least 44 px, taller than the 34 px of the preview. Text contrast is at least 4.5:1.
+What an agent is doing shows twice: in its eyes, and as a pill with an outline icon and a short word. The PRD's table "From Claude's steps to the screen" says which reported step sets which word. The icons are Tabler outline icons (MIT licence), kept with their licence in `agents-app/renderer/icons.js`.
+
+| Word | The face |
+| --- | --- |
+| Ready | Eyes open |
+| Reading | Eyes move along a line |
+| Searching | Eyes look around |
+| Writing | Eyes look down and step along; the face nods |
+| Checking | Narrowed eyes sweep from side to side |
+| Talking | A small mouth opens and closes; the face bobs |
+| Asking you | Wide eyes and an amber ring; the face hops every few seconds |
+| Asleep | Closed eyes |
+| Done | Smiling eyes, and one small hop |
+| Off | Flat eyes on a grey face |
+
+Movement: on screen 5, helpers sit under the lead on thin connectors. Green dots run down a connector from the lead to a helper when work goes out, and grey dots come back when it returns. Faces move where an agent is at work: the team at work, the close-up, the tray window, the question on screen 5 and the pop-up. While working, talking or asking, a face also blinks every few seconds, each at its own moment. Everywhere else a face shows its state but keeps still. Only transforms move, so six moving faces keep the screen at its full frame rate. With Windows animations off, or after 3 minutes without a step, nothing moves, and every state still shows in the still picture: each one has its own eyes. Buttons and other things to press are at least 44 px, taller than the 34 px of the preview. Text contrast is at least 4.5:1, and the eyes are at least 3:1 against every face colour.
 
 Times are in 24 hours everywhere, as on the pictures ("until 21:00"), whatever clock the computer uses. Quiet hours are chosen from a list of half hours, because Windows' own time field follows the computer's language and may show 12 hours.
