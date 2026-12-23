@@ -312,26 +312,26 @@ PR 1 has no visible change. The feature becomes visible with PR 2. PR 3 follows.
 
 **PR 1**
 
-- [ ] AC-1.1 In a 10-day sprint, a person with 8 hours a day and 2 approved days off has 64 hours; with 75 hours of work they are 11 hours over.
-- [ ] AC-1.2 Half days, overlapping entries and pending entries follow R2.
-- [ ] AC-1.3 A Tuesday to Friday sprint counts 4 working days when set and viewed in India, in UTC or in New York.
-- [ ] AC-1.4 A task shared by two people, and a parent with estimated subtasks, are each counted once in the team's total; unassigned work and tasks without an estimate are given.
-- [ ] AC-1.5 A member without the rights in D-5 gets only their own row; time off is never named to people who may not know it.
-- [ ] AC-1.6 A private sprint answers 404 to someone it is not shared with; a sprint without dates gives no error.
+- [x] AC-1.1 In a 10-day sprint, a person with 8 hours a day and 2 approved days off has 64 hours; with 75 hours of work they are 11 hours over.
+- [x] AC-1.2 Half days, overlapping entries and pending entries follow R2.
+- [x] AC-1.3 A Tuesday to Friday sprint counts 4 working days when set and viewed in India, in UTC or in New York.
+- [x] AC-1.4 A task shared by two people, and a parent with estimated subtasks, are each counted once in the team's total; unassigned work and tasks without an estimate are given.
+- [x] AC-1.5 A member without the rights in D-5 gets only their own row; time off is never named to people who may not know it.
+- [x] AC-1.6 A private sprint answers 404 to someone it is not shared with; a sprint without dates gives no error.
 
 **PR 2**
 
-- [ ] AC-2.1 The header and the panel show the same totals; a plain list, the backlog and a closed sprint show nothing new.
-- [ ] AC-2.2 The panel lists the most overloaded first, and a row opens to that person's tasks.
-- [ ] AC-2.3 Starting an over-full sprint warns from the header button and from the ⋯ menu; "Start anyway" starts it; one that fits starts without a dialog; a failed check never stops a start.
-- [ ] AC-2.4 Changing an estimate, an assignee or the sprint's dates changes the summary without a reload.
-- [ ] AC-2.5 i18n, style checks, lint and tests pass; it works by keyboard, in dark mode and at 390 px.
+- [x] AC-2.1 The header and the panel show the same totals; a plain list, the backlog and a closed sprint show nothing new.
+- [x] AC-2.2 The panel lists the most overloaded first, and a row opens to that person's tasks.
+- [x] AC-2.3 Starting an over-full sprint warns from the header button and from the ⋯ menu; "Start anyway" starts it; one that fits starts without a dialog; a failed check never stops a start.
+- [x] AC-2.4 Changing an estimate, an assignee or the sprint's dates changes the summary without a reload.
+- [x] AC-2.5 i18n, style checks, lint and tests pass; it works by keyboard, in dark mode and at 390 px.
 
 **PR 3**
 
-- [ ] AC-3.1 Setting a person to 4 hours a day changes their available hours in this sprint only; the Workload view and the capacity report are unchanged.
-- [ ] AC-3.2 A project member can be added, and someone without work removed; a closed sprint cannot be changed.
-- [ ] AC-3.3 The report shows the capacity as it was at the start, also after estimates change; older sprints show no line and no error.
+- [x] AC-3.1 Setting a person to 4 hours a day changes their available hours in this sprint only; the Workload view and the capacity report are unchanged.
+- [x] AC-3.2 A project member can be added, and someone without work removed; a closed sprint cannot be changed.
+- [x] AC-3.3 The report shows the capacity as it was at the start, also after estimates change; older sprints show no line and no error.
 - [ ] AC-3.4 With task 131 merged, its sprint headers show the same figures.
 
 ## 17. Delivery plan

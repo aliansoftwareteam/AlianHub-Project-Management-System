@@ -10,6 +10,7 @@ const { idForms } = require('../../utils/mongo-handler/objectIdKeys');
 const savedFilters = require("./helpers/savedFilters");
 const { keepVisibleProjectIds } = require('../../Config/projectAccess');
 const { visibleProjectIds } = require('../Agents/scope');
+const { WITHOUT_TEAM_HOURS } = require('../Sprints/helpers/teamHours');
 const { keepTaskListProjectIds } = require('../Tasks/helpers/taskListProjects');
 const { keptFromCaller } = require('../Comments/helpers/conversationRows');
 const { withoutConversationsOfOthers } = require('../Comments/helpers/conversationReaders');
@@ -360,7 +361,7 @@ exports.searchFiles = async (req, res) => {
                     from: "sprints",
                     localField: "taskData.sprintId",
                     foreignField: "_id",
-                    pipeline: [{ $project: { capacity: 0 } }],
+                    pipeline: [{ $project: WITHOUT_TEAM_HOURS }],
                     as: "sprintData",
                 },
             },

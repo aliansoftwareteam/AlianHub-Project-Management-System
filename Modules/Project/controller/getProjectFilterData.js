@@ -8,6 +8,7 @@ const { isPrivileged } = require("../../../Config/roleTypes");
 const { arrangeRules, rolePermission, PRIVATE_PROJECTS, seesEveryPrivateProject } = require("../../../Config/rulePermissions");
 const { ownOrNotPersonal, othersPersonalListIds } = require("../../PersonalList/ownership");
 const { visibleProjectIds } = require("../../Agents/scope");
+const { TEAM_HOURS } = require("../../Sprints/helpers/teamHours");
 const { sprintIdentities, visibleSprintClause } = require("../../Sprints/helpers/sprintVisibility");
 
 exports.projectFilter = async (req, res) => {
@@ -1029,7 +1030,7 @@ const buildArchivedProjectQuery = (scope) => {
             $facet: {
                 matchedDocuments: [
                     { $match: { source: "matchedDocuments" } },
-                    { $unset: ["source", "capacity"] }
+                    { $unset: ["source", ...TEAM_HOURS] }
                 ],
                 additionalFolders: [
                     { $match: { source: "additionalFolders" } },

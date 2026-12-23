@@ -139,12 +139,40 @@ describe('the team of a sprint', () => {
     });
 });
 
-it('opening a task does not hand a member the hours a lead set for its sprint', async () => {
+it('hours set for a sprint leave the capacity report as it was', async () => {
     const sprint = await sprintOf();
-    const task = await work(sprint, [neha], 8);
-    ok(await owner.api.put('/api/v2/sprints/capacity', { sprintId: sprint._id, people: [{ userId: neha.uid, hoursPerDay: 3 }] }), 'team');
-    const opened = await neha.api.get('/api/v1/projectdata/taskData', { query: { taskId: String(task._id), projectId: String(project._id), subTaskLimit: 5 } });
-    expect(opened.status).toBe(200);
-    expect(JSON.stringify(opened.body)).toContain(sprint._id);
-    expect(JSON.stringify(opened.body)).not.toContain('hoursPerDay');
+    await work(sprint, [neha], 8);
+    const report = () => owner.api.get('/api/v1/reports/capacity', { query: { from: '2026-01-05', to: '2026-01-16' } });
+    const before = await report();
+    expect(before.status).toBe(200);
+    ok(await owner.api.put('/api/v2/sprints/capacity', { sprintId: sprint._id, people: [{ userId: neha.uid, hoursPerDay: 4 }] }), 'team');
+    expect((await report()).body).toEqual(before.body);
+});
+
+it('no other answer hands a member the hours of a running sprint: the report, the lists, a star, a task', async () => {
+    const own = await createProject(owner.api, { name: `Hours ${uniqueSuffix()}`, assigneeIds: [owner.uid, neha.uid], createdBy: owner.uid });
+    const shared = project;
+    project = own;
+    try {
+        const sprint = await sprintOf();
+        const task = await work(sprint, [neha], 8);
+        ok(await owner.api.put('/api/v2/sprints/capacity', { sprintId: sprint._id, people: [{ userId: neha.uid, hoursPerDay: 3 }] }), 'team');
+        ok(await owner.api.post('/api/v2/sprints/start', { sprintId: sprint._id, timeZone: 'UTC' }), 'start');
+        const answers = {
+            report: await neha.api.get('/api/v2/sprints/report', { query: { sprintId: sprint._id } }),
+            lists: await neha.api.get(`/api/v1/project/sprintFolder/${own._id}`, { query: { collection: 'sprints' } }),
+            star: await neha.api.put(`/api/v1/project/sprint/${sprint._id}`, { projectId: String(own._id), key: '$addToSet', updateObject: { favouriteTasks: { userId: neha.uid } } }),
+            task: await neha.api.get('/api/v1/projectdata/taskData', { query: { taskId: String(task._id), projectId: String(own._id), subTaskLimit: 5 } }),
+            // Whoever may rename a list need not be a sprint lead, so even an owner's rename answers without the hours.
+            rename: await owner.api.patch(`/api/v1/sprint/${sprint._id}`, { type: 'editSprintName', companyId: state.companyId, projectId: String(own._id), sprintName: 'Renamed' }),
+        };
+        Object.entries(answers).forEach(([name, { status, body }]) => {
+            const said = JSON.stringify(body);
+            expect([name, status, said.includes(sprint._id)]).toEqual([name, 200, true]);
+            expect([name, /hoursPerDay|availableMinutes/.test(said)]).toEqual([name, false]);
+        });
+        expect(ok(await owner.api.get('/api/v2/sprints/report', { query: { sprintId: sprint._id } }), 'report').capacity).toMatchObject({ peopleOver: 0 });
+    } finally {
+        project = shared;
+    }
 });

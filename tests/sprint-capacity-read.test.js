@@ -233,7 +233,7 @@ describe('PUT /api/v2/sprints/capacity', () => {
 
 describe('what a sprint keeps when it starts', () => {
     const START = 'POST /api/v2/sprints/start';
-    const report = async () => (await run('GET /api/v2/sprints/report', OWNER, { query: { sprintId: sprint } })).body.data;
+    const report = async (uid = OWNER) => (await run('GET /api/v2/sprints/report', uid, { query: { sprintId: sprint } })).body.data;
 
     it('the report gives the capacity as it was, also after the estimates change', async () => {
         expect((await report()).capacity).toBeNull();
@@ -242,6 +242,14 @@ describe('what a sprint keeps when it starts', () => {
         expect((await report()).capacity).toEqual(kept);
         taskFor({ AssigneeUserId: [NEHA], totalEstimatedTime: 50 * HOUR });
         expect((await report()).capacity).toEqual(kept);
+    });
+
+    it('the report gives it to those who may see the team, and to a member nothing', async () => {
+        await run(START, LEAD, { body: { sprintId: sprint, timeZone: 'UTC' } });
+        for (const uid of [OWNER, LEAD, PLANNER]) expect((await report(uid)).capacity).toMatchObject({ peopleOver: 1 });
+        const seen = await report(NEHA);
+        expect(seen.sprintId).toBe(sprint);
+        expect(seen.capacity).toBeNull();
     });
 
     it('starts all the same when the capacity cannot be worked out', async () => {
@@ -253,9 +261,10 @@ describe('what a sprint keeps when it starts', () => {
 });
 
 it('the lists every member reads do not carry the hours a lead set', async () => {
-    mockDb.seed(SCHEMA_TYPE.SPRINTS, { _id: oid(), projectId: new mongoose.Types.ObjectId(project), name: 'Sprint 9', deletedStatusKey: 0, private: false, capacity: { people: [{ userId: RAVI, hoursPerDay: 4 }] } });
+    mockDb.seed(SCHEMA_TYPE.SPRINTS, { _id: oid(), projectId: new mongoose.Types.ObjectId(project), name: 'Sprint 9', deletedStatusKey: 0, private: false, capacity: { people: [{ userId: RAVI, hoursPerDay: 4 }] }, commitment: { tasks: 3, capacity: { availableMinutes: 60 } } });
     const { getDefaultSprintData } = require('../Modules/Project/controller/getSprintFolder');
     const lists = await getDefaultSprintData(NEHA, {}, C, project, 3);
     expect(lists.map((list) => list.name)).toContain('Sprint 9');
-    expect(JSON.stringify(lists)).not.toContain('hoursPerDay');
+    expect(JSON.stringify(lists)).not.toMatch(/hoursPerDay|availableMinutes/);
+    expect(lists.find((list) => list.name === 'Sprint 9').commitment).toEqual({ tasks: 3 });
 });

@@ -1,6 +1,8 @@
+/* eslint-env browser */
+const AxeBuilder = require('@axe-core/playwright').default;
 const { test, expect, asRole } = require('../support/test');
 const { createList, createProject, createTask, uniqueSuffix } = require('../support/fixtures');
-const { skipFirstRun } = require('../support/pages');
+const { fadesFinished, skipFirstRun } = require('../support/pages');
 const { newMember } = require('../support/twoPeople');
 
 test.describe.configure({ timeout: 120000 });
@@ -40,6 +42,11 @@ async function sprintWithWork({ state, owner, person, hours, label = 'Capacity' 
 const chip = (page) => page.locator('[data-test="capacity-chip"]');
 const panel = (page) => page.getByRole('dialog', { name: /capacity/ });
 const warning = (page) => page.getByRole('alertdialog');
+const accessibilityFaults = async (page, selector) => {
+    await fadesFinished(page);
+    const { violations } = await new AxeBuilder({ page }).include(selector).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    return violations.map((fault) => `${selector} ${fault.id}: ${fault.nodes.map((node) => `${node.target.join(' ')} [${(node.any[0] && node.any[0].message) || ''}]`).join(' | ')}`);
+};
 const start = async (page) => {
     await page.locator('.ph2__crumb .lm__more').click();
     await page.locator('.task-menu [data-item="start-sprint"]').click();
@@ -140,4 +147,41 @@ test.describe('sprint capacity', () => {
         expect([box.x, box.width]).toEqual([0, 390]);
         expect(await panel(page).evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     });
+
+    for (const theme of ['light', 'dark']) {
+        test(`the summary, the panel and the warning can be read and worked by keyboard in ${theme} mode`, async ({ page, state, loginAs }) => {
+            const { owner, member } = await newMember({ state, loginAs, firstName: 'Ravi' });
+            const { url } = await sprintWithWork({ state, owner, person: member, hours: 75 });
+            await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+            await page.addInitScript((value) => localStorage.setItem('ah.theme', value), theme);
+            await page.goto(url);
+            await expect(chip(page)).toHaveText(/11h over/);
+            await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+            const faults = await accessibilityFaults(page, '[data-test="capacity-chip"]');
+
+            await chip(page).focus();
+            await page.keyboard.press('Enter');
+            const toggle = panel(page).locator('[data-test="capacity-person"]').getByRole('button').first();
+            await toggle.press('Enter');
+            const hours = panel(page).getByRole('spinbutton', { name: 'Hours a day in this sprint' });
+            await hours.fill('6');
+            await page.keyboard.press('Enter');
+            await expect(panel(page).locator('[data-test="capacity-team"]')).toContainText('75h of 48h');
+            await expect(hours).toBeFocused();
+            for (let presses = 0; presses < 12; presses += 1) {
+                await page.keyboard.press('Tab');
+                expect(await panel(page).evaluate((node) => node.contains(document.activeElement))).toBe(true);
+            }
+            faults.push(...await accessibilityFaults(page, '[role="dialog"]'));
+            await page.screenshot({ path: test.info().outputPath(`panel-${theme}.png`) });
+            await page.keyboard.press('Escape');
+            await expect(chip(page)).toBeFocused();
+
+            await start(page);
+            await expect(warning(page)).toContainText('27h too much');
+            faults.push(...await accessibilityFaults(page, '[role="alertdialog"]'));
+            await page.screenshot({ path: test.info().outputPath(`warning-${theme}.png`) });
+            expect(faults).toEqual([]);
+        });
+    }
 });

@@ -6,9 +6,7 @@ const { isPrivileged } = require("../../../Config/roleTypes");
 const { ACTIVE_SEAT } = require("../../../Config/seatStatus");
 const { sprintIdentities, visibleSprintClause } = require("../../Sprints/helpers/sprintVisibility");
 
-
-/* The hours a lead set for each person are read through GET /api/v2/sprints/capacity, which decides who may see them. */
-const withoutTeamHours = (sprint) => ({ ...sprint, capacity: undefined });
+const { withoutTeamHours } = require("../../Sprints/helpers/teamHours");
 
 exports.sprintVisibilityMatch = async (uid, companyId, projectId, roleType) => ({
     projectId: new mongoose.Types.ObjectId(projectId),
@@ -141,7 +139,7 @@ exports.getSprintFolder = async (req,res) => {
                         data: [data]
                     }
                     const result = await MongoDbCrudOpration(companyId, mongoObj, 'aggregate');
-                    res.status(200).json(result);
+                    res.status(200).json(req.query.collection === 'sprints' ? (result || []).map(withoutTeamHours) : result);
                 } else {
                     if (req.query.collection === 'sprints') {
                         exports.getDefaultSprintData(uid,req.query,companyId,projectId, roleType).then((ele)=>{

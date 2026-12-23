@@ -9,7 +9,7 @@ const rules = require('./scrumRules');
 const { actingUser } = require('./helpers/actingUser');
 const { backlogsIn } = require('./helpers/backlogs');
 const { canEditProject } = require('../../Config/projectAccess');
-const { capacityAtStart } = require('./capacity');
+const { capacityAtStart, keptCapacity } = require('./capacity');
 const { chosenPeople } = require('./capacityRules');
 
 /**
@@ -456,7 +456,7 @@ exports.sprintReport = async (req, res) => {
                 unfinished: totals(notDone),
                 addedAfterStart: totals(addedAfterStart),
                 movedOut: totals(movedOut),
-                capacity: (sprint.commitment && sprint.commitment.capacity) || null,
+                capacity: await keptCapacity(companyId, String(req.uid || ''), sprint),
                 closeReport: sprint.closeReport || null,
                 unfinishedList: notDone.map((t) => ({
                     _id: String(t._id), TaskKey: t.TaskKey || '', TaskName: t.TaskName || '',

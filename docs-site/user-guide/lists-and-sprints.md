@@ -156,7 +156,7 @@ If you run sprints, you can change the team under a sprint that is not completed
 
 You see your own row. People who run sprints, and people whose Workload permission is Everyone, see the whole team. Only owners, admins and the person themselves see that an absence is time off; everyone else sees "unavailable".
 
-The sprint report keeps the capacity as it was when the sprint started.
+The sprint report keeps the capacity as it was when the sprint started, for the people who can see the team in the panel.
 
 ### Complete a sprint
 

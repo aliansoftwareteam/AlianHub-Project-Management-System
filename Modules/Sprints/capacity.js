@@ -131,6 +131,10 @@ const teamCapacity = async (companyId, sprint, days) => {
     return rules.capacityOf({ days, week, tasks: tasks || [], plannedByTask: planned, chosen, users, timeOff, belongs });
 };
 
+const seesTeamOf = async (companyId, uid, projectId) => isPrivileged(await getRoleType(companyId, uid))
+    || isWritable(await evaluatePermission(companyId, uid, SPRINT_LEAD, { projectId: String(projectId) }))
+    || grantsEveryone(companyId, uid, SHEET_PERMISSION.workload);
+
 const rightsOf = async (companyId, uid, projectId) => {
     const companyWide = isPrivileged(await getRoleType(companyId, uid));
     if (companyWide) return { uid, companyWide, isLead: true, seesTeam: true, listsTasks: true };
@@ -195,6 +199,12 @@ exports.getSprintCapacity = async (req, res) => {
         logger.error(`getSprintCapacity: ${(error && error.message) || error}`);
         return refuse(res, 500, 'The sprint capacity could not be worked out.');
     }
+};
+
+/* The figures kept when the sprint started, for those who may see the team's; null for anybody else and for a sprint that kept none. */
+exports.keptCapacity = async (companyId, uid, sprint) => {
+    const kept = (sprint.commitment && sprint.commitment.capacity) || null;
+    return kept && await seesTeamOf(companyId, uid, sprint.projectId) ? kept : null;
 };
 
 /* What a sprint that starts now keeps of its capacity, or null when it cannot be told in time: a start never waits on it. */
