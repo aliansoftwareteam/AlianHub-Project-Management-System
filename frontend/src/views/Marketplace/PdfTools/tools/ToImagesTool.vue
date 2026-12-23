@@ -47,7 +47,7 @@
 <script setup>
 import { ref } from 'vue';
 import FileDropZone from '../FileDropZone.vue';
-import { getDocument } from '../pdfjs';
+import { openPdf, closePdf } from '../pdfjs';
 
 const imgFormats = [{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPEG' }, { value: 'webp', label: 'WebP' }];
 const dpiOptions = [{ value: 72, label: '72 (screen)' }, { value: 150, label: '150 (standard)' }, { value: 300, label: '300 (high)' }];
@@ -71,7 +71,7 @@ async function run() {
     done.value = 0;
     try {
         const data = new Uint8Array(await file.value.arrayBuffer());
-        const pdf = await getDocument({ data }).promise;
+        const pdf = await openPdf({ data });
         pageCount.value = pdf.numPages;
         const scale = dpi.value / 72;
         const results = [];
@@ -88,7 +88,7 @@ async function run() {
             done.value = i;
         }
         images.value = results;
-        pdf.destroy();
+        closePdf(pdf);
     } catch (e) {
         console.error('PDF to images failed:', e);
     } finally { processing.value = false; }

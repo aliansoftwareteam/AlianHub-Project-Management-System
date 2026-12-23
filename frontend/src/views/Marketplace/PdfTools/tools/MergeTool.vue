@@ -36,7 +36,7 @@
 import { ref, watch, nextTick } from 'vue';
 import FileDropZone from '../FileDropZone.vue';
 import { mergePdfs } from '../pdfOperations';
-import { getDocument } from '../pdfjs';
+import { openPdf, closePdf } from '../pdfjs';
 
 const emit = defineEmits(['done']);
 const files = ref([]);
@@ -48,16 +48,15 @@ let nextId = 0;
 
 async function addFiles(newFiles) {
     for (const f of newFiles) {
-        const entry = { id: nextId++, file: f, pages: 0 };
-        files.value.push(entry);
-        renderThumb(entry);
+        files.value.push({ id: nextId++, file: f, pages: 0 });
+        renderThumb(files.value[files.value.length - 1]);
     }
 }
 
 async function renderThumb(entry) {
     try {
         const buf = await entry.file.arrayBuffer();
-        const pdf = await getDocument({ data: new Uint8Array(buf) }).promise;
+        const pdf = await openPdf({ data: new Uint8Array(buf) });
         entry.pages = pdf.numPages;
         await nextTick();
         const canvas = thumbRefs.value[entry.id];
@@ -67,7 +66,7 @@ async function renderThumb(entry) {
         canvas.width = Math.round(vp.width);
         canvas.height = Math.round(vp.height);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-        pdf.destroy();
+        closePdf(pdf);
     } catch (err) { console.warn('Thumbnail render failed', err); }
 }
 

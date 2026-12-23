@@ -28,7 +28,7 @@
 <script setup>
 import { ref, nextTick } from 'vue';
 import FileDropZone from '../FileDropZone.vue';
-import { getDocument } from '../pdfjs';
+import { openPdf, closePdf } from '../pdfjs';
 
 const file = ref(null);
 const pages = ref([]);
@@ -47,7 +47,7 @@ function reset() {
     pageCount.value = 0;
     canvasRefs.value = {};
     error.value = '';
-    if (pdfDoc) { pdfDoc.destroy(); pdfDoc = null; }
+    if (pdfDoc) { closePdf(pdfDoc); pdfDoc = null; }
 }
 
 function zoomIn() { scale.value = Math.min(3, scale.value + 0.2); renderAll(); }
@@ -77,7 +77,7 @@ async function onFiles(files) {
     error.value = '';
     try {
         const data = new Uint8Array(await file.value.arrayBuffer());
-        pdfDoc = await getDocument({ data }).promise;
+        pdfDoc = await openPdf({ data });
         pageCount.value = pdfDoc.numPages;
         pages.value = Array(pdfDoc.numPages).fill(null);
         await nextTick();
