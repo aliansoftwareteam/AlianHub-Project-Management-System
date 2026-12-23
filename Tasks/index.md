@@ -125,3 +125,11 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 127 | Move the runtime from Node 20 to Node 24 LTS | active | high | — | active/127-node-24-runtime |
 | 128 | Move to MongoDB driver 7.8+ and Mongoose 9 (CVE-2026-126837) | active | high | — | active/128-mongodb-driver-7-mongoose-9 |
 | 129 | AlianHub Agents, step 1 — tests and rules (weeks 1–2) | active | high | — | active/129-agents-app-step-1 |
+| 130 | AlianHub Agents, step 2 — first working job (weeks 3–4) | active | high | 129 | active/130-agents-app-step-2 |
+| 131 | AlianHub Agents, step 3 — safe jobs (weeks 5–6) | active | high | 130 | active/131-agents-app-step-3 |
+| 132 | AlianHub Agents, step 4 — the live team (weeks 7–8) | active | high | 131 | active/132-agents-app-step-4 |
+| 133 | AlianHub Agents, step 5 — talk and approve (weeks 9–10) | active | high | 132 | active/133-agents-app-step-5 |
+| 134 | AlianHub Agents, step 6 — results and polish (weeks 11–12) | active | high | 133 | active/134-agents-app-step-6 |
+| 135 | AlianHub Agents — the five remaining items | active | high | 134 | active/135-agents-app-remaining-five |
+| 136 | AlianHub Agents — the clean look, and the two open items | active | high | 135 | active/136-agents-app-clean-look |
+| 137 | AlianHub Agents — moving faces that show who is working | active | medium | 136 | active/137-agents-app-moving-faces |
