@@ -101,7 +101,7 @@ The **Backlog** view shows the work still to be planned on the left and the proj
 
 1. Select **New sprint**. The name and dates are filled in for you. Change them if you want, then select **Create sprint**.
 2. Drag tasks from the backlog into the sprint. Tick several tasks to drag them together.
-3. Watch the totals at the top of the sprint: tasks, points and time. Once the project has completed sprints, the points your team usually finishes are shown beside them.
+3. Watch the totals at the top of the sprint: tasks, points and time. Once the project has completed sprints, the points your team usually finishes are shown beside them. A sprint with dates also shows whether its work [fits the team's time](#check-that-a-sprint-fits).
 4. Open the sprint's menu and choose **Start sprint**.
 
 Good to know:
@@ -132,7 +132,7 @@ If someone has more work than time, AlianHub tells you who before the sprint sta
 
 ### Check that a sprint fits
 
-A planned or running sprint with dates shows whether its work fits the team's time, beside its dates at the top of the page: "139h of 144h" and "1 person over". Select it to open the capacity panel.
+A planned or running sprint with dates shows whether its work fits the team's time, beside its dates at the top of the page and on its card in the **Backlog** view: "139h of 144h" and "1 person over". Select it to open the capacity panel.
 
 | In the panel | What it tells you |
 |---|---|

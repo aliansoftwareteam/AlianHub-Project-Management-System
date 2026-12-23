@@ -78,6 +78,7 @@
                                         <span class="bv__card-name">{{ sprint.name }}</span>
                                     </button>
                                     <SprintStateChip :sprint="chipOf(sprint)" />
+                                    <SprintCapacityChip v-if="showCapacity && isRead(sprint._id)" :sprint="sprint" :tasks="pageOf(sprint._id).items" :can-set-dates="canPlan" @open="reviewing = sprint._id" @set-dates="settingUp = listOf(sprint)" />
                                     <ListMenu v-if="open" :project="projectData" :sprint="listOf(sprint)" />
                                 </div>
                                 <p v-if="sprint.goal" class="ah-small bv__goal">{{ sprint.goal }}</p>
@@ -90,6 +91,7 @@
                 </section>
             </div>
         </template>
+        <SprintCapacityPanel v-if="reviewed" :project="projectData" :sprint="reviewed" @close="closeCapacity" />
         <SprintSetupModal v-if="settingUp" :sprint="settingUp" @close="settingUp = null" @saved="(saved) => sprintChanged(store, saved)" />
         <p class="ah-sr-only" aria-live="polite">{{ said }}</p>
     </div>
@@ -106,6 +108,7 @@ import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import { openTask } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import ListMenu from '@/components/molecules/ListMenu/ListMenu.vue';
+import SprintCapacityChip from '@/components/molecules/SprintScrum/SprintCapacityChip.vue';
 import SprintStateChip from '@/components/molecules/SprintScrum/SprintStateChip.vue';
 import TaskMenuPopup from '@/views/Projects/components/taskMenu/TaskMenuPopup.vue';
 import { useEpicPeople } from '../EpicsView/epicPeople';
@@ -121,6 +124,7 @@ import { usePlanMoves } from './usePlanMoves';
 import { useTicked } from './useTicked';
 import { anchorAt } from './planMath';
 
+const SprintCapacityPanel = defineAsyncComponent(() => import('@/components/molecules/SprintScrum/SprintCapacityPanel.vue'));
 const SprintSetupModal = defineAsyncComponent(() => import('@/components/molecules/SprintScrum/SprintSetupModal.vue'));
 
 defineOptions({ name: 'BacklogView' });
@@ -192,6 +196,15 @@ const { addTask, setPoints } = usePlanEdits({ board, project: () => props.projec
 
 const adding = ref(false);
 const settingUp = ref(null);
+const reviewing = ref('');
+const reviewed = computed(() => sprints.value.find((sprint) => sprint._id === reviewing.value) || null);
+const showCapacity = computed(() => Boolean(getters['settings/selectedCompany']?.planFeature?.timeEstimateProjectApp));
+/* The summary reads again when its tasks change, so it waits for the first ones rather than reading twice. */
+const isRead = (sectionId) => pageOf(sectionId).loaded || pageOf(sectionId).failed;
+function closeCapacity() {
+    live.markStale([reviewing.value]);
+    reviewing.value = '';
+}
 const listOf = (section) => ({ ...section, id: section._id, isScrum: true, projectId: projectId(), deletedStatusKey: 0 });
 
 function sprintMade(sprint) {
@@ -289,6 +302,7 @@ const tasksEvents = (section) => ({
 .bv__card { flex: none; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); overflow: hidden; }
 .bv__card-head { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--hairline); background: var(--surface-2); }
 .bv__card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.bv__card-top :deep(.scc__load) { display: inline; }
 .bv__fold { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: var(--text-body); font-weight: var(--fw-title); text-align: start; cursor: pointer; }
 .bv__fold:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 .bv__card-name { overflow-wrap: anywhere; }

@@ -332,7 +332,7 @@ PR 1 has no visible change. The feature becomes visible with PR 2. PR 3 follows.
 - [x] AC-3.1 Setting a person to 4 hours a day changes their available hours in this sprint only; the Workload view and the capacity report are unchanged.
 - [x] AC-3.2 A project member can be added, and someone without work removed; a closed sprint cannot be changed.
 - [x] AC-3.3 The report shows the capacity as it was at the start, also after estimates change; older sprints show no line and no error.
-- [ ] AC-3.4 With task 131 merged, its sprint headers show the same figures.
+- [x] AC-3.4 With task 131 merged, its sprint headers show the same figures.
 
 ## 17. Delivery plan
 

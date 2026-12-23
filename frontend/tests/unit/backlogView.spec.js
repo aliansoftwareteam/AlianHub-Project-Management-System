@@ -3,6 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
 
 const { apiRequest, rights, openTask } = vi.hoisted(() => ({ apiRequest: vi.fn(), rights: { value: () => true }, openTask: vi.fn() }));
+vi.mock('@/store/index', () => ({ default: { getters: {} } }));
+vi.mock('@/composable/commonFunction', () => ({ isBundledPriorityImage: vi.fn(), getTimeRange: vi.fn() }));
 vi.mock('@/services', () => ({ apiRequest }));
 vi.mock('@/utils/TaskOperations', () => ({ default: {} }));
 vi.mock('@/components/molecules/ListMenu/ListMenu.vue', () => ({ default: { template: '<i></i>' } }));

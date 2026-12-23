@@ -78,6 +78,25 @@ test.describe('sprint capacity', () => {
         await expect(chip(page)).toHaveText(/60h of 64h\s*4h free/);
     });
 
+    test('the planning screen shows the same figures on the sprint, and opens the same panel', async ({ page, state, loginAs }) => {
+        const { owner, member } = await newMember({ state, loginAs, firstName: 'Ravi' });
+        const { project, sprint, task } = await sprintWithWork({ state, owner, person: member, hours: 75 });
+
+        await page.goto(`/#/${state.companyId}/project/${project._id}/p?tab=BacklogView`);
+        const card = page.getByRole('article', { name: sprint.name });
+        await expect(chip(card)).toHaveText(/75h of 64h\s*11h over/);
+        expect(await accessibilityFaults(page, '.bv__card-head')).toEqual([]);
+        await chip(card).click();
+        await expect(panel(page).locator('[data-test="capacity-team"]')).toContainText('75h of 64h');
+        await expect(panel(page).locator('[data-test="capacity-person"]').first()).toContainText('Ravi');
+        await page.keyboard.press('Escape');
+        await expect(panel(page)).toHaveCount(0);
+        await expect(chip(card)).toBeFocused();
+
+        await estimate({ state, owner, project, task: { ...task, sprintId: sprint._id }, hours: 60 });
+        await expect(chip(card)).toHaveText(/60h of 64h\s*4h free/);
+    });
+
     test('starting an over-full sprint warns, and starts only when told to', async ({ page, state, loginAs }) => {
         const { owner, member } = await newMember({ state, loginAs, firstName: 'Ravi' });
         const { sprint, url } = await sprintWithWork({ state, owner, person: member, hours: 75 });
