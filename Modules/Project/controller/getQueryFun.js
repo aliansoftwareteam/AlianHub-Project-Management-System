@@ -58,6 +58,7 @@ exports.getQueryFun = async (req, res) => {
                                 from: "sprints",
                                 localField: "sprintId",
                                 foreignField: "_id",
+                                pipeline: [{ $project: { capacity: 0 } }],
                                 as: "sprintDetails"
                             }
                         },

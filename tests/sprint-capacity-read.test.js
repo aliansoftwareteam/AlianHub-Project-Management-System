@@ -191,3 +191,71 @@ it('reads the same number of times however large the team and the sprint are', a
     }
     expect(await readsNow()).toBe(small);
 });
+
+describe('PUT /api/v2/sprints/capacity', () => {
+    const SET = 'PUT /api/v2/sprints/capacity';
+    const set = (uid, people, sprintId = sprint) => run(SET, uid, { body: { sprintId, people } });
+    const stored = (sprintId = sprint) => mockDb.store[SCHEMA_TYPE.SPRINTS].find((row) => String(row._id) === sprintId).capacity;
+
+    it('a lead sets who is on the team and their hours, for this sprint', async () => {
+        const res = await set(LEAD, [{ userId: RAVI, hoursPerDay: 4 }, { userId: PLANNER, hoursPerDay: null }]);
+        expect(res).toMatchObject({ statusCode: 200, body: { status: true } });
+        expect(stored()).toEqual({ people: [{ userId: RAVI, hoursPerDay: 4 }, { userId: PLANNER, hoursPerDay: null }] });
+
+        const { people } = (await read(OWNER)).body.data;
+        expect(people.find((person) => person.userId === RAVI)).toMatchObject({ hoursPerDay: 4, ownHoursPerDay: 8, availableMinutes: 32 * HOUR, isAdded: true });
+        expect(people.find((person) => person.userId === PLANNER)).toMatchObject({ availableMinutes: 80 * HOUR, assignedMinutes: 0 });
+        expect((await read(OWNER, sprintWith())).body.data.people).toEqual([]);
+    });
+
+    it.each([['a member', NEHA], ['someone who only reads the workload', PLANNER]])('%s may not', async (label, uid) => {
+        expect((await set(uid, [])).statusCode).toBe(403);
+        expect(stored()).toBeUndefined();
+    });
+
+    it('refuses hours a day cannot have, and people who are not in the company', async () => {
+        expect((await set(LEAD, [{ userId: RAVI, hoursPerDay: 25 }])).statusCode).toBe(400);
+        expect((await set(LEAD, [{ userId: GONE, hoursPerDay: 4 }])).statusCode).toBe(400);
+        expect(stored()).toBeUndefined();
+    });
+
+    it('keeps someone added before who has left since, so the others can still be saved', async () => {
+        const before = sprintWith({ capacity: { people: [{ userId: GONE, hoursPerDay: 4 }] } });
+        expect((await set(LEAD, [{ userId: GONE, hoursPerDay: 4 }, { userId: RAVI, hoursPerDay: 6 }], before)).statusCode).toBe(200);
+    });
+
+    it('a completed sprint, a plain list and one that is not there are refused', async () => {
+        expect(await set(LEAD, [], sprintWith({ state: 'closed' }))).toMatchObject({ statusCode: 400, body: { statusText: 'A completed sprint cannot be edited.' } });
+        expect((await set(LEAD, [], sprintWith({ isScrum: false, state: '' }))).statusCode).toBe(400);
+        expect((await set(OWNER, [], oid())).statusCode).toBe(404);
+    });
+});
+
+describe('what a sprint keeps when it starts', () => {
+    const START = 'POST /api/v2/sprints/start';
+    const report = async () => (await run('GET /api/v2/sprints/report', OWNER, { query: { sprintId: sprint } })).body.data;
+
+    it('the report gives the capacity as it was, also after the estimates change', async () => {
+        expect((await report()).capacity).toBeNull();
+        expect((await run(START, LEAD, { body: { sprintId: sprint, timeZone: 'UTC' } })).body).toMatchObject({ status: true });
+        const kept = { availableMinutes: 144 * HOUR, assignedMinutes: 139 * HOUR, peopleOver: 1 };
+        expect((await report()).capacity).toEqual(kept);
+        taskFor({ AssigneeUserId: [NEHA], totalEstimatedTime: 50 * HOUR });
+        expect((await report()).capacity).toEqual(kept);
+    });
+
+    it('starts all the same when the capacity cannot be worked out', async () => {
+        const crud = mockDb.crud;
+        mockDb.crud = (company, query, method) => (query.type === SCHEMA_TYPE.PTO_ENTRIES ? Promise.reject(new Error('down')) : crud(company, query, method));
+        expect((await run(START, LEAD, { body: { sprintId: sprint } })).body).toMatchObject({ status: true });
+        expect((await report()).capacity).toBeNull();
+    });
+});
+
+it('the lists every member reads do not carry the hours a lead set', async () => {
+    mockDb.seed(SCHEMA_TYPE.SPRINTS, { _id: oid(), projectId: new mongoose.Types.ObjectId(project), name: 'Sprint 9', deletedStatusKey: 0, private: false, capacity: { people: [{ userId: RAVI, hoursPerDay: 4 }] } });
+    const { getDefaultSprintData } = require('../Modules/Project/controller/getSprintFolder');
+    const lists = await getDefaultSprintData(NEHA, {}, C, project, 3);
+    expect(lists.map((list) => list.name)).toContain('Sprint 9');
+    expect(JSON.stringify(lists)).not.toContain('hoursPerDay');
+});

@@ -9,6 +9,8 @@ const rules = require('./scrumRules');
 const { actingUser } = require('./helpers/actingUser');
 const { backlogsIn } = require('./helpers/backlogs');
 const { canEditProject } = require('../../Config/projectAccess');
+const { capacityAtStart } = require('./capacity');
+const { chosenPeople } = require('./capacityRules');
 
 /**
  * Scrum sprint lifecycle — opt in, start, complete.
@@ -229,7 +231,7 @@ exports.setScrum = async (req, res) => {
     }
 };
 
-/* POST /api/v2/sprints/start   body: { sprintId } */
+/* POST /api/v2/sprints/start   body: { sprintId, timeZone? } */
 exports.startSprint = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
@@ -252,8 +254,11 @@ exports.startSprint = async (req, res) => {
             return fail(res, `"${running[0].name || 'Another sprint'}" is still running. Complete it first — a project runs one sprint at a time.`);
         }
 
-        const tasks = await scopeTasks(companyId, sprint._id);
-        const commitment = { ...rules.summariseCommitment(tasks), at: new Date() };
+        const [tasks, capacity] = await Promise.all([
+            scopeTasks(companyId, sprint._id),
+            capacityAtStart(companyId, sprint, (req.body || {}).timeZone),
+        ]);
+        const commitment = { ...rules.summariseCommitment(tasks), ...(capacity ? { capacity } : {}), at: new Date() };
 
         // Claim the transition on the state itself, so two tabs cannot both start it.
         const started = await patchSprint(companyId, {
@@ -451,6 +456,7 @@ exports.sprintReport = async (req, res) => {
                 unfinished: totals(notDone),
                 addedAfterStart: totals(addedAfterStart),
                 movedOut: totals(movedOut),
+                capacity: (sprint.commitment && sprint.commitment.capacity) || null,
                 closeReport: sprint.closeReport || null,
                 unfinishedList: notDone.map((t) => ({
                     _id: String(t._id), TaskKey: t.TaskKey || '', TaskName: t.TaskName || '',
@@ -553,6 +559,7 @@ async function resolveDestination(companyId, sprint, plan, body) {
         startDate: plan.suggestedNext.startDate,
         endDate: plan.suggestedNext.endDate,
         rolledFrom: sprint._id,
+        ...(chosenPeople(sprint).length ? { capacity: { people: chosenPeople(sprint) } } : {}),
     });
     return { target: stamped || created.data, created: true };
 }

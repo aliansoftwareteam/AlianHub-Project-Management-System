@@ -23,6 +23,7 @@
 
         <template v-else-if="report">
             <p class="rp-note rp-note--brand">{{ takeaway }}</p>
+            <p v-if="report.capacity" class="ah-small" data-test="report-capacity">{{ startedWithLabel($t, report.capacity) }}</p>
 
             <div class="rp-stats rp-stats--5">
                 <button
@@ -98,6 +99,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { apiRequest } from '@/services';
+import { startedWithLabel } from '@/views/Projects/composables/sprintCapacity';
 import * as env from '@/config/env';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import { openTask } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';

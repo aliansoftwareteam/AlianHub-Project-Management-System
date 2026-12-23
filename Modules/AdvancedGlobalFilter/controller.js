@@ -360,6 +360,7 @@ exports.searchFiles = async (req, res) => {
                     from: "sprints",
                     localField: "taskData.sprintId",
                     foreignField: "_id",
+                    pipeline: [{ $project: { capacity: 0 } }],
                     as: "sprintData",
                 },
             },

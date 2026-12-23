@@ -7,6 +7,9 @@ const { ACTIVE_SEAT } = require("../../../Config/seatStatus");
 const { sprintIdentities, visibleSprintClause } = require("../../Sprints/helpers/sprintVisibility");
 
 
+/* The hours a lead set for each person are read through GET /api/v2/sprints/capacity, which decides who may see them. */
+const withoutTeamHours = (sprint) => ({ ...sprint, capacity: undefined });
+
 exports.sprintVisibilityMatch = async (uid, companyId, projectId, roleType) => ({
     projectId: new mongoose.Types.ObjectId(projectId),
     deletedStatusKey: { $nin: [1] },
@@ -30,10 +33,11 @@ exports.getDefaultSprintData = async (uid, query, companyId, projectId, roleType
     if (query.limit) {
         queryArray.push({ $limit: query.limit });
     }
-    return MongoDbCrudOpration(companyId, {
+    const sprints = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.SPRINTS,
         data: [queryArray]
     }, 'aggregate');
+    return (sprints || []).map(withoutTeamHours);
 };
 
 

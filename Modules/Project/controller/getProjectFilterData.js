@@ -1029,7 +1029,7 @@ const buildArchivedProjectQuery = (scope) => {
             $facet: {
                 matchedDocuments: [
                     { $match: { source: "matchedDocuments" } },
-                    { $unset: "source" }
+                    { $unset: ["source", "capacity"] }
                 ],
                 additionalFolders: [
                     { $match: { source: "additionalFolders" } },

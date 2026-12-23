@@ -170,6 +170,7 @@ const READS = [
 const WRITES = [
     [PROJECT, 'PUT /api/v1/project/sprint/:id', (pid) => ({ params: { id: sprintIn(pid) }, body: { updateObject: { name: 'Renamed' } } })],
     [SPRINTS, 'POST /api/v2/sprints/scrum', (pid) => ({ body: { sprintId: sprintIn(pid), isScrum: true } })],
+    [SPRINTS, 'PUT /api/v2/sprints/capacity', (pid) => ({ body: { sprintId: sprintIn(pid), people: [] } })],
     [SPRINTS, 'POST /api/v2/sprints/start', (pid) => ({ body: { sprintId: sprintIn(pid) } })],
     [SPRINTS, 'POST /api/v2/sprints/complete', (pid) => ({ body: { sprintId: sprintIn(pid), incompleteDestination: 'next' } })],
     [SPRINTS, 'POST /api/v1/sprint', (pid) => ({ body: { projectId: pid, sprintName: 'Sprint 9' } })],

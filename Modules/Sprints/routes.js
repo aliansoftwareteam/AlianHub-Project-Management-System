@@ -90,6 +90,7 @@ exports.init = (app) => {
     const managesSprint = guard(WRITE, sprintProject((req) => [bodyOf(req).sprintId, bodyOf(req).incompleteDestination]), () => [SPRINT_CREATE]);
     const writesSprint = onSprint((req) => [bodyOf(req).sprintId, bodyOf(req).incompleteDestination]);
     app.post('/api/v2/sprints/scrum', agentsRefused('sprint.scrum'), ...managesSprint, writesSprint, scrum.setScrum);
+    app.put('/api/v2/sprints/capacity', agentsRefused('sprint.capacity'), ...managesSprint, writesSprint, capacity.setSprintCapacity);
     app.post('/api/v2/sprints/start', agentsRefused('sprint.start'), ...managesSprint, writesSprint, scrum.startSprint);
     app.post('/api/v2/sprints/complete', agentsRefused('sprint.complete'), ...managesSprint, writesSprint, scrum.completeSprint);
     app.get('/api/v2/sprints/complete-preview', ...guard(READ, sprintProject((req) => req.query && req.query.sprintId)), onSprint((req) => req.query && req.query.sprintId), scrum.completePreview);

@@ -43,6 +43,24 @@
                                     <span class="ah-small scp__detail">{{ detailOf(person) }}</span>
                                 </button>
                                 <div v-if="opened === person.userId" :id="`scp-tasks-${person.userId}`" class="scp__tasks">
+                                    <div v-if="capacity.canEdit" class="scp__edit">
+                                        <label class="scp__hours">
+                                            <span class="ah-small">{{ $t('Scrum.capacity_hours_in_sprint') }}</span>
+                                            <input
+                                                type="number"
+                                                class="ah-input scp__hours-input"
+                                                min="0"
+                                                max="24"
+                                                step="0.5"
+                                                :value="person.hasOwnHours ? '' : person.hoursPerDay"
+                                                :placeholder="String(person.ownHoursPerDay)"
+                                                :disabled="saving"
+                                                data-test="capacity-hours"
+                                                @change="setHours(person, $event.target)"
+                                            />
+                                        </label>
+                                        <button v-if="person.isAdded && !person.tasks.length" type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :disabled="saving" data-test="capacity-remove" @click="save(chosen.filter((entry) => entry.userId !== person.userId))">{{ $t('Scrum.capacity_remove') }}</button>
+                                    </div>
                                     <p v-if="!person.tasks.length" class="ah-small">{{ $t('Scrum.capacity_no_tasks') }}</p>
                                     <button v-for="task in person.tasks" :key="task._id" type="button" class="scp__task" data-test="capacity-task" @click="show(task)">
                                         <span class="ah-mono scp__key">{{ task.TaskKey }}</span>
@@ -53,6 +71,15 @@
                                 </div>
                             </li>
                         </ul>
+
+                        <label v-if="capacity.canEdit && candidates.length" class="scp__add">
+                            <span class="ah-sr-only">{{ $t('Scrum.capacity_add_person') }}</span>
+                            <select class="ah-input" :disabled="saving" data-test="capacity-add" @change="add($event.target)">
+                                <option value="">+ {{ $t('Scrum.capacity_add_person') }}</option>
+                                <option v-for="user in candidates" :key="user.id" :value="user.id">{{ user.name }}</option>
+                            </select>
+                        </label>
+                        <p v-if="problem" class="ah-field__error" role="alert">{{ problem }}</p>
 
                         <p v-if="capacity.team" class="ah-small scp__rest" data-test="capacity-rest">
                             <span>{{ $t('Scrum.capacity_unassigned', { hours: formatMinutes(capacity.unassignedMinutes) }) }}</span>
@@ -69,15 +96,21 @@
 <script setup>
 import { computed, defineEmits, defineProps, inject, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useStore } from 'vuex';
+import { useGetterFunctions } from '@/composable';
 import { formatMinutes } from '@/composable/useResourceWorkload';
 import { useFocusTrap } from '@/composable/useFocusTrap';
 import { useDialogEscape } from '@/composable/useDialogEscape';
 import { isOver, loadLabel, readCapacity, resultLabel } from '@/views/Projects/composables/sprintCapacity';
+import { setSprintPeople } from '@/views/Projects/sprintActions';
 import { openTask } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import UserProfile from '@/components/atom/UserProfile/UserProfile.vue';
 
 defineOptions({ name: 'SprintCapacityPanel' });
+
+const ACTIVE_SEAT = 2;
+const PRIVILEGED = [1, 2];
 
 const props = defineProps({
     project: { type: Object, required: true },
@@ -86,6 +119,8 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const { t } = useI18n();
+const store = useStore();
+const { getUser, getTeam } = useGetterFunctions();
 const companyId = inject('$companyId', null);
 
 const panel = ref(null);
@@ -125,6 +160,52 @@ const detailOf = (person) => {
     const away = days > 0 && t(person.isTimeOff ? 'Scrum.capacity_days_off' : 'Scrum.capacity_days_unavailable', { count: days }, days === 1 ? 1 : 2);
     return [away, t('Scrum.capacity_hours_a_day', { hours: person.hoursPerDay })].filter(Boolean).join(' · ');
 };
+
+const saving = ref(false);
+const problem = ref('');
+const chosen = computed(() => (capacity.value?.people || [])
+    .filter((person) => person.isAdded)
+    .map((person) => ({ userId: person.userId, hoursPerDay: person.hasOwnHours ? null : person.hoursPerDay })));
+
+/* The people the server lets onto the sprint: everyone on an open project; its people, their teams, owners and admins on a private one. */
+const candidates = computed(() => {
+    const listed = new Set((capacity.value?.people || []).map((person) => person.userId));
+    const named = (props.project.AssigneeUserId || []).map(String);
+    const onProject = new Set(named.flatMap((id) => (id.startsWith('tId_') ? (getTeam(id.slice(4))?.assigneeUsersArray || []).map(String) : [id])));
+    return (store.getters['settings/companyUsers'] || [])
+        .filter((seat) => seat.status === ACTIVE_SEAT && seat.isDelete !== true && !listed.has(String(seat.userId)))
+        .filter((seat) => props.project.isPrivateSpace !== true || onProject.has(String(seat.userId)) || PRIVILEGED.includes(Number(seat.roleType)))
+        .map((seat) => ({ id: String(seat.userId), name: getUser(seat.userId)?.Employee_Name || '' }))
+        .filter((user) => user.name)
+        .sort((a, b) => a.name.localeCompare(b.name));
+});
+
+async function save(people) {
+    saving.value = true;
+    problem.value = '';
+    const result = await setSprintPeople(store, sprintId.value, people);
+    if (result.ok) await read();
+    else problem.value = result.message || t('Toast.something_went_wrong');
+    saving.value = false;
+}
+
+const add = (select) => {
+    const userId = select.value;
+    select.value = '';
+    if (userId) save([...chosen.value, { userId, hoursPerDay: null }]);
+};
+
+/* An empty field gives the person their own hours back; with work here they stay on the team without an entry. */
+function setHours(person, input) {
+    if (!input.checkValidity()) {
+        problem.value = t('Scrum.capacity_hours_range');
+        input.value = person.hasOwnHours ? '' : person.hoursPerDay;
+        return;
+    }
+    const others = chosen.value.filter((entry) => entry.userId !== person.userId);
+    const hoursPerDay = input.value === '' ? null : Number(input.value);
+    save(hoursPerDay === null && person.tasks.length ? others : [...others, { userId: person.userId, hoursPerDay }]);
+}
 
 function show(task) {
     emit('close');
@@ -167,6 +248,10 @@ function show(task) {
 .scp__fill.is-over { background: var(--danger); }
 .scp__detail { color: var(--ink-2); }
 .scp__tasks { padding: 0 var(--sp-4) var(--sp-4); }
+.scp__edit { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-2) 0 var(--sp-4); }
+.scp__hours { display: inline-flex; align-items: center; gap: var(--sp-4); }
+.scp__hours-input { width: 76px; }
+.scp__add { display: block; margin-top: var(--sp-6); }
 .scp__task { display: flex; align-items: center; gap: var(--sp-4); width: 100%; min-height: var(--row-h); padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-input); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .scp__key { flex: none; color: var(--ink-2); }
 .scp__task-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

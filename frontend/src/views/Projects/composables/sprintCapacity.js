@@ -23,3 +23,10 @@ export function resultLabel(t, row) {
 }
 
 export const isOver = (row) => row.overMinutes > 0 || row.peopleOver > 0;
+
+/* What the sprint report says of the capacity kept when the sprint started; nothing for one started before it was kept. */
+export function startedWithLabel(t, capacity) {
+    if (!capacity) return "";
+    const figures = { assigned: formatMinutes(capacity.assignedMinutes), available: formatMinutes(capacity.availableMinutes), count: capacity.peopleOver };
+    return capacity.peopleOver > 0 ? t("Scrum.report_capacity_over", figures, capacity.peopleOver) : t("Scrum.report_capacity", figures);
+}

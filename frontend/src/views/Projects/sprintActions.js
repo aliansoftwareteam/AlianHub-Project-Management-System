@@ -2,7 +2,7 @@ import { apiRequest } from '@/services';
 import * as env from '@/config/env';
 import { treeCache } from '@/components/molecules/ProjectTree/projectTreeData';
 import { refusalReason } from './folderActions';
-import { readCapacity } from './composables/sprintCapacity';
+import { browserZone, readCapacity } from './composables/sprintCapacity';
 
 const CHECK_LIMIT_MS = 2000;
 
@@ -53,9 +53,9 @@ export const renameSprint = (store, { companyId, projectId, sprintId, sprintName
 
 export const sprintChanged = (store, sprint) => storeSprint(store, { ...sprint, id: sprint._id });
 
-async function postScrum(store, action, body) {
+async function postScrum(store, action, body, method = 'post') {
     try {
-        const { data: answer } = await apiRequest('post', `/api/v2/sprints/${action}`, body);
+        const { data: answer } = await apiRequest(method, `/api/v2/sprints/${action}`, body);
         if (!answer?.status || !answer.data) return { ok: false, message: answer?.statusText || '' };
         sprintChanged(store, answer.data);
         return { ok: true, data: answer.data };
@@ -82,8 +82,11 @@ async function overfullCapacity(store, sprintId) {
 /* Answers { overfull } and starts nothing when somebody has too much work, unless `anyway` is set. */
 export async function startSprint(store, sprintId, { anyway = false } = {}) {
     const overfull = anyway ? null : await overfullCapacity(store, sprintId);
-    return overfull ? { ok: false, overfull } : postScrum(store, 'start', { sprintId });
+    return overfull ? { ok: false, overfull } : postScrum(store, 'start', { sprintId, timeZone: browserZone() });
 }
+
+/* `people` is the whole team set by hand: [{ userId, hoursPerDay }], null for a person's own hours. */
+export const setSprintPeople = (store, sprintId, people) => postScrum(store, 'capacity', { sprintId, people }, 'put');
 
 export const makePlainList = (store, sprintId) => postScrum(store, 'scrum', { sprintId, isScrum: false });
 

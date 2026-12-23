@@ -14,7 +14,10 @@ vi.mock('@/services', () => ({ apiRequest, apiRequestWithoutCompnay: vi.fn() }))
 vi.mock('@/locales/main', () => ({ i18n: { global: { t: (key) => key } } }));
 vi.mock('@/utils/storageQueryBuild', () => ({ storageQueryBuilder: vi.fn() }));
 vi.mock('@/composable/commonFunction', () => ({ isBundledPriorityImage: vi.fn(), getTimeRange: vi.fn() }));
-vi.mock('@/composable', () => ({ useCustomComposable: () => ({ checkPermission: () => true }), useGetterFunctions: () => ({ getUser: () => ({}) }) }));
+vi.mock('@/composable', () => ({
+    useCustomComposable: () => ({ checkPermission: () => true }),
+    useGetterFunctions: () => ({ getUser: (id) => ({ Employee_Name: { omar: 'Omar', zoe: 'Zoe', neha: 'Neha' }[id] || '' }), getTeam: (id) => (id === '1' ? { assigneeUsersArray: ['zoe'] } : null) })
+}));
 vi.mock('@/components/organisms/TaskDetailOverlay/useTaskOverlay', () => ({ openTask }));
 vi.mock('@/components/atom/UserProfile/UserProfile.vue', () => ({ default: { template: '<i />' } }));
 vi.mock('vue-toast-notification', () => ({ useToast: () => toast }));
@@ -22,6 +25,7 @@ vi.mock('vue-toast-notification', () => ({ useToast: () => toast }));
 import en from '@/locales/en';
 import ListMenu from '@/components/molecules/ListMenu/ListMenu.vue';
 import SprintCapacityChip from '@/components/molecules/SprintScrum/SprintCapacityChip.vue';
+import { startedWithLabel } from '@/views/Projects/composables/sprintCapacity';
 import ProjectHeader from '@/views/Projects/components/ProjectHeader.vue';
 import SprintCapacityPanel from '@/components/molecules/SprintScrum/SprintCapacityPanel.vue';
 
@@ -34,7 +38,7 @@ const SPRINT = { _id: 's1', id: 's1', name: 'Sprint 8', projectId: 'p1', isScrum
 const PROJECT = { _id: 'p1', ProjectName: 'Launch', isGlobalPermission: true };
 
 const row = (name, available, assigned, extra = {}) => ({
-    userId: name.toLowerCase(), name, avatar: '', hoursPerDay: 8, ownHoursPerDay: 8, workingDays: 10, unavailableDays: 0, unavailableMinutes: 0, isTimeOff: false,
+    userId: name.toLowerCase(), name, avatar: '', hoursPerDay: 8, ownHoursPerDay: 8, workingDays: 10, unavailableDays: 0, unavailableMinutes: 0, isTimeOff: false, isAdded: false, hasOwnHours: true, hasLeft: false,
     availableMinutes: available * HOUR, assignedMinutes: assigned * HOUR, overMinutes: Math.max(0, assigned - available) * HOUR,
     status: assigned > available ? 'over' : assigned >= available * 0.8 ? 'full' : 'free', tasks: [], ...extra
 });
@@ -154,8 +158,13 @@ describe('the summary in the sprint header', () => {
 });
 
 describe('the panel', () => {
-    const panel = async () => {
-        const wrapper = show(SprintCapacityPanel, { project: PROJECT, sprint: SPRINT });
+    const seat = (userId, extra = {}) => ({ userId, status: 2, isDelete: false, roleType: 3, ...extra });
+    const store = createStore({
+        getters: { 'settings/companyUsers': () => [seat('neha'), seat('omar'), seat('zoe'), seat('gone', { isDelete: true })] },
+        mutations: { 'projectData/mutateSprints': () => {} }
+    });
+    const panel = async (project = PROJECT) => {
+        const wrapper = show(SprintCapacityPanel, { project, sprint: SPRINT }, [store]);
         await flushPromises();
         return wrapper;
     };
@@ -197,6 +206,97 @@ describe('the panel', () => {
         inBody('.scp__failed button').click();
         await flushPromises();
         expect(text(inBody('.scp__none'))).toBe('No one has work in this sprint yet');
+    });
+});
+
+describe('the team and hours in the panel', () => {
+    const OMAR = row('Omar', 40, 0, { isAdded: true, hasOwnHours: false, hoursPerDay: 4 });
+    const store = createStore({
+        getters: { 'settings/companyUsers': () => ['neha', 'omar', 'zoe'].map((userId) => ({ userId, status: 2, isDelete: false, roleType: 3 })) },
+        mutations: { 'projectData/mutateSprints': () => {} }
+    });
+    const sent = () => apiRequest.mock.calls.filter(([method]) => method === 'put').map(([, url, body]) => [url, body]);
+    const open = async (capacity, at = 0, project = PROJECT) => {
+        capacityAnswer = async () => capacity;
+        show(SprintCapacityPanel, { project, sprint: SPRINT }, [store]);
+        await flushPromises();
+        if (capacity.people.length) allInBody('.scp__toggle')[at].click();
+        await nextTick();
+    };
+    const set = async (selector, value) => {
+        const field = inBody(selector);
+        field.value = value;
+        field.dispatchEvent(new Event('change'));
+        await flushPromises();
+    };
+    beforeEach(() => {
+        const answer = apiRequest.getMockImplementation();
+        apiRequest.mockImplementation(async (...args) => (args[0] === 'put' ? { data: { status: true, data: { ...SPRINT } } } : answer(...args)));
+    });
+
+    it('sets a person\'s hours beside the ones set before, and reads the figures again', async () => {
+        await open(capacityOf([RAVI, OMAR]));
+        await set('[data-test="capacity-hours"]', '4.5');
+        expect(sent()).toEqual([['/api/v2/sprints/capacity', { sprintId: 's1', people: [{ userId: 'omar', hoursPerDay: 4 }, { userId: 'ravi', hoursPerDay: 4.5 }] }]]);
+        expect(reads()).toHaveLength(2);
+    });
+
+    it('refuses hours a day cannot have, and sends nothing', async () => {
+        await open(capacityOf([RAVI]));
+        await set('[data-test="capacity-hours"]', '25');
+        expect(sent()).toEqual([]);
+        expect(text(inBody('[role="alert"]'))).toContain('from 0 to 24');
+        expect(inBody('[data-test="capacity-hours"]').value).toBe('');
+    });
+
+    it('an emptied field gives a person with work their own hours back', async () => {
+        await open(capacityOf([{ ...RAVI, isAdded: true, hasOwnHours: false, hoursPerDay: 4 }]));
+        await set('[data-test="capacity-hours"]', '');
+        expect(sent()[0][1].people).toEqual([]);
+    });
+
+    it('offers those who can open the project and are not listed, and adds the one picked', async () => {
+        await open(capacityOf([NEHA]));
+        expect([...inBody('[data-test="capacity-add"]').options].map((option) => option.value)).toEqual(['', 'omar', 'zoe']);
+        await set('[data-test="capacity-add"]', 'zoe');
+        expect(sent()[0][1].people).toEqual([{ userId: 'zoe', hoursPerDay: null }]);
+    });
+
+    it('on a private project offers its people and their teams alone', async () => {
+        await open(capacityOf([NEHA]), 0, { ...PROJECT, isPrivateSpace: true, AssigneeUserId: ['neha', 'tId_1'] });
+        expect([...inBody('[data-test="capacity-add"]').options].map((option) => option.value)).toEqual(['', 'zoe']);
+    });
+
+    it('removes someone added who has no work, and offers no removal for someone who has', async () => {
+        await open(capacityOf([OMAR]));
+        inBody('[data-test="capacity-remove"]').click();
+        await flushPromises();
+        expect(sent()[0][1].people).toEqual([]);
+        document.body.innerHTML = '';
+        await open(capacityOf([{ ...RAVI, isAdded: true }]));
+        expect(inBody('[data-test="capacity-remove"]')).toBeNull();
+    });
+
+    it('changes nothing for a reader who may not edit', async () => {
+        await open(capacityOf([RAVI], { canEdit: false }));
+        expect(inBody('[data-test="capacity-hours"]')).toBeNull();
+        expect(inBody('[data-test="capacity-add"]')).toBeNull();
+    });
+
+    it('says why the server refused', async () => {
+        await open(capacityOf([RAVI]));
+        apiRequest.mockImplementation(async () => ({ data: { status: false, statusText: 'A completed sprint cannot be edited.' } }));
+        await set('[data-test="capacity-hours"]', '4');
+        expect(text(inBody('[role="alert"]'))).toBe('A completed sprint cannot be edited.');
+    });
+});
+
+describe('what the sprint report says of it', () => {
+    it('gives the figures kept at the start, and nothing for a sprint that kept none', () => {
+        const t = i18n.global.t;
+        expect(startedWithLabel(t, { availableMinutes: 64 * HOUR, assignedMinutes: 75 * HOUR, peopleOver: 1 })).toBe('Planned 75h of 64h available when it started, with 1 person over');
+        expect(startedWithLabel(t, { availableMinutes: 80 * HOUR, assignedMinutes: 75 * HOUR, peopleOver: 0 })).toBe('Planned 75h of 80h available when it started');
+        expect(startedWithLabel(t, null)).toBe('');
     });
 });
 

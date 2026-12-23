@@ -14,9 +14,13 @@ const { mayListTasksIn } = require('../Tasks/helpers/taskListProjects');
 const logger = require('../../Config/loggerConfig');
 const rules = require('./capacityRules');
 const { deriveState, STATE_CLOSED } = require('./scrumRules');
+const { namedPeopleRefusal } = require('../../Config/projectPeople');
+const { announceList } = require('./helpers/listEvents');
 
 const SPRINT_LEAD = 'project.project_sprint_create';
 const TRASHED = 1;
+const START_WAIT_MS = 2000;
+const CLOSED_REFUSAL = 'A completed sprint cannot be edited.';
 
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
 const people = (ids) => ids.filter((id) => rules.OBJECT_ID.test(id));
@@ -190,5 +194,52 @@ exports.getSprintCapacity = async (req, res) => {
     } catch (error) {
         logger.error(`getSprintCapacity: ${(error && error.message) || error}`);
         return refuse(res, 500, 'The sprint capacity could not be worked out.');
+    }
+};
+
+/* What a sprint that starts now keeps of its capacity, or null when it cannot be told in time: a start never waits on it. */
+exports.capacityAtStart = async (companyId, sprint, timeZone) => {
+    let timer;
+    const tooLate = new Promise((resolve) => { timer = setTimeout(() => resolve(null), START_WAIT_MS); });
+    try {
+        const capacity = await Promise.race([teamCapacity(companyId, sprint, daysOf(sprint, timeZone)), tooLate]);
+        return capacity && rules.commitmentCapacity(capacity);
+    } catch (error) {
+        logger.error(`capacityAtStart: ${(error && error.message) || error}`);
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
+/* PUT /api/v2/sprints/capacity   body: { sprintId, people: [{ userId, hoursPerDay }] } */
+exports.setSprintCapacity = async (req, res) => {
+    try {
+        const companyId = String(req.headers['companyid'] || '');
+        const { sprintId, people: wanted } = req.body || {};
+        if (!companyId || !rules.OBJECT_ID.test(String(sprintId || ''))) return refuse(res, 400, 'companyId and a valid sprintId are required.');
+        const { people: chosen, error } = rules.peopleFrom(wanted);
+        if (error) return refuse(res, 400, error);
+
+        const sprint = await sprintOf(companyId, sprintId);
+        if (!sprint) return refuse(res, 404, 'Sprint not found.');
+        if (sprint.isScrum !== true) return refuse(res, 400, 'That list is not a sprint.');
+        if (deriveState(sprint) === STATE_CLOSED) return refuse(res, 400, CLOSED_REFUSAL);
+
+        // Someone who left since they were added must not stop the lead from saving the others.
+        const known = new Set(rules.chosenPeople(sprint).map((entry) => String(entry.userId)));
+        const refusal = await namedPeopleRefusal(companyId, String(sprint.projectId), chosen.map((entry) => entry.userId).filter((id) => !known.has(id)));
+        if (refusal) return refuse(res, 400, refusal);
+
+        const saved = await MongoDbCrudOpration(companyId, {
+            type: SCHEMA_TYPE.SPRINTS,
+            data: [{ _id: sprint._id, state: { $ne: STATE_CLOSED } }, { $set: { capacity: { people: chosen } } }, { returnDocument: 'after' }],
+        }, 'findOneAndUpdate');
+        if (!saved) return refuse(res, 400, CLOSED_REFUSAL);
+        announceList('update', companyId, saved);
+        return res.status(200).json({ status: true, statusText: 'Sprint capacity saved.', data: saved });
+    } catch (error) {
+        logger.error(`setSprintCapacity: ${(error && error.message) || error}`);
+        return refuse(res, 500, 'The sprint capacity could not be saved.');
     }
 };

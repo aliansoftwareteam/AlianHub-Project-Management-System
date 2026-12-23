@@ -128,6 +128,36 @@ Good to know:
 
 Open the list's menu and choose **Start sprint**. The tasks in it at that moment are its commitment. Tasks added later count as "Added after start" in the sprint report.
 
+If someone has more work than time, AlianHub tells you who before the sprint starts. Choose **Review capacity** to look at it, or **Start anyway**. It never stops you from starting.
+
+### Check that a sprint fits
+
+A planned or running sprint with dates shows whether its work fits the team's time, beside its dates at the top of the page: "139h of 144h" and "1 person over". Select it to open the capacity panel.
+
+| In the panel | What it tells you |
+|---|---|
+| **Team** | The hours of work in the sprint, and the hours the team has |
+| One row per person, the most overloaded first | Their assigned and available hours, the days they are away, and whether they are over, full or free |
+| **Not assigned** | Work nobody has yet. It counts in the team's total |
+| **without an estimate** | Tasks the figures say nothing about |
+
+Open a person's row to see their tasks. Select a task to open it.
+
+How it is counted:
+
+- **Available** is the person's working days in the sprint, times their hours a day, less their approved time off.
+- **Assigned** is their share of the estimates of the tasks in the sprint, finished ones included. A task with several people is split by the hours each has planned on it, or equally.
+- A parent task counts only what is above the sum of its subtasks, so no work is counted twice.
+
+If you run sprints, you can change the team under a sprint that is not completed:
+
+- **Add a person** puts someone on the team who has no work in the sprint yet. **Remove** takes them off again.
+- **Hours a day** sets what a person gives to this sprint, from 0 to 24. Use it when someone works on two projects. It changes this sprint only. The next sprint made when you complete this one keeps it.
+
+You see your own row. People who run sprints, and people whose Workload permission is Everyone, see the whole team. Only owners, admins and the person themselves see that an absence is time off; everyone else sees "unavailable".
+
+The sprint report keeps the capacity as it was when the sprint started.
+
 ### Complete a sprint
 
 1. Open the list's menu and choose **Complete sprint**.

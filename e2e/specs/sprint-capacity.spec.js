@@ -100,6 +100,33 @@ test.describe('sprint capacity', () => {
         await expect(warning(page)).toHaveCount(0);
     });
 
+    test('a lead sets the hours a person gives to the sprint and adds a teammate, and the sprint keeps the figures it started with', async ({ page, state, loginAs }) => {
+        const { owner, member } = await newMember({ state, loginAs, firstName: 'Ravi' });
+        const { project, sprint, url } = await sprintWithWork({ state, owner, person: member, hours: 20 });
+
+        await page.goto(url);
+        await chip(page).click();
+        const rows = panel(page).locator('[data-test="capacity-person"]');
+        await rows.first().getByRole('button').first().click();
+        const hours = rows.first().getByRole('spinbutton', { name: 'Hours a day in this sprint' });
+        await hours.fill('4');
+        await hours.press('Tab');
+        await expect(panel(page).locator('[data-test="capacity-team"]')).toContainText('20h of 32h');
+        await expect(chip(page)).toHaveText(/20h of 32h\s*12h free/);
+
+        await panel(page).getByRole('combobox', { name: 'Add a person' }).selectOption(String(owner.uid));
+        await expect(rows).toHaveCount(2);
+        await page.keyboard.press('Escape');
+
+        await start(page);
+        await expect.poll(async () => (await owner.api.get('/api/v2/sprints/report', { query: { sprintId: sprint._id } })).body.data.capacity)
+            .toEqual({ availableMinutes: 112 * HOUR, assignedMinutes: 20 * HOUR, peopleOver: 0 });
+
+        await page.goto(`/#/${state.companyId}/reports/sprint`);
+        await page.getByRole('combobox', { name: 'Project', exact: true }).selectOption(String(project._id));
+        await expect(page.locator('[data-test="report-capacity"]')).toHaveText('Planned 20h of 112h available when it started');
+    });
+
     test('at 390 px the panel is a full-width sheet, and the page does not scroll sideways for it', async ({ page, state, loginAs }) => {
         const { owner, member } = await newMember({ state, loginAs, firstName: 'Ravi' });
         const { url } = await sprintWithWork({ state, owner, person: member, hours: 75 });

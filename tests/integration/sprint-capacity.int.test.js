@@ -91,3 +91,60 @@ describe('GET /api/v2/sprints/capacity', () => {
         expect((await read(owner, '0123456789abcdef01234567')).status).toBe(404);
     });
 });
+
+describe('the team of a sprint', () => {
+    const set = (session, sprintId, people) => session.api.put('/api/v2/sprints/capacity', { sprintId, people });
+
+    it('is set by a lead for one sprint, and a member may neither set it nor read it from the lists', async () => {
+        const sprint = await sprintOf();
+        const other = await sprintOf();
+        ok(await set(owner, sprint._id, [{ userId: neha.uid, hoursPerDay: 4 }]), 'team');
+        expect(rowOf(await capacityFor(owner, sprint._id), neha.uid)).toMatchObject({ hoursPerDay: 4, ownHoursPerDay: 8, availableMinutes: 40 * HOUR });
+        expect((await capacityFor(owner, other._id)).people).toEqual([]);
+
+        expect((await set(neha, sprint._id, [])).status).toBe(403);
+        const lists = await neha.api.get(`/api/v1/project/sprintFolder/${project._id}`, { query: { collection: 'sprints' } });
+        expect(lists.status).toBe(200);
+        expect(JSON.stringify(lists.body)).not.toContain('hoursPerDay');
+    });
+
+    it('is not a field of the generic list update', async () => {
+        const sprint = await sprintOf();
+        await owner.api.patch(`/api/v1/sprint/${sprint._id}`, {
+            type: 'updateSprint', companyId: state.companyId, projectId: String(project._id), folderId: null, sprintName: sprint.name,
+            projectData: { id: String(project._id), ProjectName: project.ProjectName }, updateObject: { $set: { capacity: { people: [{ userId: neha.uid, hoursPerDay: 1 }] } } },
+        });
+        expect((await capacityFor(owner, sprint._id)).people).toEqual([]);
+    });
+
+    it('is refused bad hours, and is kept at the start and by the next sprint', async () => {
+        project = await createProject(owner.api, { name: `Capacity ${uniqueSuffix()}`, assigneeIds: [owner.uid, ravi.uid, neha.uid], createdBy: owner.uid });
+        const sprint = await sprintOf();
+        await work(sprint, [neha], 50);
+        expect((await set(owner, sprint._id, [{ userId: neha.uid, hoursPerDay: 25 }])).status).toBe(400);
+        ok(await set(owner, sprint._id, [{ userId: neha.uid, hoursPerDay: 4 }]), 'team');
+        ok(await owner.api.post('/api/v2/sprints/start', { sprintId: sprint._id, timeZone: 'UTC' }), 'start');
+
+        const report = async () => ok(await owner.api.get('/api/v2/sprints/report', { query: { sprintId: sprint._id } }), 'report');
+        const kept = { availableMinutes: 40 * HOUR, assignedMinutes: 50 * HOUR, peopleOver: 1 };
+        expect((await report()).capacity).toEqual(kept);
+        await work(sprint, [neha], 10);
+        expect((await report()).capacity).toEqual(kept);
+
+        ok(await owner.api.post('/api/v2/sprints/complete', { sprintId: sprint._id, incompleteDestination: 'next', userData: { id: owner.uid, Employee_Name: 'Owner' } }), 'complete');
+        expect((await set(owner, sprint._id, [])).status).toBe(400);
+        const lists = (await owner.api.get(`/api/v1/project/sprintFolder/${project._id}`, { query: { collection: 'sprints' } })).body;
+        const next = lists.find((list) => String(list.rolledFrom) === sprint._id);
+        expect(rowOf(await capacityFor(owner, String(next._id)), neha.uid)).toMatchObject({ hoursPerDay: 4 });
+    });
+});
+
+it('opening a task does not hand a member the hours a lead set for its sprint', async () => {
+    const sprint = await sprintOf();
+    const task = await work(sprint, [neha], 8);
+    ok(await owner.api.put('/api/v2/sprints/capacity', { sprintId: sprint._id, people: [{ userId: neha.uid, hoursPerDay: 3 }] }), 'team');
+    const opened = await neha.api.get('/api/v1/projectdata/taskData', { query: { taskId: String(task._id), projectId: String(project._id), subTaskLimit: 5 } });
+    expect(opened.status).toBe(200);
+    expect(JSON.stringify(opened.body)).toContain(sprint._id);
+    expect(JSON.stringify(opened.body)).not.toContain('hoursPerDay');
+});
