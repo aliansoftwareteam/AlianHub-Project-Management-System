@@ -47,6 +47,8 @@
             />
             <SprintSetupModal v-if="mode === 'sprint-settings'" :sprint="list" @close="mode = ''" @saved="(saved) => sprintChanged(store, saved)" />
             <CloseSprintStep v-if="mode === 'complete-sprint'" :sprint="list" :siblings="siblings" @close="mode = ''" @completed="completed" />
+            <StartSprintWarning v-if="mode === 'start-warning'" :sprint="list" :capacity="overfull" @close="mode = ''" @start="start({ anyway: true })" @review="mode = 'capacity'" />
+            <SprintCapacityPanel v-if="mode === 'capacity'" :project="project" :sprint="list" @close="mode = ''" />
             <GoalLinkPicker v-if="mode === 'count-toward-goal'" :source="{ kind: 'sprintIds', id: list.id, name: list.name }" @close="mode = ''" />
             <div v-if="mode === 'rename'" class="lm__overlay" @click.self="mode = ''">
                 <div class="lm__card" role="dialog" aria-modal="true" :aria-label="t('Projects.rename_list')">
@@ -115,6 +117,8 @@ import { makePlainList, moveSprint, refreshSprints, setSprintStatus, sprintChang
 
 const MoveToFolderModal = defineAsyncComponent(() => import("@/components/molecules/MoveToFolder/MoveToFolderModal.vue"));
 const SprintSetupModal = defineAsyncComponent(() => import("@/components/molecules/SprintScrum/SprintSetupModal.vue"));
+const StartSprintWarning = defineAsyncComponent(() => import("@/components/molecules/SprintScrum/StartSprintWarning.vue"));
+const SprintCapacityPanel = defineAsyncComponent(() => import("@/components/molecules/SprintScrum/SprintCapacityPanel.vue"));
 const CloseSprintStep = defineAsyncComponent(() => import("@/components/organisms/SprinstList/CloseSprintStep.vue"));
 const SprintRenameInput = defineAsyncComponent(() => import("@/components/molecules/ProjectTree/SprintRenameInput.vue"));
 const GoalLinkPicker = defineAsyncComponent(() => import("@/views/Goals/GoalLinkPicker.vue"));
@@ -191,9 +195,18 @@ async function copyLink() {
     }
 }
 
-async function start() {
-    const result = await startSprint(store, listId.value);
-    if (result.ok) $toast.success(t("Scrum.sprint_started"), TOAST);
+const overfull = ref(null);
+const starting = ref(false);
+async function start({ anyway = false } = {}) {
+    if (starting.value) return;
+    starting.value = true;
+    mode.value = "";
+    const result = await startSprint(store, listId.value, { anyway });
+    starting.value = false;
+    if (result.overfull) {
+        overfull.value = result.overfull;
+        mode.value = "start-warning";
+    } else if (result.ok) $toast.success(t("Scrum.sprint_started"), TOAST);
     else complain(result);
 }
 

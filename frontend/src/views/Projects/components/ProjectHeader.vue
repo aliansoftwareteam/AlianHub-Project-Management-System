@@ -45,10 +45,18 @@
                 <router-link v-if="sprintTo" class="ph2__sprint" :to="sprintTo">{{ sprint.name }}</router-link>
                 <span v-else class="ph2__sprint">{{ sprint.name }}</span>
                 <FavouriteStar v-if="sprintId" type="sprint" :id="sprintId" :name="sprint.name" :projectId="project?._id" :folderId="sprint.folderId ? String(sprint.folderId) : undefined" />
-                <ListMenu v-if="sprintId && project?._id" :project="project" :sprint="sprint" :archived-view="Boolean(showArchived)" />
+                <ListMenu v-if="sprintId && project?._id" ref="listMenu" :project="project" :sprint="sprint" :archived-view="Boolean(showArchived)" />
             </span>
 
             <span v-if="rangeLabel" class="ph2__range">{{ rangeLabel }}</span>
+            <SprintCapacityChip
+                v-if="showCapacity"
+                :sprint="liveSprint"
+                :tasks="sprintTasks"
+                :can-set-dates="canSetDates"
+                @open="listMenu?.run('capacity')"
+                @set-dates="listMenu?.run('sprint-settings')"
+            />
 
             <div class="ph2__actions">
                 <span v-if="agentsPaused" class="ph2__agents ph2__agents--paused" data-test="agents-paused">{{ $t('AgentWork.paused') }}</span>
@@ -97,12 +105,16 @@
  * counter it provides as `addTaskRequest`, which the board watches to open its
  * first column's create row.
  */
-import { computed, defineProps, defineEmits, inject } from 'vue';
+import { computed, defineProps, defineEmits, inject, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useStore } from 'vuex';
+import { useCustomComposable } from '@/composable';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import FavouriteStar from '@/components/atom/FavouriteStar/FavouriteStar.vue';
 import ProjectGithubChip from './ProjectGithubChip.vue';
 import ListMenu from '@/components/molecules/ListMenu/ListMenu.vue';
+import SprintCapacityChip from '@/components/molecules/SprintScrum/SprintCapacityChip.vue';
+import { listMenuRights, sprintState } from '../composables/listMenu';
 import { treeRoute } from '@/components/molecules/ProjectTree/projectTreeModel';
 import { projectTreeShown, toggleProjectTree } from './projectTreePanelState';
 
@@ -132,6 +144,20 @@ const sprintId = computed(() => String(props.sprint?.id || props.sprint?._id || 
 const sprintTo = computed(() => (sprintId.value && props.project?._id && companyId?.value
     ? treeRoute('sprint', { cid: companyId.value, projectId: props.project._id, folderId: props.sprint.folderId ? String(props.sprint.folderId) : '', id: sprintId.value })
     : null));
+
+const { getters } = useStore();
+const { checkPermission } = useCustomComposable();
+const check = (key) => checkPermission(key, props.project?.isGlobalPermission);
+const listMenu = ref(null);
+const liveSprint = computed(() => (getters['projectData/sprints']?.[props.project?._id] || [])
+    .find((item) => String(item._id || item.id) === sprintId.value) || props.sprint);
+const sprintTasks = computed(() => getters['projectData/tasks']?.[props.project?._id]?.[sprintId.value]?.tasks || []);
+const showCapacity = computed(() => Boolean(sprintId.value)
+    && ['planned', 'active', 'overdue'].includes(sprintState(liveSprint.value))
+    && !liveSprint.value.isBacklog && !showArchived?.value && Number(liveSprint.value.deletedStatusKey || 0) === 0
+    && Boolean(getters['settings/selectedCompany']?.planFeature?.timeEstimateProjectApp)
+    && check('task.task_list') === true);
+const canSetDates = computed(() => listMenuRights({ project: props.project, list: liveSprint.value, check, archivedView: Boolean(showArchived?.value) }).scrum);
 
 const folderCrumbs = computed(() => (props.project?._id && companyId?.value ? props.folders : [])
     .filter((folder) => folder?.id && folder?.name)

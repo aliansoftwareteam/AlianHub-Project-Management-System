@@ -1,0 +1,116 @@
+const { test, expect, asRole } = require('../support/test');
+const { createList, createProject, createTask, uniqueSuffix } = require('../support/fixtures');
+const { skipFirstRun } = require('../support/pages');
+const { newMember } = require('../support/twoPeople');
+
+test.describe.configure({ timeout: 120000 });
+
+const HOUR = 60;
+const DATES = { startDate: '2026-01-05T00:00:00.000Z', endDate: '2026-01-16T23:59:59.999Z' };
+
+const ok = (res, what) => {
+    expect(res.status, `${what}: ${JSON.stringify(res.body).slice(0, 200)}`).toBeLessThan(400);
+    expect(res.body.status, what).toBe(true);
+    return res.body.data;
+};
+
+const estimate = async ({ state, owner, project, task, hours }) => ok(await owner.api.patch('/api/v2/tasks', {
+    action: 'updateTaskTotalEstimate',
+    firebaseObj: { totalEstimatedTime: hours * HOUR },
+    projectData: { _id: String(project._id), CompanyId: state.companyId },
+    taskData: { _id: String(task._id), sprintId: task.sprintId },
+    obj: {},
+    userData: { id: owner.uid, Employee_Name: 'Owner', companyOwnerId: owner.uid },
+}), 'estimate');
+
+/* A planned sprint of ten working days in January, with `hours` of work for one person who is away for two of them. */
+async function sprintWithWork({ state, owner, person, hours, label = 'Capacity' }) {
+    const suffix = uniqueSuffix();
+    const project = await createProject(owner.api, { name: `${label} ${suffix}`, assigneeIds: [owner.uid, person.userId], createdBy: owner.uid });
+    const name = `Sprint ${suffix}`;
+    const list = await createList(owner.api, { project, name, user: { id: owner.uid, Employee_Name: 'Owner' } });
+    const sprint = { ...list, _id: String(list._id || list.id), name };
+    ok(await owner.api.post('/api/v2/sprints/scrum', { sprintId: sprint._id, isScrum: true, ...DATES }), 'dates');
+    ok(await owner.api.post('/api/v1/pto', { userId: person.userId, status: 'approved', startDate: '2026-01-07', endDate: '2026-01-08', hoursPerDay: 9 }), 'time off');
+    const task = await createTask(owner.api, { project, sprint, name: `Checkout ${suffix}`, user: state.users.owner, companyOwnerId: owner.uid, assigneeIds: [person.userId] });
+    await estimate({ state, owner, project, task, hours });
+    return { project, sprint, task: { ...task, TaskName: `Checkout ${suffix}` }, url: `/#/${state.companyId}/project/${project._id}/s/${sprint._id}` };
+}
+
+const chip = (page) => page.locator('[data-test="capacity-chip"]');
+const panel = (page) => page.getByRole('dialog', { name: /capacity/ });
+const warning = (page) => page.getByRole('alertdialog');
+const start = async (page) => {
+    await page.locator('.ph2__crumb .lm__more').click();
+    await page.locator('.task-menu [data-item="start-sprint"]').click();
+};
+const stateOf = async (owner, sprintId) => (await owner.api.get('/api/v2/sprints/report', { query: { sprintId } })).body.data.state;
+
+test.describe('sprint capacity', () => {
+    test.use({ ...asRole('owner'), timezoneId: 'UTC', viewport: { width: 1600, height: 900 } });
+    test.beforeEach(async ({ page }) => skipFirstRun(page));
+
+    test('the header and the panel say 75h of 64h, and an estimate changed elsewhere changes them', async ({ page, state, loginAs }) => {
+        const { owner, member } = await newMember({ state, loginAs, firstName: 'Ravi' });
+        const { project, sprint, task, url } = await sprintWithWork({ state, owner, person: member, hours: 75 });
+
+        await page.goto(url);
+        await expect(chip(page)).toHaveText(/75h of 64h\s*11h over/);
+        await chip(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(panel(page).locator('[data-test="capacity-team"]')).toContainText('75h of 64h');
+        const row = panel(page).locator('[data-test="capacity-person"]').first();
+        await expect(row).toContainText('Ravi');
+        await expect(row).toContainText('2 days off');
+        await row.getByRole('button').first().press('Enter');
+        await expect(row.locator('[data-test="capacity-task"]')).toContainText(task.TaskName);
+        await page.keyboard.press('Escape');
+        await expect(panel(page)).toHaveCount(0);
+
+        await estimate({ state, owner, project, task: { ...task, sprintId: sprint._id }, hours: 60 });
+        await expect(chip(page)).toHaveText(/60h of 64h\s*4h free/);
+    });
+
+    test('starting an over-full sprint warns, and starts only when told to', async ({ page, state, loginAs }) => {
+        const { owner, member } = await newMember({ state, loginAs, firstName: 'Ravi' });
+        const { sprint, url } = await sprintWithWork({ state, owner, person: member, hours: 75 });
+
+        await page.goto(url);
+        await start(page);
+        await expect(warning(page)).toContainText('11h too much');
+        await warning(page).getByRole('button', { name: 'Review capacity' }).click();
+        await expect(panel(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        expect(await stateOf(owner, sprint._id)).toBe('planned');
+
+        await start(page);
+        await expect(warning(page)).toContainText('11h too much');
+        await warning(page).getByRole('button', { name: 'Start anyway' }).click();
+        await expect.poll(() => stateOf(owner, sprint._id)).not.toBe('planned');
+    });
+
+    test('a sprint that fits starts at once', async ({ page, state, loginAs }) => {
+        const { owner, member } = await newMember({ state, loginAs, firstName: 'Neha' });
+        const { sprint, url } = await sprintWithWork({ state, owner, person: member, hours: 20 });
+
+        await page.goto(url);
+        await expect(chip(page)).toHaveText(/20h of 64h\s*44h free/);
+        await start(page);
+        await expect.poll(() => stateOf(owner, sprint._id)).not.toBe('planned');
+        await expect(warning(page)).toHaveCount(0);
+    });
+
+    test('at 390 px the panel is a full-width sheet, and the page does not scroll sideways for it', async ({ page, state, loginAs }) => {
+        const { owner, member } = await newMember({ state, loginAs, firstName: 'Ravi' });
+        const { url } = await sprintWithWork({ state, owner, person: member, hours: 75 });
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.goto(url);
+        await expect(chip(page)).toHaveText(/11h over/);
+        await chip(page).click();
+        const box = await panel(page).boundingBox();
+        expect([box.x, box.width]).toEqual([0, 390]);
+        expect(await panel(page).evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    });
+});

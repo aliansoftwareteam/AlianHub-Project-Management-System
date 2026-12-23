@@ -2,6 +2,9 @@ import { apiRequest } from '@/services';
 import * as env from '@/config/env';
 import { treeCache } from '@/components/molecules/ProjectTree/projectTreeData';
 import { refusalReason } from './folderActions';
+import { readCapacity } from './composables/sprintCapacity';
+
+const CHECK_LIMIT_MS = 2000;
 
 function storeSprint(store, sprint) {
     store.commit('projectData/mutateSprints', { op: 'modified', data: sprint });
@@ -61,7 +64,26 @@ async function postScrum(store, action, body) {
     }
 }
 
-export const startSprint = (store, sprintId) => postScrum(store, 'start', { sprintId });
+/* The capacity of a sprint somebody has too much work in, or null: when everyone fits, and when it cannot be told in time. */
+async function overfullCapacity(store, sprintId) {
+    if (!store.getters['settings/selectedCompany']?.planFeature?.timeEstimateProjectApp) return null;
+    let timer;
+    const tooLate = new Promise((resolve) => { timer = setTimeout(() => resolve(null), CHECK_LIMIT_MS); });
+    try {
+        const capacity = await Promise.race([readCapacity(sprintId), tooLate]);
+        return capacity?.team?.peopleOver > 0 ? capacity : null;
+    } catch (error) {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/* Answers { overfull } and starts nothing when somebody has too much work, unless `anyway` is set. */
+export async function startSprint(store, sprintId, { anyway = false } = {}) {
+    const overfull = anyway ? null : await overfullCapacity(store, sprintId);
+    return overfull ? { ok: false, overfull } : postScrum(store, 'start', { sprintId });
+}
 
 export const makePlainList = (store, sprintId) => postScrum(store, 'scrum', { sprintId, isScrum: false });
 

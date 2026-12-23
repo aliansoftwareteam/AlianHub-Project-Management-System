@@ -84,7 +84,7 @@
                     v-else-if="canRunScrum && scrumState === 'planned'"
                     type="button"
                     class="ah-btn ah-btn--outline ah-btn--sm"
-                    @click.stop="startSprint()"
+                    @click.stop="runListEntry('start-sprint')"
                 >{{ $t('Members.start_sprint') }}</button>
 
                 <template v-if="!showArchiveVar">
@@ -577,20 +577,6 @@ const onSprintCompleted = async (updated) => {
     await refreshSprintCounts();
 };
 
-const startSprint = async () => {
-    try {
-        const res = await apiRequest('post', '/api/v2/sprints/start', { sprintId: props.sprint?.id });
-        if (!res?.data?.status) {
-            $toast.error(res?.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' });
-            return;
-        }
-        $toast.success(t('Scrum.sprint_started'), { position: 'top-right' });
-        applySprintChange(res.data.data);
-    } catch (error) {
-        $toast.error(error?.message || t('Toast.something_went_wrong'), { position: 'top-right' });
-    }
-};
-
 /* The entries are the ones every place shows a list with; this header keeps its own handlers for the
    ones it had, and the shared menu runs the rest. */
 const sharedListMenu = ref(null);
@@ -605,7 +591,6 @@ const listEntries = computed(() => listMenuEntries({
 }));
 const OWN_LIST_ENTRIES = {
     restore: () => updateItem(0),
-    'start-sprint': () => startSprint(),
     'complete-sprint': () => { showCompleteSprint.value = true; },
     'sprint-settings': () => { showSprintSetup.value = true; },
     move: () => { showMoveToFolder.value = true; },
