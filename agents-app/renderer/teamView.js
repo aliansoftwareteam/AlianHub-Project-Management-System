@@ -12,6 +12,7 @@
   const STAGES = ['given', 'shareOut', 'look', 'write', 'check', 'done'];
   const SAID_MAX = 70;
   const GIVEN_MAX = 60;
+  const SLOW_MS = 3 * 60 * 1000;
 
   const roleColour = (name, index) => {
     const n = String(name || '').toLowerCase();
@@ -212,5 +213,5 @@
     return { lead: below, helpers };
   };
 
-  return { MOODS, MOOD_LOOK, STAGES, roleColour, initialOf, createTeam, applyStep, flowSegments, timeWords, baseName, questionBody };
+  return { MOODS, MOOD_LOOK, STAGES, SLOW_MS, roleColour, initialOf, createTeam, applyStep, flowSegments, timeWords, baseName, questionBody };
 });

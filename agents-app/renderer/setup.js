@@ -5,7 +5,12 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Setup = api;
 })(typeof self !== 'undefined' ? self : this, () => {
-  const WELCOME_TEAM = ['helper', 'helper', 'lead', 'helper', 'helper'];
+  /* First start has no agents yet, so it shows a made-up team: the blue lead in the middle and four helpers. */
+  const WELCOME_TEAM = [
+    { shape: 'bloom', colour: 'violet' }, { shape: 'star', colour: 'tangerine' }, { shape: 'pebble', colour: 'blue' },
+    { shape: 'trefoil', colour: 'leaf' }, { shape: 'gumdrop', colour: 'coral' },
+  ];
+  const WAKE_STAGGER_MS = 140;
   const STEP_ICONS = { alianhub: 'world', claude: 'user', folder: 'folder' };
 
   /* How far the person got with the three things; every part of it is kept by the app across restarts. */
@@ -42,12 +47,11 @@
       const faces = byId('welcome-faces');
       const key = String(words.asleep);
       if (faces.dataset.key !== key) {
+        const waking = faces.dataset.key === 'true' && !words.asleep;
         faces.dataset.key = key;
-        faces.replaceChildren(...WELCOME_TEAM.map((role) => {
-          const lead = role === 'lead';
-          const icon = words.asleep ? 'zzz' : (lead ? 'message' : 'user');
-          return el('li', {}, [avatarNode('', { lead, size: 'lg', icon })]);
-        }));
+        faces.replaceChildren(...WELCOME_TEAM.map((look, index) => el('li', {}, [avatarNode('', {
+          look, size: 'lg', mood: words.asleep ? 'asleep' : 'ready', wake: waking ? (index + 1) * WAKE_STAGGER_MS : 0,
+        })])));
       }
     };
 
@@ -102,7 +106,7 @@
         const key = JSON.stringify([lead.mood, lead.line]);
         if (now.dataset.key !== key) {
           now.dataset.key = key;
-          now.replaceChildren(avatarNode(lead.name, { lead: true, size: 'sm' }), el('span', { text: t(lead.line.key, lead.line.params) }));
+          now.replaceChildren(avatarNode(lead.name, { lead: true, size: 'sm', mood: lead.mood, live: true }), el('span', { text: t(lead.line.key, lead.line.params) }));
         }
       }
       const statusKey = {

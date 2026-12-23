@@ -658,7 +658,9 @@ h1, h2, h3 { font-weight: 500; }
 
 .team-card__crew { display: flex; margin-bottom: 8px; }
 
-.team-card__crew .avatar + .avatar { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface); }
+.team-card__crew .avatar + .avatar { margin-left: -5px; }
+
+.team-card__crew .bot + .bot .bot__inner::after { display: block; }
 
 .team-card__name { font-size: 15px; font-weight: 500; }
 
@@ -829,7 +831,7 @@ h1, h2, h3 { font-weight: 500; }
 
 .needs__item--on .needs__item-title { font-weight: 500; }
 
-.needs__item:hover .avatar:not(.avatar--lead), .needs__item--on .avatar:not(.avatar--lead) { background: var(--surface); }
+.needs__item:hover, .needs__item--on { --bot-gap: var(--surface-muted); }
 
 .needs__item-who { font-size: 12px; color: var(--ink-2); }
 
@@ -1015,7 +1017,11 @@ h1, h2, h3 { font-weight: 500; }
 
 .agent-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 
-.agent-tab { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.agent-tab { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 4px 12px 4px 8px; font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+
+.agent-tab__name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.agent-hero__face { display: flex; }
 
 .agent-tab:hover { background: var(--surface-muted); }
 

@@ -1,5 +1,5 @@
 (() => {
-  const { TeamView, WaitView, Pages, Setup, Icons } = window;
+  const { TeamView, Faces, WaitView, Pages, Setup, Icons } = window;
   let strings = {};
   let current = null;
   let view = null;
@@ -144,10 +144,13 @@
 
   const isLeadAgent = (agent) => String((agent && agent.role) || '').toLowerCase() === 'lead';
 
-  const avatarNode = (name, { lead = false, size = '', icon = '', tone = '' } = {}) => {
+  const isLeadName = (name) => Boolean(name) && agentList().some((agent) => agent.name === name && isLeadAgent(agent));
+
+  /* A screen that only has a name still draws a lead in the lead's blue. */
+  const avatarNode = (name, { lead = false, size = '', icon = '', tone = '', mood = 'ready', live = false, look = null, wake = 0 } = {}) => {
+    if (!icon) return Faces.node(document, name, { lead: lead || isLeadName(name), size, mood, off: tone === 'off', live, look, wake });
     const node = el('span', { className: `avatar${lead ? ' avatar--lead' : ''}${tone ? ` avatar--${tone}` : ''}${size ? ` avatar--${size}` : ''}`, 'aria-hidden': 'true' });
-    if (icon) node.appendChild(Icons.icon(icon));
-    else node.textContent = TeamView.initialOf(name);
+    node.appendChild(Icons.icon(icon));
     return node;
   };
 
@@ -315,9 +318,7 @@
     const agents = agentList();
     const index = agents.findIndex((agent) => String(agent._id) === agentId);
     const agent = agents[index] || { name: loadedChoices ? loadedChoices.agentName : '' };
-    const hero = byId('agent-face');
-    hero.className = `avatar avatar--xl${isLeadAgent(agent) ? ' avatar--lead' : ''}`;
-    hero.textContent = TeamView.initialOf(agent.name);
+    byId('agent-face').replaceChildren(avatarNode(agent.name, { lead: isLeadAgent(agent), size: 'xl' }));
     byId('agent-name').textContent = agent.name || '';
     byId('choices-title').textContent = t('choices.title', { name: agent.name || '' });
     byId('agent-summary').textContent = loadedChoices ? t('choices.summary', choiceCounts()) : '';
@@ -325,7 +326,7 @@
       const tab = el('button', {
         className: `agent-tab${String(a._id) === agentId ? ' agent-tab--on' : ''}`, type: 'button',
         'aria-label': t('agents.mayDoLabel', { name: a.name || '' }), 'aria-pressed': String(String(a._id) === agentId),
-      }, [avatarNode(a.name, { lead: isLeadAgent(a) })]);
+      }, [avatarNode(a.name, { lead: isLeadAgent(a), size: 'sm' }), el('span', { className: 'agent-tab__name', text: a.name || '' })]);
       tab.addEventListener('click', () => openAgent(String(a._id)));
       return tab;
     }));
@@ -635,7 +636,6 @@
   };
 
   /* Screen 05: the team at work, painted from reported steps only. */
-  const SLOW_MS = 3 * 60 * 1000;
   const BACK_MS = 2500;
   const REPLAY_MS = 250;
   const SVG = 'http://www.w3.org/2000/svg';
@@ -687,6 +687,7 @@
     const nodes = live.faces.get(agent.key);
     if (!nodes) return;
     nodes.line.textContent = t(agent.line.key, agent.line.params);
+    Faces.paint(nodes.face, agent.mood);
     paintStatus(nodes.status, agent.mood);
     paintWires();
   };
@@ -738,10 +739,11 @@
         : wireBox('member__wires', [wires.up, wires.down, wires.elbow]);
       const line = el('p', { className: 'member__line' });
       const status = statusParts();
-      faces.set(agent.key, { line, status, wires, back: false });
+      const face = avatarNode(agent.name, { lead: agent.lead, mood: agent.mood, live: true });
+      faces.set(agent.key, { line, status, wires, back: false, face });
       return el('li', { className: `member${agent.lead ? ' member--lead' : ''}` }, [
         box,
-        avatarNode(agent.name, { lead: agent.lead }),
+        face,
         el('div', { className: 'member__text' }, [memberName(agent, info), line]),
         status.node,
       ]);
@@ -879,9 +881,10 @@
     const replaying = Boolean(live && live.replay);
     byId('team-from-start').hidden = replaying || !showingLive || Boolean(current.probe);
     byId('team-to-now').hidden = !replaying;
-    const slow = Boolean(showingLive && !current.probe && jobs.phase === 'working' && live && !replaying && Date.now() - live.lastStepAt > SLOW_MS);
+    const slow = Boolean(showingLive && !current.probe && jobs.phase === 'working' && live && !replaying && Date.now() - live.lastStepAt > TeamView.SLOW_MS);
     byId('team-slow').hidden = !slow;
     byId('team-stage').classList.toggle('stage--still', slow || current.motion === false);
+    byId('closeup-face').classList.toggle('stage--still', slow || current.motion === false);
   };
 
   /* Screen 10: words in, a suggestion out, changed here, and saved only by Save. */
@@ -1172,7 +1175,7 @@
     }
     return el('section', { className: `question${compact ? ' question--compact' : ''}`, 'aria-labelledby': `${base}-title` }, [
       el('div', { className: 'question__head' }, [
-        avatarNode(q.agentName, { lead: isLeadQuestion(q), size: compact ? 'sm' : '' }),
+        avatarNode(q.agentName, { lead: isLeadQuestion(q), size: compact ? 'sm' : '', mood: 'asking', live: true }),
         el('p', { className: 'question__who', text: whoWords(q) }),
       ]),
       el(compact ? 'h3' : 'h2', { className: 'question__title', id: `${base}-title`, text: q.title || q.text || '' }),
@@ -1207,7 +1210,7 @@
     listNode.replaceChildren(...list.map((q) => {
       const picked = q.proposalId === needsPick;
       const item = el('button', { className: `needs__item${picked ? ' needs__item--on' : ''}`, type: 'button', 'aria-pressed': String(picked), 'aria-label': t('needs.open', { title: q.title || '', who: whoWords(q) }) }, [
-        avatarNode(q.agentName, { lead: isLeadQuestion(q) }),
+        avatarNode(q.agentName, { lead: isLeadQuestion(q), mood: 'asking' }),
         el('span', { className: 'needs__item-text', 'aria-hidden': 'true' }, [
           el('span', { className: 'needs__item-title', text: q.title || q.text || '' }),
           el('span', { className: 'needs__item-who', text: whoWords(q) }),
@@ -1353,12 +1356,17 @@
     const lead = Boolean(agent ? agent.lead : closeKey === 'lead');
     byId('closeup-title').textContent = name;
     byId('closeup-line').textContent = agent ? t(agent.line.key, agent.line.params) : t('closeUp.noJob');
-    const faceKey = JSON.stringify([name, lead, agent && agent.mood]);
+    const mood = agent ? agent.mood : 'asleep';
+    const faceKey = JSON.stringify([name, lead]);
     const faceBox = byId('closeup-face');
     if (faceBox.dataset.key !== faceKey) {
       faceBox.dataset.key = faceKey;
-      faceBox.replaceChildren(avatarNode(name, { lead, size: 'lg' }));
-      byId('closeup-mood').replaceChildren(statusNode(agent ? agent.mood : 'asleep'));
+      faceBox.replaceChildren(avatarNode(name, { lead, size: 'lg', mood, live: true }));
+    }
+    Faces.paint(faceBox.firstChild, mood);
+    if (byId('closeup-mood').dataset.mood !== mood) {
+      byId('closeup-mood').dataset.mood = mood;
+      byId('closeup-mood').replaceChildren(statusNode(mood));
     }
     const snap = closeSnap || { texts: [], opened: [], steps: [], canStop: false, stopped: false };
     byId('closeup-paper-title').textContent = t('closeUp.writing', { name });
@@ -1551,6 +1559,7 @@
     const previousPhase = current && current.phase;
     const previousStep = current && current.setupStep;
     current = state;
+    document.body.classList.toggle('motion-off', state.motion === false);
     const forced = setupView(state);
     if (forced && forced !== view) return show(forced);
     if (!forced && (!view || view === 'connect' || view === 'meet' || view === 'wait' || view === 'welcome')) return show(state.probe ? 'team' : 'agents');
@@ -1830,7 +1839,7 @@
       if (view === 'team') renderTalk();
     });
     talkSnap = (await window.agents.talkState()) || talkSnap;
-    setInterval(() => { if (view === 'team') renderTeamPage(); }, 5000);
+    setInterval(() => { if (view === 'team' || view === 'closeUp') renderTeamPage(); }, 5000);
     window.agents.onState(render);
     render(await window.agents.state());
   };
