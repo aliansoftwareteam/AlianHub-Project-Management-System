@@ -52,16 +52,27 @@ const INHERITED = [
     ['ok', 'ok-soft'], ['ok', 'surface'], ['wait', 'wait-soft'], ['wait', 'surface'], ['bad', 'bad-soft'], ['bad', 'surface'],
 ];
 
+/* A face's own settings: its outline, eye place and timing, and the palette colours its shape and colour classes pick. */
+const FACE_SETTINGS = ['bot-clip', 'bot-eye-y', 'bot-eye-gap', 'bot-delay', 'bot-wake', 'bot-hi', 'bot-base', 'bot-deep', 'bot-gap'];
+const FACE_COLOURS = ['bot-hi', 'bot-base', 'bot-deep', 'bot-gap', 'bot-eye'];
+
 describe('contrast of the palette', () => {
     it('has every colour the styles use in the palette', () => {
-        const used = [...new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]))].filter((name) => name !== 'font');
+        const used = [...new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]))].filter((name) => name !== 'font' && !FACE_SETTINGS.includes(name));
         expect(used.filter((name) => !palette[name])).toEqual([]);
+        const rest = css.replace(ROOT[0], '');
+        FACE_COLOURS.forEach((name) => [...rest.matchAll(new RegExp(`--${name}:\\s*([^;}]+)`, 'g'))].forEach(([, value]) => {
+            expect(value.trim()).toMatch(/^var\(--[\w-]+\)$/);
+            expect(palette[/--([\w-]+)/.exec(value)[1]]).toBeDefined();
+        }));
     });
 
-    it('keeps every colour in the one palette, light, with no gradient and no soft shadow', () => {
+    it('keeps every colour in the one palette, light, with no gradient but the faces\' shine and no soft shadow', () => {
         const rest = css.replace(ROOT[0], '');
         expect(rest.match(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|(?<![\w-])(?:white|black)(?![\w-])/gi)).toBeNull();
-        expect(css).not.toMatch(/gradient\(/);
+        const faceBody = /\n\.bot__body \{([^}]*)\}/.exec(css);
+        expect(css.replace(faceBody[0], '')).not.toMatch(/gradient\(/);
+        expect(faceBody[1].replace(/var\(--[\w-]+\)|transparent/g, '')).not.toMatch(/#|rgb|hsl|white|black/);
         [...css.matchAll(/box-shadow:\s*([^;}]+)/g)].forEach(([, value]) => expect(value).toMatch(/^(inset\s+)?-?\d+(px)?\s+-?\d+(px)?\s+0\s/));
         ['page', 'surface', 'surface-muted', 'accent-soft'].forEach((name) => expect(luminance(palette[name])).toBeGreaterThan(0.8));
         expect(css).not.toMatch(/background(-color)?:\s*var\(--accent\)/);

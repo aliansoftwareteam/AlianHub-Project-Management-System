@@ -22,6 +22,38 @@
   --bad: #A32D2D;
   --bad-soft: #FCEBEB;
   --focus: #185FA5;
+  --bot-eye: #1B1B1F;
+  --bot-shine: rgba(255, 255, 255, 0.55);
+  --bot-blue-hi: #A9D1FF;
+  --bot-blue: #5B9DF5;
+  --bot-blue-deep: #2F6FD8;
+  --bot-violet-hi: #DCCBFF;
+  --bot-violet: #A585F5;
+  --bot-violet-deep: #7A57DB;
+  --bot-coral-hi: #FFD0BF;
+  --bot-coral: #FF9473;
+  --bot-coral-deep: #E9663F;
+  --bot-sun-hi: #FFF0A0;
+  --bot-sun: #FFD23F;
+  --bot-sun-deep: #F2A900;
+  --bot-mint-hi: #BDF5E2;
+  --bot-mint: #5FD8B1;
+  --bot-mint-deep: #26AE88;
+  --bot-pink-hi: #FFC9DF;
+  --bot-pink: #FA7FB4;
+  --bot-pink-deep: #DE4F8E;
+  --bot-leaf-hi: #CDF2B5;
+  --bot-leaf: #7DD068;
+  --bot-leaf-deep: #44A845;
+  --bot-tangerine-hi: #FFD3A1;
+  --bot-tangerine: #FFA552;
+  --bot-tangerine-deep: #EF7A1A;
+  --bot-aqua-hi: #BDEFFA;
+  --bot-aqua: #4CCBE6;
+  --bot-aqua-deep: #1FA3C4;
+  --bot-off-hi: #F4F4F2;
+  --bot-off: #DADAD6;
+  --bot-off-deep: #B9B9B4;
   --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
 
@@ -275,6 +307,144 @@ h1, h2, h3 { font-weight: 500; }
 .avatar--lg .icon { width: 20px; height: 20px; }
 
 .avatar--xl .icon { width: 28px; height: 28px; }
+
+.bot-shapes { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Every length inside a face is in em, and a face's font size is its own width. */
+.bot { position: relative; font-size: 30px; background: none; border-radius: 0; forced-color-adjust: none; --bot-eye-y: 48%; --bot-eye-gap: 0.19em; }
+
+.bot.avatar--sm { font-size: 24px; }
+
+.bot.avatar--lg { font-size: 44px; }
+
+.bot.avatar--xl { font-size: 64px; }
+
+.bot__inner { position: absolute; inset: 0; isolation: isolate; }
+
+.bot__body { position: absolute; inset: 0; clip-path: var(--bot-clip); background: radial-gradient(38% 30% at 33% 26%, var(--bot-shine), transparent 72%), radial-gradient(115% 115% at 30% 22%, var(--bot-hi), var(--bot-base) 48%, var(--bot-deep)); }
+
+.bot__inner::before, .bot__inner::after { content: ""; position: absolute; inset: 0; display: none; clip-path: var(--bot-clip); }
+
+.bot__inner::before { z-index: -2; background: var(--wait-mid); transform: scale(1.3); }
+
+.bot__inner::after { z-index: -1; background: var(--bot-gap, var(--surface)); transform: scale(1.15); }
+
+.bot__eyes { position: absolute; left: 0; right: 0; top: var(--bot-eye-y); height: 0.3em; margin-top: -0.15em; display: flex; justify-content: center; align-items: center; gap: var(--bot-eye-gap); }
+
+.bot__eye { width: 0.13em; height: 0.22em; border-radius: 50%; background: var(--bot-eye); }
+
+.bot__mouth { position: absolute; left: 50%; top: calc(var(--bot-eye-y) + 0.16em); width: 0.14em; height: 0.09em; margin-left: -0.07em; border-radius: 0.02em 0.02em 0.07em 0.07em; background: var(--bot-eye); opacity: 0; transform-origin: 50% 0; }
+
+.bot--pebble { --bot-clip: url(#bot-shape-pebble); --bot-eye-y: 46%; --bot-eye-gap: 0.2em; }
+
+.bot--bloom { --bot-clip: url(#bot-shape-bloom); --bot-eye-gap: 0.17em; }
+
+.bot--cloud { --bot-clip: url(#bot-shape-cloud); --bot-eye-y: 63%; --bot-eye-gap: 0.2em; }
+
+.bot--gumdrop { --bot-clip: url(#bot-shape-gumdrop); --bot-eye-y: 57%; --bot-eye-gap: 0.2em; }
+
+.bot--star { --bot-clip: url(#bot-shape-star); --bot-eye-y: 58%; --bot-eye-gap: 0.12em; }
+
+.bot--trefoil { --bot-clip: url(#bot-shape-trefoil); --bot-eye-y: 56%; --bot-eye-gap: 0.15em; }
+
+.bot--hexagon { --bot-clip: url(#bot-shape-hexagon); --bot-eye-gap: 0.2em; }
+
+.bot--capsule { --bot-clip: url(#bot-shape-capsule); --bot-eye-y: 40%; --bot-eye-gap: 0.12em; }
+
+.bot--blob { --bot-clip: url(#bot-shape-blob); --bot-eye-gap: 0.2em; }
+
+.bot--diamond { --bot-clip: url(#bot-shape-diamond); --bot-eye-y: 50%; --bot-eye-gap: 0.15em; }
+
+.bot--blue { --bot-hi: var(--bot-blue-hi); --bot-base: var(--bot-blue); --bot-deep: var(--bot-blue-deep); }
+
+.bot--violet { --bot-hi: var(--bot-violet-hi); --bot-base: var(--bot-violet); --bot-deep: var(--bot-violet-deep); }
+
+.bot--coral { --bot-hi: var(--bot-coral-hi); --bot-base: var(--bot-coral); --bot-deep: var(--bot-coral-deep); }
+
+.bot--sun { --bot-hi: var(--bot-sun-hi); --bot-base: var(--bot-sun); --bot-deep: var(--bot-sun-deep); }
+
+.bot--mint { --bot-hi: var(--bot-mint-hi); --bot-base: var(--bot-mint); --bot-deep: var(--bot-mint-deep); }
+
+.bot--pink { --bot-hi: var(--bot-pink-hi); --bot-base: var(--bot-pink); --bot-deep: var(--bot-pink-deep); }
+
+.bot--leaf { --bot-hi: var(--bot-leaf-hi); --bot-base: var(--bot-leaf); --bot-deep: var(--bot-leaf-deep); }
+
+.bot--tangerine { --bot-hi: var(--bot-tangerine-hi); --bot-base: var(--bot-tangerine); --bot-deep: var(--bot-tangerine-deep); }
+
+.bot--aqua { --bot-hi: var(--bot-aqua-hi); --bot-base: var(--bot-aqua); --bot-deep: var(--bot-aqua-deep); }
+
+.bot--off { --bot-hi: var(--bot-off-hi); --bot-base: var(--bot-off); --bot-deep: var(--bot-off-deep); --bot-eye: var(--ink-2); }
+
+.bot[data-mood="reading"] .bot__eyes { transform: translate(-0.035em, 0.02em); }
+
+.bot[data-mood="searching"] .bot__eyes { transform: translate(0.05em, -0.025em); }
+
+.bot[data-mood="writing"] .bot__eyes { transform: translate(0.02em, 0.05em); }
+
+.bot[data-mood="checking"] .bot__eye { width: 0.14em; height: 0.075em; border-radius: 0.04em; }
+
+.bot[data-mood="asking"] .bot__eye { width: 0.145em; height: 0.26em; }
+
+.bot[data-mood="asking"] .bot__eyes { transform: translateY(-0.05em); }
+
+.bot[data-mood="asking"] .bot__inner::before, .bot[data-mood="asking"] .bot__inner::after { display: block; }
+
+.bot[data-mood="talking"] .bot__mouth { opacity: 1; }
+
+.bot[data-mood="asleep"] .bot__eye, .bot[data-mood="happy"] .bot__eye { width: 0.17em; height: 0.085em; background: none; border: 0.045em solid var(--bot-eye); }
+
+.bot[data-mood="asleep"] .bot__eye { border-top: 0; border-radius: 0 0 0.1em 0.1em; }
+
+.bot[data-mood="happy"] .bot__eye { border-bottom: 0; border-radius: 0.1em 0.1em 0 0; }
+
+.bot.bot--off .bot__eye { width: 0.15em; height: 0.042em; border: 0; border-radius: 0.021em; background: var(--bot-eye); }
+
+@keyframes bot-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+
+@keyframes bot-read { 0%, 14% { transform: translate(-0.05em, 0.015em); } 20%, 34% { transform: translate(-0.017em, 0.015em); } 40%, 54% { transform: translate(0.017em, 0.015em); } 60%, 78% { transform: translate(0.05em, 0.015em); } 90%, 100% { transform: translate(-0.05em, 0.015em); } }
+
+@keyframes bot-look { 0%, 12%, 100% { transform: translate(0, 0); } 22%, 36% { transform: translate(-0.06em, 0); } 46%, 60% { transform: translate(0.06em, 0); } 70%, 84% { transform: translate(0.015em, -0.05em); } }
+
+@keyframes bot-write { from { transform: translate(-0.05em, 0.05em); } to { transform: translate(0.05em, 0.05em); } }
+
+@keyframes bot-nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-5deg); } }
+
+@keyframes bot-sweep { 0%, 100% { transform: translateX(-0.055em); } 50% { transform: translateX(0.055em); } }
+
+@keyframes bot-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.035em); } }
+
+@keyframes bot-say { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+
+@keyframes bot-hop { 0%, 72%, 100% { transform: translateY(0); } 80% { transform: translateY(-0.13em); } 88% { transform: translateY(0); } 93% { transform: translateY(-0.035em); } }
+
+@keyframes bot-hop-once { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-0.15em); } 65% { transform: translateY(0); } 82% { transform: translateY(-0.04em); } }
+
+@keyframes bot-wake { 0%, 35% { transform: scaleY(0.1); } 50% { transform: scaleY(1); } 62% { transform: scaleY(0.1); } 76%, 100% { transform: scaleY(1); } }
+
+.bot--live[data-mood="reading"] .bot__eye, .bot--live[data-mood="searching"] .bot__eye, .bot--live[data-mood="writing"] .bot__eye,
+.bot--live[data-mood="talking"] .bot__eye, .bot--live[data-mood="asking"] .bot__eye { animation: bot-blink 3.6s var(--bot-delay, 0s) infinite; }
+
+.bot--live[data-mood="reading"] .bot__eyes { animation: bot-read 3s ease-in-out infinite; }
+
+.bot--live[data-mood="searching"] .bot__eyes { animation: bot-look 3.4s ease-in-out infinite; }
+
+.bot--live[data-mood="writing"] .bot__eyes { animation: bot-write 2.1s steps(6) infinite; }
+
+.bot--live[data-mood="writing"] .bot__inner { transform-origin: 50% 85%; animation: bot-nod 0.8s ease-in-out infinite; }
+
+.bot--live[data-mood="checking"] .bot__eyes { animation: bot-sweep 2.4s ease-in-out infinite; }
+
+.bot--live[data-mood="talking"] .bot__inner { animation: bot-bob 1.1s ease-in-out infinite; }
+
+.bot--live[data-mood="talking"] .bot__mouth { animation: bot-say 0.34s ease-in-out infinite; }
+
+.bot--live[data-mood="asking"] .bot__inner { animation: bot-hop 2.6s ease-out infinite; }
+
+.bot--live[data-mood="happy"] .bot__inner { animation: bot-hop-once 0.7s ease-out 1; }
+
+.bot--wake .bot__eye { animation: bot-wake 1.2s var(--bot-wake, 0s) ease-out 1 both; }
+
+.motion-off .bot *, .motion-off .bot *::before, .motion-off .bot *::after { animation: none !important; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 20px; }
 
@@ -1061,7 +1231,7 @@ button.app-tile:hover { border-color: var(--line-strong); }
 }
 
 @media (forced-colors: active) {
-  .avatar, .pill, .rail__badge, .needs-bar, .notice { border: 1px solid CanvasText; }
+  .avatar:not(.bot), .pill, .rail__badge, .needs-bar, .notice { border: 1px solid CanvasText; }
   .wire--out, .wire--back { stroke: Highlight; }
 }
 
