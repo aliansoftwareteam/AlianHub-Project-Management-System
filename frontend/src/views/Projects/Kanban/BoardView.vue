@@ -45,7 +45,8 @@
                     />
                     <ViewDensityControl :model-value="density" @update:model-value="setDensity" />
                 </div>
-                <KanbanBoard @refused="refusedDrops += 1" :data="processedBoardData" :group="grouped" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
+                <KanbanLanes v-if="boardLanes?.active.value" :laneBy="boardLanes.shown.value" :data="processedBoardData" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
+                <KanbanBoard v-else @refused="refusedDrops += 1" :data="processedBoardData" :group="grouped" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
             </template>
             <template v-else>
                 <div class="board-view__empty">
@@ -85,6 +86,8 @@ import isEqual from 'lodash/isEqual';
 
 // Components
 import KanbanBoard from '@/views/Projects/Kanban/KanbanBoard.vue';
+import KanbanLanes from '@/views/Projects/Kanban/KanbanLanes.vue';
+import { useBoardLanes } from '@/views/Projects/composables/boardLaneState';
 import ListBulkBar from '@/views/Projects/ListView/ListBulkBar.vue';
 import { taskInGroup } from '@/views/Projects/ListView/listFilter';
 import { inList } from '@/store/ProjectData/listMembership';
@@ -148,6 +151,7 @@ provide('boardFieldTasks', customFields.allTasks);
 const rowMenu = useListRowMenu(project, showArchiveVar);
 provide('boardTaskMenu', { rights: rowMenu.rights, duplicate: rowMenu.duplicate, removeFromList: rowMenu.removeFromList, rename: useListInlineEdit(project).rename });
 
+const boardLanes = useBoardLanes();
 const boardSort = useListSort();
 const { density, setDensity } = useViewSettings();
 const sortOptions = computed(() => sortChoices(customFields.defs.value));

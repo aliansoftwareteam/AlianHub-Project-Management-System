@@ -1,0 +1,67 @@
+<template>
+    <template v-if="lanes">
+        <DropDown v-if="lanes.allowed.value" mode="menu" id="board_rows" themed :title="$t('Projects.rows')" :zIndex="zIndex">
+            <template #button="{ triggerAttrs }">
+                <button ref="trigger" type="button" class="pft__ctl pft__pill" :class="{ 'is-active': lanes.active.value }" :title="$t('Projects.rows')" :aria-label="label" data-test="board-rows" v-bind="triggerAttrs">
+                    <ShellIcon name="layers" :size="14" />
+                    <span class="pft__group-label">{{ label }}</span>
+                </button>
+            </template>
+            <template #options>
+                <DropDownOption
+                    v-for="choice in LANE_BY"
+                    :key="choice"
+                    role="menuitemradio"
+                    :aria-checked="String(choice === lanes.laneBy.value)"
+                    :data-rows-choice="choice"
+                    @click="run(() => lanes.choose(choice))"
+                >
+                    <div class="pft__group-option">
+                        <ShellIcon :name="choice === lanes.laneBy.value ? 'check' : ICONS[choice]" :size="12" />
+                        <span>{{ $t(`Projects.rows_${choice}`) }}</span>
+                    </div>
+                </DropDownOption>
+                <template v-if="lanes.active.value">
+                    <div class="ah-pop__sep" role="separator"></div>
+                    <DropDownOption data-rows-action="collapse" @click="run(lanes.foldAll)"><span>{{ $t('Projects.rows_collapse_all') }}</span></DropDownOption>
+                    <DropDownOption data-rows-action="expand" @click="run(lanes.openAll)"><span>{{ $t('Projects.rows_expand_all') }}</span></DropDownOption>
+                </template>
+            </template>
+        </DropDown>
+        <template v-else>
+            <button type="button" class="pft__ctl pft__pill" aria-disabled="true" aria-describedby="board_rows_reason" :title="$t('Projects.rows_need_status')" data-test="board-rows">
+                <ShellIcon name="layers" :size="14" />
+                <span class="pft__group-label">{{ label }}</span>
+            </button>
+            <span id="board_rows_reason" :class="showReason ? 'pft__rows-reason' : 'ah-sr-only'">{{ $t('Projects.rows_need_status') }}</span>
+        </template>
+    </template>
+</template>
+
+<script setup>
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { LANE_BY } from "@viewSettings";
+import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
+import DropDown from "@/components/molecules/DropDown/DropDown.vue";
+import DropDownOption from "@/components/molecules/DropDownOption/DropDownOption.vue";
+import { useBoardLanes } from "@/views/Projects/composables/boardLaneState";
+
+const ICONS = { none: "minimize", assignee: "user", epic: "layers", priority: "flag" };
+
+defineProps({
+    zIndex: { type: Number, default: 7 },
+    /** A phone shows no tooltip, so there the reason is written beside the button. */
+    showReason: { type: Boolean, default: false }
+});
+
+const { t } = useI18n();
+const lanes = useBoardLanes();
+const trigger = ref(null);
+const label = computed(() => (lanes.laneBy.value === "none" ? t("Projects.rows") : t("Projects.rows_by", { name: t(`Projects.rows_${lanes.laneBy.value}`) })));
+
+const run = (action) => {
+    action();
+    trigger.value?.click();
+};
+</script>

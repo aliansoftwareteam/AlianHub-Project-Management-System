@@ -865,6 +865,16 @@ export function taskListHelper() {
             showAllTasks: projectData.isGlobalPermission === false ? permit : true
         });
     }
+    function getLaneCounts({projectId, sprintId, laneBy, projectData}) {
+        if(permit === null && projectData.isGlobalPermission === false) return Promise.resolve([]);
+        return dispatch("projectData/getLaneCounts", {
+            pid: projectId,
+            sprintId,
+            laneBy,
+            userId: userId.value,
+            showAllTasks: projectData.isGlobalPermission === false ? permit : true
+        });
+    }
     // FIREBASE
     function getMongoDBUpdate({projectId, sprintId,projectData, groupBy: groupByValue, currentView})
     {
@@ -1141,6 +1151,7 @@ export function taskListHelper() {
         checkCase,
         getSprintTasks,
         getGroupCounts,
+        getLaneCounts,
         getMongoDBUpdate,
         searchMongoDBTasks
     }

@@ -12,34 +12,7 @@
             @drop="hoveredColumnIndex = null"
         >
             <div class="kanban-card-wrapper">
-                <div class="column-head column-head-wrap">
-                    <span class="status-color-dot" :style="`background-color: ${column.textColor || 'var(--ink-3)'}`"></span>
-                    <span class="column-title" :title="column.name">{{ column.name }}</span>
-                    <button
-                        type="button"
-                        class="task-count"
-                        :class="{ 'task-count--at': atWipLimit(column), 'task-count--over': overWipLimit(column) }"
-                        :title="overWipLimit(column) ? $t('Gaps.wip_over', { limit: wipLimit(column) }) : $t('Projects.wip_set')"
-                        :aria-expanded="wipFor === column.key"
-                        @click.stop="wipFor = wipFor === column.key ? '' : column.key"
-                    >{{ wipLimit(column) > 0 ? $t('Projects.wip_chip', { n: tasksCount(column), limit: wipLimit(column) }) : tasksCount(column) }}</button>
-                    <span class="column-head__spacer"></span>
-                    <div v-if="wipFor === column.key" class="ah-pop wip-pop" @click.stop>
-                        <div class="ah-label">{{ $t('Projects.wip_limit') }}</div>
-                        <input class="ah-input" type="number" min="0" :value="wipLimit(column) || ''" :placeholder="$t('Projects.wip_none')" @change="setWipLimit(column, $event.target.value)">
-                        <p class="ah-small wip-pop__note">{{ wipError || $t('Gaps.wip_note') }}</p>
-                    </div>
-                    <button
-                        v-if="!column.agentWork && !(column.epicGroup && column.dropDisabled)"
-                        type="button"
-                        class="add-task-btn"
-                        :title="$t('Projects.add_task_to_column', { name: column.name })"
-                        :aria-label="$t('Projects.add_task_to_column', { name: column.name })"
-                        @click="showAddInput(column.key)"
-                    >
-                        <span class="ah-mask-icon add-task-icon" :style="maskOf(plusIcon)" aria-hidden="true"></span>
-                    </button>
-                </div>
+                <KanbanColumnHead :column="column" :wip="wip" @add="showAddInput(column.key)" />
                 <div class="add-task-section" v-if="activeColumnId === column.key" :id="column.key">
                     <BoardViewTaskCreateVue :data="column" :groupValue="groupValue" @toggle="(val) => showAddInput(val)" :sprintData="{}" :sprintId="sprintId" />
                 </div>
@@ -76,7 +49,7 @@
                     <p v-if="!column.tasksArray?.length && !otherRows.placed[column.key]?.length" class="column-empty">{{ $t('Projects.column_empty_drop') }}</p>
                 </div>
 
-                <button v-if="moreCount(column) > 0" type="button" class="more-count" @click="loadMore(column)">{{ $t('Projects.more_count', { n: moreCount(column) }) }}</button>
+                <button v-if="moreCount(column) > 0" type="button" class="more-count" @click="loadPage(column)">{{ $t('Projects.more_count', { n: moreCount(column) }) }}</button>
             </div>
 
             <div class="column-drop-area" :class="{ 'highlight-drop': hoveredColumnIndex === columnIndex }"></div>
@@ -95,7 +68,7 @@
 </template>
 
 <script setup>
-import { ref, defineProps, defineEmits, nextTick, inject, provide, watch, onMounted, onUnmounted, computed } from 'vue'
+import { ref, defineProps, defineEmits, inject, watch, onMounted, computed } from 'vue'
 import Draggable from 'vuedraggable'
 import { useStore } from "vuex";
 import { useI18n } from "vue-i18n";
@@ -106,23 +79,17 @@ import OtherProjectRows from "@/views/Projects/components/OtherProjectRows.vue";
 //Cmponents
 import BoardViewTaskCreateVue from "@/views/Projects/Kanban/BoardViewTaskCreate"
 import BoardViewDisplayCardComponent from '@/views/Projects/Kanban/BoardViewDisplayCardComponent'
+import KanbanColumnHead from '@/views/Projects/Kanban/KanbanColumnHead.vue'
 
 // Utils
 import { useUpdateTasks } from "../helper";
 import { groupTakesTask } from "@/views/Projects/composables/customFieldQuery";
 import * as env from '@/config/env';
-import { indexRepairBody, indexRepairRows, plainGroupValue } from "@/views/Projects/composables/taskGroupIndex";
+import { plainGroupValue } from "@/views/Projects/composables/taskGroupIndex";
 import { apiRequest } from "../../../services";
-import { useCustomComposable } from "@/composable";
-import { useTaskSelection } from "@/composable/useTaskSelection.js";
-import { useProjectAgents } from "@/views/Projects/Kanban/useProjectAgents";
+import { useBoardColumns } from "@/views/Projects/Kanban/useBoardColumns";
 import { tabUpdateMarker } from "@/utils/taskUpdateMarker";
 import { taskNavAttrs } from "@/components/organisms/TaskDetailOverlay/taskNavigation";
-import { useTaskSequenceSource } from "@/components/organisms/TaskDetailOverlay/useTaskOverlay";
-import { useSubtaskTree } from "@/views/Projects/composables/subtaskTree";
-import { maskOf } from "@/utils/iconMask";
-
-const plusIcon = require("@/assets/images/svg/pluss.svg");
 
 //Props
 const emit = defineEmits(["refused"]);
@@ -152,73 +119,22 @@ const props = defineProps({
     }
 })
 
-const boardRoot = ref(null)
-useTaskSequenceSource(boardRoot)
-
 // Variables
 const columns = ref(props.data)
 const groupValue = ref(props.group)
-const activeColumnId = ref(null)
-const companyId = inject("$companyId")
-const projectData = inject("selectedProject")
-const viewedList = computed(() => ({ sprintId: props.sprintId, projectId: projectData.value?._id }))
-const showArchiveVar = inject("showArchived");
+const { boardRoot, projectData, may, viewedList, runFor, proposalFor, manyTicked, dragOff, activeColumnId, showAddInput, loadPage, tasksCount, wip, repairIndexes } = useBoardColumns({ columns, groupValue, sprintId: () => props.sprintId })
 const clientWidth = inject("$clientWidth");
 const hoveredColumnIndex = ref(null)
 const timer = ref(null)
-const { dispatch, commit } = useStore()
+const { commit } = useStore()
 const { t } = useI18n()
 const $toast = useToast();
 const { updateTaskByGroup } = useUpdateTasks()
-const { checkPermission } = useCustomComposable();
-
-// The watch is shared with the project header, which owns its lifetime; the
-// board only makes sure it is running for the project on screen.
-const { start: startAgentWatch, runFor, proposalFor } = useProjectAgents();
-watch(() => projectData.value?._id, (id) => { if (id) startAgentWatch(id); }, { immediate: true });
-
-const selection = useTaskSelection();
-const { setActiveView, setActiveProject } = selection;
-setActiveView('kanban');
-watch(() => projectData.value?._id, (newId) => {
-    if (newId) setActiveProject(String(newId));
-}, { immediate: true });
-
-/* The open subtask lists are held here, not in the card, so a card keeps its list when it is
-   redrawn or dropped in another column. */
-const subtasks = useSubtaskTree({
-    project: projectData,
-    sprintId: computed(() => columns.value[0]?.sprintId || props.sprintId),
-    rows: computed(() => columns.value.flatMap((column) => column.tasksArray || [])),
-    showArchived: showArchiveVar,
-    searched: inject("searchedTask", ref(false))
-});
-const subtaskFor = ref("");
-const epicsPanel = inject("epicsPanel", null);
-provide("boardSubtaskTree", {
-    ...subtasks,
-    subtaskFor,
-    startSubtask: (task, column) => {
-        subtasks.expand(task, column);
-        subtaskFor.value = String(task._id);
-    },
-    cancelSubtask: () => { subtaskFor.value = ""; }
-});
 
 // Computed properties
-const manyTicked = computed(() => selection.count.value >= 2);
-const isDisabled = computed(() => {
-    // 12e keeps drag on the phone; the 250ms touch delay above lets a swipe
-    // scroll the column instead of picking a card up.
-    const dropRight = columns.value.some((column) => column.epicGroup) ? 'task.task_create' : 'task.task_status';
-    const shouldDisableOnPermission = (checkPermission('task.task_list', projectData.value?.isGlobalPermission) !== true || checkPermission(dropRight, projectData.value?.isGlobalPermission) !== true);
-    const shouldDisableOnArchive = (showArchiveVar.value !== false);
-    // With two or more cards selected, moving goes through the bulk bar, so a drag never means "move all".
-    // The Epics panel takes them all in one drop; the columns still take none.
-    const shouldDisableOnMultiSelect = manyTicked.value && !epicsPanel?.open.value;
-    const finalDisabled = shouldDisableOnPermission || shouldDisableOnArchive || shouldDisableOnMultiSelect;
-    return finalDisabled;
-});
+// 12e keeps drag on the phone; the 250ms touch delay above lets a swipe
+// scroll the column instead of picking a card up.
+const isDisabled = computed(() => dragOff.value || !may(columns.value.some((column) => column.epicGroup) ? 'task.task_create' : 'task.task_status'));
 
 const columnMaxHeight = computed(() => {
     return (key) => {
@@ -236,34 +152,14 @@ const columnMaxHeight = computed(() => {
 
 watch(() => (props.data), (value) => {
     columns.value = value;
-    init();
+    repairIndexes();
 })
 
 watch(() => (props.group), (value) => {
     groupValue.value = value;
 })
 
-onMounted(() => {
-    init();
-})
-
-function init() {
-    const taskListPermission = checkPermission('task.task_list', projectData.value?.isGlobalPermission);
-    const rows = columns.value.flatMap((column) => indexRepairRows(column.tasksArray, column, taskListPermission));
-    if (!rows.length) return;
-
-    commit("projectData/mutateTaskIndex", { pid: projectData.value._id, sprintId: columns.value[0].sprintId || props.sprintId, tasksArray: rows.map((row) => ({ _id: row.data })), indexName: columns.value[0].indexName });
-    const next = (index) => {
-        if (index >= rows.length) return;
-        apiRequest("post", env.ONLOAD_UPDATE_TASK_INDEX, indexRepairBody(rows[index], companyId.value))
-            .then(() => next(index + 1))
-            .catch((error) => {
-                console.error("ERROR in update task index: ", error);
-                next(index + 1);
-            });
-    };
-    next(0);
-}
+onMounted(repairIndexes)
 
 function debouncer(timeout = 1000) {
     return new Promise((resolve) => {
@@ -280,27 +176,6 @@ function debouncer(timeout = 1000) {
 // the highlight off over every card in the column.
 const onColumnDragLeave = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) hoveredColumnIndex.value = null;
-}
-
-const showAddInput = (columnId) => {
-    if (activeColumnId.value) {
-        activeColumnId.value = "";
-    } else {
-        activeColumnId.value = columnId;
-    }
-
-    if (activeColumnId.value) {
-        nextTick(() => {
-            document.getElementById(columnId).scrollIntoView();
-        })
-    }
-}
-
-function getPaginatedTasks(params) {
-    dispatch("projectData/getPaginatedTasks", params)
-    .catch((error) => {
-        console.error(`ERROR in get tasks   `, error);
-    })
 }
 
 const updateEvent = (event, task) => {
@@ -421,7 +296,7 @@ const updateEvent = (event, task) => {
 function checkScroll(e,task) {
     debouncer(100).then(() => {
         if(e.target.scrollTop >= (e.target.scrollHeight - e.target.clientHeight) - 200) {
-            getPaginatedTasks({ pid: projectData.value._id, sprintId: task.sprintId, item: task, fetchNew: true });
+            loadPage(task);
         }
     })
     .catch((err) => {
@@ -429,117 +304,8 @@ function checkScroll(e,task) {
     })
 }
 
-const tasksCount = (column) => {
-    const key = `${column?.searchKey}_${column?.searchValue}`;
-    const countFromTotal = column?.totalTaskCounts?.[key];
-    return countFromTotal !== undefined && countFromTotal !== 0
-        ? countFromTotal
-        : column?.tasksArray?.length || 0;
-};
-
 // The column header counts every task in the status; the list itself is paged.
 const moreCount = (column) => Math.max(0, tasksCount(column) - (column?.tasksArray?.length || 0));
 
-// A column that never overflows never fires checkScroll, so the remainder needs
-// its own way in.
-const loadMore = (column) => getPaginatedTasks({ pid: projectData.value?._id, sprintId: column.sprintId, item: column, fetchNew: true });
-
 const isBlockedColumn = (column) => /block/i.test(String(column?.name || ''));
-
-// The limit lives on the status entry inside project.taskStatusData, which the
-// board columns are already built from — so `column.wipLimit` is the value once
-// one has been set. The per-viewer localStorage map is only a fallback: it still
-// answers for projects that never had a limit saved, and for the assignee /
-// priority / due-date groupings, which have no status document to hang one on.
-const WIP_KEY = 'ah.wip';
-const wipFor = ref('');
-const wipLimits = ref({});
-// A saved limit, held here as well as written back to the project, because the
-// board columns are rebuilt from a grouping snapshot taken before the save.
-const wipSaved = ref({});
-const wipError = ref('');
-
-const readWipLimits = () => {
-    try {
-        wipLimits.value = JSON.parse(localStorage.getItem(`${WIP_KEY}.${projectData.value?._id}`) || '{}');
-    } catch (error) {
-        wipLimits.value = {};
-    }
-};
-readWipLimits();
-watch(() => projectData.value?._id, () => { wipSaved.value = {}; readWipLimits(); });
-watch(wipFor, () => { wipError.value = ''; });
-
-const wipLimit = (column) => {
-    const key = column?.key;
-    const saved = Object.prototype.hasOwnProperty.call(wipSaved.value, key) ? wipSaved.value[key] : column?.wipLimit;
-    if (saved !== undefined && saved !== null && saved !== '') return Number(saved) || 0;
-    return Number(wipLimits.value[key] || 0);
-};
-const atWipLimit = (column) => {
-    const limit = wipLimit(column);
-    return limit > 0 && tasksCount(column) >= limit;
-};
-const overWipLimit = (column) => {
-    const limit = wipLimit(column);
-    return limit > 0 && tasksCount(column) > limit;
-};
-
-const rememberWipLocally = (column, limit) => {
-    wipLimits.value = { ...wipLimits.value, [column.key]: limit };
-    try {
-        localStorage.setItem(`${WIP_KEY}.${projectData.value?._id}`, JSON.stringify(wipLimits.value));
-    } catch (error) {
-        // Private-mode storage refuses writes; the in-memory map still answers.
-    }
-};
-
-const applyWipLimit = (column, limit) => {
-    wipSaved.value = { ...wipSaved.value, [column.key]: limit };
-    const statuses = projectData.value?.taskStatusData;
-    const entry = Array.isArray(statuses) ? statuses.find((s) => String(s.key) === String(column.key)) : null;
-    if (entry) entry.wipLimit = limit;
-};
-
-const setWipLimit = async (column, value) => {
-    const limit = Math.max(0, Number(value) || 0);
-    const projectId = projectData.value?._id;
-    if (Number(groupValue.value) !== 0 || !projectId) {
-        rememberWipLocally(column, limit);
-        wipFor.value = '';
-        return;
-    }
-    wipError.value = '';
-    try {
-        const body = (await apiRequest('post', env.PROJECT_WIP_LIMIT, {
-            companyId: companyId.value,
-            projectId: String(projectId),
-            statusKey: column.key,
-            wipLimit: limit || null,
-        }))?.data;
-        if (!body || body.status !== true) {
-            wipError.value = (body && body.statusText) || t('Gaps.wip_save_failed');
-            return;
-        }
-        applyWipLimit(column, body.data?.wipLimit ?? null);
-        rememberWipLocally(column, limit);
-        wipFor.value = '';
-    } catch (error) {
-        wipError.value = t('Gaps.wip_save_failed');
-    }
-};
-
-// "+ Task" in the project header (ProjectHeader) bumps this counter; the board
-// answers by opening the first column's create row.
-const addTaskRequest = inject('addTaskRequest', null);
-if (addTaskRequest) {
-    watch(addTaskRequest, () => {
-        const first = columns.value[0];
-        if (first) showAddInput(first.key);
-    });
-}
-
-const closeWipPop = () => { wipFor.value = ''; };
-document.addEventListener('click', closeWipPop);
-onUnmounted(() => document.removeEventListener('click', closeWipPop));
 </script>

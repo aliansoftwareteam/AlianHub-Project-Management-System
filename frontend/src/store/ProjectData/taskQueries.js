@@ -51,6 +51,17 @@ const readGroupTotals = (items, facets, totals) => Object.fromEntries(
     )])
 );
 
+const LANE_FIELDS = Object.freeze({ assignee: 'AssigneeUserId', epic: 'epicId', priority: 'Task_Priority' });
+
+/* One count for each status and row value the list holds. A task's people are grouped as the whole list they are
+   stored as, so the reader can place a shared or team task by the same rule as its card. */
+const laneCountsQuery = ({ pid, sprintId, laneBy, showAllTasks, userId }) => [
+    { $match: { ...sprintTaskMatch({ pid, sprintId, showAllTasks, userId }), isParentTask: true } },
+    { $group: { _id: { statusKey: '$statusKey', [LANE_FIELDS[laneBy]]: `$${LANE_FIELDS[laneBy]}` }, count: { $sum: 1 } } },
+];
+
+const readLaneCounts = (rows) => (rows || []).map((row) => ({ ...(row?._id || {}), count: Number(row?.count) || 0 }));
+
 const IN_TRASH = 1;
 
 /* An archived list keeps its tasks under more than one key (archived with it, archived before it), so every
@@ -71,4 +82,4 @@ const readListTaskCounts = (sprintIds, rows) => Object.fromEntries(
     (sprintIds || []).map((id) => [id, Number((rows || []).find((row) => String(row._id) === String(id))?.count) || 0])
 );
 
-module.exports = { groupCondition, sprintTaskMatch, groupCountsQuery, readGroupCounts, readGroupTotals, listTaskCountsQuery, readListTaskCounts };
+module.exports = { groupCondition, sprintTaskMatch, groupCountsQuery, readGroupCounts, readGroupTotals, LANE_FIELDS, laneCountsQuery, readLaneCounts, listTaskCountsQuery, readListTaskCounts };

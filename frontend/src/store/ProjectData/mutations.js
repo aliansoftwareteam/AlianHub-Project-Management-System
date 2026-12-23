@@ -217,6 +217,16 @@ function changesGroupCounts(groupBy, op, data, updatedFields) {
     return fields.some((field) => MEMBERSHIP_FIELDS.includes(field) || (grouping ? grouping.includes(field) : field.startsWith("customField")));
 }
 
+const LANE_COUNT_FIELDS = ["statusKey", "AssigneeUserId", "epicId", "Task_Priority", ...MEMBERSHIP_FIELDS];
+
+/* The Board's rows are counted by status and one more field, whatever the view is grouped by. */
+function changesLaneCounts(op, data, updatedFields) {
+    if(op === "added" || op === "removed") return data?.isParentTask !== false;
+    const fields = Object.keys(updatedFields || {});
+    if(data?.isParentTask === false && !fields.includes("isParentTask")) return false;
+    return op === "modified" && (!fields.length || fields.some((field) => LANE_COUNT_FIELDS.includes(field)));
+}
+
 /* A value a group total adds was changed on the server. A group that is only partly loaded cannot add it up itself. */
 function changesGroupTotals(op, data, updatedFields) {
     if(op !== "modified" || data?.isParentTask === false) return false;
@@ -235,6 +245,11 @@ export const mutateGroupCounts = (state, payload) => {
     if(!state.tasks?.[pid]?.sprints?.includes(sprintId)) return;
     state.tasks[pid][sprintId].found = {...state.tasks[pid][sprintId].found, ...found};
     if(totals) state.tasks[pid][sprintId].totals = {...state.tasks[pid][sprintId].totals, ...totals};
+}
+
+export const mutateLanesStale = (state, {pid, sprintId}) => {
+    const bucket = state.tasks?.[pid]?.sprints?.includes(sprintId) ? state.tasks[pid][sprintId] : null;
+    if(bucket) bucket.lanesStale = (bucket.lanesStale || 0) + 1;
 }
 
 export const mutateTableGroupCounts = (state, payload) => {
@@ -343,6 +358,9 @@ function applyTaskChange(state, payload, sprintId) {
         const sprintFound = state.tasks[pid].sprints.includes(sprintId);
         if(sprintFound) {
             if(data && data._id && isStranger(state.tasks[pid][sprintId], data, pid, sprintId)) return;
+            if(snap && changesLaneCounts(op, data, payload.updatedFields)) {
+                state.tasks[pid][sprintId].lanesStale = (state.tasks[pid][sprintId].lanesStale || 0) + 1;
+            }
             if(groupBy) {
                 if(snap && changesGroupCounts(groupBy, op, data, payload.updatedFields)) {
                     state.tasks[pid][sprintId].countsStale = (state.tasks[pid][sprintId].countsStale || 0) + 1;

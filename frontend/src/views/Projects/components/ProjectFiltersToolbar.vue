@@ -103,6 +103,7 @@
                             </DropDownOption>
                         </template>
                     </DropDown>
+                    <BoardRowsMenu v-if="activeTab === 'ProjectKanban'" :zIndex="sheetMode ? SHEET_MENU_Z : 7" :showReason="sheetMode" />
                     <button
                         type="button"
                         v-if="activeTab === 'ProjectListView'"
@@ -287,6 +288,7 @@ import { ALL as DONE_BY_ALL } from '@/components/molecules/Provenance/doneByQuer
 import { clearFilterSignal } from '@/views/Projects/composables/taskFilterSignal';
 import { maskOf } from '@/utils/iconMask';
 import ProjectFiltersSheet from './ProjectFiltersSheet.vue';
+import BoardRowsMenu from './BoardRowsMenu.vue';
 
 const PHONE_MAX = 767;
 const { t } = useI18n();

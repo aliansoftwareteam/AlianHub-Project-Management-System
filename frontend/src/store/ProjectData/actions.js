@@ -1,7 +1,7 @@
 import * as env from '@/config/env';
 import { apiRequest } from '../../services/index'
 import { tableSortStages } from '@/views/Projects/composables/customFieldQuery';
-import { groupCondition, groupCountsQuery, readGroupCounts, readGroupTotals, sprintTaskMatch } from './taskQueries';
+import { groupCondition, groupCountsQuery, laneCountsQuery, readGroupCounts, readGroupTotals, readLaneCounts, sprintTaskMatch } from './taskQueries';
 import { ancestorsOf } from '@taskTreeRules';
 import { homeListOf } from './listMembership';
 
@@ -157,7 +157,8 @@ export const getPaginatedTasks = ({state, commit}, payload) => {
     return new Promise((resolve, reject) => {
         try {
             const {pid, sprintId, item, fetchNew, parentId = "", indexName = "", showAllTasks} = payload;
-            commit("setGetPaginatedTasksPayload",{data:payload,op: 'add'});
+            // Stored requests are sent again when the tab comes back. A Board cell is covered by the request of its column.
+            if(!item.cell) commit("setGetPaginatedTasksPayload",{data:payload,op: 'add'});
             const indName = indexName || item.indexName
 
             const projectFound = Object.keys(state.tasks).includes(pid);
@@ -302,6 +303,10 @@ export const refreshGroupCounts = ({state, commit}, payload) => {
     });
 }
 
+export const getLaneCounts = (_, {pid, sprintId, laneBy, showAllTasks, userId}) =>
+    apiRequest('post',`${env.TASK}/find`,{findQuery: laneCountsQuery({ pid, sprintId, laneBy, showAllTasks, userId }), inList: sprintId})
+    .then((resp) => readLaneCounts(resp.data));
+
 export const keepRequestsOfGroups = ({commit}, payload) => commit('keepRequestsOfGroups', payload);
 
 export const tabSyncTaskCommit = ({state,commit},payload) => {
@@ -322,6 +327,7 @@ export const tabSyncTaskCommit = ({state,commit},payload) => {
         }
         let foundKey = `${item.searchKey}_${item.searchValue}`;
         resCount = {[foundKey]: response.data[0]?.count?.[0]?.count || 0}
+        if(responseData.length) commit('mutateLanesStale', {pid, sprintId});
         // SET CURSOR
         if(responseData && responseData.length) {
             // BUG-017 / #71 fix: body is fully synchronous. Drop the unused

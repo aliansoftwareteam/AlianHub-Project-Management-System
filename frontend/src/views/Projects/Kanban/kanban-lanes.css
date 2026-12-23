@@ -1,0 +1,107 @@
+/* The Board split into rows. The cards keep the Board's own styles (new-style.css); here the whole board is one scroll
+   area, so a row stays in line across its columns while the status heads and the row heads stay in view. */
+.kanban-board.kanban-lanes {
+    --lane-head: 190px;
+    --lane-cell: 262px;
+    display: block;
+    overflow: auto;
+    padding: 0;
+    scroll-snap-type: none;
+}
+
+.kanban-lanes__heads,
+.kanban-lane {
+    display: flex;
+    width: max-content;
+    min-width: 100%;
+    padding-right: var(--page-pad-x, 20px);
+    box-sizing: border-box;
+}
+.kanban-lanes__heads {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    gap: var(--gap-stack, 12px);
+    padding-top: var(--sp-3);
+    padding-bottom: var(--sp-2);
+    background: var(--canvas);
+    border-bottom: 1px solid var(--hairline);
+}
+.kanban-lanes__corner {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    flex: none;
+    width: var(--lane-head);
+    background: var(--canvas);
+}
+.kanban-lanes__head { flex: none; width: var(--lane-cell); }
+
+.kanban-lane { gap: var(--gap-stack, 12px); border-bottom: 1px solid var(--hairline); }
+.kanban-lane__head {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    flex: none;
+    width: var(--lane-head);
+    padding: var(--sp-2) 0 var(--sp-2) var(--sp-4);
+    box-sizing: border-box;
+    background: var(--canvas);
+}
+/* The name stays below the status heads while a tall row scrolls past. */
+.kanban-lane__toggle {
+    position: sticky;
+    top: calc(var(--hit-min) + var(--sp-6));
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 100%;
+    min-height: var(--hit-min);
+    padding: var(--sp-1) var(--sp-2);
+    border: 0;
+    border-radius: var(--r-sm, 4px);
+    background: none;
+    color: var(--ink);
+    font: var(--fw-title, 600) var(--fs-md, 13px)/var(--lh-snug, 1.3) var(--font-ui);
+    text-align: left;
+    cursor: pointer;
+}
+.kanban-lane__toggle:hover { background: var(--surface-hover); }
+.kanban-lane__toggle:focus-visible { outline: none; box-shadow: var(--focus); }
+.kanban-lane__chevron { flex: none; color: var(--ink-2); transition: transform var(--t-state) var(--ease); }
+.kanban-lane.is-folded .kanban-lane__chevron { transform: rotate(-90deg); }
+.kanban-lane__toggle .ah-avatar { flex: none; }
+.kanban-lane__dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.kanban-lane__icon { flex: none; width: 13px; height: 13px; }
+.kanban-lane__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kanban-lane__count,
+.kanban-lane__folded-count { flex: none; font: 600 var(--fs-xs, 11px)/1 var(--font-mono); color: var(--ink-label); }
+.kanban-lane__count { padding: 3px var(--sp-2); border-radius: var(--r-chip); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); }
+
+.kanban-lane__cells { display: flex; gap: var(--gap-stack, 12px); }
+.kanban-lane__cell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    flex: none;
+    width: var(--lane-cell);
+    min-width: 0;
+    padding: var(--sp-2) 0;
+}
+.kanban-lane__folded-count { display: flex; align-items: center; min-height: var(--hit-min); padding: 0 var(--sp-2); }
+
+/* An empty cell is as low as a control, and fills its row so a card can be dropped anywhere in it. */
+.kanban-board.kanban-lanes .kanban-cards { flex: 1 0 auto; min-height: var(--hit-min); overflow: visible; }
+.kanban-board.kanban-lanes .kanban-column--danger .kanban-card { border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+.kanban-lanes__note { position: sticky; left: 0; width: max-content; margin: 0; padding: var(--sp-3) var(--sp-4); color: var(--ink-2); font: var(--text-small); }
+
+/* On a phone the name sits above its cells and stays in view while they are swiped sideways. */
+@media (max-width: 767px) {
+    .kanban-board.kanban-lanes { --lane-cell: min(236px, 78vw); padding: 0; }
+    .kanban-lanes__corner { display: none; }
+    .kanban-lanes__heads,
+    .kanban-lane { padding-left: var(--sp-6); }
+    .kanban-lane { flex-direction: column; gap: 0; }
+    .kanban-lane__head { left: var(--sp-6); width: max-content; max-width: calc(100vw - 2 * var(--sp-6)); padding: var(--sp-1) 0 0; }
+    .kanban-lane__toggle { min-height: 44px; }
+}

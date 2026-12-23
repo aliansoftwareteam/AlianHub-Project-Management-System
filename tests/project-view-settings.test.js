@@ -151,6 +151,11 @@ describe('the stored settings shape', () => {
         expect(clean.columns).toEqual({ order: ['due'], shown: ['points', 'start'], hidden: ['risk', 'tags'] });
     });
 
+    it('keeps the Board rows it knows and falls back to none', () => {
+        ['none', 'assignee', 'epic', 'priority'].forEach((laneBy) => expect(cleanViewSettings({ laneBy }).laneBy).toBe(laneBy));
+        [undefined, 'sprint', 1, { $ne: null }].forEach((laneBy) => expect(cleanViewSettings({ laneBy }).laneBy).toBe('none'));
+    });
+
     it('refuses filter rows that would name an operator as a field', () => {
         const row = { ...SETTINGS.filters[0], name: { value: '$where', type: 'array', filterOn: '$where' } };
         expect(cleanViewSettings({ filters: [row] }).filters).toEqual([]);

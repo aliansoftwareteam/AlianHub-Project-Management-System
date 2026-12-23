@@ -77,6 +77,8 @@
 .pft .pft__pill svg { color: var(--ink-2); flex: none; }
 .pft .pft__pill.is-active { background: var(--brand-tint); color: var(--brand); }
 .pft .pft__pill.is-active svg { color: var(--brand); }
+.pft .pft__pill[aria-disabled="true"] { color: var(--ink-2); background: var(--surface-2); cursor: not-allowed; }
+.pft__rows-reason { font: var(--text-small); color: var(--ink-2); }
 .pft .pft__flagged .pft__flag-icon { color: var(--danger); }
 .pft .pft__flagged.is-active { background: var(--danger-bg); color: var(--danger-ink); }
 .pft .pft__flagged.is-active svg { color: var(--danger); }
