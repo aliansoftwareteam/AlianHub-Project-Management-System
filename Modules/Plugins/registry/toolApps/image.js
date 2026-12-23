@@ -13,6 +13,11 @@ module.exports = {
     entryPoints: { frontend: true, backend: true },
     projectToggle: false,
     featured: true,
+    releasedAt: '2026-12-18',
+    screenshots: [
+        { url: '/marketplace/screenshots/alianhub-image-tools-1.jpg', caption: 'Twenty image tools, processed in your browser' },
+        { url: '/marketplace/screenshots/alianhub-image-tools-2.jpg', caption: 'Resize an image by pixels or percent' },
+    ],
     tags: ['image', 'photo', 'compress', 'convert', 'resize', 'crop', 'rotate', 'watermark', 'blur', 'filters', 'exif', 'metadata', 'palette', 'favicon', 'screenshot', 'png', 'jpeg', 'webp', 'avif'],
     sidebar: { icon: 'image_tools', label: 'Marketplace.plugin_image_tools' },
     settingsPanel: {

@@ -44,7 +44,7 @@ describe('the catalog lives in the instance database', () => {
 describe('searchPlugins', () => {
     it('returns every entry without filters, featured first', async () => {
         const results = await catalog.searchPlugins();
-        expect(results.map((p) => p.pluginId)).toEqual(['alianhub-data-tools', 'alianhub-developer-tools', 'alianhub-image-tools', 'alianhub-pdf-tools', 'alianhub-text-tools', 'time-track']);
+        expect(results.map((p) => p.pluginId)).toEqual(['alianhub-image-tools', 'alianhub-pdf-tools', 'alianhub-data-tools', 'alianhub-developer-tools', 'alianhub-text-tools', 'time-track']);
     });
 
     it('matches the name, description or a tag, ignoring case', async () => {
@@ -59,7 +59,7 @@ describe('searchPlugins', () => {
 
     it('filters by category and by featured, and combines them with the search', async () => {
         expect((await catalog.searchPlugins({ category: 'tools' })).map((p) => p.pluginId)).toEqual(['alianhub-image-tools', 'alianhub-pdf-tools', 'alianhub-text-tools']);
-        expect((await catalog.searchPlugins({ featured: true })).map((p) => p.pluginId)).toEqual(['alianhub-data-tools', 'alianhub-developer-tools', 'alianhub-image-tools', 'alianhub-pdf-tools', 'alianhub-text-tools']);
+        expect((await catalog.searchPlugins({ featured: true })).map((p) => p.pluginId)).toEqual(['alianhub-image-tools', 'alianhub-pdf-tools']);
         expect(await catalog.searchPlugins({ search: 'pdf', category: 'productivity' })).toEqual([]);
     });
 });
@@ -85,6 +85,33 @@ describe('publishPlugin', () => {
 
     it('rejects an invalid manifest', async () => {
         await expect(catalog.publishPlugin({ id: 'BAD' })).rejects.toThrow(/Invalid manifest/);
+    });
+
+    it('keeps screenshots, the release date and the changelog newest first', async () => {
+        const entry = await catalog.publishPlugin({
+            id: 'shots', name: 'Shots', version: '1.2.0', releasedAt: '2026-12-01',
+            screenshots: [{ url: '/marketplace/screenshots/shots-1.jpg', caption: 'Home' }, { url: 'https://cdn.example/2.png' }],
+            changelog: [{ version: '1.0.0', changes: 'First' }, { version: '1.2.0', changes: 'Third' }, { version: '1.1.0', changes: 'Second' }],
+        });
+        expect(entry.screenshots).toEqual([{ url: '/marketplace/screenshots/shots-1.jpg', caption: 'Home' }, { url: 'https://cdn.example/2.png', caption: '' }]);
+        expect(entry.releasedAt).toBe('2026-12-01');
+        expect(entry.changelog.map((c) => c.version)).toEqual(['1.2.0', '1.1.0', '1.0.0']);
+        await expect(catalog.publishPlugin({ id: 'bad-shot', name: 'Bad', version: '1.0.0', screenshots: [{ url: '//tracker.example/x.png' }] })).rejects.toThrow(/screenshots\[0\]/);
+    });
+});
+
+describe('search by author and sort', () => {
+    it('finds an entry by its author', async () => {
+        await catalog.publishPlugin({ id: 'octo-sync', name: 'Sync', version: '1.0.0', author: 'Octo Labs' });
+        expect((await catalog.searchPlugins({ search: 'octo' })).map((p) => p.pluginId)).toEqual(['octo-sync']);
+    });
+
+    it('sorts by most installed or name, and ignores an unknown sort', async () => {
+        const byInstalls = (await catalog.searchPlugins({ sort: 'installs' })).map((p) => p.pluginId);
+        expect(byInstalls[0]).toBe('time-track');
+        const byName = (await catalog.searchPlugins({ sort: 'name' })).map((p) => p.name);
+        expect(byName).toEqual([...byName].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())));
+        expect(await catalog.searchPlugins({ sort: '$where' })).toEqual(await catalog.searchPlugins());
     });
 });
 

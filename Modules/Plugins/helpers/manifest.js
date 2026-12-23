@@ -1,6 +1,7 @@
 const semver = require('semver');
 const { validateFields } = require('./settingsFields');
 const { validateWidgets } = require('./widgets');
+const { CATEGORY_KEYS } = require('./catalogQuery');
 
 const VALID_PERMISSIONS = [
     'tasks:read', 'tasks:write',
@@ -14,10 +15,7 @@ const VALID_PERMISSIONS = [
 
 const VALID_PLUGIN_TYPES = ['feature', 'app'];
 
-const VALID_CATEGORIES = [
-    'productivity', 'reporting', 'integrations', 'communication',
-    'design', 'development', 'analytics', 'automation', 'tools', 'other',
-];
+const VALID_CATEGORIES = CATEGORY_KEYS;
 
 const VALID_HOOK_EVENTS = [
     'task.created', 'task.status_changed', 'task.assignee_changed',
@@ -30,6 +28,10 @@ const VALID_HOOK_EVENTS = [
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 const MAX_CHANGELOG_ENTRIES = 50;
 const MAX_CHANGES = 2000;
+const MAX_SCREENSHOTS = 8;
+const MAX_CAPTION = 200;
+const MAX_URL = 2048;
+const RELEASE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /* An app runs in an iframe beside the user's session: a javascript: or data: URL would run as AlianHub itself. */
 function isAppUrl(value) {
@@ -39,6 +41,30 @@ function isAppUrl(value) {
     if (url.username || url.password) return false;
     return url.protocol === 'https:' || (url.protocol === 'http:' && LOCAL_HOSTS.includes(url.hostname));
 }
+
+/* A screenshot is an <img> on the Marketplace: an app URL, or a file this server serves (never //host). */
+function isScreenshotUrl(value) {
+    if (typeof value !== 'string' || !value || value.length > MAX_URL) return false;
+    if (value.startsWith('/')) return !value.startsWith('//') && !value.includes('\\');
+    return isAppUrl(value);
+}
+
+function validateScreenshots(screenshots) {
+    if (!Array.isArray(screenshots) || screenshots.length > MAX_SCREENSHOTS) {
+        return [`screenshots must be an array of at most ${MAX_SCREENSHOTS} entries`];
+    }
+    const errors = [];
+    screenshots.forEach((shot, i) => {
+        if (!shot || typeof shot !== 'object' || !isScreenshotUrl(shot.url)) {
+            errors.push(`screenshots[${i}].url must be an https URL (http only on localhost) or a path on this server`);
+        } else if (shot.caption !== undefined && (typeof shot.caption !== 'string' || shot.caption.length > MAX_CAPTION)) {
+            errors.push(`screenshots[${i}].caption must be text of at most ${MAX_CAPTION} characters`);
+        }
+    });
+    return errors;
+}
+
+const isReleaseDate = (value) => typeof value === 'string' && RELEASE_DATE.test(value) && !Number.isNaN(Date.parse(value));
 
 /* A manifest names its hooks as a bare event list (logged, never delivered) or as { events, webhookUrl }. */
 function hookSpecOf(manifest) {
@@ -100,6 +126,13 @@ function validateManifest(manifest) {
             });
         }
     }
+    if (manifest.screenshots !== undefined) errors.push(...validateScreenshots(manifest.screenshots));
+    if (manifest.releasedAt !== undefined && !isReleaseDate(manifest.releasedAt)) {
+        errors.push('releasedAt must be a date written YYYY-MM-DD');
+    }
+    if (manifest.tags !== undefined && (!Array.isArray(manifest.tags) || manifest.tags.some((t) => typeof t !== 'string'))) {
+        errors.push('tags must be an array of strings');
+    }
     if (manifest.hooks) {
         const hooks = manifest.hooks;
         if (!Array.isArray(hooks) && (typeof hooks !== 'object' || !Array.isArray(hooks.events))) {
@@ -149,4 +182,4 @@ function isCompatible(minAppVersion, currentVersion) {
     return semver.gte(clean, min);
 }
 
-module.exports = { validateManifest, isCompatible, isAppUrl, hookSpecOf, VALID_PERMISSIONS, VALID_CATEGORIES, VALID_PLUGIN_TYPES, VALID_HOOK_EVENTS };
+module.exports = { validateManifest, isCompatible, isAppUrl, isScreenshotUrl, hookSpecOf, VALID_PERMISSIONS, VALID_CATEGORIES, VALID_PLUGIN_TYPES, VALID_HOOK_EVENTS };

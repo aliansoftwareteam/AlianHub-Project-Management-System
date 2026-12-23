@@ -11,21 +11,50 @@
         </div>
 
         <div class="mp-body">
-            <aside class="mp-rail">
-                <button v-for="c in categories" :key="c.key" class="mp-cat" :class="{ active: activeCategory === c.key }" @click="activeCategory = c.key">
+            <nav class="mp-rail" :aria-label="$t('Marketplace.categories_label')" data-test="mp-rail">
+                <router-link :to="categoryRoute('')" class="mp-cat" :class="{ active: !category }" data-test="mp-cat-all">
+                    <ShellIcon name="layers" :size="16" class="mp-cat-icon" />
+                    <span class="mp-cat-name">{{ $t('Marketplace.all_apps') }}</span>
+                    <span class="mp-cat-count">{{ registryPlugins.length }}</span>
+                </router-link>
+                <router-link
+                    v-for="c in railCategories"
+                    :key="c.key"
+                    :to="categoryRoute(c.key)"
+                    class="mp-cat"
+                    :class="{ active: category === c.key }"
+                    :data-test="'mp-cat-' + c.key"
+                >
+                    <ShellIcon :name="c.icon" :size="16" class="mp-cat-icon" />
                     <span class="mp-cat-name">{{ $t('Marketplace.cat_' + c.key) }}</span>
-                </button>
-            </aside>
+                    <span class="mp-cat-count">{{ counts[c.key] }}</span>
+                </router-link>
+            </nav>
 
             <section class="mp-content">
+                <header v-if="category" class="mp-cat-header" data-test="mp-cat-header">
+                    <h2 class="mp-cat-title">{{ $t('Marketplace.cat_' + category) }}</h2>
+                    <p class="mp-cat-desc">{{ $t('Marketplace.cat_' + category + '_desc') }}</p>
+                </header>
+
                 <div class="mp-toolbar">
-                    <input v-model="search" class="ah-input mp-search" :placeholder="$t('Marketplace.search_placeholder')" />
+                    <input v-model="search" type="search" class="ah-input mp-search" :placeholder="$t('Marketplace.search_placeholder')" :aria-label="$t('Marketplace.search_placeholder')" />
+                    <select class="ah-input mp-select mp-cat-menu" :value="category" :aria-label="$t('Marketplace.category_menu')" data-test="mp-cat-menu" @change="goToCategory($event.target.value)">
+                        <option value="">{{ $t('Marketplace.all_apps') }}</option>
+                        <option v-for="c in railCategories" :key="c.key" :value="c.key">{{ $t('Marketplace.cat_' + c.key) }} ({{ counts[c.key] }})</option>
+                    </select>
+                    <label class="mp-sort">
+                        <span class="mp-sort-label">{{ $t('Marketplace.sort_label') }}</span>
+                        <select v-model="sort" class="ah-input mp-select" data-test="mp-sort">
+                            <option v-for="key in SORTS" :key="key" :value="key">{{ $t('Marketplace.sort_' + key) }}</option>
+                        </select>
+                    </label>
                 </div>
 
                 <p v-if="!canManage" class="mp-notice" data-test="mp-admin-only">{{ $t('Marketplace.admin_only') }}</p>
 
                 <div v-if="loading" class="mp-grid" aria-busy="true" data-test="mp-loading">
-                    <div v-for="n in 6" :key="n" class="mp-card mp-card--skeleton"><CardSkeleton :rows="3" /></div>
+                    <div v-for="n in 6" :key="n" class="mp-skeleton"><CardSkeleton :rows="3" /></div>
                 </div>
 
                 <EmptyState
@@ -47,35 +76,20 @@
                     @secondary="clearFilters"
                 />
 
-                <div v-else class="mp-grid">
-                    <div v-for="plugin in filtered" :key="plugin.pluginId" class="mp-card" @click="openDetail(plugin)">
-                        <div class="mp-card-header">
-                            <PluginIcon :icon="plugin.icon || 'extension'" size="lg" colored />
-                            <div class="mp-card-info">
-                                <h3 class="mp-card-name">{{ plugin.name }}</h3>
-                                <span class="mp-card-author">{{ plugin.author }}</span>
-                            </div>
-                            <span v-if="plugin.pluginType === 'app'" class="mp-badge app-type">{{ $t('Marketplace.type_app') }}</span>
-                            <span v-if="canManage && updateOf(plugin.pluginId)" class="mp-badge update" data-test="mp-update-badge">{{ $t('Marketplace.update_available') }}</span>
-                            <span v-else-if="isBundled(plugin.pluginId)" class="mp-badge bundled">{{ $t('Marketplace.bundled') }}</span>
-                            <span v-else-if="isInstalled(plugin.pluginId)" class="mp-badge installed">{{ $t('Marketplace.installed') }}</span>
-                            <span v-else class="mp-badge">v{{ plugin.latestVersion }}</span>
+                <template v-else>
+                    <section v-for="section in sections" :key="section.key" class="mp-section" :data-test="'mp-section-' + section.key">
+                        <h2 class="mp-section-title">{{ $t('Marketplace.section_' + section.key) }}</h2>
+                        <div class="mp-grid">
+                            <MarketplaceCard v-for="plugin in section.plugins" :key="plugin.pluginId" v-bind="cardProps(plugin)" @open="openDetail" @install="handleInstall" @uninstall="confirming = $event" />
                         </div>
-                        <p class="mp-card-desc">{{ plugin.description }}</p>
-                        <div class="mp-card-footer">
-                            <span class="mp-card-cat">{{ $t('Marketplace.cat_' + (plugin.category || 'other')) }}</span>
-                            <span class="mp-card-installs" data-test="mp-install-count">{{ $t('Marketplace.install_count', { n: plugin.installCount || 0 }, plugin.installCount || 0) }}</span>
-                            <template v-if="canManage">
-                                <button v-if="isInstalled(plugin.pluginId)" class="mp-btn mp-btn--outline" @click.stop="confirming = plugin">
-                                    {{ $t('Marketplace.uninstall') }}
-                                </button>
-                                <button v-else class="mp-btn" @click.stop="handleInstall(plugin)">
-                                    {{ $t('Marketplace.install') }}
-                                </button>
-                            </template>
+                    </section>
+                    <section class="mp-section" data-test="mp-section-all">
+                        <h2 v-if="sections.length" class="mp-section-title">{{ $t('Marketplace.all_apps') }}</h2>
+                        <div class="mp-grid">
+                            <MarketplaceCard v-for="plugin in filtered" :key="plugin.pluginId" v-bind="cardProps(plugin)" @open="openDetail" @install="handleInstall" @uninstall="confirming = $event" />
                         </div>
-                    </div>
-                </div>
+                    </section>
+                </template>
             </section>
         </div>
         <UninstallConfirm v-if="confirming" :plugin="confirming" :busy="busy === 'uninstall'" @confirm="confirmUninstall" @cancel="confirming = null" />
@@ -88,12 +102,17 @@ import { useRoute, useRouter } from 'vue-router';
 import { apiRequest } from '@/services';
 import { useStore } from 'vuex';
 import { maskOf } from '@/utils/iconMask';
-import PluginIcon from './PluginIcon.vue';
+import { PLUGIN_CATEGORIES, CATEGORY_KEYS, SORTS, queryCatalog, categoryCounts, isNew, releasedAt } from '@pluginCatalog';
+import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import CardSkeleton from '@/components/atom/CardSkeleton/CardSkeleton.vue';
 import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
+import MarketplaceCard from './MarketplaceCard.vue';
 import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
 import UninstallConfirm from './UninstallConfirm.vue';
+
+const SECTION_SIZE = 6;
+
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -104,58 +123,77 @@ const confirming = ref(null);
 const cid = computed(() => route.params.cid);
 const homeIcon = new URL('@/assets/images/svg/Home.svg', import.meta.url).href;
 
-const search = ref('');
-const activeCategory = ref('all');
+const queryText = (value) => (typeof value === 'string' ? value : '');
+const search = ref(queryText(route.query.q));
+const sort = ref(SORTS.includes(route.query.sort) ? route.query.sort : 'relevance');
+const category = computed(() => (CATEGORY_KEYS.includes(route.params.category) ? route.params.category : ''));
+
 const loading = ref(true);
 const registryFailed = ref(false);
 const loadFailed = computed(() => registryFailed.value || store.getters['plugins/loadFailed']);
-const isFiltered = computed(() => Boolean(search.value) || activeCategory.value !== 'all');
+const isFiltered = computed(() => Boolean(search.value.trim()) || Boolean(category.value));
 const registryPlugins = ref([]);
 const installedPlugins = computed(() => store.getters['plugins/allPlugins']);
 
-const categories = [
-    { key: 'all' },
-    { key: 'productivity' },
-    { key: 'reporting' },
-    { key: 'integrations' },
-    { key: 'communication' },
-    { key: 'design' },
-    { key: 'development' },
-    { key: 'analytics' },
-    { key: 'automation' },
-    { key: 'tools' },
-    { key: 'other' },
-];
+const counts = computed(() => categoryCounts(registryPlugins.value));
+const railCategories = computed(() => PLUGIN_CATEGORIES.filter((c) => counts.value[c.key] > 0 || c.key === category.value));
 
-const filtered = computed(() => {
-    let list = registryPlugins.value;
-    if (activeCategory.value !== 'all') {
-        list = list.filter((p) => p.category === activeCategory.value);
-    }
-    if (search.value) {
-        const q = search.value.toLowerCase();
-        list = list.filter((p) =>
-            p.name.toLowerCase().includes(q) ||
-            p.description.toLowerCase().includes(q)
-        );
-    }
-    return list;
+const filtered = computed(() => queryCatalog(registryPlugins.value, { search: search.value, category: category.value, sort: sort.value }));
+
+/* A row that would repeat the whole catalogue adds nothing, so it only shows when it is a subset. */
+const sections = computed(() => {
+    if (isFiltered.value) return [];
+    const all = registryPlugins.value;
+    const featured = queryCatalog(all, { featured: true });
+    const fresh = all.filter((p) => isNew(p)).sort((a, b) => releasedAt(b) - releasedAt(a));
+    return [
+        { key: 'featured', plugins: featured },
+        { key: 'new', plugins: fresh },
+    ]
+        .filter((s) => s.plugins.length && s.plugins.length < all.length)
+        .map((s) => ({ ...s, plugins: s.plugins.slice(0, SECTION_SIZE) }));
 });
 
 const updateOf = (pluginId) => store.getters['plugins/updateFor'](pluginId)?.compatible;
+const installedOf = (pluginId) => installedPlugins.value.find((p) => p.pluginId === pluginId);
 
-function isInstalled(pluginId) {
-    return installedPlugins.value.some((p) => p.pluginId === pluginId);
+function cardProps(plugin) {
+    const installed = installedOf(plugin.pluginId);
+    return {
+        plugin,
+        canManage: canManage.value,
+        installed: Boolean(installed),
+        bundled: Boolean(installed?.bundled),
+        hasUpdate: Boolean(updateOf(plugin.pluginId)),
+        fresh: isNew(plugin),
+    };
 }
 
-function isBundled(pluginId) {
-    return installedPlugins.value.find((p) => p.pluginId === pluginId)?.bundled;
+function listQuery() {
+    const query = {};
+    if (search.value.trim()) query.q = search.value;
+    if (sort.value !== 'relevance') query.sort = sort.value;
+    return query;
 }
+
+function categoryRoute(key) {
+    return key
+        ? { name: 'MarketplaceCategory', params: { cid: cid.value, category: key }, query: listQuery() }
+        : { name: 'Marketplace', params: { cid: cid.value }, query: listQuery() };
+}
+
+const goToCategory = (key) => router.push(categoryRoute(key));
 
 function clearFilters() {
     search.value = '';
-    activeCategory.value = 'all';
+    if (category.value) goToCategory('');
 }
+
+watch([search, sort], () => router.replace({ query: listQuery() }));
+watch(() => route.query.q, (q) => { if (queryText(q) !== search.value) search.value = queryText(q); });
+watch(() => route.params.category, (key) => {
+    if (route.name === 'MarketplaceCategory' && !CATEGORY_KEYS.includes(key)) router.replace(categoryRoute(''));
+}, { immediate: true });
 
 async function refreshCounts() {
     const res = await apiRequest('get', '/api/v2/registry/plugins').catch(() => null);
@@ -203,50 +241,41 @@ onMounted(fetchData);
 
 .mp-body { display: flex; flex: 1; overflow: hidden; }
 
-.mp-rail { width: 200px; min-width: 200px; padding: 16px 12px; border-right: 1px solid var(--border); overflow-y: auto; }
-.mp-cat { display: block; width: 100%; padding: 8px 12px; border: none; border-radius: 6px; background: none; color: var(--ink-2); font-size: 13px; text-align: left; cursor: pointer; }
+.mp-rail { width: 220px; min-width: 220px; padding: 16px 12px; border-right: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.mp-cat { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; padding: 8px 12px; border-radius: 6px; color: var(--ink-2); font-size: 13px; text-decoration: none; }
 .mp-cat:hover { background: var(--surface-hover); color: var(--ink); }
 .mp-cat.active { background: var(--brand-tint); color: var(--brand); font-weight: 500; }
+.mp-cat-icon { flex-shrink: 0; }
+.mp-cat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-cat-count { font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mp-cat.active .mp-cat-count { color: var(--brand); }
 
 .mp-content { flex: 1; padding: 20px 24px; overflow-y: auto; }
-.mp-toolbar { margin-bottom: 20px; }
-.mp-search { max-width: 360px; }
+.mp-cat-header { margin-bottom: 16px; }
+.mp-cat-title { font-size: 17px; font-weight: 600; color: var(--ink); margin: 0; }
+.mp-cat-desc { font-size: 13px; color: var(--ink-2); margin: 4px 0 0; }
+
+.mp-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+.mp-search { flex: 1; max-width: 360px; min-width: 180px; }
+.mp-select { width: auto; padding-right: var(--sp-7, 28px); }
+.mp-cat-menu { display: none; }
+.mp-sort { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.mp-sort-label { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .mp-notice { margin: -8px 0 16px; padding: 10px 14px; font-size: 13px; color: var(--ink-2); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
 
-.mp-card--skeleton { padding: 8px; cursor: default; }
-.mp-card--skeleton:hover { box-shadow: none; }
+.mp-section + .mp-section { margin-top: 28px; }
+.mp-section-title { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 12px; }
+
+.mp-skeleton { padding: 8px; border: 1px solid var(--border); border-radius: 10px; }
 
 .mp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 
-.mp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; cursor: pointer; transition: box-shadow 0.15s; }
-.mp-card:hover { box-shadow: 0 2px 8px var(--shadow-ink); }
-
-.mp-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.mp-card-header :deep(.pi) { flex-shrink: 0; }
-.mp-card-info { flex: 1; min-width: 0; }
-.mp-card-name { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mp-card-author { font-size: 12px; color: var(--ink-2); }
-
-.mp-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--surface); color: var(--ink-2); white-space: nowrap; }
-.mp-badge.installed { background: var(--ok-bg); color: var(--ok); }
-.mp-badge.bundled { background: var(--brand-tint); color: var(--brand); }
-.mp-badge.update { background: var(--warn-bg); color: var(--warn); }
-.mp-badge.app-type { background: var(--brand-tint); color: var(--brand); }
-
-.mp-card-desc { font-size: 13px; color: var(--ink-2); line-height: 1.5; margin: 0 0 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-
-.mp-card-footer { display: flex; align-items: center; justify-content: space-between; }
-.mp-card-cat { font-size: 11px; color: var(--ink-2); text-transform: capitalize; }
-.mp-card-installs { margin-left: auto; margin-right: 10px; font-size: 11px; color: var(--ink-2); }
-
-.mp-btn { padding: 6px 14px; font-size: 13px; font-weight: 500; border: none; border-radius: 6px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
-.mp-btn:hover { opacity: 0.9; }
-.mp-btn--outline { background: none; border: 1px solid var(--border); color: var(--ink-2); }
-.mp-btn--outline:hover { border-color: var(--danger); color: var(--danger); }
-
 @media (max-width: 767px) {
     .mp-rail { display: none; }
+    .mp-cat-menu { display: block; }
     .mp-content { padding: 16px; }
+    .mp-search { max-width: none; flex-basis: 100%; }
+    .mp-sort { margin-left: 0; }
     .mp-grid { grid-template-columns: 1fr; }
 }
 </style>

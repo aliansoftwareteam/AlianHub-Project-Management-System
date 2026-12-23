@@ -12,7 +12,12 @@ module.exports = {
     permissions: [],
     entryPoints: { frontend: true, backend: true },
     projectToggle: false,
-    featured: true,
+    featured: false,
+    releasedAt: '2026-12-18',
+    screenshots: [
+        { url: '/marketplace/screenshots/alianhub-data-tools-1.jpg', caption: 'Eleven tools for CSV and JSON data' },
+        { url: '/marketplace/screenshots/alianhub-data-tools-2.jpg', caption: 'Turn CSV into JSON' },
+    ],
     tags: ['csv', 'json', 'tsv', 'table', 'convert', 'clean', 'statistics', 'chart', 'sql', 'mock data'],
     sidebar: { icon: 'data_tools', label: 'Marketplace.plugin_data_tools' },
     settingsPanel: {

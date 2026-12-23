@@ -17,14 +17,20 @@ const PLUGIN = {
     pluginType: 'app',
     projectToggle: true,
     permissions: ['tasks:read'],
-    tags: ['e2e'],
+    tags: ['e2e', `tag${suffix}`],
     sidebar: { icon: 'extension', label: `E2E Plugin ${suffix}` },
+    screenshots: [
+        { url: '/marketplace/screenshots/alianhub-pdf-tools-1.jpg', caption: 'First screen' },
+        { url: '/marketplace/screenshots/alianhub-pdf-tools-2.jpg', caption: 'Second screen' },
+    ],
+    changelog: [{ version: '1.0.0', date: '2026-12-23', changes: 'First release of the spec plugin.' }],
 };
 
 const marketplace = (state) => `/#/${state.companyId}/marketplace`;
 const detail = (state) => `/#/${state.companyId}/marketplace/${PLUGIN.id}`;
 const rail = (page) => page.getByRole('navigation', { name: 'Primary' });
-const card = (page) => page.locator('.mp-card', { has: page.getByRole('heading', { name: PLUGIN.name, exact: true }) });
+/* The Featured and New rows can show the same card again; All apps lists each one once. */
+const card = (page) => page.locator('[data-test="mp-section-all"] .mp-card', { has: page.getByRole('heading', { name: PLUGIN.name, exact: true }) });
 const registryEntry = async (api) => assertOk(await api.get(`/api/v2/registry/plugins/${PLUGIN.id}`), 'registry entry').data;
 
 let project;
@@ -146,5 +152,37 @@ test.describe('a member sees the marketplace without the admin controls', () => 
 
         const member = await loginAs('member');
         expect((await member.api.post('/api/v2/plugins/install', { pluginId: PLUGIN.id })).status).toBe(403);
+    });
+});
+
+test.describe('an admin finds an app by category, tag and screenshots', () => {
+    test.use(asRole('admin'));
+    test.beforeEach(async ({ page }) => skipFirstRun(page));
+
+    test('opens a category from the rail, searches a tag, sorts, and reads the app page', async ({ page, state }) => {
+        await page.goto(marketplace(state));
+        const tools = page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: /Tools/ });
+        await tools.click();
+        await expect(page).toHaveURL(/#\/[a-f0-9]+\/marketplace\/category\/tools/);
+        await expect(page.getByRole('heading', { level: 2, name: 'Tools' })).toBeVisible();
+        await expect(card(page)).toBeVisible();
+
+        await page.getByPlaceholder('Search plugins…').fill(`tag${suffix}`);
+        await expect(page).toHaveURL(new RegExp(`q=tag${suffix}`));
+        await expect(card(page)).toBeVisible();
+        await expect(card(page).locator('[data-test="mp-card-shot"]')).toHaveAttribute('src', PLUGIN.screenshots[0].url);
+        await page.locator('[data-test="mp-sort"]').selectOption('installs');
+        await expect(page).toHaveURL(/sort=installs/);
+
+        await card(page).click();
+        await expect(page.locator('[data-test="pss-caption"]')).toHaveText('First screen');
+        await page.locator('[data-test="pss-next"]').click();
+        await expect(page.locator('[data-test="pss-caption"]')).toHaveText('Second screen');
+        await expect(page.locator('[data-test="pd-whats-new"]')).toContainText('First release of the spec plugin.');
+        await expect(page.locator('[data-test="pd-tags"]').getByRole('link', { name: `tag${suffix}` })).toBeVisible();
+
+        await page.getByRole('button', { name: 'Back to marketplace' }).click();
+        await expect(page.getByPlaceholder('Search plugins…')).toHaveValue(`tag${suffix}`);
+        await expect(page).toHaveURL(/category\/tools/);
     });
 });

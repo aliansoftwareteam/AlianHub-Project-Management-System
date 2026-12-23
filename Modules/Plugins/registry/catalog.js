@@ -1,7 +1,9 @@
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
 const logger = require('../../../Config/loggerConfig');
+const semver = require('semver');
 const { validateManifest, hookSpecOf } = require('../helpers/manifest');
+const { queryCatalog, SORTS } = require('../helpers/catalogQuery');
 const { SEED_PLUGINS } = require('./seed');
 
 // The catalog belongs to the instance, not to a company, so it lives in the global database.
@@ -9,7 +11,8 @@ const REGISTRY_DB = SCHEMA_TYPE.GOLBAL;
 
 const registry = (data, method) => MongoDbCrudOpration(REGISTRY_DB, { type: SCHEMA_TYPE.PLUGIN_REGISTRY, data }, method);
 const plain = (row) => (row && typeof row.toObject === 'function' ? row.toObject() : row);
-const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const newestFirst = (changelog) => (Array.isArray(changelog) ? [...changelog] : [])
+    .sort((a, b) => (semver.valid(a?.version) && semver.valid(b?.version) ? semver.rcompare(a.version, b.version) : 0));
 
 const entryOf = (manifest) => ({
     pluginId: manifest.pluginId || manifest.id,
@@ -27,13 +30,15 @@ const entryOf = (manifest) => ({
     projectToggle: Boolean(manifest.projectToggle),
     featured: Boolean(manifest.featured),
     tags: manifest.tags || [],
+    screenshots: (manifest.screenshots || []).map(({ url, caption }) => ({ url, caption: caption || '' })),
+    releasedAt: manifest.releasedAt || '',
     hooks: hookSpecOf(manifest).events,
     webhookUrl: hookSpecOf(manifest).webhookUrl,
     appUrl: manifest.appUrl || '',
     sidebar: manifest.sidebar || null,
     settingsPanel: manifest.settingsPanel || null,
     widgets: manifest.widgets || [],
-    changelog: manifest.changelog || [],
+    changelog: newestFirst(manifest.changelog),
 });
 
 /* installCount is only ever moved by installs, so a re-seed or a republish leaves it alone. */
@@ -57,15 +62,13 @@ function ensureSeeded() {
 
 async function searchPlugins(query = {}) {
     await ensureSeeded();
-    const filter = {};
-    if (query.search) {
-        const pattern = { $regex: escapeRegex(query.search), $options: 'i' };
-        filter.$or = [{ name: pattern }, { description: pattern }, { tags: pattern }];
-    }
-    if (query.category) filter.category = { $eq: String(query.category) };
-    if (query.featured) filter.featured = { $eq: true };
-    const rows = await registry([filter, null, { sort: { featured: -1, name: 1 } }], 'find');
-    return (rows || []).map(plain);
+    const rows = (await registry([{}], 'find') || []).map(plain);
+    return queryCatalog(rows, {
+        search: typeof query.search === 'string' ? query.search.slice(0, 200) : '',
+        category: typeof query.category === 'string' ? query.category : '',
+        featured: Boolean(query.featured),
+        sort: SORTS.includes(query.sort) ? query.sort : 'relevance',
+    });
 }
 
 async function getPluginById(pluginId) {

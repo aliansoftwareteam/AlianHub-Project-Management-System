@@ -111,6 +111,30 @@ describe('validateManifest', () => {
     });
 });
 
+describe('screenshots, release date and tags', () => {
+    const errorsOf = (extra) => validateManifest({ ...base(), ...extra }).errors;
+
+    it('accepts https screenshots and paths on this server, with optional captions', () => {
+        expect(errorsOf({ screenshots: [{ url: 'https://cdn.example/a.png', caption: 'Board' }, { url: '/marketplace/screenshots/a.jpg' }, { url: 'http://localhost:3000/a.png' }] })).toEqual([]);
+    });
+
+    it('refuses other hosts over http, protocol-relative and script URLs, long captions and too many shots', () => {
+        ['http://cdn.example/a.png', '//cdn.example/a.png', 'javascript:alert(1)', 'data:image/png;base64,AA', '/\\evil', ''].forEach((url) => {
+            expect(errorsOf({ screenshots: [{ url }] })).toEqual([expect.stringMatching(/^screenshots\[0\]\.url/)]);
+        });
+        expect(errorsOf({ screenshots: [{ url: '/a.png', caption: 'x'.repeat(201) }] })).toEqual([expect.stringMatching(/caption/)]);
+        expect(errorsOf({ screenshots: Array.from({ length: 9 }, () => ({ url: '/a.png' })) })).toEqual([expect.stringMatching(/at most 8/)]);
+        expect(errorsOf({ screenshots: 'a.png' })).toHaveLength(1);
+    });
+
+    it('takes a release date written YYYY-MM-DD, and tags as text', () => {
+        expect(errorsOf({ releasedAt: '2026-12-18', tags: ['image', 'photo'] })).toEqual([]);
+        expect(errorsOf({ releasedAt: '18/12/2026' })).toEqual(['releasedAt must be a date written YYYY-MM-DD']);
+        expect(errorsOf({ releasedAt: '2026-02-31x' })).toHaveLength(1);
+        expect(errorsOf({ tags: 'image' })).toEqual(['tags must be an array of strings']);
+    });
+});
+
 describe('isCompatible', () => {
     it('returns true when no minAppVersion is set', () => {
         expect(isCompatible(undefined, '14.36.0')).toBe(true);

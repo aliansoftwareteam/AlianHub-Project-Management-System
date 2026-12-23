@@ -265,6 +265,46 @@ entry and no way to turn it off. The bundled plugin built for this step was remo
   most installed/alphabetical. "Featured" and "New" sections on marketplace home.
 - **Changelogs**: "What's New" section on plugin detail from `changelog` array.
 
+**Design** (2026-12-23):
+- One shared module, `Modules/Plugins/helpers/catalogQuery.js`, used by the API and by the web
+  app (through the `@pluginCatalog` alias), holds `PLUGIN_CATEGORIES` (key and icon; the name and
+  description are `Marketplace.cat_<key>` and `Marketplace.cat_<key>_desc`), the sort keys and the
+  search ranking, so the server and the screen never disagree about what matches or in which order.
+- Search: every word must appear in the name, description, a tag or the author. "Recommended"
+  ranks a name match above a tag, a tag above the author, the author above the description; with
+  no search it keeps featured first, then A to Z. Other sorts: newest, most installed, A to Z.
+  `GET /api/v2/registry/plugins` takes `sort` beside `search`, `category` and `featured`.
+- New: an entry may carry `releasedAt` (YYYY-MM-DD); otherwise the date it entered the catalog.
+  "New" means released in the last 60 days.
+- Screenshots: `screenshots: [{ url, caption? }]`, at most 8; the URL is https (http only on
+  localhost) or a path on this server. Images load lazily with no referrer.
+- Marketplace home (no search, all categories): a "Featured" row, a "New" row (newest first),
+  then every app with the sort menu. The rail lists the categories that have apps, each with its
+  icon and count; a category opens `/:cid/marketplace/category/:category`, which shows its name,
+  description and apps. On a phone the rail becomes a category menu. The search and sort stay in
+  the address, so coming back from an app keeps them.
+- Cards show the first screenshot above the name. The app page shows the screenshots as a
+  slideshow (buttons, thumbnails, arrow keys), the tags, and a "What's New" list of every
+  changelog entry, newest first (five, then "Show all").
+- The bundled apps ship real screenshots under `frontend/public/marketplace/screenshots/`.
+
+**As built** (2026-12-23): `Modules/Plugins/helpers/catalogQuery.js` holds the categories, sorts,
+ranking (`matchScore`, `queryCatalog`), `isNew` and `categoryCounts`; `searchPlugins` reads the whole
+catalogue and ranks it in memory, and `VALID_CATEGORIES` is `CATEGORY_KEYS`. The manifest check adds
+`screenshots` (at most 8; https, http on localhost, or a `/path` on this server, never `//host`;
+captions up to 200 characters), `releasedAt` and `tags` as text. Publishing stores the changelog
+newest first. `MarketplaceCard.vue` shows the first screenshot zoomed to its top-left corner, the
+badges on their own line and a "New" badge; `MarketplacePage.vue` adds the rail with icons and
+counts, `/:cid/marketplace/category/:category`, the phone category menu, the sort menu, the Featured
+and New rows (a row that would hold every app is left out) and `q`/`sort` in the address;
+`PluginScreenshots.vue` is the slideshow; the app page adds "What's New" and tag links back to a
+search, and its Back returns to the Marketplace page it came from. Only PDF Tools and Image Tools are
+featured now. While taking the screenshots, three PDF tools turned out broken under pdf.js 6 (Merge,
+PDF to Images and the viewer read `.promise` off an async loader and called `destroy()` on the
+document): `PdfTools/pdfjs.js` now has `openPdf` and `closePdf`, and Merge's page count updates.
+Tests: `tests/plugin-catalog-query.test.js`, `frontend/tests/marketplacePage.spec.js`,
+`frontend/tests/pdfToolsLoader.spec.js`, and the 3.4 flow in `e2e/specs/marketplace.spec.js`.
+
 ### 3.5 Plugin data storage
 - Key-value store via Plugin API: `pluginApi.getData(key)`, `setData(key, value)`,
   `deleteData(key)`.
@@ -405,8 +445,9 @@ featured        Boolean
 tags            [String]
 hooks           [String]
 appUrl          String
-screenshots     [Mixed]
-changelog       [Mixed]
+screenshots     [Mixed]  [{ url, caption }]
+releasedAt      String   YYYY-MM-DD; "New" and "Newest" fall back to createdAt
+changelog       [Mixed]  newest first
 sidebar         Mixed
 settingsPanel   Mixed
 widgets         [Mixed]
@@ -451,7 +492,7 @@ Compound unique index: `{companyId, pluginId, key}`.
 | PUT | `/api/v2/plugins/:pluginId/config` | Admin | Update config |
 | GET | `/api/v2/plugins/:pluginId/projects/:projectId` | User | Project toggle state |
 | PUT | `/api/v2/plugins/:pluginId/projects/:projectId` | Admin | Set project toggle |
-| GET | `/api/v2/registry/plugins` | User | Browse catalog |
+| GET | `/api/v2/registry/plugins` | User | Browse catalog (`search`, `category`, `featured`, `sort`: relevance, newest, installs, name) |
 | GET | `/api/v2/registry/plugins/:id` | User | Catalog detail |
 | POST | `/api/v2/registry/plugins` | Admin | Publish to catalog |
 

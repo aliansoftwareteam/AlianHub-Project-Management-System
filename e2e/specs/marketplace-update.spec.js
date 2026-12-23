@@ -24,7 +24,8 @@ const V2 = {
 };
 
 const detail = (state) => `/#/${state.companyId}/marketplace/${V1.id}`;
-const card = (page) => page.locator('.mp-card', { has: page.getByRole('heading', { name: V1.name, exact: true }) });
+/* The Featured and New rows can show the same card again; All apps lists each one once. */
+const card = (page) => page.locator('[data-test="mp-section-all"] .mp-card', { has: page.getByRole('heading', { name: V1.name, exact: true }) });
 
 test.beforeAll(async () => {
     const owner = await signIn('owner');

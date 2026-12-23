@@ -14,6 +14,11 @@ const SEED_PLUGINS = [
         entryPoints: { frontend: true, backend: true },
         projectToggle: false,
         featured: true,
+        releasedAt: '2026-12-10',
+        screenshots: [
+            { url: '/marketplace/screenshots/alianhub-pdf-tools-1.jpg', caption: 'Sixteen PDF tools on one page' },
+            { url: '/marketplace/screenshots/alianhub-pdf-tools-2.jpg', caption: 'Merge PDFs in the order you choose' },
+        ],
         tags: ['pdf', 'merge', 'split', 'compress', 'convert', 'sign', 'watermark', 'encrypt', 'rotate', 'tools', 'documents'],
         sidebar: { icon: 'pdf_tools', label: 'Marketplace.plugin_pdf_tools' },
         settingsPanel: {

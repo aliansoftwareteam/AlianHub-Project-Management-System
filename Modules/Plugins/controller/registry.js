@@ -2,8 +2,8 @@ const catalog = require('../registry/catalog');
 
 exports.browse = async (req, res) => {
     try {
-        const { search, category, featured } = req.query;
-        const plugins = await catalog.searchPlugins({ search, category, featured: featured === 'true' });
+        const { search, category, featured, sort } = req.query;
+        const plugins = await catalog.searchPlugins({ search, category, featured: featured === 'true', sort });
         return res.json({ status: true, statusText: 'Registry fetched.', data: plugins });
     } catch (error) {
         return res.status(500).json({ status: false, statusText: error.message });

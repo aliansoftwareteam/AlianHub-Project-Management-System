@@ -12,7 +12,12 @@ module.exports = {
     permissions: [],
     entryPoints: { frontend: true, backend: true },
     projectToggle: false,
-    featured: true,
+    featured: false,
+    releasedAt: '2026-12-18',
+    screenshots: [
+        { url: '/marketplace/screenshots/alianhub-developer-tools-1.jpg', caption: 'Nineteen tools for code and data' },
+        { url: '/marketplace/screenshots/alianhub-developer-tools-2.jpg', caption: 'Format and validate JSON' },
+    ],
     tags: ['json', 'yaml', 'xml', 'sql', 'base64', 'url', 'jwt', 'hash', 'uuid', 'regex', 'cron', 'timestamp', 'subnet', 'chmod', 'http', 'developer'],
     sidebar: { icon: 'dev_tools', label: 'Marketplace.plugin_developer_tools' },
     settingsPanel: {

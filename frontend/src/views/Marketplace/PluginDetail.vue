@@ -47,12 +47,22 @@
 
                 <p v-if="!canManage" class="pd-notice" data-test="pd-admin-only">{{ $t('Marketplace.admin_only') }}</p>
 
+                <PluginScreenshots v-if="plugin.screenshots?.length" :shots="plugin.screenshots" :name="plugin.name" />
+
                 <p class="pd-desc">{{ plugin.description }}</p>
 
                 <div v-if="update" class="pd-section pd-update" data-test="pd-update-section">
                     <h3>{{ $t('Marketplace.update_whats_new', { version: update.latestVersion }) }}</h3>
                     <PluginChangelog v-if="update.changelog?.length" :entries="update.changelog" />
                     <p v-if="!update.compatible" class="pd-notice">{{ $t('Marketplace.update_needs_app', { version: update.minAppVersion }) }}</p>
+                </div>
+
+                <div v-if="history.length" class="pd-section" data-test="pd-whats-new">
+                    <h3>{{ $t('Marketplace.whats_new') }}</h3>
+                    <PluginChangelog :entries="shownHistory" />
+                    <button v-if="history.length > HISTORY_PREVIEW" type="button" class="pd-more" data-test="pd-whats-new-toggle" @click="showAllHistory = !showAllHistory">
+                        {{ showAllHistory ? $t('Marketplace.show_fewer') : $t('Marketplace.show_all_changes', { n: history.length }) }}
+                    </button>
                 </div>
 
                 <div v-if="plugin.permissions?.length" class="pd-section">
@@ -110,6 +120,14 @@
                         <span class="pd-meta-value">{{ plugin.hooks.length }}</span>
                     </div>
                 </div>
+                <div v-if="plugin.tags?.length" class="pd-tags" data-test="pd-tags">
+                    <span class="pd-meta-label">{{ $t('Marketplace.tags') }}</span>
+                    <ul class="pd-perms">
+                        <li v-for="tag in plugin.tags" :key="tag">
+                            <router-link :to="{ name: 'Marketplace', params: { cid }, query: { q: tag } }" class="pd-tag">{{ tag }}</router-link>
+                        </li>
+                    </ul>
+                </div>
             </aside>
         </div>
         <UpdateConfirm v-if="updating && update" :plugin="plugin" :update="update" :busy="busy === 'update'" @confirm="confirmUpdate" @cancel="updating = false" />
@@ -131,6 +149,9 @@ import { usePluginActions } from './pluginActions';
 import UninstallConfirm from './UninstallConfirm.vue';
 import UpdateConfirm from './UpdateConfirm.vue';
 import PluginChangelog from './PluginChangelog.vue';
+import PluginScreenshots from './PluginScreenshots.vue';
+
+const HISTORY_PREVIEW = 5;
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -150,9 +171,15 @@ const installedData = computed(() => store.getters['plugins/pluginById'](pluginI
 const installed = computed(() => Boolean(installedData.value));
 const update = computed(() => installedData.value?.update || null);
 const updating = ref(false);
+const showAllHistory = ref(false);
+const history = computed(() => plugin.value?.changelog || []);
+const shownHistory = computed(() => (showAllHistory.value ? history.value : history.value.slice(0, HISTORY_PREVIEW)));
 
+/* Going back to the Marketplace page the user came from keeps its search, sort and category. */
 function goBack() {
-    router.push({ name: 'Marketplace', params: { cid: cid.value } });
+    const previous = window.history.state?.back;
+    if (typeof previous === 'string' && previous.startsWith(`/${cid.value}/marketplace`)) router.back();
+    else router.push({ name: 'Marketplace', params: { cid: cid.value } });
 }
 
 async function fetchData() {
@@ -220,6 +247,12 @@ onMounted(fetchData);
 .pd-update .pd-notice { margin: 8px 0 0; }
 .pd-perms { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .pd-perms li { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--border); }
+.pd-more { margin-top: 10px; padding: 0; border: none; background: none; color: var(--brand); font-size: 12.5px; cursor: pointer; }
+.pd-more:hover { text-decoration: underline; }
+.pd-tags { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.pd-tags li { padding: 0; }
+.pd-tag { display: block; padding: 4px 10px; color: var(--ink-2); text-decoration: none; }
+.pd-tag:hover { color: var(--brand); }
 
 .pd-status-row { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); }
 .pd-status-dot { width: 8px; height: 8px; border-radius: 50%; }

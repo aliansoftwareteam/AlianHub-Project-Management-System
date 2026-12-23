@@ -12,7 +12,12 @@ module.exports = {
     permissions: [],
     entryPoints: { frontend: true, backend: true },
     projectToggle: false,
-    featured: true,
+    featured: false,
+    releasedAt: '2026-12-18',
+    screenshots: [
+        { url: '/marketplace/screenshots/alianhub-text-tools-1.jpg', caption: 'Twelve tools for everyday text' },
+        { url: '/marketplace/screenshots/alianhub-text-tools-2.jpg', caption: 'Change the case of any text' },
+    ],
     tags: ['text', 'word count', 'case', 'replace', 'diff', 'markdown', 'lines', 'slug', 'lorem ipsum', 'redact', 'extract', 'fancy text'],
     sidebar: { icon: 'text_tools', label: 'Marketplace.plugin_text_tools' },
     settingsPanel: {

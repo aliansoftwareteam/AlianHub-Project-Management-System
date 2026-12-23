@@ -5919,6 +5919,8 @@ const schema = {
         projectToggle: { type: Boolean, required: false, default: false },
         featured: { type: Boolean, required: false, default: false },
         tags: { type: [String], required: false, default: [] },
+        screenshots: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
+        releasedAt: { type: String, required: false, default: '' },
         hooks: { type: [String], required: false, default: [] },
         webhookUrl: { type: String, required: false, default: '' },
         appUrl: { type: String, required: false, default: '' },
