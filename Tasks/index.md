@@ -125,3 +125,4 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 127 | Move the runtime from Node 20 to Node 24 LTS | active | high | — | active/127-node-24-runtime |
 | 128 | Move to MongoDB driver 7.8+ and Mongoose 9 (CVE-2026-126837) | active | high | — | active/128-mongodb-driver-7-mongoose-9 |
 | 129 | Task Planning — Saturday is missing from the planning calendar | active | medium | — | active/129-task-planning-saturday-hours |
+| 130 | Previous-page cursor for Everything and the AI-app list tools | active | low | — | active/130-previous-page-cursor |

@@ -622,7 +622,7 @@
                 {
                     "name": "cursor",
                     "type": "string",
-                    "description": "The `nextCursor` of the page before."
+                    "description": "The `nextCursor` of a page, for the page after it, or its `prevCursor`, for the page before it."
                 },
                 {
                     "name": "limit",
@@ -702,6 +702,8 @@
                         }
                     ],
                     "nextCursor": "<cursor>",
+                    "prevCursor": null,
+                    "hasPrevious": false,
                     "projects": {
                         "<project id>": {
                             "_id": "<project id>",
@@ -733,11 +735,19 @@
                     "description": "A string when more rows exist, otherwise `null`."
                 },
                 {
+                    "name": "prevCursor",
+                    "description": "A string when a page exists before this one, otherwise `null`. It is `null` on the first page and on an empty page. A page reached forwards by a cursor assumes one exists; if nothing is left there, sending it back returns the first page."
+                },
+                {
+                    "name": "hasPrevious",
+                    "description": "`true` exactly when `prevCursor` is a string."
+                },
+                {
                     "name": "projects",
                     "description": "A map by project id, for the projects the rows name. Each carries `_id`, `ProjectName`, `ProjectCode`, `projectIcon`, `taskStatusData`, `taskTypeCounts`, `apps`, `statusType`, `isPersonal` and `edit: { status, priority }`, which says whether the caller may change those two fields on that project's tasks. With `group: project` it also names every project counted; one that has no row on the page carries only `_id`, `ProjectName`, `ProjectCode`, `projectIcon`, `statusType` and `isPersonal`."
                 }
             ],
-            "paging": "Cursor. Send `nextCursor` back as `cursor`. A cursor is good only for the same workspace, person, filter, sort and the two `include` switches; with anything else it is a 400. The page size and the grouping may change between pages. Rows with no value for the sort key come last, in both directions.",
+            "paging": "Cursor. Send `nextCursor` back as `cursor` for the page after, or `prevCursor` for the page before. A cursor marks a position, not a page number: going back returns the `limit` rows just before the first row of the page it came from, so a task added in between shows up instead of being skipped. When nothing is left before that position, the first page comes back, with its `groups`. A cursor is good only for the same workspace, person, filter, sort and the two `include` switches; with anything else it is a 400. The page size and the grouping may change between pages. Rows with no value for the sort key come last, in both directions.",
             "errors": {
                 "400": "An unknown key, a wrong type, a value out of range, or a cursor that does not fit the request. The body is `{ status: false, statusText: \"Request refused\", message, field }`.",
                 "403": "The person holds no active seat in the workspace."
