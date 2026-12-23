@@ -98,7 +98,8 @@ const quickEdits = {
     assignee: {
         trigger: (wrapper) => wrapper.find('.card-assignee').find('button, [role="button"]'),
         opened: (wrapper) => wrapper.find('.card-assignee .picker').attributes('data-open') === 'true',
-        value: 'Ada Lovelace'
+        value: 'Ada Lovelace',
+        native: true
     },
     'due date': {
         trigger: (wrapper) => wrapper.find('.date-picker').find('button, [role="button"]'),

@@ -53,7 +53,7 @@
     "frontend/src/components/molecules/AdvanceSearch/style.css": { "colours": 3, "legacyClasses": 0 },
     "frontend/src/components/molecules/AiFieldFill/AiFieldFillDialog.vue": { "colours": 1, "legacyClasses": 0 },
     "frontend/src/components/molecules/AiWriteDescription/AiWriteDescription.vue": { "colours": 1, "legacyClasses": 0 },
-    "frontend/src/components/molecules/Assignee/Assignee.vue": { "colours": 0, "legacyClasses": 5 },
+    "frontend/src/components/molecules/Assignee/Assignee.vue": { "colours": 0, "legacyClasses": 2 },
     "frontend/src/components/molecules/AutoArchive/AutoArchiveModal.vue": { "colours": 1, "legacyClasses": 0 },
     "frontend/src/components/molecules/CardFieldComponent/style.css": { "colours": 4, "legacyClasses": 0 },
     "frontend/src/components/molecules/CheckList/CheckList.vue": { "colours": 2, "legacyClasses": 2 },
