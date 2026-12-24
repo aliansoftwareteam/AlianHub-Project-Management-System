@@ -377,6 +377,15 @@ describe('POST /runs/:id/passes for a team\'s job', () => {
         expect(r.body.data.left).toEqual([{ agentId: WRITER, heldBack: 'paused' }, { agentId: CHECKER, heldBack: 'off' }]);
     });
 
+    it('gives each pass what its own agent brings to the job (task 139)', async () => {
+        const { run } = await takenJob();
+        Object.assign(agentRows().find((a) => String(a._id) === WRITER), { description: 'Writes the reply.', role: 'agency/agency-brand-guardian' });
+        const abouts = Object.fromEntries((await passes(run._id, pc)).body.data.passes.map((p) => [p.agentId, p.about]));
+        expect(abouts[WRITER]).toEqual(expect.objectContaining({ description: 'Writes the reply.', role: expect.objectContaining({ name: 'Agency Brand Guardian' }) }));
+        expect(abouts[CHECKER]).toEqual(expect.objectContaining({ role: null, skills: [] }));
+        expect(Object.keys(abouts)).toEqual([LEAD, WRITER, CHECKER]);
+    });
+
     it('does not let a helper\'s pass outlive a team change: it is for the helpers the job was made with', async () => {
         const { t, run } = await takenJob();
         await call(teamsCtrl.updateTeam, INSIDER, { params: { id: t._id }, body: { helperIds: [RESEARCHER] } });

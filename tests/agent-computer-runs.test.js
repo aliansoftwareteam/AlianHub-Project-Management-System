@@ -221,6 +221,78 @@ describe('POST /runs/:id/passes', () => {
     });
 });
 
+describe('what the agent brings to a job on the PC (task 139)', () => {
+    const houseStyle = (over = {}) => ({
+        key: 'house-style', name: 'House style', description: 'Writes the way we write.', enabled: true, emits: [], inputs: [], gather: [],
+        prompt: { partials: ['in_tool'], instructions: 'Short sentences. No jargon.', output: '{"text":"..."}', template: 'x' }, ...over,
+    });
+    const writerAs = (over) => Object.assign(mockDb.store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === AGENT_ID), over);
+    const aboutOfLead = async () => {
+        const run = await queueRun();
+        await take(run._id, pcA);
+        return (await passes(run._id)).body.data.passes[0].about;
+    };
+
+    it('carries its description, its role\'s playbook as the company keeps it, and the working words of each skill that can work', async () => {
+        const code = require('../Modules/Agents/skills').all().find((skill) => skill.slug === 'pr.summary');
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, houseStyle());
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, houseStyle({ key: 'off-in-library', name: 'Off in library', enabled: false }));
+        mockDb.seed(SCHEMA_TYPE.ROLE_PLAYBOOK_OVERRIDES, { key: 'agency/agency-brand-guardian', body: 'Guard the brand our way.' });
+        writerAs({
+            description: 'Writes the intro.', role: 'agency/agency-brand-guardian',
+            skills: [
+                { key: 'house-style', name: 'Old name', enabled: true }, { key: code.slug, name: code.name, enabled: true },
+                { key: 'switched-off', name: 'Switched off', enabled: false }, { key: 'off-in-library', name: 'Off in library', enabled: true }, { key: 'no-such-skill', name: 'Gone', enabled: true },
+            ],
+        });
+        const about = await aboutOfLead();
+        expect(about).toEqual({
+            description: 'Writes the intro.',
+            role: { name: 'Agency Brand Guardian', playbook: 'Guard the brand our way.' },
+            skills: [
+                { name: 'House style', description: 'Writes the way we write.', instructions: 'Short sentences. No jargon.' },
+                { name: code.name, description: code.description, instructions: expect.stringContaining('HARD RULES') },
+            ],
+            cut: false,
+        });
+        expect(about.skills[1].instructions).not.toMatch(/JSON/);
+    });
+
+    it('carries the role\'s own playbook when the company kept it as AlianHub wrote it, and nothing for an agent without a role or skills', async () => {
+        writerAs({ role: 'agency/agency-brand-guardian' });
+        const playbook = require('../Modules/Agents/rolePlaybooks').find('agency', 'agency-brand-guardian').body;
+        expect((await aboutOfLead()).role).toEqual({ name: 'Agency Brand Guardian', playbook });
+        writerAs({ role: null, description: '' });
+        expect(await aboutOfLead()).toEqual({ description: '', role: null, skills: [], cut: false });
+    });
+
+    it('keeps each agent\'s share to 12,000 characters by cutting the end of the longest texts, and says it did', async () => {
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, houseStyle({ prompt: { ...houseStyle().prompt, instructions: `Rules. ${'b'.repeat(7000)}` } }));
+        mockDb.seed(SCHEMA_TYPE.ROLE_PLAYBOOK_OVERRIDES, { key: 'agency/agency-brand-guardian', body: `Playbook. ${'a'.repeat(9000)}` });
+        writerAs({ description: 'Writes the intro.', role: 'agency/agency-brand-guardian', skills: [{ key: 'house-style', name: 'House style', enabled: true }] });
+        const about = await aboutOfLead();
+        const texts = [about.description, about.role.playbook, ...about.skills.flatMap((s) => [s.name, s.description, s.instructions])];
+        expect(texts.reduce((sum, text) => sum + text.length, 0)).toBeLessThanOrEqual(12000);
+        expect(about.cut).toBe(true);
+        expect(about.description).toBe('Writes the intro.');
+        expect(about.skills[0]).toEqual(expect.objectContaining({ name: 'House style', description: 'Writes the way we write.' }));
+        expect(about.role.playbook.startsWith('Playbook. aaa')).toBe(true);
+        expect(about.skills[0].instructions.startsWith('Rules. bbb')).toBe(true);
+        expect(about.role.playbook.length).toBe(about.skills[0].instructions.length);
+    });
+});
+
+describe('fitting texts to a share', () => {
+    const { fitTo } = require('../Modules/Agents/agentAbilities');
+
+    it('leaves texts that fit alone, and cuts only the longest ones to one length', () => {
+        expect(fitTo(['ab', 'cde'], 5)).toEqual({ texts: ['ab', 'cde'], cut: false });
+        expect(fitTo(['ab', 'c'.repeat(10), 'd'.repeat(6)], 12)).toEqual({ texts: ['ab', 'ccccc', 'ddddd'], cut: true });
+        expect(fitTo(['x'.repeat(9)], 4)).toEqual({ texts: ['xxxx'], cut: true });
+        expect(fitTo([], 4)).toEqual({ texts: [], cut: false });
+    });
+});
+
 describe('a pass at the door', () => {
     const passFor = async () => {
         const run = await queueRun();

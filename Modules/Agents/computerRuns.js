@@ -242,6 +242,14 @@ const helpersOf = async (companyId, run, computerId, ownerId) => {
     return { working, left };
 };
 
+/* Each pass carries what its agent brings to the job, so the PC can put it in that agent's own instructions. */
+const withAbout = async (companyId, minted, agents) => {
+    const abilities = require('./agentAbilities');
+    const library = await abilities.libraryOf(companyId).catch(() => new Map());
+    const abouts = new Map(await Promise.all(agents.map(async (agent) => [String(agent._id), await abilities.aboutOf(companyId, agent, library)])));
+    return minted.map((pass) => ({ ...pass, about: abouts.get(String(pass.agentId)) || null }));
+};
+
 const passes = async (companyId, { ownerId, runId, computerId, sessionId, now = new Date() }) => {
     const mine = await runOfThisComputer(companyId, { ownerId, runId, computerId, sessionId });
     if (mine.error) return mine;
@@ -253,7 +261,7 @@ const passes = async (companyId, { ownerId, runId, computerId, sessionId, now = 
         run: mine.run, agents: [{ agent, role: runPasses.ROLE.LEAD }, ...helpers.working], ownerId, computerName: await nameOfComputer(companyId, mine.computerId), now,
     });
     const mcpUrl = `${String(process.env.APIURL || '').replace(/\/$/, '')}/mcp?companyId=${companyId}`;
-    return { passes: minted, mcpUrl, left: helpers.left };
+    return { passes: await withAbout(companyId, minted, [agent, ...helpers.working.map((member) => member.agent)]), mcpUrl, left: helpers.left };
 };
 
 const dateOf = (value) => {
