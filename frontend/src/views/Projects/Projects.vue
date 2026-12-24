@@ -1223,7 +1223,7 @@ watch([projectData, route, () => getters['projectData/searchedTasks']], () => {
             });
         } else if (route.name.includes('ProjectSprint')) {
             const sprintsArray = Object.values(project?.sprintsObj || {});
-            const sprintIndex = sprintsArray.findIndex((x) => x.id === route.params.sprintId && (!showArchived.value ? (x?.deletedStatusKey === 0 || x?.deletedStatusKey === undefined) : true));
+            const sprintIndex = sprintsArray.findIndex((x) => x.id === route.params.sprintId && (!showArchived.value ? (!x?.deletedStatusKey || (x.deletedStatusKey === 2 && isCompletedSprint(x))) : true));
             if (isOwnerOrAdmin(companyUserDetail.value.roleType) || (sprintIndex !== -1 && (!sprintsArray[sprintIndex]?.private || sprintsArray[sprintIndex]?.AssigneeUserId?.includes(userId.value)))) {
                 tmp = sprintIndex !== -1 ? [sprintsArray[sprintIndex]] : [];
             } else {
@@ -1253,7 +1253,8 @@ watch([projectData, route, () => getters['projectData/searchedTasks']], () => {
     }
 
     tmp = tmp.filter((x) => x && x?.deletedStatusKey !== 1);
-    tmp = tmp?.filter((x) => (showArchived.value ? (x?.deletedStatusKey === 2 || x.archiveTaskCount) : !x?.deletedStatusKey));
+    const openedCompleted = (x) => isCompletedSprint(x) && x.id === route.params.sprintId;
+    tmp = tmp?.filter((x) => (showArchived.value ? (x?.deletedStatusKey === 2 || x.archiveTaskCount) : !x?.deletedStatusKey || openedCompleted(x)));
 
     if (!tmp.length && !showArchived.value) {
         if (route.params?.cid && route.params?.id === project.id && ['ProjectListView', 'ProjectKanban', 'Calendar', 'TableView'].includes(route.params?.tab || '')) {

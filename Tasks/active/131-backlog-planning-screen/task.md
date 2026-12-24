@@ -117,7 +117,7 @@ new task --> BACKLOG --drag--> SPRINT (planned) --start--> SPRINT (active) --com
 ```
 
 - Dropping into a running sprint is allowed and shows "Added after start" (D-5).
-- A closed sprint is not on this screen and accepts no tasks.
+- A closed sprint accepts no tasks. Completing it archives its list; it is found under **Completed sprints** on this screen (changed on 24 December 2026, see `progress.md`).
 - Subtasks always travel with their parent; they are not rows of their own.
 
 **Definitions:**

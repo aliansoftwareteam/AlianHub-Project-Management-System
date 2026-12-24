@@ -15792,6 +15792,9 @@ export default {
         undone: "The tasks are back where they were.",
         undo_failed: "The move could not be undone.",
         order_off: "Clear the search and filters to change the order.",
+        completing_archives: "The sprint is archived with its finished tasks. Open it again under Completed sprints on the Backlog tab.",
+        completed_sprints: "Completed sprints",
+        completed_done: "{count} task done | {count} tasks done",
     },
     Epics: {
         close: "Close",

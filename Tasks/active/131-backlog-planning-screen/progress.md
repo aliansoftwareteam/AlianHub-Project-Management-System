@@ -76,3 +76,8 @@ None.
   - The **type** of a new task is picked beside "Add a task"; the choice stays for the next one.
   - Not built, a decision of their own: opening a completed sprint again, and two running sprints at once.
 - Prinsa could not drop a task on an epic. The drop goes by the pointer, and the carried card was as wide as the row: held by its middle, it lay over the epic while the pointer was still over the backlog. The carried card is now small and stays at the pointer.
+- After the demo, Prinsa's manager asked that a completed sprint leaves the current work and stays among the old sprints:
+  - **Complete sprint** also archives the list, so it leaves the project tree and the lists of the project. Before, a completed sprint stayed there.
+  - Only the list is archived, not its tasks. An ordinary archive marks the tasks too, and velocity, burndown, the sprint report and the usual pace leave those out. Archiving a completed sprint by hand keeps its tasks as well, and the project dashboard goes on counting them.
+  - **Completed sprints**, at the foot of the sprints on this screen, lists them newest first with their dates and what was finished. A name opens the sprint with its tasks; its menu can restore it to the project tree. Restoring does not reopen the sprint.
+  - Sprints completed before this change are not archived by themselves; they are in the same section, and the menu archives them.

@@ -28,16 +28,15 @@ const { canEditProject } = require('../../Config/projectAccess');
  * never live under an unregistered prefix — app.use only guards what it is
  * given, and an unauthenticated "close this sprint" is a very bad day.
  *
- * Completing a sprint deliberately does NOT touch `deletedStatusKey`.
- * That field stays the archive/delete lifecycle; `state` sits beside it and
- * describes the time box only. A completed sprint therefore stays visible in
- * the sprint list wearing a Closed chip, and archiving it remains a separate,
- * existing action.
+ * Completing a sprint also archives its list, and only the list: the tasks keep
+ * their own `deletedStatusKey`, because velocity, burndown and the sprint report
+ * do not count a task that was archived with its list.
  */
 
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const MAX_GOAL_LENGTH = 500;
 const BACKLOG_NAME = 'Backlog';
+const ARCHIVED = 2;
 const LIVE = { $in: [0, null] };
 const SPRINT_CREATE = 'project.project_sprint_create';
 
@@ -671,7 +670,7 @@ exports.completeSprint = async (req, res) => {
         const closed = await patchSprint(companyId, {
             _id: sprint._id,
             state: rules.STATE_ACTIVE,
-        }, { state: rules.STATE_CLOSED, closeReport });
+        }, { state: rules.STATE_CLOSED, closeReport, deletedStatusKey: ARCHIVED });
         if (!closed) return fail(res, 'This sprint was just completed somewhere else.');
         await carryLateTasks(companyId, sprint, plan, target, { ...body, actor, uid: req.uid });
 

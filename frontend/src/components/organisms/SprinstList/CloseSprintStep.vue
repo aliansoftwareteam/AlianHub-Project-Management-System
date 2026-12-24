@@ -68,7 +68,7 @@
                         {{ busy ? $t('Members.close_working') : $t('Members.close_confirm') }}
                     </button>
                     <button type="button" class="ah-btn ah-btn--secondary" @click="$emit('close')">{{ $t('Members.cancel') }}</button>
-                    <span class="ah-small css__final">{{ $t('Members.close_reversible') }}</span>
+                    <span class="ah-small css__final">{{ $t('Members.close_reversible') }} {{ $t('Backlog.completing_archives') }}</span>
                 </div>
             </div>
         </div>

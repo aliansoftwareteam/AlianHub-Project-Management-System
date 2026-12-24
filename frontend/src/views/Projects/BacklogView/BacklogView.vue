@@ -88,6 +88,7 @@
                             <PlanTasks v-if="!folded.has(sprint._id)" v-bind="tasksOf(sprint)" :empty="$t(filteredIn(sprint._id) ? 'Backlog.nothing_matches' : canMove ? 'Backlog.sprint_drop_here' : 'Backlog.sprint_empty')" v-on="tasksEvents(sprint)" />
                             <PlanAdd v-if="canAdd && !folded.has(sprint._id)" :place="sprint.name" :types="projectData.taskTypeCounts" :add="(name, type) => addTask(sprint, name, type)" />
                         </article>
+                        <CompletedSprints :projectData="projectData" />
                     </div>
                 </section>
             </div>
@@ -119,6 +120,7 @@ import { useEpicPeople } from '../EpicsView/epicPeople';
 import { sprintChanged } from '../sprintActions';
 import { permittedAssignees, sprintOf } from '@/utils/assigneeOptions';
 import { projectHasApp, rowEditRights, writesSelection } from '../ListView/listRowEdit';
+import CompletedSprints from './CompletedSprints.vue';
 import NewSprintForm from './NewSprintForm.vue';
 import PlanAdd from './PlanAdd.vue';
 import PlanTasks from './PlanTasks.vue';
