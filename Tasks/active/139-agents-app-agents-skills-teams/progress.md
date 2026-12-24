@@ -4,11 +4,11 @@
 
 - [x] Harmit says OK to this plan
 - [x] Build, test and commit locally, part by part
-- [ ] Pictures shown to Harmit
+- [x] Pictures shown to Harmit
 
 ## Last step
 
-All six parts are built and committed locally. Left: pictures of AlianHub's web (the master rules card and the Teams tab), taken with task 140's at the end.
+All six parts are built, committed locally and pictured. Waiting for Harmit's review.
 
 ## Blockers
 
@@ -42,4 +42,5 @@ None.
   - AlianHub's AI Agents page gets an Agents tab and a Teams tab (`84440e3bf`). Teams lists the person's own teams from the app, each with its lead and helpers (each opens the agent's page), skills, state and last job. It reads them again when a team or its job changes. `?tab=teams` opens it. Teams are still made and changed in the app.
   - The app opens an agent's settings and each app's page in AlianHub (`a1d3129c5`). The Inbox already had its button. The web browser has no page in AlianHub yet, so it gets none.
   - Both ways (`3e57d5460`): each app call for agents, skills, teams, master rules, apps and the Inbox is checked against the route AlianHub mounts, the one Express would pick. Each note AlianHub sends to the owner's computer, and a change to the master rules, is checked to be one the app passes on.
+- Pictures of AlianHub's side, from the demo server: the master rules card on AI › Setup › Accounts and the Teams tab. On the Teams tab each agent's name showed larger than the team's own name; the rows now use the card's text size (`1463736e2`).
 - Known limit, unchanged by this task: the app sets no lowest Claude Code version. The job flags it uses were checked on Claude Code 2.1.353; an older one stops with an "unknown option" error that the app does not yet put into plain words.

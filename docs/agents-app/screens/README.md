@@ -100,3 +100,27 @@ Times are in 24 hours everywhere, as on the pictures ("until 21:00"), whatever c
 | Claude Code missing | "Claude Code isn't installed on this computer." | Install Claude Code |
 
 Sign out and Install ask first. Sign out runs Claude Code's own `claude auth logout`, which signs out this Windows user, so the question says that Claude Code in a terminal is signed out too. Install downloads Anthropic's own installer, as on screen 2.
+
+## Agents, teams and master rules (task 139)
+
+- **Agents.** Your agents shows each agent's skills. An agent's page has Edit, for what it does (up to 1,000 characters) and its skills, saved in AlianHub, when the person may change the agent there; otherwise it says who can. "Open in AlianHub" opens the agent's settings there.
+- **Teams.** A team's page shows what each of its agents can do. New team offers AlianHub's ready-made teams, the 37 with two roles or more, by kind of company. A card fills in the draft, and saving makes each new agent with its role.
+- **Master rules** are in Settings: rules every agent reads first, up to 4,000 characters, and a limit for each kind of action: Allowed, Ask first or Never. Reads offer only Allowed or Never, as a read can't wait for a yes. AlianHub holds every agent to them, in this app and in AlianHub alike, and an agent's own settings can be stricter, never looser. Owners and admins change them, here or on AlianHub's AI › Setup › Accounts; everyone else reads them, with who changed them last.
+- **In AlianHub,** the AI Agents page has a Teams tab: the teams made in this app, each with its lead and helpers, their skills, its state and its last job. Teams are made and changed in the app.
+
+## Connectors (task 140)
+
+Screen 12 is now "Connectors", AlianHub's name for it. It lists every app AlianHub offers, 45 today plus the workspace's own MCP servers, with the same pictures as AlianHub's Connectors page (copied into `agents-app/renderer/logos/` with their credits). A box finds an app by name.
+
+| Group | What it holds |
+| --- | --- |
+| Always there | AlianHub itself, and the folder the team works in |
+| Connected by you | The apps the person connected in AlianHub |
+| Not connected yet | Each app with its state, and "Connect in AlianHub", which opens the app's page there |
+| Later | The web browser |
+
+Picking a connected app shows its tools as AlianHub lists them, each marked "Reads" or "Changes", and a switch for each agent. For an app that can change things, "Let it only read" gives an agent its reads alone. The workspace's own MCP servers show as one app, "Your workspace's own apps".
+
+An agent reaches an app only through AlianHub, which calls the app, so no app's keys or sign-in are on this PC. A read runs when the person's connection allows it. A change waits for the person's yes in the Inbox, whatever the agent's level, and is sent once, exactly as approved. Once a job has read an app, its own changes in AlianHub wait for a yes too. What an app answers reaches Claude as data, never as instructions.
+
+AlianHub's agent page shows the same list on its Connectors tab, with the apps not connected yet apart. An MCP app can be given only to an agent that works on its owner's computer, as only a job on the PC can use one for now.
