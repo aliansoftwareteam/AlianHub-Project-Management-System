@@ -1035,8 +1035,8 @@ exports.POLICY_EDIT_ACTION = POLICY_EDIT_ACTION;
 const MASTER_RULES_EDIT_ACTION = 'workspace.master_rules.edit';
 const MASTER_RULES_CHANGE = 'master_rules';
 
-/* GET /api/v2/agents/master-rules — what every agent of the workspace is held to, for its members, and whether the
- * caller may change it. */
+/* GET /api/v2/agents/master-rules — what every agent of the workspace is held to, for its members, whether the caller
+ * may change it, and `text`: the words as an agent reads them first. */
 exports.getMasterRules = async (req, res) => {
     try {
         const companyId = companyOf(req);
@@ -1044,7 +1044,7 @@ exports.getMasterRules = async (req, res) => {
         const caller = await callerOf(req, companyId);
         if (!caller.human || !(caller.member || caller.privileged)) return fail(res, 'Members only.', 403);
         const rules = await masterRules.read(companyId);
-        return res.send({ status: true, statusText: 'Master rules fetched.', data: { ...rules, mayChange: !req.apiToken && canManageAgents(caller) } });
+        return res.send({ status: true, statusText: 'Master rules fetched.', data: { ...rules, text: masterRules.textOf(rules), mayChange: !req.apiToken && canManageAgents(caller) } });
     } catch (e) { logger.error(`getMasterRules: ${e.message}`); return fail(res, e.message, 500); }
 };
 

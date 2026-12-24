@@ -148,6 +148,12 @@ describe('who may read them', () => {
         expect(await get(MEMBER)).toMatchObject({ code: 200, body: { data: { words: WORDS, limits: limitsWith({ send: 'never' }), updatedBy: { _id: ADMIN, name: 'Ada Admin' }, updatedAt: '2026-12-01T10:00:00.000Z', mayChange: false } } });
     });
 
+    it('gives the words as an agent reads them first, and no text when there are none', async () => {
+        expect((await get(MEMBER)).body.data.text).toBe(`${masterRules.FIRST_LINE}\n\n${WORDS}`);
+        setRules({ words: '', limits: limitsWith({ send: 'never' }) });
+        expect((await get(MEMBER)).body.data.text).toBe('');
+    });
+
     it('tells an owner they may change them, but not through a token', async () => {
         expect((await get(OWNER)).body.data.mayChange).toBe(true);
         expect((await get(OWNER, { apiToken: ownToken })).body.data.mayChange).toBe(false);

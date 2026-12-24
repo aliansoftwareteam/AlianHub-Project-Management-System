@@ -80,6 +80,12 @@ describe('the live agents signal', () => {
         expect(theirs).not.toHaveBeenCalled();
     });
 
+    it('tells of a change to the workspace\'s master rules, to that company alone', async () => {
+        await relay(change({ kind: 'master_rules' }));
+        expect(mine).toHaveBeenCalledWith(EVENT, { kind: 'master_rules' });
+        expect(theirs).not.toHaveBeenCalled();
+    });
+
     it('says nothing for spend, revisions, schedules, alerts and a project\'s limits, which the project relay tells', async () => {
         await relay(change({ kind: 'limits' }));
         await relay(change({ kind: 'agent', agentId: 'a1', spendMonth: { usd: 3 }, paused: false }));

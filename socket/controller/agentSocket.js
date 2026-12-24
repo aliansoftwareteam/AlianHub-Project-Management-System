@@ -24,7 +24,7 @@ const runMoved = (companyId, run) => {
 
 const worthTelling = (companyId, data) => {
     if (data.kind === 'run') return runMoved(companyId, data.run);
-    if (['claim', 'policy'].includes(data.kind)) return true;
+    if (['claim', 'policy', 'master_rules'].includes(data.kind)) return true;
     if (data.kind === 'agent') return Boolean(data.pausedAll || data.deleted || data.paused || data.agent);
     return false;
 };
