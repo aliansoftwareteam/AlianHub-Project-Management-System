@@ -25,7 +25,7 @@
                     :fallbackOnBody="true"
                     :fallbackTolerance="4"
                     :emptyInsertThreshold="24"
-                    @start="$emit('drag', true)"
+                    @start="onStart"
                     @end="$emit('drag', false)"
                     @change="onDrop"
                 >
@@ -87,6 +87,20 @@ const props = defineProps({
     ticked: { type: Object, required: true },
 });
 const emit = defineEmits(['open', 'more', 'retry', 'drag', 'drop', 'choose', 'points', 'status', 'assignee']);
+
+const POINTER_FROM_EDGE = 16;
+const CARRIED_HEIGHT = 36;
+/* A drop goes by the pointer. The library carries the whole row, so held by its middle it lay over an epic the pointer had
+ * not reached: the card is made small in PlanRow and brought to the pointer here. */
+function onStart({ item, originalEvent }) {
+    emit('drag', true);
+    const at = originalEvent?.touches?.[0] || originalEvent;
+    const card = document.querySelector('.pr.sortable-fallback');
+    if (!card || !Number.isFinite(at?.clientX)) return;
+    const row = item.getBoundingClientRect();
+    card.style.marginLeft = `${Math.max(0, at.clientX - row.left - POINTER_FROM_EDGE)}px`;
+    card.style.marginTop = `${at.clientY - row.top - CARRIED_HEIGHT / 2}px`;
+}
 
 /* A drag that crosses sections is told to the one it lands in; the one it leaves hears "removed", which needs nothing. */
 function onDrop({ added, moved }) {

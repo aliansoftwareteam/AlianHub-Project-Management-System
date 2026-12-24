@@ -75,3 +75,4 @@ None.
   - **Start sprint / Complete sprint** is a button on the sprint's card; the ⋯ menu keeps both.
   - The **type** of a new task is picked beside "Add a task"; the choice stays for the next one.
   - Not built, a decision of their own: opening a completed sprint again, and two running sprints at once.
+- Prinsa could not drop a task on an epic. The drop goes by the pointer, and the carried card was as wide as the row: held by its middle, it lay over the epic while the pointer was still over the backlog. The carried card is now small and stays at the pointer.

@@ -281,7 +281,7 @@ describe('changes that meet', () => {
     it('redraws nothing while a row is in the hand, and catches up after the drop', async () => {
         await open();
         vi.useFakeTimers();
-        listOf('b1').vm.$emit('start');
+        listOf('b1').vm.$emit('start', {});
         world.tasks.b1.push(task(9, 'b1'));
         socket.tell('taskInsert', { fullDocument: { _id: 't9', sprintId: 'b1' } });
         await vi.advanceTimersByTimeAsync(3000);

@@ -164,7 +164,8 @@ const peopleNames = computed(() => people.value.map((person) => person.name).joi
 
 .pr__points--edit :deep(.sp-menu) { left: auto; right: 0; }
 .pr.sortable-ghost { opacity: .45; box-shadow: inset 0 2px 0 var(--brand); }
-.pr.sortable-fallback { box-shadow: var(--shadow-pop); }
+.pr.sortable-fallback { display: flex; width: 240px !important; height: 36px !important; border: 1px solid var(--hairline); border-radius: 8px; box-shadow: var(--shadow-pop); }
+.pr.sortable-fallback > :not(.pr__name) { display: none; }
 .pr.sortable-fallback[data-carried]::after {
     content: attr(data-carried);
     position: absolute;
