@@ -1,7 +1,7 @@
 import { computed, nextTick, ref } from "vue";
 import * as env from "@/config/env";
 import { holdOwnBulkLeave } from "@/utils/taskUpdateMarker";
-import { showUndoToast } from "@/composable/useUndoToast";
+import { dismissUndoToast, showUndoToast } from "@/composable/useUndoToast";
 import { placedSprint } from "../composables/taskPlacement";
 import { bulkReport } from "../ListView/bulkPlacement";
 import { PLANNING, planRequest } from "./planRequests";
@@ -9,8 +9,9 @@ import { isRunning, isShownIn, isSprintSection, placeAmong, placesBack, shiftTot
 
 /* Moves and orders tasks on the planning screen. A change is on the screen before the server answers; what the server
  * refuses goes back, with the reason. `nameOf(section)` is what the screen calls a section. */
-export function usePlanMoves({ board, project, mayRank, userData, nameOf, t, toast }) {
+export function usePlanMoves({ board, dragging, project, mayRank, userData, nameOf, t, toast }) {
     const pending = ref(0);
+    let queue = Promise.resolve();
     const said = ref("");
     const busy = computed(() => pending.value > 0);
 
@@ -34,8 +35,7 @@ export function usePlanMoves({ board, project, mayRank, userData, nameOf, t, toa
         return folder?.name || folder?.folderName || "";
     };
 
-    async function sendMove(taskIds, section) {
-        const { _id, ProjectName, ProjectCode } = project();
+    async function sendMove(taskIds, section, { _id, ProjectName, ProjectCode }) {
         const answered = holdOwnBulkLeave("bulkMove", taskIds);
         const result = await planRequest("post", env.V2_TASKS_BULK, {
             action: "bulkMove",
@@ -49,6 +49,10 @@ export function usePlanMoves({ board, project, mayRank, userData, nameOf, t, toa
     }
 
     const sendRank = (sprintId, taskIds, anchor) => planRequest("post", `${PLANNING}/rank`, { sprintId, taskIds, ...anchor });
+    const sendPlaces = (sprintId, tasks) => {
+        const places = tasks.filter((task) => task.planIndex !== null).map(({ _id, planIndex }) => ({ _id, planIndex }));
+        return places.length && planRequest("post", `${PLANNING}/rank`, { sprintId, places });
+    };
 
     function show(tasks, from, to, anchor) {
         const ids = new Set(tasks.map((task) => task._id));
@@ -65,36 +69,51 @@ export function usePlanMoves({ board, project, mayRank, userData, nameOf, t, toa
         Object.assign(page, { items: placeAmong(page.items, visible, anchor), total: page.total + coming.filter((task) => isShownIn(to, task)).length });
     }
 
-    const snapshotOf = (sections) => sections.map((section) => ({ id: section._id, totals: section.totals, page: { ...board.pageOf(section._id) } }));
-    const putBack = (snapshot) => snapshot.forEach(({ id, totals, page }) => {
-        if (!sectionOf(id)) return;
-        board.setTotals(id, totals);
-        Object.assign(board.pageOf(id), { items: page.items, total: page.total });
-    });
+    const snapshotOf = (sections) => sections.map((section) => ({
+        id: section._id, section, totals: section.totals, page: { ...board.pageOf(section._id) }, filtered: board.filtered.value && section._id === board.source.value?._id,
+    }));
+    /* A later change stands on this one, and a row in the hand cannot be redrawn: then the sections are only read again. */
+    const putBack = (snapshot) => {
+        if (pending.value > 1 || dragging.value) return;
+        snapshot.forEach(({ id, totals, page }) => {
+            if (!sectionOf(id)) return;
+            board.setTotals(id, totals);
+            Object.assign(board.pageOf(id), { items: page.items, total: page.total });
+        });
+    };
 
+    /* One change at a time reaches the server, in the order they were made. */
     async function held(sections, work) {
         pending.value += 1;
         const interrupted = board.interrupt();
+        const turn = queue.then(work);
+        queue = turn.catch(() => {});
         try {
-            await work();
+            await turn;
         } finally {
             pending.value -= 1;
             board.markStale([...sections.map((section) => section._id), ...interrupted]);
         }
     }
 
-    async function undo(moved, snapshot, to, hidden) {
-        const heldBy = (id, page) => [...page.items, ...hidden.filter((task) => task.sprintId === id)].map((task) => task._id);
-        const bySource = snapshot.map(({ id, page }) => ({ section: sectionOf(id), page, taskIds: heldBy(id, page).filter((taskId) => moved.has(taskId)) }))
-            .filter(({ section, taskIds }) => section && section._id !== to._id && taskIds.length);
+    async function undo(moved, snapshot, to, hidden, from) {
+        const left = (tasks) => tasks.filter((task) => moved.has(task._id));
+        const bySource = snapshot.filter(({ id }) => id !== to._id).map(({ id, section, page, filtered }) => {
+            const unseen = left(hidden.filter((task) => task.sprintId === id));
+            return { section, page, filtered, seen: left(page.items), unseen };
+        }).filter(({ seen, unseen }) => seen.length || unseen.length);
         await held([to, ...bySource.map(({ section }) => section)], async () => {
-            for (const { section, page, taskIds } of bySource) {
-                const back = await sendMove(taskIds, section);
+            for (const { section, page, filtered, seen, unseen } of bySource) {
+                const taskIds = [...seen, ...unseen].map((task) => task._id);
+                const back = await sendMove(taskIds, section, from);
                 if (!back.ok || bulkReport(back.data, t)) {
                     complain(back.message || t("Backlog.undo_failed"));
                     return;
                 }
-                if (mayRank()) for (const { taskIds: run, ...anchor } of placesBack(page.items, taskIds, page)) await sendRank(section._id, run, anchor);
+                if (!mayRank()) continue;
+                /* A search leaves out the neighbours, so what it showed goes back by its number. */
+                if (!filtered) for (const { taskIds: run, ...anchor } of placesBack(page.items, taskIds, page)) await sendRank(section._id, run, anchor);
+                await sendPlaces(section._id, filtered ? [...seen, ...unseen] : unseen);
             }
             say(t("Backlog.undone"));
         });
@@ -109,20 +128,23 @@ export function usePlanMoves({ board, project, mayRank, userData, nameOf, t, toa
         if (!to || !tasks.length) return;
         const crossing = tasks.filter((task) => task.sprintId !== toId).map((task) => task._id);
         const touched = [...new Set([...from, to])];
+        const at = project();
+        /* Until the server answers, an offer still on the screen would undo the change before this one. */
+        dismissUndoToast();
         const snapshot = snapshotOf(touched);
         show(tasks, from, to, anchor);
 
         await held(touched, async () => {
             let landed = tasks.map((task) => task._id);
             if (crossing.length) {
-                const result = await sendMove(crossing, to);
+                const result = await sendMove(crossing, to, at);
                 const moved = new Set(result.ok ? result.data.updated : []);
                 const report = result.ok ? bulkReport(result.data, t) : result.message || t("Backlog.move_failed");
                 landed = landed.filter((id) => moved.has(id) || !crossing.includes(id));
                 const gone = crossing.filter((id) => moved.has(id));
                 if (!gone.length) putBack(snapshot);
                 if (report) complain(report);
-                if (gone.length) announceMove(gone, to, () => undo(new Set(gone), snapshot, to, hidden), { quiet: Boolean(report) });
+                if (gone.length) announceMove(gone, to, () => undo(new Set(gone), snapshot, to, hidden, at), { quiet: Boolean(report) });
             }
             if (!landed.length || !mayRank()) return;
             const ranked = await sendRank(toId, landed, anchor);

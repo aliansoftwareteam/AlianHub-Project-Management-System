@@ -112,6 +112,7 @@ import SprintStateChip from '@/components/molecules/SprintScrum/SprintStateChip.
 import TaskMenuPopup from '@/views/Projects/components/taskMenu/TaskMenuPopup.vue';
 import { useEpicPeople } from '../EpicsView/epicPeople';
 import { sprintChanged } from '../sprintActions';
+import { writesSelection } from '../ListView/listRowEdit';
 import NewSprintForm from './NewSprintForm.vue';
 import PlanAdd from './PlanAdd.vue';
 import PlanTasks from './PlanTasks.vue';
@@ -149,7 +150,7 @@ const open = computed(() => props.projectData.status !== 'close');
 const can = (key) => open.value && checkPermission(key, props.projectData.isGlobalPermission) === true;
 const canPlan = computed(() => can('project.project_sprint_create'));
 const canAdd = computed(() => can('task.task_create'));
-const canSize = computed(() => can('task.task_estimated_hours'));
+const canSize = computed(() => open.value && writesSelection(checkPermission('task.task_estimated_hours', props.projectData.isGlobalPermission)));
 const canRank = computed(() => can('task.task_move'));
 const canMove = computed(() => canRank.value || can('task.task_status'));
 
@@ -179,8 +180,11 @@ const userData = () => {
 };
 
 let live = null;
+const planned = { ...board, markStale: (ids) => live.markStale(ids) };
+const dragging = ref(false);
 const { move, busy, said, say, holding, folderNameOf } = usePlanMoves({
-    board: { ...board, markStale: (ids) => live.markStale(ids) },
+    board: planned,
+    dragging,
     project: () => props.projectData,
     mayRank: () => canRank.value,
     userData,
@@ -188,21 +192,26 @@ const { move, busy, said, say, holding, folderNameOf } = usePlanMoves({
     t,
     toast,
 });
-live = usePlanLive({ projectId, sectionIds: () => shown.value.map((section) => section._id), holding, busy: () => busy.value, refresh: board.refresh });
+live = usePlanLive({ projectId, sectionIds: () => shown.value.map((section) => section._id), holding, busy: () => busy.value || dragging.value, failing: () => failed.value || shown.value.some((section) => pageOf(section._id).failed), refresh: board.refresh });
 
 watch(() => source.value?._id, (now, before) => { if (before) ticked.clear(); });
 
 const openRow = (task) => openTask({ companyId: companyId.value, projectId: task.ProjectID, sprintId: task.sprintId, folderId: task.folderId, taskId: task._id });
-const { addTask, setPoints } = usePlanEdits({ board, project: () => props.projectData, userData, folderNameOf, openRow, t, toast });
+const { addTask, setPoints } = usePlanEdits({ board: planned, project: () => props.projectData, userData, folderNameOf, openRow, t, toast });
 
 const adding = ref(false);
 const settingUp = ref(null);
+watch(projectId, () => {
+    adding.value = false;
+    settingUp.value = null;
+    folded.value = new Set();
+});
 const listOf = (section) => ({ ...section, id: section._id, isScrum: true, projectId: projectId(), deletedStatusKey: 0 });
 
-function sprintMade(sprint) {
+async function sprintMade(sprint) {
     adding.value = false;
     say(t('Backlog.sprint_made', { name: sprint.name }));
-    board.refresh([sprint._id]);
+    if (!(await board.refresh([sprint._id]))) live.markStale([sprint._id]);
 }
 
 function halfMade({ list, message }) {
@@ -215,6 +224,12 @@ function halfMade({ list, message }) {
 const listsNow = () => ((getters['projectData/sprints'] || {})[projectId()] || [])
     .map((list) => [list._id || list.id, list.name, list.isScrum, list.state, list.goal, list.startDate, list.endDate, list.deletedStatusKey, list.folderId].join('|')).sort().join();
 watch(listsNow, (now, before) => { if (before) live.markStale(shown.value.map((section) => section._id)); });
+
+/* The row in the hand is out of Vue's reach until it is dropped, so nothing is redrawn under it. */
+function drag(on) {
+    dragging.value = on;
+    if (on) live.markStale(board.interrupt());
+}
 
 const ordersIn = (sectionId) => canRank.value && !(filtered.value && sectionId === source.value?._id);
 
@@ -271,6 +286,7 @@ const tasksEvents = (section) => ({
     open: openRow,
     more: () => loadTasks(section._id, { more: true }),
     retry: () => loadTasks(section._id),
+    drag,
     drop: (change) => drop(section._id, change),
     choose: (choice) => choose(section._id, choice),
     points: ({ task, value }) => setPoints(section, task, value),

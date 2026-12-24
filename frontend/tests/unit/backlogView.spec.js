@@ -88,6 +88,16 @@ describe('the backlog tab', () => {
         expect(asked('sprintId=b1').at(-1)).toContain('skip=50');
     });
 
+    it('says so when the next page cannot be read, and keeps the rows', async () => {
+        await open();
+        apiRequest.mockImplementation(() => Promise.reject(new Error('offline')));
+        await wrapper.find('.pk__more').trigger('click');
+        await flushPromises();
+        expect(rowsIn('.bv__pane--backlog')).toHaveLength(50);
+        expect(wrapper.find('.bv__pane--backlog [role="alert"]').text()).toContain('These tasks could not be loaded.');
+        expect(wrapper.find('.pk__more').exists()).toBe(true);
+    });
+
     it('asks the server for a search, so a task that is not loaded is found, and says when nothing matches', async () => {
         vi.useFakeTimers();
         await open();

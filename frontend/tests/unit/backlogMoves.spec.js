@@ -4,6 +4,7 @@ import { ref } from 'vue';
 
 const { apiRequest, rights, socket, toastError } = vi.hoisted(() => {
     const heard = [];
+    const connects = [];
     return {
         apiRequest: vi.fn(),
         rights: { value: () => true },
@@ -13,7 +14,9 @@ const { apiRequest, rights, socket, toastError } = vi.hoisted(() => {
             emit(event, payload, answer) { this.sent.push([event, payload]); if (answer) answer([]); },
             onAny: (fn) => heard.push(fn),
             offAny: (fn) => heard.splice(heard.indexOf(fn), 1),
-            off: () => {},
+            on: (event, fn) => event === 'connect' && connects.push(fn),
+            off: (event, fn) => event === 'connect' && connects.splice(connects.indexOf(fn), 1),
+            connects,
             tell: (event, payload) => heard.forEach((fn) => fn(event, payload)),
         },
     };
@@ -59,6 +62,12 @@ const answer = (method, url, body) => {
     if (url.includes('/planning/rank')) {
         if (refuse.rank) return no(refuse.rank);
         const rows = world.tasks[body.sprintId];
+        if (body.places) {
+            body.places.forEach(({ _id, planIndex }) => { rows.find((row) => row._id === _id).planIndex = planIndex; });
+            rows.sort((a, b) => (a.planIndex ?? Infinity) - (b.planIndex ?? Infinity));
+            return ok([]);
+        }
+        if (!body.taskIds.every((id) => rows.some((row) => row._id === id))) return no('That task is no longer in this list.');
         world.tasks[body.sprintId] = placeAmong(rows, body.taskIds.map((id) => rows.find((row) => row._id === id)), body).map((row, i) => ({ ...row, planIndex: i + 1 }));
         return ok([]);
     }
@@ -68,7 +77,7 @@ const answer = (method, url, body) => {
         const items = world.tasks[id].filter((row) => row.TaskName.includes(wanted));
         return ok({ items, total: items.length, hasMore: false });
     }
-    return ok({ canListTasks: true, backlog: withTotals(world.backlog), sources: [], sprints: world.sprints.map(withTotals) });
+    return ok({ canListTasks: true, backlog: withTotals(world.backlog), sources: (world.sources || []).map(withTotals), sprints: world.sprints.map(withTotals) });
 };
 
 const open = async () => {
@@ -210,6 +219,95 @@ describe('planning by dragging', () => {
     });
 });
 
+describe('changes that meet', () => {
+    const search = async (text) => {
+        await wrapper.find('.bv__search').setValue(text);
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        await flushPromises();
+    };
+
+    it('sends a second change of the same task only after the first has landed', async () => {
+        await open();
+        let land;
+        const first = new Promise((resolve) => { land = resolve; });
+        apiRequest.mockImplementation((method, url, body) => (url.includes('/tasks/bulk') ? first.then(() => answer(method, url, body)) : answer(method, url, body)));
+        dropIn('s1', 't2', 2);
+        dropIn('s1', 't2', 0, 'moved');
+        await flushPromises();
+        expect(posted('/planning/rank')).toEqual([]);
+        land();
+        await flushPromises();
+        expect(world.tasks.s1.map((row) => row._id)).toEqual(['t2', 't5', 't6']);
+        expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it('takes the older Undo away as soon as the next move is made', async () => {
+        await open();
+        dropIn('s1', 't2', 0);
+        await flushPromises();
+        expect(undoToast.current).not.toBeNull();
+        apiRequest.mockImplementation(() => new Promise(() => {}));
+        dropIn('s1', 't3', 0);
+        await flushPromises();
+        expect(undoToast.current).toBeNull();
+    });
+
+    it('undoes a move of a found task back to its own place, not the end', async () => {
+        await open();
+        await search('T2');
+        await pick('t2', 's2');
+        await flushPromises();
+        await runUndo();
+        await flushPromises();
+        expect(world.tasks.b1.map((row) => row._id)).toEqual(['t1', 't2', 't3', 't4']);
+    });
+
+    it('undoes a move out of a list that is no longer on the screen', async () => {
+        world.sources = [section('l1', 'Ideas', 'none')];
+        world.tasks.l1 = [task(7, 'l1')];
+        await open();
+        await wrapper.find('.bv__source').setValue('l1');
+        await flushPromises();
+        await pick('t7', 's2');
+        await flushPromises();
+        await wrapper.find('.bv__source').setValue('b1');
+        await flushPromises();
+        await runUndo();
+        await flushPromises();
+        expect([world.tasks.l1, world.tasks.s2].map((list) => list.map((row) => row._id))).toEqual([['t7'], []]);
+    });
+
+    it('redraws nothing while a row is in the hand, and catches up after the drop', async () => {
+        await open();
+        vi.useFakeTimers();
+        listOf('b1').vm.$emit('start');
+        world.tasks.b1.push(task(9, 'b1'));
+        socket.tell('taskInsert', { fullDocument: { _id: 't9', sprintId: 'b1' } });
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(rows('b1')).not.toContain('T9');
+        listOf('b1').vm.$emit('end');
+        await vi.advanceTimersByTimeAsync(1000);
+        await flushPromises();
+        expect(rows('b1')).toContain('T9');
+    });
+
+    it('reads a section again when the read of it was overtaken by a move', async () => {
+        await open();
+        vi.useFakeTimers();
+        let land;
+        const slow = new Promise((resolve) => { land = resolve; });
+        apiRequest.mockImplementation((method, url, body) => (method === 'get' && !url.includes('/planning/tasks') ? slow.then(() => answer(method, url, body)) : answer(method, url, body)));
+        world.tasks.s2.push(task(9, 's2'));
+        socket.tell('taskInsert', { fullDocument: { _id: 't9', sprintId: 's2' } });
+        await vi.advanceTimersByTimeAsync(900);
+        dropIn('s1', 't2', 1);
+        land();
+        await vi.advanceTimersByTimeAsync(3000);
+        await flushPromises();
+        expect(rows('s2')).toEqual(['T9']);
+    });
+});
+
 describe('"Move to…"', () => {
     it('moves a task to a sprint, and to the top, by the keyboard alone', async () => {
         await open();
@@ -269,6 +367,20 @@ describe('what other people change', () => {
         expect(socket.sent.filter(([event]) => event === 'leaveProjectSprintForTask').map(([, room]) => room)).toEqual(['b1', 's1', 's2'].map((id) => `project_sprint_p1_${id}**me`));
         expect(socket.heard).toEqual([]);
         wrapper = null;
+    });
+
+    it('joins the rooms again and reads everything after a dropped connection', async () => {
+        vi.useFakeTimers();
+        await open();
+        world.tasks.s1.push(task(9, 's1'));
+        socket.sent.length = 0;
+        socket.connects.forEach((fn) => fn());
+        expect(socket.sent.filter(([event]) => event === 'joinProjectSprintForTask').map(([, room]) => room.sprintId)).toEqual(['b1', 's1', 's2']);
+        await vi.advanceTimersByTimeAsync(1000);
+        await flushPromises();
+        expect(rows('s1')).toContain('T9');
+        wrapper.unmount();
+        expect(socket.connects).toEqual([]);
     });
 
     it('reads the touched sections again once, however many events come', async () => {

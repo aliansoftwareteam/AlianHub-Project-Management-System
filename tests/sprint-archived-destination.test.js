@@ -21,7 +21,7 @@ const { callRoute } = require('./fixtures/sprintRoutes');
 const { addSprintFun } = require('../Modules/Sprints/controller');
 const { taskMongo } = require('../Modules/Tasks/helpers/task_class_Mongo');
 
-const { OWNER, P_OPEN, settle } = world;
+const { OWNER, INSIDER, P_OPEN, settle } = world;
 const { seed, rows } = world.create(mockDb);
 const { SPRINTS, TASKS } = SCHEMA_TYPE;
 const id = (n) => `6d${String(n).padStart(22, '0')}`;
@@ -34,7 +34,7 @@ const DAY = 86400000;
 const task = (n, extra = {}) => mockDb.seed(TASKS, { _id: id(100 + n), TaskName: `T${n}`, ProjectID: P_OPEN, sprintId: RUNNING, isParentTask: true, deletedStatusKey: 0, statusType: 'default_active', points: 1, ...extra });
 const sprintOf = (n) => String(rows(TASKS).find((row) => String(row._id) === id(100 + n)).sprintId);
 const list = (sprintId) => rows(SPRINTS).find((row) => String(row._id) === sprintId);
-const complete = async (incompleteDestination) => (await callRoute('POST /api/v2/sprints/complete', { as: OWNER, body: { sprintId: RUNNING, incompleteDestination } })).body;
+const complete = async (incompleteDestination, as = OWNER) => (await callRoute('POST /api/v2/sprints/complete', { as, body: { sprintId: RUNNING, incompleteDestination } })).body;
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -59,6 +59,38 @@ it('goes past an archived next sprint to a new one', async () => {
 it('still goes to the next sprint that is live', async () => {
     expect((await complete('next')).status).toBe(true);
     expect(sprintOf(1)).toBe(NEXT);
+});
+
+describe('a private sprint the person is not on', () => {
+    beforeEach(() => {
+        const parent = mockDb.seed(SCHEMA_TYPE.RULES, { key: 'project', name: 'Project', isParent: true, roles: [] });
+        mockDb.seed(SCHEMA_TYPE.RULES, { key: 'project_sprint_create', name: 'Create lists', isParent: false, parentId: String(parent._id), roles: [{ key: 3, permission: true }] });
+        Object.assign(list(NEXT), { private: true, AssigneeUserId: [OWNER] });
+    });
+
+    it('is passed over for a new next sprint', async () => {
+        expect((await complete('next', INSIDER)).status).toBe(true);
+        expect(sprintOf(1)).toBe(MADE);
+    });
+
+    it('cannot be named as the destination', async () => {
+        expect(await complete(NEXT, INSIDER)).toMatchObject({ status: false, statusText: 'Sprint not found.' });
+        expect(sprintOf(1)).toBe(RUNNING);
+    });
+
+    it('takes the work of someone who is on it', async () => {
+        list(NEXT).AssigneeUserId = [INSIDER];
+        expect((await complete('next', INSIDER)).status).toBe(true);
+        expect(sprintOf(1)).toBe(NEXT);
+    });
+
+    it('is not named when it is the one still running', async () => {
+        Object.assign(list(NEXT), { state: 'active', startDate: new Date(Date.now() - DAY), endDate: new Date(Date.now() + DAY) });
+        Object.assign(list(RUNNING), { state: 'planned' });
+        const start = async (as) => (await callRoute('POST /api/v2/sprints/start', { as, body: { sprintId: RUNNING } })).body.statusText;
+        expect(await start(INSIDER)).toMatch(/^Another sprint is still running/);
+        expect(await start(OWNER)).toMatch(/^"Sprint 2" is still running/);
+    });
 });
 
 it('refuses an archived sprint picked by hand, and leaves the sprint running', async () => {

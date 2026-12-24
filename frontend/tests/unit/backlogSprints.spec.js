@@ -106,8 +106,17 @@ describe('"New sprint"', () => {
         await open();
         await wrapper.find('.bv__new').trigger('click');
         expect([field('start').element.value, field('end').element.value]).toEqual(['2026-12-23', '2027-01-05']);
+        expect(firstDay(new Date(2026, 11, 12, 13, 30)).toDateString()).toBe('Sun Dec 13 2026');
         expect([firstDay(null, 1), firstDay(null, 3), firstDay(new Date(2026, 11, 30), 0)].map((day) => day.toDateString())).toEqual(['Mon Dec 28 2026', 'Wed Dec 23 2026', 'Sun Jan 03 2027']);
         vi.useRealTimers();
+    });
+
+    it('is closed when another project is opened', async () => {
+        await open();
+        await wrapper.find('.bv__new').trigger('click');
+        await wrapper.setProps({ projectData: { ...wrapper.props('projectData'), _id: 'p2' } });
+        await flushPromises();
+        expect(wrapper.find('.nsf').exists()).toBe(false);
     });
 
     it('shows a name with markup in it as text', async () => {
@@ -162,6 +171,19 @@ describe('filling a section', () => {
         expect(toastError).toHaveBeenCalledWith('No room.', expect.anything());
     });
 
+    it('leaves the focus where the reader went while a task was being made', async () => {
+        await open();
+        document.body.appendChild(wrapper.element);
+        let finish;
+        create.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+        await wrapper.find('.bv__pane--backlog .pa__name').setValue('Slow');
+        await wrapper.find('.bv__pane--backlog .pa').trigger('submit');
+        wrapper.find('.bv__search').element.focus();
+        finish({ status: true, id: 't1' });
+        await flushPromises();
+        expect(document.activeElement).toBe(wrapper.find('.bv__search').element);
+    });
+
     it('says where a new task is when the section does not show it, and only then', async () => {
         await open();
         create.mockResolvedValue({ status: true, id: 't9' });
@@ -177,6 +199,12 @@ describe('filling a section', () => {
         await add.trigger('submit');
         await flushPromises();
         expect(undoToast.current).toBeNull();
+    });
+
+    it.each([[1, true], [2, true], [true, true], [false, false], [null, false]])('lets the points be changed where the List does, for the right %j', async (right, edits) => {
+        rights.value = (key) => (key === 'task.task_estimated_hours' ? right : true);
+        await open();
+        expect(wrapper.find('.pr__points--edit').exists()).toBe(edits);
     });
 
     it('changes the points and the total at once, and puts both back when refused', async () => {

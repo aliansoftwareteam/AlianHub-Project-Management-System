@@ -62,8 +62,9 @@ export function usePlanEdits({ board, project, userData, folderNameOf, openRow, 
             complain(reasonOf(error) || t("Backlog.add_failed"));
             return false;
         }
-        await board.refresh([section._id]);
-        if (madeId && !board.pageOf(section._id).items.some((task) => task._id === madeId)) {
+        const read = await board.refresh([section._id]);
+        if (!read) board.markStale([section._id]);
+        else if (madeId && !board.pageOf(section._id).items.some((task) => task._id === madeId)) {
             const run = () => openRow({ _id: madeId, ProjectID: _id, sprintId: section._id, folderId: section.folderId });
             showUndoToast({ message: t("Backlog.added_unseen", { name }), action: { label: t("Backlog.open_added"), run }, wrap: true });
         }

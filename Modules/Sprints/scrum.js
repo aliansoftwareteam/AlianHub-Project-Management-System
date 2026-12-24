@@ -9,6 +9,7 @@ const { announceList } = require('./helpers/listEvents');
 const rules = require('./scrumRules');
 const { actingUser } = require('./helpers/actingUser');
 const { backlogsIn } = require('./helpers/backlogs');
+const { visibleAmong } = require('./helpers/sprintVisibility');
 const { canEditProject } = require('../../Config/projectAccess');
 
 /**
@@ -100,10 +101,15 @@ async function activeSprintsIn(companyId, projectId, exceptId) {
             isScrum: true,
             state: rules.STATE_ACTIVE,
             deletedStatusKey: { $ne: 1 },
-        }, '_id name'],
+        }, '_id name private AssigneeUserId'],
     }, 'find').catch(() => []);
     return (rows || []).filter((s) => String(s._id) !== String(exceptId));
 }
+
+const nameFor = async (companyId, uid, sprint) => {
+    const [seen] = await visibleAmong(companyId, uid, [sprint]);
+    return seen && seen.name ? `"${seen.name}"` : 'Another sprint';
+};
 
 const totals = (tasks) => {
     const snap = rules.summariseCommitment(tasks);
@@ -251,7 +257,7 @@ exports.startSprint = async (req, res) => {
 
         const running = await activeSprintsIn(companyId, sprint.projectId, sprint._id);
         if (running.length) {
-            return fail(res, `"${running[0].name || 'Another sprint'}" is still running. Complete it first — a project runs one sprint at a time.`);
+            return fail(res, `${await nameFor(companyId, req.uid, running[0])} is still running. Complete it first — a project runs one sprint at a time.`);
         }
 
         const tasks = await scopeTasks(companyId, sprint._id);
@@ -269,7 +275,7 @@ exports.startSprint = async (req, res) => {
         const raced = await activeSprintsIn(companyId, sprint.projectId, sprint._id);
         if (raced.length) {
             await patchSprint(companyId, { _id: sprint._id }, { state: rules.STATE_PLANNED, commitment: {} });
-            return fail(res, `"${raced[0].name || 'Another sprint'}" started first. Complete it before starting this one.`);
+            return fail(res, `${await nameFor(companyId, req.uid, raced[0])} started first. Complete it before starting this one.`);
         }
 
         const actor = await actingUser(req);
@@ -496,8 +502,8 @@ async function resolveDestination(companyId, sprint, plan, body) {
 
     if (wanted !== 'next') return { error: 'Choose where the unfinished work should go.' };
 
-    // The earliest planned sprint in this project, if the team already made one.
-    const planned = await MongoDbCrudOpration(companyId, {
+    // The earliest planned sprint the person can see, if the team already made one.
+    const planned = await visibleAmong(companyId, body.uid, await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.SPRINTS,
         data: [{
             projectId: new mongoose.Types.ObjectId(String(sprint.projectId)),
@@ -505,8 +511,8 @@ async function resolveDestination(companyId, sprint, plan, body) {
             state: rules.STATE_PLANNED,
             deletedStatusKey: LIVE,
             _id: { $ne: sprint._id },
-        }, '_id name folderId startDate'],
-    }, 'find').catch(() => []);
+        }, '_id name folderId startDate private AssigneeUserId'],
+    }, 'find').catch(() => []));
 
     if (planned && planned.length) {
         const earliest = planned.slice().sort((a, b) => {
@@ -634,7 +640,7 @@ exports.completeSprint = async (req, res) => {
         let moveSummary = { updated: 0, skipped: 0, errors: 0 };
 
         if (plan.notDone.length) {
-            const destination = await resolveDestination(companyId, sprint, plan, { ...body, actor });
+            const destination = await resolveDestination(companyId, sprint, plan, { ...body, actor, uid: req.uid });
             if (destination.error) return fail(res, destination.error);
 
             target = destination.target;
@@ -667,7 +673,7 @@ exports.completeSprint = async (req, res) => {
             state: rules.STATE_ACTIVE,
         }, { state: rules.STATE_CLOSED, closeReport });
         if (!closed) return fail(res, 'This sprint was just completed somewhere else.');
-        await carryLateTasks(companyId, sprint, plan, target, { ...body, actor });
+        await carryLateTasks(companyId, sprint, plan, target, { ...body, actor, uid: req.uid });
 
         HandleHistoryref.HandleHistory('project', companyId, String(sprint.projectId), null, {
             key: 'Sprint_Completed',

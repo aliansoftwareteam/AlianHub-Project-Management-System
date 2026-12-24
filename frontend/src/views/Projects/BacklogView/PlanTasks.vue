@@ -25,6 +25,8 @@
                     :fallbackOnBody="true"
                     :fallbackTolerance="4"
                     :emptyInsertThreshold="24"
+                    @start="$emit('drag', true)"
+                    @end="$emit('drag', false)"
                     @change="onDrop"
                 >
                     <template #item="{ element: task }">
@@ -49,6 +51,10 @@
                     </template>
                 </Draggable>
             </div>
+            <p v-if="page.failed" class="pk__note ah-small" role="alert">
+                {{ $t('Backlog.tasks_failed') }}
+                <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="$emit('retry')">{{ $t('Backlog.try_again') }}</button>
+            </p>
             <button v-if="page.hasMore" type="button" class="ah-btn ah-btn--ghost ah-btn--sm pk__more" :disabled="page.loading" @click="$emit('more')">
                 {{ $t('Backlog.show_more', { shown: page.items.length, total: page.total }) }}
             </button>
@@ -77,7 +83,7 @@ const props = defineProps({
     places: { type: Function, default: () => [] },
     ticked: { type: Object, required: true },
 });
-const emit = defineEmits(['open', 'more', 'retry', 'drop', 'choose', 'points']);
+const emit = defineEmits(['open', 'more', 'retry', 'drag', 'drop', 'choose', 'points']);
 
 /* A drag that crosses sections is told to the one it lands in; the one it leaves hears "removed", which needs nothing. */
 function onDrop({ added, moved }) {

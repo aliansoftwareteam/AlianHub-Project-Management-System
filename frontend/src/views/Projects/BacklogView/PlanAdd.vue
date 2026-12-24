@@ -1,7 +1,6 @@
 <template>
     <form class="pa" @submit.prevent="save">
         <input
-            ref="field"
             v-model="name"
             type="text"
             class="ah-input pa__name"
@@ -14,7 +13,7 @@
 </template>
 
 <script setup>
-import { nextTick, ref } from 'vue';
+import { ref } from 'vue';
 
 defineOptions({ name: 'PlanAdd' });
 
@@ -26,7 +25,6 @@ const props = defineProps({
 
 const NAME_MAX = 255;
 
-const field = ref(null);
 const name = ref('');
 const busy = ref(false);
 
@@ -36,7 +34,6 @@ async function save() {
     busy.value = true;
     if (await props.add(wanted)) name.value = '';
     busy.value = false;
-    nextTick(() => field.value?.focus());
 }
 </script>
 

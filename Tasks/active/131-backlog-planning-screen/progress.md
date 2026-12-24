@@ -58,3 +58,14 @@ None.
   - The empty filter bar above the backlog is gone; the menu of a sprint stays at the right of its card; points line up under the move button; the filters fill their rows.
   - A completed sprint no longer offers "Create task" in the list, board and table, nor in the quick create list, and says why it is empty.
 - Not a fault after all: an archived running sprint would block the next start, but the app refuses to archive a running sprint.
+- Prinsa asked for a test that leaves no fault behind. A second reading of the code and an attempt to break the screen in Chrome found these, all fixed with tests:
+  - A second change of a task made before the first was saved could fail or land in the wrong sprint. Changes now reach the server one at a time, in order.
+  - Undo put a task found by a search at the end of the backlog, did nothing after another source list was chosen, and for a moment after a second move still offered the first one. `POST /sprints/planning/rank` also takes `places` now, to put tasks back by their old numbers.
+  - After a dropped connection the screen no longer followed other people; it joins its rooms again and reads everything. A read that failed, or that a move overtook, is asked for again.
+  - A live change while a row was being dragged redrew the list under it. The screen now waits for the drop.
+  - Someone whose right to estimates is "Own" or "Everyone" could not change points here, though the List let them.
+  - Completing a sprint could send the unfinished work to a private sprint the person cannot see, and starting one could name a private running sprint.
+  - A duplicated task kept its place in the plan of the list it came from.
+  - The next sprint could be suggested for the last day of the current one when the two people are in different time zones.
+  - Smaller: a failed filter or "Show more" said nothing; the focus jumped back to "Add a task" while the reader typed elsewhere; the "New sprint" form stayed open in another project.
+  - The empty-state lines added earlier today said "sprint" where the plain-words test asks for "list".

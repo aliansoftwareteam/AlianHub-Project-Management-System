@@ -305,6 +305,7 @@ module.exports = {
                     }
                     delete obj._id;
                     delete obj.cascadedBy;
+                    delete obj.planIndex;
                     obj.ancestors = [];
                     let indexObj = {
                         indexName : "groupByStatusIndex",
