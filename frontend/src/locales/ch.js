@@ -3108,7 +3108,16 @@ export default {
         "not_offered_lead": "Still ticked on apps that are not switched on here now. They work again if the app is switched back on.",
         "tools_kept": "Tools kept: {n}",
         "clear": "Clear",
-        "whose_connection": "The agent reads through the connection of the person each run works for, never its maker's: whoever started the run, or the owner of the rule or schedule that started it. Every write waits for that person's approval."
+        "whose_connection": "The agent reads through the connection of the person each run works for, never its maker's: whoever started the run, or the owner of the rule or schedule that started it. Every write waits for that person's approval.",
+        "pc_only": "Only an agent that works on its owner's computer can use {app} for now. Choose that under Limits to tick its tools.",
+        "not_connected_title": "Not connected yet · {n}",
+        "not_connected_lead": "Connect an app on Connectors to see its tools here.",
+        "connect": "Connect",
+        "status_not_connected": "Not connected yet",
+        "status_broken": "Needs connecting again",
+        "status_unreachable": "Couldn't be reached just now",
+        "status_role_blocked": "Your role can't use it",
+        "status_approval_needed": "Waiting for an owner or admin"
     },
     "Ai": {
         "title": "AI",

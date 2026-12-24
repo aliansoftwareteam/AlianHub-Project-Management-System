@@ -168,6 +168,46 @@ describe('the Connectors tab of agent settings', () => {
         expect(puts()[0][2]).toEqual({ _id: 'a1', connectors: [] });
     });
 
+    const NOTION = {
+        provider: 'notion', name: 'Notion', status: 'ok', live: true, leftOut: [],
+        tools: [{ key: 'notion.search', kind: 'read', live: true, label: 'search', description: 'Search the workspace.' }, { key: 'notion.create_pages', kind: 'write', live: true, label: 'create_pages', description: 'Create pages.' }],
+    };
+    const CANVA = { provider: 'canva', name: 'Canva', status: 'not_connected', live: true, tools: [], leftOut: [] };
+    const GITHUB = { provider: 'github', name: 'GitHub', status: 'broken', live: true, tools: [], leftOut: [] };
+
+    it('names an MCP app\'s tools by their own names, and lets an agent on its owner\'s computer tick them (task 140)', async () => {
+        serve({ providers: [FAKE, NOTION], listed: [{ ...agent, runsOn: 'computer' }] });
+        const wrapper = await mountSettings();
+        expect(wrapper.find('[data-test="connector-notion"]').text()).toContain('search');
+        expect(wrapper.find('[data-test="connector-notion"]').text()).toContain('create_pages');
+        expect(wrapper.find('[data-test="connector-pc-only-notion"]').exists()).toBe(false);
+        await wrapper.find('[data-test="connector-tool-notion.search"]').setValue(true);
+        await wrapper.find('[data-test="save"]').trigger('click');
+        await flushPromises();
+        expect(puts()[0][2]).toEqual({ _id: 'a1', connectors: [{ provider: 'notion', tools: ['notion.search'] }] });
+    });
+
+    it('says an MCP app is only for an agent on a computer, and keeps its ticks from a server agent (task 140)', async () => {
+        serve({ providers: [FAKE, NOTION], listed: [{ ...agent, runsOn: 'server', connectors: [{ provider: 'notion', tools: ['notion.search'] }] }] });
+        const wrapper = await mountSettings();
+        expect(wrapper.find('[data-test="connector-pc-only-notion"]').text()).toBe('AgentConnectors.pc_only');
+        expect(wrapper.find('[data-test="connector-tool-notion.create_pages"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.find('[data-test="connector-tool-notion.search"]').attributes('disabled')).toBeUndefined();
+        expect(wrapper.find('[data-test="connector-tick-notion"]').attributes('disabled')).toBeUndefined();
+        expect(wrapper.find(`[data-test="connector-tool-${READ}"]`).attributes('disabled')).toBeUndefined();
+    });
+
+    it('lists the apps not connected yet apart, each leading to its page on Connectors (task 140)', async () => {
+        serve({ providers: [FAKE, CANVA, GITHUB] });
+        const wrapper = await mountSettings();
+        expect(wrapper.find('[data-test="connector-canva"]').exists()).toBe(false);
+        const waiting = wrapper.find('[data-test="connectors-not-connected"]');
+        expect(waiting.text()).toContain('AgentConnectors.not_connected_title');
+        expect(wrapper.find('[data-test="connector-waiting-canva"]').text()).toContain(en.AgentConnectors.status_not_connected);
+        expect(wrapper.find('[data-test="connector-waiting-github"]').text()).toContain(en.AgentConnectors.status_broken);
+        expect(wrapper.find('[data-test="connector-waiting-canva"]').findComponent(RouterLinkStub).props('to')).toMatchObject({ name: 'AiConnector', params: { provider: 'canva' } });
+    });
+
     it('is read-only for a member who may not edit the agent', async () => {
         const wrapper = await mountSettings({ roleType: MEMBER });
         expect(wrapper.find('[data-test="connector-tick-fake"]').attributes('disabled')).toBeDefined();

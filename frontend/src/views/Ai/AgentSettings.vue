@@ -96,7 +96,7 @@
                     </div>
 
                     <div v-if="tabs.includes('connectors')" v-show="activeTab === 'connectors'" id="agent-panel-connectors" role="tabpanel" aria-labelledby="agent-tab-connectors" class="ai-panel">
-                        <AgentConnectors v-model="form.connectors" :offered="offeredConnectors" :used="usedBySkills" :disabled="!editable" :hint="editable && !canManage ? $t('AgentAccess.widen_waits') : ''" />
+                        <AgentConnectors v-model="form.connectors" :offered="offeredConnectors" :used="usedBySkills" :disabled="!editable" :runs-on="form.runsOn" :hint="editable && !canManage ? $t('AgentAccess.widen_waits') : ''" />
                     </div>
 
                     <div v-show="activeTab === 'projects'" id="agent-panel-projects" role="tabpanel" aria-labelledby="agent-tab-projects" class="ai-panel">

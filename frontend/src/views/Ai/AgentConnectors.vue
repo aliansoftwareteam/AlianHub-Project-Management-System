@@ -5,21 +5,34 @@
 
         <p v-if="!offered.length" class="ai-ladder__rule" data-test="connectors-none">{{ $t('AgentConnectors.none_offered') }}</p>
 
-        <div v-for="app in offered" :key="app.provider" class="agcn__app" :data-test="`connector-${app.provider}`">
+        <div v-for="app in usable" :key="app.provider" class="agcn__app" :data-test="`connector-${app.provider}`">
             <label class="agcn__head">
-                <input type="checkbox" class="ah-check" :checked="isProviderTicked(modelValue, app.provider)" :disabled="disabled" :data-test="`connector-tick-${app.provider}`" @change="setProvider(app, $event.target.checked)" />
+                <input type="checkbox" class="ah-check" :checked="isProviderTicked(modelValue, app.provider)" :disabled="disabled || (onlyOnPc(app) && !isProviderTicked(modelValue, app.provider))" :data-test="`connector-tick-${app.provider}`" @change="setProvider(app, $event.target.checked)" />
                 <span :id="`agcn-${app.provider}`" class="agcn__name">{{ app.name }}</span>
                 <span class="ah-small agcn__count">{{ $t('AgentConnectors.tools_ticked', { n: toolsTicked(modelValue, app.provider).length, total: app.tools.length }) }}</span>
             </label>
+            <p v-if="onlyOnPc(app)" class="ah-small agcn__note" :data-test="`connector-pc-only-${app.provider}`">{{ $t('AgentConnectors.pc_only', { app: app.name }) }}</p>
             <ul class="agcn__tools" role="group" :aria-labelledby="`agcn-${app.provider}`">
                 <li v-for="tool in app.tools" :key="tool.key">
                     <label class="agcn__tool">
-                        <input type="checkbox" class="ah-check" :checked="toolsTicked(modelValue, app.provider).includes(tool.key)" :disabled="disabled" :data-test="`connector-tool-${tool.key}`" @change="setTool(app.provider, tool.key, $event.target.checked)" />
-                        <span class="agcn__label" :title="tool.key">{{ labelOf(tool) }}</span>
+                        <input type="checkbox" class="ah-check" :checked="toolsTicked(modelValue, app.provider).includes(tool.key)" :disabled="disabled || (onlyOnPc(app) && !toolsTicked(modelValue, app.provider).includes(tool.key))" :data-test="`connector-tool-${tool.key}`" @change="setTool(app.provider, tool.key, $event.target.checked)" />
+                        <span class="agcn__label" :title="tool.live ? tool.description : tool.key">{{ labelOf(tool) }}</span>
                         <span v-if="tool.kind === 'write'" class="ah-chip ah-chip--sm ah-chip--warn" :data-test="`connector-write-${tool.key}`">{{ $t('AgentConnectors.write_needs_approval') }}</span>
                         <span v-else class="ah-chip ah-chip--sm">{{ $t('AgentConnectors.read') }}</span>
                         <span v-if="used.includes(tool.key)" class="ah-chip ah-chip--sm ah-chip--brand" :data-test="`connector-used-${tool.key}`">{{ $t('AgentConnectors.used_by_skills') }}</span>
                     </label>
+                </li>
+            </ul>
+        </div>
+
+        <div v-if="waiting.length" class="agcn__waiting" data-test="connectors-not-connected">
+            <div class="ah-label">{{ $t('AgentConnectors.not_connected_title', { n: waiting.length }) }}</div>
+            <p class="ah-small agcn__note">{{ $t('AgentConnectors.not_connected_lead') }}</p>
+            <ul class="agcn__waitlist">
+                <li v-for="app in waiting" :key="app.provider" class="agcn__waitrow" :data-test="`connector-waiting-${app.provider}`">
+                    <span class="agcn__name">{{ app.name }}</span>
+                    <span class="ah-small agcn__count">{{ statusOf(app) }}</span>
+                    <RouterLink class="ah-btn ah-btn--ghost ah-btn--sm" :to="connectorPage(app.provider)" :data-test="`connector-connect-${app.provider}`">{{ $t('AgentConnectors.connect') }}</RouterLink>
                 </li>
             </ul>
         </div>
@@ -41,6 +54,8 @@
 <script setup>
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
+import { CONNECTOR_ROUTE } from "@/router/ai/customize";
 import { isProviderTicked, notOffered, toolsTicked, withProvider, withTool } from "./agentConnectorTicks";
 
 defineOptions({ name: "AgentConnectors" });
@@ -51,15 +66,32 @@ const props = defineProps({
     used: { type: Array, default: () => [] },
     disabled: { type: Boolean, default: false },
     hint: { type: String, default: "" },
+    runsOn: { type: String, default: "server" },
 });
 const emit = defineEmits(["update:modelValue"]);
 
 const { t, te } = useI18n();
+const route = useRoute();
 
 const leftOver = computed(() => notOffered(props.modelValue, props.offered));
+const usable = computed(() => props.offered.filter((app) => app.tools.length));
+const waiting = computed(() => props.offered.filter((app) => !app.tools.length));
 
-// A tool label is a Connectors.tool.* key; an app added later may not have one yet, so its own description stands in.
-const labelOf = (tool) => (tool.label && te(tool.label) ? t(tool.label) : tool.description);
+// A catalog tool's label is a Connectors.tool.* key, or its description for one added later; an MCP app's is the tool's own name.
+const labelOf = (tool) => {
+    if (tool.label && te(tool.label)) return t(tool.label);
+    return tool.live ? tool.label || tool.key : tool.description;
+};
+
+// Only a job on its owner's PC reads an MCP app (Modules/Mcp/jobApps.js), so the server refuses a new tick for any other agent.
+const onlyOnPc = (app) => Boolean(app.live) && props.runsOn !== "computer";
+
+const statusOf = (app) => {
+    const key = `AgentConnectors.status_${app.status}`;
+    return te(key) ? t(key) : t("AgentConnectors.status_not_connected");
+};
+
+const connectorPage = (provider) => ({ name: CONNECTOR_ROUTE, params: { cid: route.params.cid, provider } });
 
 const setProvider = (app, on) => emit("update:modelValue", withProvider(props.modelValue, app, on));
 const setTool = (provider, key, on) => emit("update:modelValue", withTool(props.modelValue, provider, key, on));
@@ -75,6 +107,11 @@ const clear = (provider) => emit("update:modelValue", withProvider(props.modelVa
 .agcn__tool { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 6px; border-radius: var(--r-chip); cursor: pointer; font: var(--text-small); color: var(--ink); }
 .agcn__tool:hover { background: var(--surface-hover); }
 .agcn__label { min-width: 0; }
+.agcn__note { margin: 4px 0 0 24px; color: var(--ink-2); }
+.agcn__waiting { margin-top: 14px; }
+.agcn__waiting .agcn__note { margin-left: 0; }
+.agcn__waitlist { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.agcn__waitrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
 .agcn__left { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .agcn__leftrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 </style>
