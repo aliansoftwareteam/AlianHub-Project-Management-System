@@ -13,6 +13,14 @@
 
             <AiModelNotice />
             <div class="ai-page__body ah-scroll">
+                <div class="ah-tabs ai-hub__tabs" role="tablist">
+                    <button v-for="tabKey in HUB_TABS" :key="tabKey" type="button" class="ah-tab" role="tab" :aria-selected="tab === tabKey" :class="{ 'is-active': tab === tabKey }" :data-test="`hub-tab-${tabKey}`" @click="tab = tabKey">
+                        {{ $t(`AgentTeams.tab_${tabKey}`) }}
+                    </button>
+                </div>
+
+                <AgentTeams v-if="tab === 'teams'" />
+                <template v-else>
                 <p class="ai-lead">{{ $t('Ai.hub_lead') }}</p>
 
                 <section v-if="canManage && waiting.length" class="ah-card ai-agent ai-waiting" data-test="waiting-approval">
@@ -92,6 +100,7 @@
                     <p class="ai-ladder__rule">{{ $t('Ai.ladder_rule') }}</p>
                     <p class="ai-ladder__rule"><strong>{{ $t('Ai.never_label') }}</strong> <span>{{ neverList }}</span></p>
                 </section>
+                </template>
             </div>
         </div>
 
@@ -106,8 +115,10 @@ import AiModelNotice from '@/components/molecules/AiUnavailable/AiModelNotice.vu
 import { computed, inject, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useToast } from "vue-toast-notification";
+import { useRoute } from "vue-router";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
 import AiSidebar from "./AiSidebar.vue";
+import AgentTeams from "./AgentTeams.vue";
 import AgentWizard from "./AgentWizard.vue";
 import AgentCatalogue from "./AgentCatalogue.vue";
 import RunTaskPicker from "./RunTaskPicker.vue";
@@ -128,6 +139,10 @@ const { canManage, canBuild, canUseAgents, mayEdit, mayStop } = useAgentAccess()
 const stoppableRuns = (agent) => (activeRuns.value[agent._id] || []).filter(mayStop);
 
 const EMPTY_HUB_TEMPLATES = 4;
+const HUB_TABS = Object.freeze(["agents", "teams"]);
+
+const route = useRoute();
+const tab = ref(HUB_TABS.includes(route?.query?.tab) ? route.query.tab : "agents");
 
 const browsing = ref(false);
 const creating = ref(false);
