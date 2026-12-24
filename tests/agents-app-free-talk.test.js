@@ -68,6 +68,22 @@ describe('the free helper\'s own conversation', () => {
     expect(api.reportState).toHaveBeenCalledWith('run-1', PC, { state: 'done', result: 'I check texts.' });
   });
 
+  it('gives the helper its own description, role and skills as instructions, and none when AlianHub sends none (task 139)', async () => {
+    const about = { description: 'Checks texts.', role: { name: 'Proofreader', playbook: 'Read twice.' }, skills: [{ name: 'Spelling', description: '', instructions: 'Use British spelling.' }], cut: false };
+    const api = fakeApi();
+    api.getPasses.mockResolvedValueOnce({ outcome: 'ok', lead: { agentId: FREE_ID, role: 'lead', token: 'pass-for-checker', about }, passes: [], mcpUrl: 'https://hub.example/mcp?companyId=c1' });
+    const { startJob, free } = make({ api });
+    await free.ask({ agentId: FREE_ID, text: 'What do you do?' });
+    const { instructions } = startJob.mock.calls[0][0];
+    expect(instructions).toContain('Your role: Proofreader.');
+    expect(instructions).toContain('Read twice.');
+    expect(instructions).toContain('Use British spelling.');
+    expect(instructions).not.toContain('pass-for-checker');
+    const plain = make();
+    await plain.free.ask({ agentId: FREE_ID, text: 'Hi' });
+    expect(plain.startJob.mock.calls[0][0].instructions).toBe('');
+  });
+
   it('carries a follow-up within a few minutes on in the same conversation, and starts afresh after that', async () => {
     const { startJob, free, tick } = make({ startJob: fakeStart([{ outcome: 'done', text: 'One.', sessionId: 'session-1' }, { outcome: 'done', text: 'Two.', sessionId: 'session-1' }, { outcome: 'done', text: 'Three.', sessionId: 'session-2' }]) });
     await free.ask({ agentId: FREE_ID, text: 'Hello' });

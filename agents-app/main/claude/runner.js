@@ -1,4 +1,7 @@
 const { spawn, execFile } = require('child_process');
+const nodeFs = require('fs');
+const os = require('os');
+const path = require('path');
 const { createParser } = require('./parser');
 const { fenceSettings } = require('./fence/settings');
 
@@ -15,12 +18,14 @@ const mcpConfig = (mcpUrl) => ({
 const PASS_ENV = /^AH_PASS_[A-Z0-9_]{1,60}$/;
 
 /* `helperServers` are the server names each helper's own entry in `agents` uses; the fence must allow them too. */
-const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, helperServers = [], runtime, hookFile }) => {
+const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, agentsFile = null, instructionsFile = null, helperServers = [], runtime, hookFile }) => {
   const args = [
     '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
     '--forward-subagent-text',
   ];
-  if (agents && Object.keys(agents).length) args.push('--agents', JSON.stringify(agents));
+  if (agentsFile) args.push('--agents', agentsFile);
+  else if (agents && Object.keys(agents).length) args.push('--agents', JSON.stringify(agents));
+  if (instructionsFile) args.push('--append-system-prompt-file', instructionsFile);
   if (mcpUrl) args.push('--mcp-config', JSON.stringify(mcpConfig(mcpUrl)));
   args.push(
     '--strict-mcp-config',
@@ -44,6 +49,27 @@ const jobEnv = ({ baseEnv = process.env, pass, helperPasses = {}, root, copiesRo
     if (PASS_ENV.test(key) && key !== LEAD_PASS_ENV && value) env[key] = String(value);
   });
   return env;
+};
+
+/*
+ * Each agent's instructions can run to 12,000 characters, and Windows ends a command line at 32,767, so the helpers and
+ * the lead's instructions reach Claude Code as files it reads once at the start. They hold no pass.
+ */
+const jobFiles = ({ fs = nodeFs, tmpDir = os.tmpdir(), agents = null, instructions = '' } = {}) => {
+  const hasAgents = Boolean(agents && Object.keys(agents).length);
+  const hasInstructions = typeof instructions === 'string' && instructions.trim() !== '';
+  if (!hasAgents && !hasInstructions) return { agentsFile: null, instructionsFile: null, remove: () => {} };
+  const dir = fs.mkdtempSync(path.join(tmpDir, 'alianhub-job-'));
+  const write = (name, body) => {
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, body, { encoding: 'utf8', mode: 0o600 });
+    return file;
+  };
+  return {
+    agentsFile: hasAgents ? write('agents.json', JSON.stringify(agents)) : null,
+    instructionsFile: hasInstructions ? write('instructions.md', instructions) : null,
+    remove: () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} },
+  };
 };
 
 const userMessage = (text) => `${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: String(text) }] }, parent_tool_use_id: null, session_id: '' })}\n`;
@@ -71,17 +97,24 @@ const killTree = (pid, { platform = process.platform, execFileImpl = execFile, w
  * settles with the end event once the program has exited.
  */
 const startJob = ({
-  bin, cwd, root = cwd, copiesRoot = root, mcpUrl, pass, prompt, resume = null, model = null, agents = null,
+  bin, cwd, root = cwd, copiesRoot = root, mcpUrl, pass, prompt, resume = null, model = null, agents = null, instructions = '',
   helperPasses = {}, helperServers = [],
-  runtime = process.execPath, hookFile, baseEnv = process.env,
+  runtime = process.execPath, hookFile, baseEnv = process.env, fs = nodeFs, tmpDir = os.tmpdir(),
   spawnImpl = spawn, kill = killTree, onEvent = () => {}, onLine = null, log = () => {},
 }) => {
   if (!bin || !cwd || !prompt) throw new Error('startJob needs bin, cwd and prompt');
   if (Boolean(mcpUrl) !== Boolean(pass)) throw new Error('startJob needs both mcpUrl and pass, or neither');
   const parser = createParser({ log });
-  const child = spawnImpl(bin, buildArgs({ root, mcpUrl, resume, model, agents, helperServers, runtime, hookFile }), {
-    cwd, env: jobEnv({ baseEnv, pass, helperPasses, root, copiesRoot }), shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
-  });
+  const files = jobFiles({ fs, tmpDir, agents, instructions });
+  let child;
+  try {
+    child = spawnImpl(bin, buildArgs({ root, mcpUrl, resume, model, agentsFile: files.agentsFile, instructionsFile: files.instructionsFile, helperServers, runtime, hookFile }), {
+      cwd, env: jobEnv({ baseEnv, pass, helperPasses, root, copiesRoot }), shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+    });
+  } catch (error) {
+    files.remove();
+    throw error;
+  }
   let buffer = '';
   let stderr = '';
   let inputOpen = true;
@@ -135,6 +168,7 @@ const startJob = ({
       buffer = '';
       const hadEnd = Boolean(parser.ended());
       const end = parser.finish({ ...exit, stderr });
+      files.remove();
       if (!hadEnd) emit(end);
       resolve({ ...end, stopped });
     };
@@ -159,4 +193,4 @@ const startJob = ({
   };
 };
 
-module.exports = { KILL_WAIT_MS, TOOLS, MCP_SERVER, LEAD_PASS_ENV, PASS_ENV, mcpConfig, buildArgs, jobEnv, userMessage, killTree, startJob };
+module.exports = { KILL_WAIT_MS, TOOLS, MCP_SERVER, LEAD_PASS_ENV, PASS_ENV, mcpConfig, buildArgs, jobFiles, jobEnv, userMessage, killTree, startJob };

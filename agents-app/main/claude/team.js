@@ -1,4 +1,5 @@
 const { MCP_SERVER, LEAD_PASS_ENV } = require('./runner');
+const { aboutLines, lessonLines, leadInstructions } = require('./instructions');
 
 const AT_ONCE = Object.freeze({ min: 1, max: 5, standard: 3 });
 const HELPER_FILE_TOOLS = ['Read', 'Glob', 'Grep', 'Edit', 'Write'];
@@ -34,27 +35,34 @@ const planTeam = ({ passes = [], left = [] } = {}) => {
   const taken = new Set();
   const helpers = list.filter((p) => p !== lead && p.role === 'helper').map((p) => {
     const key = helperKey(p.name, taken);
-    return { key, agentId: String(p.agentId || ''), name: String(p.name || key), envName: passEnvFor(key), server: serverFor(key), token: p.token };
+    return { key, agentId: String(p.agentId || ''), name: String(p.name || key), envName: passEnvFor(key), server: serverFor(key), token: p.token, about: p.about || null };
   });
   return {
-    lead: lead ? { agentId: String(lead.agentId || ''), name: String(lead.name || ''), token: lead.token } : null,
+    lead: lead ? { agentId: String(lead.agentId || ''), name: String(lead.name || ''), token: lead.token, about: lead.about || null } : null,
     helpers,
     left: Array.isArray(left) ? left.map((l) => ({ agentId: String(l.agentId || ''), heldBack: l.heldBack || null })) : [],
   };
 };
 
-const helperPrompt = (helper) => [
-  `You are "${helper.name}", a helper in an AlianHub team, working on this person's computer.`,
-  'Do only the part of the job the lead gives you, then answer the lead in a few plain lines. Never mention tool names, ids or folders unless asked.',
-  `Use only your own AlianHub tools (their names start with mcp__${helper.server}__) and the files in the current folder.`,
-].join('\n');
+const helperPrompt = (helper, lessons = []) => {
+  const lines = [
+    `You are "${helper.name}", a helper in an AlianHub team, working on this person's computer.`,
+    'Do only the part of the job the lead gives you, then answer the lead in a few plain lines. Never mention tool names, ids or folders unless asked.',
+    `Use only your own AlianHub tools (their names start with mcp__${helper.server}__) and the files in the current folder.`,
+  ];
+  const about = aboutLines(helper.about);
+  if (about.length) lines.push('', ...about);
+  const rules = lessonLines(lessons);
+  if (rules.length) lines.push('', ...rules);
+  return lines.join('\n');
+};
 
 /* The `--agents` value. It names each pass only as ${AH_PASS_…}; Claude Code reads the pass from its own environment. */
-const helperAgents = (team, mcpUrl, { model = null } = {}) => Object.fromEntries((team.helpers || []).map((helper) => {
+const helperAgents = (team, mcpUrl, { model = null, lessons = [] } = {}) => Object.fromEntries((team.helpers || []).map((helper) => {
   const others = team.helpers.filter((h) => h !== helper).map((h) => `mcp__${h.server}`);
   const definition = {
     description: `${helper.name}: a helper in this team. Give it one clear part of the job.`,
-    prompt: helperPrompt(helper),
+    prompt: helperPrompt(helper, lessons),
     tools: [...HELPER_FILE_TOOLS, `mcp__${helper.server}`],
     disallowedTools: ['Agent', 'Task', `mcp__${MCP_SERVER}`, ...others],
     mcpServers: [{ [helper.server]: serverEntry(mcpUrl, helper.envName) }],
@@ -76,9 +84,10 @@ const leadLines = (team, atOnce) => {
 };
 
 /* What a team job's app side needs from Node: the arguments for runner.startJob, with no pass in any argument. */
-const teamJobOptions = ({ team, mcpUrl, model = null }) => ({
+const teamJobOptions = ({ team, mcpUrl, model = null, lessons = [] }) => ({
   pass: team.lead ? team.lead.token : null,
-  agents: team.helpers.length ? helperAgents(team, mcpUrl, { model }) : null,
+  instructions: leadInstructions(team.lead && team.lead.about),
+  agents: team.helpers.length ? helperAgents(team, mcpUrl, { model, lessons }) : null,
   helperPasses: helperPasses(team),
   helperServers: team.helpers.map((h) => h.server),
 });
@@ -89,4 +98,4 @@ const rosterOf = (team) => [
   ...team.helpers.map((h) => ({ key: h.key, agentId: h.agentId, name: h.name, role: 'helper' })),
 ];
 
-module.exports = { AT_ONCE, LEAD_PASS_ENV, clampAtOnce, helperKey, passEnvFor, serverFor, planTeam, helperAgents, helperPasses, leadLines, teamJobOptions, rosterOf };
+module.exports = { AT_ONCE, LEAD_PASS_ENV, clampAtOnce, helperKey, passEnvFor, serverFor, planTeam, helperPrompt, helperAgents, helperPasses, leadLines, teamJobOptions, rosterOf };

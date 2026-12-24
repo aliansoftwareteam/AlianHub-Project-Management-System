@@ -1,5 +1,6 @@
 const nodeFs = require('fs');
 const { OUTCOME } = require('../claude/parser');
+const { leadInstructions } = require('../claude/instructions');
 
 const KEEP_MS = 5 * 60 * 1000;
 const FAILED_REASON = 'The talk ended without an answer.';
@@ -61,7 +62,7 @@ const createFreeTalk = ({
     const resume = conversationOf(agentId);
     let sessionId = resume;
     current.job = startJob({
-      bin, cwd: root, root, copiesRoot: root, mcpUrl, pass: passes.lead.token, model: model(), resume,
+      bin, cwd: root, root, copiesRoot: root, mcpUrl, pass: passes.lead.token, model: model(), resume, instructions: leadInstructions(passes.lead.about),
       prompt: resume ? text : promptFor(agent, text),
       log,
       onEvent: (event) => { if (event.type === 'session' && event.sessionId) sessionId = event.sessionId; },

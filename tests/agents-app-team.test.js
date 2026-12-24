@@ -30,7 +30,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 describe('a team as Claude Code sees it', () => {
     it('gives each helper its own key, pass name and server, and leaves out those the server held back', () => {
         const planned = team.planTeam({ passes, left: [{ agentId: 'a-off', heldBack: 'off' }] });
-        expect(planned.lead).toEqual({ agentId: 'a-lead', name: 'Planner', token: LEAD });
+        expect(planned.lead).toEqual({ agentId: 'a-lead', name: 'Planner', token: LEAD, about: null });
         expect(planned.helpers.map((h) => [h.key, h.envName, h.server])).toEqual([
             ['researcher', 'AH_PASS_RESEARCHER', 'ah_researcher'],
             ['writer-bee', 'AH_PASS_WRITER_BEE', 'ah_writer_bee'],
@@ -71,12 +71,16 @@ describe('a team as Claude Code sees it', () => {
         const planned = team.planTeam({ passes });
         startJob({
             bin: 'C:\\claude.exe', cwd: 'D:\\Agents\\job', mcpUrl: MCP, prompt: 'Lead the team.', runtime: 'C:\\e.exe', hookFile: 'C:\\h.js',
-            baseEnv: { PATH: 'x', AH_PASS_STALE: 'old' }, spawnImpl, ...team.teamJobOptions({ team: planned, mcpUrl: MCP }),
+            baseEnv: { PATH: 'x', AH_PASS_STALE: 'old' }, spawnImpl, tmpDir: dir, ...team.teamJobOptions({ team: planned, mcpUrl: MCP }),
         });
         const [, args, options] = spawnImpl.mock.calls[0];
         const joined = args.join(' ');
         [LEAD, RESEARCHER, WRITER].forEach((secret) => expect(joined).not.toContain(secret));
-        expect(JSON.parse(args[args.indexOf('--agents') + 1])).toEqual(expect.objectContaining({ researcher: expect.any(Object), 'writer-bee': expect.any(Object) }));
+        const agentsFile = args[args.indexOf('--agents') + 1];
+        expect(path.dirname(path.dirname(agentsFile))).toBe(dir);
+        const written = fs.readFileSync(agentsFile, 'utf8');
+        expect(JSON.parse(written)).toEqual(expect.objectContaining({ researcher: expect.any(Object), 'writer-bee': expect.any(Object) }));
+        [LEAD, RESEARCHER, WRITER].forEach((secret) => expect(written).not.toContain(secret));
         expect(JSON.parse(args[args.indexOf('--settings') + 1]).permissions.allow).toEqual(expect.arrayContaining(['mcp__alianhub', 'mcp__ah_researcher', 'mcp__ah_writer_bee']));
         expect(options.env).toEqual(expect.objectContaining({ AH_PASS_LEAD: LEAD, AH_PASS_RESEARCHER: RESEARCHER, AH_PASS_WRITER_BEE: WRITER }));
         expect(options.env.AH_PASS_STALE).toBeUndefined();

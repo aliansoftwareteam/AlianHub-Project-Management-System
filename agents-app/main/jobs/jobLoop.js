@@ -4,6 +4,7 @@ const strings = require('../../locales/en.json');
 const { OUTCOME, KIND, toMs } = require('../claude/parser');
 const { fenceRootFor, within } = require('../helpers/folder');
 const { planTeam, teamJobOptions, leadLines, rosterOf, clampAtOnce } = require('../claude/team');
+const { lessonLines } = require('../claude/instructions');
 
 const POLL_MS = 60 * 1000;
 const REST_RETRY_MS = 30 * 60 * 1000;
@@ -36,8 +37,8 @@ const promptFor = (run, team = null, atOnce = 3, earlier = []) => {
   ];
   if (!run.taskId && note) lines.push(team && team.helpers && team.helpers.length ? SMALL_TALK_TEAM : SMALL_TALK);
   if (team) lines.push('', ...leadLines(team, atOnce));
-  const lessons = (Array.isArray(run.lessons) ? run.lessons : []).map((lesson) => String((lesson && lesson.text) || '').trim()).filter(Boolean);
-  if (lessons.length) lines.push('', 'The person taught these rules for this project. Follow every one of them:', ...lessons.map((text) => `- ${text}`));
+  const lessons = lessonLines(run.lessons);
+  if (lessons.length) lines.push('', ...lessons);
   const turns = (Array.isArray(earlier) ? earlier : []).filter((line) => typeof line === 'string' && line.trim());
   if (turns.length) lines.push('', 'Earlier in this conversation with the person, oldest first. Use it to understand the message below:', ...turns);
   if (note) lines.push('', `The message that started this job: ${note}`);
@@ -285,7 +286,7 @@ const createJobLoop = ({
       try {
         job = startJob({
           bin, cwd: folder, root: place.root, copiesRoot: place.copiesRoot, mcpUrl, model, resume,
-          ...teamJobOptions({ team, mcpUrl, model }),
+          ...teamJobOptions({ team, mcpUrl, model, lessons: lessonsFrom(taken.run, run).lessons }),
           prompt: resume ? RESUME_PROMPT : promptFor(lessonsFrom(taken.run, run), isTeam ? team : null, atOnce, earlierTalk(run, teamView)),
           log,
           onLine: onLine ? (line) => { try { onLine(line, runId); } catch (error) { log(`a line handler failed: ${error.message}`); } } : null,
