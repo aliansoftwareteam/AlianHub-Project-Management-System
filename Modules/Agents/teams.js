@@ -5,6 +5,7 @@ const audience = require('./agentAudience');
 const agentApproval = require('./agentApproval');
 const runs = require('./runs');
 const abilities = require('./agentAbilities');
+const readyTeams = require('./readyTeams');
 
 // A team (PRD F7): one lead and one to five helpers, every one an agent that runs on its owner's computer. A job for
 // the team is one run of the lead; each helper works in it with its own pass and its own rights.
@@ -30,7 +31,8 @@ const REFUSAL = Object.freeze({
     HELPERS: `helperIds must name ${HELPERS.MIN} to ${HELPERS.MAX} agents, each once and none of them the lead.`,
     MEMBER: 'This agent cannot be in your team: it must be an agent you may use that runs on your computer.',
     FOLDER: `folderName must be up to ${FOLDER_MAX} characters, without < > : " / \\ | ? *.`,
-    NEW_AGENTS: `newAgents must be up to ${NEW_AGENTS_MAX} entries of { key, name, description? }, each key once.`,
+    NEW_AGENTS: `newAgents must be up to ${NEW_AGENTS_MAX} entries of { key, name, description?, role? }, each key once.`,
+    ROLE: 'newAgents names a role AlianHub does not have.',
     NEW_REF: 'The team names a new agent that newAgents does not describe.',
     DESCRIPTION: `description must be up to ${DESCRIPTION_MAX} characters.`,
     NOTHING: 'Send name, description, leadId, helperIds or folderName.',
@@ -155,8 +157,15 @@ const newAgentsOf = (given) => {
         const key = String((entry && entry.key) || '');
         const name = String((entry && entry.name) || '').replace(/\s+/g, ' ').trim().slice(0, 80);
         if (!NEW_KEY.test(key) || !name || entries.has(key)) return { error: REFUSAL.NEW_AGENTS };
+        let playbookRole = '';
+        try {
+            playbookRole = require('./agentRole').roleOf(entry.role === undefined ? null : entry.role);
+        } catch {
+            return { error: REFUSAL.ROLE, code: 'role' };
+        }
         const role = roleByKey(key);
-        entries.set(key, { key, name, description: String((entry && entry.description) || (role ? role.description : '')).slice(0, 1000) });
+        const fallback = playbookRole || !role ? '' : role.description;
+        entries.set(key, { key, name, description: String((entry && entry.description) || fallback).slice(0, 1000), role: playbookRole });
     }
     return { entries };
 };
@@ -172,24 +181,59 @@ const checkExisting = async (companyId, ownerId, refs) => {
     return bad ? refusal(REFUSAL.MEMBER, 400, { code: 'member', agentId: String(bad) }) : null;
 };
 
+/*
+ * A ready-made team's role skill is made the way team packs make it, from the company's own playbook text, so it needs
+ * no approval. It is given only to a person AlianHub lets give a skill of its risk; one the company has switched off
+ * stays off. Either way the agent is still made, playing its role.
+ */
+const roleSkillOf = async (companyId, role, { actorId, riskCap }) => {
+    const packAgents = require('../AssignmentRules/dispatcher/packAgents');
+    const skillRecord = require('./skillRecord');
+    const { riskOf } = require('./skills/validateSkill');
+    const { riskWithin } = require('../../Config/aiRights');
+    try {
+        const input = await packAgents.skillInputFor(companyId, role);
+        if (input && riskWithin(riskCap, riskOf((input.emit || []).map((one) => one.action)))) await skillRecord.createSkill(companyId, input, { createdBy: String(actorId) });
+    } catch (error) {
+        require('../../Config/loggerConfig').warn(`the skill for the role ${role.slug} was not made: ${error.message}`);
+    }
+    const key = packAgents.skillKeyOf(role);
+    const skill = await skillRecord.getSkill(companyId, key);
+    return skill && riskWithin(riskCap, skill.risk || riskOf(skill.emits || [])) ? { key, name: role.name, enabled: true } : null;
+};
+
+/* An agent made for a role plays it, says what it does in the role's own words, and has the role's skill. */
+const roleFieldsOf = async (companyId, entry, giver) => {
+    const [blueprint, slug] = entry.role.split('/');
+    const role = await require('./rolePlaybookOverrides').findFor(companyId, blueprint, slug);
+    const skill = await roleSkillOf(companyId, require('./rolePlaybooks').find(blueprint, slug), giver);
+    return { role: entry.role, description: entry.description || readyTeams.descriptionOf(role), ...(skill ? { skills: [skill] } : {}) };
+};
+
 /* New agents go through the one path every agent is made by (POST /api/v2/agents), so an agent a member makes waits
  * for an Owner or an Admin as any other does. They start at the most careful level: every change asks first. */
-const createAgent = async (req, entry) => {
+const createAgent = async (companyId, req, entry, giver) => {
     const answer = { code: 200, body: null };
     const res = { status(code) { answer.code = code; return res; }, send(body) { answer.body = body; return res; }, json(body) { answer.body = body; return res; } };
-    const body = { name: entry.name, description: entry.description, runsOn: runs.RUNS_ON.COMPUTER, autonomy: MOST_CAREFUL_AUTONOMY };
+    const body = { name: entry.name, description: entry.description, runsOn: runs.RUNS_ON.COMPUTER, autonomy: MOST_CAREFUL_AUTONOMY, ...(entry.role ? await roleFieldsOf(companyId, entry, giver) : {}) };
     await require('./controller').createAgent({ ...req, body, params: {}, query: {} }, res);
     if (answer.code !== 200 || !answer.body || !answer.body.status) return refusal((answer.body && answer.body.statusText) || 'The new agent could not be made.', answer.code === 200 ? 400 : answer.code, { code: 'new_agent', key: entry.key });
     return { agent: answer.body.data };
 };
 
-const createNewAgents = async (req, refs, entries) => {
+const giverOf = async (companyId, req) => {
+    const { callerOf, agentRightsOf } = require('./access');
+    return { actorId: String(req.uid), riskCap: (await agentRightsOf(companyId, await callerOf(req, companyId))).skillRisk };
+};
+
+const createNewAgents = async (companyId, req, refs, entries) => {
     const made = new Map();
+    const giver = [...entries.values()].some((entry) => entry.role) ? await giverOf(companyId, req) : null;
     for (const ref of refs.filter(isNewRef)) {
         const key = ref.slice(NEW_REF.length);
         if (made.has(key)) continue;
         // eslint-disable-next-line no-await-in-loop
-        const out = await createAgent(req, entries.get(key));
+        const out = await createAgent(companyId, req, entries.get(key), giver);
         if (out.error) return { ...out, made: [...made.values()].map(String) };
         made.set(key, String(out.agent._id));
     }
@@ -200,12 +244,12 @@ const membersOf = async (companyId, req, ownerId, { leadId, helperIds, newAgents
     const shape = shapeOf(leadId, helperIds);
     if (shape.error) return refusal(shape.error, 400, { code: shape.code });
     const fresh = newAgentsOf(newAgents);
-    if (fresh.error) return refusal(fresh.error, 400, { code: 'new_agents' });
+    if (fresh.error) return refusal(fresh.error, 400, { code: fresh.code || 'new_agents' });
     const refs = [shape.lead, ...shape.helpers];
     if (refs.some((ref) => isNewRef(ref) && !fresh.entries.has(ref.slice(NEW_REF.length)))) return refusal(REFUSAL.NEW_REF, 400, { code: 'new_ref' });
     const bad = await checkExisting(companyId, ownerId, refs);
     if (bad) return bad;
-    const created = await createNewAgents(req, refs, fresh.entries);
+    const created = await createNewAgents(companyId, req, refs, fresh.entries);
     if (created.error) return created;
     const idOf = (ref) => (isNewRef(ref) ? created.made.get(ref.slice(NEW_REF.length)) : String(ref));
     return { leadId: idOf(shape.lead), helperIds: shape.helpers.map(idOf), newAgentIds: [...created.made.values()] };
@@ -327,6 +371,12 @@ const draft = async (companyId, { ownerId, words }) => {
     };
 };
 
+/* AlianHub's ready-made teams for New team, with the roles the person's own agents already play. */
+const readyMade = async (companyId, { ownerId }) => {
+    const [edited, agents] = await Promise.all([require('./rolePlaybookOverrides').forCompany(companyId), usableAgents(companyId, ownerId)]);
+    return readyTeams.catalogue({ edited, agents });
+};
+
 /* The team a new run of `agent` works for: the one named, or else the oldest team it leads for its owner. */
 const forRun = async (companyId, agent, teamId) => {
     if (!runs.onComputer(agent) || !agent.ownerId) return null;
@@ -375,4 +425,4 @@ const startJob = async (companyId, { ownerId, teamId, text, taskId }) => {
     return { run, deduplicated };
 };
 
-module.exports = { NOTE, HELPERS, ROLES, REFUSAL, VISIBILITY, DESCRIPTION_MAX, list, create, update, remove, draft, forRun, nameOfTeam, basicsOfTeam, startJob, viewOf, ownTeam, usableAgents };
+module.exports = { NOTE, HELPERS, ROLES, REFUSAL, VISIBILITY, DESCRIPTION_MAX, list, create, update, remove, draft, readyMade, forRun, nameOfTeam, basicsOfTeam, startJob, viewOf, ownTeam, usableAgents };

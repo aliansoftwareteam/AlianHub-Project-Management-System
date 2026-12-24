@@ -58,12 +58,15 @@ const fitTo = (texts, max) => {
 const aboutOf = async (companyId, agent, library = new Map()) => {
     const [blueprint, slug, rest] = String((agent && agent.role) || '').split('/');
     const role = rest === undefined && blueprint && slug ? await require('./rolePlaybookOverrides').findFor(companyId, blueprint, slug).catch(() => null) : null;
+    const roleText = role ? String(role.body || '').trim() : '';
+    // A role's own skill is made from its playbook, which the agent reads already; sending it twice would halve the share.
     const skills = (await Promise.all(skillsOf(agent, library, { described: true }).map(async (skill) => {
         const instructions = await instructionsOf(companyId, skill.key);
-        return instructions === null ? null : { name: skill.name, description: skill.description, instructions };
+        if (instructions === null) return null;
+        return { name: skill.name, description: skill.description, instructions: roleText && instructions && roleText.startsWith(instructions) ? '' : instructions };
     }))).filter(Boolean);
     const { texts, cut } = fitTo([
-        String((agent && agent.description) || ''), role ? String(role.body || '') : '', ...skills.flatMap((skill) => [skill.name, skill.description, skill.instructions]),
+        String((agent && agent.description) || ''), roleText, ...skills.flatMap((skill) => [skill.name, skill.description, skill.instructions]),
     ], SHARE_MAX);
     const [description, playbook, ...skillTexts] = texts;
     return {

@@ -33,7 +33,10 @@ exports.listTeams = handle('listTeams', async (req, res, companyId) => answer(re
 /* POST /api/v2/agents/teams/draft  body: { words } — a suggestion only; nothing is saved. */
 exports.draftTeam = handle('draftTeam', async (req, res, companyId) => answer(res, await teams.draft(companyId, { ownerId: req.uid, words: (req.body || {}).words }), 'Team suggested. Nothing is saved until you save the team.'));
 
-/* POST /api/v2/agents/teams  body: { name, leadId, helperIds, folderName?, newAgents? } */
+/* GET /api/v2/agents/teams/ready-made — AlianHub's roles by kind of company and team, to start a team from. */
+exports.readyMadeTeams = handle('readyMadeTeams', async (req, res, companyId) => answer(res, await teams.readyMade(companyId, { ownerId: req.uid }), 'Ready-made teams fetched.'));
+
+/* POST /api/v2/agents/teams  body: { name, leadId, helperIds, folderName?, newAgents?: [{ key, name, description?, role? }] } */
 exports.createTeam = handle('createTeam', async (req, res, companyId) => {
     const out = await teams.create(companyId, { req, ownerId: req.uid, body: req.body || {} });
     return answer(res, out, out.team && out.team.waitingForAdmin ? 'Team saved. It waits for an Owner or an Admin to approve its new agents.' : 'Team saved.');

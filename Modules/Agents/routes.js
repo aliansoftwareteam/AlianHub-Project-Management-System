@@ -104,6 +104,7 @@ exports.init = (app) => {
     app.get('/api/v2/agents/days', decidedByPerson('agent.computer.run'), computerWorkCtrl.listDays);
     app.get('/api/v2/agents/teams', decidedByPerson('agent.team.manage'), teamsCtrl.listTeams);
     app.post('/api/v2/agents/teams/draft', decidedByPerson('agent.team.manage'), teamsCtrl.draftTeam);
+    app.get('/api/v2/agents/teams/ready-made', decidedByPerson('agent.team.manage'), teamsCtrl.readyMadeTeams);
     app.post('/api/v2/agents/teams', decidedByPerson('agent.team.manage'), teamsCtrl.createTeam);
     app.put('/api/v2/agents/teams/:id', decidedByPerson('agent.team.manage'), teamsCtrl.updateTeam);
     app.delete('/api/v2/agents/teams/:id', decidedByPerson('agent.team.manage'), teamsCtrl.removeTeam);

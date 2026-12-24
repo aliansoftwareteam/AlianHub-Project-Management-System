@@ -266,6 +266,16 @@ describe('what the agent brings to a job on the PC (task 139)', () => {
         expect(await aboutOfLead()).toEqual({ description: '', role: null, skills: [], cut: false });
     });
 
+    it('leaves out the words of the role\'s own skill, which are its playbook, so the share is not spent on them twice', async () => {
+        const { body } = require('../Modules/Agents/rolePlaybooks').find('agency', 'agency-brand-guardian');
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, houseStyle({ key: 'role.agency-brand-guardian', name: 'Agency Brand Guardian', description: 'Work as the brand guardian.', prompt: { ...houseStyle().prompt, instructions: body } }));
+        writerAs({ role: 'agency/agency-brand-guardian', skills: [{ key: 'role.agency-brand-guardian', name: 'Agency Brand Guardian', enabled: true }] });
+        const about = await aboutOfLead();
+        expect(about.role.playbook).toBe(body);
+        expect(about.skills).toEqual([{ name: 'Agency Brand Guardian', description: 'Work as the brand guardian.', instructions: '' }]);
+        expect(about.cut).toBe(false);
+    });
+
     it('keeps each agent\'s share to 12,000 characters by cutting the end of the longest texts, and says it did', async () => {
         mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, houseStyle({ prompt: { ...houseStyle().prompt, instructions: `Rules. ${'b'.repeat(7000)}` } }));
         mockDb.seed(SCHEMA_TYPE.ROLE_PLAYBOOK_OVERRIDES, { key: 'agency/agency-brand-guardian', body: `Playbook. ${'a'.repeat(9000)}` });

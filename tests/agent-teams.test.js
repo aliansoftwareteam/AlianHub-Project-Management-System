@@ -310,6 +310,112 @@ describe('new agents saved with a team', () => {
     });
 });
 
+describe('ready-made teams (task 139)', () => {
+    const readyMade = async (uid = INSIDER) => (await call(teamsCtrl.readyMadeTeams, uid)).body.data;
+    const teamOf = (data, kind, key) => data.kinds.find((k) => k.key === kind).teams.find((t) => t.key === key);
+    const allowSkills = (permission) => rows(SCHEMA_TYPE.RULES).filter((rule) => rule.key === AI_RIGHT.SKILL_RISK).forEach((rule) => { rule.roles = [{ key: 3, permission }]; });
+    const engineering = (over = {}) => ({
+        name: 'Engineering', description: 'Builds and ships.', leadId: 'new:tech-lead', helperIds: ['new:qa-engineer', 'new:code-reviewer'],
+        newAgents: [
+            { key: 'tech-lead', name: 'Tech Lead', role: 'it-company/tech-lead' },
+            { key: 'qa-engineer', name: 'QA Engineer', role: 'it-company/qa-engineer' },
+            { key: 'code-reviewer', name: 'Code Reviewer', role: 'it-company/code-reviewer' },
+        ],
+        ...over,
+    });
+    const made = () => agentRows().filter((a) => ['Tech Lead', 'QA Engineer', 'Code Reviewer'].includes(a.name));
+    const skillRows = () => rows(SCHEMA_TYPE.AGENT_SKILLS);
+    const playbooks = require('../Modules/Agents/rolePlaybooks');
+    const dataSkill = (key, over = {}) => ({
+        key, name: 'Kept', description: 'Our own.', enabled: true, emits: [], inputs: [], gather: [],
+        prompt: { partials: ['in_tool'], instructions: 'Our own way.', output: '{"text":"..."}', template: 'x' }, ...over,
+    });
+
+    it('lists AlianHub\'s roles by kind of company and team, each team\'s lead first, summed up in the company\'s own words', async () => {
+        mockDb.seed(SCHEMA_TYPE.ROLE_PLAYBOOK_OVERRIDES, { key: 'it-company/qa-engineer', body: '## Who it is\n\nTests our way. Always.\n\n## How it works\n\nCarefully.' });
+        const data = await readyMade();
+        expect(data.kinds.map((k) => k.key)).toEqual(['it-company', 'manufacturing', 'agency', 'ecommerce', 'construction', 'professional-services', 'education', 'clinic']);
+        const teams = data.kinds.flatMap((k) => k.teams);
+        expect(teams).toHaveLength(58);
+        expect(teams.flatMap((t) => t.roles)).toHaveLength(130);
+        expect(teams.filter((t) => t.roles.length >= 2)).toHaveLength(37);
+        const engineers = teamOf(data, 'it-company', 'engineering').roles;
+        expect(engineers).toHaveLength(9);
+        expect(engineers[0]).toEqual({ key: 'it-company/tech-lead', name: 'Tech Lead', summary: expect.any(String), agent: null });
+        expect(engineers.find((r) => r.key === 'it-company/qa-engineer').summary).toBe('Tests our way. Always.');
+        expect(teamOf(data, 'agency', 'delivery').roles[0].name).toBe('Project Planner');
+        expect(teamOf(data, 'ecommerce', 'support').roles[0].name).toBe('Customer Service Lead');
+        expect(teamOf(data, 'agency', 'creative').roles[0].name).toBe('Agency Design Lead');
+        teams.flatMap((t) => t.roles).forEach((role) => expect(role.summary.length).toBeGreaterThan(0));
+        teams.flatMap((t) => t.roles).forEach((role) => expect(role.summary.length).toBeLessThanOrEqual(280));
+    });
+
+    it('offers a role one of the person\'s own agents already plays as that agent, and nobody else\'s', async () => {
+        Object.assign(agentRows().find((a) => String(a._id) === WRITER), { role: 'it-company/tech-lead' });
+        Object.assign(agentRows().find((a) => String(a._id) === MIAS), { role: 'it-company/qa-engineer' });
+        const roles = teamOf(await readyMade(), 'it-company', 'engineering').roles;
+        expect(roles.find((r) => r.key === 'it-company/tech-lead').agent).toEqual({ _id: WRITER, name: 'Writer' });
+        expect(roles.find((r) => r.key === 'it-company/qa-engineer').agent).toBeNull();
+    });
+
+    it('saves a team from them as a member: each agent plays its role, says what it does in its playbook\'s words and has the role\'s skill, live at once, while the agents wait for an admin', async () => {
+        allowSkills(1);
+        const r = await makeTeam(INSIDER, engineering());
+        expect(r.code).toBe(200);
+        expect(r.body.data.team).toMatchObject({ waitingForAdmin: true, description: 'Builds and ships.', leadId: String(made().find((a) => a.name === 'Tech Lead')._id) });
+        expect(made()).toHaveLength(3);
+        made().forEach((agent) => {
+            const slug = agent.role.split('/')[1];
+            expect(agent).toMatchObject({ runsOn: 'computer', autonomy: 0, ownerId: INSIDER, approval: { state: 'pending' }, skills: [{ key: `role.${slug}`, name: agent.name, enabled: true }] });
+            expect(agent.description).toBe(playbooks.summary(playbooks.find('it-company', slug), 1000));
+            expect(agent.description.length).toBeGreaterThan(20);
+        });
+        expect(skillRows().map((s) => s.key).sort()).toEqual(['role.code-reviewer', 'role.qa-engineer', 'role.tech-lead']);
+        skillRows().forEach((skill) => expect(skill).toMatchObject({ createdBy: INSIDER }));
+        skillRows().forEach((skill) => expect(skill.approval).toBeFalsy());
+        skillRows().forEach((skill) => expect(skill.enabled).not.toBe(false));
+        expect(skillRows().find((s) => s.key === 'role.tech-lead').prompt.instructions).toBe(playbooks.find('it-company', 'tech-lead').body);
+    });
+
+    it('saves them approved, skill and all, when an owner makes the team', async () => {
+        const r = await makeTeam(OWNER, engineering());
+        expect(r.body.data.team.waitingForAdmin).toBe(false);
+        expect(made()).toHaveLength(3);
+        made().forEach((agent) => expect(agent.approval).toBeUndefined());
+        made().forEach((agent) => expect(agent.skills).toHaveLength(1));
+    });
+
+    it('gives the role\'s skill to no one AlianHub lets give no skill and leaves the library alone, but still makes each agent for its role', async () => {
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, dataSkill('role.tech-lead'));
+        const r = await makeTeam(INSIDER, engineering());
+        expect(r.code).toBe(200);
+        expect(made()).toHaveLength(3);
+        made().forEach((agent) => expect(agent.role).toMatch(/^it-company\//));
+        made().forEach((agent) => expect(agent.skills || []).toEqual([]));
+        expect(skillRows().map((s) => s.key)).toEqual(['role.tech-lead']);
+    });
+
+    it('keeps a role skill the company already has as it is, and leaves out one it has switched off', async () => {
+        allowSkills(1);
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, dataSkill('role.tech-lead'));
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, dataSkill('role.qa-engineer', { enabled: false }));
+        expect((await makeTeam(INSIDER, engineering())).code).toBe(200);
+        expect(skillRows().find((s) => s.key === 'role.tech-lead').prompt.instructions).toBe('Our own way.');
+        expect(made().find((a) => a.name === 'Tech Lead').skills).toEqual([{ key: 'role.tech-lead', name: 'Tech Lead', enabled: true }]);
+        expect(made().find((a) => a.name === 'QA Engineer').skills || []).toEqual([]);
+        expect(skillRows().filter((s) => s.key === 'role.qa-engineer')).toHaveLength(1);
+    });
+
+    it('refuses a role AlianHub does not have, and makes nothing', async () => {
+        const [, ...rest] = engineering().newAgents;
+        const r = await makeTeam(INSIDER, engineering({ newAgents: [{ key: 'tech-lead', name: 'Tech Lead', role: 'it-company/no-such-role' }, ...rest] }));
+        expect(r.code).toBe(400);
+        expect(r.body).toMatchObject({ status: false, code: 'role' });
+        expect(made()).toHaveLength(0);
+        expect(teamRows()).toHaveLength(0);
+    });
+});
+
 describe('a job for a team', () => {
     it('is one run of the lead with the team, from the app', async () => {
         const t = await team();
