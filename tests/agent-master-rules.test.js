@@ -86,6 +86,8 @@ describe('the rules as AlianHub keeps them', () => {
         expect(masterRules.nextOf({ words: '', limits: { tasks: 'sometimes' } })).toMatchObject({ code: 'limits' });
         expect(masterRules.nextOf({ words: '', limits: { launch: 'never' } })).toMatchObject({ code: 'limits' });
         expect(masterRules.nextOf({ words: '', limits: ['never'] })).toMatchObject({ code: 'limits' });
+        expect(masterRules.nextOf({ words: '', limits: { files: 'ask' } })).toMatchObject({ code: 'limits', error: masterRules.REFUSAL.READ_ASK });
+        expect(masterRules.nextOf({ words: '', limits: { read: 'never', files: 'never', read_apps: 'self' } }).rules.limits).toMatchObject({ read: 'never', files: 'never', read_apps: 'self' });
         expect(masterRules.nextOf(null)).toMatchObject({ error: masterRules.REFUSAL.BODY });
     });
 

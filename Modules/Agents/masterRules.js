@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { dbCollections } = require('../../Config/collections');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
-const { KINDS, CHOICE, CHOICES } = require('./actionChoices');
+const { KINDS, CHOICE, CHOICES, READ_KINDS } = require('./actionChoices');
 
 // The workspace's master rules (task 139): words every agent reads before anything else, and for each kind of action a
 // limit AlianHub holds every agent to, whatever the words say. Set by an owner or admin, kept next to the agent policy.
@@ -13,6 +13,7 @@ const REFUSAL = Object.freeze({
     BODY: 'Send the master rules as { words, limits }.',
     WORDS: `words must be text of at most ${WORDS_MAX} characters.`,
     LIMITS: `limits must map kinds of action (${KINDS.join(', ')}) to "self", "ask" or "never".`,
+    READ_ASK: `A read cannot wait for a yes, so ${READ_KINDS.join(', ')} are "self" or "never".`,
 });
 
 const oid = (id) => { try { return new mongoose.Types.ObjectId(String(id)); } catch (e) { return null; } };
@@ -44,6 +45,7 @@ const nextOf = (body) => {
     if (typeof words !== 'string' || words.trim().length > WORDS_MAX) return { error: REFUSAL.WORDS, code: 'words' };
     const kinds = limits && typeof limits === 'object' && !Array.isArray(limits) ? Object.entries(limits) : null;
     if (!kinds || kinds.some(([kind, choice]) => !KINDS.includes(kind) || !CHOICES.includes(choice))) return { error: REFUSAL.LIMITS, code: 'limits' };
+    if (kinds.some(([kind, choice]) => READ_KINDS.includes(kind) && choice === CHOICE.ASK)) return { error: REFUSAL.READ_ASK, code: 'limits' };
     return { rules: { words: words.trim(), limits: limitsOf(limits) } };
 };
 
