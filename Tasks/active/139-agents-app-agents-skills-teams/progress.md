@@ -3,12 +3,12 @@
 ## Checklist
 
 - [x] Harmit says OK to this plan
-- [ ] Build, test and commit locally, part by part
+- [x] Build, test and commit locally, part by part
 - [ ] Pictures shown to Harmit
 
 ## Last step
 
-Parts 1–5 are built and committed locally: changing an agent, skills on agents and teams, what reaches the work, ready-made teams and master rules. Next: part 6, a Teams tab in AlianHub and "Open in AlianHub" buttons.
+All six parts are built and committed locally. Left: pictures of AlianHub's web (the master rules card and the Teams tab), taken with task 140's at the end.
 
 ## Blockers
 
@@ -37,4 +37,9 @@ None.
   - Settings shows the rules: owners and admins change and save them, everyone else reads them with who changed them last and when. They are read again when they change in AlianHub, unless the person is part way through an edit.
   - The try-out reads the rules with the person's own sign-in. Without a sign-in, or when they cannot be read, it runs without them: it has no AlianHub pass and works only on a sample note in its own folder.
   - Tests: 30 on the server's rules, 1 on the live relay, 6 on the web card, 27 in the app. Breaking each piece on purpose: 17 of 17 server changes and 24 of 24 app changes were caught.
+- Part 6, connected with AlianHub:
+  - The team list gives each team its last job: its status, words, task and when. One query finds them, using a new index on a team's runs (`f1c8949fd`).
+  - AlianHub's AI Agents page gets an Agents tab and a Teams tab (`84440e3bf`). Teams lists the person's own teams from the app, each with its lead and helpers (each opens the agent's page), skills, state and last job. It reads them again when a team or its job changes. `?tab=teams` opens it. Teams are still made and changed in the app.
+  - The app opens an agent's settings and each app's page in AlianHub (`a1d3129c5`). The Inbox already had its button. The web browser has no page in AlianHub yet, so it gets none.
+  - Both ways (`3e57d5460`): each app call for agents, skills, teams, master rules, apps and the Inbox is checked against the route AlianHub mounts, the one Express would pick. Each note AlianHub sends to the owner's computer, and a change to the master rules, is checked to be one the app passes on.
 - Known limit, unchanged by this task: the app sets no lowest Claude Code version. The job flags it uses were checked on Claude Code 2.1.353; an older one stops with an "unknown option" error that the app does not yet put into plain words.
