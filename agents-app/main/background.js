@@ -38,7 +38,7 @@ const { createSmallWindows } = require('./smallWindows');
 const TeamView = require('../renderer/teamView');
 const ChatText = require('../renderer/chatText');
 const { alianhubLink } = require('./helpers/alianhubLinks');
-const { agentPatchOf, teamPatchOf, teamSaveOf } = require('./helpers/agentEdits');
+const { agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf } = require('./helpers/agentEdits');
 
 const PRODUCT_NAME = strings.app.name;
 const HIDDEN_ARG = '--hidden';
@@ -381,6 +381,12 @@ const tryOut = createTryOut({
   startJob: (options) => startJob({ ...options, log: (message) => log.info(`try-out: ${message}`) }),
   dir: tryOutFolder,
   model: process.env.AH_TRY_OUT_MODEL || null,
+  rules: async () => {
+    if (state.phase !== 'connected') return '';
+    const answer = await api.masterRules();
+    if (answer.outcome !== 'ok') log.warn(`the master rules could not be read for the try-out (${answer.outcome})`);
+    return answer.outcome === 'ok' && answer.rules ? answer.rules.text : '';
+  },
   onStep: () => sendToWindow('agents:try-out', tryOut.snapshot()),
   onChange: (snapshot) => setState({ tryOut: snapshot }),
   log: (message) => log.info(message),
@@ -532,6 +538,8 @@ const handleNote = (kind, payload) => {
     teamsSoon();
   } else if (kind === 'teams.changed') {
     teamsSoon();
+  } else if (kind === 'master_rules') {
+    sendToWindow('agents:master-rules-changed');
   } else if (kind === 'run.waiting' || kind === 'run.stop') {
     jobLoop.notice(kind, payload).catch((error) => log.warn(`job note failed: ${error.message}`));
     teamsSoon();
@@ -917,6 +925,17 @@ ipcMain.handle('agents:agents-refresh', (event) => (fromOwnWindow(event) ? loadA
 ipcMain.handle('agents:ready-made-teams', async (event) => {
   if (!fromOwnWindow(event) || state.phase !== 'connected') return { outcome: 'refused', kinds: [] };
   return api.readyMadeTeams();
+});
+ipcMain.handle('agents:master-rules', async (event) => {
+  if (!fromOwnWindow(event) || state.phase !== 'connected') return { outcome: 'refused', rules: null };
+  return api.masterRules();
+});
+ipcMain.handle('agents:master-rules-save', async (event, body) => {
+  const next = masterRulesOf(body);
+  if (!fromOwnWindow(event) || state.phase !== 'connected' || !next) return { outcome: 'refused', rules: null };
+  const saved = await api.saveMasterRules(next);
+  if (saved.outcome !== 'ok') log.warn(`saving the master rules failed (${saved.outcome}${saved.code ? ` ${saved.code}` : ''})`);
+  return saved;
 });
 ipcMain.handle('agents:skills', async (event) => {
   if (!fromOwnWindow(event) || state.phase !== 'connected') return { outcome: 'refused', skills: [] };

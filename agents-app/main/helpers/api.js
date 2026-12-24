@@ -135,7 +135,7 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
     const data = (res.body && res.body.data) || {};
     const passes = Array.isArray(data.passes) ? data.passes : [data.pass || data].filter((p) => p && p.token);
     const lead = passes.find((p) => p.role === 'lead') || passes[0] || null;
-    return { outcome: runOutcome(res), lead, passes, left: Array.isArray(data.left) ? data.left : [], mcpUrl: data.mcpUrl || (lead && lead.mcpUrl) || null };
+    return { outcome: runOutcome(res), lead, passes, left: Array.isArray(data.left) ? data.left : [], mcpUrl: data.mcpUrl || (lead && lead.mcpUrl) || null, rules: typeof data.rules === 'string' ? data.rules : '' };
   };
 
   const reportState = async (runId, computerId, { state, reason, result, resumeAt } = {}) => {
@@ -297,9 +297,28 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
     return { outcome: runOutcome(res), days: res.outcome === 'ok' ? data : null };
   };
 
+  const rulesOf = (data) => ({
+    words: typeof data.words === 'string' ? data.words : '',
+    limits: data.limits && typeof data.limits === 'object' && !Array.isArray(data.limits) ? data.limits : {},
+    updatedBy: data.updatedBy && typeof data.updatedBy.name === 'string' && data.updatedBy.name ? { name: data.updatedBy.name } : null,
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+    text: typeof data.text === 'string' ? data.text : '',
+    mayChange: data.mayChange === true,
+  });
+
+  const masterRules = async () => {
+    const res = await authorised('GET', '/api/v2/agents/master-rules');
+    return { outcome: runOutcome(res), rules: res.outcome === 'ok' ? rulesOf(dataOf(res)) : null };
+  };
+
+  const saveMasterRules = async (body) => {
+    const res = await authorised('PUT', '/api/v2/agents/master-rules', body);
+    return { outcome: runOutcome(res), status: res.status, code: (res.body && res.body.code) || null, rules: res.outcome === 'ok' ? rulesOf(dataOf(res)) : null };
+  };
+
   const identity = () => ({ companyId: companyIdsFromToken(secrets.accessToken())[0] || null, userId: secrets.userId() });
 
-  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listSkills, updateAgent, updateTeam, listTeams, draftTeam, readyMadeTeams, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, identity };
+  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listSkills, updateAgent, updateTeam, listTeams, draftTeam, readyMadeTeams, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, masterRules, saveMasterRules, identity };
 };
 
 module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };

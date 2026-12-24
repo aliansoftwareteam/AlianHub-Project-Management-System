@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('agents', {
   refreshTeams: () => ipcRenderer.invoke('agents:teams-refresh'),
   draftTeam: (words) => ipcRenderer.invoke('agents:team-draft', String(words || '')),
   readyMadeTeams: () => ipcRenderer.invoke('agents:ready-made-teams'),
+  masterRules: () => ipcRenderer.invoke('agents:master-rules'),
+  saveMasterRules: (rules) => ipcRenderer.invoke('agents:master-rules-save', rules && typeof rules === 'object' ? { words: String(rules.words || ''), limits: rules.limits && typeof rules.limits === 'object' ? { ...rules.limits } : {} } : {}),
   saveTeam: (team) => ipcRenderer.invoke('agents:team-save', team && typeof team === 'object' ? team : {}),
   giveTeamJob: (teamId, text) => ipcRenderer.invoke('agents:team-give-job', String(teamId || ''), String(text || '')),
   jobSteps: () => ipcRenderer.invoke('agents:job-steps'),
@@ -75,6 +77,11 @@ contextBridge.exposeInMainWorld('agents', {
     const listener = (_event, page) => callback(page);
     ipcRenderer.on('agents:go', listener);
     return () => ipcRenderer.removeListener('agents:go', listener);
+  },
+  onMasterRulesChanged: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('agents:master-rules-changed', listener);
+    return () => ipcRenderer.removeListener('agents:master-rules-changed', listener);
   },
   onTryOut: (callback) => {
     const listener = (_event, payload) => callback(payload);

@@ -561,6 +561,28 @@
               </div>
             </section>
 
+            <h2 class="section-title" id="rules-title" data-i18n="rules.title"></h2>
+            <section class="panel rules" aria-labelledby="rules-title">
+              <p class="row__body panel__intro" data-i18n="rules.intro"></p>
+              <div class="rules__trouble" id="rules-trouble" hidden>
+                <p class="message message--error" id="rules-trouble-text" role="alert"></p>
+                <button class="btn" type="button" id="rules-retry" data-i18n="rules.retry"></button>
+              </div>
+              <div class="rules__body" id="rules-body" hidden>
+                <label class="field-label" for="rules-words" data-i18n="rules.wordsLabel"></label>
+                <textarea class="field field--area" id="rules-words" rows="5" maxlength="4000" data-i18n-placeholder="rules.wordsPlaceholder" aria-describedby="rules-count"></textarea>
+                <p class="field-count" id="rules-count"></p>
+                <p class="field-label rules__limits-title" id="rules-limits-title" data-i18n="rules.limitsTitle"></p>
+                <div class="rules__limits" id="rules-limits" role="group" aria-labelledby="rules-limits-title"></div>
+                <p class="row__body rules__changed" id="rules-changed"></p>
+                <p class="row__body rules__who" id="rules-who"></p>
+                <div class="actions rules__actions" id="rules-actions" hidden>
+                  <button class="btn btn--primary" type="button" id="rules-save" data-i18n="rules.save"></button>
+                </div>
+                <p class="message" id="rules-message" role="status" hidden></p>
+              </div>
+            </section>
+
             <h2 class="section-title" id="leaves-title" data-i18n="leaves.title"></h2>
             <section class="leaves" aria-labelledby="leaves-title">
               <p class="leaves__intro" data-i18n="leaves.intro"></p>
@@ -735,6 +757,7 @@
   <script src="pages.js"></script>
   <script src="setup.js"></script>
   <script src="readyTeams.js"></script>
+  <script src="masterRules.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

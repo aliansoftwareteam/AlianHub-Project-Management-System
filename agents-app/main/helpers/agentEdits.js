@@ -4,6 +4,10 @@ const NAME_MAX = 80;
 const DESCRIPTION_MAX = 1000;
 const SKILLS_MAX = 20;
 const TEAM_DESCRIPTION_MAX = 500;
+const RULES_WORDS_MAX = 4000;
+const LIMIT_KINDS = Object.freeze(['read', 'files', 'read_apps', 'comment', 'draft', 'tasks', 'send', 'delete']);
+const READ_LIMITS = new Set(['read', 'files', 'read_apps']);
+const LIMIT_CHOICES = Object.freeze(['self', 'ask', 'never']);
 const SKILL_KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/i;
 const ACTIONS_MAX = 40;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
@@ -69,4 +73,14 @@ const teamSaveOf = (body) => {
   };
 };
 
-module.exports = { NAME_MAX, DESCRIPTION_MAX, SKILLS_MAX, TEAM_DESCRIPTION_MAX, agentPatchOf, teamPatchOf, teamSaveOf };
+/* The workspace's master rules as the window may send them, checked as AlianHub checks them; null when anything is wrong. A read cannot wait for a yes, so it has no "ask". */
+const masterRulesOf = (body) => {
+  if (!body || typeof body !== 'object' || typeof body.words !== 'string' || body.words.trim().length > RULES_WORDS_MAX) return null;
+  const { limits } = body;
+  if (!limits || typeof limits !== 'object' || Array.isArray(limits)) return null;
+  const entries = Object.entries(limits);
+  const valid = entries.every(([kind, choice]) => LIMIT_KINDS.includes(kind) && LIMIT_CHOICES.includes(choice) && !(READ_LIMITS.has(kind) && choice === 'ask'));
+  return valid ? { words: body.words.trim(), limits: Object.fromEntries(entries) } : null;
+};
+
+module.exports = { NAME_MAX, DESCRIPTION_MAX, SKILLS_MAX, TEAM_DESCRIPTION_MAX, RULES_WORDS_MAX, LIMIT_KINDS, agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf };

@@ -1,5 +1,5 @@
 (() => {
-  const { TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText, ReadyTeams } = window;
+  const { TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText, ReadyTeams, MasterRules } = window;
   let strings = {};
   let current = null;
   let view = null;
@@ -661,6 +661,78 @@
     if (saved && saved.skillsCantRun) return say(message, 'agent.skillsBroken');
     if (saved && saved.status === 403) return say(message, 'agent.saveRefused');
     return say(message, 'agent.saveFailed');
+  };
+
+  /* Settings: the workspace's master rules. Owners and admins change them here or in AlianHub; everyone else reads them. */
+  let rulesKept = null;
+  let rulesSaving = false;
+
+  const rulesLimitsNow = () => Object.fromEntries(MasterRules.KINDS.map((kind) => [kind, byId(`rules-limit-${kind}`).value]));
+
+  const renderRulesForm = () => {
+    byId('rules-count').textContent = t('rules.count', { count: byId('rules-words').value.length, max: MasterRules.WORDS_MAX });
+    byId('rules-save').disabled = rulesSaving || !MasterRules.changed(rulesKept, byId('rules-words').value, rulesLimitsNow());
+  };
+
+  const buildRuleLimits = () => byId('rules-limits').replaceChildren(...MasterRules.KINDS.map((kind) => el('div', { className: 'row' }, [
+    el('label', { className: 'row__title rules__kind', for: `rules-limit-${kind}`, text: t(`choices.kinds.${kind}.title`) }),
+    el('select', { className: 'select', id: `rules-limit-${kind}` }, MasterRules.choicesFor(kind).map((choice) => el('option', { value: choice, text: t(`rules.choices.${choice}`) }))),
+  ])));
+
+  const rulesChangedLine = (rules) => {
+    if (!rules.updatedAt) return t('rules.neverChanged');
+    const when = new Date(rules.updatedAt).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    return rules.updatedBy ? t('rules.changedBy', { name: rules.updatedBy.name, when }) : t('rules.changedAt', { when });
+  };
+
+  const showRules = (rules) => {
+    rulesKept = { words: rules.words, limits: MasterRules.limitsOf(rules.limits) };
+    byId('rules-trouble').hidden = true;
+    byId('rules-body').hidden = false;
+    byId('rules-words').value = rules.words;
+    byId('rules-words').readOnly = !rules.mayChange;
+    MasterRules.KINDS.forEach((kind) => {
+      const select = byId(`rules-limit-${kind}`);
+      select.value = rulesKept.limits[kind];
+      select.disabled = !rules.mayChange;
+    });
+    byId('rules-changed').textContent = rulesChangedLine(rules);
+    byId('rules-who').textContent = t(rules.mayChange ? 'rules.youCanChange' : 'rules.readOnly');
+    byId('rules-actions').hidden = !rules.mayChange;
+    renderRulesForm();
+  };
+
+  const loadRules = async () => {
+    const answer = await window.agents.masterRules();
+    if (rulesSaving) return;
+    if (!answer || answer.outcome !== 'ok' || !answer.rules) {
+      rulesKept = null;
+      byId('rules-body').hidden = true;
+      byId('rules-trouble').hidden = false;
+      byId('rules-trouble-text').textContent = t('rules.loadFailed');
+      return;
+    }
+    showRules(answer.rules);
+  };
+
+  const rulesEdited = () => MasterRules.changed(rulesKept, byId('rules-words').value, rulesLimitsNow());
+
+  const saveRules = async () => {
+    const message = byId('rules-message');
+    const words = byId('rules-words').value;
+    if (words.trim().length > MasterRules.WORDS_MAX) return say(message, 'rules.tooLong', { max: MasterRules.WORDS_MAX });
+    if (!rulesEdited()) return say(message, 'rules.nothingChanged');
+    rulesSaving = true;
+    renderRulesForm();
+    say(message, 'rules.saving');
+    const saved = await window.agents.saveMasterRules({ words, limits: rulesLimitsNow() });
+    rulesSaving = false;
+    if (saved && saved.outcome === 'ok' && saved.rules) {
+      showRules(saved.rules);
+      return say(message, 'rules.saved');
+    }
+    renderRulesForm();
+    return say(message, saved && saved.status === 403 ? 'rules.saveRefused' : 'rules.saveFailed');
   };
 
   /* Settings: earlier versions and the support file. */
@@ -2065,7 +2137,10 @@
       if (here) node.setAttribute('aria-current', 'page');
       else node.removeAttribute('aria-current');
     });
-    if (next === 'settings') renderCopies();
+    if (next === 'settings') {
+      renderCopies();
+      if (before !== 'settings') loadRules();
+    }
     if (next === 'needs') needsNote = null;
     if (current) render(current);
     if (next === 'apps') loadApps();
@@ -2258,6 +2333,10 @@
     });
     on('agent-edit', () => openEdit());
     on('agent-edit-cancel', () => closeEdit());
+    byId('rules-words').addEventListener('input', renderRulesForm);
+    byId('rules-limits').addEventListener('change', renderRulesForm);
+    on('rules-save', () => saveRules());
+    on('rules-retry', () => loadRules());
     byId('agent-edit-form').addEventListener('submit', (event) => {
       event.preventDefault();
       saveEdit();
@@ -2379,6 +2458,7 @@
     strings = await window.agents.strings();
     document.documentElement.lang = 'en';
     fillStaticText();
+    buildRuleLimits();
     Icons.fill();
     renderExamples();
     wire();
@@ -2388,6 +2468,9 @@
       if (!PAGES[page] || !current || current.phase !== 'connected' || !current.setupDone) return;
       if (page === 'team' && jobTeam()) viewTeamId = null;
       go(page);
+    });
+    window.agents.onMasterRulesChanged(() => {
+      if (view === 'settings' && !rulesSaving && !rulesEdited()) loadRules();
     });
     window.agents.onTryOut((snapshot) => {
       if (current) current = { ...current, tryOut: snapshot };

@@ -298,6 +298,33 @@
       "not_offered": "Nothing like this is switched on in your AlianHub"
     }
   },
+  "rules": {
+    "title": "Master rules",
+    "intro": "Every agent reads these rules first, and AlianHub holds every agent to the limits below. An agent’s own settings can be stricter, never looser.",
+    "wordsLabel": "Rules every agent reads first",
+    "wordsPlaceholder": "For example: Never share one client’s details with another client.",
+    "count": "{count} of {max} characters",
+    "limitsTitle": "What agents may do",
+    "choices": {
+      "self": "Allowed",
+      "ask": "Ask first",
+      "never": "Never"
+    },
+    "changedBy": "Changed by {name} on {when}.",
+    "changedAt": "Changed on {when}.",
+    "neverChanged": "Nobody has set master rules yet.",
+    "youCanChange": "You can change these for the whole workspace.",
+    "readOnly": "Only an owner or admin can change these.",
+    "save": "Save master rules",
+    "saving": "Saving…",
+    "saved": "Saved. Every agent follows them from its next step.",
+    "nothingChanged": "Nothing has changed.",
+    "tooLong": "The rules can be at most {max} characters.",
+    "saveRefused": "Only an owner or admin can change the master rules.",
+    "saveFailed": "The master rules weren’t saved. Try again.",
+    "loadFailed": "Couldn’t read the master rules. Check that you’re signed in to AlianHub, then try again.",
+    "retry": "Try again"
+  },
   "settings": {
     "title": "Settings",
     "brain": "Their brain",

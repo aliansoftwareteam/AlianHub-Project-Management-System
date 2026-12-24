@@ -134,6 +134,8 @@ h1, h2, h3 { font-weight: 500; }
 
 .field:disabled, .select:disabled { cursor: not-allowed; opacity: 0.5; }
 
+.field[readonly] { background: var(--surface-muted); border-bottom-color: var(--line-strong); }
+
 .field { flex: 1; min-width: 0; }
 
 .field::placeholder { color: var(--ink-3); }
@@ -1335,6 +1337,20 @@ button.app-tile:hover { border-color: var(--line-strong); }
 .leaves__list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--ink-2); }
 
 .copies { list-style: none; margin: 8px 0; padding: 0; max-height: 360px; overflow-y: auto; }
+
+.rules__body { padding: 14px 0 16px; }
+
+.rules__trouble { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 0 16px; }
+
+.rules__trouble .message { flex: 1; margin: 0; }
+
+.rules__limits-title { margin: 16px 0 0; }
+
+.rules__limits .row { min-height: 48px; padding: 6px 0; }
+
+.rules__kind { flex: 1; min-width: 0; }
+
+.rules__changed, .rules__who { margin: 8px 0 0; }
 
 .copy { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 
