@@ -111,7 +111,7 @@ let state = {
   startWithWindowsApplies: app.isPackaged,
   signing: app.isPackaged ? 'checking' : 'development',
   version: app.getVersion(),
-  claude: { phase: 'checking', version: null, method: null, installFailed: false },
+  claude: { phase: 'checking', version: null, method: null, plan: null, installFailed: false, signOutFailed: false },
   jobs: { phase: 'off', restingUntil: null, restReason: null, paused: false, runId: null, agentName: null, lastStop: null, team: null, waiting: [], trouble: null, wokeAt: null, lastEnd: null },
   folder: { path: null, short: '', isDefault: true, ok: false, reason: null, cloud: null },
   agents: { phase: 'idle', list: [] },
@@ -1066,6 +1066,10 @@ ipcMain.handle('agents:claude-check', (event) => (fromOwnWindow(event) ? claude.
 ipcMain.handle('agents:claude-install', (event, agreed) => {
   if (!fromOwnWindow(event) || agreed !== true) return null;
   return claude.install({ agreed: true }).then(() => jobLoop.check()).catch((error) => log.error(`installing Claude failed: ${error.message}`));
+});
+ipcMain.handle('agents:claude-sign-out', (event) => {
+  if (!fromOwnWindow(event)) return null;
+  return claude.signOut().then(() => jobLoop.check()).catch((error) => log.error(`signing Claude out failed: ${error.message}`));
 });
 ipcMain.handle('agents:claude-sign-in', (event, way) => {
   if (!fromOwnWindow(event) || !['claude', 'console', 'sso'].includes(way)) return null;

@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('agents', {
   setStartWithWindows: (enabled) => ipcRenderer.invoke('agents:set-start-with-windows', enabled === true),
   claudeCheck: () => ipcRenderer.invoke('agents:claude-check'),
   claudeInstall: (agreed) => ipcRenderer.invoke('agents:claude-install', agreed === true),
+  claudeSignOut: () => ipcRenderer.invoke('agents:claude-sign-out'),
   claudeSignIn: (way) => ipcRenderer.invoke('agents:claude-sign-in', String(way || 'claude')),
   renameComputer: (name) => ipcRenderer.invoke('agents:rename-computer', String(name || '')),
   refreshTeams: () => ipcRenderer.invoke('agents:teams-refresh'),

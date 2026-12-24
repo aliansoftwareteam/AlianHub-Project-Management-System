@@ -456,12 +456,20 @@
           <div class="settings__col">
             <h2 class="section-title" id="brain-title" data-i18n="settings.brain"></h2>
             <section class="panel" aria-labelledby="brain-title">
-              <div class="row">
+              <div class="row row--wrap">
                 <div class="row__text">
                   <span class="row__title" data-i18n="settings.claude"></span>
-                  <span class="row__body" id="settings-claude"></span>
+                  <span class="row__body" id="settings-claude" role="status"></span>
+                  <span class="message message--error" id="settings-claude-error" role="alert" hidden></span>
                 </div>
-                <button class="btn" type="button" id="settings-claude-sign-in" hidden data-i18n="settings.claudeSignIn"></button>
+                <button class="btn" type="button" id="settings-claude-action" hidden></button>
+                <div class="confirm confirm--light" id="claude-ask" role="group" aria-labelledby="claude-ask-text" hidden>
+                  <p id="claude-ask-text"></p>
+                  <div class="actions">
+                    <button class="btn" type="button" id="claude-ask-yes"></button>
+                    <button class="btn" type="button" id="claude-ask-no"></button>
+                  </div>
+                </div>
               </div>
               <div class="row">
                 <div class="row__text">

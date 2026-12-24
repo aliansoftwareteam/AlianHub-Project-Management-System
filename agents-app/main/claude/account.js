@@ -8,6 +8,14 @@ const SIGN_IN_WAYS = Object.freeze({ claude: [], console: ['--console'], sso: ['
  * provider), is let through: a refusal at work time is still caught by the stream parser. */
 const PLANS_WITHOUT_CLAUDE_CODE = /^(free|claude_free|none)$/i;
 
+const PLAN_NAMES = Object.freeze({ pro: 'Pro', max: 'Max', team: 'Team', enterprise: 'Enterprise' });
+
+/* The plan's name as Claude writes it, from what `claude auth status` reports, or null when it doesn't say. */
+const planName = (plan) => {
+  const found = /(?:^|[^a-z])(pro|max|team|enterprise)(?![a-z])/i.exec(String(plan || ''));
+  return found ? PLAN_NAMES[found[1].toLowerCase()] : null;
+};
+
 /* Only what the app needs is kept: never the e-mail address, organisation or folders it reports. */
 const readStatus = (text) => {
   let parsed;
@@ -28,6 +36,12 @@ const signInStatus = async (bin, { execFileImpl = execFile } = {}) => {
   return readStatus(out.stdout);
 };
 
+/* Claude Code's own sign-out. It signs out this Windows user, Claude Code in a terminal too. */
+const signOutClaude = async (bin, { execFileImpl = execFile } = {}) => {
+  const out = await run(execFileImpl, bin, ['auth', 'logout'], STATUS_TIMEOUT_MS);
+  return { ok: out.ok };
+};
+
 /* Claude's own sign-in, in its own window; the app never sees what is typed there. */
 const openSignIn = (bin, { way = 'claude', spawnImpl = spawn } = {}) => new Promise((resolve) => {
   const args = ['auth', 'login', ...(SIGN_IN_WAYS[way] || SIGN_IN_WAYS.claude)];
@@ -42,4 +56,4 @@ const openSignIn = (bin, { way = 'claude', spawnImpl = spawn } = {}) => new Prom
   child.on('exit', (code) => resolve({ ok: code === 0, code }));
 });
 
-module.exports = { SIGN_IN_WAYS, PLANS_WITHOUT_CLAUDE_CODE, readStatus, signInStatus, openSignIn };
+module.exports = { SIGN_IN_WAYS, PLANS_WITHOUT_CLAUDE_CODE, planName, readStatus, signInStatus, signOutClaude, openSignIn };

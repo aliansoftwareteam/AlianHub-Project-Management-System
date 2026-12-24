@@ -58,6 +58,7 @@
   const say = (node, key, params) => showMessage(node, key ? { key, params } : null);
 
   let askingInstall = false;
+  let claudeAsking = null;
   let renaming = false;
   let askingStop = false;
   let askingSignOut = false;
@@ -88,8 +89,46 @@
     byId('claude-recheck').hidden = !['noPlan', 'signingIn'].includes(phase);
     byId('claude-ways').hidden = !['signedOut', 'noPlan'].includes(phase);
     byId('claude-connected').hidden = phase !== 'ready';
-    byId('settings-claude').textContent = phase === 'ready' ? t('settings.claudeReady') : claudeStatus(claude);
-    byId('settings-claude-sign-in').hidden = !['signedOut', 'noPlan'].includes(phase);
+    renderClaudeRow(claude);
+  };
+
+  /* Settings › Claude: where you stand, and the one thing to press for it. */
+  const CLAUDE_ROW = Object.freeze({
+    checking: { body: 'connect.claude.checking' },
+    installing: { body: 'connect.claude.installing' },
+    notFound: { body: 'settings.claudeMissing', button: 'settings.claudeInstall', ask: 'install' },
+    signedOut: { body: 'settings.claudeSignedOut', button: 'settings.claudeSignIn', main: true, run: () => window.agents.claudeSignIn('claude') },
+    signingIn: { body: 'settings.claudeSigningIn', button: 'settings.claudeCheckAgain', run: () => window.agents.claudeCheck() },
+    noPlan: { body: 'settings.claudeNoPlan', button: 'settings.claudeOtherAccount', run: () => window.agents.claudeSignIn('claude') },
+    ready: { button: 'settings.claudeSignOut', ask: 'signOut' },
+  });
+  const CLAUDE_ASKS = Object.freeze({
+    install: { text: 'connect.claude.installAsk', yes: 'connect.claude.installYes', no: 'connect.claude.installNo', danger: false, run: () => window.agents.claudeInstall(true) },
+    signOut: { text: 'settings.claudeSignOutAsk', yes: 'settings.claudeSignOutYes', no: 'settings.claudeSignOutNo', danger: true, run: () => window.agents.claudeSignOut() },
+  });
+
+  const claudeRowBody = (claude, row) => {
+    if (claude.phase === 'ready') return claude.plan ? t('settings.claudeReadyPlan', { plan: claude.plan }) : t('settings.claudeReady');
+    if (claude.phase === 'notFound' && claude.installFailed) return t('connect.claude.installFailed');
+    return t(row.body);
+  };
+
+  const renderClaudeRow = (claude = {}) => {
+    const row = CLAUDE_ROW[claude.phase] || CLAUDE_ROW.checking;
+    if (claudeAsking && row.ask !== claudeAsking) claudeAsking = null;
+    byId('settings-claude').textContent = claudeRowBody(claude, row);
+    say(byId('settings-claude-error'), claude.phase === 'ready' && claude.signOutFailed ? 'settings.claudeSignOutFailed' : null);
+    const action = byId('settings-claude-action');
+    action.hidden = !row.button || Boolean(claudeAsking);
+    action.textContent = row.button ? t(row.button) : '';
+    action.className = row.main ? 'btn btn--primary' : 'btn';
+    const ask = claudeAsking ? CLAUDE_ASKS[claudeAsking] : null;
+    byId('claude-ask').hidden = !ask;
+    if (!ask) return;
+    byId('claude-ask-text').textContent = t(ask.text);
+    byId('claude-ask-yes').textContent = t(ask.yes);
+    byId('claude-ask-yes').className = ask.danger ? 'btn btn--danger' : 'btn btn--primary';
+    byId('claude-ask-no').textContent = t(ask.no);
   };
 
   const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -1699,7 +1738,28 @@
       byId('claude-install').focus();
     });
     on('claude-sign-in', () => window.agents.claudeSignIn('claude'));
-    on('settings-claude-sign-in', () => window.agents.claudeSignIn('claude'));
+    on('settings-claude-action', () => {
+      const row = CLAUDE_ROW[current.claude && current.claude.phase];
+      if (!row) return;
+      if (row.ask) {
+        claudeAsking = row.ask;
+        renderClaudeRow(current.claude);
+        byId('claude-ask-no').focus();
+        return;
+      }
+      if (row.run) row.run();
+    });
+    on('claude-ask-no', () => {
+      claudeAsking = null;
+      renderClaudeRow(current.claude);
+      byId('settings-claude-action').focus();
+    });
+    on('claude-ask-yes', () => {
+      const ask = CLAUDE_ASKS[claudeAsking];
+      claudeAsking = null;
+      renderClaudeRow(current.claude);
+      if (ask) ask.run();
+    });
     on('way-console', () => window.agents.claudeSignIn('console'));
     on('way-sso', () => window.agents.claudeSignIn('sso'));
     on('claude-recheck', () => window.agents.claudeCheck());

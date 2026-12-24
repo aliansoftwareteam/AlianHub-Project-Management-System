@@ -1,5 +1,5 @@
 const { findClaude } = require('./find');
-const { signInStatus, openSignIn } = require('./account');
+const { signInStatus, signOutClaude, openSignIn, planName } = require('./account');
 const { createInstaller } = require('./install');
 
 const READY_CACHE_MS = 30 * 1000;
@@ -7,12 +7,12 @@ const PHASE = Object.freeze({ CHECKING: 'checking', NOT_FOUND: 'notFound', INSTA
 
 /* Claude Code on this PC: found or not, signed in or not, and whether its plan can do jobs. */
 const createClaude = ({
-  find = findClaude, status = signInStatus, signIn = openSignIn, installer = createInstaller(),
+  find = findClaude, status = signInStatus, signIn = openSignIn, signOut = signOutClaude, installer = createInstaller(),
   now = Date.now, onChange = () => {}, log = () => {},
 } = {}) => {
   let bin = null;
   let checkedAt = 0;
-  let state = { phase: PHASE.CHECKING, version: null, method: null, installFailed: false };
+  let state = { phase: PHASE.CHECKING, version: null, method: null, plan: null, installFailed: false, signOutFailed: false };
 
   const set = (patch) => {
     state = { ...state, ...patch };
@@ -25,13 +25,13 @@ const createClaude = ({
     checkedAt = now();
     if (!found.found) {
       bin = null;
-      return set({ phase: PHASE.NOT_FOUND, version: null, method: null });
+      return set({ phase: PHASE.NOT_FOUND, version: null, method: null, plan: null });
     }
     bin = found.path;
     const account = await status(bin);
     let phase = PHASE.SIGNED_OUT;
     if (account.signedIn) phase = account.planOk ? PHASE.READY : PHASE.NO_PLAN;
-    return set({ phase, version: found.version, method: account.method, installFailed: false });
+    return set({ phase, version: found.version, method: account.method, plan: account.signedIn ? planName(account.plan) : null, installFailed: false, signOutFailed: false });
   };
 
   const ready = async () => {
@@ -62,7 +62,16 @@ const createClaude = ({
     return refresh();
   };
 
-  return { refresh, ready, install, openSignIn, state: () => ({ ...state }), bin: () => bin };
+  const signOutNow = async () => {
+    if (!bin) await refresh();
+    if (!bin) return { ...state };
+    const out = await signOut(bin).catch(() => ({ ok: false }));
+    if (!out.ok) log('signing Claude out failed');
+    const after = await refresh();
+    return out.ok ? after : set({ signOutFailed: true });
+  };
+
+  return { refresh, ready, install, openSignIn, signOut: signOutNow, state: () => ({ ...state }), bin: () => bin };
 };
 
 module.exports = {
