@@ -6,8 +6,14 @@ jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn(), on: jest.fn()
 jest.mock('../utils/commonFunctions', () => ({ removeCache: jest.fn() }));
 jest.mock('../Config/config', () => ({ myCache: { get: () => undefined, set: () => {}, del: () => {} } }));
 jest.mock('../Config/knownCompany', () => ({ isKnownCompany: async () => true }));
-const mockRole = { of: {} };
-jest.mock('../Config/permissionGuard', () => ({ getRoleType: async (companyId, uid) => (mockRole.of[uid] === undefined ? 3 : mockRole.of[uid]), isPrivileged: (role) => role === 1 || role === 2 }));
+const mockRole = { of: {}, noBuild: new Set() };
+jest.mock('../Config/permissionGuard', () => ({
+    getRoleType: async (companyId, uid) => (mockRole.of[uid] === undefined ? 3 : mockRole.of[uid]),
+    isPrivileged: (role) => role === 1 || role === 2,
+    evaluatePermission: async (companyId, uid, key) => !(mockRole.noBuild.has(uid) && /agents/.test(String(key))),
+    isWritable: (permission) => permission === true || permission === 1 || permission === 2,
+    isReadable: (permission) => permission !== null && permission !== undefined && permission !== 0 && permission !== false,
+}));
 const mockRights = { denied: new Set() };
 jest.mock('../Modules/Agents/permissions', () => ({
     holderMay: jest.fn(async (companyId, actor, action) => (mockRights.denied.has(action) ? { allowed: false, reason: 'permission_denied' } : { allowed: true, reason: '' })),
@@ -107,8 +113,10 @@ describe('GET /api/v2/agents/on-computer', () => {
         expect(r.code).toBe(200);
         const byId = Object.fromEntries(r.body.data.agents.map((a) => [a._id, a]));
         expect(Object.keys(byId).sort()).toEqual([WRITER, MIAS_SHARED, PAUSED_ONE, WAITING_ONE, GONE_ONE].sort());
-        expect(byId[WRITER]).toEqual({ _id: WRITER, name: 'Writer', description: '', role: null, ownerId: ANNA, mine: true, on: true, heldBack: null });
-        expect(byId[MIAS_SHARED]).toMatchObject({ mine: false, on: false, heldBack: null });
+        expect(byId[WRITER]).toEqual({
+            _id: WRITER, name: 'Writer', description: '', role: null, roleName: '', skills: [], ownerId: ANNA, mine: true, on: true, heldBack: null, mayEdit: true, editBlock: null,
+        });
+        expect(byId[MIAS_SHARED]).toMatchObject({ mine: false, on: false, heldBack: null, mayEdit: false, editBlock: 'maker' });
         expect(byId[PAUSED_ONE].heldBack).toBe('paused');
         expect(byId[WAITING_ONE].heldBack).toBe('not_approved');
         expect(byId[GONE_ONE].heldBack).toBe('deleted');
@@ -124,6 +132,46 @@ describe('GET /api/v2/agents/on-computer', () => {
     it('leaves out another person\'s deleted agent that this PC never switched on', async () => {
         agentRow(MIAS_SHARED).deletedStatusKey = 1;
         expect((await onComputer()).body.data.agents.map((a) => a._id)).not.toContain(MIAS_SHARED);
+    });
+});
+
+describe('what each agent on the PC can do, and who may change it (task 139)', () => {
+    afterEach(() => mockRole.noBuild.clear());
+
+    it('names its role and its skills, described from the skill library and each marked on or off, in the list and in the switch answer', async () => {
+        const code = require('../Modules/Agents/skills').all()[0];
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, { key: 'brand-voice', name: 'Brand voice', description: 'Writes in the brand\'s voice.', enabled: true, emits: [] });
+        Object.assign(agentRow(WRITER), {
+            role: 'agency/agency-brand-guardian',
+            skills: [{ key: 'brand-voice', name: 'An old name', enabled: true, actions: ['task.comment'] }, { key: code.slug, name: code.name, enabled: true }, { key: 'not-on', name: 'Not on', enabled: false }],
+        });
+        const writer = (await onComputer()).body.data.agents.find((a) => a._id === WRITER);
+        expect(writer.roleName).toBe('Agency Brand Guardian');
+        expect(writer.skills).toEqual([
+            { key: 'brand-voice', name: 'Brand voice', description: 'Writes in the brand\'s voice.', enabled: true, actions: ['task.comment'] },
+            { key: code.slug, name: code.name, description: code.description, enabled: true },
+            { key: 'not-on', name: 'Not on', description: '', enabled: false },
+        ]);
+        expect((await flip(WRITER, false)).body.data.agent).toEqual({ ...writer, on: false });
+    });
+
+    it('lets the person change the agents they made, and says why not for one someone else made', async () => {
+        const byId = Object.fromEntries((await onComputer()).body.data.agents.map((a) => [a._id, a]));
+        expect(byId[WRITER]).toMatchObject({ mayEdit: true, editBlock: null });
+        expect(byId[MIAS_SHARED]).toMatchObject({ mayEdit: false, editBlock: 'maker' });
+    });
+
+    it('never offers to change a built-in agent here, even to its maker', async () => {
+        agentRow(WRITER).builtIn = true;
+        const writer = (await onComputer()).body.data.agents.find((a) => a._id === WRITER);
+        expect(writer).toMatchObject({ mayEdit: false, editBlock: 'builtIn' });
+    });
+
+    it('says when the person\'s role builds no agents, even for their own', async () => {
+        mockRole.noBuild.add(ANNA);
+        const byId = Object.fromEntries((await onComputer()).body.data.agents.map((a) => [a._id, a]));
+        expect(byId[WRITER]).toMatchObject({ mayEdit: false, editBlock: 'role' });
+        expect(byId[MIAS_SHARED]).toMatchObject({ mayEdit: false, editBlock: 'role' });
     });
 });
 

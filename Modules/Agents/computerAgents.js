@@ -5,6 +5,7 @@ const socketEmitter = require('../../event/socketEventEmitter');
 const audience = require('./agentAudience');
 const agentApproval = require('./agentApproval');
 const runs = require('./runs');
+const abilities = require('./agentAbilities');
 
 // The agents a person's PC offers (PRD F6): each set to run on a computer that the person may use, with this PC's own
 // switch. The person's own agents start on; one shared with them stays off until they say yes.
@@ -34,10 +35,27 @@ const heldBackOf = (agent) => {
     return null;
 };
 
-const viewOf = (computer, agent, userId) => ({
+/* Why the person may not change an agent: their role builds no agents, or someone else made it. */
+const EDIT_BLOCK = Object.freeze({ ROLE: 'role', MAKER: 'maker', BUILT_IN: 'builtIn' });
+
+/* What every view needs once per list: the skill library, and what the person may do with agents. */
+const lookupsFor = async (companyId, userId) => {
+    const access = require('./access');
+    const [library, caller] = await Promise.all([abilities.libraryOf(companyId), access.personOf(companyId, userId)]);
+    return { library, caller, rights: await access.agentRightsOf(companyId, caller) };
+};
+
+const editOf = (agent, { caller, rights }) => {
+    if (agent.builtIn) return { mayEdit: false, editBlock: EDIT_BLOCK.BUILT_IN };
+    if (require('./access').canEditAgent(caller, rights, agent)) return { mayEdit: true, editBlock: null };
+    return { mayEdit: false, editBlock: rights && rights.build ? EDIT_BLOCK.MAKER : EDIT_BLOCK.ROLE };
+};
+
+const viewOf = (computer, agent, userId, lookups) => ({
     _id: String(agent._id), name: agent.name || '', description: agent.description || '', role: agent.role || null,
+    roleName: abilities.roleNameOf(agent.role), skills: abilities.skillsOf(agent, lookups.library, { described: true, withOff: true }),
     ownerId: agent.ownerId ? String(agent.ownerId) : null, mine: isMine(agent, userId),
-    on: isOn(computer, agent, userId), heldBack: heldBackOf(agent),
+    on: isOn(computer, agent, userId), heldBack: heldBackOf(agent), ...editOf(agent, lookups),
 });
 
 /* A deleted agent stays in the list only for its owner, or where this PC had switched it on, so its reason can be shown. */
@@ -48,11 +66,12 @@ const offered = (computer, agent, person) => {
 };
 
 const list = async (companyId, { ownerId, computer }) => {
-    const [rows, person] = await Promise.all([
+    const [rows, person, lookups] = await Promise.all([
         MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ runsOn: runs.RUNS_ON.COMPUTER }, {}, { sort: { createdAt: 1 } }] }, 'find'),
         audience.personOf(companyId, ownerId),
+        lookupsFor(companyId, ownerId),
     ]);
-    return (rows || []).filter((agent) => offered(computer, agent, person)).map((agent) => viewOf(computer, agent, ownerId));
+    return (rows || []).filter((agent) => offered(computer, agent, person)).map((agent) => viewOf(computer, agent, ownerId, lookups));
 };
 
 /* Tells the sockets of everyone who may use the agent, before or after the change, that the list moved. */
@@ -79,7 +98,7 @@ const setSwitch = async (companyId, { ownerId, computer, agentId, on }) => {
     }, 'findOneAndUpdate');
     if (!updated) return { error: require('./computers').REFUSAL.REMOVED, status: 410 };
     require('./computerRuns').tellOwner(companyId, ownerId, NOTE, { agentId: String(agent._id) });
-    return { agent: viewOf(updated, agent, ownerId) };
+    return { agent: viewOf(updated, agent, ownerId, await lookupsFor(companyId, ownerId)) };
 };
 
-module.exports = { NOTE, HELD_BACK, REFUSAL, isOn, heldBackOf, list, setSwitch, tellChanged };
+module.exports = { NOTE, HELD_BACK, EDIT_BLOCK, REFUSAL, isOn, heldBackOf, list, setSwitch, tellChanged };

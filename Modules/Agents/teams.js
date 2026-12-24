@@ -4,6 +4,7 @@ const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries'
 const audience = require('./agentAudience');
 const agentApproval = require('./agentApproval');
 const runs = require('./runs');
+const abilities = require('./agentAbilities');
 
 // A team (PRD F7): one lead and one to five helpers, every one an agent that runs on its owner's computer. A job for
 // the team is one run of the lead; each helper works in it with its own pass and its own rights.
@@ -11,6 +12,7 @@ const runs = require('./runs');
 const NOTE = 'teams.changed';
 const HELPERS = Object.freeze({ MIN: 1, MAX: 5 });
 const NAME_MAX = 60;
+const DESCRIPTION_MAX = 500;
 const FOLDER_MAX = 80;
 const WORDS_MAX = 2000;
 const NEW_AGENTS_MAX = HELPERS.MAX + 1;
@@ -30,7 +32,8 @@ const REFUSAL = Object.freeze({
     FOLDER: `folderName must be up to ${FOLDER_MAX} characters, without < > : " / \\ | ? *.`,
     NEW_AGENTS: `newAgents must be up to ${NEW_AGENTS_MAX} entries of { key, name, description? }, each key once.`,
     NEW_REF: 'The team names a new agent that newAgents does not describe.',
-    NOTHING: 'Send name, leadId, helperIds or folderName.',
+    DESCRIPTION: `description must be up to ${DESCRIPTION_MAX} characters.`,
+    NOTHING: 'Send name, description, leadId, helperIds or folderName.',
     WORDS: `words must say in 1 to ${WORDS_MAX} characters what the team is for.`,
     TEXT: `text must say in 1 to ${WORDS_MAX} characters what the team should do.`,
     WAITING: 'This team waits for an Owner or an Admin to approve its agents.',
@@ -57,6 +60,12 @@ const tellOwner = (companyId, ownerId, teamId) => require('./computerRuns').tell
 const nameOf = (value) => {
     const name = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
     return name && name.length <= NAME_MAX ? name : null;
+};
+
+const descriptionOf = (value) => {
+    if (value === undefined || value === null) return { description: '' };
+    const description = String(value).trim();
+    return description.length <= DESCRIPTION_MAX ? { description } : { error: REFUSAL.DESCRIPTION };
 };
 
 const folderOf = (value) => {
@@ -86,7 +95,10 @@ const agentsById = async (companyId, ids) => {
 
 const heldBackOf = (agent) => (agent ? require('./computerAgents').heldBackOf(agent) : 'deleted');
 
-const memberOf = (agent, id, role) => ({ _id: String(id), name: agent ? agent.name || '' : '', role, heldBack: heldBackOf(agent) });
+const memberOf = (agent, id, role, library) => ({
+    _id: String(id), name: agent ? agent.name || '' : '', role, heldBack: heldBackOf(agent),
+    roleName: agent ? abilities.roleNameOf(agent.role) : '', skills: agent ? abilities.skillsOf(agent, library) : [],
+});
 
 const openJobsOf = async (companyId, teamIds) => {
     if (!teamIds.length) return new Map();
@@ -97,12 +109,15 @@ const openJobsOf = async (companyId, teamIds) => {
 };
 
 const viewsOf = async (companyId, teams) => {
-    const agents = await agentsById(companyId, teams.flatMap((team) => [team.leadId, ...(team.helperIds || [])]));
-    const jobs = await openJobsOf(companyId, teams.map((team) => String(team._id)));
+    const [agents, jobs, library] = await Promise.all([
+        agentsById(companyId, teams.flatMap((team) => [team.leadId, ...(team.helperIds || [])])),
+        openJobsOf(companyId, teams.map((team) => String(team._id))),
+        teams.length ? abilities.libraryOf(companyId) : new Map(),
+    ]);
     return teams.map((team) => {
-        const members = [memberOf(agents.get(String(team.leadId)), team.leadId, 'lead'), ...(team.helperIds || []).map((id) => memberOf(agents.get(String(id)), id, 'helper'))];
+        const members = [memberOf(agents.get(String(team.leadId)), team.leadId, 'lead', library), ...(team.helperIds || []).map((id) => memberOf(agents.get(String(id)), id, 'helper', library))];
         return {
-            _id: String(team._id), name: team.name, ownerId: String(team.ownerId), leadId: String(team.leadId), helperIds: (team.helperIds || []).map(String),
+            _id: String(team._id), name: team.name, description: team.description || '', ownerId: String(team.ownerId), leadId: String(team.leadId), helperIds: (team.helperIds || []).map(String),
             folderName: team.folderName || '', visibility: team.visibility || VISIBILITY.OWNER, createdAt: team.createdAt || null, updatedAt: team.updatedAt || null,
             agents: members, waitingForAdmin: members.some((member) => member.heldBack === require('./computerAgents').HELD_BACK.NOT_APPROVED), openJobs: jobs.get(String(team._id)) || 0,
         };
@@ -199,12 +214,14 @@ const membersOf = async (companyId, req, ownerId, { leadId, helperIds, newAgents
 const create = async (companyId, { req, ownerId, body = {} }) => {
     const name = nameOf(body.name);
     if (!name) return refusal(REFUSAL.NAME, 400, { code: 'name' });
+    const about = descriptionOf(body.description);
+    if (about.error) return refusal(about.error, 400, { code: 'description' });
     const folder = folderOf(body.folderName);
     if (folder.error) return refusal(folder.error, 400, { code: 'folder' });
     const members = await membersOf(companyId, req, ownerId, body);
     if (members.error) return members;
     const saved = await teamQuery(companyId, {
-        ownerId: String(ownerId), name, leadId: members.leadId, helperIds: members.helperIds,
+        ownerId: String(ownerId), name, ...(about.description ? { description: about.description } : {}), leadId: members.leadId, helperIds: members.helperIds,
         folderName: folder.folderName || folderFromName(name), visibility: VISIBILITY.OWNER,
     }, 'save');
     tellOwner(companyId, ownerId, saved._id);
@@ -218,6 +235,11 @@ const update = async (companyId, { req, ownerId, teamId, body = {} }) => {
     if (body.name !== undefined) {
         set.name = nameOf(body.name);
         if (!set.name) return refusal(REFUSAL.NAME, 400, { code: 'name' });
+    }
+    if (body.description !== undefined) {
+        const about = descriptionOf(body.description);
+        if (about.error) return refusal(about.error, 400, { code: 'description' });
+        set.description = about.description;
     }
     if (body.folderName !== undefined) {
         const folder = folderOf(body.folderName);
@@ -262,6 +284,14 @@ const suggestion = (agent, role, why) => (agent
     ? { ref: String(agent._id), agentId: String(agent._id), newKey: null, name: agent.name || '', description: agent.description || '', existing: true, why }
     : { ref: `${NEW_REF}${role.key}`, agentId: null, newKey: role.key, name: role.name, description: role.description, existing: false, why });
 
+/* The person's own words, as far as the description holds, cut after a whole word. */
+const descriptionFromWords = (words) => {
+    const text = words.replace(/\s+/g, ' ').trim();
+    if (text.length <= DESCRIPTION_MAX) return text;
+    const cut = text.slice(0, DESCRIPTION_MAX - 1);
+    return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).trim()}…`;
+};
+
 const teamNameOf = (words) => {
     const firstWords = words.replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ');
     const name = firstWords.slice(0, NAME_MAX).trim();
@@ -292,7 +322,7 @@ const draft = async (companyId, { ownerId, words }) => {
     const kept = helpers.slice(0, HELPERS.MAX);
     const name = teamNameOf(text);
     return {
-        name, folderName: folderFromName(name), lead, helpers: kept,
+        name, description: descriptionFromWords(text), folderName: folderFromName(name), lead, helpers: kept,
         newAgents: [lead, ...kept].filter((member) => !member.existing).map((member) => ({ key: member.newKey, name: member.name, description: member.description })),
     };
 };
@@ -345,4 +375,4 @@ const startJob = async (companyId, { ownerId, teamId, text, taskId }) => {
     return { run, deduplicated };
 };
 
-module.exports = { NOTE, HELPERS, ROLES, REFUSAL, VISIBILITY, list, create, update, remove, draft, forRun, nameOfTeam, basicsOfTeam, startJob, viewOf, ownTeam, usableAgents };
+module.exports = { NOTE, HELPERS, ROLES, REFUSAL, VISIBILITY, DESCRIPTION_MAX, list, create, update, remove, draft, forRun, nameOfTeam, basicsOfTeam, startJob, viewOf, ownTeam, usableAgents };

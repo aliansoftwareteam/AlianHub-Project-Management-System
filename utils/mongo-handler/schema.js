@@ -2419,6 +2419,8 @@ const schema = {
         leadId: { type: String, required: true },
         helperIds: { type: [String], default: undefined, required: true },
         folderName: { type: String, required: false },
+        // What the team is for, up to 500 characters; optional
+        description: { type: String, required: false },
         // 'owner' in v1: only the person who made it sees and uses it
         visibility: { type: String, default: 'owner', required: false },
         deletedAt: { type: Date, required: false },

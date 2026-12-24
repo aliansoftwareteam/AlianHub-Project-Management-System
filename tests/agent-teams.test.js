@@ -204,6 +204,47 @@ describe('GET, PUT and DELETE /teams', () => {
     });
 });
 
+describe('what a team can do (task 139)', () => {
+    const update = (id, body) => call(teamsCtrl.updateTeam, INSIDER, { params: { id }, body });
+
+    it('keeps an optional description of up to 500 characters, given when the team is made and changed later', async () => {
+        const made = await makeTeam(INSIDER, { name: 'Blog team', description: '  Writes our launch posts.  ', leadId: LEAD, helperIds: [WRITER] });
+        expect(made.body.data.team.description).toBe('Writes our launch posts.');
+        const { _id: id } = made.body.data.team;
+        expect((await update(id, { description: 'Writes posts and checks them.' })).body.data.team.description).toBe('Writes posts and checks them.');
+        expect((await update(id, { description: 'x'.repeat(501) })).body).toMatchObject({ status: false, code: 'description' });
+        expect((await call(teamsCtrl.listTeams, INSIDER)).body.data.teams[0].description).toBe('Writes posts and checks them.');
+        expect((await update(id, { description: '' })).body.data.team.description).toBe('');
+        expect((await update(id, { description: 'x'.repeat(500) })).code).toBe(200);
+        expect((await makeTeam(INSIDER, { name: 'Long', description: 'x'.repeat(501), leadId: LEAD, helperIds: [WRITER] })).body).toMatchObject({ status: false, code: 'description' });
+        expect((await team({ name: 'No words' })).description).toBe('');
+    });
+
+    it('gives each member its role and the skills that are on, named from the skill library', async () => {
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, { key: 'brand-voice', name: 'Brand voice', description: 'Writes in the brand\'s voice.', enabled: true, emits: [] });
+        Object.assign(agentRows().find((a) => String(a._id) === LEAD), { role: 'agency/agency-brand-guardian', skills: [{ key: 'brand-voice', name: 'Old', enabled: true }, { key: 'not-on', name: 'Not on', enabled: false }] });
+        Object.assign(agentRows().find((a) => String(a._id) === WRITER), { skills: [{ key: 'brand-voice', name: 'Brand voice', enabled: true }] });
+        const t = await team();
+        expect(t.agents).toEqual([
+            expect.objectContaining({ _id: LEAD, role: 'lead', roleName: 'Agency Brand Guardian', skills: [{ key: 'brand-voice', name: 'Brand voice' }] }),
+            expect.objectContaining({ _id: WRITER, role: 'helper', roleName: '', skills: [{ key: 'brand-voice', name: 'Brand voice' }] }),
+            expect.objectContaining({ _id: CHECKER, role: 'helper', roleName: '', skills: [] }),
+        ]);
+    });
+
+    it('suggests the person\'s own words as the description, cut after a whole word when they are long', async () => {
+        const short = await call(teamsCtrl.draftTeam, INSIDER, { body: { words: 'Plan,  write and check a blog post about our launch' } });
+        expect(short.body.data.description).toBe('Plan, write and check a blog post about our launch');
+        const words = `Write a post ${'about our launch '.repeat(40)}`.trim();
+        const long = (await call(teamsCtrl.draftTeam, INSIDER, { body: { words } })).body.data.description;
+        expect(long.length).toBeLessThanOrEqual(500);
+        expect(long.endsWith('…')).toBe(true);
+        const kept = long.slice(0, -1);
+        expect(words.startsWith(kept)).toBe(true);
+        expect(words.charAt(kept.length)).toBe(' ');
+    });
+});
+
 describe('POST /teams/draft', () => {
     it('suggests from the person\'s words and saves nothing', async () => {
         const before = { agents: agentRows().length, teams: teamRows().length };
