@@ -75,6 +75,8 @@
                         </div>
                     </section>
 
+                    <WorkspaceMasterRules />
+
                     <WorkspaceDoneCheck :privileged="privileged" />
 
                     <WorkspaceConnectedPause :privileged="privileged" />
@@ -541,6 +543,7 @@ import AiSidebar from "./AiSidebar.vue";
 import AccountAttribution from "./AccountAttribution.vue";
 import ConnectedApps from "./ConnectedApps.vue";
 import WorkspaceDoneCheck from "./WorkspaceDoneCheck.vue";
+import WorkspaceMasterRules from "./WorkspaceMasterRules.vue";
 import WorkspaceConnectedPause from "./WorkspaceConnectedPause.vue";
 import RolePlaybookEditor from "./RolePlaybookEditor.vue";
 import { oauthAvailable } from "@/views/OAuth/oauthShared";
