@@ -223,6 +223,19 @@
 
   const agentList = () => ((current && current.agents && current.agents.list) || []);
 
+  const skillsOn = (agent) => (agent && Array.isArray(agent.skills) ? agent.skills : []).filter((skill) => skill && skill.enabled !== false);
+
+  const skillWords = (skills) => {
+    if (!skills.length) return t('agents.skillsNone');
+    const names = skills.map((skill) => skill.name || skill.key).join(', ');
+    return t(skills.length === 1 ? 'agents.skillsOne' : 'agents.skillsMany', { count: skills.length, names });
+  };
+
+  const abilityLine = (agent) => {
+    const skills = skillWords(skillsOn(agent));
+    return agent.roleName ? t('agents.roleAndSkills', { role: agent.roleName, skills }) : skills;
+  };
+
   const agentCard = (agent, index, { withChoices }) => {
     const id = String(agent._id);
     const nameId = `agent-${id}-name`;
@@ -244,6 +257,7 @@
       el('div', { className: 'agent__text' }, [
         el('h2', { className: 'agent__name', id: nameId, text: agent.name || '' }),
         el('p', { className: 'agent__line', text: agent.description || t('agents.noDescription') }),
+        el('p', { className: 'agent__skills', text: abilityLine(agent) }),
         held || shared ? el('p', { className: 'agent__note', id: noteId, text: held || shared }) : null,
         el('p', { className: 'agent__error', id: `agent-${id}-error`, role: 'alert', hidden: true }),
       ]),
@@ -368,6 +382,16 @@
     byId('agent-name').textContent = agent.name || '';
     byId('choices-title').textContent = t('choices.title', { name: agent.name || '' });
     byId('agent-summary').textContent = loadedChoices ? t('choices.summary', choiceCounts()) : '';
+    byId('agent-role').textContent = agent.roleName || '';
+    byId('agent-role').hidden = !agent.roleName;
+    byId('agent-about').textContent = agent.description || '';
+    byId('agent-about').hidden = !agent.description;
+    byId('agent-edit').hidden = !agent.mayEdit || Boolean(editing);
+    byId('agent-edit').setAttribute('aria-label', t('agent.editLabel', { name: agent.name || '' }));
+    const who = !agent.mayEdit && agent.editBlock ? t(`agent.whoEdits.${agent.editBlock}`, { name: agent.name || '' }) : '';
+    byId('agent-edit-who').textContent = who;
+    byId('agent-edit-who').hidden = !who;
+    renderAgentSkills(agent);
     byId('agent-tabs').replaceChildren(...agents.filter((a) => a.mine && a.heldBack !== 'deleted').map((a) => {
       const tab = el('button', {
         className: `agent-tab${String(a._id) === agentId ? ' agent-tab--on' : ''}`, type: 'button',
@@ -422,6 +446,8 @@
   };
 
   const openAgent = async (id) => {
+    if (editing) closeEdit({ focus: false });
+    byId('agent-message').hidden = true;
     agentId = id;
     loadedChoices = null;
     picked = {};
@@ -462,6 +488,179 @@
     }));
     if (!Object.keys(changed).length) return say(byId('choices-message'), 'choices.saved');
     return afterSave(await window.agents.saveChoices(agentId, changed));
+  };
+
+  const renderAgentSkills = (agent) => {
+    const skills = skillsOn(agent);
+    byId('agent-skills-list').replaceChildren(...skills.map((skill) => el('li', { className: 'agent-skill' }, [
+      el('span', { className: 'agent-skill__name', text: skill.name || skill.key }),
+      skill.description ? el('span', { className: 'agent-skill__body', text: skill.description }) : null,
+    ])));
+    byId('agent-skills-none').hidden = skills.length > 0;
+    byId('agent-skills-count').textContent = String(skills.length);
+    byId('agent-skills-count').hidden = !skills.length;
+  };
+
+  /* Changing an agent goes through AlianHub's own edit, so its rules decide and the change shows there too. */
+  const SKILLS_MAX = 20;
+  const WAITING = ['pending', 'declined'];
+  let editing = null;
+
+  const editedAgent = () => (editing && agentList().find((agent) => String(agent._id) === editing.agentId)) || null;
+  const librarySkill = (key) => (editing && editing.library.find((skill) => skill.key === key)) || null;
+
+  /* AlianHub refuses an edit that names a skill it can't find, or one switched off or waiting there, even one the agent has switched off. */
+  const savable = (key) => {
+    if (!editing || editing.phase !== 'ok') return true;
+    const skill = librarySkill(key);
+    return Boolean(skill) && !skill.retiredAt && skill.enabled !== false && !(skill.approval && WAITING.includes(skill.approval.state));
+  };
+
+  const skillBlock = (key) => {
+    if (!editing || editing.phase !== 'ok') return null;
+    const skill = librarySkill(key);
+    if (skill && skill.approval && skill.approval.state === 'pending') return 'pending';
+    if (!savable(key)) return skill ? 'off' : 'cantRun';
+    return skill.unavailable ? 'cantRun' : null;
+  };
+
+  const newlyOn = () => [...editing.on].filter((key) => !editing.namedKeys.has(key));
+
+  const whyNot = (key) => {
+    if (editing.on.has(key)) return null;
+    const blocked = skillBlock(key);
+    if (blocked) return blocked;
+    return !editing.namedKeys.has(key) && editing.namedKeys.size + newlyOn().length >= SKILLS_MAX ? 'full' : null;
+  };
+
+  const editRows = () => {
+    const named = (editedAgent() || {}).skills || [];
+    const others = editing.library.filter((skill) => !editing.namedKeys.has(skill.key) && !skill.retiredAt && !(skill.approval && skill.approval.state === 'declined'));
+    const row = (skill) => ({ key: skill.key, name: skill.name || skill.key, description: skill.description || (librarySkill(skill.key) || {}).description || '' });
+    return [...named.map(row), ...others.filter((skill) => !skillBlock(skill.key)).map(row), ...others.filter((skill) => skillBlock(skill.key)).map(row)];
+  };
+
+  const skillRow = (row, index) => {
+    const on = editing.on.has(row.key);
+    const why = whyNot(row.key);
+    const ids = { name: `edit-skill-${index}-name`, body: `edit-skill-${index}-body`, why: `edit-skill-${index}-why` };
+    const described = [row.description ? ids.body : null, why ? ids.why : null].filter(Boolean).join(' ');
+    const sw = el('button', {
+      className: 'switch', type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-labelledby': ids.name, 'aria-describedby': described || null, 'data-skill': row.key,
+    }, [el('span', { className: 'switch__knob', 'aria-hidden': 'true' })]);
+    sw.disabled = Boolean(why);
+    sw.addEventListener('click', () => {
+      if (editing.on.has(row.key)) editing.on.delete(row.key);
+      else if (!whyNot(row.key)) editing.on.add(row.key);
+      byId('agent-edit-message').hidden = true;
+      renderEditSkills(row.key);
+    });
+    return el('li', { className: `skill-row${why ? ' skill-row--blocked' : ''}` }, [
+      el('div', { className: 'skill-row__text' }, [
+        el('span', { className: 'skill-row__name', id: ids.name, text: row.name }),
+        row.description ? el('span', { className: 'skill-row__body', id: ids.body, text: row.description }) : null,
+        why ? el('span', { className: 'skill-row__why', id: ids.why, text: t(`agent.skillWhy.${why}`) }) : null,
+      ]),
+      sw,
+    ]);
+  };
+
+  const renderEditSkills = (focusKey) => {
+    if (!editing) return;
+    const rows = editRows();
+    const list = byId('agent-edit-skills');
+    list.replaceChildren(...rows.map(skillRow));
+    list.hidden = !rows.length;
+    byId('agent-edit-skills-count').textContent = t('agent.skillsCount', { count: editing.on.size });
+    let status = '';
+    if (editing.phase === 'loading') status = t('agent.skillsLoading');
+    else if (editing.phase === 'failed') status = t('agent.skillsFailed');
+    byId('agent-edit-status').textContent = status;
+    const again = focusKey ? list.querySelector(`[data-skill="${focusKey}"]`) : null;
+    if (again) again.focus();
+  };
+
+  const renderDescriptionCount = () => {
+    byId('agent-edit-description-count').textContent = t('agent.descriptionCount', { count: byId('agent-edit-description').value.length });
+  };
+
+  const openEdit = async () => {
+    const agent = agentList().find((a) => String(a._id) === agentId);
+    if (!agent || !agent.mayEdit) return;
+    const id = agentId;
+    const named = agent.skills || [];
+    editing = { agentId: id, phase: 'loading', library: [], namedKeys: new Set(named.map((skill) => skill.key)), on: new Set(skillsOn(agent).map((skill) => skill.key)) };
+    byId('choices-part').hidden = true;
+    byId('agent-edit-form').hidden = false;
+    byId('agent-message').hidden = true;
+    byId('agent-edit-message').hidden = true;
+    byId('agent-edit-title').textContent = t('agent.editTitle', { name: agent.name || '' });
+    byId('agent-edit-name').value = agent.name || '';
+    byId('agent-edit-description').value = agent.description || '';
+    renderDescriptionCount();
+    renderEditSkills();
+    renderAgentHero();
+    byId('agent-edit-title').focus();
+    const answer = await window.agents.listSkills();
+    if (!editing || editing.agentId !== id) return;
+    editing.phase = answer && answer.outcome === 'ok' ? 'ok' : 'failed';
+    editing.library = (answer && Array.isArray(answer.skills) ? answer.skills : []).filter((skill) => skill && typeof skill.key === 'string');
+    renderEditSkills();
+  };
+
+  const closeEdit = ({ focus = true } = {}) => {
+    editing = null;
+    byId('agent-edit-form').hidden = true;
+    byId('choices-part').hidden = false;
+    renderAgentHero();
+    if (focus && !byId('agent-edit').hidden) byId('agent-edit').focus();
+  };
+
+  const skillsToSend = (agent) => {
+    const kept = (agent.skills || []).filter((skill) => editing.on.has(skill.key) || savable(skill.key))
+      .map((skill) => ({ key: skill.key, name: skill.name || skill.key, enabled: editing.on.has(skill.key), ...(Array.isArray(skill.actions) ? { actions: skill.actions } : {}) }));
+    const added = newlyOn().map((key) => ({ key, name: (librarySkill(key) || {}).name || key, enabled: true }));
+    return [...kept, ...added];
+  };
+
+  const sameKeys = (a, b) => [...a].sort().join('\n') === [...b].sort().join('\n');
+
+  const saveEdit = async () => {
+    const agent = editedAgent();
+    if (!agent) return undefined;
+    const message = byId('agent-edit-message');
+    const name = byId('agent-edit-name').value.replace(/\s+/g, ' ').trim();
+    const description = byId('agent-edit-description').value.trim();
+    if (!name || name.length > 80) {
+      byId('agent-edit-name').focus();
+      return say(message, 'agent.nameEmpty');
+    }
+    if (description.length > 1000) {
+      byId('agent-edit-description').focus();
+      return say(message, 'agent.descriptionLong');
+    }
+    const body = {};
+    if (name !== agent.name) body.name = name;
+    if (description !== (agent.description || '')) body.description = description;
+    if (!sameKeys(editing.on, skillsOn(agent).map((skill) => skill.key))) body.skills = skillsToSend(agent);
+    if (!Object.keys(body).length) return say(message, 'agent.nothingChanged');
+    const id = editing.agentId;
+    byId('agent-edit-save').disabled = true;
+    say(message, 'agent.saving');
+    const saved = await window.agents.updateAgent(id, body);
+    byId('agent-edit-save').disabled = false;
+    if (!editing || editing.agentId !== id) return undefined;
+    if (saved && saved.outcome === 'ok') {
+      let key = 'agent.saved';
+      if (saved.pendingRevision) key = 'agent.savedWaits';
+      else if (saved.waitsForApproval) key = 'agent.savedNotApproved';
+      closeEdit();
+      return say(byId('agent-message'), key);
+    }
+    if (saved && saved.code === 'skill_risk') return say(message, 'agent.skillRisk', { names: (saved.refusedSkills || []).join(', ') });
+    if (saved && saved.skillsCantRun) return say(message, 'agent.skillsBroken');
+    if (saved && saved.status === 403) return say(message, 'agent.saveRefused');
+    return say(message, 'agent.saveFailed');
   };
 
   /* Settings: earlier versions and the support file. */
@@ -572,6 +771,24 @@
     return t('teams.lineReady');
   };
 
+  const teamSkills = (team) => {
+    const seen = new Map();
+    (Array.isArray(team.agents) ? team.agents : []).forEach((member) => (Array.isArray(member.skills) ? member.skills : []).forEach((skill) => {
+      if (skill && skill.key && !seen.has(skill.key)) seen.set(skill.key, skill);
+    }));
+    return [...seen.values()];
+  };
+
+  const countOf = (prefix, count, none) => {
+    if (count === 0 && none) return t(`${prefix}None`);
+    return t(count === 1 ? `${prefix}One` : `${prefix}Many`, { count });
+  };
+
+  const teamCount = (team) => t('team.about.count', {
+    agents: countOf('team.about.agents', (Array.isArray(team.agents) ? team.agents : []).length, false),
+    skills: countOf('team.about.skills', teamSkills(team).length, true),
+  });
+
   const teamCard = (team) => {
     const id = idOf(team);
     const members = Array.isArray(team.agents) ? team.agents : [];
@@ -584,11 +801,13 @@
       working ? el('span', { className: 'pill pill--work', text: line }) : null,
       team.waitingForAdmin ? el('span', { className: 'pill pill--ask', text: t('teams.waitingForAdmin') }) : null,
     ].filter(Boolean);
-    const card = el('button', { className: 'team-card', type: 'button', 'aria-label': t('teams.open', { name: team.name || '', line }) }, [
+    const count = teamCount(team);
+    const card = el('button', { className: 'team-card', type: 'button', 'aria-label': t('teams.openAbout', { label: t('teams.open', { name: team.name || '', line }), count }) }, [
       el('span', { className: 'team-card__crew', 'aria-hidden': 'true' }, crew),
       el('span', { className: 'team-card__name', 'aria-hidden': 'true', text: team.name || '' }),
       working ? null : el('span', { className: 'team-card__line', 'aria-hidden': 'true', text: line }),
       pills.length ? el('span', { className: 'team-card__pills', 'aria-hidden': 'true' }, pills) : null,
+      el('span', { className: 'team-card__count', 'aria-hidden': 'true', text: count }),
     ]);
     card.addEventListener('click', () => {
       viewTeamId = id;
@@ -914,11 +1133,87 @@
     byId('team-to-now').focus();
   };
 
+  /* What this team can do: the description is the team's own and only its owner sees the team, so it can always be changed. */
+  let aboutTeamId = null;
+  let aboutEditing = false;
+
+  const renderTeamAbout = (team) => {
+    const id = team ? idOf(team) : null;
+    if (id !== aboutTeamId) {
+      aboutTeamId = id;
+      aboutEditing = false;
+      byId('team-about-message').hidden = true;
+    }
+    byId('team-about').hidden = !team;
+    if (!team) return;
+    byId('team-about-count').textContent = teamCount(team);
+    const text = byId('team-about-text');
+    text.textContent = team.description || t('team.about.noDescription');
+    text.classList.toggle('team-about__text--none', !team.description);
+    text.hidden = aboutEditing;
+    byId('team-about-edit').hidden = aboutEditing;
+    byId('team-about-form').hidden = !aboutEditing;
+    const members = Array.isArray(team.agents) ? team.agents : [];
+    const key = JSON.stringify([members, team.description]);
+    if (byId('team-about-members').dataset.key === key) return;
+    byId('team-about-members').dataset.key = key;
+    byId('team-about-members').replaceChildren(...[...members.filter((m) => m.role === 'lead'), ...members.filter((m) => m.role !== 'lead')].map((member) => {
+      const place = t(member.role === 'lead' ? 'team.about.lead' : 'team.about.helper');
+      return el('li', { className: 'team-about__member' }, [
+        avatarNode(member.name, { lead: member.role === 'lead', size: 'sm' }),
+        el('span', { className: 'team-about__who' }, [
+          el('span', { className: 'team-about__name', text: member.name || '' }),
+          el('span', { className: 'team-about__role', text: member.roleName ? t('team.about.memberRole', { role: place, roleName: member.roleName }) : place }),
+        ]),
+      ]);
+    }));
+    byId('team-about-skills').replaceChildren(...teamSkills(team).map((skill) => el('li', { className: 'skill-chip', text: skill.name || skill.key })));
+  };
+
+  const aboutTeam = () => teamList().find((item) => idOf(item) === aboutTeamId) || null;
+
+  const openAbout = () => {
+    const team = aboutTeam();
+    if (!team) return;
+    aboutEditing = true;
+    byId('team-about-field').value = team.description || '';
+    byId('team-about-message').hidden = true;
+    renderTeamAbout(team);
+    byId('team-about-field').focus();
+  };
+
+  const closeAbout = () => {
+    aboutEditing = false;
+    renderTeamAbout(aboutTeam());
+    byId('team-about-edit').focus();
+  };
+
+  const saveAbout = async () => {
+    const team = aboutTeam();
+    if (!team) return undefined;
+    const message = byId('team-about-message');
+    const description = byId('team-about-field').value.trim();
+    if (description.length > 500) {
+      byId('team-about-field').focus();
+      return say(message, 'team.about.long');
+    }
+    if (description === (team.description || '')) return closeAbout();
+    byId('team-about-save').disabled = true;
+    say(message, 'team.about.saving');
+    const saved = await window.agents.updateTeam(idOf(team), { description });
+    byId('team-about-save').disabled = false;
+    if (!saved || saved.outcome !== 'ok') return say(message, 'team.about.failed');
+    team.description = description;
+    closeAbout();
+    return say(message, 'team.about.saved');
+  };
+
   const renderTeamPage = () => {
     if (!current) return;
     const jobs = current.jobs || {};
     const connected = current.phase === 'connected' || current.probe;
     const team = teamList().find((item) => idOf(item) === viewTeamId);
+    renderTeamAbout(current.probe ? null : team || teamList().find((item) => idOf(item) === liveTeamId()) || null);
     const showingLive = Boolean(current.probe || (jobTeam() && (!viewTeamId || liveTeamId() === viewTeamId)));
     if (!showingLive && team && (!live || live.runId || live.info.teamId !== viewTeamId)) idleStage(team);
     if (showingLive) syncLive();
@@ -1021,6 +1316,7 @@
     const member = (m) => ({ ...m, renaming: false });
     draft = { name: data.name || '', folderName: data.folderName || '', lead: member(data.lead), helpers: (data.helpers || []).map(member), newAgents: data.newAgents || [] };
     byId('new-name').value = draft.name;
+    byId('new-description').value = data.description || '';
     byId('new-save-message').hidden = true;
     renderDraft('new-name');
     return undefined;
@@ -1028,10 +1324,15 @@
 
   const saveDraft = async () => {
     const name = byId('new-name').value.replace(/\s+/g, ' ').trim();
+    const description = byId('new-description').value.trim();
     const message = byId('new-save-message');
     if (!name || name.length > 60) {
       byId('new-name').focus();
       return say(message, 'newTeam.name');
+    }
+    if (description.length > 500) {
+      byId('new-description').focus();
+      return say(message, 'newTeam.descriptionLong');
     }
     const members = [draft.lead, ...draft.helpers];
     const newAgents = draft.newAgents.map((agent) => {
@@ -1040,12 +1341,13 @@
     }).filter(Boolean);
     byId('new-save').disabled = true;
     say(message, 'newTeam.saving');
-    const saved = await window.agents.saveTeam({ name, folderName: draft.folderName, leadId: draft.lead.ref, helperIds: draft.helpers.map((h) => h.ref), newAgents });
+    const saved = await window.agents.saveTeam({ name, description, folderName: draft.folderName, leadId: draft.lead.ref, helperIds: draft.helpers.map((h) => h.ref), newAgents });
     byId('new-save').disabled = false;
     if (saved && saved.outcome === 'ok') {
       const team = (saved.data && saved.data.team) || {};
       draft = null;
       byId('new-words').value = '';
+      byId('new-description').value = '';
       renderDraft();
       message.hidden = true;
       go('agents');
@@ -1836,6 +2138,19 @@
     byId('new-draft').addEventListener('submit', (event) => {
       event.preventDefault();
       saveDraft();
+    });
+    on('agent-edit', () => openEdit());
+    on('agent-edit-cancel', () => closeEdit());
+    byId('agent-edit-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      saveEdit();
+    });
+    byId('agent-edit-description').addEventListener('input', renderDescriptionCount);
+    on('team-about-edit', () => openAbout());
+    on('team-about-cancel', () => closeAbout());
+    byId('team-about-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      saveAbout();
     });
     byId('at-once').addEventListener('change', (event) => window.agents.setHelpersAtOnce(Number(event.target.value)));
     on('connect-next', () => go('meet'));

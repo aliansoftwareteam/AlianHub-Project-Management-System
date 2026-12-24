@@ -179,6 +179,29 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
 
   const teamAnswer = (res) => ({ outcome: runOutcome(res), status: res.status, code: (res.body && res.body.code) || null, data: dataOf(res) });
 
+  const listSkills = async () => {
+    const res = await authorised('GET', '/api/v2/agents/skills');
+    const skills = res.body && res.body.data;
+    return { outcome: runOutcome(res), skills: Array.isArray(skills) ? skills : [] };
+  };
+
+  /* AlianHub's own agent edit, so its rules decide; a change it holds for an owner or admin comes back as pendingRevision. */
+  const updateAgent = async (agentId, body) => {
+    const res = await authorised('PUT', `/api/v2/agents/${encodeURIComponent(agentId)}`, body);
+    const answer = res.body || {};
+    const data = answer.data || {};
+    const refused = !answer.status;
+    return {
+      outcome: runOutcome(res), status: res.status, code: answer.code || null,
+      pendingRevision: answer.pendingRevision === undefined || answer.pendingRevision === null ? null : Number(answer.pendingRevision),
+      waitsForApproval: !refused && Boolean(data.approval && ['pending', 'declined'].includes(data.approval.state)),
+      refusedSkills: refused && Array.isArray(data.skills) ? data.skills.map((skill) => String((skill && skill.name) || '')).filter(Boolean) : [],
+      skillsCantRun: refused && Array.isArray(data.errors) && data.errors.length > 0,
+    };
+  };
+
+  const updateTeam = async (teamId, body) => teamAnswer(await authorised('PUT', `/api/v2/agents/teams/${encodeURIComponent(teamId)}`, body));
+
   const listTeams = async () => {
     const res = await authorised('GET', '/api/v2/agents/teams');
     const { teams } = dataOf(res);
@@ -269,7 +292,7 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
 
   const identity = () => ({ companyId: companyIdsFromToken(secrets.accessToken())[0] || null, userId: secrets.userId() });
 
-  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listTeams, draftTeam, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, identity };
+  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listSkills, updateAgent, updateTeam, listTeams, draftTeam, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, identity };
 };
 
 module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };

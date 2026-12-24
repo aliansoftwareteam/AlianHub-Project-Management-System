@@ -171,7 +171,50 @@
     },
     "mayDo": "What it may do",
     "mayDoLabel": "What {name} may do",
-    "noDescription": "An agent from your AlianHub."
+    "noDescription": "An agent from your AlianHub.",
+    "skillsNone": "No skills yet",
+    "skillsOne": "1 skill: {names}",
+    "skillsMany": "{count} skills: {names}",
+    "roleAndSkills": "{role} · {skills}"
+  },
+  "agent": {
+    "skillsTitle": "Skills",
+    "noSkills": "No skills yet.",
+    "edit": "Edit",
+    "editLabel": "Edit {name}",
+    "whoEdits": {
+      "maker": "Only the person who made {name}, or an owner or admin, can change it.",
+      "role": "Your role in AlianHub doesn’t let you change agents. An owner or admin can.",
+      "builtIn": "{name} is built into AlianHub and keeps its own settings."
+    },
+    "editTitle": "Change {name}",
+    "editBody": "Saved in AlianHub, so the change shows there too.",
+    "nameLabel": "Name",
+    "descriptionLabel": "What it does",
+    "descriptionCount": "{count} of 1,000 characters",
+    "skillsLabel": "Skills",
+    "skillsCount": "{count} on",
+    "skillsLoading": "Loading AlianHub’s skills…",
+    "skillsFailed": "AlianHub’s skills couldn’t be loaded, so only this agent’s own skills show. You can still switch them off.",
+    "skillWhy": {
+      "off": "Off in AlianHub",
+      "pending": "Waits for approval in AlianHub",
+      "cantRun": "Doesn’t work in this workspace yet",
+      "full": "An agent can have up to 20 skills"
+    },
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Saved. It’s in AlianHub too.",
+    "savedWaits": "Saved. An owner or admin approves it in AlianHub before it’s used.",
+    "savedNotApproved": "Saved. The agent still waits for an owner or admin to approve it in AlianHub.",
+    "nothingChanged": "Nothing changed.",
+    "nameEmpty": "Give the agent a name of up to 80 characters.",
+    "descriptionLong": "What it does can be up to 1,000 characters.",
+    "saveFailed": "It couldn’t be saved. Check your connection and try again.",
+    "saveRefused": "AlianHub didn’t take the change. You can change only the agents you made; an owner or admin can change any agent.",
+    "skillRisk": "Your role doesn’t let an agent use {names}. Ask an owner or admin.",
+    "skillsBroken": "AlianHub says one of these skills doesn’t work right now. Switch it off and save again.",
+    "saving": "Saving…"
   },
   "work": {
     "pauseEveryone": "Pause everyone",
@@ -373,7 +416,8 @@
       "text": "Type what you need done, in up to 2000 characters.",
       "refused": "This team can’t take a job right now. Check its agents in AlianHub.",
       "failed": "Couldn’t give the job. Try again."
-    }
+    },
+    "openAbout": "{label}. {count}"
   },
   "newTeam": {
     "title": "What should your new team do?",
@@ -417,7 +461,9 @@
       "new_ref": "The new agents couldn’t be made. Build the team again.",
       "new_agent": "A new agent couldn’t be made. You may not be allowed to make agents in AlianHub.",
       "failed": "Couldn’t save the team. Try again."
-    }
+    },
+    "descriptionLabel": "What this team is for",
+    "descriptionLong": "What this team is for can be up to 500 characters."
   },
   "team": {
     "back": "All teams",
@@ -484,7 +530,29 @@
     },
     "stageDone": "{name}: done",
     "stageNow": "{name}: now",
-    "stageAhead": "{name}: still to come"
+    "stageAhead": "{name}: still to come",
+    "about": {
+      "title": "What this team can do",
+      "count": "{agents} · {skills}",
+      "agentsOne": "1 agent",
+      "agentsMany": "{count} agents",
+      "skillsNone": "no skills yet",
+      "skillsOne": "1 skill",
+      "skillsMany": "{count} skills",
+      "noDescription": "No description yet. Say what the team is for, so you and AlianHub see it at a glance.",
+      "edit": "Change the description",
+      "descriptionLabel": "What this team is for",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Saved. It’s in AlianHub too.",
+      "failed": "The description couldn’t be saved. Try again.",
+      "long": "The description can be up to 500 characters.",
+      "lead": "Lead",
+      "helper": "Helper",
+      "memberRole": "{role} · {roleName}",
+      "skillsLabel": "Skills of this team",
+      "saving": "Saving…"
+    }
   },
   "wait": {
     "label": "Why your team waits",

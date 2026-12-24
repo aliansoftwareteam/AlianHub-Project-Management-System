@@ -232,6 +232,25 @@
             <ul class="crew" id="team-faces" aria-live="polite"></ul>
           </div>
           <ol class="steps" id="team-steps" data-i18n-label="team.stageLabel"></ol>
+          <section class="team-about" id="team-about" aria-labelledby="team-about-title" hidden>
+            <header class="team-about__head">
+              <h2 class="team-about__title" id="team-about-title" data-i18n="team.about.title"></h2>
+              <span class="team-about__count" id="team-about-count"></span>
+            </header>
+            <p class="team-about__text" id="team-about-text"></p>
+            <button class="btn btn--ghost btn--small team-about__edit" type="button" id="team-about-edit"><svg data-icon="pencil" aria-hidden="true"></svg><span data-i18n="team.about.edit"></span></button>
+            <form class="team-about__form" id="team-about-form" novalidate hidden>
+              <label class="field-label" for="team-about-field" data-i18n="team.about.descriptionLabel"></label>
+              <textarea class="field field--area" id="team-about-field" rows="3" maxlength="500"></textarea>
+              <div class="actions">
+                <button class="btn btn--primary" type="submit" id="team-about-save" data-i18n="team.about.save"></button>
+                <button class="btn" type="button" id="team-about-cancel" data-i18n="team.about.cancel"></button>
+              </div>
+            </form>
+            <p class="message" id="team-about-message" role="status" hidden></p>
+            <ul class="team-about__members" id="team-about-members"></ul>
+            <ul class="team-about__skills" id="team-about-skills" data-i18n-label="team.about.skillsLabel"></ul>
+          </section>
         </div>
         <aside class="talk" aria-labelledby="talk-title">
           <header class="talk__head">
@@ -344,6 +363,8 @@
           <form class="box" id="new-draft" novalidate hidden>
             <label class="field-label" for="new-name" data-i18n="newTeam.nameLabel"></label>
             <div class="field-row"><input class="field" id="new-name" type="text" maxlength="60" spellcheck="false"></div>
+            <label class="field-label draft__about-label" for="new-description" data-i18n="newTeam.descriptionLabel"></label>
+            <textarea class="field field--area draft__about" id="new-description" rows="2" maxlength="500"></textarea>
             <ul class="draft" id="new-members"></ul>
             <p class="card__note" data-i18n="newTeam.notSaved"></p>
             <p class="draft__error" id="new-save-message" role="alert" hidden></p>
@@ -360,21 +381,52 @@
           <div class="agent-hero">
             <span class="agent-hero__face" id="agent-face"></span>
             <p class="agent-hero__name" id="agent-name"></p>
+            <p class="agent-hero__role" id="agent-role" hidden></p>
+            <p class="agent-hero__about" id="agent-about" hidden></p>
             <p class="agent-hero__line" id="agent-summary"></p>
+            <button class="btn btn--small agent-hero__edit" type="button" id="agent-edit" hidden><svg data-icon="pencil" aria-hidden="true"></svg><span data-i18n="agent.edit"></span></button>
+            <p class="agent-hero__note" id="agent-edit-who" hidden></p>
+            <p class="message" id="agent-message" role="status" hidden></p>
           </div>
+          <section class="agent-skills" aria-labelledby="agent-skills-title">
+            <h2 class="agent-skills__title" id="agent-skills-title"><span data-i18n="agent.skillsTitle"></span><span class="pill pill--count" id="agent-skills-count" hidden></span></h2>
+            <ul class="agent-skills__list" id="agent-skills-list"></ul>
+            <p class="agent-skills__none" id="agent-skills-none" data-i18n="agent.noSkills" hidden></p>
+          </section>
         </div>
         <div class="split__main">
-          <h1 class="page__title" id="choices-title" tabindex="-1"></h1>
-          <p class="page__sub" data-i18n="choices.body"></p>
-          <p class="status" id="choices-status" role="status"></p>
-          <form id="choices-form" novalidate hidden>
-            <div class="choices" id="choices-rows"></div>
+          <div id="choices-part">
+            <h1 class="page__title" id="choices-title" tabindex="-1"></h1>
+            <p class="page__sub" data-i18n="choices.body"></p>
+            <p class="status" id="choices-status" role="status"></p>
+            <form id="choices-form" novalidate hidden>
+              <div class="choices" id="choices-rows"></div>
+              <div class="actions actions--save">
+                <button class="btn btn--primary" type="submit" id="choices-save" data-i18n="choices.save"></button>
+                <button class="btn" type="button" id="choices-ask-all" data-i18n="choices.askAll"></button>
+              </div>
+            </form>
+            <p class="message" id="choices-message" role="status" hidden></p>
+          </div>
+          <form class="agent-edit" id="agent-edit-form" novalidate hidden>
+            <h1 class="page__title" id="agent-edit-title" tabindex="-1"></h1>
+            <p class="page__sub" data-i18n="agent.editBody"></p>
+            <div class="panel agent-edit__fields">
+              <label class="field-label" for="agent-edit-name" data-i18n="agent.nameLabel"></label>
+              <div class="field-row"><input class="field" id="agent-edit-name" type="text" maxlength="80" spellcheck="false" autocomplete="off"></div>
+              <label class="field-label" for="agent-edit-description" data-i18n="agent.descriptionLabel"></label>
+              <textarea class="field field--area" id="agent-edit-description" rows="4" maxlength="1000" aria-describedby="agent-edit-description-count"></textarea>
+              <p class="field-count" id="agent-edit-description-count"></p>
+            </div>
+            <h2 class="section-title agent-edit__skills-title" id="agent-edit-skills-title"><span data-i18n="agent.skillsLabel"></span><span class="pill pill--count" id="agent-edit-skills-count"></span></h2>
+            <p class="status" id="agent-edit-status" role="status"></p>
+            <ul class="panel skill-list" id="agent-edit-skills" aria-labelledby="agent-edit-skills-title"></ul>
+            <p class="message" id="agent-edit-message" role="status" hidden></p>
             <div class="actions actions--save">
-              <button class="btn btn--primary" type="submit" id="choices-save" data-i18n="choices.save"></button>
-              <button class="btn" type="button" id="choices-ask-all" data-i18n="choices.askAll"></button>
+              <button class="btn btn--primary" type="submit" id="agent-edit-save" data-i18n="agent.save"></button>
+              <button class="btn" type="button" id="agent-edit-cancel" data-i18n="agent.cancel"></button>
             </div>
           </form>
-          <p class="message" id="choices-message" role="status" hidden></p>
         </div>
       </section>
 

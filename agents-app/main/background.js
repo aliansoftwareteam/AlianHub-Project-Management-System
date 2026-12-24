@@ -38,6 +38,7 @@ const { createSmallWindows } = require('./smallWindows');
 const TeamView = require('../renderer/teamView');
 const ChatText = require('../renderer/chatText');
 const { alianhubLink } = require('./helpers/alianhubLinks');
+const { agentPatchOf, teamPatchOf } = require('./helpers/agentEdits');
 
 const PRODUCT_NAME = strings.app.name;
 const HIDDEN_ARG = '--hidden';
@@ -914,6 +915,26 @@ ipcMain.handle('agents:choose-folder', async (event) => {
   return { ok: true, cloud: check.cloud };
 });
 ipcMain.handle('agents:agents-refresh', (event) => (fromOwnWindow(event) ? loadAgents().catch(() => null) : null));
+ipcMain.handle('agents:skills', async (event) => {
+  if (!fromOwnWindow(event) || state.phase !== 'connected') return { outcome: 'refused', skills: [] };
+  return api.listSkills();
+});
+ipcMain.handle('agents:update-agent', async (event, agentId, body) => {
+  const patch = agentPatchOf(body);
+  if (!fromOwnWindow(event) || state.phase !== 'connected' || !OBJECT_ID.test(String(agentId)) || !patch) return { outcome: 'refused' };
+  const saved = await api.updateAgent(String(agentId), patch);
+  if (saved.outcome === 'ok') loadAgents().then(loadTeams).catch(() => null);
+  else log.warn(`changing an agent failed (${saved.outcome}${saved.code ? ` ${saved.code}` : ''})`);
+  return saved;
+});
+ipcMain.handle('agents:update-team', async (event, teamId, body) => {
+  const patch = teamPatchOf(body);
+  if (!fromOwnWindow(event) || state.phase !== 'connected' || !OBJECT_ID.test(String(teamId)) || !patch) return { outcome: 'refused' };
+  const saved = await api.updateTeam(String(teamId), patch);
+  if (saved.outcome === 'ok') loadTeams().catch(() => null);
+  else log.warn(`changing a team failed (${saved.outcome}${saved.code ? ` ${saved.code}` : ''})`);
+  return saved;
+});
 ipcMain.handle('agents:switch-agent', async (event, agentId, on) => {
   const computerId = settings.get('computerId');
   if (!fromOwnWindow(event) || !OBJECT_ID.test(String(agentId)) || typeof on !== 'boolean' || !computerId) return { ok: false };
@@ -952,6 +973,7 @@ ipcMain.handle('agents:team-save', async (event, body) => {
     leadId: ref(body.leadId) ? body.leadId : '',
     helperIds,
     ...(typeof body.folderName === 'string' ? { folderName: body.folderName.slice(0, 80) } : {}),
+    ...(typeof body.description === 'string' && body.description.trim() ? { description: body.description.trim().slice(0, 500) } : {}),
     ...(newAgents.length ? { newAgents } : {}),
   };
   const saved = await api.saveTeam(clean);

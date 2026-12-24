@@ -555,6 +555,8 @@ h1, h2, h3 { font-weight: 500; }
 
 .agent__note { margin: 2px 0 0; font-size: 12px; font-weight: 500; color: var(--wait); }
 
+.agent__skills { margin: 2px 0 0; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .agent__error { margin: 2px 0 0; font-size: 12px; font-weight: 500; color: var(--bad); }
 
 .agent__switch { grid-column: 3; display: flex; align-items: center; gap: 6px; }
@@ -667,6 +669,44 @@ h1, h2, h3 { font-weight: 500; }
 .team-card__line { font-size: 13px; color: var(--ink-2); }
 
 .team-card__pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.team-card__count { margin-top: auto; padding-top: 6px; font-size: 12px; color: var(--ink-3); }
+
+.team-about { margin-top: 24px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+
+.team-about__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+.team-about__title { margin: 0; font-size: 15px; }
+
+.team-about__count { font-size: 13px; color: var(--ink-2); }
+
+.team-about__text { margin: 8px 0 0; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+
+.team-about__text--none { color: var(--ink-3); }
+
+.team-about__edit { margin-top: 8px; }
+
+.team-about__form { margin-top: 12px; }
+
+.team-about__form .field--area { min-height: 84px; }
+
+.team-about__form .actions { margin-top: 10px; }
+
+.team-about__members { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px 16px; list-style: none; margin: 16px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
+
+.team-about__member { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+.team-about__who { display: flex; flex-direction: column; min-width: 0; }
+
+.team-about__name { font-size: 14px; font-weight: 500; }
+
+.team-about__role { font-size: 12px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.team-about__skills { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 14px 0 0; padding: 0; }
+
+.team-about__skills:empty { display: none; }
+
+.skill-chip { padding: 3px 10px; font-size: 12px; color: var(--ink-2); background: var(--surface-muted); border-radius: 999px; }
 
 .give { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 
@@ -1098,6 +1138,60 @@ th.md__cell { font-weight: 600; background: var(--surface); }
 .agent-hero__name { font-size: 17px; font-weight: 500; margin: 8px 0 0; }
 
 .agent-hero__line { margin: 0; font-size: 13px; color: var(--ink-2); }
+
+.agent-hero__role { margin: 0; font-size: 13px; font-weight: 500; color: var(--accent); }
+
+.agent-hero__about { margin: 4px 0 6px; font-size: 13px; line-height: 1.45; white-space: pre-line; }
+
+.agent-hero__edit { margin-top: 10px; }
+
+.agent-hero__note { margin: 10px 0 0; font-size: 12px; color: var(--ink-3); }
+
+.agent-skills { margin-top: 12px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+
+.agent-skills__title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
+
+.agent-skills__list { list-style: none; margin: 8px 0 0; padding: 0; }
+
+.agent-skill { display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid var(--line); }
+
+.agent-skill:last-child { border-bottom: 0; padding-bottom: 0; }
+
+.agent-skill__name { font-size: 13px; font-weight: 500; }
+
+.agent-skill__body { font-size: 12px; color: var(--ink-2); }
+
+.agent-skills__none { margin: 8px 0 0; font-size: 13px; color: var(--ink-3); }
+
+.agent-edit__fields { margin-top: 16px; padding: 16px 20px; }
+
+.agent-edit__fields .field-row { margin-bottom: 14px; }
+
+.field-count { margin: 4px 0 0; font-size: 12px; color: var(--ink-3); text-align: right; }
+
+.agent-edit__skills-title { display: flex; align-items: center; gap: 8px; }
+
+.skill-list { list-style: none; margin: 0; }
+
+.skill-list[hidden] { display: none; }
+
+.skill-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+
+.skill-row:last-child { border-bottom: 0; }
+
+.skill-row__text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+
+.skill-row__name { font-size: 14px; font-weight: 500; }
+
+.skill-row__body { font-size: 13px; color: var(--ink-2); }
+
+.skill-row__why { margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--wait); }
+
+.skill-row--blocked .skill-row__name { color: var(--ink-2); }
+
+.draft__about-label { margin-top: 14px; }
+
+.draft__about { min-height: 64px; }
 
 .choices { margin-top: 16px; padding: 0 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 
