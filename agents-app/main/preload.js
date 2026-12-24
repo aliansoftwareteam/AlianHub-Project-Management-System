@@ -37,7 +37,7 @@ contextBridge.exposeInMainWorld('agents', {
   checkNow: () => ipcRenderer.invoke('agents:check-now'),
   setHelpersAtOnce: (count) => ipcRenderer.invoke('agents:set-helpers-at-once', Number(count)),
   probeResult: (result) => ipcRenderer.invoke('agents:probe-result', result),
-  talkState: () => ipcRenderer.invoke('agents:talk-state'),
+  talkState: (key) => ipcRenderer.invoke('agents:talk-state', typeof key === 'string' ? key : undefined),
   talk: (to, text, teamId, name) => ipcRenderer.invoke('agents:talk-send', { to: String(to || 'lead'), text: String(text || ''), teamId: teamId ? String(teamId) : null, name: String(name || '') }),
   talkQuick: (kind, to, teamId, name) => ipcRenderer.invoke('agents:talk-quick', String(kind || ''), { to: String(to || 'lead'), teamId: teamId ? String(teamId) : null, name: String(name || '') }),
   closeUp: (key) => ipcRenderer.invoke('agents:close-up', String(key || '')),

@@ -212,5 +212,14 @@
     return { lead: below, helpers };
   };
 
-  return { MOODS, MOOD_LOOK, STAGES, SLOW_MS, roleColour, createTeam, applyStep, flowSegments, timeWords, baseName, questionBody };
+  /* One conversation per team; a job given to one agent keeps its talk under that agent. */
+  const talkKey = (team) => {
+    if (!team) return '';
+    if (team.teamId) return String(team.teamId);
+    const roster = Array.isArray(team.roster) ? team.roster : [];
+    const lead = roster.find((m) => m.role === 'lead' || m.key === 'lead') || roster[0];
+    return lead && lead.agentId ? `agent:${lead.agentId}` : '';
+  };
+
+  return { MOODS, MOOD_LOOK, STAGES, SLOW_MS, roleColour, createTeam, applyStep, flowSegments, timeWords, baseName, questionBody, talkKey };
 });

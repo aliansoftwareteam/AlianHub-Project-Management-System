@@ -36,7 +36,7 @@ const openTeamScreen = async ({ talk = null, closeUp = null } = {}) => {
     const openLink = jest.fn(async () => ({ ok: true }));
     const known = {
         state: async () => STATE,
-        talkState: async () => talk,
+        talkState: async (key) => (typeof talk === 'function' ? talk(key) : talk),
         jobSteps: async () => ({ runId: 'run-1', team: TEAM, steps: [{ type: 'step', agent: 'lead', kind: 'reading', file: 'brief.txt' }], lastStepAt: T0 }),
         closeUp: async () => closeUp,
         openLink,
@@ -63,7 +63,7 @@ const chatRows = (ui) => withClass(ui.byId('talk-log'), 'chat')[0].children;
 
 describe('the talk panel as a chat', () => {
     it('puts your messages on the right in a bubble, and each agent on the left with its face and name, once for messages in a row', async () => {
-        const { ui } = await openTeamScreen({ talk: { runId: 'run-1', entries: ENTRIES, awaitingReply: false } });
+        const { ui } = await openTeamScreen({ talk: { runId: 'run-1', jobKey: 'team-1', key: 'team-1', entries: ENTRIES, awaitingReply: false } });
         const rows = chatRows(ui);
         expect(rows.map((row) => row.className)).toEqual(['say say--you', 'say', 'say say--more', 'say say--you', 'say-note', 'say']);
 
@@ -87,13 +87,13 @@ describe('the talk panel as a chat', () => {
     });
 
     it('shows each message\'s time', async () => {
-        const { ui } = await openTeamScreen({ talk: { runId: 'run-1', entries: ENTRIES, awaitingReply: false } });
+        const { ui } = await openTeamScreen({ talk: { runId: 'run-1', jobKey: 'team-1', key: 'team-1', entries: ENTRIES, awaitingReply: false } });
         const times = withClass(withClass(ui.byId('talk-log'), 'chat')[0], 'say__time').map((n) => n.textContent);
         expect(times).toEqual([ENTRIES[0], ENTRIES[1], ENTRIES[2], ENTRIES[3], ENTRIES[5]].map((e) => clock(e.at)));
     });
 
     it('shows a reply\'s bold words and lists as formatting, whole', async () => {
-        const { ui } = await openTeamScreen({ talk: { runId: 'run-1', entries: ENTRIES, awaitingReply: false } });
+        const { ui } = await openTeamScreen({ talk: { runId: 'run-1', jobKey: 'team-1', key: 'team-1', entries: ENTRIES, awaitingReply: false } });
         const bubble = withClass(chatRows(ui)[1], 'say__bubble')[0];
         expect(tags(bubble, 'strong').map((n) => n.textContent)).toEqual(['What I can do for you in AlianHub:', 'How I work:']);
         expect(tags(bubble, 'ul').map((ul) => ul.children.length)).toEqual([2, 1]);
@@ -102,7 +102,7 @@ describe('the talk panel as a chat', () => {
     });
 
     it('opens a link from a reply in the browser', async () => {
-        const { ui, openLink } = await openTeamScreen({ talk: { runId: 'run-1', entries: ENTRIES, awaitingReply: false } });
+        const { ui, openLink } = await openTeamScreen({ talk: { runId: 'run-1', jobKey: 'team-1', key: 'team-1', entries: ENTRIES, awaitingReply: false } });
         const link = tags(chatRows(ui)[2], 'a')[0];
         expect(link.textContent).toBe('the guide');
         link.click();
@@ -110,11 +110,51 @@ describe('the talk panel as a chat', () => {
     });
 
     it('builds a reply once and keeps it while new messages arrive', async () => {
-        const { ui, handlers } = await openTeamScreen({ talk: { runId: 'run-1', entries: ENTRIES, awaitingReply: false } });
+        const { ui, handlers } = await openTeamScreen({ talk: { runId: 'run-1', jobKey: 'team-1', key: 'team-1', entries: ENTRIES, awaitingReply: false } });
         const before = withClass(chatRows(ui)[1], 'md')[0];
-        handlers.onTalk({ runId: 'run-1', entries: [...ENTRIES, { id: 'e7', at: T0, from: 'agent', agentKey: 'lead', agentName: 'Planner', text: 'Done.' }], awaitingReply: false });
+        handlers.onTalk({ runId: 'run-1', jobKey: 'team-1', key: 'team-1', entries: [...ENTRIES, { id: 'e7', at: T0, from: 'agent', agentKey: 'lead', agentName: 'Planner', text: 'Done.' }], awaitingReply: false });
         expect(withClass(chatRows(ui)[1], 'md')[0]).toBe(before);
         expect(chatRows(ui)).toHaveLength(7);
+    });
+});
+
+describe('one conversation per team on screen', () => {
+    it('asks for the team\'s own conversation when the window does not have it yet', async () => {
+        const asked = [];
+        const talk = (key) => {
+            asked.push(key === undefined ? null : key);
+            if (key === 'team-1') return { runId: 'run-1', jobKey: 'team-1', key: 'team-1', entries: ENTRIES.slice(0, 2), awaitingReply: false };
+            return { runId: 'run-1', jobKey: 'team-1', key: 'team-2', entries: [{ id: 'x', at: T0, from: 'person', to: { name: 'Lead', lead: true }, text: 'For the other team' }], awaitingReply: false };
+        };
+        const { ui } = await openTeamScreen({ talk });
+        expect(asked).toEqual([null, 'team-1']);
+        expect(chatRows(ui).map((row) => row.className)).toEqual(['say say--you', 'say']);
+        expect(ui.byId('talk-log').textContent).not.toContain('For the other team');
+    });
+
+    it('draws a thin line where each job starts, naming the task when the job came from one', async () => {
+        const entries = [
+            { id: 'j1', at: T0 - 120000, from: 'job', runId: 'run-0', what: 'Write the spring post' },
+            { id: 'a1', at: T0 - 110000, from: 'agent', agentKey: 'lead', agentName: 'Planner', text: 'Done.' },
+            { id: 'j2', at: T0 - 60000, from: 'job', runId: 'run-1', what: '' },
+            { id: 'p1', at: T0 - 60000, from: 'person', to: { name: 'Planner', lead: true }, text: 'Hi' },
+            { id: 'a2', at: T0 - 50000, from: 'agent', agentKey: 'lead', agentName: 'Planner', text: 'Hello!' },
+        ];
+        const { ui } = await openTeamScreen({ talk: { runId: 'run-1', jobKey: 'team-1', key: 'team-1', entries, awaitingReply: false } });
+        const rows = chatRows(ui);
+        expect(rows.map((row) => row.className)).toEqual(['say-job', 'say', 'say-job', 'say say--you', 'say']);
+        expect(rows[0].textContent).toBe(`New job · ${clock(T0 - 120000)} · Write the spring post`);
+        expect(rows[2].textContent).toBe(`New job · ${clock(T0 - 60000)}`);
+        expect(withClass(rows[4], 'bot')).toHaveLength(1);
+    });
+
+    it('shows the day with the time for messages from another day', async () => {
+        const before = T0 - 3 * 24 * 60 * 60 * 1000;
+        const entries = [{ id: 'old', at: before, from: 'person', to: { name: 'Planner', lead: true }, text: 'Last week' }, ENTRIES[0]];
+        const { ui } = await openTeamScreen({ talk: { runId: 'run-1', jobKey: 'team-1', key: 'team-1', entries, awaitingReply: false } });
+        const [old, today] = withClass(withClass(ui.byId('talk-log'), 'chat')[0], 'say__time').map((n) => n.textContent);
+        expect(old).toBe(`${new Date(before).toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${clock(before)}`);
+        expect(today).toBe(clock(ENTRIES[0].at));
     });
 });
 

@@ -129,7 +129,7 @@ describe('the talk panel with a free helper', () => {
     const talk = createTalk({ jobs: noJob(), api: { postTalk: jest.fn() }, freeTalk });
     const out = await talk.send({ to: FREE_ID, text: 'What do you do?', name: 'Checker' });
     expect(out).toEqual({ outcome: 'asking' });
-    expect(talk.snapshot().asking).toEqual({ agentId: FREE_ID, name: 'Checker' });
+    expect(talk.snapshot().asking).toEqual({ agentId: FREE_ID, name: 'Checker', key: `agent:${FREE_ID}` });
     await talk.freeSettled();
     expect(freeTalk.ask).toHaveBeenCalledWith({ agentId: FREE_ID, text: 'What do you do?' });
     const snap = talk.snapshot();

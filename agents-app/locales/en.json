@@ -509,7 +509,6 @@
     "send": "Send",
     "you": "You",
     "appName": "AlianHub Agents",
-    "jobNote": "The job",
     "quick": {
       "everyone": "What’s everyone doing?",
       "shorter": "Make it shorter",
@@ -556,7 +555,10 @@
       "freeOneAtATime": "{name} is still answering. Wait for the answer, then send the next message.",
       "freeFailed": "{name} could not answer. Try again in a moment."
     },
-    "picture": "Picture: {name}"
+    "picture": "Picture: {name}",
+    "newJob": "New job · {time}",
+    "newJobWhat": "New job · {time} · {what}",
+    "dayTime": "{day}, {time}"
   },
   "closeUp": {
     "back": "Back to the team",

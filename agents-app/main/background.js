@@ -21,6 +21,7 @@ const { createJobStore } = require('./jobs/jobStore');
 const { createJobLoop } = require('./jobs/jobLoop');
 const { createCloseUp } = require('./jobs/closeUp');
 const { createTalk, askTeamId } = require('./jobs/talk');
+const { createConversations } = require('./jobs/conversations');
 const { createFreeTalk } = require('./jobs/freeTalk');
 const { createQuestions } = require('./jobs/questions');
 const { clampAtOnce } = require('./claude/team');
@@ -86,6 +87,7 @@ const defaultFolder = () => path.join(app.getPath('documents'), PRODUCT_NAME);
 const agentsFolder = () => settings.get('folder') || defaultFolder();
 const records = createRecords({ logsDir: path.dirname(log.file), jobsDir: path.join(app.getPath('userData'), 'jobs') });
 const recordings = createRecordings({ dir: path.join(app.getPath('userData'), 'recordings') });
+const conversations = createConversations({ file: path.join(app.getPath('userData'), 'talk.json'), log: (message) => log.warn(message) });
 const tryOutFolder = path.join(app.getPath('userData'), 'try-out');
 const prefs = () => preferences.prefsOf(settings.all());
 const fill = (text, params = {}) => String(text || '').replace(/\{(\w+)\}/g, (match, name) => (params[name] === undefined ? match : String(params[name])));
@@ -227,6 +229,7 @@ const jobLoop = createJobLoop({
   store: jobStore,
   startJob: (options) => startJob({ ...options, log: (message) => log.info(`job: ${message}`) }),
   helpersAtOnce: () => clampAtOnce(settings.get('helpersAtOnce')),
+  memoryFor: (run, team) => talk.memoryFor(run, team),
   isOnline: async () => net.isOnline(),
   onStep: (step, runId) => {
     closeUp.step(step, runId);
@@ -290,6 +293,7 @@ const talk = createTalk({
   computerId: () => settings.get('computerId'),
   closeUp,
   freeTalk,
+  conversations,
   giveTeamJob: async (teamId, text) => {
     const given = await api.giveTeamJob(teamId, text);
     if (given.outcome === 'ok') {
@@ -396,6 +400,7 @@ const housekeeping = () => {
   const removed = records.prune();
   const removedDays = copies.pruneCopies(agentsFolder());
   recordings.prune();
+  talk.prune();
   if (removed || removedDays) log.info(`old records removed: ${removed} files, ${removedDays} days of copies`);
 };
 
@@ -492,7 +497,7 @@ const signOut = async ({ reason = null, callServer = true, deleteRecords = false
   settings.set({ computerId: null });
   questions.clear();
   alerts.clear();
-  talk.clear();
+  talk.clear({ forget: deleteRecords });
   resultCache.clear();
   setState({ phase: 'signedOut', error: reason ? { key: `errors.${reason}` } : null, notice: null, agents: { phase: 'idle', list: [] }, teams: { phase: 'idle', list: [] } });
   if (deleteRecords) {
@@ -982,7 +987,10 @@ ipcMain.handle('agents:probe-result', (event, result) => {
   }
   return null;
 });
-ipcMain.handle('agents:talk-state', (event) => (fromOwnWindow(event) ? talk.snapshot() : null));
+ipcMain.handle('agents:talk-state', (event, key) => {
+  if (!fromOwnWindow(event)) return null;
+  return typeof key === 'string' && key.length <= 80 ? talk.snapshot(key) : talk.snapshot();
+});
 ipcMain.handle('agents:talk-send', (event, message) => {
   if (!fromOwnWindow(event) || !message || typeof message !== 'object' || typeof message.text !== 'string' || message.text.length > 4000) return { outcome: 'refused' };
   const to = message.to === 'lead' || OBJECT_ID.test(String(message.to)) ? message.to : 'lead';
@@ -1091,6 +1099,7 @@ app.on('before-quit', (event) => {
 app.on('window-all-closed', () => {});
 
 app.on('will-quit', () => {
+  talk.flush();
   globalShortcut.unregisterAll();
   if (awakeBlocker !== null) powerSaveBlocker.stop(awakeBlocker);
   if (FPS_PROBE) {

@@ -1048,7 +1048,9 @@
   };
 
   /* Screens 05 (right side), 05b, 06, 07 and 12. Talk and questions live in the main process. */
-  let talkSnap = { runId: null, entries: [], awaitingReply: false };
+  let talkSnap = { runId: null, jobKey: null, awaitingReply: false, asking: null };
+  const talkByKey = new Map();
+  const talkAsked = new Set();
   let askingKeys = new Set();
   const questionUi = new Map();
   let uiVersion = 0;
@@ -1261,6 +1263,36 @@
   const GROUP_MS = 5 * 60 * 1000;
   const chatWordsKept = new Map();
 
+  const applyTalk = (snapshot) => {
+    if (!snapshot) return;
+    if (snapshot.cleared) {
+      talkByKey.clear();
+      talkAsked.clear();
+    }
+    if (typeof snapshot.key === 'string') talkByKey.set(snapshot.key, Array.isArray(snapshot.entries) ? snapshot.entries : []);
+    talkSnap = snapshot;
+  };
+
+  /* One conversation per team: the one for the team on screen, or for the agent working alone. */
+  const shownTalkKey = () => (live && live.info ? TeamView.talkKey(live.info) : String(viewTeamId || liveTeamId() || ''));
+
+  const talkOf = (key) => {
+    if (talkByKey.has(key)) return talkByKey.get(key);
+    if (!talkAsked.has(key)) {
+      talkAsked.add(key);
+      window.agents.talkState(key).then((snapshot) => {
+        if (!snapshot || snapshot.key !== key) return;
+        if (!talkByKey.has(key)) talkByKey.set(key, Array.isArray(snapshot.entries) ? snapshot.entries : []);
+        if (view === 'team' && shownTalkKey() === key) renderTalk();
+      }).catch(() => talkAsked.delete(key));
+    }
+    return [];
+  };
+
+  const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+
+  const chatTime = (at) => (sameDay(at, Date.now()) ? timeOf(at) : t('talk.dayTime', { day: new Date(at).toLocaleDateString([], { day: 'numeric', month: 'short' }), time: timeOf(at) }));
+
   const formatted = (text) => ChatText.render(document, text, { onLink: (href) => window.agents.openLink(href), picture: (alt) => t('talk.picture', { name: alt }) });
 
   /* A reply is built once and kept, so a long conversation isn't read again at every step. */
@@ -1278,7 +1310,11 @@
 
   /* You on the right in a filled bubble; each agent on the left with its face and name, shown once for messages in a row. */
   const entryNode = (entry, before) => {
-    const time = el('span', { className: 'say__time', text: timeOf(entry.at) });
+    const time = el('span', { className: 'say__time', text: chatTime(entry.at) });
+    if (entry.from === 'job') {
+      const params = { time: chatTime(entry.at), what: entry.what };
+      return el('p', { className: 'say-job' }, [el('span', { className: 'say-job__text', text: t(entry.what ? 'talk.newJobWhat' : 'talk.newJob', params) })]);
+    }
     if (entry.from === 'app') return el('p', { className: 'say-note', text: entry.text });
     if (entry.from === 'person') {
       const toHelper = entry.to && entry.to.name && entry.to.lead === false;
@@ -1312,15 +1348,14 @@
     }
     const nearEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     const liveJob = isLiveJob();
-    const shown = liveJob || !jobTeam() ? talkSnap.entries : [];
-    const note = liveJob ? (live.info.note || live.info.taskName || '') : '';
+    const key = shownTalkKey();
+    const shown = talkOf(key);
     const ids = new Set(shown.map((entry) => entry.id));
     [...chatWordsKept.keys()].forEach((id) => { if (!ids.has(id)) chatWordsKept.delete(id); });
     talkParts.entries.replaceChildren(...[
-      note ? el('div', { className: 'talk__note' }, [el('p', { className: 'talk__note-label', text: t('talk.jobNote') }), el('p', { className: 'talk__note-text', text: note })]) : null,
       ...shown.map((entry, n) => entryNode(entry, shown[n - 1])),
-      liveJob && talkSnap.awaitingReply ? el('p', { className: 'talk__waiting', text: t('talk.waitingReply') }) : null,
-      talkSnap.asking ? el('p', { className: 'talk__waiting', text: t('talk.freeWaiting', { name: talkSnap.asking.name }) }) : null,
+      liveJob && key === talkSnap.jobKey && talkSnap.awaitingReply ? el('p', { className: 'talk__waiting', text: t('talk.waitingReply') }) : null,
+      talkSnap.asking && talkSnap.asking.key === key ? el('p', { className: 'talk__waiting', text: t('talk.freeWaiting', { name: talkSnap.asking.name }) }) : null,
     ].filter(Boolean));
     const asked = liveJob ? questionsNow().find((q) => q.runId === live.runId) : null;
     const askKey = asked ? `${asked.proposalId}:${uiVersion}` : null;
@@ -1871,10 +1906,10 @@
     window.agents.onProbe(onProbe);
     window.agents.onTalk((snapshot) => {
       if (!snapshot) return;
-      talkSnap = snapshot;
+      applyTalk(snapshot);
       if (view === 'team') renderTalk();
     });
-    talkSnap = (await window.agents.talkState()) || talkSnap;
+    applyTalk(await window.agents.talkState());
     setInterval(() => { if (view === 'team' || view === 'closeUp') renderTeamPage(); }, 5000);
     window.agents.onState(render);
     render(await window.agents.state());

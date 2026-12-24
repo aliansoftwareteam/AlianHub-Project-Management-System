@@ -161,7 +161,7 @@
   /* The answer to what was just sent: the first words of the app or an agent after it. */
   const showReply = (snapshot) => {
     if (!replyNode || !sentAt || !snapshot) return;
-    const answer = [...(snapshot.entries || [])].reverse().find((entry) => entry.from !== 'person' && entry.at >= sentAt);
+    const answer = [...(snapshot.entries || [])].reverse().find((entry) => (entry.from === 'agent' || entry.from === 'app') && entry.at >= sentAt);
     if (!answer) return;
     if (answer.from === 'agent' && answer.text) replyNode.replaceChildren(window.ChatText.render(document, answer.text, { picture: (alt) => t('talk.picture', { name: alt }) }));
     else replyNode.textContent = answer.text || t(answer.key, answer.params || {});

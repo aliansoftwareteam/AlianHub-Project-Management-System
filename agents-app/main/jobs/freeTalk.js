@@ -10,7 +10,7 @@ const promptFor = (agent, text) => {
   ];
   if (agent.description && String(agent.description).trim()) lines.push(`What you are for: ${String(agent.description).trim()}`);
   lines.push(
-    'Answer the person in a few plain lines, as yourself. Use only your own AlianHub tools and the files in the current folder.',
+    'Answer the person in a few plain lines, as yourself, like a helpful colleague. Never mention tool names, ids or folders unless they ask. Use only your own AlianHub tools and the files in the current folder.',
     'Do not change anything in AlianHub unless the person asks you to.',
     '',
     `The person says: ${text}`,
