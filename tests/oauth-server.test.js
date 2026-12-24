@@ -894,6 +894,22 @@ describe('client ID metadata documents at /oauth/authorize', () => {
         seen.push(res.body.access_token, res.body.refresh_token);
     });
 
+    it('completes the flow as a public client for a document that prefers private_key_jwt but also supports none, as ChatGPT\'s does', async () => {
+        await start();
+        serve(doc({
+            token_endpoint_auth_method: 'private_key_jwt',
+            token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+            token_endpoint_auth_signing_alg: 'RS256',
+            jwks_uri: 'https://agent.s10s2.test/oauth/jwks.json',
+            grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'],
+            response_types: ['code'],
+        }));
+        const client = { clientId: CIMD_ID };
+        const res = await exchange(client, await codeFor(client));
+        expect(res.status).toBe(200);
+        seen.push(res.body.access_token, res.body.refresh_token);
+    });
+
     it('caches the document and fetches it again once the cache runs out', async () => {
         await start();
         serve(doc(), { 'cache-control': 'max-age=600' });
@@ -913,6 +929,8 @@ describe('client ID metadata documents at /oauth/authorize', () => {
         ['has no redirect_uris', doc({ redirect_uris: [] })],
         ['lists a plain http redirect on a public host', doc({ redirect_uris: ['http://agent.s10s2.test/cb'] })],
         ['asks for a client secret method', doc({ token_endpoint_auth_method: 'client_secret_basic' })],
+        ['supports only private_key_jwt', doc({ token_endpoint_auth_method: 'private_key_jwt', token_endpoint_auth_methods_supported: ['private_key_jwt'] })],
+        ['prefers private_key_jwt and lists no other method', doc({ token_endpoint_auth_method: 'private_key_jwt' })],
         ['carries a client_secret', doc({ client_secret: 'x' })],
         ['names no authorization_code grant', doc({ grant_types: ['refresh_token'] })],
     ])('refuses a document that %s, without redirecting', async (label, body) => {

@@ -7,7 +7,7 @@ jest.mock('../Modules/Automations/engine/runner', () => ({ execute: jest.fn(asyn
 /* A stand-in for Agenda that models the one behaviour under test: a job whose
  * handler is still running when its lock expires is handed out again, and
  * touch() pushes the lock forward. */
-jest.mock('@hokify/agenda', () => {
+jest.mock('agenda', () => {
     class FakeAgenda {
         constructor(opts) { this.opts = opts; this.defs = new Map(); this.deliveries = []; FakeAgenda.instances.push(this); }
         define(name, handler, options = {}) { this.defs.set(name, { handler, options }); }
@@ -37,8 +37,11 @@ jest.mock('@hokify/agenda', () => {
     FakeAgenda.instances = [];
     return { Agenda: FakeAgenda };
 });
+jest.mock('@agendajs/mongo-backend', () => ({
+    MongoBackend: class FakeMongoBackend { constructor(config) { this.config = config; } },
+}));
 
-const { Agenda: FakeAgenda } = require('@hokify/agenda');
+const { Agenda: FakeAgenda } = require('agenda');
 const timeouts = require('../Modules/Agents/engine/timeouts');
 const { createAgendaDriver, LOCK_LIFETIME_MS } = require('../Modules/Automations/engine/queue/agendaDriver');
 const engine = require('../Modules/Automations/engine');
@@ -89,6 +92,7 @@ describe('every agenda job definition carries the derived lock', () => {
         await driver.start();
         driver.define('late', async () => {});
         const [agenda] = FakeAgenda.instances;
+        expect(agenda.opts.backend.config).toEqual({ address: expect.stringMatching(/^mongodb:\/\/x\/global(\?|$)/), collection: 'automation_jobs' });
         expect(agenda.opts.defaultLockLifetime).toBe(RUN_LOCK_MS);
         for (const name of ['early', 'late']) {
             const { options } = agenda.defs.get(name);

@@ -108,7 +108,7 @@ exports.regenerateFeed = async (req, res) => {
         const token = R.generateFeedToken();
         const updated = await MongoDbCrudOpration(GLOBAL, {
             type: FEEDS,
-            data: [ownFeed(companyId, userId, req.params.id), { $set: { tokenHash: R.hashFeedToken(token) }, $unset: { token: '' } }, { new: true }],
+            data: [ownFeed(companyId, userId, req.params.id), { $set: { tokenHash: R.hashFeedToken(token) }, $unset: { token: '' } }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) return reject(res, 404, FEED_NOT_FOUND);
         clearFeedCache(companyId);
@@ -162,7 +162,7 @@ const findFeedByToken = async (token) => {
     if (feed) return feed;
     return MongoDbCrudOpration(GLOBAL, {
         type: FEEDS,
-        data: [{ token, ...LIVE_FEED }, { $set: { tokenHash }, $unset: { token: '' } }, { new: true }],
+        data: [{ token, ...LIVE_FEED }, { $set: { tokenHash }, $unset: { token: '' } }, { returnDocument: 'after' }],
     }, 'findOneAndUpdate');
 };
 

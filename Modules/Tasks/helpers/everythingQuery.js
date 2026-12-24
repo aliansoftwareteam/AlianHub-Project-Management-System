@@ -271,9 +271,10 @@ const withClauses = (match, clauses) => ({ ...match, $and: [...(match.$and || []
 
 /* Rows that have the sort key come first, in its order; rows without it follow, by _id. MongoDB
  * would put the rows with no due date ahead of the soonest one, so each kind is read on its own:
- * `segment` is 'dated' or 'undated', and `after` is where the previous page stopped. */
-const pagePipeline = (match, sort, { segment, after, limit }) => {
-    const keyDirection = sort.dir === 'asc' ? 1 : -1;
+ * `segment` is 'dated' or 'undated', and `after` is where the previous page stopped. `backward`
+ * walks the same order in reverse, from `after` towards the start, so it reads the same index. */
+const pagePipeline = (match, sort, { segment, after, limit, backward = false }) => {
+    const keyDirection = (sort.dir === 'asc' ? 1 : -1) * (backward ? -1 : 1);
     const idDirection = keyDirection * ID_BESIDE_ASCENDING[sort.by];
     const beyond = (direction, value) => ({ [direction > 0 ? '$gt' : '$lt']: value });
     const dated = segment === 'dated';
@@ -334,8 +335,17 @@ const queryBinding = ({ companyId, uid }, request) => crypto.createHash('sha256'
 
 const signatureOf = (body, key) => crypto.createHmac('sha256', key).update(body).digest('base64url');
 
-const encodeCursor = (position, binding, key) => {
-    const body = Buffer.from(JSON.stringify({ v: position.value, i: position.id, q: binding })).toString('base64url');
+const BEFORE = 'b';
+
+/* A previous cursor's binding covers its direction, so a server that knows only next cursors (after
+ * a rollback) refuses it instead of reading it forwards. */
+const directedBinding = (binding, before) => (before
+    ? crypto.createHash('sha256').update(`${binding}\nbefore`).digest('base64url')
+    : binding);
+
+const encodeCursor = (position, binding, key, { before = false } = {}) => {
+    const claims = { v: position.value, i: position.id, q: directedBinding(binding, before), ...(before ? { d: BEFORE } : {}) };
+    const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
     return `${body}.${signatureOf(body, key)}`;
 };
 
@@ -352,10 +362,12 @@ const decodeCursor = (cursor, binding, key) => {
     } catch (error) {
         throw refused();
     }
-    const { v: value, i: id, q } = isPlainObject(claims) ? claims : {};
-    if (q !== binding || typeof id !== 'string' || !OBJECT_ID.test(id)) throw refused();
+    const { v: value, i: id, q, d } = isPlainObject(claims) ? claims : {};
+    if (d !== undefined && d !== BEFORE) throw refused();
+    const before = d === BEFORE;
+    if (q !== directedBinding(binding, before) || typeof id !== 'string' || !OBJECT_ID.test(id)) throw refused();
     if (value !== null && !(Number.isSafeInteger(value) && !Number.isNaN(new Date(value).getTime()))) throw refused();
-    return { value, id };
+    return { value, id, before };
 };
 
 module.exports = {

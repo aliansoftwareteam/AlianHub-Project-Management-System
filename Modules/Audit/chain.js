@@ -436,7 +436,7 @@ const claimProgress = async (companyId, key) => {
     const taken = plain(await db(companyId, AUDIT_CHAIN_PROGRESS, [
         progressFilter({ leaseId: doc.leaseId ? doc.leaseId : { $exists: false } }),
         { $set: lease },
-        { new: true },
+        { returnDocument: 'after' },
     ], 'findOneAndUpdate'));
     return taken ? { held: false, doc: taken, lease } : { held: true, doc: await readProgressDoc(companyId) };
 };

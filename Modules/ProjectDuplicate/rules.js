@@ -31,6 +31,9 @@ const TASK_FIELDS = [
 ];
 const TASK_DATES = ['DueDate', 'startDate', 'dueDateDeadLine'];
 
+const EPIC_FIELDS = ['name', 'description', 'color', 'status', 'priority', 'sortIndex'];
+const EPIC_DATES = ['startDate', 'dueDate'];
+
 const RULE_FIELDS = ['name', 'trigger', 'version', 'conditions', 'actions', 'steps', 'limits', 'reactToAutomation'];
 const PERMISSION_FIELDS = ['dependency', 'desc', 'isParent', 'key', 'name', 'priorityIndex', 'roles', 'allowAdminForPrivateSpace', 'showAllTasks', 'showAllProjects'];
 
@@ -98,9 +101,25 @@ const forCallerAlone = (bundle, caller) => ({
     lists: bundle.lists.map((list) => (list.private === true ? { ...list, AssigneeUserId: [caller] } : list)),
 });
 
+const NO_EPIC = 'none';
+
+/* A saved view of the copy filters only by epics the copy has: one left behind (archived, or any in a template) would leave the view empty. */
+const viewsWithOwnEpics = (views, ids) => {
+    const own = new Set([NO_EPIC, ...ids.values()]);
+    const withOwn = (row) => (row && row.name && row.name.type === 'epic' ? { ...row, values: (row.values || []).filter((value) => own.has(String(value))) } : row);
+    return views.map((view) => (view && view.settings && Array.isArray(view.settings.filters)
+        ? { ...view, settings: { ...view.settings, filters: view.settings.filters.map(withOwn).filter((row) => !row || !row.name || row.name.type !== 'epic' || row.values.length) } }
+        : view));
+};
+
+const settingsFor = (source, ids) => {
+    const settings = remap(pick(source, PROJECT_SETTINGS), ids);
+    return Array.isArray(settings.ProjectRequiredComponent) ? { ...settings, ProjectRequiredComponent: viewsWithOwnEpics(settings.ProjectRequiredComponent, ids) } : settings;
+};
+
 /* The copy is a project of its own: no proposal id, favourites, watchers or activity of the source come with it. */
 const projectCopy = (source, { id, name, code, caller, companyId, include, ids, currency = {} }) => ({
-    ...remap(pick(source, PROJECT_SETTINGS), ids),
+    ...settingsFor(source, ids),
     ProjectCurrency: hasCurrency(source) ? source.ProjectCurrency : currency,
     ...(include.dates ? pick(source, PROJECT_DATES) : {}),
     _id: id,
@@ -151,6 +170,25 @@ const listCopies = (lists, projectId, ids, include) => lists
             ...(list.folderId ? { folderId: new mongoose.Types.ObjectId(ids.get(idOf(list.folderId))) } : {}),
         };
     });
+
+/* Counts start at nothing; they are counted from the copied tasks. The people are put in by the caller, who can ask the copy who may be named. */
+const epicCopies = (epics, projectId, ids, { caller, include }) => epics.filter(isLive).map((epic) => {
+    const id = newId();
+    ids.set(idOf(epic._id), String(id));
+    return {
+        ...pick(epic, EPIC_FIELDS),
+        ...(include.dates ? pick(epic, EPIC_DATES) : {}),
+        _id: id,
+        ProjectID: projectId,
+        links: (Array.isArray(epic.links) ? epic.links : []).map((link) => ({ ...link, _id: String(newId()), createdBy: caller })),
+        ownerUserId: include.assignees ? idOf(epic.ownerUserId) : '',
+        memberIds: include.assignees ? (epic.memberIds || []).map(String) : [],
+        createdBy: caller,
+        taskCount: 0,
+        completedCount: 0,
+        deletedStatusKey: LIVE,
+    };
+});
 
 const ruleTargets = (rule, projectId) => {
     const scoped = rule.scope && rule.scope.allProjects === false && (rule.scope.projectIds || []).map(String).includes(projectId);
@@ -223,5 +261,5 @@ const taskLevels = (rows) => {
 module.exports = {
     INLINE_TASK_LIMIT, BATCH, MAX_NAME, JOB_SOURCE, LIVE, TRASHED, OBJECT_ID, PROJECT_DATES, LIST_DATES, TASK_FIELDS, TASK_DATES,
     isPlainObject, refusal, parseRequest, refusedPaths, newId, idOf, pick, remap, nextProjectCode, forCallerAlone, projectCopy, hasCurrency,
-    isLive, folderCopies, listCopies, ruleTargets, ruleCopy, permissionCopies, withoutPeople, keepingPeople, peopleIn, taskLevels,
+    isLive, folderCopies, listCopies, epicCopies, ruleTargets, ruleCopy, permissionCopies, withoutPeople, keepingPeople, peopleIn, taskLevels,
 };

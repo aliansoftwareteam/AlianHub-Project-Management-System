@@ -160,7 +160,7 @@ describe('updateBucketOnStorage', () => {
         expect(res.body).toEqual(updated);
         expect(MongoDbCrudOpration).toHaveBeenCalledWith('global', {
             type: 'buckets',
-            data: [{ id: COMPANY }, { $set: { rule: { isPrivate: false } } }, { new: true }],
+            data: [{ id: COMPANY }, { $set: { rule: { isPrivate: false } } }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
     });
 

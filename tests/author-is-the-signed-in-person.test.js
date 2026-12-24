@@ -63,6 +63,7 @@ describe('what a person makes is recorded under the person who signed in', () =>
     });
 
     it('records an epic under the caller', async () => {
+        mockDb.seed(SCHEMA_TYPE.PROJECTS, { _id: PROJECT, ProjectName: 'Launch', deletedStatusKey: 0 });
         const res = await call(epics.createEpic, { body: { name: 'Checkout', projectId: PROJECT, userData: CLAIMED } });
         expect(res.body).toMatchObject({ status: true });
         expect(mockDb.store[SCHEMA_TYPE.EPICS][0].createdBy).toBe(CALLER);

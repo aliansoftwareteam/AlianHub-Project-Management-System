@@ -300,6 +300,7 @@
 .kanban-board .card-tags { display: flex; align-items: center; flex-wrap: wrap; row-gap: var(--sp-1); margin: var(--kb-foot-gap) 0 0 -5px; }
 .kanban-board .card-key { font: 600 var(--fs-2xs, 9.5px)/1 var(--font-mono); color: var(--ink-2); margin-right: var(--gap-row, 5px); }
 .kanban-board .card-points { font: 500 var(--fs-2xs, 10px)/1 var(--font-mono); color: var(--ink-2); padding: 3px var(--sp-2); border-radius: 999px; background: var(--surface-2); white-space: nowrap; }
+.kanban-board .card-epic { flex: 0 1 auto; min-width: 0; }
 .kanban-board .card-timer { font: 500 var(--fs-2xs, 10px)/1 var(--font-mono); color: var(--ok-ink); white-space: nowrap; }
 .kanban-board .card-progress { height: 4px; border-radius: 99px; background: var(--track); margin-top: var(--kb-gap); overflow: hidden; }
 .kanban-board .card-progress > span { display: block; height: 100%; border-radius: 99px; background: var(--brand); }

@@ -46,7 +46,7 @@ const replaceScene = async ({ companyId, projectId, sprintId, uid, board, elemen
             $set: { elements, revision: board.revision + 1, updatedBy: String(uid), savedAt: now, ...(kept ? { historyKeptAt: now } : {}) },
             ...(kept ? { $push: { history: { $each: [kept], $slice: -MAX_SNAPSHOTS } } } : {}),
         },
-        { new: true, projection: WITHOUT_HISTORY, lean: true },
+        { returnDocument: 'after', projection: WITHOUT_HISTORY, lean: true },
     ], 'findOneAndUpdate');
     if (!written) return null;
     announce(companyId, projectId, sprintId, written);

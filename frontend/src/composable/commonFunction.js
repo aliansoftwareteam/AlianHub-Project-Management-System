@@ -7,6 +7,7 @@ import * as env from '@/config/env';
 import moment from 'moment';
 import { storageQueryBuilder } from '@/utils/storageQueryBuild';
 import { customFilterCondition } from '@/views/Projects/composables/customFieldQuery';
+import { EPIC_FILTER_TYPE, epicCondition } from '@/views/Projects/composables/epicFilter';
 
 export const getConvertedTimeString = (n, type) => {
     try {
@@ -195,6 +196,11 @@ export const projectComponentsIcons = (key) => {
             icon: require("@/assets/images/svg/component-inactive-icons/comp_forms_inactive.svg"),
             activeIcon: require("@/assets/images/svg/component-active-icons/comp_forms_active.svg"),
             keyName: "FormsView"
+        },
+        {
+            icon: require("@/assets/images/svg/component-inactive-icons/comp_epics_inactive.svg"),
+            activeIcon: require("@/assets/images/svg/component-active-icons/comp_epics_active.svg"),
+            keyName: "EpicsView"
         }
     ];
 
@@ -772,6 +778,9 @@ export const buildFilterQuery = (queries, userID) => {
         if (query.name.type === "custom") {
             const customCondition = customFilterCondition(query, Store.getters['settings/finalCustomFields']);
             if (customCondition) filterBy[condition].push(customCondition);
+        } else if (query.name.type === EPIC_FILTER_TYPE) {
+            const epicMatch = epicCondition(query.values, comparison);
+            if (epicMatch) filterBy[condition].push(epicMatch);
         } else if (query.name.type === "arrayOfObject") {
             filterBy[condition].push({ [queryField]: { $elemMatch: { [filterOn]: { $in: query.values } } } })
         } else if (query.name.type === "object") {

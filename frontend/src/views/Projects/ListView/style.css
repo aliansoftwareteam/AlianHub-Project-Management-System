@@ -64,7 +64,7 @@
 .lv2__cols > [role="columnheader"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv2__cols > .lv2__head-title { display: flex; align-items: center; gap: 6px; overflow: visible; }
 .lv2__chooser { margin-left: auto; }
-.lv2__c-field { justify-self: stretch; min-width: 0; }
+.lv2__c-field, .lv2__c-epic { justify-self: stretch; min-width: 0; }
 .lv2__cols > .lv2__c-done { justify-self: start; }
 .lv2__group-points::before { content: "\00b7"; margin-right: 6px; }
 

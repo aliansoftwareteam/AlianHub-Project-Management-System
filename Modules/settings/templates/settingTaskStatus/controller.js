@@ -51,7 +51,7 @@ exports.updateTaskStatusSettingTemplate = async (req, res) => {
                 { name: settingsCollectionDocs.TASK_STATUS },
                 { $inc: { totalStatus: 1 } },
                 { updatedAt: currentDate },
-                { new: true }
+                { returnDocument: 'after' }
             ]
         };
 

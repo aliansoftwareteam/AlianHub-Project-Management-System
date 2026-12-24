@@ -46,17 +46,18 @@ const readSource = async ({ companyId, caller, source, ownersSeeAll = true }) =>
     const sourceId = String(source._id);
     const sourceRef = asId(sourceId);
     const ownRules = source.isGlobalPermission === false;
-    const [folders, allLists, permissions, fields, allRules] = await Promise.all([
+    const [folders, allLists, permissions, fields, allRules, epics] = await Promise.all([
         find(companyId, SCHEMA_TYPE.FOLDERS, { projectId: sourceRef }),
         find(companyId, SCHEMA_TYPE.SPRINTS, { projectId: sourceRef }),
         ownRules ? find(companyId, SCHEMA_TYPE.PROJECT_RULES, { projectId: { $in: [sourceId, sourceRef] } }) : [],
         find(companyId, SCHEMA_TYPE.CUSTOM_FIELDS, { projectId: sourceId, global: { $ne: true } }, { _id: 1 }),
         find(companyId, SCHEMA_TYPE.AUTOMATION_RULES, { deletedStatusKey: { $ne: rules.TRASHED } }),
+        find(companyId, SCHEMA_TYPE.EPICS, { ProjectID: sourceRef, deletedStatusKey: rules.LIVE }),
     ]);
     const liveLists = allLists.filter(rules.isLive);
     const lists = await listsTheCallerSees({ companyId, caller, sourceId, lists: liveLists, ownersSeeAll });
     return {
-        source, folders, lists, permissions,
+        source, folders, lists, permissions, epics,
         fieldIds: fields.map((field) => String(field._id)),
         rules: allRules.filter((rule) => rules.ruleTargets(rule, sourceId)),
         notes: lists.length < liveLists.length ? [{ code: 'private_lists_left', count: liveLists.length - lists.length }] : [],
@@ -103,6 +104,8 @@ const writeStructure = async ({ companyId, caller, bundle, name, code, include, 
     const { copies: folderRows, moved } = rules.folderCopies(bundle.folders, projectRef, ids);
     moved.forEach((folderName) => notes.push({ code: 'subfolder_moved_to_top', name: folderName }));
     const listRows = rules.listCopies(bundle.lists, projectRef, ids, include);
+    // Before the project is written: its saved views may filter by an epic, and are given the copy's id.
+    const epicRows = rules.epicCopies(bundle.epics || [], projectRef, ids, { caller, include });
     const sourceLists = bundle.lists.filter((list) => ids.has(String(list._id)));
 
     const currency = rules.hasCurrency(source) ? undefined : await defaultCurrencyOf(companyId);
@@ -116,8 +119,15 @@ const writeStructure = async ({ companyId, caller, bundle, name, code, include, 
     for (const list of listRows) {
         if (Array.isArray(list.AssigneeUserId) && list.AssigneeUserId.length) list.AssigneeUserId = await keepPeople(list.AssigneeUserId);
     }
+    const named = epicRows.flatMap((epic) => [epic.ownerUserId, ...epic.memberIds]).filter(Boolean);
+    const onCopy = new Set(named.length ? (await keepPeople([...new Set(named)])).map(String) : []);
+    epicRows.forEach((epic) => {
+        if (!onCopy.has(epic.ownerUserId)) epic.ownerUserId = '';
+        epic.memberIds = epic.memberIds.filter((id) => onCopy.has(id));
+    });
     await insert(companyId, SCHEMA_TYPE.FOLDERS, folderRows);
     await insert(companyId, SCHEMA_TYPE.SPRINTS, listRows);
+    await insert(companyId, SCHEMA_TYPE.EPICS, epicRows);
     await insert(companyId, SCHEMA_TYPE.PROJECT_RULES, rules.permissionCopies(bundle.permissions, projectId));
     const sharedFields = await linkCustomFields(companyId, bundle.fieldIds, projectId);
     made.rules = await copyAutomations({ companyId, caller, sourceRules: bundle.rules, projectId, ids, notes });
@@ -127,8 +137,9 @@ const writeStructure = async ({ companyId, caller, bundle, name, code, include, 
 
     return {
         project, ids, notes, placements, sharedFields, keepPeople,
+        epics: epicRows,
         sourceListIds: sourceLists.map((list) => list._id),
-        counts: { folders: folderRows.length, lists: listRows.length, tasks: 0, automations: made.rules.length },
+        counts: { folders: folderRows.length, lists: listRows.length, tasks: 0, automations: made.rules.length, epics: epicRows.length },
     };
 };
 
@@ -143,6 +154,7 @@ const discard = async (companyId, made) => {
         drop(SCHEMA_TYPE.TASKS, { ProjectID: projectRef }),
         drop(SCHEMA_TYPE.SPRINTS, { projectId: projectRef }),
         drop(SCHEMA_TYPE.FOLDERS, { projectId: projectRef }),
+        drop(SCHEMA_TYPE.EPICS, { ProjectID: projectRef }),
         drop(SCHEMA_TYPE.PROJECT_RULES, { projectId: { $in: [projectId, projectRef] } }),
         drop(SCHEMA_TYPE.PROJECTS, { _id: projectRef }),
         made.rules.length ? drop(SCHEMA_TYPE.AUTOMATION_RULES, { _id: { $in: made.rules } }).then(() => automationsChanged(companyId)) : null,

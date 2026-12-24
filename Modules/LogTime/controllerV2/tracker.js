@@ -297,7 +297,7 @@ exports.endTimeTracker = async (req, res) => {
                                     startTimeTracker: 1 // Remove field2 from the document
                                 },
                 },
-                { new: true, useFindAndModify: false }]
+                { returnDocument: 'after' }]
             }
             MongoDbCrudOpration(companyId, obj, "findOneAndUpdate")
                 .then((resUp) => {

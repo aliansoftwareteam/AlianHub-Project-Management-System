@@ -17,12 +17,11 @@ const taskSchema = new Schema(schema.tasks, { strict: true, timestamps: true });
 taskSchema.pre('save', function dropExtraListsFromNewTask() {
     if (this.isNew) this.set('extraLists', undefined);
 });
-taskSchema.pre('insertMany', function dropExtraListsFromNewTasks(next, docs) {
+taskSchema.pre('insertMany', function dropExtraListsFromNewTasks(docs) {
     [].concat(docs || []).forEach((doc) => {
         if (doc && typeof doc.set === 'function') doc.set('extraLists', undefined);
         else if (doc) delete doc.extraLists;
     });
-    next();
 });
 const commentSchema = new Schema(schema.comments, { strict: true, timestamps: true });
 const timeSheetSchema = new Schema(schema.timesheet, { strict: true, timestamps: true });
@@ -526,6 +525,8 @@ taskSchema.index({ ProjectID: 1, deletedStatusKey: 1, updatedAt: -1, _id: 1 });
 taskSchema.index({ ProjectID: 1, deletedStatusKey: 1, DueDate: 1, _id: 1 });
 // The tasks a list also shows that live elsewhere (Modules/Tasks/helpers/taskExtraLists.js).
 taskSchema.index({ 'extraLists.sprintId': 1, deletedStatusKey: 1 });
+// An epic's counts, summary and task page read only the project's tasks that are in an epic (Modules/Epics).
+taskSchema.index({ ProjectID: 1, epicId: 1 }, { partialFilterExpression: { epicId: { $exists: true } } });
 
 // comments: every comment is fetched by task/sprint/project triplet.
 commentSchema.index({ 'objId.taskId': 1, deletedStatusKey: 1 });

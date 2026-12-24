@@ -113,7 +113,7 @@ const subjectOf = async (companyId, uid, body) => {
 
 const upsert = (companyId, key, fields) => {
     const now = new Date();
-    return feedbackStore(companyId, [key, { $set: { ...fields, updatedAt: now }, $setOnInsert: { createdAt: now } }, { upsert: true, new: true, lean: true }], 'findOneAndUpdate');
+    return feedbackStore(companyId, [key, { $set: { ...fields, updatedAt: now }, $setOnInsert: { createdAt: now } }, { upsert: true, returnDocument: 'after', lean: true }], 'findOneAndUpdate');
 };
 
 /* PUT /api/v1/ai/feedback  body: { feature, kind, itemId, rating, reasons?, note?, includeAnswer?, answer?, sources?, model? } */

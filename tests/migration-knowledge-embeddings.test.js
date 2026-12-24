@@ -47,7 +47,7 @@ describe('027-knowledge-embeddings', () => {
         const embedding = knowledgeChunksSchema.path('embedding');
         expect(embedding).toBeDefined();
         expect(embedding.instance).toBe('Array');
-        expect(embedding.caster.instance).toBe('Number');
+        expect(embedding.embeddedSchemaType.instance).toBe('Number');
         expect(embedding.defaultValue()).toEqual([]);
         expect(knowledgeChunksSchema.path('embeddingModel')).toBeDefined();
         expect(knowledgeChunksSchema.get('strict')).toBe(true);

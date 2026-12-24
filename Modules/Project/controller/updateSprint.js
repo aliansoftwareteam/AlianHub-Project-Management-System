@@ -41,7 +41,7 @@ exports.updateSprint = async(req,res) => {
         const previous = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.SPRINTS, data: [{ _id: sprintId }] }, 'findOne').catch(() => null);
         const sprint = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.SPRINTS,
-            data: [{ _id: sprintId }, key === '$addToSet' ? addFavourite(entry) : { $pull: updateObject }, { returnDocument: 'after' }],
+            data: [{ _id: sprintId }, key === '$addToSet' ? addFavourite(entry) : { $pull: updateObject }, { returnDocument: 'after', updatePipeline: key === '$addToSet' }],
         }, 'findOneAndUpdate');
 
         if (!sprint) {

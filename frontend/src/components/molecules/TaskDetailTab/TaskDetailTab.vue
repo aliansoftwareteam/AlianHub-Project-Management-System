@@ -55,6 +55,7 @@
             <EpicPicker
                 v-if="show.epic"
                 :task="task"
+                :canEdit="checkPermission('task.task_create', projectData?.isGlobalPermission) === true"
                 class="mt-1"
             />
             <div class="position-re" v-if="show.customFields && checkPermission('task.task_custom_field',projectData?.isGlobalPermission) !== null">
