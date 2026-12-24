@@ -8,7 +8,7 @@
 
 ## Last step
 
-Parts 1–4 are built and committed locally: changing an agent, skills on agents and teams, what reaches the work, and ready-made teams. Next: part 5, master rules.
+Parts 1–5 are built and committed locally: changing an agent, skills on agents and teams, what reaches the work, ready-made teams and master rules. Next: part 6, a Teams tab in AlianHub and "Open in AlianHub" buttons.
 
 ## Blockers
 
@@ -24,4 +24,17 @@ None.
 - Parts 1 and 2, change an agent and see its skills: the server tells the app what each agent can do and who may change it (`26d6c2b05`). The app gets Edit on the agent's page, skills on Your agents, and "What this team can do" (`c3c6f04ba`).
 - Part 3, what reaches the work: the server sends each agent's description, role playbook and skills with its job, capped at 12,000 characters, cutting the longest texts first (`71177d815`). A role's own skill is not sent twice, as it is made from the playbook the agent already reads. The app hands the lead's to Claude Code as a system instructions file and each helper's in its agent file, with the project's taught rules; both files are removed when the job ends (`a7f4d6ab7`).
 - Part 4, ready-made teams: AlianHub serves its 130 roles by kind of company and team (`419b426ae`). Saving a team makes each new agent with its role, its playbook's summary as the description, and the role's skill when the person may give it. A member with no skill right gets the agents without skills, and the library is left alone. New team in the app shows the 37 teams of two roles or more, and fills in the draft from a card (`694d85f0b`).
+- Part 5, master rules. The server keeps one set per workspace: up to 4,000 characters of words and a limit per kind of action, read by members and changed by owners and admins only, never through an API token, with each change in the audit log (`5b5282685`).
+  - The limits hold at the one place every agent change is asked about (`projectPolicy.ask`), so they cover jobs, Ask AI, agent chat and routes alike. "Never" refuses even an approved change; "Ask first" files it for a yes.
+  - Reads are held on MCP calls, run reviews and agents' REST reads. A read cannot wait for a yes, so reads offer only Allowed or Never (`eca691189`).
+  - The words open AlianHub's own agent calls, and every job's passes carry them with each agent's limit on files.
+  - AI › Setup › Accounts has a card for them (`896ca0b12`).
+  - A change was not passed on live, because the socket relay let only "claim" and "policy" through. It is now, and reading the rules also gives the words as an agent reads them (`f545f56bd`).
+- Part 5 in the app (`1956c6af1`, `3b7d53c14`):
+  - The words open the instructions of the lead and every helper, in jobs, a helper's own talk and the try-out.
+  - Files are on for an agent only when its pass says "self", since a job cannot stop to ask. A helper whose files are off loses the file tools. The fence gets a map of who may open files and refuses the rest; Claude Code's own helpers follow the lead, and a map that cannot be read lets nobody in. With nobody allowed, no file tool is offered.
+  - Jobs no longer load this PC's own Claude Code settings or CLAUDE.md files (`--setting-sources ""`). Checked by starting Claude Code with no prompt: a hook given with `--settings` still runs, so the fence keeps working. CLAUDE.md files are left out as Claude Code documents for empty setting sources; that part was not seen in a real job, as none was run.
+  - Settings shows the rules: owners and admins change and save them, everyone else reads them with who changed them last and when. They are read again when they change in AlianHub, unless the person is part way through an edit.
+  - The try-out reads the rules with the person's own sign-in. Without a sign-in, or when they cannot be read, it runs without them: it has no AlianHub pass and works only on a sample note in its own folder.
+  - Tests: 30 on the server's rules, 1 on the live relay, 6 on the web card, 27 in the app. Breaking each piece on purpose: 17 of 17 server changes and 24 of 24 app changes were caught.
 - Known limit, unchanged by this task: the app sets no lowest Claude Code version. The job flags it uses were checked on Claude Code 2.1.353; an older one stops with an "unknown option" error that the app does not yet put into plain words.
