@@ -268,3 +268,15 @@ describe('a change through a job\'s pass', () => {
         expect(filed()).toEqual([]);
     });
 });
+
+describe('after a job read a connected app', () => {
+    it('its changes to AlianHub that it would make by itself wait for a yes', async () => {
+        const { heldByChoice, READ_AN_APP } = require('../Modules/Mcp/choiceGate');
+        give(SEARCH);
+        choose({ comment: 'self' });
+        expect(await heldByChoice(pass(), 'task.comment')).toBe('');
+        await callTool(nameOf(SEARCH), { query: 'bank' });
+        expect(await heldByChoice(pass(), 'task.comment')).toBe(READ_AN_APP);
+        expect(await heldByChoice(pass(), 'task.get')).toBe('');
+    });
+});
