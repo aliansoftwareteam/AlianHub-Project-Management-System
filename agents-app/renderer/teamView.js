@@ -1,10 +1,11 @@
 /* Screen 05 as data: reported steps in, agents, connectors and the step bar out. Loaded by the window and by the tests. */
-/* global module */
+/* global module, require */
 ((root, factory) => {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const inNode = typeof module === 'object' && module.exports;
+  const api = factory(inNode ? require('./chatText') : root.ChatText);
+  if (inNode) module.exports = api;
   else root.TeamView = api;
-})(typeof self !== 'undefined' ? self : this, () => {
+})(typeof self !== 'undefined' ? self : this, (ChatText) => {
   const MOODS = ['ready', 'reading', 'searching', 'writing', 'checking', 'talking', 'asking', 'asleep', 'happy'];
   const BUSY = new Set(['reading', 'searching', 'writing', 'checking', 'talking']);
   const COLOURS = ['researcher', 'planner', 'writer', 'checker'];
@@ -134,7 +135,7 @@
         reach(team, 'check');
         break;
       case 'talking':
-        set(who, 'talking', line('talking', { text: clip(step.text, SAID_MAX) }), changed);
+        set(who, 'talking', line('talking', { text: clip(ChatText.plain(step.text), SAID_MAX) }), changed);
         break;
       case 'asking':
         set(who, 'asking', line('asking'), changed);

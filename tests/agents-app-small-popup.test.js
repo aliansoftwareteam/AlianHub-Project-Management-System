@@ -20,7 +20,7 @@ const openPopup = async (question) => {
     const context = { document, console, setTimeout, clearTimeout, URLSearchParams, Intl, navigator: { language: 'en' }, location: { search: `?kind=popup&proposalId=${PROPOSAL}` }, small };
     context.window = context;
     vm.createContext(context);
-    ['icons.js', 'teamView.js', 'faces.js', 'small.js'].forEach((file) => vm.runInContext(fs.readFileSync(path.join(renderer, file), 'utf8'), context, { filename: file }));
+    ['icons.js', 'chatText.js', 'teamView.js', 'faces.js', 'small.js'].forEach((file) => vm.runInContext(fs.readFileSync(path.join(renderer, file), 'utf8'), context, { filename: file }));
     for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
     return (id) => document.getElementById(id);
 };

@@ -386,7 +386,7 @@ const openSmall = async ({ kind, state, question = null }) => {
     context.window = context;
     vm.createContext(context);
     vm.runInContext('Date.now = () => testClock.now;', context);
-    ['icons.js', 'teamView.js', 'faces.js', 'small.js'].forEach((file) => vm.runInContext(fs.readFileSync(path.join(RENDERER, file), 'utf8'), context, { filename: file }));
+    ['icons.js', 'chatText.js', 'teamView.js', 'faces.js', 'small.js'].forEach((file) => vm.runInContext(fs.readFileSync(path.join(RENDERER, file), 'utf8'), context, { filename: file }));
     for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
     const runTimers = () => timers.forEach((timer) => {
         if (!timer.fn || timer.at > clock.now) return;

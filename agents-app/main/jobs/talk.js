@@ -3,6 +3,7 @@ const TeamView = require('../../renderer/teamView');
 const { KIND } = require('../claude/parser');
 
 const TEXT_MAX = 4000;
+const SERVER_TEXT_MAX = 4000;
 const ENTRIES_KEPT = 150;
 const FREE_WORDS = Object.freeze({
   helperBusy: 'talk.app.freeBusy', off: 'talk.app.freeOff', notReady: 'talk.app.freeNotReady',
@@ -181,7 +182,7 @@ const createTalk = ({
     const target = to === 'lead' ? (ofThisTeam ? leadOf() : null) : (ofThisTeam ? memberById(to) : null);
     const toName = (target && target.name) || name || (to === 'lead' ? t('talk.lead') : '');
     const free = Boolean(freeTalk) && to !== 'lead' && !target && !command;
-    add({ from: 'person', to: { agentId: to === 'lead' ? (target && target.agentId) || null : to, name: toName }, text: said, ...(free ? { free } : {}) });
+    add({ from: 'person', to: { agentId: to === 'lead' ? (target && target.agentId) || null : to, name: toName, lead: to === 'lead' || Boolean(target && target.role === 'lead') }, text: said, ...(free ? { free } : {}) });
 
     if (command) {
       const answered = await answerCommand(command);
@@ -273,7 +274,7 @@ const createTalk = ({
     if (awaiting && (event.agent || 'lead') === 'lead') {
       entry.reply = true;
       awaiting = null;
-      post({ from: 'agent', agentId: member && member.agentId, text: entry.text });
+      post({ from: 'agent', agentId: member && member.agentId, text: entry.text.slice(0, SERVER_TEXT_MAX) });
     }
     changed();
   };

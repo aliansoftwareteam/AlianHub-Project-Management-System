@@ -35,6 +35,7 @@ const preferences = require('./helpers/preferences');
 const { createTryOut } = require('./jobs/tryOut');
 const { createSmallWindows } = require('./smallWindows');
 const TeamView = require('../renderer/teamView');
+const ChatText = require('../renderer/chatText');
 
 const PRODUCT_NAME = strings.app.name;
 const HIDDEN_ARG = '--hidden';
@@ -829,6 +830,11 @@ ipcMain.handle('agents:open-task', async (event, runId) => {
   const workspace = settings.get('workspace');
   if (!OBJECT_ID.test(taskId) || !OBJECT_ID.test(projectId) || !OBJECT_ID.test(String(companyId || '')) || !/^https?:\/\//.test(String(workspace || ''))) return { ok: false };
   await shell.openExternal(`${workspace}/#/${companyId}/project/${projectId}/p?task=${taskId}`);
+  return { ok: true };
+});
+ipcMain.handle('agents:open-link', async (event, url) => {
+  if (!fromOwnWindow(event) || typeof url !== 'string' || url.length > 2048 || !ChatText.isWebLink(url)) return { ok: false };
+  await shell.openExternal(url);
   return { ok: true };
 });
 ipcMain.handle('agents:lesson-add', async (event, runId, text, forTeam) => {

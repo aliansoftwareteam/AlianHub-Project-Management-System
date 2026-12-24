@@ -162,7 +162,9 @@
   const showReply = (snapshot) => {
     if (!replyNode || !sentAt || !snapshot) return;
     const answer = [...(snapshot.entries || [])].reverse().find((entry) => entry.from !== 'person' && entry.at >= sentAt);
-    if (answer) replyNode.textContent = answer.text || t(answer.key, answer.params || {});
+    if (!answer) return;
+    if (answer.from === 'agent' && answer.text) replyNode.replaceChildren(window.ChatText.render(document, answer.text, { picture: (alt) => t('talk.picture', { name: alt }) }));
+    else replyNode.textContent = answer.text || t(answer.key, answer.params || {});
   };
 
   const outcomeWords = (outcome) => ({

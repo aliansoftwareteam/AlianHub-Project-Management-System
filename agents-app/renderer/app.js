@@ -1,5 +1,5 @@
 (() => {
-  const { TeamView, Faces, WaitView, Pages, Setup, Icons } = window;
+  const { TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText } = window;
   let strings = {};
   let current = null;
   let view = null;
@@ -1258,18 +1258,46 @@
     if (options.some((o) => o.value === chosen)) select.value = chosen;
   };
 
-  const entryNode = (entry) => {
+  const GROUP_MS = 5 * 60 * 1000;
+  const chatWordsKept = new Map();
+
+  const formatted = (text) => ChatText.render(document, text, { onLink: (href) => window.agents.openLink(href), picture: (alt) => t('talk.picture', { name: alt }) });
+
+  /* A reply is built once and kept, so a long conversation isn't read again at every step. */
+  const chatWords = (entry) => {
+    const kept = chatWordsKept.get(entry.id);
+    if (kept && kept.text === entry.text) return kept.node;
+    const node = formatted(entry.text);
+    chatWordsKept.set(entry.id, { text: entry.text, node });
+    return node;
+  };
+
+  const speakerOf = (entry) => (entry && entry.from === 'agent' ? String(entry.agentKey || entry.agentName || '') : null);
+
+  const sameSpeaker = (before, entry) => Boolean(before) && speakerOf(before) !== null && speakerOf(before) === speakerOf(entry) && entry.at - before.at < GROUP_MS;
+
+  /* You on the right in a filled bubble; each agent on the left with its face and name, shown once for messages in a row. */
+  const entryNode = (entry, before) => {
+    const time = el('span', { className: 'say__time', text: timeOf(entry.at) });
+    if (entry.from === 'app') return el('p', { className: 'say-note', text: entry.text });
     if (entry.from === 'person') {
-      const who = entry.to && entry.to.name ? `${t('talk.you')} · ${t('talk.toWhom', { name: entry.to.name })}` : t('talk.you');
-      return el('div', { className: 'say say--you' }, [el('div', { className: 'say__body' }, [el('p', { className: 'say__who', text: who }), el('p', { className: 'say__text', text: entry.text })])]);
-    }
-    if (entry.from === 'app') {
-      return el('div', { className: 'say say--app' }, [el('div', { className: 'say__body' }, [el('p', { className: 'say__who', text: t('talk.appName') }), el('p', { className: 'say__text', text: entry.text })])]);
+      const toHelper = entry.to && entry.to.name && entry.to.lead === false;
+      return el('div', { className: 'say say--you' }, [el('div', { className: 'say__body' }, [
+        toHelper ? el('p', { className: 'say__who', text: t('talk.toWhom', { name: entry.to.name }) }) : el('span', { className: 'sr-only', text: t('talk.you') }),
+        el('div', { className: 'say__bubble', text: entry.text }),
+        time,
+      ])]);
     }
     const agent = live && live.team.agents.get(entry.agentKey);
-    return el('div', { className: 'say' }, [
-      avatarNode(agent ? agent.name : entry.agentName, { lead: Boolean(agent && agent.lead), size: 'sm' }),
-      el('div', { className: 'say__body' }, [el('p', { className: 'say__who', text: agent ? agent.name : entry.agentName || '' }), el('p', { className: 'say__text', text: entry.text })]),
+    const name = agent ? agent.name : entry.agentName || '';
+    const grouped = sameSpeaker(before, entry);
+    return el('div', { className: `say${grouped ? ' say--more' : ''}` }, [
+      grouped ? el('span', { className: 'say__gap', 'aria-hidden': 'true' }) : avatarNode(name, { lead: Boolean(agent ? agent.lead : entry.agentKey === 'lead'), size: 'sm' }),
+      el('div', { className: 'say__body' }, [
+        el(grouped ? 'span' : 'p', { className: grouped ? 'sr-only' : 'say__who', text: name }),
+        el('div', { className: 'say__bubble' }, [chatWords(entry)]),
+        time,
+      ]),
     ]);
   };
 
@@ -1278,7 +1306,7 @@
     renderTalkTo();
     const log = byId('talk-log');
     if (!talkParts.entries) {
-      talkParts.entries = el('div', { className: 'talk__entries' });
+      talkParts.entries = el('div', { className: 'talk__entries chat' });
       talkParts.ask = el('div', { className: 'talk__ask' });
       log.replaceChildren(talkParts.entries, talkParts.ask);
     }
@@ -1286,9 +1314,11 @@
     const liveJob = isLiveJob();
     const shown = liveJob || !jobTeam() ? talkSnap.entries : [];
     const note = liveJob ? (live.info.note || live.info.taskName || '') : '';
+    const ids = new Set(shown.map((entry) => entry.id));
+    [...chatWordsKept.keys()].forEach((id) => { if (!ids.has(id)) chatWordsKept.delete(id); });
     talkParts.entries.replaceChildren(...[
       note ? el('div', { className: 'talk__note' }, [el('p', { className: 'talk__note-label', text: t('talk.jobNote') }), el('p', { className: 'talk__note-text', text: note })]) : null,
-      ...shown.map(entryNode),
+      ...shown.map((entry, n) => entryNode(entry, shown[n - 1])),
       liveJob && talkSnap.awaitingReply ? el('p', { className: 'talk__waiting', text: t('talk.waitingReply') }) : null,
       talkSnap.asking ? el('p', { className: 'talk__waiting', text: t('talk.freeWaiting', { name: talkSnap.asking.name }) }) : null,
     ].filter(Boolean));
@@ -1371,7 +1401,13 @@
     const snap = closeSnap || { texts: [], opened: [], steps: [], canStop: false, stopped: false };
     byId('closeup-paper-title').textContent = t('closeUp.writing', { name });
     const texts = snap.texts.slice(-6).map((item) => item.text);
-    byId('closeup-text').textContent = texts.length ? texts.join('\n\n') : t('closeUp.nothingYet');
+    const paperKey = JSON.stringify(texts);
+    const paper = byId('closeup-text');
+    if (paper.dataset.key !== paperKey) {
+      paper.dataset.key = paperKey;
+      if (texts.length) paper.replaceChildren(...texts.map(formatted));
+      else paper.textContent = t('closeUp.nothingYet');
+    }
     byId('closeup-desk').replaceChildren(...(snap.opened.length
       ? snap.opened.map((thing) => el('li', { className: 'desk__item', text: thing }))
       : [el('li', { className: 'desk__none', text: t('closeUp.deskEmpty') })]));

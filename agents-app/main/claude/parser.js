@@ -105,7 +105,7 @@ const createParser = ({ log = () => {} } = {}) => {
       } else if (part.type === 'text' && part.text && part.text.trim()) {
         if (agent === 'lead') lastLeadText = part.text;
         if (message.model === '<synthetic>') continue;
-        events.push({ type: 'step', agent, kind: KIND.TALKING, text: clip(part.text) });
+        events.push({ type: 'step', agent, kind: KIND.TALKING, text: part.text.trim() });
       }
     }
     return events;
