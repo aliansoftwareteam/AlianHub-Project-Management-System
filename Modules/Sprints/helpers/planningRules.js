@@ -69,7 +69,7 @@ const planOf = (lists, groups) => {
     const backlog = lists.filter((list) => list.isBacklog === true && !isSprint(list)).sort(byId)[0];
     return {
         backlog: backlog ? section(backlog) : null,
-        sources: lists.filter((list) => !isSprint(list) && list.isBacklog !== true).sort(byId).map(section),
+        sources: lists.filter((list) => !isSprint(list) && list !== backlog).sort(byId).map(section),
         sprints: lists.filter((list) => isSprint(list) && deriveState(list) !== STATE_CLOSED).map(section).sort(byPlan),
     };
 };

@@ -68,11 +68,13 @@
                         <article v-for="sprint in sprints" :key="sprint._id" class="bv__card" :data-section="sprint._id" :aria-label="sprint.name">
                             <header class="bv__card-head">
                                 <div class="bv__card-top">
-                                    <button type="button" class="bv__fold" :aria-expanded="String(!folded.has(sprint._id))" @click="fold(sprint._id)">
-                                        <ShellIcon :name="folded.has(sprint._id) ? 'chevronRight' : 'chevronDown'" :size="14" />
-                                        <span class="bv__card-name">{{ sprint.name }}</span>
-                                    </button>
-                                    <SprintStateChip :sprint="chipOf(sprint)" />
+                                    <div class="bv__card-what">
+                                        <button type="button" class="bv__fold" :aria-expanded="String(!folded.has(sprint._id))" @click="fold(sprint._id)">
+                                            <ShellIcon :name="folded.has(sprint._id) ? 'chevronRight' : 'chevronDown'" :size="14" />
+                                            <span class="bv__card-name">{{ sprint.name }}</span>
+                                        </button>
+                                        <SprintStateChip :sprint="chipOf(sprint)" />
+                                    </div>
                                     <ListMenu v-if="open" :project="projectData" :sprint="listOf(sprint)" />
                                 </div>
                                 <p v-if="sprint.goal" class="ah-small bv__goal">{{ sprint.goal }}</p>
@@ -285,21 +287,25 @@ const tasksEvents = (section) => ({
 .bv__pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); overflow: hidden; }
 .bv__pane--sprints { border: 0; background: none; border-radius: 0; }
 .bv__head { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--hairline); }
-.bv__head--sprints { flex-direction: row; align-items: center; justify-content: space-between; padding: 0 0 8px; border-bottom: 0; }
+.bv__head--sprints { flex-direction: row; align-items: center; justify-content: space-between; min-height: 34px; padding: 0 0 8px; border-bottom: 0; }
 .bv__title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bv__title .ah-h3, .bv__head--sprints .ah-h3 { margin: 0; }
 .bv__source { margin-inline-start: auto; }
 .bv__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.bv__search { flex: 1 1 160px; min-width: 0; }
+.bv__search { flex: 2 1 160px; min-width: 0; }
 .ah-input.bv__pick { width: auto; max-width: 160px; }
+.bv__filters .ah-input.bv__pick { flex: 1 1 116px; min-width: 0; max-width: none; }
 .bv__body { flex: 1; min-height: 0; overflow-y: auto; }
 .bv__body--cards { display: flex; flex-direction: column; gap: 10px; }
 .bv__card { flex: none; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); overflow: hidden; }
 .bv__card-head { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--hairline); background: var(--surface-2); }
-.bv__card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.bv__card-top { display: flex; align-items: flex-start; gap: 4px; }
+.bv__card-what { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; min-height: var(--hit-min); }
+.bv__card-top :deep(.ssc) { margin-inline-start: 0; }
 .bv__card-top :deep(.ssc__range), .bv__card-top :deep(.ssc__days) { display: inline; }
 .bv__fold { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: var(--text-body); font-weight: var(--fw-title); text-align: start; cursor: pointer; }
 .bv__fold:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+.bv__fold svg { flex: none; }
 .bv__card-name { overflow-wrap: anywhere; }
 .bv__goal { margin: 0; overflow-wrap: anywhere; }
 .bv__blank { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px 16px; text-align: center; }
@@ -315,6 +321,5 @@ const tasksEvents = (section) => ({
     .bv__pane { overflow: visible; }
     .bv__pane--sprints { order: -1; }
     .bv__body { overflow: visible; }
-    .bv__source { margin-inline-start: 0; }
 }
 </style>

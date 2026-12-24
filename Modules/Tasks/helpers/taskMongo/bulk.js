@@ -34,6 +34,7 @@ const { DONE_STATUS_TYPE } = require('../../../Sprints/scrumRules');
 const { scheduleReconciliation } = require('../reconcileTaskCount');
 const { sprintState, isCompleted } = require('../../../Sprints/helpers/completedSprint');
 const { CLOSED_SPRINT } = require('../../../Sprints/helpers/planningRules');
+const { refuseCompletedSprint } = require('../openSprint');
 const {
     taskAssigneeAdd, taskAssigneeRemove, taskAssigneeReplace,
     taskStatusChange, taskPriorityChange, shownStatus, shownPriority,
@@ -1295,6 +1296,7 @@ module.exports = {
                 if (!companyId) return reject(new Error('companyId required'));
                 if (!sprintObj || !sprintObj.id) return reject(new Error('sprintObj required'));
                 if (!projectData || !projectData.id) return reject(new Error('projectData required'));
+                await refuseCompletedSprint(companyId, sprintObj.id);
 
                 const { tasks, skipped } = await loadScopedTasks(companyId, taskIds, { includeArchived: false });
                 const updated = [];
@@ -1441,6 +1443,7 @@ module.exports = {
                 if (!companyId) return reject(new Error('companyId required'));
                 if (!sprintObj) return reject(new Error('sprintObj required'));
                 if (!projectData) return reject(new Error('projectData required'));
+                await refuseCompletedSprint(companyId, sprintObj.id);
 
                 const { tasks, skipped } = await loadScopedTasks(companyId, taskIds, { includeArchived: false });
                 const updated = [];

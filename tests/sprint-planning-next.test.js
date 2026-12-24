@@ -72,6 +72,13 @@ describe('the suggested sprint', () => {
         expect(next.startDate).toBeNull();
     });
 
+    it('gives back the days of a sprint completed early, but not those of one still planned', () => {
+        const early = { _id: 'a', name: 'Sprint 8', isScrum: true, state: 'closed', endDate: '2026-12-30T23:59:59.999Z' };
+        expect(suggestedSprint([early], {}, now)).toMatchObject({ name: 'Sprint 9', startDate: null });
+        const planned = { _id: 'b', name: 'Sprint 9', isScrum: true, state: 'planned', endDate: '2026-12-27T23:59:59.999Z' };
+        expect(suggestedSprint([early, planned], {}, now).startDate.toISOString()).toBe('2026-12-28T00:00:00.000Z');
+    });
+
     it('comes with the plan and does not tell of a sprint the person cannot see', async () => {
         mockDb.seed(SPRINTS, { _id: id(1), name: 'Secret 4', projectId: P_OPEN, deletedStatusKey: 0, isScrum: true, state: 'planned', endDate: day(20), private: true, AssigneeUserId: [INSIDER] });
         expect((await plan(OWNER)).suggestedNext.name).toBe('Secret 5');

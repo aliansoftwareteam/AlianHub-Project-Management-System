@@ -32,6 +32,11 @@ export const addDays = (value, days) => {
     return d;
 };
 
+const midnight = (value) => new Date(value).setHours(0, 0, 0, 0);
+
+/* Whole calendar days from today to the day `end` falls on: 0 on that day, negative after it. */
+export const calendarDaysLeft = (end, now = Date.now()) => Math.round((midnight(end) - midnight(now)) / DAY_MS);
+
 /* The first day a sprint may start: `from`, or today, or the next `weekday` (0 is Sunday) when the project has one. */
 export const firstDay = (from, weekday = null) => {
     const day = from ? new Date(from) : new Date();

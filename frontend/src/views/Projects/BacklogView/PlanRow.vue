@@ -146,5 +146,6 @@ const people = computed(() => props.task.AssigneeUserId.map(personOf).filter(Boo
     .pr { grid-template-columns: minmax(0, 1fr) auto 34px auto; grid-template-areas: "name name name actions" "tags people points points"; row-gap: 2px; }
     .pr.has-tick { grid-template-columns: 16px minmax(0, 1fr) auto 34px auto; grid-template-areas: "tick name name name actions" ". tags people points points"; }
     .pr__tags { justify-content: flex-start; overflow: hidden; }
+    .pr__points { justify-self: end; }
 }
 </style>

@@ -12,6 +12,8 @@
     font: 400 var(--pft-fs)/var(--lh-body, 1.5) var(--font-ui);
     color: var(--ink);
 }
+/* A view with filters of its own, such as Backlog, leaves the bar empty. */
+.pft:not(:has(> *)) { display: none; }
 /* TaskFilter/style.css still pads this wrapper under 415px with !important. Only the classic
    look keeps the inset the legacy wrapper added inside the bar. */
 .pft .task-filtersearchassignee-wrapper { gap: var(--sp-3) var(--sp-4); padding: 0 !important; }

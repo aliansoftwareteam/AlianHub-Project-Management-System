@@ -109,6 +109,7 @@
 </template>
 
 <script setup>
+import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
 import { useStore } from "vuex";
 import { useI18n } from "vue-i18n";
@@ -173,6 +174,7 @@ const sprintId = computed(() => props.sprint?.id || props.sprint?._id);
 provide("viewedList", computed(() => ({ sprintId: sprintId.value, projectId: props.project?._id })));
 /* A task made under an agent's name, or in an archived epic, would land in the group of the tasks with neither. */
 const canCreate = computed(() => !showArchived.value
+    && !isCompletedSprint(props.sprint)
     && !searchedTask.value
     && !namesAgent(props.item)
     && !(props.item.epicGroup && props.item.dropDisabled)

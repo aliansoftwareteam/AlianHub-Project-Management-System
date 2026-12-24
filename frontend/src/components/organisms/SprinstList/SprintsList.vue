@@ -39,7 +39,7 @@
 
                 <template v-if="$route?.query?.tab !== 'Calendar'">
                     <button
-                        v-if="sprint.isExpanded && !searchedTask && checkPermission('task.task_create',project.isGlobalPermission) === true && checkPermission('task.task_list',project.isGlobalPermission) == true && showArchiveVar === false"
+                        v-if="sprint.isExpanded && !isCompletedSprint(sprint) && !searchedTask && checkPermission('task.task_create',project.isGlobalPermission) === true && checkPermission('task.task_list',project.isGlobalPermission) == true && showArchiveVar === false"
                         type="button"
                         class="ah-btn ah-btn--secondary ah-btn--sm"
                         id="createtask_driver"
@@ -304,6 +304,7 @@
 
 <script setup>
 // PACKAGES
+import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import { computed, defineComponent, defineEmits, defineProps, inject, onMounted, onUnmounted, ref, watch} from 'vue';
 import { useCustomComposable, useGetterFunctions } from '@/composable';
 import { useTextToast } from '@/composable/useTextToast';

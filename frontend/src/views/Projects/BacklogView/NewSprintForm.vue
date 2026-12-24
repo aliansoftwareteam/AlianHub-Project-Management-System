@@ -99,7 +99,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.nsf { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 12px; margin-bottom: 12px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); }
+.nsf { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 12px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); }
 .nsf__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .nsf__field .ah-input { width: 100%; min-width: 0; }
 .nsf__field--wide, .nsf__problem, .nsf__actions { grid-column: 1 / -1; }

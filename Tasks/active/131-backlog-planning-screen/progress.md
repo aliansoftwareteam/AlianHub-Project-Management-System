@@ -46,3 +46,15 @@ None.
 - Measured on a throwaway database with 2,000 tasks and 10 sprints: plan p95 38 ms, a page of tasks p95 under 75 ms, first numbering 1.0 s, a bulk move of 12 tasks 1.2 s and of 50 tasks 2.1 s.
 - The screen was 9 px too tall, under the empty filter bar: the bar of the ticked tasks was cut off, and the click on "Move to…" scrolled the page, which closed the menu. The screen takes the room that is left now.
 - A recorded walk through the screen showed three more faults, fixed: the dates in a sprint's header were hidden on screens of 1440 px and less (R5); clearing a search showed "The backlog is empty" for a moment; the bar of the ticked tasks pushed the rows down at the first tick, so the next click hit another row. The bar is at the foot of the screen now.
+
+### 2026-12-24
+- Prinsa's own test found that a completed sprint still took a new task. A second read of the feature found three more faults. All fixed:
+  - Creating, duplicating or converting a task into a completed sprint is refused with 409 `SPRINT_IS_COMPLETED`, and the create forms show the reason. Agents are refused too. Subtasks are still taken. Forms, email, recurring tasks, automations and imports are not checked, because refusing there would lose what someone sent.
+  - Completing a sprint into "the next sprint" could pick an archived one, and "the backlog" could pick an archived backlog. Only live lists are used now; an archived sprint named by hand is refused.
+  - A sprint completed early kept its days, so the next one was suggested for after its old end date.
+  - The project header counted the days left differently from the sprint chip, and showed them for completed sprints. Both use `calendarDaysLeft` now.
+- Then the smaller faults on and around the screen, each seen in Chrome at 1920, 1440, 1024, 800 and 390 px and in dark:
+  - The options button of a view tab lay over the end of its name. It has its own room now, and no tab moves on hover.
+  - The empty filter bar above the backlog is gone; the menu of a sprint stays at the right of its card; points line up under the move button; the filters fill their rows.
+  - A completed sprint no longer offers "Create task" in the list, board and table, nor in the quick create list, and says why it is empty.
+- Not a fault after all: an archived running sprint would block the next start, but the app refuses to archive a running sprint.

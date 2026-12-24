@@ -776,7 +776,7 @@
         }).catch((error) => {
             isSpinner.value = false;
             isRedirect.value = false;
-            console.error("error",error);
+            $textToast.error(refusalReason(error?.error) || t("Toast.Task_not_duplicated"),{position: 'top-right'});
         })
     }
 
@@ -911,7 +911,7 @@
             }
         }).catch((error) => {
             isSpinner.value = false;
-            console.error("error",error);
+            $textToast.error(refusalReason(error?.error) || t("Toast.Task_not_moved"),{position: 'top-right'});
         })
     }
 

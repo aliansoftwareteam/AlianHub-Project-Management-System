@@ -332,6 +332,16 @@ describe('move', () => {
         expect(placements()).toEqual(FAMILY.map(() => [SPRINT, SPRINT, FOLDER]));
     });
 
+    test.each([['bulkDuplicate', ROOT, { isSubTask: false, duplicateData: [], assignee: [], watcher: [] }], ['bulkConvertToTask', CHILD, {}]])('a completed sprint takes no task from %s', async (action, taskId, extra) => {
+        Object.assign(sprint(OTHER_SPRINT), { isScrum: true, state: 'closed' });
+        const before = mockDb.store[SCHEMA_TYPE.TASKS] ? mockDb.store[SCHEMA_TYPE.TASKS].length : 0;
+        const res = await call(BULK, { action, companyId: CID, taskIds: [taskId], sprintObj: { ...TARGET_ELEMENT }, projectData: { id: OPEN_PROJECT, ProjectCode: 'PAR', ProjectName: 'Parity' }, userData: USER, ...extra });
+
+        expect(res).toMatchObject({ code: 409, body: { status: false, code: 'SPRINT_IS_COMPLETED' } });
+        expect(mockDb.store[SCHEMA_TYPE.TASKS] ? mockDb.store[SCHEMA_TYPE.TASKS].length : 0).toBe(before);
+        expect(placements()).toEqual(FAMILY.map(() => [SPRINT, SPRINT, FOLDER]));
+    });
+
     test('a completed sprint takes no task from a bulk move, and says so', async () => {
         Object.assign(sprint(OTHER_SPRINT), { isScrum: true, state: 'closed' });
         const res = await call(BULK, { action: 'bulkMove', companyId: CID, taskIds: [ROOT], sprintObj: { ...TARGET_ELEMENT }, projectData: { id: OPEN_PROJECT, ProjectCode: 'PAR', ProjectName: 'Parity' }, userData: USER });

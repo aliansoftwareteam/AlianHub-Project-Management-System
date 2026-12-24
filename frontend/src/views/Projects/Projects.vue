@@ -486,6 +486,7 @@ import DropDown from '@/components/molecules/DropDown/DropDown.vue';
 import DropDownOption from '@/components/molecules/DropDownOption/DropDownOption.vue';
 import { openTask, overlayState } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';
 import ViewsList from '@/components/atom/ViewsList/ViewsList.vue';
+import { isCompletedSprint } from '@/views/Projects/composables/taskDepth';
 import InputText from '@/components/atom/InputText/InputText.vue';
 
 // VIEWS (async-loaded so each tab pulls its own chunk on demand)
@@ -1178,7 +1179,7 @@ const canAiAssist = computed(() => canUseAi({ project: projectData.value, permit
 // Only shown where a view actually answers the request (the board injects
 // `addTaskRequest`); other views opt in by injecting it too.
 const ADD_TASK_VIEWS = ['ProjectKanban'];
-const canAddTask = computed(() => ADD_TASK_VIEWS.includes(activeTab.value) && checkPermission('task.task_create', projectData.value?.isGlobalPermission) === true);
+const canAddTask = computed(() => ADD_TASK_VIEWS.includes(activeTab.value) && !isCompletedSprint(headerSprint.value) && checkPermission('task.task_create', projectData.value?.isGlobalPermission) === true);
 const addTaskRequest = ref(0);
 provide('addTaskRequest', addTaskRequest);
 

@@ -5,7 +5,7 @@ import { MAX_DEPTH } from "@taskTreeRules";
 
 export { MAX_DEPTH };
 
-const TREE_REFUSAL_CODES = Object.freeze(["PARENT_AT_MAX_DEPTH", "SUBTREE_TOO_DEEP", "PARENT_NOT_FOUND"]);
+const PLACE_REFUSAL_CODES = Object.freeze(["PARENT_AT_MAX_DEPTH", "SUBTREE_TOO_DEEP", "PARENT_NOT_FOUND", "SPRINT_IS_COMPLETED"]);
 
 export const ancestorsOf = (task) => (task && Array.isArray(task.ancestors) ? task.ancestors.map(String) : []);
 
@@ -36,7 +36,9 @@ export const parentCandidateMatch = (task, height = 0) => {
     return { $and: [{ $or: levels }, { ancestors: { $ne: String(task._id) } }] };
 };
 
-export const treeRefusalReason = (rejection) => {
+export const isCompletedSprint = (list) => list?.state === "closed";
+
+export const placeRefusalReason = (rejection) => {
     const body = rejection?.error?.response?.data || rejection?.response?.data;
-    return body && TREE_REFUSAL_CODES.includes(body.code) && typeof body.statusText === "string" ? body.statusText : "";
+    return body && PLACE_REFUSAL_CODES.includes(body.code) && typeof body.statusText === "string" ? body.statusText : "";
 };

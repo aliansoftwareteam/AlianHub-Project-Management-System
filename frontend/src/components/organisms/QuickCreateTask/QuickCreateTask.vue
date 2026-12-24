@@ -162,6 +162,7 @@ import { openTask } from "@/components/organisms/TaskDetailOverlay/useTaskOverla
 import { isMacPlatform } from "@/components/molecules/AdvanceSearch/paletteKeys";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
 import { listLabel } from "@/utils/folderTree";
+import { placeRefusalReason } from "@/views/Projects/composables/taskDepth";
 import { applyContext, applyTemplate, defaultTemplateOf, dayFromOffset, listTemplates, localDay, renderTitle } from "@/components/molecules/TaskTemplates/taskTemplates";
 import { inferAssignee, inferDue, placeOfVisits, preferredSprint, readCreated, rememberCreated } from "./placeInference";
 import {
@@ -617,7 +618,7 @@ async function submit(intent) {
         else closeQuickCreate();
     } catch (e) {
         console.error("ERROR in quick create task: ", e);
-        error.value = t("QuickCreate.create_failed");
+        error.value = placeRefusalReason(e) || t("QuickCreate.create_failed");
     } finally {
         busy.value = false;
     }

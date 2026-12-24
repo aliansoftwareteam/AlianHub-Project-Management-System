@@ -157,6 +157,7 @@
 
 <script setup>
 // PACKAGES
+import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import { ref, defineProps, defineEmits, nextTick, inject, watch,
     onMounted, onBeforeUnmount, computed, provide
 } from 'vue';
@@ -367,6 +368,7 @@ const totalTasks = computed(() => groupedTasks.value.reduce((sum, sprint) => sum
 const countsSettled = computed(() => groupedTasks.value.every((sprint) => Boolean(groupCounts(sprint))));
 
 const canCreateFirstTask = computed(() => Boolean(groupedTasks.value.length)
+    && !isCompletedSprint(groupedTasks.value[0])
     && !showArchived.value
     && checkPermission('task.task_create', project.value?.isGlobalPermission) === true
     && checkPermission('task.task_list', project.value?.isGlobalPermission) === true);

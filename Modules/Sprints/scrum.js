@@ -37,6 +37,7 @@ const { canEditProject } = require('../../Config/projectAccess');
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const MAX_GOAL_LENGTH = 500;
 const BACKLOG_NAME = 'Backlog';
+const LIVE = { $in: [0, null] };
 const SPRINT_CREATE = 'project.project_sprint_create';
 
 // Sprint scope, defined exactly as Modules/Sprints/burndown.js defines it, so
@@ -486,6 +487,7 @@ async function resolveDestination(companyId, sprint, plan, body) {
         if (String(target.projectId) !== String(sprint.projectId)) {
             return { error: 'That sprint belongs to a different project.' };
         }
+        if (target.deletedStatusKey) return { error: 'That sprint is archived. Restore it first, or pick another.' };
         if (rules.deriveState(target) === rules.STATE_CLOSED) {
             return { error: 'That sprint is already completed. Pick one that is still open.' };
         }
@@ -501,7 +503,7 @@ async function resolveDestination(companyId, sprint, plan, body) {
             projectId: new mongoose.Types.ObjectId(String(sprint.projectId)),
             isScrum: true,
             state: rules.STATE_PLANNED,
-            deletedStatusKey: { $ne: 1 },
+            deletedStatusKey: LIVE,
             _id: { $ne: sprint._id },
         }, '_id name folderId startDate'],
     }, 'find').catch(() => []);
