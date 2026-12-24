@@ -204,6 +204,50 @@ describe('GET, PUT and DELETE /teams', () => {
     });
 });
 
+describe('each team\'s last job, for AlianHub\'s web (task 139)', () => {
+    const runRow = (id) => runRows().find((r) => String(r._id) === String(id));
+
+    it('gives each team its newest job, with its task, and none to a team that never worked', async () => {
+        const blog = await team();
+        await team({ name: 'Quiet', leadId: RESEARCHER, helperIds: [WRITER] });
+        const older = (await job(blog._id, { text: 'Write the launch post' })).body.data.run;
+        const newer = (await job(blog._id, { text: 'Check the launch post', taskId: T_OPEN })).body.data.run;
+        runRow(older._id).startedAt = new Date('2026-12-01T09:00:00Z');
+        runRow(newer._id).startedAt = new Date('2026-12-02T09:00:00Z');
+        const listed = (await call(teamsCtrl.listTeams, INSIDER)).body.data.teams;
+        expect(listed.map((t) => [t.name, t.lastJob && t.lastJob._id])).toEqual([['Blog team', newer._id], ['Quiet', null]]);
+        expect(listed[0].lastJob).toEqual({
+            _id: newer._id, status: 'queued', note: 'Check the launch post',
+            task: { _id: T_OPEN, key: 'OPE-1', name: 'Open task' }, at: new Date('2026-12-02T09:00:00Z'),
+        });
+    });
+
+    it('shows when a finished job ended, and keeps a long note short', async () => {
+        const blog = await team();
+        const long = 'Write '.repeat(60).trim();
+        const run = (await job(blog._id, { text: long })).body.data.run;
+        await take(run._id, pc);
+        await setState(run._id, pc, { state: 'done', result: 'Posted.' });
+        const { lastJob } = (await call(teamsCtrl.listTeams, INSIDER)).body.data.teams[0];
+        expect(lastJob).toMatchObject({ _id: run._id, status: 'done', task: null });
+        expect(lastJob.note).toBe(long.slice(0, 200));
+        expect(lastJob.at).toEqual(runRow(run._id).finishedAt);
+        expect(lastJob.at).toBeInstanceOf(Date);
+    });
+
+    it('still lists the teams when their jobs cannot be read', async () => {
+        await team();
+        const crud = mockDb.crud.getMockImplementation();
+        mockDb.crud.mockImplementation((companyId, q, method) => (method === 'aggregate' && q.type === SCHEMA_TYPE.AGENT_RUNS ? Promise.reject(new Error('down')) : crud(companyId, q, method)));
+        try {
+            const listed = (await call(teamsCtrl.listTeams, INSIDER)).body.data.teams;
+            expect(listed.map((t) => [t.name, t.lastJob])).toEqual([['Blog team', null]]);
+        } finally {
+            mockDb.crud.mockImplementation(crud);
+        }
+    });
+});
+
 describe('what a team can do (task 139)', () => {
     const update = (id, body) => call(teamsCtrl.updateTeam, INSIDER, { params: { id }, body });
 

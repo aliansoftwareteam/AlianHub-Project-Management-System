@@ -313,6 +313,7 @@ agentRunsSchema.index({ 'failure.type': 1, startedAt: -1 }, { partialFilterExpre
 agentRunsSchema.index({ agentId: 1, taskId: 1, status: 1 }, { unique: true, partialFilterExpression: { taskId: { $type: 'string' }, status: { $in: ['queued', 'running', 'waiting_approval'] } } });
 agentRunsSchema.index({ idempotencyKey: 1 }, { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } });
 agentRunsSchema.index({ startedBy: 1, kind: 1, startedAt: -1 }, { partialFilterExpression: { kind: { $type: 'string' } } });
+agentRunsSchema.index({ teamId: 1, startedAt: -1 }, { partialFilterExpression: { teamId: { $exists: true } } });
 
 const agentRevisionsSchema = new Schema(schema.agentRevisions, {strict: true, timestamps: true});
 agentRevisionsSchema.index({ agentId: 1, n: 1 }, { unique: true });

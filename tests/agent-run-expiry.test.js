@@ -30,6 +30,10 @@ describe('#16 agent runs expire only after a terminal status', () => {
         expect(schema.agentRuns.expiresAt).toMatchObject({ type: Date });
     });
 
+    it('finds a team\'s jobs by an index that holds only runs of a team', () => {
+        expect(agentRunsSchema.indexes()).toContainEqual([{ teamId: 1, startedAt: -1 }, expect.objectContaining({ partialFilterExpression: { teamId: { $exists: true } } })]);
+    });
+
     it('an open run has no expiry, including while it waits on a person', async () => {
         const run = await runs.create(C, { agent, taskId: 't1', projectId: 'p1', skill: 'qa-review' });
         expect(runRow(run._id).expiresAt).toBeUndefined();

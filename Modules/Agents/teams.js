@@ -110,10 +110,35 @@ const openJobsOf = async (companyId, teamIds) => {
     return counts;
 };
 
+const LAST_JOB_NOTE_MAX = 200;
+
+/* Each team's newest job, for AlianHub's web: what it was, how it stands and when. */
+const lastJobsOf = async (companyId, teamIds) => {
+    if (!teamIds.length) return new Map();
+    const rows = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.AGENT_RUNS,
+        data: [[
+            { $match: { teamId: { $in: teamIds } } },
+            { $sort: { startedAt: -1 } },
+            { $group: { _id: '$teamId', runId: { $first: '$_id' }, status: { $first: '$status' }, actions: { $first: '$actions' }, taskId: { $first: '$taskId' }, startedAt: { $first: '$startedAt' }, finishedAt: { $first: '$finishedAt' } } },
+        ]],
+    }, 'aggregate').catch(() => []);
+    const { taskOf, noteOf, textOf } = require('./computerRuns');
+    return new Map(await Promise.all((rows || []).map(async (row) => {
+        const task = row.taskId ? await taskOf(companyId, row.taskId) : null;
+        return [String(row._id), {
+            _id: String(row.runId), status: row.status || '', note: textOf(noteOf({ actions: row.actions }), LAST_JOB_NOTE_MAX),
+            task: task ? { _id: task._id, key: task.key, name: task.name } : null, at: row.finishedAt || row.startedAt || null,
+        }];
+    })));
+};
+
 const viewsOf = async (companyId, teams) => {
-    const [agents, jobs, library] = await Promise.all([
+    const teamIds = teams.map((team) => String(team._id));
+    const [agents, jobs, lastJobs, library] = await Promise.all([
         agentsById(companyId, teams.flatMap((team) => [team.leadId, ...(team.helperIds || [])])),
-        openJobsOf(companyId, teams.map((team) => String(team._id))),
+        openJobsOf(companyId, teamIds),
+        lastJobsOf(companyId, teamIds),
         teams.length ? abilities.libraryOf(companyId) : new Map(),
     ]);
     return teams.map((team) => {
@@ -122,6 +147,7 @@ const viewsOf = async (companyId, teams) => {
             _id: String(team._id), name: team.name, description: team.description || '', ownerId: String(team.ownerId), leadId: String(team.leadId), helperIds: (team.helperIds || []).map(String),
             folderName: team.folderName || '', visibility: team.visibility || VISIBILITY.OWNER, createdAt: team.createdAt || null, updatedAt: team.updatedAt || null,
             agents: members, waitingForAdmin: members.some((member) => member.heldBack === require('./computerAgents').HELD_BACK.NOT_APPROVED), openJobs: jobs.get(String(team._id)) || 0,
+            lastJob: lastJobs.get(String(team._id)) || null,
         };
     });
 };
