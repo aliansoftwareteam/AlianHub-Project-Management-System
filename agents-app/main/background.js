@@ -846,9 +846,9 @@ ipcMain.handle('agents:open-task', async (event, runId) => {
   await shell.openExternal(`${workspace}/#/${companyId}/project/${projectId}/p?task=${taskId}`);
   return { ok: true };
 });
-ipcMain.handle('agents:open-in-alianhub', async (event, place) => {
+ipcMain.handle('agents:open-in-alianhub', async (event, place, id) => {
   if (!fromOwnWindow(event)) return { ok: false };
-  const link = alianhubLink(place, { workspace: settings.get('workspace'), companyId: api.identity().companyId });
+  const link = alianhubLink(place, { workspace: settings.get('workspace'), companyId: api.identity().companyId, id });
   if (!link) return { ok: false };
   await shell.openExternal(link);
   return { ok: true };

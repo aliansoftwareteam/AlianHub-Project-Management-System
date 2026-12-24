@@ -182,6 +182,9 @@
     "noSkills": "No skills yet.",
     "edit": "Edit",
     "editLabel": "Edit {name}",
+    "openInAlianHub": "Open in AlianHub",
+    "openInAlianHubLabel": "Open {name} in AlianHub",
+    "openFailed": "AlianHub could not be opened. Check its address in Settings.",
     "whoEdits": {
       "maker": "Only the person who made {name}, or an owner or admin, can change it.",
       "role": "Your role in AlianHub doesn’t let you change agents. An owner or admin can.",
@@ -826,6 +829,9 @@
   },
   "apps": {
     "title": "What your team can reach",
+    "openInAlianHub": "Open in AlianHub",
+    "openInAlianHubLabel": "Open {app} in AlianHub",
+    "openFailed": "AlianHub could not be opened. Check its address in Settings.",
     "intro": "Every app is reached through AlianHub. Nothing signs in to Google, Slack or any other app on this computer.",
     "loading": "Getting the apps…",
     "failed": "The apps could not be fetched. Try again in a moment.",

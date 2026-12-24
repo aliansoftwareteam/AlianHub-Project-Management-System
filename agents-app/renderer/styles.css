@@ -1192,7 +1192,8 @@ th.md__cell { font-weight: 600; background: var(--surface); }
 
 .agent-hero__about { margin: 4px 0 6px; font-size: 13px; line-height: 1.45; white-space: pre-line; }
 
-.agent-hero__edit { margin-top: 10px; }
+.apps__open { margin: 4px 0 6px; }
+.agent-hero__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 
 .agent-hero__note { margin: 10px 0 0; font-size: 12px; color: var(--ink-3); }
 

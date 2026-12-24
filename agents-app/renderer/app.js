@@ -388,6 +388,8 @@
     byId('agent-about').hidden = !agent.description;
     byId('agent-edit').hidden = !agent.mayEdit || Boolean(editing);
     byId('agent-edit').setAttribute('aria-label', t('agent.editLabel', { name: agent.name || '' }));
+    byId('agent-alianhub').hidden = !agent._id;
+    byId('agent-alianhub').setAttribute('aria-label', t('agent.openInAlianHubLabel', { name: agent.name || '' }));
     const who = !agent.mayEdit && agent.editBlock ? t(`agent.whoEdits.${agent.editBlock}`, { name: agent.name || '' }) : '';
     byId('agent-edit-who').textContent = who;
     byId('agent-edit-who').hidden = !who;
@@ -2058,6 +2060,18 @@
     return el('li', {}, [tile]);
   };
 
+  const appOpener = (app) => {
+    const button = el('button', { className: 'btn btn--small apps__open', type: 'button', 'aria-label': t('apps.openInAlianHubLabel', { app: app.name || '' }) }, [
+      Icons.icon('external-link'), el('span', { text: t('apps.openInAlianHub') }),
+    ]);
+    button.addEventListener('click', async () => {
+      const opened = await window.agents.openInAlianHub('app', app.key);
+      appNote = opened && opened.ok ? null : { key: 'apps.openFailed' };
+      renderApps();
+    });
+    return button;
+  };
+
   const fixedTile = (key) => el('li', {}, [el('div', { className: 'app-tile app-tile--fixed' }, [
     el('span', { className: 'app-tile__mark', 'aria-hidden': 'true', text: t(key).charAt(0) }),
     el('span', { className: 'app-tile__name', text: t(key) }),
@@ -2099,7 +2113,7 @@
     byId('apps-detail').replaceChildren(...[
       el('h2', { className: 'page__title', text: app.name || '' }),
       el('p', { className: 'card__body', text: appStatusWords(app) }),
-      app.later ? el('p', { className: 'message', text: t('apps.laterBody') }) : null,
+      app.later ? el('p', { className: 'message', text: t('apps.laterBody') }) : appOpener(app),
       el('h3', { className: 'apps__who-title', text: t('apps.whoTitle') }),
       rows.length ? el('ul', { className: 'whos' }, rows) : el('p', { className: 'card__body', text: t('apps.noAgents') }),
       el('p', { className: 'message', role: 'status', text: appNote ? t(appNote.key, appNote.params || {}) : '' }),
@@ -2332,6 +2346,10 @@
       if (found) addReady(found.role);
     });
     on('agent-edit', () => openEdit());
+    on('agent-alianhub', async () => {
+      const opened = agentId ? await window.agents.openInAlianHub('agent', agentId) : null;
+      say(byId('agent-message'), opened && opened.ok ? null : 'agent.openFailed');
+    });
     on('agent-edit-cancel', () => closeEdit());
     byId('rules-words').addEventListener('input', renderRulesForm);
     byId('rules-limits').addEventListener('change', renderRulesForm);
