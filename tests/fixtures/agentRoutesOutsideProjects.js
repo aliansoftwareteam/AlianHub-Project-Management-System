@@ -81,6 +81,9 @@ const OUTSIDE_EVERY_PROJECT = {
         'POST /api/v2/plugins/:pluginId/hooks/test', 'POST /api/v2/registry/plugins',
         'PUT /api/v2/plugins/:pluginId/config', 'PUT /api/v2/plugins/:pluginId/projects/:projectId',
     ],
+    'saves what an installed app keeps for the company or the person, behind the app\'s data:write permission': [
+        'PUT /api/v2/plugins/:pluginId/data/:key',
+    ],
     'stores or reads a file under the bucket\'s own rule; a task route attaches it': [
         'PATCH /api/v1/updateBucket/:bucketId', 'POST /api/v1/createBucket', 'POST /api/v1/getTaskTypeImage', 'POST /api/v1/getUserProfile',
         'POST /api/v1/storage/uploadFile', 'POST /api/v1/storage/uploadFileBase64', 'POST /api/v1/admin/wasabi/retriveObject', 'POST /api/v1/wasabi/retriveObject',
