@@ -25,6 +25,8 @@ The texts show a made-up example: Sam from the shop Acme asks for coupon codes. 
 | 17 | `17 When they need you.png` | F11, F16 |
 | 18 | `18 When work has to wait.png` | F3, F14 |
 
+Since task 138, screen 7 is called "Inbox", with the list "Needs your approval", as in AlianHub. The pictures keep their old names.
+
 ## Differences in version 1
 
 The pictures show the whole app. In version 1, "Web browser" on screen 12, ChatGPT on screen 14, and the email, set-time and meeting wake-ups on screen 13 show as "Later" and can't be switched on. See "Scope" in the PRD.
@@ -51,7 +53,7 @@ The reference is `clean-design.html` in this folder: open it in a browser. Its p
 
 Every colour is a CSS custom property in one place: `:root` in `agents-app/renderer/styles.css`. There are no soft shadows and no dark surfaces. The faces are the only place with a gradient: a soft shine across each face.
 
-Each agent has a face (task 137): a soft, glossy shape in a bright colour with two dark eyes, drawn by `agents-app/renderer/faces.js`. The shape comes from the agent's name, so an agent looks the same in every window. The lead is always blue; a helper takes one of eight other colours from its name, and the seven usual helper names (Researcher, Planner, Writer, Checker, Reviewer, Scout, Editor) each get their own shape and colour. An agent that is off turns grey. The first-start screen shows a made-up team of five.
+Each agent has a face (task 137): a soft, glossy shape in a bright colour with two dark eyes, drawn by `agents-app/renderer/faces.js`. The shape comes from the agent's name, so an agent looks the same in every window. An agent that leads one of your teams is blue in every window, also when it helps in another team, so it keeps one look everywhere; a helper takes one of eight other colours from its name, and the seven usual helper names (Researcher, Planner, Writer, Checker, Reviewer, Scout, Editor) each get their own shape and colour. An agent that is off turns grey. The first-start screen shows a made-up team of five.
 
 What an agent is doing shows twice: in its eyes, and as a pill with an outline icon and a short word. The PRD's table "From Claude's steps to the screen" says which reported step sets which word. The icons are Tabler outline icons (MIT licence), kept with their licence in `agents-app/renderer/icons.js`.
 
@@ -71,3 +73,30 @@ What an agent is doing shows twice: in its eyes, and as a pill with an outline i
 Movement: on screen 5, helpers sit under the lead on thin connectors. Green dots run down a connector from the lead to a helper when work goes out, and grey dots come back when it returns. Faces move where an agent is at work: the team at work, the close-up, the tray window, the question on screen 5 and the pop-up. While working, talking or asking, a face also blinks every few seconds, each at its own moment. Everywhere else a face shows its state but keeps still. Only transforms move, so six moving faces keep the screen at its full frame rate. With Windows animations off, or after 3 minutes without a step, nothing moves, and every state still shows in the still picture: each one has its own eyes. Buttons and other things to press are at least 44 px, taller than the 34 px of the preview. Text contrast is at least 4.5:1, and the eyes are at least 3:1 against every face colour.
 
 Times are in 24 hours everywhere, as on the pictures ("until 21:00"), whatever clock the computer uses. Quiet hours are chosen from a list of half hours, because Windows' own time field follows the computer's language and may show 12 hours.
+
+## The chat, the Inbox and the Claude row (task 138)
+
+**The talk panel is a chat.** Your messages sit on the right in a filled bubble; when you write to one helper, "To Writer" shows above it. Each agent's messages sit on the left with its face and name, which show once when the same agent sends several messages within 5 minutes. The app's own notes are small and centred. Every message shows its time, and the day too when it isn't today.
+
+- Replies show bold, italics, headings, lists, quotes, code, tables and links as formatting. `agents-app/renderer/chatText.js` builds page elements from the text and never sets HTML, so a message cannot run code or change the page.
+- Only http and https links are links. They open in your browser. A picture in a message shows as its name, so nothing is fetched.
+- A reply is never cut off. The line under a face stays one short line without formatting marks.
+- The same formatting shows in One agent up close and in the ask window.
+
+**One conversation per team, kept on this computer.** It stays after a job ends and after a restart, in `talk.json` in the app's own folder: 30 days, the last 300 messages per team and 100 conversations at most. A thin line, "New job · 10:45 · Reply to Sam", marks where each job started. Signing out of AlianHub keeps it; ticking "Delete this PC’s records" when signing out removes it.
+
+**The team remembers.** A job started from the chat gets the last 10 turns of that team's conversation before your message, at most 6,000 characters, so "make it shorter" works. A job for an AlianHub task gets none. Agents answer in plain words, keep it short unless you ask for more, and don't name tools, ids or folders. The lead answers small talk such as "Hi" itself, without waking the helpers.
+
+**The Inbox.** The side bar and the page say "Inbox"; the list is "Needs your approval" with its count, and an empty list says "Nothing waits for your approval". The tray window, the pop-up, notifications and sounds say "need your approval". "Open in AlianHub" opens the same tab in AlianHub (`#/<company>/inbox?tab=approval`), where the questions from AlianHub's other agents are too. The main process builds that address from the signed-in company and workspace only.
+
+**The Claude row in Settings** always says where you stand and offers one button for it.
+
+| Where you stand | The row says | The button |
+| --- | --- | --- |
+| Signed in | "Signed in with your Claude Max plan." (Pro, Max, Team or Enterprise, from `claude auth status`; "your own plan" when it doesn't say) | Sign out |
+| Signed out | "Not signed in. Your agents can't work until you sign in." | Sign in to Claude, the main button |
+| A plan without Claude Code | "This Claude account's plan doesn't include Claude Code." | Use another account |
+| Signing in | "Finish signing in in Claude's own window." | Check again |
+| Claude Code missing | "Claude Code isn't installed on this computer." | Install Claude Code |
+
+Sign out and Install ask first. Sign out runs Claude Code's own `claude auth logout`, which signs out this Windows user, so the question says that Claude Code in a terminal is signed out too. Install downloads Anthropic's own installer, as on screen 2.
