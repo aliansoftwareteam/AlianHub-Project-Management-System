@@ -18,6 +18,8 @@ module.exports = {
         },
         { ...base, displayName: 'conventions', testMatch: ['<rootDir>/tests/conventions/*.test.js'] },
         {
+            // Run through `npm run test:integration`: MongoDB driver 7 loads `os` with import(), which Jest
+            // allows only under --experimental-vm-modules; without it the handshake goes out empty and is refused.
             ...base,
             displayName: 'integration',
             testMatch: ['<rootDir>/tests/integration/*.int.test.js'],

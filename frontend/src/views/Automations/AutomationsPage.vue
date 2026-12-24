@@ -99,7 +99,7 @@
                             <template v-else>
                                 <template v-for="(spec, field) in schemaOf(s.action)" :key="field">
                                     <select v-if="spec.options" v-model="s.config[field]" class="au__slot" :data-test="`step-field-${field}`" @change="onFieldEdit(s, field)">
-                                        <option v-for="o in spec.options" :key="o" :value="o">{{ o }}</option>
+                                        <option v-for="o in spec.options" :key="o" :value="o">{{ stepOptionText(s.action, field, o) }}</option>
                                     </select>
                                     <input v-else v-model="s.config[field]" class="au__slot au__slot--text" :placeholder="spec.label" :data-test="`step-field-${field}`" @change="onFieldEdit(s, field)" />
                                 </template>
@@ -341,7 +341,12 @@ const OP_LABELS = {
 const isStatusField = (field) => fieldDef(field)?.type === 'status';
 const STATUS_OP_KEYS = { in: 'Automations.status_is', notIn: 'Automations.status_is_not' };
 const opLabel = (op, field) => (isStatusField(field) && STATUS_OP_KEYS[op] ? t(STATUS_OP_KEYS[op]) : (OP_LABELS[op] || op));
-const optionText = (field, option) => (field === 'statusType' ? t(`Automations.status_type_${option}`) : option);
+const optionText = (field, option) => {
+    if (field === 'statusType') return t(`Automations.status_type_${option}`);
+    if (field === 'epicStatus') return t(`Epics.status_${option}`);
+    return option;
+};
+const stepOptionText = (action, field, option) => (action === 'set_epic_status' && field === 'status' ? t(`Epics.status_${option}`) : option);
 
 const { getters } = useStore();
 const { t } = useI18n();

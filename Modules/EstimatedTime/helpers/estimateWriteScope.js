@@ -93,7 +93,7 @@ const buildEstimateWrite = (body, scope) => {
 
     return {
         plan,
-        data: [filter, { $set: row }, { new: true, upsert: !plan.id, setDefaultsOnInsert: true }],
+        data: [filter, { $set: row }, { returnDocument: 'after', upsert: !plan.id, setDefaultsOnInsert: true }],
     };
 };
 

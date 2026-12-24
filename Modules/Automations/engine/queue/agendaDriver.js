@@ -1,4 +1,3 @@
-const { Agenda } = require('@hokify/agenda');
 const logger = require('../../../../Config/loggerConfig');
 const { RUN_LOCK_MS } = require('../../../Agents/engine/timeouts');
 const { databaseUrl } = require('../../../../utils/mongo-handler/databaseUrl');
@@ -44,8 +43,11 @@ const createAgendaDriver = ({ mongoUrl, dbName = 'global', concurrency = DEFAULT
 
         async start() {
             if (running) return;
+            // ESM-only packages: Node 24 require()s them, Jest cannot, so a suite that never starts the queue never loads them.
+            const { Agenda } = require('agenda');
+            const { MongoBackend } = require('@agendajs/mongo-backend');
             agenda = new Agenda({
-                db: { address: address(), collection: JOB_COLLECTION },
+                backend: new MongoBackend({ address: address(), collection: JOB_COLLECTION }),
                 // Derived from the model timeout plus the act budget, so a slow model
                 // call cannot outlive its lock and be delivered twice (defect 13).
                 defaultLockLifetime: RUN_LOCK_MS,

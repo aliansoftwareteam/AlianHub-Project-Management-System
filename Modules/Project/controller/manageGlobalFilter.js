@@ -93,7 +93,7 @@ exports.updateFilter = async (req, res) => {
             data: [
                 { _id: new mongoose.Types.ObjectId(String(body.id || body._id)), userId: String(req.uid) },
                 { $set: update },
-                { new: true }
+                { returnDocument: 'after' }
             ]
         }
 

@@ -371,6 +371,17 @@ describe('with MCP_TOOLS_V2 on the lists page with signed cursors and carry name
         await expect(call('projects.list', { limit: 2, cursor: `${first.nextCursor}x` })).rejects.toMatchObject({ code: -32602 });
     });
 
+    it('walks projects.list back a page with prevCursor', async () => {
+        const first = await call('projects.list', { limit: 2 });
+        expect(first).not.toHaveProperty('prevCursor');
+        const second = await call('projects.list', { limit: 2, cursor: first.nextCursor });
+        expect(second.prevCursor).toEqual(expect.any(String));
+        const back = await call('projects.list', { limit: 2, cursor: second.prevCursor });
+        expect(back.projects).toEqual(first.projects);
+        expect(back).not.toHaveProperty('prevCursor');
+        expect(back.nextCursor).toEqual(expect.any(String));
+    });
+
     it('puts a ref and the project name next to the ids', async () => {
         const [row] = (await call('sprints.list', { projectId: P_A, limit: 1 })).sprints;
         expect(row).toMatchObject({ ref: expect.stringMatching(/^sprint:/), project: { id: P_A, name: 'Apollo' } });

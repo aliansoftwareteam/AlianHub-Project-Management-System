@@ -61,7 +61,7 @@ exports.updateTaskTypeSettingTemplate = async (req, res) => {
                 { name: settingsCollectionDocs.TASK_TYPE },
                 { $inc: { totalStatus: 1 } },
                 { updatedAt: currentDate },
-                { new: true }
+                { returnDocument: 'after' }
             ]
         };
 

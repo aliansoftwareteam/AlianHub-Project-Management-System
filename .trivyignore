@@ -1,0 +1,2 @@
+# Read by the scan job in .github/workflows/docker.yml. Every entry needs a
+# reason and an expiry date, so an exception cannot outlive its review.

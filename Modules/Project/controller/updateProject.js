@@ -75,6 +75,7 @@ exports.updateProjectInternal = async (companyId, projectId, updateObject, key, 
                 data = [
                     { _id: projectId },
                     setsArray,
+                    { updatePipeline: true },
                 ];
             } else {
                 data =  [
@@ -96,8 +97,8 @@ exports.updateProjectInternal = async (companyId, projectId, updateObject, key, 
     
     
         if (arrayFilters?.length) {
-            let arrObj = { arrayFilters };
-            data.push(arrObj)
+            if (data[2]) data[2].arrayFilters = arrayFilters;
+            else data.push({ arrayFilters });
         }
     
         let mongoObj = {

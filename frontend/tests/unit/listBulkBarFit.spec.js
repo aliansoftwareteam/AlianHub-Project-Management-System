@@ -28,7 +28,7 @@ import { fitInline } from '@/views/Projects/ListView/bulkBarFit.js';
 const SRC = path.resolve(__dirname, '../../src');
 const css = (file) => readFileSync(path.join(SRC, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-const ALL = ['status', 'priority', 'assignee', 'due', 'sprint', 'tags', 'convert', 'ai', 'archive', 'delete'];
+const ALL = ['status', 'priority', 'assignee', 'due', 'sprint', 'tags', 'epic', 'convert', 'ai', 'archive', 'delete'];
 const project = {
     _id: 'p1', ProjectCode: 'P1', ProjectName: 'QA Sandbox', isGlobalPermission: true,
     taskStatusData: [{ key: 1, name: 'To do', type: 'default_active' }],
@@ -40,7 +40,7 @@ const project = {
 const task = { _id: 't1', isParentTask: true, statusKey: 1, sprintId: 's1', AssigneeUserId: [], tagsArray: [] };
 
 /* The widths the bar measured in the running app at 12.5px, in the order it shows them. */
-const WIDTH = { count: 56, clear: 28, more: 50, status: 43, priority: 46, assignee: 58, due: 58, sprint: 40, tags: 35, convert: 52, ai: 72, archive: 40, delete: 35 };
+const WIDTH = { count: 56, clear: 28, more: 50, status: 43, priority: 46, assignee: 58, due: 58, sprint: 40, tags: 35, epic: 32, convert: 52, ai: 72, archive: 40, delete: 35 };
 const GAP = 14;
 
 let barWidth = 0;
@@ -142,7 +142,7 @@ describe('how many actions stay in the bar', () => {
 
     it('drops the least used first, keeps the bar order, and leaves room for More', () => {
         const kept = fitInline(actions, { available: 500, moreWidth: WIDTH.more, gap: GAP });
-        expect(kept).toEqual(['status', 'priority', 'assignee', 'due', 'sprint', 'tags', 'convert']);
+        expect(kept).toEqual(['status', 'priority', 'assignee', 'due', 'sprint', 'tags', 'epic']);
         const used = kept.reduce((total, key) => total + WIDTH[key] + GAP, WIDTH.more + GAP);
         expect(used).toBeLessThanOrEqual(500);
     });
@@ -174,7 +174,7 @@ describe('the bulk bar on a phone (557px)', () => {
         expect(moreButton(wrapper).text()).toContain('List.bulk_more');
         await moreButton(wrapper).trigger('click');
         const behind = moreItems(wrapper).map((item) => item.attributes('data-bulk-item'));
-        expect(behind).toEqual(['priority', 'sprint', 'tags', 'convert', 'ai', 'archive', 'delete']);
+        expect(behind).toEqual(['priority', 'sprint', 'tags', 'epic', 'convert', 'ai', 'archive', 'delete']);
         expect([...inline(wrapper), ...behind].sort()).toEqual([...ALL].sort());
     });
 
@@ -205,10 +205,10 @@ describe('the bulk bar on a phone (557px)', () => {
 describe('the bulk bar between phone and desktop width', () => {
     it('moves what does not fit behind More instead of wrapping its labels', async () => {
         wrapper = await mountBar({ width: 700, viewport: 1024 });
-        expect(inline(wrapper)).toEqual(['status', 'priority', 'assignee', 'due', 'sprint', 'tags', 'convert', 'ai']);
+        expect(inline(wrapper)).toEqual(['status', 'priority', 'assignee', 'due', 'sprint', 'tags', 'epic', 'convert']);
         expect(usedWidth(wrapper)).toBeLessThanOrEqual(700);
         await moreButton(wrapper).trigger('click');
-        expect(moreItems(wrapper).map((item) => item.attributes('data-bulk-item'))).toEqual(['archive', 'delete']);
+        expect(moreItems(wrapper).map((item) => item.attributes('data-bulk-item'))).toEqual(['ai', 'archive', 'delete']);
     });
 
     it('shows every action and no More when there is room', async () => {

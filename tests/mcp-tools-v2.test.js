@@ -208,7 +208,20 @@ describe('pagination by default', () => {
         const byName = Object.fromEntries(tools.manifest().map((t) => [t.name, t]));
         ['tasks.next', 'tasks.search'].forEach((name) => {
             expect(byName[name].inputSchema.properties).toMatchObject({ cursor: { type: 'string' }, limit: { type: 'integer' } });
+            expect(byName[name].inputSchema.properties.cursor.description).toMatch(/nextCursor.*prevCursor/);
         });
+    });
+
+    it('returns prevCursor after the first page of tasks.search, leading back to the first page', async () => {
+        for (let i = 0; i < 30; i += 1) seedTask();
+        const first = await tools.call(ctxFor(), 'tasks.search', {});
+        expect(first).not.toHaveProperty('prevCursor');
+        const second = await tools.call(ctxFor(), 'tasks.search', { cursor: first.nextCursor });
+        expect(second.prevCursor).toEqual(expect.any(String));
+        const back = await tools.call(ctxFor(), 'tasks.search', { cursor: second.prevCursor });
+        expect(back.tasks.map((row) => row.taskId)).toEqual(first.tasks.map((row) => row.taskId));
+        expect(back).not.toHaveProperty('prevCursor');
+        expect(back.nextCursor).toEqual(expect.any(String));
     });
 });
 

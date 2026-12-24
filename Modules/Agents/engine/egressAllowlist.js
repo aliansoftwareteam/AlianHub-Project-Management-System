@@ -79,7 +79,7 @@ const replaceHosts = async (companyId, hosts, updatedBy, expectedVersion) => {
             data: [
                 conditional ? atVersion(expectedVersion) : { _id: DOC_ID },
                 { $set: { hosts: list, updatedBy: by, updatedAt }, $inc: { version: 1 } },
-                { upsert: !conditional || expectedVersion === 0, new: true },
+                { upsert: !conditional || expectedVersion === 0, returnDocument: 'after' },
             ],
         }, 'findOneAndUpdate');
     } catch (error) {

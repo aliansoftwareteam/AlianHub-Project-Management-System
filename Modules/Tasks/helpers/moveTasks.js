@@ -5,7 +5,7 @@ const socketEmitter = require("../../../event/socketEventEmitter");
 
 const SOCKET_FIELDS = { _id: 1, ProjectID: 1, sprintId: 1, ParentTaskId: 1, AssigneeUserId: 1 };
 
-/* The ids are read first so the write touches exactly the tasks each open board is told about. */
+/* The ids are read first so the write touches exactly the tasks each open board is told about; `taskIds` hands them to the caller. */
 const moveTasks = async (companyId, filter, update, updatedFields, { announce = true } = {}) => {
     const tasks = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.TASKS, data: [filter, SOCKET_FIELDS] }, "find");
     const ids = (tasks || []).map((task) => task._id);
@@ -20,7 +20,7 @@ const moveTasks = async (companyId, filter, update, updatedFields, { announce = 
         });
     }
     removeCache("UserProjectData:", true);
-    return result;
+    return { ...result, taskIds: ids };
 };
 
 module.exports = { moveTasks, SOCKET_FIELDS };

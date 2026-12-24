@@ -44,7 +44,7 @@ const issueTrackerCode = async ({ userId, sessionId, codeChallenge }) => {
     const updated = await sessionsCrud([
         { _id: new mongoose.Types.ObjectId(sessionId), userId: String(userId) },
         update,
-        { new: true },
+        { returnDocument: 'after' },
     ], 'findOneAndUpdate');
     return updated ? { code, expiresAt } : null;
 };

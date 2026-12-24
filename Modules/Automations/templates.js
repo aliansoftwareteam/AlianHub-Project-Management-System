@@ -2,7 +2,7 @@
  * `@automationTemplates` alias, so it must stay free of server requires.
  * tests/automation-templates.test.js holds every recipe to the engine registry. */
 
-const CATEGORIES = Object.freeze(['status', 'assignment', 'dates', 'priority', 'subtasks', 'forms']);
+const CATEGORIES = Object.freeze(['status', 'assignment', 'dates', 'priority', 'subtasks', 'epics', 'forms']);
 const FILL_KINDS = Object.freeze(['status', 'text', 'person']);
 
 const status = (type) => ({ fill: 'status', type });
@@ -58,6 +58,11 @@ const TEMPLATES = Object.freeze([
         [{ action: 'add_comment', config: { body: text('parent_done_comment') } }]),
     recipe('created_review_subtask', 'subtasks', 'task.created', {},
         [{ action: 'create_subtask', config: { title: text('created_review_subtask') } }]),
+    recipe('epic_all_done_close', 'epics', 'task.epic_tasks_all_done', {},
+        [{ action: 'set_epic_status', config: { status: 'done' } }]),
+    recipe('epic_task_reopened', 'epics', 'task.status_changed',
+        { op: 'and', args: [{ op: 'changedFrom', field: 'statusRef', value: status('close') }, { op: 'eq', field: 'epicStatus', value: 'done' }] },
+        [{ action: 'set_epic_status', config: { status: 'in_progress' } }]),
     recipe('form_assign', 'forms', 'form.submitted', {},
         [{ action: 'assign', config: { mode: 'add', userIds: [PERSON] } }]),
     recipe('form_priority', 'forms', 'form.submitted', {},

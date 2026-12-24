@@ -66,6 +66,16 @@ At the top:
 
 At the bottom you see when the task was created, by whom, and how many people watch it.
 
+### Plan the hours
+
+Give the task a due date and an assignee, then click the hours beside **Task Planning**. The panel lists each assignee with a week of days, Monday to Sunday.
+
+1. Pick the week in **Range**. Changing the **Due Date** in the panel moves to the week it falls in.
+2. Click a day beside a person and type the hours and minutes.
+3. Click **Save**.
+
+You can plan any day up to and including the due date. Days off, such as Saturday and Sunday, are shaded but still take hours. On a phone, swipe the table sideways to reach the end of the week.
+
 ### The tabs
 
 | Tab | What it holds |
