@@ -57,7 +57,7 @@ const openAppsPage = async (setup) => {
     return app;
 };
 const opener = (ui) => ui.byId('apps-detail').querySelectorAll('.apps__open')[0] || null;
-const pickApp = async ({ ui, press }, name) => press(ui.byId('apps-list').querySelectorAll('.app-tile').find((tile) => tile.textContent.startsWith(name.charAt(0)) && tile.textContent.includes(name)));
+const pickApp = async ({ ui, press }, name) => press(ui.byId('apps-list').querySelectorAll('.app-row').find((row) => row.querySelectorAll('.app-row__name').some((node) => node.textContent === name)));
 
 describe('the address of an agent and of an app in AlianHub', () => {
     it('leads to the agent\'s own settings page and to the app\'s page', () => {

@@ -339,9 +339,10 @@
         <div class="split__side">
           <h1 class="page__title" id="apps-title" tabindex="-1" data-i18n="apps.title"></h1>
           <p class="page__sub" data-i18n="apps.intro"></p>
+          <input class="field apps__find" type="search" id="apps-find" maxlength="80" autocomplete="off" data-i18n-placeholder="apps.findPlaceholder" data-i18n-label="apps.findLabel">
           <p class="status" id="apps-status" role="status"></p>
           <button class="btn" type="button" id="apps-retry" hidden data-i18n="apps.tryAgain"></button>
-          <ul class="apps" id="apps-list" data-i18n-label="apps.listLabel"></ul>
+          <div class="apps" id="apps-list" role="region" data-i18n-label="apps.listLabel"></div>
         </div>
         <div class="split__main box" id="apps-detail"></div>
       </section>
@@ -761,6 +762,7 @@
   <script src="setup.js"></script>
   <script src="readyTeams.js"></script>
   <script src="masterRules.js"></script>
+  <script src="connectors.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -132,7 +132,7 @@ describe('keyboard', () => {
             return m[2];
         };
         const size = (body, prop) => Number(((new RegExp(`(^|[;\\s])${prop}:\\s*(\\d+)px`).exec(body)) || [])[2] || 0);
-        ['.btn', '.switch', '.chip', '.link', '.needs-bar', '.chart__bar', '.check', '.back', '.team-card', '.rail__item, .rail__new', '.agent-tab', '.needs__item', '.app-tile'].forEach((selector) => {
+        ['.btn', '.switch', '.chip', '.link', '.needs-bar', '.chart__bar', '.check', '.back', '.team-card', '.rail__item, .rail__new', '.agent-tab', '.needs__item', '.app-row'].forEach((selector) => {
             const body = rule(selector);
             const tall = Math.max(size(body, 'min-height'), size(body, 'height'));
             expect({ selector, tall: tall >= 44 }).toEqual({ selector, tall: true });
@@ -141,6 +141,8 @@ describe('keyboard', () => {
         expect(size(rule('.btn--small'), 'min-height')).toBeGreaterThanOrEqual(44);
         const reach = /inset:\s*-(\d+)px/.exec(rule('.member__open::after'));
         expect(size(rule('.member__open'), 'min-height') + 2 * Number(reach && reach[1])).toBeGreaterThanOrEqual(44);
+        const choiceReach = /inset:\s*-(\d+)px/.exec(rule('.who__choice::after'));
+        expect(size(rule('.who__choice'), 'min-height') + 2 * Number(choiceReach && choiceReach[1])).toBeGreaterThanOrEqual(44);
     });
 
     it('lets nothing move when Windows or the person asks for less motion', () => {

@@ -6,6 +6,7 @@ const PLACES = Object.freeze({
   inbox: { path: (companyId) => `#/${companyId}/inbox?tab=approval` },
   agent: { id: OBJECT_ID, path: (companyId, id) => `#/${companyId}/ai/agent/${id}` },
   app: { id: APP_KEY, path: (companyId, key) => `#/${companyId}/ai/customize/connectors/${encodeURIComponent(key)}` },
+  connectors: { path: (companyId) => `#/${companyId}/ai/customize?tab=connectors` },
 });
 
 /* The address of a place in AlianHub, or null when the place, its id, the company or the workspace is not right. */

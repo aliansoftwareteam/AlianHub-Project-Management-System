@@ -1,5 +1,5 @@
 (() => {
-  const { TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText, ReadyTeams, MasterRules } = window;
+  const { TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText, ReadyTeams, MasterRules, Connectors } = window;
   let strings = {};
   let current = null;
   let view = null;
@@ -1592,6 +1592,8 @@
   let apps = { phase: 'idle', agents: [], apps: [] };
   let appPick = null;
   let appNote = null;
+  let appWords = '';
+  let appToolsOpen = false;
   const talkParts = { entries: null, ask: null, askKey: null };
 
   const questionsNow = () => ((current && current.questions && current.questions.list) || []);
@@ -2015,7 +2017,7 @@
     byId('closeup-tell').focus();
   };
 
-  /* Screen 12: the apps connected in AlianHub, and which agents may use each. */
+  /* Screen 12, Connectors: every app AlianHub offers, and which agents may use each. */
   const loadApps = async () => {
     if (!apps.apps.length) apps = { ...apps, phase: 'loading' };
     renderApps();
@@ -2024,101 +2026,201 @@
     renderApps();
   };
 
+  const APP_STATUSES = ['ok', 'not_connected', 'broken', 'unreachable', 'role_blocked', 'approval_needed'];
+
   const appStatusWords = (app) => {
     if (app.later) return t('apps.status.later');
-    return t(app.status === 'ok' ? 'apps.status.ok' : 'apps.status.other');
+    return t(APP_STATUSES.includes(app.status) ? `apps.status.${app.status}` : 'apps.status.other');
   };
 
-  const switchApp = async (app, agent) => {
-    const res = await window.agents.switchApp(agent.agentId, app.key, !agent.on);
+  const switchApp = async (app, agent, { on = !agent.on, reads = false, focus = `[data-switch="${agent.agentId}"]` } = {}) => {
+    const res = await window.agents.switchApp(agent.agentId, app.key, on, reads);
     const outcome = res && res.outcome;
     if (outcome === 'ok' && res.app) {
-      agent.on = res.app.on === true;
-      agent.partly = res.app.partly === true;
-      appNote = res.waiting
-        ? { key: 'apps.waiting' }
-        : { key: 'apps.saved', params: { agent: agent.name, app: app.name, state: t(agent.on ? 'apps.mayUse' : 'apps.mayNotUse') } };
+      Object.assign(agent, { on: res.app.on === true, partly: res.app.partly === true, readsOnly: res.app.readsOnly === true });
+      appNote = res.waiting ? { key: 'apps.waiting' } : { key: `apps.saved.${Connectors.useOf(agent, app)}`, params: { agent: agent.name, app: app.name } };
     } else if (res && res.code === 'no_tools') appNote = { key: 'apps.noTools', params: { app: app.name } };
+    else if (res && res.code === 'no_reads') appNote = { key: 'apps.noReads', params: { app: app.name } };
     else if (outcome === 'refused' || outcome === 'gone') appNote = { key: 'apps.refused' };
     else appNote = { key: 'apps.failedSwitch' };
     renderApps();
-    const again = document.querySelector(`[data-switch="${agent.agentId}"]`);
+    const again = document.querySelector(focus) || document.querySelector(`[data-switch="${agent.agentId}"]`);
     if (again) again.focus();
   };
 
-  const appTile = (app, picked) => {
-    const tile = el('button', { className: `app-tile${picked ? ' app-tile--on' : ''}${app.later ? ' app-tile--later' : ''}`, type: 'button', 'aria-pressed': String(picked), 'aria-label': t('apps.pick', { app: `${app.name}, ${appStatusWords(app)}` }) }, [
-      el('span', { className: 'app-tile__mark', 'aria-hidden': 'true', text: String(app.name || '?').trim().charAt(0).toUpperCase() }),
-      el('span', { className: 'app-tile__name', 'aria-hidden': 'true', text: app.name || '' }),
-      app.later ? el('span', { className: 'app-tile__later', 'aria-hidden': 'true', text: t('apps.later') }) : null,
+  const appMark = (name) => el('span', { className: 'app-logo__mark', text: String(name || '?').trim().charAt(0).toUpperCase() });
+
+  const appLogo = (app, size = '') => {
+    const src = app.later ? '' : Connectors.logoOf(app.key);
+    return el('span', { className: `app-logo${size ? ` app-logo--${size}` : ''}`, 'aria-hidden': 'true' }, [
+      src ? el('img', { className: 'app-logo__img', src, alt: '' }) : appMark(app.name),
     ]);
-    tile.addEventListener('click', () => {
-      appPick = app.key;
-      appNote = null;
-      renderApps();
-    });
-    return el('li', {}, [tile]);
   };
 
-  const appOpener = (app) => {
-    const button = el('button', { className: 'btn btn--small apps__open', type: 'button', 'aria-label': t('apps.openInAlianHubLabel', { app: app.name || '' }) }, [
-      Icons.icon('external-link'), el('span', { text: t('apps.openInAlianHub') }),
+  const usedByWords = (app) => {
+    const count = (app.agents || []).filter((agent) => agent.on).length;
+    if (!count) return t('apps.usedByNone');
+    return t(count === 1 ? 'apps.usedByOne' : 'apps.usedByMany', { count });
+  };
+
+  const appRow = (app, picked) => {
+    const sub = app.status === 'ok' && !app.later ? usedByWords(app) : appStatusWords(app);
+    const button = el('button', { className: `app-row${picked ? ' app-row--on' : ''}`, type: 'button', 'aria-pressed': String(picked), 'aria-label': t('apps.pick', { app: `${app.name}, ${sub}` }) }, [
+      appLogo(app),
+      el('span', { className: 'app-row__text', 'aria-hidden': 'true' }, [
+        el('span', { className: 'app-row__name', text: app.name || '' }),
+        el('span', { className: 'app-row__sub', text: sub }),
+      ]),
+    ]);
+    button.addEventListener('click', () => {
+      appPick = app.key;
+      appNote = null;
+      appToolsOpen = false;
+      renderApps();
+      const shown = byId('apps-detail');
+      // Beside the list the picked app stays in view by itself; under it, in a narrow window, it has to be brought there.
+      if (window.getComputedStyle(shown).getPropertyValue('position') !== 'sticky') shown.scrollIntoView({ block: 'start' });
+    });
+    return el('li', {}, [button]);
+  };
+
+  const fixedRow = (key) => el('li', {}, [el('div', { className: 'app-row app-row--fixed' }, [
+    el('span', { className: 'app-logo', 'aria-hidden': 'true' }, [appMark(t(`apps.${key}`))]),
+    el('span', { className: 'app-row__text' }, [
+      el('span', { className: 'app-row__name', text: t(`apps.${key}`) }),
+      el('span', { className: 'app-row__sub', text: t(`apps.${key}Sub`) }),
+    ]),
+  ])]);
+
+  const appGroup = (key, rows, { count = null, empty = '' } = {}) => {
+    if (!rows.length && !empty) return null;
+    return el('section', { className: 'app-group', 'aria-labelledby': `apps-group-${key}` }, [
+      el('h2', { className: 'app-group__title', id: `apps-group-${key}`, text: count === null ? t(`apps.groups.${key}`) : t('apps.groups.counted', { group: t(`apps.groups.${key}`), count }) }),
+      rows.length ? el('ul', { className: 'app-rows' }, rows) : el('p', { className: 'app-group__empty', text: empty }),
+    ]);
+  };
+
+  const opener = (app, { place = 'app', words = 'apps.openInAlianHub', label = 'apps.openInAlianHubLabel', primary = false } = {}) => {
+    const button = el('button', { className: `btn btn--small${primary ? ' btn--primary' : ''} apps__open`, type: 'button', 'aria-label': t(label, { app: app.name || '' }) }, [
+      Icons.icon('external-link'), el('span', { text: t(words) }),
     ]);
     button.addEventListener('click', async () => {
-      const opened = await window.agents.openInAlianHub('app', app.key);
+      const opened = await window.agents.openInAlianHub(place, place === 'app' ? app.key : '');
       appNote = opened && opened.ok ? null : { key: 'apps.openFailed' };
       renderApps();
     });
     return button;
   };
 
-  const fixedTile = (key) => el('li', {}, [el('div', { className: 'app-tile app-tile--fixed' }, [
-    el('span', { className: 'app-tile__mark', 'aria-hidden': 'true', text: t(key).charAt(0) }),
-    el('span', { className: 'app-tile__name', text: t(key) }),
-  ])]);
+  const whoRow = (app, agent) => {
+    const labelId = `app-${app.key}-${agent.agentId}`;
+    const sw = el('button', {
+      className: 'switch', type: 'button', role: 'switch', 'aria-checked': String(agent.on === true), 'aria-labelledby': labelId,
+      'aria-disabled': app.later ? 'true' : null, 'data-switch': agent.agentId,
+    }, [el('span', { className: 'switch__knob', 'aria-hidden': 'true' })]);
+    if (app.later) sw.disabled = true;
+    else sw.addEventListener('click', () => switchApp(app, agent));
+    const other = app.later ? '' : Connectors.otherChoice(agent, app);
+    const choice = other ? el('button', {
+      className: 'who__choice', type: 'button', 'data-reads': agent.agentId, text: t(`apps.choice.${other}`),
+      'aria-label': t(`apps.choice.${other}Label`, { agent: agent.name || '', app: app.name || '' }),
+    }) : null;
+    if (choice) choice.addEventListener('click', () => switchApp(app, agent, { on: true, reads: other === 'readsOnly', focus: `[data-reads="${agent.agentId}"]` }));
+    return el('li', { className: 'who' }, [
+      avatarNode(agent.name, { tone: agent.on ? '' : 'off' }),
+      el('div', { className: 'row__text' }, [
+        el('span', { className: 'row__title', id: labelId, text: agent.name || '' }),
+        el('span', { className: 'sr-only', text: t('apps.switchLabel', { agent: agent.name || '', app: app.name || '' }) }),
+        el('span', { className: 'row__body', text: t(`apps.use.${Connectors.useOf(agent, app)}`) }),
+        choice,
+      ]),
+      sw,
+    ]);
+  };
+
+  const toolRow = (tool) => el('li', { className: 'tool' }, [
+    el('span', { className: 'tool__text' }, [
+      el('span', { className: 'tool__name', text: Connectors.toolTitle(tool) }),
+      tool.live && tool.description ? el('span', { className: 'tool__about', text: tool.description }) : null,
+    ]),
+    el('span', { className: `tool__kind${tool.kind === Connectors.READ ? '' : ' tool__kind--change'}`, text: t(tool.kind === Connectors.READ ? 'apps.reads' : 'apps.changes') }),
+  ]);
+
+  const toolsPart = (app) => {
+    const tools = app.tools || [];
+    const { changes } = Connectors.kindsOf(app);
+    const shown = appToolsOpen ? tools : tools.slice(0, Connectors.TOOLS_SHOWN);
+    let more = null;
+    if (tools.length > Connectors.TOOLS_SHOWN) {
+      more = el('button', { className: 'btn btn--small apps__more', type: 'button', id: 'apps-more', 'aria-expanded': String(appToolsOpen), text: appToolsOpen ? t('apps.showFewer') : t('apps.showAll', { count: tools.length }) });
+      more.addEventListener('click', () => {
+        appToolsOpen = !appToolsOpen;
+        renderApps();
+        byId('apps-more').focus();
+      });
+    }
+    return [
+      el('h3', { className: 'apps__who-title', text: t('apps.toolsTitle') }),
+      changes ? el('p', { className: 'card__note', text: t('apps.changesAsk') }) : null,
+      tools.length ? el('ul', { className: 'tools' }, shown.map(toolRow)) : el('p', { className: 'card__body', text: t('apps.noToolsYet') }),
+      more,
+    ];
+  };
+
+  const appDetail = (app) => {
+    const note = el('p', { className: 'message', role: 'status', text: appNote ? t(appNote.key, appNote.params || {}) : '' });
+    const head = el('div', { className: 'app-head' }, [
+      appLogo(app, 'large'),
+      el('div', {}, [el('h2', { className: 'page__title', text: app.name || '' }), el('p', { className: 'card__body', text: appStatusWords(app) })]),
+    ]);
+    const whos = () => {
+      const rows = (app.agents || []).map((agent) => whoRow(app, agent));
+      return [
+        el('h3', { className: 'apps__who-title', text: t('apps.whoTitle') }),
+        rows.length ? el('ul', { className: 'whos' }, rows) : el('p', { className: 'card__body', text: t('apps.noAgents') }),
+      ];
+    };
+    if (app.later) return [head, el('p', { className: 'message', text: t('apps.laterBody') }), ...whos(), note];
+    if (app.status !== 'ok') {
+      return [
+        head,
+        el('p', { className: 'card__body', text: t('apps.connectBody', { app: app.name || '' }) }),
+        opener(app, { words: 'apps.connect', label: 'apps.connectLabel', primary: true }),
+        note,
+      ];
+    }
+    return [
+      head,
+      app.custom ? opener(app, { place: 'connectors' }) : opener(app),
+      app.custom && Array.isArray(app.servers) && app.servers.length ? el('p', { className: 'card__body', text: t('apps.servers', { names: app.servers.join(', ') }) }) : null,
+      ...whos(),
+      note,
+      ...toolsPart(app),
+      el('p', { className: 'card__note', text: t('apps.addInAlianHub') }),
+    ];
+  };
 
   const renderApps = () => {
     if (view !== 'apps') return;
+    const groups = Connectors.groupsOf(apps.apps, appWords);
+    const found = groups.connected.length + groups.notConnected.length + groups.later.length;
     let status = null;
     if (apps.phase === 'loading') status = { key: 'apps.loading' };
     else if (apps.phase === 'failed') status = { key: 'apps.failed' };
     else if (apps.phase === 'ok' && !apps.apps.some((a) => !a.later)) status = { key: 'apps.none' };
+    else if (apps.phase === 'ok' && !found) status = { key: 'apps.noMatch', params: { words: appWords.trim() } };
     showMessage(byId('apps-status'), status);
     byId('apps-retry').hidden = apps.phase !== 'failed';
-    if (!apps.apps.some((a) => a.key === appPick)) appPick = apps.apps.length ? apps.apps[0].key : null;
-    byId('apps-list').replaceChildren(fixedTile('apps.alianhub'), fixedTile('apps.folder'), ...apps.apps.map((app) => appTile(app, app.key === appPick)));
-    const app = apps.apps.find((a) => a.key === appPick);
-    if (!app) {
-      byId('apps-detail').replaceChildren(el('p', { className: 'card__note', text: t('apps.addInAlianHub') }));
-      return;
-    }
-    const rows = (app.agents || []).map((agent) => {
-      const labelId = `app-${app.key}-${agent.agentId}`;
-      const sw = el('button', {
-        className: 'switch', type: 'button', role: 'switch', 'aria-checked': String(agent.on === true), 'aria-labelledby': labelId,
-        'aria-disabled': app.later ? 'true' : null, 'data-switch': agent.agentId,
-      }, [el('span', { className: 'switch__knob', 'aria-hidden': 'true' })]);
-      if (app.later) sw.disabled = true;
-      else sw.addEventListener('click', () => switchApp(app, agent));
-      return el('li', { className: 'who' }, [
-        avatarNode(agent.name, { tone: agent.on ? '' : 'off' }),
-        el('div', { className: 'row__text' }, [
-          el('span', { className: 'row__title', id: labelId, text: agent.name || '' }),
-          el('span', { className: 'sr-only', text: t('apps.switchLabel', { agent: agent.name || '', app: app.name || '' }) }),
-          el('span', { className: 'row__body', text: agent.partly ? t('apps.partly') : t(agent.on ? 'apps.on' : 'apps.off') }),
-        ]),
-        sw,
-      ]);
-    });
-    byId('apps-detail').replaceChildren(...[
-      el('h2', { className: 'page__title', text: app.name || '' }),
-      el('p', { className: 'card__body', text: appStatusWords(app) }),
-      app.later ? el('p', { className: 'message', text: t('apps.laterBody') }) : appOpener(app),
-      el('h3', { className: 'apps__who-title', text: t('apps.whoTitle') }),
-      rows.length ? el('ul', { className: 'whos' }, rows) : el('p', { className: 'card__body', text: t('apps.noAgents') }),
-      el('p', { className: 'message', role: 'status', text: appNote ? t(appNote.key, appNote.params || {}) : '' }),
-      el('p', { className: 'card__note', text: t('apps.addInAlianHub') }),
+    if (!apps.apps.some((a) => a.key === appPick)) appPick = (Connectors.groupsOf(apps.apps).connected[0] || apps.apps[0] || {}).key || null;
+    const row = (app) => appRow(app, app.key === appPick);
+    byId('apps-list').replaceChildren(...[
+      appWords.trim() ? null : appGroup('fixed', [fixedRow('alianhub'), fixedRow('folder')]),
+      appGroup('connected', groups.connected.map(row), { count: groups.connected.length, empty: appWords.trim() ? '' : t('apps.connectedNone') }),
+      appGroup('notConnected', groups.notConnected.map(row), { count: groups.notConnected.length }),
+      appGroup('later', groups.later.map(row)),
     ].filter(Boolean));
+    const app = apps.apps.find((a) => a.key === appPick);
+    byId('apps-detail').replaceChildren(...(app ? appDetail(app) : [el('p', { className: 'card__note', text: t('apps.addInAlianHub') })]).filter(Boolean));
   };
 
   const setupView = (state) => {
@@ -2315,6 +2417,10 @@
       if (view === 'needs') renderNeeds();
     });
     on('apps-retry', () => loadApps());
+    byId('apps-find').addEventListener('input', (event) => {
+      appWords = String(event.target.value || '').slice(0, 80);
+      renderApps();
+    });
     on('team-to-now', () => {
       stopReplay();
       renderTeamPage();

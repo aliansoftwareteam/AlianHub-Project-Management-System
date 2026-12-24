@@ -1056,9 +1056,9 @@ ipcMain.handle('agents:question-change', (event, proposalId, words) => {
   return questions.change(proposalId, words);
 });
 ipcMain.handle('agents:apps', async (event) => (fromOwnWindow(event) ? api.listApps() : { outcome: 'refused', agents: [], apps: [] }));
-ipcMain.handle('agents:app-switch', async (event, agentId, appKey, on) => {
-  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(agentId)) || !/^[\w.-]{1,80}$/.test(String(appKey)) || typeof on !== 'boolean') return { outcome: 'refused' };
-  return api.switchApp(agentId, appKey, on);
+ipcMain.handle('agents:app-switch', async (event, agentId, appKey, on, reads = false) => {
+  if (!fromOwnWindow(event) || !OBJECT_ID.test(String(agentId)) || !/^[\w.-]{1,80}$/.test(String(appKey)) || typeof on !== 'boolean' || typeof reads !== 'boolean') return { outcome: 'refused' };
+  return api.switchApp(agentId, appKey, on, reads);
 });
 ipcMain.handle('agents:pause', (event) => (fromOwnWindow(event) ? pauseEveryone() : null));
 ipcMain.handle('agents:carry-on', (event) => (fromOwnWindow(event) ? carryOn() : null));

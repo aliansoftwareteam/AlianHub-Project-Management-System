@@ -262,8 +262,8 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
     return { outcome: runOutcome(res), agents: Array.isArray(data.agents) ? data.agents : [], apps: Array.isArray(data.apps) ? data.apps : [] };
   };
 
-  const switchApp = async (agentId, appKey, on) => {
-    const res = await authorised('PUT', `/api/v2/agents/${encodeURIComponent(agentId)}/apps/${encodeURIComponent(appKey)}`, { on: on === true });
+  const switchApp = async (agentId, appKey, on, reads = false) => {
+    const res = await authorised('PUT', `/api/v2/agents/${encodeURIComponent(agentId)}/apps/${encodeURIComponent(appKey)}`, { on: on === true, ...(reads === true ? { reads: true } : {}) });
     const data = dataOf(res);
     return { outcome: runOutcome(res), code: (res.body && res.body.code) || null, app: data.app || null, waiting: data.waiting === true };
   };

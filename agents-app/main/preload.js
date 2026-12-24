@@ -53,7 +53,7 @@ contextBridge.exposeInMainWorld('agents', {
   answerQuestion: (proposalId, yes) => ipcRenderer.invoke('agents:question-answer', String(proposalId || ''), yes === true),
   changeQuestion: (proposalId, words) => ipcRenderer.invoke('agents:question-change', String(proposalId || ''), String(words || '')),
   apps: () => ipcRenderer.invoke('agents:apps'),
-  switchApp: (agentId, appKey, on) => ipcRenderer.invoke('agents:app-switch', String(agentId || ''), String(appKey || ''), on === true),
+  switchApp: (agentId, appKey, on, reads) => ipcRenderer.invoke('agents:app-switch', String(agentId || ''), String(appKey || ''), on === true, reads === true),
   result: (runId) => ipcRenderer.invoke('agents:result', String(runId || '')),
   recording: (runId) => ipcRenderer.invoke('agents:recording', String(runId || '')),
   recordings: () => ipcRenderer.invoke('agents:recordings'),
