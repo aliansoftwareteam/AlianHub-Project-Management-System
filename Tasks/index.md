@@ -133,3 +133,6 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 135 | AlianHub Agents — the five remaining items | active | high | 134 | active/135-agents-app-remaining-five |
 | 136 | AlianHub Agents — the clean look, and the two open items | active | high | 135 | active/136-agents-app-clean-look |
 | 137 | AlianHub Agents — moving faces that show who is working | active | medium | 136 | active/137-agents-app-moving-faces |
+| 138 | AlianHub Agents — first review: a real chat, the Inbox name, the Claude row and the lead's colour | active | high | 137 | active/138-agents-app-first-review |
+| 139 | AlianHub Agents — agents and teams the AlianHub way: edit agents, skills, ready-made teams, master rules | active | high | 138 | active/139-agents-app-agents-skills-teams |
+| 140 | AlianHub Agents — every app connected in AlianHub, usable by the agents | active | high | 138 | active/140-agents-app-every-connected-app |
