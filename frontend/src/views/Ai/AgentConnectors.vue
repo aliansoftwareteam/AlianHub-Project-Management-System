@@ -29,10 +29,11 @@
             <div class="ah-label">{{ $t('AgentConnectors.not_connected_title', { n: waiting.length }) }}</div>
             <p class="ah-small agcn__note">{{ $t('AgentConnectors.not_connected_lead') }}</p>
             <ul class="agcn__waitlist">
-                <li v-for="app in waiting" :key="app.provider" class="agcn__waitrow" :data-test="`connector-waiting-${app.provider}`">
-                    <span class="agcn__name">{{ app.name }}</span>
-                    <span class="ah-small agcn__count">{{ statusOf(app) }}</span>
-                    <RouterLink class="ah-btn ah-btn--ghost ah-btn--sm" :to="connectorPage(app.provider)" :data-test="`connector-connect-${app.provider}`">{{ $t('AgentConnectors.connect') }}</RouterLink>
+                <li v-for="app in waiting" :key="app.provider" :data-test="`connector-waiting-${app.provider}`">
+                    <RouterLink class="agcn__waitlink" :to="connectorPage(app.provider)" :title="$t('AgentConnectors.open_app', { app: app.name })" :data-test="`connector-connect-${app.provider}`">
+                        <span>{{ app.name }}</span>
+                        <span v-if="app.status !== 'not_connected'" class="agcn__waitstate">{{ statusOf(app) }}</span>
+                    </RouterLink>
                 </li>
             </ul>
         </div>
@@ -110,8 +111,11 @@ const clear = (provider) => emit("update:modelValue", withProvider(props.modelVa
 .agcn__note { margin: 4px 0 0 24px; color: var(--ink-2); }
 .agcn__waiting { margin-top: 14px; }
 .agcn__waiting .agcn__note { margin-left: 0; }
-.agcn__waitlist { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.agcn__waitrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.agcn__waitlist { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.agcn__waitlink { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: var(--r-chip); font: var(--text-small); color: var(--ink); text-decoration: none; }
+.agcn__waitlink:hover { background: var(--surface-hover); }
+.agcn__waitlink:focus-visible { outline: none; box-shadow: var(--focus); }
+.agcn__waitstate { color: var(--warn-ink); }
 .agcn__left { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .agcn__leftrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 </style>

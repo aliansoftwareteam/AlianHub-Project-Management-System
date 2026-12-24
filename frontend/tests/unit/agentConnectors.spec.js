@@ -203,8 +203,9 @@ describe('the Connectors tab of agent settings', () => {
         expect(wrapper.find('[data-test="connector-canva"]').exists()).toBe(false);
         const waiting = wrapper.find('[data-test="connectors-not-connected"]');
         expect(waiting.text()).toContain('AgentConnectors.not_connected_title');
-        expect(wrapper.find('[data-test="connector-waiting-canva"]').text()).toContain(en.AgentConnectors.status_not_connected);
+        expect(wrapper.find('[data-test="connector-waiting-canva"]').text()).toBe('Canva');
         expect(wrapper.find('[data-test="connector-waiting-github"]').text()).toContain(en.AgentConnectors.status_broken);
+        expect(wrapper.find('[data-test="connector-connect-canva"]').attributes('title')).toBe('AgentConnectors.open_app');
         expect(wrapper.find('[data-test="connector-waiting-canva"]').findComponent(RouterLinkStub).props('to')).toMatchObject({ name: 'AiConnector', params: { provider: 'canva' } });
     });
 

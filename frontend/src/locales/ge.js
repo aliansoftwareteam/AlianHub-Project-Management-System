@@ -3112,7 +3112,7 @@ export default {
         "pc_only": "Only an agent that works on its owner's computer can use {app} for now. Choose that under Limits to tick its tools.",
         "not_connected_title": "Not connected yet · {n}",
         "not_connected_lead": "Connect an app on Connectors to see its tools here.",
-        "connect": "Connect",
+        "open_app": "Open {app} on Connectors",
         "status_not_connected": "Not connected yet",
         "status_broken": "Needs connecting again",
         "status_unreachable": "Couldn't be reached just now",
