@@ -32,7 +32,9 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
     const sprints = computed(() => plan.value?.sprints || []);
     const shown = computed(() => [...(source.value ? [source.value] : []), ...sprints.value]);
     const filtered = computed(() => isFiltered(filters));
-    const filtersOf = (sectionId) => (sectionId === source.value?._id ? filters : NO_FILTERS);
+    /* The epic is chosen for the whole screen; the other filters are the backlog's own. */
+    const filtersOf = (sectionId) => (sectionId === source.value?._id ? filters : { ...NO_FILTERS, epic: filters.epic });
+    const filteredIn = (sectionId) => isFiltered(filtersOf(sectionId));
     const pageOf = (sectionId) => {
         if (!pages[sectionId]) pages[sectionId] = emptyPage();
         return pages[sectionId];
@@ -121,10 +123,9 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
 
     watch(() => ({ ...filters }), (now, before) => {
         clearTimeout(searchTimer);
-        if (!source.value) return;
-        const page = pageOf(source.value._id);
-        if (!page.items.length) page.loaded = false;
-        const reload = () => source.value && loadTasks(source.value._id);
+        const affected = now.epic !== before.epic ? shown.value : shown.value.filter((section) => section._id === source.value?._id);
+        affected.map((section) => pageOf(section._id)).filter((page) => !page.items.length).forEach((page) => { page.loaded = false; });
+        const reload = () => affected.forEach((section) => loadTasks(section._id));
         if (now.search !== before.search) searchTimer = setTimeout(reload, SEARCH_WAIT_MS);
         else reload();
     });
@@ -146,5 +147,5 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
         clearTimeout(searchTimer);
     });
 
-    return { plan, loading, failed, pages, pageOf, filters, filtered, sources, source, sprints, shown, load, loadTasks, refresh, setTotals, interrupt, chooseSource, clearFilters };
+    return { plan, loading, failed, pages, pageOf, filters, filtered, filteredIn, sources, source, sprints, shown, load, loadTasks, refresh, setTotals, interrupt, chooseSource, clearFilters };
 }

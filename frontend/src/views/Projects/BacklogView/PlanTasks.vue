@@ -37,8 +37,10 @@
                             :canTick="canMove"
                             :ticked="ticked.has(task._id)"
                             :carried="ticked.has(task._id) ? ticked.list.value.length : 1"
-                            :canSize="canSize && !task.archived"
+                            :can="task.archived ? {} : can"
                             @points="$emit('points', { task, value: $event })"
+                            @status="$emit('status', { task, value: $event })"
+                            @assignee="$emit('assignee', { task, value: $event })"
                             @tick="ticked.toggle(task._id, sectionId, $event)"
                             @open="$emit('open', task)"
                         >
@@ -78,12 +80,13 @@ const props = defineProps({
     empty: { type: String, default: '' },
     canMove: { type: Boolean, default: false },
     canOrder: { type: Boolean, default: false },
-    canSize: { type: Boolean, default: false },
+    /** What may be changed in a row; see PlanRow. */
+    can: { type: Object, default: () => ({}) },
     /** The "Move to…" entries for a task of this section. */
     places: { type: Function, default: () => [] },
     ticked: { type: Object, required: true },
 });
-const emit = defineEmits(['open', 'more', 'retry', 'drag', 'drop', 'choose', 'points']);
+const emit = defineEmits(['open', 'more', 'retry', 'drag', 'drop', 'choose', 'points', 'status', 'assignee']);
 
 /* A drag that crosses sections is told to the one it lands in; the one it leaves hears "removed", which needs nothing. */
 function onDrop({ added, moved }) {

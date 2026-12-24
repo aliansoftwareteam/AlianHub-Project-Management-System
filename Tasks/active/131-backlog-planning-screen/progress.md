@@ -69,3 +69,9 @@ None.
   - The next sprint could be suggested for the last day of the current one when the two people are in different time zones.
   - Smaller: a failed filter or "Show more" said nothing; the focus jumped back to "Add a task" while the reader typed elsewhere; the "New sprint" form stayed open in another project.
   - The empty-state lines added earlier today said "sprint" where the plain-words test asks for "list".
+- Prinsa asked for the planning screen to work as Jira's does. Compared with Jira's backlog, four things were missing and are now built:
+  - The **Epics panel** beside the backlog. It is the panel of the List and the Board: choose an epic to filter the backlog and the sprints, drop one task or the ticked ones on an epic, or on "No epic". This lifts the non-goal in section 3 of `task.md`.
+  - The **status and the assignee** are changed in the row, with Undo. A task that is finished leaves the backlog and stays in a sprint.
+  - **Start sprint / Complete sprint** is a button on the sprint's card; the ⋯ menu keeps both.
+  - The **type** of a new task is picked beside "Add a task"; the choice stays for the next one.
+  - Not built, a decision of their own: opening a completed sprint again, and two running sprints at once.

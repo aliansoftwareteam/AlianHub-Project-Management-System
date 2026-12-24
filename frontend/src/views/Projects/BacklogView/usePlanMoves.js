@@ -70,7 +70,7 @@ export function usePlanMoves({ board, dragging, project, mayRank, userData, name
     }
 
     const snapshotOf = (sections) => sections.map((section) => ({
-        id: section._id, section, totals: section.totals, page: { ...board.pageOf(section._id) }, filtered: board.filtered.value && section._id === board.source.value?._id,
+        id: section._id, section, totals: section.totals, page: { ...board.pageOf(section._id) }, filtered: board.filteredIn(section._id),
     }));
     /* A later change stands on this one, and a row in the hand cannot be redrawn: then the sections are only read again. */
     const putBack = (snapshot) => {

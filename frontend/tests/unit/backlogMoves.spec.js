@@ -22,6 +22,7 @@ const { apiRequest, rights, socket, toastError } = vi.hoisted(() => {
     };
 });
 vi.mock('@/services', () => ({ apiRequest }));
+vi.mock('@/components/molecules/Assignee/Assignee.vue', () => ({ default: { template: '<div><slot name="trigger" :open="() => {}" /></div>' } }));
 vi.mock('@/utils/TaskOperations', () => ({ default: {} }));
 vi.mock('@/components/molecules/ListMenu/ListMenu.vue', () => ({ default: { template: '<i></i>' } }));
 vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [], 'settings/companyUsers': [], 'settings/getSocketInstance': socket }, state: {}, commit: vi.fn() }) }));

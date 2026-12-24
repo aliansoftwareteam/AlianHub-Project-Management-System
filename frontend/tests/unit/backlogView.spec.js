@@ -4,6 +4,7 @@ import { ref } from 'vue';
 
 const { apiRequest, rights, openTask } = vi.hoisted(() => ({ apiRequest: vi.fn(), rights: { value: () => true }, openTask: vi.fn() }));
 vi.mock('@/services', () => ({ apiRequest }));
+vi.mock('@/components/molecules/Assignee/Assignee.vue', () => ({ default: { template: '<div><slot name="trigger" :open="() => {}" /></div>' } }));
 vi.mock('@/utils/TaskOperations', () => ({ default: {} }));
 vi.mock('@/components/molecules/ListMenu/ListMenu.vue', () => ({ default: { template: '<i></i>' } }));
 vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [{ value: 'HIGH', name: 'High' }], 'settings/companyUsers': [], 'settings/getSocketInstance': null }, state: {}, commit: vi.fn() }) }));

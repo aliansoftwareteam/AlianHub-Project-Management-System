@@ -90,7 +90,7 @@ What AlianHub already has that this screen can build on:
 - Planning poker, WSJF / RICE scores, Definition of Ready (features 7, 13, 6).
 - Planning across projects (feature 15).
 - More than one running sprint per project.
-- The Epics side panel on this screen; filtering by epic is included.
+- ~~The Epics side panel on this screen.~~ Built on 24 December 2026 at Prinsa's request, with status and assignee in the row, a Start / Complete button on the sprint and the type of a new task (`progress.md`).
 - Any change to the order of tasks in List and Board.
 
 ## 4. Users and roles

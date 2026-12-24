@@ -6,6 +6,7 @@ const { apiRequest, rights, toastError, create, updatePoints, commit } = vi.hois
     apiRequest: vi.fn(), rights: { value: () => true }, toastError: vi.fn(), create: vi.fn(), updatePoints: vi.fn(), commit: vi.fn(),
 }));
 vi.mock('@/services', () => ({ apiRequest }));
+vi.mock('@/components/molecules/Assignee/Assignee.vue', () => ({ default: { template: '<div><slot name="trigger" :open="() => {}" /></div>' } }));
 vi.mock('@/utils/TaskOperations', () => ({ default: { create, updatePoints } }));
 vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [], 'settings/companyUsers': [], 'settings/getSocketInstance': null, 'projectData/sprints': {} }, state: {}, commit }) }));
 vi.mock('vue-toast-notification', () => ({ useToast: () => ({ error: toastError, success: vi.fn() }) }));

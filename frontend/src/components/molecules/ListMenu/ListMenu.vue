@@ -195,6 +195,7 @@ async function start() {
     const result = await startSprint(store, listId.value);
     if (result.ok) $toast.success(t("Scrum.sprint_started"), TOAST);
     else complain(result);
+    return result.ok;
 }
 
 /* A tree row is unmounted, and its emits with it, once the store shows the list under a closed
@@ -276,8 +277,9 @@ const IMMEDIATE = { "copy-link": copyLink, "start-sprint": start, restore: () =>
 
 function run(id) {
     if (id === "rename" && props.inTree) emit("rename", listId.value);
-    else if (IMMEDIATE[id]) IMMEDIATE[id]();
+    else if (IMMEDIATE[id]) return IMMEDIATE[id]();
     else mode.value = id;
+    return undefined;
 }
 
 function pick(id) {
