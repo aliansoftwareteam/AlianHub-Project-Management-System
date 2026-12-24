@@ -16,6 +16,62 @@ from [Conventional Commits](https://www.conventionalcommits.org/) on `main`.
 
 ---
 
+## [15.2.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.1.0...v15.2.0) (2026-12-24)
+
+
+### 🚀 Features
+
+* **automations:** epic status automation ([e875073](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/e87507397559527c2b388e60aae78db4ed69d82e))
+* **epics:** create and open epics on the timeline ([0ef7e2a](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/0ef7e2a2b1e8a9ce5c247a297a583717593c11f0))
+* **epics:** epic detail page ([f786953](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/f786953479be9ac53806be6366ff5b2195e0d3b1))
+* **epics:** epic in quick create ([1515f9d](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/1515f9d0ac84b47e0510ae343fba8266f10fc9e1))
+* **epics:** epic on board cards ([b7e4788](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/b7e4788c696640941f0a96956cd1e4e991392656))
+* **epics:** epic report ([63814d6](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/63814d68db0162ce651e53042e8bb0c695ad193d))
+* **epics:** epics panel in list and board ([5c47564](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/5c47564749d4fdf94f1c46dedc7d4a02c3e8aa2d))
+* **epics:** epics tab with list and archive ([fcf981c](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/fcf981c71269fe7ff97d34e15fc760eb1390bc20))
+* **epics:** epics tab, timeline, side panel, report and automation ([ea21229](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ea2122923ff65c639596221595ff888627388859))
+* **epics:** epics timeline ([8e9be5e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/8e9be5e0b445a97ed3a65e9742c7ae3b11a18710))
+* **epics:** filter and column by epic ([40e3977](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/40e3977d2bbe520677c00b1ba98ce707e97ddcd2))
+* **epics:** group by epic and bulk set ([02ce1a9](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/02ce1a993fa45710242ea3bce9d5181fb9c26e64))
+* **epics:** list and timeline switch, epic not found for hidden projects ([65eeb82](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/65eeb82b6dd6a40874958bfe98b42cffbe705a9e))
+* **tasks:** previous-page cursor for Everything and the AI-app list tools ([48dd55c](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/48dd55cca0ac738fea66f96d37930a23f59feb68))
+* **tasks:** previous-page cursor for Everything and the AI-app list tools ([a3192af](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/a3192af12c3d07a889f0e808895049fbbbe4e45a))
+
+
+### 🐛 Bug Fixes
+
+* **ci:** restart the staging app by name and check the new commit runs ([5b29db7](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/5b29db71293e3e38d023efffa401502107e0e78a))
+* **ci:** restart the staging app by name and check the new commit runs ([a2ab6e1](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/a2ab6e1050ca18ed59a7cd876355318dc3f012c3))
+* **deps:** move to MongoDB driver 7.8 and Mongoose 9 ([91b30f4](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/91b30f430b70aae721be1755556663d4d77f3a00))
+* **deps:** move to MongoDB driver 7.8 and Mongoose 9 ([ab058d8](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ab058d8672f05e7a2755b618cd891389fd38ec6d))
+* **epics:** archive race, fewer reorder writes and contract status codes ([a9ae3d5](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/a9ae3d56cdba66b7f3488a52ec93671159f51dee))
+* **epics:** bugs found in the second QA pass ([42d176e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/42d176e18ea232b4935d39441b9c5674a893052c))
+* **epics:** close the gaps to the PRD ([d6bdfc3](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d6bdfc3d628a1e567f7764327641eded77ebd4ed))
+* **epics:** close the last PRD items ([f9c8b79](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/f9c8b794c2d6e2afffbf5cebc43b3c95598b987b))
+* **epics:** contract codes on every route, list fits laptops, escape closes edit ([d8d564d](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d8d564d4cb8c63999a0d6c243548f7d426f3fc00))
+* **epics:** edit, delete confirm, live updates and same-project assign ([d247c67](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d247c67d47edad5900198cd77dd9f2dcc875639f))
+* **epics:** issues found in QA ([27aa778](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/27aa778c6d4d9cecae882c26cfd1ffa8bcb4db6e))
+* **epics:** no lost tasks in epic groups, right counts and refused drops ([ca882e2](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ca882e2bc2306c3b1ee574e46e8af83ab9fbd51c))
+* **epics:** one history line per change, and one when a task leaves its project ([049e80c](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/049e80c70018a4a6536a38192bedf8b7ea5b97e5))
+* **epics:** refused drops, epic picker rights and new tasks' epics ([95b3564](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/95b3564a63001d1694738673be41adc50c621c3c))
+* **epics:** task history and project duplicate ([60eb4f3](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/60eb4f391993a33c1caaca022acb4849430cf92d))
+* **mcp:** let ChatGPT connect when its client document also allows "none" ([d241348](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d2413480cfe4113f62a17706caf62bab18d5aa45))
+* **mcp:** let ChatGPT connect when its client document also allows "none" ([586d54d](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/586d54d7f38dbc30ebfbcf8884648a3b0347c749))
+* **tasks:** show Saturday and Sunday in the task planning calendar ([ab0a53f](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/ab0a53ffef77d304764ab634f6153a51749cc8a5))
+* **tasks:** show Saturday and Sunday in the task planning calendar ([6de8e43](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/6de8e43546e584940064a90f3b43c5d6d5dfa182))
+
+
+### 📘 Documentation
+
+* beta log after PR 1903 ([6dcba8e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/6dcba8e3534bd93c8659d75299552a90dff89b1d))
+* beta log after PR 1903 ([208a8ca](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/208a8ca500dd602ea7bcb87002d7b1dd306596a3))
+* beta log, API and environment docs before 15.2.0 ([bfbc05d](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/bfbc05d2a99b79df6e74c4d01e1ab3af2e879e0d))
+* beta log, API and environment docs before 15.2.0 ([64bf9cf](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/64bf9cf6a2bff815c118bda1c437bc744439db85))
+* **epics:** add the Epics PRD and its progress log ([febdae0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/febdae07e033d1327128f1bda92d9a0e912c2a87))
+* **epics:** confirm ac-1.1 and close the gaps in the pr 2 plan ([e255b34](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/e255b34d87e09ee696ee1b20da10bdd5820d936c))
+* **guide:** epics ([19a8f67](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/19a8f6753043c81157648ffa8b730a79acc872ce))
+* **tasks:** epics full suite result ([9073037](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/9073037b3227b7a8891ecf7d3c536f46726dc442))
+
 ## [15.1.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.0.1...v15.1.0) (2026-12-14)
 
 
