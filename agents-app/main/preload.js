@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('agents', {
   renameComputer: (name) => ipcRenderer.invoke('agents:rename-computer', String(name || '')),
   refreshTeams: () => ipcRenderer.invoke('agents:teams-refresh'),
   draftTeam: (words) => ipcRenderer.invoke('agents:team-draft', String(words || '')),
+  readyMadeTeams: () => ipcRenderer.invoke('agents:ready-made-teams'),
   saveTeam: (team) => ipcRenderer.invoke('agents:team-save', team && typeof team === 'object' ? team : {}),
   giveTeamJob: (teamId, text) => ipcRenderer.invoke('agents:team-give-job', String(teamId || ''), String(text || '')),
   jobSteps: () => ipcRenderer.invoke('agents:job-steps'),

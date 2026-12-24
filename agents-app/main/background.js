@@ -38,14 +38,13 @@ const { createSmallWindows } = require('./smallWindows');
 const TeamView = require('../renderer/teamView');
 const ChatText = require('../renderer/chatText');
 const { alianhubLink } = require('./helpers/alianhubLinks');
-const { agentPatchOf, teamPatchOf } = require('./helpers/agentEdits');
+const { agentPatchOf, teamPatchOf, teamSaveOf } = require('./helpers/agentEdits');
 
 const PRODUCT_NAME = strings.app.name;
 const HIDDEN_ARG = '--hidden';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AGENTS_DEBOUNCE_MS = 500;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
-const NEW_REF = /^new:[a-z0-9_-]{1,40}$/;
 const FPS_PROBE = process.env.AH_FPS_PROBE === '1';
 const PROBE_START_MS = 1500;
 const KINDS = ['read', 'files', 'read_apps', 'comment', 'draft', 'tasks', 'send', 'delete'];
@@ -915,6 +914,10 @@ ipcMain.handle('agents:choose-folder', async (event) => {
   return { ok: true, cloud: check.cloud };
 });
 ipcMain.handle('agents:agents-refresh', (event) => (fromOwnWindow(event) ? loadAgents().catch(() => null) : null));
+ipcMain.handle('agents:ready-made-teams', async (event) => {
+  if (!fromOwnWindow(event) || state.phase !== 'connected') return { outcome: 'refused', kinds: [] };
+  return api.readyMadeTeams();
+});
 ipcMain.handle('agents:skills', async (event) => {
   if (!fromOwnWindow(event) || state.phase !== 'connected') return { outcome: 'refused', skills: [] };
   return api.listSkills();
@@ -962,20 +965,8 @@ ipcMain.handle('agents:team-draft', async (event, words) => {
   return api.draftTeam(words);
 });
 ipcMain.handle('agents:team-save', async (event, body) => {
-  if (!fromOwnWindow(event) || !body || typeof body !== 'object') return { outcome: 'refused' };
-  const ref = (value) => typeof value === 'string' && (OBJECT_ID.test(value) || NEW_REF.test(value));
-  const helperIds = Array.isArray(body.helperIds) ? body.helperIds.filter(ref).slice(0, 5) : [];
-  const newAgents = (Array.isArray(body.newAgents) ? body.newAgents : []).slice(0, 6)
-    .filter((a) => a && typeof a.key === 'string' && typeof a.name === 'string')
-    .map((a) => ({ key: a.key.slice(0, 40), name: a.name.slice(0, 60), ...(typeof a.description === 'string' ? { description: a.description.slice(0, 500) } : {}) }));
-  const clean = {
-    name: String(body.name || '').slice(0, 60),
-    leadId: ref(body.leadId) ? body.leadId : '',
-    helperIds,
-    ...(typeof body.folderName === 'string' ? { folderName: body.folderName.slice(0, 80) } : {}),
-    ...(typeof body.description === 'string' && body.description.trim() ? { description: body.description.trim().slice(0, 500) } : {}),
-    ...(newAgents.length ? { newAgents } : {}),
-  };
+  const clean = fromOwnWindow(event) ? teamSaveOf(body) : null;
+  if (!clean) return { outcome: 'refused' };
   const saved = await api.saveTeam(clean);
   if (saved.outcome === 'ok') {
     teamsSoon();

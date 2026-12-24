@@ -1,3 +1,5 @@
+const { catalogueOf } = require('./readyTeams');
+
 const REQUEST_TIMEOUT_MS = 15000;
 
 /* The session JWT's audience lists the workspaces (companies) the person belongs to; the server
@@ -211,6 +213,11 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
   /* A suggestion only: the server saves nothing for it. */
   const draftTeam = async (words) => teamAnswer(await authorised('POST', '/api/v2/agents/teams/draft', { words }));
 
+  const readyMadeTeams = async () => {
+    const res = await authorised('GET', '/api/v2/agents/teams/ready-made');
+    return { outcome: runOutcome(res), ...catalogueOf(dataOf(res)) };
+  };
+
   const saveTeam = async (body) => teamAnswer(await authorised('POST', '/api/v2/agents/teams', body));
 
   const giveTeamJob = async (teamId, text) => teamAnswer(await authorised('POST', `/api/v2/agents/teams/${encodeURIComponent(teamId)}/jobs`, { text }));
@@ -292,7 +299,7 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
 
   const identity = () => ({ companyId: companyIdsFromToken(secrets.accessToken())[0] || null, userId: secrets.userId() });
 
-  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listSkills, updateAgent, updateTeam, listTeams, draftTeam, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, identity };
+  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listSkills, updateAgent, updateTeam, listTeams, draftTeam, readyMadeTeams, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, identity };
 };
 
 module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };

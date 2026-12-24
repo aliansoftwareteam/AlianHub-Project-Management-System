@@ -356,6 +356,16 @@
           <p class="message" id="new-message" role="status" hidden></p>
           <h2 class="new__examples-title" data-i18n="newTeam.examplesTitle"></h2>
           <ul class="chips" id="new-examples"></ul>
+          <section aria-labelledby="new-ready-title">
+            <h2 class="new__examples-title" id="new-ready-title" data-i18n="newTeam.readyMade.title"></h2>
+            <div class="ready__kind" id="new-ready-kind-part" hidden>
+              <label class="field-label" for="new-ready-kind" data-i18n="newTeam.readyMade.kindLabel"></label>
+              <select class="select ready__select" id="new-ready-kind"></select>
+            </div>
+            <p class="status" id="new-ready-status" role="status" hidden></p>
+            <button class="btn btn--small" type="button" id="new-ready-retry" hidden data-i18n="newTeam.readyMade.tryAgain"></button>
+            <ul class="ready__cards" id="new-ready-cards" data-i18n-label="newTeam.readyMade.cardsLabel"></ul>
+          </section>
           <p class="card__note" data-i18n="newTeam.note"></p>
         </div>
         <div class="split__main">
@@ -366,6 +376,18 @@
             <label class="field-label draft__about-label" for="new-description" data-i18n="newTeam.descriptionLabel"></label>
             <textarea class="field field--area draft__about" id="new-description" rows="2" maxlength="500"></textarea>
             <ul class="draft" id="new-members"></ul>
+            <div class="draft__more" id="new-more" hidden>
+              <div id="new-also-part">
+                <h3 class="draft__more-title" id="new-also-title" data-i18n="newTeam.readyMade.alsoTitle"></h3>
+                <ul class="draft__also" id="new-also" aria-labelledby="new-also-title"></ul>
+              </div>
+              <label class="field-label" for="new-add-role" data-i18n="newTeam.readyMade.addRoleLabel"></label>
+              <div class="field-row">
+                <select class="select draft__add-select" id="new-add-role"></select>
+                <button class="btn" type="button" id="new-add-role-button" data-i18n="newTeam.readyMade.addRoleButton"></button>
+              </div>
+              <p class="draft__full" id="new-full" hidden data-i18n="newTeam.readyMade.full"></p>
+            </div>
             <p class="card__note" data-i18n="newTeam.notSaved"></p>
             <p class="draft__error" id="new-save-message" role="alert" hidden></p>
             <div class="actions">
@@ -712,6 +734,7 @@
   <script src="waitView.js"></script>
   <script src="pages.js"></script>
   <script src="setup.js"></script>
+  <script src="readyTeams.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

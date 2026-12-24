@@ -1,5 +1,5 @@
 (() => {
-  const { TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText } = window;
+  const { TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText, ReadyTeams } = window;
   let strings = {};
   let current = null;
   let view = null;
@@ -1261,7 +1261,7 @@
       el('div', { className: 'draft__text' }, [
         el('span', { className: 'draft__role', text: t(role === 'lead' ? 'newTeam.lead' : 'newTeam.helper') }),
         el('span', { className: 'draft__name', text: member.name }),
-        el('span', { className: 'draft__body', text: member.description || t(isNew ? 'newTeam.newAgent' : 'newTeam.yourAgent') }),
+        el('span', { className: 'draft__body', title: member.description || null, text: member.description || t(isNew ? 'newTeam.newAgent' : 'newTeam.yourAgent') }),
       ]),
     ];
     if (member.renaming) children.push(renameField(member));
@@ -1277,7 +1277,7 @@
       const remove = el('button', { className: 'btn btn--ghost btn--small draft__remove', type: 'button', 'aria-label': t('newTeam.removeLabel', { name: member.name }), text: t('newTeam.remove') });
       remove.addEventListener('click', () => {
         draft.helpers = draft.helpers.filter((h) => h !== member);
-        renderDraft('new-name');
+        membersChanged('new-name');
       });
       children.push(remove);
     }
@@ -1288,11 +1288,12 @@
     byId('new-empty').hidden = Boolean(draft);
     byId('new-draft').hidden = !draft;
     byId('new-build').classList.toggle('btn--primary', !draft);
+    renderMore();
     if (!draft) return;
     byId('new-members').replaceChildren(memberRow(draft.lead, 'lead'), ...draft.helpers.map((h) => memberRow(h, 'helper')));
     if (focusKey === 'new-name') byId('new-name').focus();
     else if (focusKey) {
-      const again = byId('new-members').querySelector(`[data-focus="${focusKey}"]`);
+      const again = byId('new-members').querySelector(`[data-focus="${focusKey}"]`) || byId('new-more').querySelector(`[data-focus="${focusKey}"]`);
       if (again) again.focus();
     }
   };
@@ -1335,10 +1336,12 @@
       return say(message, 'newTeam.descriptionLong');
     }
     const members = [draft.lead, ...draft.helpers];
-    const newAgents = draft.newAgents.map((agent) => {
+    const fromWords = draft.newAgents.map((agent) => {
       const member = members.find((m) => m.newKey === agent.key || m.ref === `new:${agent.key}`);
       return member ? { key: agent.key, name: member.name, description: agent.description || member.description || '' } : null;
     }).filter(Boolean);
+    const forRoles = members.filter((m) => !m.existing && m.role).map((m) => ({ key: m.newKey, name: m.name, role: m.role }));
+    const newAgents = [...fromWords, ...forRoles];
     byId('new-save').disabled = true;
     say(message, 'newTeam.saving');
     const saved = await window.agents.saveTeam({ name, description, folderName: draft.folderName, leadId: draft.lead.ref, helperIds: draft.helpers.map((h) => h.ref), newAgents });
@@ -1367,6 +1370,110 @@
       });
       return el('li', {}, [chip]);
     }));
+  };
+
+  let ready = null;
+  let readyKind = null;
+  let readyLoading = false;
+
+  const kindName = (key) => lookup(`newTeam.readyMade.kinds.${key}`) || ReadyTeams.labelOf(key);
+  const teamName = (key) => lookup(`newTeam.readyMade.teams.${key}`) || ReadyTeams.labelOf(key);
+  const ownLine = (role) => t('newTeam.readyMade.alreadyPlays', { role: role.name });
+
+  const readyAbout = () => t('newTeam.readyMade.about', {
+    team: teamName(draft.ready.team), kind: kindName(draft.ready.kind), lead: draft.lead.roleName || draft.lead.name, helpers: ReadyTeams.listOf(draft.helpers.map((h) => h.roleName || h.name)),
+  });
+
+  /* The description follows the roles until the person writes their own. */
+  const membersChanged = (focusKey) => {
+    if (draft.ready && byId('new-description').value === draft.autoAbout) {
+      draft.autoAbout = readyAbout();
+      byId('new-description').value = draft.autoAbout;
+    }
+    renderDraft(focusKey);
+  };
+
+  const pickReady = (kind, team) => {
+    draft = { name: teamName(team.key), folderName: '', newAgents: [], ...ReadyTeams.draftOf(kind, team, { ownLine }) };
+    draft.autoAbout = readyAbout();
+    byId('new-name').value = draft.name;
+    byId('new-description').value = draft.autoAbout;
+    byId('new-message').hidden = true;
+    byId('new-save-message').hidden = true;
+    renderDraft('new-name');
+  };
+
+  const addReady = (role) => {
+    const member = ReadyTeams.add(draft, role, { ownLine });
+    if (member) membersChanged(member.existing ? 'new-name' : `rename-${member.ref}`);
+  };
+
+  const renderMore = () => {
+    const more = byId('new-more');
+    more.hidden = !(draft && draft.ready && ready);
+    if (more.hidden) return;
+    const full = ReadyTeams.isFull(draft);
+    const left = ReadyTeams.leftovers(ready, draft);
+    byId('new-also-part').hidden = !left.length;
+    byId('new-also').replaceChildren(...left.map((role) => {
+      const chip = el('button', { className: 'chip', type: 'button', 'data-focus': `add-${role.key}`, text: t('newTeam.readyMade.add', { name: role.name }) });
+      chip.disabled = full;
+      chip.addEventListener('click', () => addReady(role));
+      return el('li', {}, [chip]);
+    }));
+    const groups = ReadyTeams.addable(ready, draft);
+    byId('new-add-role').replaceChildren(...groups.map(({ kind, choices }) => el('optgroup', { label: kindName(kind.key) }, choices.map(({ team, role }) => (
+      el('option', { value: role.key, text: t('newTeam.readyMade.addRoleOption', { team: teamName(team.key), role: role.name }) })
+    )))));
+    byId('new-add-role').disabled = full || !groups.length;
+    byId('new-add-role-button').disabled = full || !groups.length;
+    byId('new-full').hidden = !full;
+  };
+
+  const readyCard = (kind, team) => {
+    const [lead, ...others] = team.roles;
+    const names = ReadyTeams.listOf(others.map((role) => role.name));
+    const card = el('button', { className: 'ready-card', type: 'button', 'aria-label': t('newTeam.readyMade.pick', { team: teamName(team.key), lead: lead.name, others: names }) }, [
+      el('span', { className: 'ready-card__top' }, [
+        el('span', { className: 'ready-card__name', text: teamName(team.key) }),
+        el('span', { className: 'pill pill--count', text: t('newTeam.readyMade.roles', { count: team.roles.length }) }),
+      ]),
+      el('span', { className: 'ready-card__lead', text: t('newTeam.readyMade.leads', { name: lead.name }) }),
+      el('span', { className: 'ready-card__roles', text: names }),
+    ]);
+    card.addEventListener('click', () => pickReady(kind, team));
+    return el('li', {}, [card]);
+  };
+
+  const renderReady = () => {
+    const kinds = ready ? ready.kinds : [];
+    if (!kinds.some((kind) => kind.key === readyKind)) readyKind = kinds.length ? kinds[0].key : null;
+    byId('new-ready-kind-part').hidden = !kinds.length;
+    byId('new-ready-kind').replaceChildren(...kinds.map((kind) => el('option', { value: kind.key, selected: kind.key === readyKind, text: kindName(kind.key) })));
+    const kind = kinds.find((one) => one.key === readyKind);
+    byId('new-ready-cards').replaceChildren(...ReadyTeams.cardsOf(kind).map((team) => readyCard(kind, team)));
+    if (draft && draft.ready) renderMore();
+  };
+
+  /* Asked each time the screen opens, so a role one of the person's agents took on since is offered as that agent. */
+  const loadReadyMade = async () => {
+    if (readyLoading) return;
+    readyLoading = true;
+    if (!ready) {
+      say(byId('new-ready-status'), 'newTeam.readyMade.loading');
+      byId('new-ready-retry').hidden = true;
+    }
+    const answer = await window.agents.readyMadeTeams();
+    readyLoading = false;
+    if (answer && answer.outcome === 'ok' && Array.isArray(answer.kinds) && answer.kinds.length) {
+      ready = { kinds: answer.kinds };
+      byId('new-ready-status').hidden = true;
+      byId('new-ready-retry').hidden = true;
+    } else if (!ready) {
+      say(byId('new-ready-status'), 'newTeam.readyMade.failed');
+      byId('new-ready-retry').hidden = false;
+    }
+    renderReady();
   };
 
   /* AH_FPS_PROBE=1: a recorded job played fast into this screen, and the frames counted. */
@@ -1962,6 +2069,7 @@
     if (next === 'needs') needsNote = null;
     if (current) render(current);
     if (next === 'apps') loadApps();
+    if (next === 'newTeam') loadReadyMade();
     if (next === 'today') pages.loadToday();
     if (next === 'connect' && before !== 'connect' && current) setup.focusNext(current);
   };
@@ -2138,6 +2246,15 @@
     byId('new-draft').addEventListener('submit', (event) => {
       event.preventDefault();
       saveDraft();
+    });
+    byId('new-ready-kind').addEventListener('change', (event) => {
+      readyKind = event.target.value;
+      renderReady();
+    });
+    on('new-ready-retry', () => loadReadyMade());
+    on('new-add-role-button', () => {
+      const found = ready && ReadyTeams.findRole(ready, byId('new-add-role').value);
+      if (found) addReady(found.role);
     });
     on('agent-edit', () => openEdit());
     on('agent-edit-cancel', () => closeEdit());
