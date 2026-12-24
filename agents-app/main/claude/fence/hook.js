@@ -98,9 +98,22 @@ const patternProblem = (pattern) => {
     return '';
 };
 
+/*
+ * `files` maps a helper's name to "on" or "off", and "" to the lead's. A subagent Claude Code made itself has a name not
+ * in the map and follows the lead. No map means no agent limits on files.
+ */
+const filesAllowed = (files, agentType) => {
+    if (!files) return true;
+    const name = typeof agentType === 'string' ? agentType : '';
+    return (Object.prototype.hasOwnProperty.call(files, name) ? files[name] : files['']) === 'on';
+};
+
 /* { allow: true } or { allow: false, reason }. `root` must already be the folder's real path. */
-const decide = ({ tool_name: tool, tool_input: input = {}, cwd } = {}, { root }) => {
+const decide = ({ tool_name: tool, tool_input: input = {}, cwd, agent_type: agentType } = {}, { root, files = null }) => {
     if (!root) return { allow: false, reason: 'No folder is set.' };
+    if ((FILE_TOOLS[tool] || SEARCH_TOOLS[tool]) && !filesAllowed(files, agentType)) {
+        return { allow: false, reason: 'Refused: this agent may not use files on this computer. The workspace\'s master rules or the agent\'s own settings say Never.' };
+    }
     const deny = (why) => ({ allow: false, reason: `Refused: ${why}. Agents may only open files inside the chosen folder.` });
     if (FILE_TOOLS[tool]) {
         const problem = checkPath(input[FILE_TOOLS[tool]], { root, cwd, kind: 'file' });
@@ -154,6 +167,18 @@ const realFromEnv = (name) => {
     try { return fs.realpathSync.native(raw); } catch (e) { return null; }
 };
 
+/* A map that cannot be read lets no agent open files. */
+const filesFromEnv = () => {
+    const raw = process.env.AH_FILES;
+    if (raw === undefined || raw === '') return null;
+    try {
+        const map = JSON.parse(raw);
+        return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+    } catch (e) {
+        return {};
+    }
+};
+
 const log = (entry) => {
     if (!process.env.AH_FENCE_LOG) return;
     try { fs.appendFileSync(process.env.AH_FENCE_LOG, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`); } catch (e) { /* the log is for the test report only */ }
@@ -167,7 +192,7 @@ if (require.main === module) {
         let call = null;
         try { call = JSON.parse(text); } catch (e) { call = null; }
         const root = realFromEnv('AH_FENCE_ROOT');
-        const verdict = call ? decide(call, { root }) : { allow: false, reason: 'Refused: the tool call could not be read.' };
+        const verdict = call ? decide(call, { root, files: filesFromEnv() }) : { allow: false, reason: 'Refused: the tool call could not be read.' };
         if (verdict.allow) {
             try { keepCopy(call, { root, copiesRoot: realFromEnv('AH_COPIES_ROOT') || root }); } catch (e) { process.stderr.write(`No copy was kept: ${e.message}`); }
         }
@@ -179,4 +204,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { decide, keepCopy, dayOf, checkPath, rawProblem, patternProblem, DENIED_NAMES, COPIES_DIR };
+module.exports = { decide, filesAllowed, filesFromEnv, keepCopy, dayOf, checkPath, rawProblem, patternProblem, DENIED_NAMES, COPIES_DIR };

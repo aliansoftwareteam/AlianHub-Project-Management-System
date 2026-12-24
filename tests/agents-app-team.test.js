@@ -30,7 +30,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 describe('a team as Claude Code sees it', () => {
     it('gives each helper its own key, pass name and server, and leaves out those the server held back', () => {
         const planned = team.planTeam({ passes, left: [{ agentId: 'a-off', heldBack: 'off' }] });
-        expect(planned.lead).toEqual({ agentId: 'a-lead', name: 'Planner', token: LEAD, about: null });
+        expect(planned.lead).toEqual({ agentId: 'a-lead', name: 'Planner', token: LEAD, about: null, filesOff: false });
         expect(planned.helpers.map((h) => [h.key, h.envName, h.server])).toEqual([
             ['researcher', 'AH_PASS_RESEARCHER', 'ah_researcher'],
             ['writer-bee', 'AH_PASS_WRITER_BEE', 'ah_writer_bee'],

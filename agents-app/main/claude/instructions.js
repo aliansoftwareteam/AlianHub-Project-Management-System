@@ -24,7 +24,10 @@ const lessonLines = (lessons) => {
   return texts.length ? ['The person taught these rules for this project. Follow every one of them:', ...texts.map((rule) => `- ${rule}`)] : [];
 };
 
-/* Added to Claude Code's own system prompt for the agent that leads the job. */
-const leadInstructions = (about) => aboutLines(about).join('\n');
+/* The workspace's master rules, as AlianHub words them, open every agent's instructions. */
+const rulesFirst = (rules) => (text(rules) ? [text(rules), ''] : []);
 
-module.exports = { aboutLines, lessonLines, leadInstructions };
+/* Added to Claude Code's own system prompt for the agent that leads the job. */
+const leadInstructions = (about, rules = '') => [...rulesFirst(rules), ...aboutLines(about)].join('\n').trim();
+
+module.exports = { aboutLines, lessonLines, rulesFirst, leadInstructions };

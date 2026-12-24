@@ -56,8 +56,8 @@ describe('the free helper\'s own conversation', () => {
     expect(api.getPasses).toHaveBeenCalledWith('run-1', PC);
     const options = startJob.mock.calls[0][0];
     expect(options).toMatchObject({ bin: 'claude.exe', cwd: ROOT, root: ROOT, copiesRoot: ROOT, pass: 'pass-for-checker', model: 'sonnet', resume: null, mcpUrl: 'https://hub.example/mcp?companyId=c1' });
-    expect(options.agents).toBeUndefined();
-    expect(options.helperPasses).toBeUndefined();
+    expect(options.agents).toBeNull();
+    expect(options.helperPasses).toEqual({});
     expect(options.prompt).toBe(promptFor({ name: 'Checker', description: 'Checks texts.' }, 'What do you do?'));
     expect(options.prompt).toMatch(/You are the AlianHub agent "Checker".*\n.*Checks texts\./);
     expect(JSON.stringify(options.prompt)).not.toContain('pass-for-checker');

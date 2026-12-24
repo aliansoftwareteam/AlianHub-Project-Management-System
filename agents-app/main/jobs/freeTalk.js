@@ -1,17 +1,17 @@
 const nodeFs = require('fs');
 const { OUTCOME } = require('../claude/parser');
-const { leadInstructions } = require('../claude/instructions');
+const { planTeam, teamJobOptions } = require('../claude/team');
 
 const KEEP_MS = 5 * 60 * 1000;
 const FAILED_REASON = 'The talk ended without an answer.';
 
-const promptFor = (agent, text) => {
+const promptFor = (agent, text, { filesOff = false } = {}) => {
   const lines = [
     `You are the AlianHub agent "${agent.name || 'Agent'}", talking with the person on their computer.`,
   ];
   if (agent.description && String(agent.description).trim()) lines.push(`What you are for: ${String(agent.description).trim()}`);
   lines.push(
-    'Answer the person in a few plain lines, as yourself, like a helpful colleague. Never mention tool names, ids or folders unless they ask. Use only your own AlianHub tools and the files in the current folder.',
+    `Answer the person in a few plain lines, as yourself, like a helpful colleague. Never mention tool names, ids or folders unless they ask. ${filesOff ? 'Use only your own AlianHub tools: you may not open or change files on this computer.' : 'Use only your own AlianHub tools and the files in the current folder.'}`,
     'Do not change anything in AlianHub unless the person asks you to.',
     '',
     `The person says: ${text}`,
@@ -61,9 +61,11 @@ const createFreeTalk = ({
     keepTurn(runId, cid, { from: 'person', agentId, text });
     const resume = conversationOf(agentId);
     let sessionId = resume;
+    const team = planTeam({ passes: [{ ...passes.lead, role: 'lead' }] });
     current.job = startJob({
-      bin, cwd: root, root, copiesRoot: root, mcpUrl, pass: passes.lead.token, model: model(), resume, instructions: leadInstructions(passes.lead.about),
-      prompt: resume ? text : promptFor(agent, text),
+      bin, cwd: root, root, copiesRoot: root, mcpUrl, model: model(), resume,
+      ...teamJobOptions({ team, mcpUrl, rules: passes.rules }),
+      prompt: resume ? text : promptFor(agent, text, { filesOff: team.lead.filesOff }),
       log,
       onEvent: (event) => { if (event.type === 'session' && event.sessionId) sessionId = event.sessionId; },
     });

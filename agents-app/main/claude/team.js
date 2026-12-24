@@ -1,9 +1,14 @@
-const { MCP_SERVER, LEAD_PASS_ENV } = require('./runner');
-const { aboutLines, lessonLines, leadInstructions } = require('./instructions');
+const { MCP_SERVER, LEAD_PASS_ENV, TOOLS, TOOLS_WITHOUT_FILES } = require('./runner');
+const { aboutLines, lessonLines, rulesFirst, leadInstructions } = require('./instructions');
 
 const AT_ONCE = Object.freeze({ min: 1, max: 5, standard: 3 });
 const HELPER_FILE_TOOLS = ['Read', 'Glob', 'Grep', 'Edit', 'Write'];
 const RESERVED = new Set(['lead', 'general-purpose', 'explore', 'plan', 'statusline-setup', 'claude']);
+const FILES_ON = 'on';
+const FILES_OFF = 'off';
+
+/* A pass's `files` is the agent's own choice held to the workspace's master limit. A job cannot stop to ask, so only "self" lets it open files. */
+const filesOffFor = (pass) => typeof pass.files === 'string' && pass.files !== 'self';
 
 const clampAtOnce = (value) => {
   const n = Math.round(Number(value));
@@ -35,36 +40,39 @@ const planTeam = ({ passes = [], left = [] } = {}) => {
   const taken = new Set();
   const helpers = list.filter((p) => p !== lead && p.role === 'helper').map((p) => {
     const key = helperKey(p.name, taken);
-    return { key, agentId: String(p.agentId || ''), name: String(p.name || key), envName: passEnvFor(key), server: serverFor(key), token: p.token, about: p.about || null };
+    return { key, agentId: String(p.agentId || ''), name: String(p.name || key), envName: passEnvFor(key), server: serverFor(key), token: p.token, about: p.about || null, filesOff: filesOffFor(p) };
   });
   return {
-    lead: lead ? { agentId: String(lead.agentId || ''), name: String(lead.name || ''), token: lead.token, about: lead.about || null } : null,
+    lead: lead ? { agentId: String(lead.agentId || ''), name: String(lead.name || ''), token: lead.token, about: lead.about || null, filesOff: filesOffFor(lead) } : null,
     helpers,
     left: Array.isArray(left) ? left.map((l) => ({ agentId: String(l.agentId || ''), heldBack: l.heldBack || null })) : [],
   };
 };
 
-const helperPrompt = (helper, lessons = []) => {
+const helperPrompt = (helper, lessons = [], rules = '') => {
   const lines = [
+    ...rulesFirst(rules),
     `You are "${helper.name}", a helper in an AlianHub team, working on this person's computer.`,
     'Do only the part of the job the lead gives you, then answer the lead in a few plain lines. Never mention tool names, ids or folders unless asked.',
-    `Use only your own AlianHub tools (their names start with mcp__${helper.server}__) and the files in the current folder.`,
+    helper.filesOff
+      ? `Use only your own AlianHub tools (their names start with mcp__${helper.server}__). You may not open or change files on this computer, so if your part needs them, tell the lead.`
+      : `Use only your own AlianHub tools (their names start with mcp__${helper.server}__) and the files in the current folder.`,
   ];
   const about = aboutLines(helper.about);
   if (about.length) lines.push('', ...about);
-  const rules = lessonLines(lessons);
-  if (rules.length) lines.push('', ...rules);
+  const taught = lessonLines(lessons);
+  if (taught.length) lines.push('', ...taught);
   return lines.join('\n');
 };
 
 /* The `--agents` value. It names each pass only as ${AH_PASS_…}; Claude Code reads the pass from its own environment. */
-const helperAgents = (team, mcpUrl, { model = null, lessons = [] } = {}) => Object.fromEntries((team.helpers || []).map((helper) => {
+const helperAgents = (team, mcpUrl, { model = null, lessons = [], rules = '' } = {}) => Object.fromEntries((team.helpers || []).map((helper) => {
   const others = team.helpers.filter((h) => h !== helper).map((h) => `mcp__${h.server}`);
   const definition = {
     description: `${helper.name}: a helper in this team. Give it one clear part of the job.`,
-    prompt: helperPrompt(helper, lessons),
-    tools: [...HELPER_FILE_TOOLS, `mcp__${helper.server}`],
-    disallowedTools: ['Agent', 'Task', `mcp__${MCP_SERVER}`, ...others],
+    prompt: helperPrompt(helper, lessons, rules),
+    tools: helper.filesOff ? [`mcp__${helper.server}`] : [...HELPER_FILE_TOOLS, `mcp__${helper.server}`],
+    disallowedTools: ['Agent', 'Task', `mcp__${MCP_SERVER}`, ...others, ...(helper.filesOff ? HELPER_FILE_TOOLS : [])],
     mcpServers: [{ [helper.server]: serverEntry(mcpUrl, helper.envName) }],
   };
   if (model) definition.model = model;
@@ -83,14 +91,25 @@ const leadLines = (team, atOnce) => {
   ];
 };
 
+/* Who may open files, for the fence: each helper by its key, and "" for the lead, whom Claude Code's own helpers follow. */
+const filesFor = (team) => Object.fromEntries([
+  ['', team.lead && !team.lead.filesOff ? FILES_ON : FILES_OFF],
+  ...team.helpers.map((h) => [h.key, h.filesOff ? FILES_OFF : FILES_ON]),
+]);
+
 /* What a team job's app side needs from Node: the arguments for runner.startJob, with no pass in any argument. */
-const teamJobOptions = ({ team, mcpUrl, model = null, lessons = [] }) => ({
-  pass: team.lead ? team.lead.token : null,
-  instructions: leadInstructions(team.lead && team.lead.about),
-  agents: team.helpers.length ? helperAgents(team, mcpUrl, { model, lessons }) : null,
-  helperPasses: helperPasses(team),
-  helperServers: team.helpers.map((h) => h.server),
-});
+const teamJobOptions = ({ team, mcpUrl, model = null, lessons = [], rules = '' }) => {
+  const files = filesFor(team);
+  return {
+    pass: team.lead ? team.lead.token : null,
+    instructions: leadInstructions(team.lead && team.lead.about, rules),
+    agents: team.helpers.length ? helperAgents(team, mcpUrl, { model, lessons, rules }) : null,
+    helperPasses: helperPasses(team),
+    helperServers: team.helpers.map((h) => h.server),
+    files,
+    tools: Object.values(files).includes(FILES_ON) ? TOOLS : TOOLS_WITHOUT_FILES,
+  };
+};
 
 /* Steps arrive under the lead or a helper's key; the screen shows them by agent. */
 const rosterOf = (team) => [
@@ -98,4 +117,4 @@ const rosterOf = (team) => [
   ...team.helpers.map((h) => ({ key: h.key, agentId: h.agentId, name: h.name, role: 'helper' })),
 ];
 
-module.exports = { AT_ONCE, LEAD_PASS_ENV, clampAtOnce, helperKey, passEnvFor, serverFor, planTeam, helperPrompt, helperAgents, helperPasses, leadLines, teamJobOptions, rosterOf };
+module.exports = { AT_ONCE, LEAD_PASS_ENV, FILES_ON, FILES_OFF, clampAtOnce, helperKey, passEnvFor, serverFor, planTeam, helperPrompt, helperAgents, helperPasses, leadLines, filesFor, teamJobOptions, rosterOf };

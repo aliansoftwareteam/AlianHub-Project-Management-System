@@ -22,16 +22,18 @@ const idOf = (run) => String((run && (run._id || run.id)) || '');
 const PLAIN_TALK = 'Talk to the person like a helpful colleague: plain words, and short unless they ask for more. Never mention tool names, ids or folders unless they ask.';
 const SMALL_TALK = 'If the message is small talk or a question about you, such as "Hi" or "What can you do?", answer it yourself in a few lines.';
 const SMALL_TALK_TEAM = 'If the message is small talk or a question about you or your team, such as "Hi" or "What can your team do?", answer it yourself in a few lines, without giving your helpers any part.';
+const FILES_HERE = 'Work only with the files in the current folder.';
+const NO_FILES = 'You may not open or change files on this computer. If the job needs files, say so in your answer.';
 
 /* `earlier` is the talk before the message that gave this job, oldest first, one line per turn (talk.memoryFor). */
-const promptFor = (run, team = null, atOnce = 3, earlier = []) => {
+const promptFor = (run, team = null, atOnce = 3, earlier = [], { filesOff = false } = {}) => {
   const note = typeof run.note === 'string' ? run.note.trim() : '';
   const lines = [
     `You are the AlianHub agent "${run.agentName || 'Agent'}", working on this person's computer.`,
     run.taskId
       ? `Your job is the AlianHub task${run.task && run.task.name ? ` "${run.task.name}"` : ''} with id ${run.taskId}${run.projectId ? ` in the project with id ${run.projectId}` : ''}. Read it first with your AlianHub tools, then do what it asks.`
       : 'Do the job below.',
-    'Work only with the files in the current folder.',
+    filesOff ? NO_FILES : FILES_HERE,
     PLAIN_TALK,
     'Do not post your result as a comment yourself: your final message is posted on the task for you, word for word. Make it the answer in plain words. If you made or changed files, say which ones and what is in them, in a line or two. Leave out everything else: nothing before the answer about the task or the change, such as "The task asks…" or "Here is the answer", no account of the steps you took, and nothing after it, such as "Posting".',
   ];
@@ -286,8 +288,8 @@ const createJobLoop = ({
       try {
         job = startJob({
           bin, cwd: folder, root: place.root, copiesRoot: place.copiesRoot, mcpUrl, model, resume,
-          ...teamJobOptions({ team, mcpUrl, model, lessons: lessonsFrom(taken.run, run).lessons }),
-          prompt: resume ? RESUME_PROMPT : promptFor(lessonsFrom(taken.run, run), isTeam ? team : null, atOnce, earlierTalk(run, teamView)),
+          ...teamJobOptions({ team, mcpUrl, model, lessons: lessonsFrom(taken.run, run).lessons, rules: passes.rules }),
+          prompt: resume ? RESUME_PROMPT : promptFor(lessonsFrom(taken.run, run), isTeam ? team : null, atOnce, earlierTalk(run, teamView), { filesOff: Boolean(team.lead && team.lead.filesOff) }),
           log,
           onLine: onLine ? (line) => { try { onLine(line, runId); } catch (error) { log(`a line handler failed: ${error.message}`); } } : null,
           onEvent: (event) => {

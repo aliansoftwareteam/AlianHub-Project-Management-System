@@ -92,6 +92,22 @@ describe('the job loop', () => {
         expect(store.get()).toBeNull();
     });
 
+    it('opens the job with the workspace\'s master rules and keeps the lead\'s limit on files', async () => {
+        const RULES = 'These rules come first.\n\nNever share client names.';
+        const server = fakeServer([queued('r1')]);
+        server.api.getPasses.mockResolvedValue({ outcome: 'ok', lead: { token: PASS, role: 'lead', files: 'never' }, passes: [], mcpUrl: 'http://localhost:4000/mcp?companyId=c1', rules: RULES });
+        const claude = fakeClaude([{ outcome: OUTCOME.DONE, text: 'Done.' }]);
+        const { loop } = makeLoop({ server, claude });
+        await loop.start();
+        await new Promise((r) => setImmediate(r));
+        const { options } = claude.started[0];
+        expect(options.instructions).toBe(RULES);
+        expect(options.files).toEqual({ '': 'off' });
+        expect(options.tools).toBe('Agent');
+        expect(options.prompt).toBe(promptFor(queued('r1'), null, 3, [], { filesOff: true }));
+        expect(options.prompt).toMatch(/You may not open or change files on this computer/);
+    });
+
     it('runs a "Change it" job like any other, with the first request and the person\'s change in its prompt', async () => {
         const change = { proposalId: 'p1', fromRunId: 'r0', words: 'Make it two lines.', was: 'Writer wants to post its answer on the task' };
         const server = fakeServer([queued('r1', { trigger: 'change', note: 'Write the intro.', change })]);
