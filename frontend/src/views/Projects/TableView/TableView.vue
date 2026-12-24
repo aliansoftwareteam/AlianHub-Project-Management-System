@@ -170,6 +170,7 @@ import { useViewSettings } from '@/views/Projects/composables/viewSettingsContex
 import { useListRowEdit } from '@/views/Projects/ListView/useListInlineEdit.js';
 import { useProjectAgents } from '@/views/Projects/Kanban/useProjectAgents';
 import { columnCatalogue, gridMinWidth, gridTracks, useViewColumns } from '@/views/Projects/composables/viewColumns';
+import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import { handleGridKey } from './gridKeyboard';
 import { totalColumnsOf } from '@/views/Projects/composables/groupTotals';
 import { isSortableField, valuePath } from '@/views/Projects/composables/customFieldQuery';
@@ -227,6 +228,7 @@ const catalogue = computed(() => columnCatalogue('table', {
     fields: rowEdit.fields.defs.value
 }));
 const columnState = useViewColumns(computed(() => project.value?._id), 'table', catalogue);
+useProjectEpics(() => columnState.isVisible('epic'));
 provide('tableColumns', columnState.visibleColumns);
 const columnCount = computed(() => columnState.visibleColumns.value.length + 2);
 

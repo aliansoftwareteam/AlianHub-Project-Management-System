@@ -85,6 +85,7 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 077 | Connectors — remove the old Google Calendar and CloudStorage paths; Google and Dropbox setup pages | active | medium | 073, 076 | active/077-connectors-remove-calendar-picker-paths |
 | 078 | Connectors — Inbox approval cards and quota settings screens | active | high | 069, 070 | active/078-connectors-approval-quota-screens |
 | 079 | Connectors — remove the old Slack bot and GitHub sync paths | active | medium | 074, 075 | active/079-connectors-remove-slack-github-paths |
+| 081 | Epics — Epics tab, detail page, archive, group and filter by epic | active | high | — | active/081-epics-page |
 | 086 | Time reports — one header, deep filters and export on every tab, workload day panel | active | high | — | active/086-reports-consistent-filters-export |
 | 087 | Ask knows a project — grounded project, list, task and person answers, and a better @ picker | active | high | — | active/087-ask-project-context-mentions |
 | 088 | Documentation site — in-depth user, admin, developer and API docs to replace help.alianhub.com | active | high | — | active/088-documentation-site |
@@ -125,13 +126,16 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 127 | Move the runtime from Node 20 to Node 24 LTS | active | high | — | active/127-node-24-runtime |
 | 128 | Move to MongoDB driver 7.8+ and Mongoose 9 (CVE-2026-126837) | active | high | — | active/128-mongodb-driver-7-mongoose-9 |
 | 129 | AlianHub Agents, step 1 — tests and rules (weeks 1–2) | active | high | — | active/129-agents-app-step-1 |
+| 129 | Task Planning — Saturday is missing from the planning calendar | active | medium | — | active/129-task-planning-saturday-hours |
 | 130 | AlianHub Agents, step 2 — first working job (weeks 3–4) | active | high | 129 | active/130-agents-app-step-2 |
+| 130 | Previous-page cursor for Everything and the AI-app list tools | active | low | — | active/130-previous-page-cursor |
 | 131 | AlianHub Agents, step 3 — safe jobs (weeks 5–6) | active | high | 130 | active/131-agents-app-step-3 |
 | 132 | AlianHub Agents, step 4 — the live team (weeks 7–8) | active | high | 131 | active/132-agents-app-step-4 |
 | 133 | AlianHub Agents, step 5 — talk and approve (weeks 9–10) | active | high | 132 | active/133-agents-app-step-5 |
 | 134 | AlianHub Agents, step 6 — results and polish (weeks 11–12) | active | high | 133 | active/134-agents-app-step-6 |
 | 135 | AlianHub Agents — the five remaining items | active | high | 134 | active/135-agents-app-remaining-five |
 | 136 | AlianHub Agents — the clean look, and the two open items | active | high | 135 | active/136-agents-app-clean-look |
+| 136 | Epics, Jira parity — create from the timeline, Quick Create and an Epics panel; epic on cards; epic report; epic automation | active | medium | 081 | active/136-epics-jira-parity |
 | 137 | AlianHub Agents — moving faces that show who is working | active | medium | 136 | active/137-agents-app-moving-faces |
 | 138 | AlianHub Agents — first review: a real chat, the Inbox name, the Claude row and the lead's colour | active | high | 137 | active/138-agents-app-first-review |
 | 139 | AlianHub Agents — agents and teams the AlianHub way: edit agents, skills, ready-made teams, master rules | active | high | 138 | active/139-agents-app-agents-skills-teams |

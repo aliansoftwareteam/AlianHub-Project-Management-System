@@ -23,6 +23,7 @@ const { updateRemainingTime } = require('../../../LogTime/controllerV2.js');
 const { TaskWriteRefusal } = require('../taskWriteFields');
 const { REFUSALS, PLACEMENT_FIELDS, slotUnder, levelRows } = require('../taskTree');
 const { importMarkOf } = require('../importMark');
+const epicLinks = require('../../../Epics/helpers/epicTaskLink');
 
 const treeRefusal = (code) => new TaskWriteRefusal(code === 'PARENT_NOT_FOUND' ? 404 : 400, REFUSALS[code], code);
 
@@ -41,6 +42,14 @@ const placeInTree = async (companyId, data) => {
     Object.assign(data, slot.placement, { ancestors: slot.ancestors, isParentTask: false });
 };
 
+/* Any client may name an epic on a new task; one the task could not be put in afterwards is dropped. */
+const keepEpic = async (companyId, data) => {
+    if (!data.epicId) return;
+    const kept = data.mainChat ? null : await epicLinks.epicOfCopy(companyId, data, data.ProjectID);
+    if (kept) data.epicId = kept;
+    else delete data.epicId;
+};
+
 const importedDetails = (task) => ({
     ...(Array.isArray(task.tagsArray) && task.tagsArray.length ? { tagsArray: task.tagsArray } : {}),
     ...(Number.isFinite(task.totalEstimatedTime) && task.totalEstimatedTime > 0 ? { totalEstimatedTime: task.totalEstimatedTime } : {}),
@@ -52,10 +61,12 @@ module.exports = {
         return new Promise((resolve,reject) => {
             try {
                 placeInTree(projectData.CompanyId, data)
+                .then(() => keepEpic(projectData.CompanyId, data))
                 .then(() => HandleTask(projectData.CompanyId, data, false, data.id || null, user, { importMark }))
                 .then((taskResult) => {
                     if(taskResult.status){
                         resolve(taskResult);
+                        epicLinks.epicJoined(projectData.CompanyId, data.epicId, data).catch((error) => logger.error(`task create, the epic it joins: ${error && error.message}`));
     
                        // UPDATE TASK COUNT IN SPRINT 
                         let updateObject = {

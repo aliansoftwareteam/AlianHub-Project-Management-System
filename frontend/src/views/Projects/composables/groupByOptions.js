@@ -1,6 +1,6 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { AGENT_WORK_GROUP } from '@viewSettings';
+import { AGENT_WORK_GROUP, EPIC_GROUP } from '@viewSettings';
 import { useProjectCustomFields } from './projectCustomFields';
 import { customGroupOptions } from './customFieldQuery';
 
@@ -22,6 +22,7 @@ export function useGroupByOptions(project) {
     const options = computed(() => [
         ...BUILT_IN,
         { id: AGENT_WORK_GROUP, title: t('AgentWork.group'), icon: 'ai' },
+        { id: EPIC_GROUP, title: t('Epics.group'), epic: true },
         ...customGroupOptions(defs.value),
     ]);
 

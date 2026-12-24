@@ -64,7 +64,6 @@ describe('dialogs opened from the project toolbar inherit its theme ink', () => 
     test.each([
         ['components/molecules/ExportTasks/ExportTasksDropdown.vue', '.export-tasks__card'],
         ['components/molecules/Burndown/BurndownModal.vue', '.burndown__card'],
-        ['components/molecules/Epics/EpicsPanel.vue', '.epics__card'],
         ['components/molecules/ImportJira/ImportJiraModal.vue', '.jimport__card'],
         ['components/molecules/ImportTrello/ImportTrelloModal.vue', '.timport__card'],
         ['components/molecules/ImportAsana/ImportAsanaModal.vue', '.aimport__card'],
@@ -93,7 +92,7 @@ describe('dialogs opened from the project toolbar inherit its theme ink', () => 
         ['components/molecules/ImportTrello/ImportTrelloModal.vue', 'v-model="selectedSprintId"'],
         ['components/molecules/ImportAsana/ImportAsanaModal.vue', 'v-model="selectedSprintId"'],
         ['components/molecules/ImportMonday/ImportMondayModal.vue', 'v-model="selectedSprintId"'],
-        ['components/molecules/Epics/EpicsPanel.vue', 'v-model="newEpicPriority"']
+        ['views/Projects/EpicsView/EpicForm.vue', 'v-model="form.priority"']
     ])('the list field of %s is the shared field', (rel, marker) => {
         expect(classOf(tagWith(rel, 'select', marker))).toContain('ah-input');
     });
@@ -104,12 +103,12 @@ describe('dialogs opened from the project toolbar inherit its theme ink', () => 
         buttons.forEach((button) => expect(classOf(button)).toEqual(expect.arrayContaining(['ah-btn', 'ah-btn--primary'])));
     });
 
-    test('the fields of the epics panel take the ink of the theme', () => {
-        const rel = 'components/molecules/Epics/EpicsPanel.vue';
-        expect(classOf(tagWith(rel, 'input', 'v-model="newEpicName"'))).toContain('ah-input');
-        expect(classOf(tagWith(rel, 'input', 'v-model="newEpicStartDate"'))).toContain('ah-input');
-        expect(classOf(tagWith(rel, 'input', 'v-model="newEpicDueDate"'))).toContain('ah-input');
-        expect(ruleBody(styles(rel), '.epics__status-select')).toMatch(/(^|[;\s])color:\s*var\(--ink\)/);
+    test('the fields of the epic form take the ink of the theme', () => {
+        const rel = 'views/Projects/EpicsView/EpicForm.vue';
+        expect(classOf(tagWith(rel, 'input', 'v-model="form.name"'))).toContain('ah-input');
+        expect(classOf(tagWith(rel, 'input', 'v-model="form.startDate"'))).toContain('ah-input');
+        expect(classOf(tagWith(rel, 'input', 'v-model="form.dueDate"'))).toContain('ah-input');
+        expect(ruleBody(styles('views/Projects/EpicsView/EpicStatus.vue'), '.epic-status')).toMatch(/(^|[;\s])color:\s*var\(--ink\)/);
     });
 });
 

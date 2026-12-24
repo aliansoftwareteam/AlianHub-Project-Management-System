@@ -554,6 +554,16 @@ describe('paging', () => {
         expect(data.nextCursor).toBeNull();
     });
 
+    it('has no previous cursor on a first page', async () => {
+        for (let n = 0; n < 5; n += 1) task(seeded.open, `more ${n}`);
+        expect(await everything(MEMBER, { limit: 2 })).toMatchObject({ prevCursor: null, hasPrevious: false, nextCursor: expect.any(String) });
+    });
+
+    it('gives no rows and no cursors when no project can be read', async () => {
+        const data = await everything(MEMBER, { filter: { projectIds: [String(seeded.theirs._id)] } });
+        expect(data).toMatchObject({ rows: [], nextCursor: null, prevCursor: null, hasPrevious: false });
+    });
+
     it('refuses a cursor that was changed, and one issued for another query or to someone else', async () => {
         for (let n = 0; n < 5; n += 1) task(seeded.open, `more ${n}`);
         const { nextCursor } = await everything(MEMBER, { limit: 2 });
@@ -576,6 +586,153 @@ describe('paging', () => {
             expect(taskReads()).toEqual([]);
         }
         expect((await call(MEMBER, { limit: 2, cursor: nextCursor })).statusCode).toBe(200);
+    });
+});
+
+describe('paging back', () => {
+    const idsOf = (page) => page.rows.map((row) => String(row._id));
+    const namesOf = (page) => page.rows.map((row) => row.TaskName);
+    const inMine = (body) => ({ filter: { projectIds: [String(seeded.mine._id)] }, ...body });
+
+    /* Follows nextCursor to the end, keeping every page, then prevCursor from there back to the start. */
+    const thereAndBack = async (uid, body) => {
+        let data = await everything(uid, body);
+        const forward = [data];
+        while (data.nextCursor) {
+            data = await everything(uid, { ...body, cursor: data.nextCursor });
+            forward.push(data);
+            if (forward.length > 50) throw new Error('the cursor never ended');
+        }
+        const backward = [data];
+        while (data.prevCursor) {
+            data = await everything(uid, { ...body, cursor: data.prevCursor });
+            backward.unshift(data);
+            if (backward.length > 50) throw new Error('the previous cursor never ended');
+        }
+        return { forward, backward };
+    };
+
+    it.each([
+        [{ by: 'updatedAt', dir: 'desc' }],
+        [{ by: 'updatedAt', dir: 'asc' }],
+        [{ by: 'DueDate', dir: 'asc' }],
+        [{ by: 'DueDate', dir: 'desc' }],
+    ])('walks back through the pages it walked forward, sorted by %j', async (sort) => {
+        [12, 10, 20, 10, 10].forEach((n, index) => task(seeded.mine, `due ${n} #${index}`, { DueDate: day(n), updatedAt: day(2 + (index % 2)) }));
+        for (let n = 0; n < 4; n += 1) task(seeded.mine, `undated ${n}`, { updatedAt: day(2) });
+        const { forward, backward } = await thereAndBack(MEMBER, inMine({ sort, limit: 3 }));
+
+        expect(forward).toHaveLength(4);
+        expect(backward.map(idsOf)).toEqual(forward.map(idsOf));
+        expect(new Set(forward.flatMap(idsOf)).size).toBe(10);
+        forward.slice(1).forEach((page) => expect(page).toMatchObject({ prevCursor: expect.any(String), hasPrevious: true, groups: null }));
+        backward.slice(0, -1).forEach((page) => expect(page).toMatchObject({ nextCursor: expect.any(String), groups: null }));
+        expect(backward[0]).toMatchObject({ prevCursor: null, hasPrevious: false });
+        backward.slice(1, -1).forEach((page) => expect(page).toMatchObject({ prevCursor: expect.any(String), hasPrevious: true }));
+    });
+
+    it('returns page 1 exactly from page 2\'s previous cursor', async () => {
+        for (let n = 0; n < 7; n += 1) task(seeded.mine, `bulk ${n}`, { updatedAt: day(3 + n) });
+        const body = inMine({ limit: 3 });
+        const first = await everything(MEMBER, body);
+        const second = await everything(MEMBER, { ...body, cursor: first.nextCursor });
+        const back = await everything(MEMBER, { ...body, cursor: second.prevCursor });
+        expect(idsOf(back)).toEqual(idsOf(first));
+        expect(back).toMatchObject({ prevCursor: null, hasPrevious: false, groups: null, nextCursor: expect.any(String) });
+        expect(idsOf(await everything(MEMBER, { ...body, cursor: back.nextCursor }))).toEqual(idsOf(second));
+    });
+
+    it('never skips or repeats a task when many share a sort value', async () => {
+        for (let n = 0; n < 11; n += 1) task(seeded.mine, `tied ${n}`, { updatedAt: day(5) });
+        const { forward, backward } = await thereAndBack(MEMBER, inMine({ limit: 2 }));
+        expect(backward.map(idsOf)).toEqual(forward.map(idsOf));
+        expect(new Set(forward.flatMap(idsOf)).size).toBe(12);
+    });
+
+    it('goes back from the first task with no due date into the last dated ones', async () => {
+        [12, 10, 20, 11].forEach((n) => task(seeded.mine, `due ${n}`, { DueDate: day(n) }));
+        task(seeded.mine, 'undated');
+        const body = inMine({ sort: { by: 'DueDate', dir: 'asc' }, limit: 2 });
+        const second = await everything(MEMBER, { ...body, cursor: (await everything(MEMBER, body)).nextCursor });
+        const third = await everything(MEMBER, { ...body, cursor: second.nextCursor });
+        expect(namesOf(third)).toEqual(['private, member on it', 'undated']);
+        const back = await everything(MEMBER, { ...body, cursor: third.prevCursor });
+        expect(namesOf(back)).toEqual(['due 12', 'due 20']);
+        expect(back.hasPrevious).toBe(true);
+    });
+
+    it('shows a task added inside the page before, and pushes the earliest one a page further back', async () => {
+        [10, 12, 14, 16].forEach((n) => task(seeded.mine, `due ${n}`, { DueDate: day(n) }));
+        const body = inMine({ sort: { by: 'DueDate', dir: 'asc' }, limit: 2 });
+        const second = await everything(MEMBER, { ...body, cursor: (await everything(MEMBER, body)).nextCursor });
+        expect(namesOf(second)).toEqual(['due 14', 'due 16']);
+
+        task(seeded.mine, 'due 11, added', { DueDate: day(11) });
+        const back = await everything(MEMBER, { ...body, cursor: second.prevCursor });
+        expect(namesOf(back)).toEqual(['due 11, added', 'due 12']);
+        expect(back.hasPrevious).toBe(true);
+        const start = await everything(MEMBER, { ...body, cursor: back.prevCursor });
+        expect(namesOf(start)).toEqual(['due 10']);
+        expect(start).toMatchObject({ prevCursor: null, hasPrevious: false, groups: null });
+    });
+
+    it('still finds the page before when new tasks sort ahead of the first page', async () => {
+        for (let n = 0; n < 4; n += 1) task(seeded.mine, `bulk ${n}`, { updatedAt: day(3 + n) });
+        const body = inMine({ limit: 2 });
+        const first = await everything(MEMBER, body);
+        const second = await everything(MEMBER, { ...body, cursor: first.nextCursor });
+        task(seeded.mine, 'newest', { updatedAt: day(30) });
+        const back = await everything(MEMBER, { ...body, cursor: second.prevCursor });
+        expect(idsOf(back)).toEqual(idsOf(first));
+        expect(back.hasPrevious).toBe(true);
+    });
+
+    it('answers with the first page, counts included, when every task before the position is gone', async () => {
+        const gone = [10, 12].map((n) => task(seeded.mine, `due ${n}`, { DueDate: day(n) }));
+        [14, 16].forEach((n) => task(seeded.mine, `due ${n}`, { DueDate: day(n) }));
+        const body = inMine({ sort: { by: 'DueDate', dir: 'asc' }, limit: 2 });
+        const second = await everything(MEMBER, { ...body, cursor: (await everything(MEMBER, body)).nextCursor });
+        gone.forEach((row) => { row.deletedStatusKey = 1; });
+
+        const back = await everything(MEMBER, { ...body, cursor: second.prevCursor });
+        expect(namesOf(back)).toEqual(['due 14', 'due 16']);
+        expect(back).toMatchObject({ prevCursor: null, hasPrevious: false, groups: [{ key: null, count: 3 }] });
+    });
+
+    it('refuses a previous cursor for another query or person, and one turned into a next cursor', async () => {
+        for (let n = 0; n < 5; n += 1) task(seeded.open, `more ${n}`);
+        const second = await everything(MEMBER, { limit: 2, cursor: (await everything(MEMBER, { limit: 2 })).nextCursor });
+        const { prevCursor } = second;
+        const [body, mac] = prevCursor.split('.');
+        const { d, ...forwards } = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+        expect(d).toBe('b');
+
+        for (const [uid, request] of [
+            [MEMBER, { limit: 2, cursor: `${Buffer.from(JSON.stringify(forwards)).toString('base64url')}.${mac}` }],
+            [MEMBER, { limit: 2, cursor: prevCursor, filter: { priority: ['HIGH'] } }],
+            [MEMBER, { limit: 2, cursor: prevCursor, sort: { by: 'updatedAt', dir: 'asc' } }],
+            [OWNER, { limit: 2, cursor: prevCursor }],
+        ]) {
+            mockDb.calls.length = 0;
+            const res = await call(uid, request);
+            expect(res.statusCode).toBe(400);
+            expect(res.body).toMatchObject({ status: false, field: 'cursor' });
+            expect(taskReads()).toEqual([]);
+        }
+        expect((await call(MEMBER, { limit: 2, cursor: prevCursor, group: 'status' })).statusCode).toBe(200);
+    });
+
+    it('reads each part at most once and asks for one row more than a page', async () => {
+        [10, 12].forEach((n) => task(seeded.mine, `due ${n}`, { DueDate: day(n) }));
+        for (let n = 0; n < 3; n += 1) task(seeded.mine, `undated ${n}`);
+        const body = inMine({ sort: { by: 'DueDate', dir: 'asc' }, limit: 2 });
+        let page = await everything(MEMBER, body);
+        while (page.nextCursor) page = await everything(MEMBER, { ...body, cursor: page.nextCursor });
+        mockDb.calls.length = 0;
+        await everything(MEMBER, { ...body, cursor: page.prevCursor });
+        const reads = taskReads().filter((c) => c.method === 'aggregate');
+        expect(reads.length).toBeLessThanOrEqual(2);
+        reads.forEach((c) => c.data[0].filter((stage) => stage.$limit !== undefined).forEach((stage) => expect(stage.$limit).toBeLessThanOrEqual(3)));
     });
 });
 

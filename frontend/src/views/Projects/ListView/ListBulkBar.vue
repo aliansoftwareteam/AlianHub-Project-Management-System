@@ -109,6 +109,8 @@ import { bulkReport, convertTargets, moveTargets, parentTargets, placementAction
 import { priorityAppOn, projectHasApp } from "./listRowEdit.js";
 import { PHONE_INLINE_LIMIT, fitInline } from "./bulkBarFit.js";
 import { placedSprint } from "@/views/Projects/composables/taskPlacement";
+import { useProjectEpics } from "@/components/molecules/Epics/projectEpics";
+import { assignRefusal, assignTasksToEpic } from "@/components/molecules/Epics/epicAssign";
 import { holdOwnBulkLeave } from "@/utils/taskUpdateMarker";
 import { MAX_EXTRA_LISTS, addTargets, offersAnyTask, refusalCodeOf, refusalKey } from "@/components/organisms/TaskDetailOverlay/taskLists";
 import ConfirmationSidebar from "@/components/molecules/ConfirmationSidebar/ConfirmationSidebar.vue";
@@ -146,6 +148,8 @@ const canArchive = computed(() => can("task.task_archive"));
 const canDelete = computed(() => can("task.task_delete"));
 const canMakeSubtasks = computed(() => can("task.task_convert_to_subtask") && can("task.sub_task_create"));
 const canMakeTasks = computed(() => can("task.convert_to_task") && can("task.task_create"));
+// The epic routes ask what creating a task asks until epics have a permission of their own (task 031).
+const canSetEpic = computed(() => can("task.task_create"));
 
 const PRESSED_MARK = { true: "✓", mixed: "–", false: "" };
 const selectedTasks = computed(() => Object.values(snapshotTasks(store.state.projectData, selection.selectedTaskIds.value)));
@@ -218,6 +222,17 @@ const conversions = computed(() => [
     { id: "to-task", label: t("BulkActions.convert_task_title"), ...offered(placement.value.toTask), action: () => place("task") }
 ]);
 
+const epics = useProjectEpics(() => selection.hasSelection.value);
+const epicOptions = computed(() => [
+    ...epics.live.value.map((epic) => ({ id: String(epic._id), label: epic.name, color: epic.color, pressed: pressedEpic(String(epic._id)) })),
+    { id: "", label: t("Epics.no_epic"), split: epics.live.value.length > 0, pressed: pressedEpic("") }
+]);
+function pressedEpic(epicId) {
+    const hits = selectedTasks.value.filter((task) => String(task.epicId || "") === epicId).length;
+    if (!hits) return "false";
+    return hits === selectedTasks.value.length ? "true" : "mixed";
+}
+
 const priorities = computed(() => getters["settings/companyPriority"] || []);
 const showPriority = computed(() => priorityAppOn(props.project, getters["settings/selectedCompany"]?.planFeature));
 
@@ -246,6 +261,7 @@ const actions = computed(() => [
     },
     { key: "sprint", label: t("List.sprint"), enabled: canMove.value, options: sprints.value, pick: pickSprint },
     { key: "tags", label: t("List.tags"), enabled: canTag.value, options: tags.value, pick: pickTag },
+    { key: "epic", label: t("Epics.bulk_set"), enabled: canSetEpic.value, options: epicOptions.value, pick: pickEpic },
     { key: "convert", label: t("List.bulk_convert"), enabled: canMakeSubtasks.value || canMakeTasks.value, options: conversions.value },
     canUseAi({ project: props.project }) && {
         key: "ai", label: `✦ ${t("List.ask_ai")}`, tone: "ai", plain: true, enabled: true, options: aiOptions.value, note: t("List.ai_scope_note")
@@ -434,6 +450,27 @@ function pickSprint(option) {
         sprintObj: placedSprint(option.raw),
         projectData: { id: props.project._id, ProjectCode: props.project.ProjectCode, ProjectName: props.project.ProjectName }
     });
+}
+
+const MAX_EPIC_TASKS = 200;
+
+async function pickEpic(option) {
+    if (working.value) return;
+    if (selection.count.value > MAX_EPIC_TASKS) {
+        $toast.error(t("Epics.bulk_set_limit", { max: MAX_EPIC_TASKS }));
+        return;
+    }
+    working.value = true;
+    open.value = "";
+    try {
+        const { changed = 0 } = await assignTasksToEpic([...selection.selectedTaskIds.value], option.id || null) || {};
+        $toast.success(t("Epics.bulk_set_done", { n: changed }, changed));
+        selection.clear();
+    } catch (error) {
+        $toast.error(assignRefusal(error) || t("List.bulk_failed"));
+    } finally {
+        working.value = false;
+    }
 }
 
 function pickTag(option) {

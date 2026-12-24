@@ -113,7 +113,8 @@ const planSteps = (steps, ctx, matched, statuses) => {
 
 /* `statuses` (statusConditions.catalogueOf) names the statuses a condition holds
  * by key, and resolves a condition still stored with a status name. */
-const plan = ({ rule: stored, task, uid, triggerLabel, statuses = [] }) => {
+/* `epicStatus` is the status of the task's epic, read by the caller when a condition asks for it: it is not on the task. */
+const plan = ({ rule: stored, task, uid, triggerLabel, statuses = [], epicStatus }) => {
     const plain = stored && stored.toObject ? stored.toObject() : stored;
     const rule = {
         ...plain,
@@ -122,6 +123,7 @@ const plan = ({ rule: stored, task, uid, triggerLabel, statuses = [] }) => {
     };
     const envelope = envelopeFor({ rule, task, uid });
     const ctx = contextFor(envelope);
+    if (epicStatus !== undefined) ctx.task = { ...ctx.task, epicStatus };
     const scoped = inScope(rule, envelope);
     const conditions = leavesOf(rule.conditions).map((n) => describeLeaf(n, ctx, statuses));
     const conditionsHold = evaluate(rule.conditions, ctx);

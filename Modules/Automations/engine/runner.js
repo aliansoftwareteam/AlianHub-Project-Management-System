@@ -6,7 +6,7 @@ const writerLimits = require('../../../event/writerLimits');
 const { getAction } = require('./registry');
 const { evaluate } = require('./expression');
 const { render } = require('./template');
-const { contextFor } = require('./matcher');
+const { contextFor, withEpicStatus } = require('./matcher');
 const { resolveStepStatuses } = require('../helpers/projectStatuses');
 
 // Executes one rule against one event, and records what it did.
@@ -88,7 +88,7 @@ async function executeStep(step, { companyId, envelope, outputs, context }) {
     const ctx = contextFor(envelope, outputs);
 
     if (step.type === 'condition') {
-        const passed = evaluate(step.condition, ctx);
+        const passed = evaluate(step.condition, await withEpicStatus(companyId, ctx, step.condition));
         return { output: { passed }, stop: !passed };
     }
 

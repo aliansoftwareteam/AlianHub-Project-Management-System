@@ -67,7 +67,40 @@ const readPage = async (companyId, match, request, after) => {
         const undatedAfter = after && after.value === null ? after : null;
         rows.push(...await aggregateTasks(companyId, pagePipeline(match, sort, { segment: 'undated', after: undatedAfter, limit: limit + 1 - rows.length })));
     }
-    return { rows: rows.slice(0, limit), more: rows.length > limit };
+    const page = rows.slice(0, limit);
+    return { rows: page, hasNext: rows.length > limit, hasPrevious: Boolean(after) && page.length > 0 };
+};
+
+/* The rows just before a position, read in reverse and put back in order: the undated part first
+ * when the position is in it, then the dated part, which a read crossing over enters at its end. */
+const readPageBefore = async (companyId, match, request, before) => {
+    const { sort, limit } = request;
+    const rows = [];
+    if (before.value === null) {
+        rows.push(...await aggregateTasks(companyId, pagePipeline(match, sort, { segment: 'undated', after: before, limit: limit + 1, backward: true })));
+    }
+    if (rows.length <= limit) {
+        const datedBefore = before.value === null ? null : before;
+        rows.push(...await aggregateTasks(companyId, pagePipeline(match, sort, { segment: 'dated', after: datedBefore, limit: limit + 1 - rows.length, backward: true })));
+    }
+    const page = rows.slice(0, limit).reverse();
+    return { rows: page, hasNext: page.length > 0, hasPrevious: rows.length > limit };
+};
+
+/* Counts go with a first page only. A previous cursor with nothing left before it (those tasks were
+ * deleted or no longer match) answers with the first page, counts included. */
+const pageAndCounts = async (companyId, match, request, position) => {
+    if (position && position.before) {
+        const page = await readPageBefore(companyId, match, request, position);
+        if (page.rows.length) return { page, counted: null };
+    } else if (position) {
+        return { page: await readPage(companyId, match, request, position), counted: null };
+    }
+    const [page, counted] = await Promise.all([
+        readPage(companyId, match, request, null),
+        aggregateTasks(companyId, groupPipeline(match, request)),
+    ]);
+    return { page, counted };
 };
 
 const readProjects = async (companyId, uid, projectIds, fields) => (projectIds.length
@@ -118,7 +151,9 @@ const withViewerLists = async (companyId, uid, rows) => {
     return lists.size ? rows.map((row) => (lists.has(String(row._id)) ? { ...row, extraLists: lists.get(String(row._id)) } : row)) : rows;
 };
 
-const nothingToRead = (request) => ({ rows: [], groups: request.cursor ? null : shapeGroups([], request.group), nextCursor: null, projects: {} });
+const nothingToRead = (request) => ({
+    rows: [], groups: request.cursor ? null : shapeGroups([], request.group), nextCursor: null, prevCursor: null, hasPrevious: false, projects: {},
+});
 
 exports.listEverything = async (req, res) => {
     try {
@@ -134,7 +169,7 @@ exports.listEverything = async (req, res) => {
 
         const request = parseRequest(req.body);
         const binding = queryBinding({ companyId, uid }, request);
-        const after = request.cursor ? decodeCursor(request.cursor, binding, cursorKey()) : null;
+        const position = request.cursor ? decodeCursor(request.cursor, binding, cursorKey()) : null;
 
         const [{ projectIds, permissionOf }, sprintIds] = await Promise.all([
             readableProjects(companyId, uid, seat.roleType, request),
@@ -147,13 +182,11 @@ exports.listEverything = async (req, res) => {
         const hidden = isPrivileged(seat.roleType) ? [] : await hiddenSprintIds(companyId, uid, projects);
         const match = buildMatch({ ...request, filter: { ...request.filter, sprintIds } }, { projectIds: projects, hiddenSprintIds: hidden });
 
-        const [page, counted] = await Promise.all([
-            readPage(companyId, match, request, after),
-            after ? null : aggregateTasks(companyId, groupPipeline(match, request)),
-        ]);
+        const { page, counted } = await pageAndCounts(companyId, match, request, position);
         const groups = counted ? shapeGroups(counted, request.group) : null;
         const onPage = new Set(page.rows.map((row) => String(row.ProjectID)));
         const onlyCounted = groups && request.group === 'project' ? groups.map((group) => group.key).filter((key) => !onPage.has(key)) : [];
+        const cursorAt = (row, options) => encodeCursor(positionOf(row, request.sort), binding, cursorKey(), options);
 
         return res.status(200).json({
             status: true,
@@ -161,7 +194,9 @@ exports.listEverything = async (req, res) => {
             data: {
                 rows: await withViewerLists(companyId, uid, page.rows),
                 groups,
-                nextCursor: page.more ? encodeCursor(positionOf(page.rows[page.rows.length - 1], request.sort), binding, cursorKey()) : null,
+                nextCursor: page.hasNext ? cursorAt(page.rows[page.rows.length - 1]) : null,
+                prevCursor: page.hasPrevious ? cursorAt(page.rows[0], { before: true }) : null,
+                hasPrevious: page.hasPrevious,
                 projects: await projectCards(companyId, uid, { onPage: [...onPage], onlyCounted }, permissionOf),
             },
         });

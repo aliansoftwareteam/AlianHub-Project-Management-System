@@ -155,7 +155,7 @@ describe('the project tabs that show the details column', () => {
     test('Comments and Activity sit on the canvas of the theme too', () => {
         const vue = read('views/Projects/Projects.vue');
         expect(template('views/Projects/Projects.vue')).toMatch(/bodyOnTokens \? 'list-view-body--detail' : 'bg-light-gray'/);
-        expect(/const TOKEN_BODY_TABS = \[([^\]]+)\]/.exec(vue)[1].replace(/['\s]/g, '').split(',')).toEqual(['ProjectDetail', 'Comments', 'ActivityLog']);
+        expect(/const TOKEN_BODY_TABS = \[([^\]]+)\]/.exec(vue)[1].replace(/['\s]/g, '').split(',')).toEqual(['ProjectDetail', 'Comments', 'ActivityLog', 'EpicsView']);
     });
 
     test('the activity list paints its names, its text and Load more from tokens', () => {

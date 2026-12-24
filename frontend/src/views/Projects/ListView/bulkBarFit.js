@@ -1,6 +1,6 @@
 /* Most used first: when the bar is too narrow, the actions at the end of this list are the
  * first to go behind More. */
-const KEEP_ORDER = ["status", "assignee", "due", "priority", "sprint", "tags", "convert", "ai", "archive", "delete"];
+const KEEP_ORDER = ["status", "assignee", "due", "priority", "sprint", "tags", "epic", "convert", "ai", "archive", "delete"];
 
 export const PHONE_INLINE_LIMIT = 3;
 

@@ -9,6 +9,7 @@ Short pages for people who manage work and have never used the product. Each pag
 ## Go deeper
 
 - [Views, filters and saved views](views.md): List, Board, Table, Calendar, Gantt and Workload. Filter, group, sort and totals. Saved views.
+- [Epics](epics.md): group the tasks of one large piece of work, follow its progress, and filter tasks by epic.
 - [Custom fields](custom-fields.md): every field type, formulas, rollups, and what archive and delete do to the values.
 - [Rules (automations)](rules.md): triggers, conditions, actions, the preview, who a rule runs as, and what a rule cannot do.
 - [Time](time.md): timers, manual time, the weekly timesheet, submit and approve, and billable time.

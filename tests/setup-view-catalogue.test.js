@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 describe('the setup wizard seeds the whole view catalogue', () => {
-    it('stores all 20 views even when the settings import stored only some of them', async () => {
+    it('stores all 21 views even when the settings import stored only some of them', async () => {
         importSettingsFunction.mockImplementation((payload, cb) => {
             mockDbFor(payload.body.companyId).seed(T, { keyName: 'ProjectListView', name: 'List' });
             mockDbFor(payload.body.companyId).seed(T, { keyName: 'ProjectKanban', name: 'Board' });
@@ -40,8 +40,8 @@ describe('the setup wizard seeds the whole view catalogue', () => {
 
         const companyId = await createFirstCompany({ userId: '6f0000000000000000000001', email: 'owner@example.com', companyName: 'Acme', sampleData: false });
 
-        expect(rowsOf(companyId)).toHaveLength(20);
-        expect(new Set(rowsOf(companyId).map((row) => row.keyName)).size).toBe(20);
+        expect(rowsOf(companyId)).toHaveLength(21);
+        expect(new Set(rowsOf(companyId).map((row) => row.keyName)).size).toBe(21);
     });
 
     it('has the catalogue in place before the sample project picks its views', async () => {
@@ -51,7 +51,7 @@ describe('the setup wizard seeds the whole view catalogue', () => {
 
         await createFirstCompany({ userId: '6f0000000000000000000001', email: 'owner@example.com', companyName: 'Acme' });
 
-        expect(viewsAtSample).toBe(20);
+        expect(viewsAtSample).toBe(21);
     });
 
     it('does not open a company whose settings import stopped: the catalogue alone does not make it usable', async () => {

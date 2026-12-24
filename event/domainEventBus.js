@@ -86,6 +86,8 @@ const trimTask = (doc) => ({
     ParentTaskId: doc.ParentTaskId ? String(doc.ParentTaskId) : null,
     ProjectID: doc.ProjectID ? String(doc.ProjectID) : null,
     sprintId: doc.sprintId ? String(doc.sprintId) : null,
+    epicId: doc.epicId ? String(doc.epicId) : null,
+    deletedStatusKey: Number.isInteger(doc.deletedStatusKey) ? doc.deletedStatusKey : null,
 });
 
 /* An emit tells us a task changed but not who changed it. Until every write path

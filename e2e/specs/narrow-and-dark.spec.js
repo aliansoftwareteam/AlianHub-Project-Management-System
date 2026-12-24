@@ -57,6 +57,51 @@ const SCREENS = [
         },
     },
     {
+        name: 'Quick create, epic mode',
+        open: async (page, c) => {
+            await go(page, c, projectPath(c, 'ProjectListView'));
+            const tabBarNew = page.getByRole('navigation').getByRole('button', { name: 'New task', exact: true });
+            if (await tabBarNew.isVisible()) await tabBarNew.click();
+            else {
+                await page.evaluate(() => document.activeElement && document.activeElement.blur());
+                await page.keyboard.press('c');
+            }
+            await page.getByRole('group', { name: 'What to create' }).getByRole('button', { name: 'Epic', exact: true }).click();
+            await expect(page.getByRole('dialog', { name: 'New epic' })).toBeVisible();
+            await settle(page);
+        },
+    },
+    {
+        name: 'Epics panel',
+        open: async (page, c) => {
+            await go(page, c, projectPath(c, 'ProjectListView'));
+            // On a phone the toolbar's controls live in the Filters sheet.
+            const filters = page.getByRole('button', { name: 'Filters', exact: true });
+            if (await filters.isVisible()) await filters.click();
+            await page.locator('[data-test="epics-panel-toggle"]').click();
+            await expect(page.getByRole('complementary', { name: 'Epics' })).toBeVisible();
+            await settle(page);
+        },
+    },
+    {
+        name: 'Epics timeline',
+        open: async (page, c) => {
+            await go(page, c, projectPath(c, 'EpicsView'));
+            await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+            await expect(page.getByRole('list', { name: 'Timeline' })).toBeVisible();
+            await settle(page);
+        },
+    },
+    {
+        name: 'Epic report',
+        open: async (page, c) => {
+            await go(page, c, `${projectPath(c, 'EpicsView')}&epic=${c.epic._id}`);
+            await page.getByRole('button', { name: 'Report', exact: true }).click();
+            await expect(page.locator('.apexcharts-canvas')).toBeVisible();
+            await settle(page);
+        },
+    },
+    {
         name: 'Add view menu',
         open: async (page, c) => {
             await go(page, c, projectPath(c, 'ProjectListView'));
@@ -89,7 +134,10 @@ async function makeContext() {
     const project = await createProject(owner.api, { name: `NARROW DARK ${uniqueSuffix()}`, assigneeIds: [owner.uid], createdBy: owner.uid });
     const task = await createTask(owner.api, { project, name: 'A task with a longer name than the screen is wide on a phone', user: state.users.owner, companyOwnerId: owner.uid });
     await createTask(owner.api, { project, name: `Second ${uniqueSuffix()}`, user: state.users.owner, companyOwnerId: owner.uid });
-    return { companyId: state.companyId, project, task, api: owner.api };
+    const today = new Date().toISOString().slice(0, 10);
+    const epic = (await owner.api.post('/api/v2/epics', { name: 'An epic with a name long enough to be cut on a phone', projectId: String(project._id), priority: 'medium', ownerUserId: owner.uid, startDate: today, dueDate: today })).body.data;
+    await owner.api.post('/api/v2/epics/assign', { taskId: String(task._id), epicId: String(epic._id) });
+    return { companyId: state.companyId, project, task, epic, api: owner.api };
 }
 
 const dropProject = (c) => c.api.put(`/api/v1/project/${c.project._id}`, { updateObject: { deletedStatusKey: 1 } });

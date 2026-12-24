@@ -30,6 +30,8 @@ To turn something off, set it in `.env` and restart: `MCP_OAUTH=off` stops apps 
 
 The lifetimes and limits of connected apps are set by `MCP_OAUTH_ACCESS_TOKEN_MINUTES` (15), `MCP_OAUTH_REFRESH_TOKEN_DAYS` (30), `MCP_OAUTH_GRANT_MAX_DAYS` (90), `MCP_OAUTH_RATE_LIMIT_PER_MIN` (30), `MCP_OAUTH_CLIENT_METADATA_CACHE_SECONDS` (300) and `MCP_OAUTH_TOKEN_SECRET`. The numbers in brackets are the defaults. `.env.example` explains each one.
 
+An app that names itself by a client ID metadata document connects as a public client: PKCE and no client secret. Its document must allow that, by leaving `token_endpoint_auth_method` out, setting it to `none`, or listing `none` in `token_endpoint_auth_methods_supported`. ChatGPT does the last: it prefers `private_key_jwt`, which AlianHub does not offer, and falls back to `none`. A document that allows only another method is refused with `invalid_client`.
+
 A tool's setting decides whether the server offers it. The person's token decides whether that person may use it. The Connect your AI page names each of `MCP_TOOLS_DATA`, `MCP_TOOLS_MANAGE` and `MCP_TOOLS_WORK` that is off.
 
 An owner or admin controls the rest from inside AlianHub:
@@ -78,7 +80,7 @@ Taking it back works at each level and takes effect on the app's next call: an o
   - **At once**: the change is made and recorded in the audit log. Where the result says `undoable: true`, a person can undo it.
   - **Waits**: the call changes nothing. It files a request in the AI Inbox, answers `pending: true` and a `proposalId`, and a person approves or declines it.
 - Dates in answers are in the person's time zone (UTC when none is set): a day such as `dueDate` or `startDate` is `YYYY-MM-DD` with its weekday beside it (`dueDateWeekday`), and a moment carries the person's offset; a timer's `startedAt` also has its weekday. Day arguments keep their `YYYY-MM-DD` form and are read in the person's time zone too: `dueFrom` and `dueTo` of `tasks.search`, `from` and `to` of `timesheet.read`, and `date` and `startTime` of `timelog.create`. A due date is stored as the moment that day began for the person who set it, so it shows as the day in the reader's own zone: a reader in a zone behind the setter's sees the day before, as the web app does.
-- A list tool takes `limit` and, with `MCP_TOOLS_V2` on, a `cursor`. Its page size is 25 unless noted, and at most 100.
+- A list tool takes `limit` and, with `MCP_TOOLS_V2` on, a `cursor`. Its page size is 25 unless noted, and at most 100. A page that is not the first also returns `prevCursor`: send it back as `cursor` for the page before. Like `nextCursor`, it is left out when there is no such page, and it lasts an hour. `page.versions.list` pages this way whatever `MCP_TOOLS_V2` says.
 - Every write also takes an optional `reason` (at most 500 characters) that goes into the audit log.
 
 ### Always offered (11 tools)

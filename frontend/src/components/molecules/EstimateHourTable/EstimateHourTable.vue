@@ -188,9 +188,9 @@ watch(() => props.isSpinner,(newVal,oldVal) => {
 });
 
 watch(() => props.dueDate,(newVal, oldVal) => {
-    if(newVal !== oldVal){
-        mapEstimates(new Date(newVal));
-    }
+    if(!newVal || (oldVal && new Date(newVal).getTime() === new Date(oldVal).getTime())) return;
+    dateRange.value = new Date(newVal);
+    createRange(dateRange.value);
 });
 
 const userId = inject("$userId")
@@ -224,7 +224,7 @@ function mapEstimates(date) {
                 today: new Date().setHours(0, 0, 0, 0) === specificDate.setHours(0,0,0,0),
                 prevTime: eta?._id ? eta?.EstimatedTime : null,
                 time: eta2 ? timeObj2 : timeObj,
-                disabled: new Date(props.dueDate) <= specificDate
+                disabled: new Date(props.dueDate) < specificDate
             }
             return etaData;
         }

@@ -70,7 +70,7 @@ describe('the column chooser', () => {
         const ids = resolveColumns('table', catalogue, null).map((c) => [c.id, c.visible]);
         expect(ids).toEqual([
             ['status', true], ['assignee', true], ['due', true], ['start', false], ['priority', true], ['estimate', true],
-            ['points', true], ['tags', true], ['created', false], ['updated', false], ['summary', true], ['risk', true],
+            ['points', true], ['tags', true], ['epic', false], ['created', false], ['updated', false], ['summary', true], ['risk', true],
             ['area', true], ['doneBy', true], ['cf:f-text', true], ['cf:f-drop', true]
         ]);
     });

@@ -2,6 +2,7 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const mongoose = require('mongoose');
 const logger = require('../../Config/loggerConfig');
+const { historyLinesOf, latestLineByTask } = require('../Tasks/helpers/taskHistoryLines');
 
 // Sprint burndown. Completion is derived from the data that already exists:
 // a task counts as done when its current status type is 'close', and its
@@ -74,26 +75,7 @@ exports.getSprintBurndown = async (req, res) => {
             return res.send({ status: true, statusText: 'No tasks in this sprint yet.', data: { sprintName: sprint.name || '', days: [] } });
         }
 
-        // Latest status-change date per task. History stores TaskId in
-        // whichever form the writer passed, so match both string + ObjectId.
-        const idStrings = tasks.map((task) => String(task._id));
-        const idObjects = tasks.map((task) => task._id);
-        const historyRows = await MongoDbCrudOpration(companyId, {
-            type: SCHEMA_TYPE.HISTORY,
-            data: [
-                { Key: 'Task_Status', TaskId: { $in: [...idStrings, ...idObjects] } },
-                'TaskId createdAt',
-            ],
-        }, 'find');
-
-        const lastStatusChange = new Map();
-        (historyRows || []).forEach((row) => {
-            const key = String(row.TaskId);
-            const current = lastStatusChange.get(key);
-            if (!current || new Date(row.createdAt) > current) {
-                lastStatusChange.set(key, new Date(row.createdAt));
-            }
-        });
+        const lastStatusChange = latestLineByTask(await historyLinesOf(companyId, tasks, ['Task_Status']), 'Task_Status');
 
         const enriched = tasks.map((task) => ({
             createdAt: new Date(task.createdAt),

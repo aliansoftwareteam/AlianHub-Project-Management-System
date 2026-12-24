@@ -55,12 +55,11 @@ const shown = async (ctx, rows) => {
 };
 
 const taskPage = async (ctx, tool, args, filter, sort, row = taskRow) => {
-    const { rows, nextCursor } = await cursor.page(ctx, tool, args, ({ skip, limit }) => MongoDbCrudOpration(ctx.companyId, {
+    const paged = await cursor.page(ctx, tool, args, ({ skip, limit }) => MongoDbCrudOpration(ctx.companyId, {
         type: SCHEMA_TYPE.TASKS, data: [filter, null, { sort, skip, limit }],
     }, 'find'));
-    await shown(ctx, rows);
-    const tasks = await names.forTasks(ctx, rows, row);
-    return nextCursor ? { tasks, nextCursor } : { tasks };
+    await shown(ctx, paged.rows);
+    return { tasks: await names.forTasks(ctx, paged.rows, row), ...cursor.links(paged) };
 };
 
 const briefWithNames = async (ctx, brief) => {
@@ -316,7 +315,7 @@ const toolsFor = (ctx) => offered().filter((tool) => holdsGrantFor(ctx, tool)).m
 const toolNames = () => offered().map((t) => t.name);
 
 const PAGE_INPUT = Object.freeze({
-    cursor: { type: 'string', description: 'The nextCursor from the previous page, to get the next page' },
+    cursor: { type: 'string', description: 'The nextCursor of a page, to get the page after it, or its prevCursor, to get the page before it' },
     limit: { type: 'integer', description: `How many to return: ${cursor.PAGE_DEFAULT} unless you ask for another number, and at most ${cursor.PAGE_MAX}` },
 });
 

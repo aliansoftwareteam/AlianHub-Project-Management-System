@@ -97,15 +97,15 @@ describe('board card fields', () => {
         Object.keys(seen).forEach((key) => delete seen[key]);
     });
 
-    it("offers the project's custom fields beside points, none shown until chosen", async () => {
+    it("offers the epic, points and the project's custom fields, only the epic shown until chosen", async () => {
         await mountBoard();
-        expect(chooserIds()).toEqual([['points', false], ['cf:f-text', false], ['cf:f-num', false]]);
+        expect(chooserIds()).toEqual([['epic', true], ['points', false], ['cf:f-text', false], ['cf:f-num', false]]);
         expect(seen.chooser.columns.find((column) => column.id === 'cf:f-text').label).toBe('Customer');
-        expect(seen.cardFields.value).toEqual([]);
+        expect(seen.cardFields.value.map((column) => column.id)).toEqual(['epic']);
     });
 
     it('puts the fields the saved view shows on the cards, in its order, with what rollups need', async () => {
-        await mountBoard({ columns: { order: ['cf:f-num', 'points', 'cf:f-text'], shown: ['cf:f-num', 'cf:f-text'], hidden: [] } });
+        await mountBoard({ columns: { order: ['cf:f-num', 'points', 'cf:f-text'], shown: ['cf:f-num', 'cf:f-text'], hidden: ['epic'] } });
         expect(seen.cardFields.value.map((column) => column.id)).toEqual(['cf:f-num', 'cf:f-text']);
         expect(seen.cardFields.value[0].field._id).toBe('f-num');
         expect(Array.isArray(seen.fieldTasks.value)).toBe(true);
@@ -116,15 +116,15 @@ describe('board card fields', () => {
         wrapper.findComponent(Chooser).vm.$emit('toggle', 'cf:f-text', true);
         await flushPromises();
         expect(settings.columns.value.shown).toEqual(['cf:f-text']);
-        expect(seen.cardFields.value.map((column) => column.id)).toEqual(['cf:f-text']);
+        expect(seen.cardFields.value.map((column) => column.id)).toEqual(['epic', 'cf:f-text']);
     });
 
     it.each([
         ['without custom field access', () => { access.fieldPermission = null; }],
         ['with the Custom Fields app off', () => { access.fieldsApp = false; }]
-    ])('offers only points %s', async (_, arrange) => {
+    ])('offers only the epic and points %s', async (_, arrange) => {
         arrange();
         await mountBoard();
-        expect(chooserIds()).toEqual([['points', false]]);
+        expect(chooserIds()).toEqual([['epic', true], ['points', false]]);
     });
 });

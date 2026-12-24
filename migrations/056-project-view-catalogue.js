@@ -1,7 +1,7 @@
 const { addMissingViews } = require('../Modules/projectTabs/catalogue');
 
 /* The catalogue import used to wipe project_tab_components and refill it row by row,
- * swallowing every failed save, so some companies were left with a few of the 20 views
+ * swallowing every failed save, so some companies were left with a few of the views
  * and Add View could never offer the rest. Only missing views are inserted: a stored row
  * keeps its id, which project view entries point at. No project gains a view. */
 

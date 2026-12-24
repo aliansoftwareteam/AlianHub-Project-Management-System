@@ -30,7 +30,7 @@
                         <p class="ah-small wip-pop__note">{{ wipError || $t('Gaps.wip_note') }}</p>
                     </div>
                     <button
-                        v-if="!column.agentWork"
+                        v-if="!column.agentWork && !(column.epicGroup && column.dropDisabled)"
                         type="button"
                         class="add-task-btn"
                         :title="$t('Projects.add_task_to_column', { name: column.name })"
@@ -48,7 +48,8 @@
                     <Draggable
                         class="kanban-cards"
                         :list="column.tasksArray"
-                        :group="{ name: 'tasks', put: (to, from, card) => !column.dropDisabled && groupTakesTask(column, card?.dataset?.taskType) }"
+                        :group="{ name: 'tasks', put: (to, from, card) => !manyTicked && !column.dropDisabled && groupTakesTask(column, card?.dataset?.taskType) }"
+                        :sort="!manyTicked"
                         item-key="id"
                         @change="updateEvent($event, column)"
                         @scroll="checkScroll($event, column)"
@@ -94,7 +95,7 @@
 </template>
 
 <script setup>
-import { ref, defineProps, nextTick, inject, provide, watch, onMounted, onUnmounted, computed } from 'vue'
+import { ref, defineProps, defineEmits, nextTick, inject, provide, watch, onMounted, onUnmounted, computed } from 'vue'
 import Draggable from 'vuedraggable'
 import { useStore } from "vuex";
 import { useI18n } from "vue-i18n";
@@ -124,6 +125,7 @@ import { maskOf } from "@/utils/iconMask";
 const plusIcon = require("@/assets/images/svg/pluss.svg");
 
 //Props
+const emit = defineEmits(["refused"]);
 const props = defineProps({
     data: {
         type: Array,
@@ -192,6 +194,7 @@ const subtasks = useSubtaskTree({
     searched: inject("searchedTask", ref(false))
 });
 const subtaskFor = ref("");
+const epicsPanel = inject("epicsPanel", null);
 provide("boardSubtaskTree", {
     ...subtasks,
     subtaskFor,
@@ -203,13 +206,16 @@ provide("boardSubtaskTree", {
 });
 
 // Computed properties
+const manyTicked = computed(() => selection.count.value >= 2);
 const isDisabled = computed(() => {
     // 12e keeps drag on the phone; the 250ms touch delay above lets a swipe
     // scroll the column instead of picking a card up.
-    const shouldDisableOnPermission = (checkPermission('task.task_list', projectData.value?.isGlobalPermission) !== true || checkPermission('task.task_status', projectData.value?.isGlobalPermission) !== true);
+    const dropRight = columns.value.some((column) => column.epicGroup) ? 'task.task_create' : 'task.task_status';
+    const shouldDisableOnPermission = (checkPermission('task.task_list', projectData.value?.isGlobalPermission) !== true || checkPermission(dropRight, projectData.value?.isGlobalPermission) !== true);
     const shouldDisableOnArchive = (showArchiveVar.value !== false);
     // With two or more cards selected, moving goes through the bulk bar, so a drag never means "move all".
-    const shouldDisableOnMultiSelect = selection.count.value >= 2;
+    // The Epics panel takes them all in one drop; the columns still take none.
+    const shouldDisableOnMultiSelect = manyTicked.value && !epicsPanel?.open.value;
     const finalDisabled = shouldDisableOnPermission || shouldDisableOnArchive || shouldDisableOnMultiSelect;
     return finalDisabled;
 });
@@ -310,7 +316,10 @@ const updateEvent = (event, task) => {
     }
     if (element) {
         if (event.added) {
-            updateTaskByGroup(element, task, groupValue.value, null, true).catch((error) => console.error("ERROR in board drop: ", error));
+            updateTaskByGroup(element, task, groupValue.value, null, true).catch((error) => {
+                console.error("ERROR in board drop: ", error);
+                emit("refused");
+            });
         }
         /* A card of a task added to this list takes the column it is dropped in; its place is kept by the list it lives in. */
         if (isAddedRow(element, columns.value[0]?.sprintId || props.sprintId)) {
@@ -320,7 +329,7 @@ const updateEvent = (event, task) => {
             }
             return;
         }
-        if (task.customFieldId) return;
+        if (task.customFieldId || task.epicGroup) return;
         let relevantIndex
         let tempIndex;
         let taskDt = columns.value.find((x) => x.searchValue === task.searchValue);

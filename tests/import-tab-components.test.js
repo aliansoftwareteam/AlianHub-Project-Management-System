@@ -20,8 +20,8 @@ beforeEach(() => {
 describe('importProjectTabComponents', () => {
     it('seeds the whole catalogue into an empty company', async () => {
         await importProjectTabComponents(C);
-        expect(rows()).toHaveLength(20);
-        expect(new Set(rows().map((row) => row.keyName)).size).toBe(20);
+        expect(rows()).toHaveLength(21);
+        expect(new Set(rows().map((row) => row.keyName)).size).toBe(21);
     });
 
     it('fills the gaps of a partial catalogue without touching stored rows', async () => {
@@ -31,7 +31,7 @@ describe('importProjectTabComponents', () => {
 
         await importProjectTabComponents(C);
 
-        expect(rows()).toHaveLength(20);
+        expect(rows()).toHaveLength(21);
         expect(rows().find((row) => row.keyName === 'ProjectListView').viewStatus).toBe(true);
     });
 
@@ -42,7 +42,7 @@ describe('importProjectTabComponents', () => {
             return real(companyId, query, method);
         });
         try {
-            await expect(importProjectTabComponents(C)).rejects.toThrow('1 of 20 project tab components were not stored');
+            await expect(importProjectTabComponents(C)).rejects.toThrow('1 of 21 project tab components were not stored');
         } finally {
             mockDb.crud.mockImplementation(real);
         }

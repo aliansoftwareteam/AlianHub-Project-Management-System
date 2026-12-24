@@ -162,6 +162,19 @@
                         <TaskFlagIcon :size="13" class="pft__flag-icon" />
                         <span>{{ $t('TaskFlag.filter') }}</span>
                     </button>
+                    <button
+                        v-if="epicsPanel && epicsPanel.available.value"
+                        type="button"
+                        class="pft__ctl pft__pill"
+                        :class="{ 'is-active': epicsPanel.open.value }"
+                        :aria-pressed="epicsPanel.open.value"
+                        :title="$t('Epics.panel_toggle_hint')"
+                        data-test="epics-panel-toggle"
+                        @click="filtersOpen = false; epicsPanel.toggle()"
+                    >
+                        <ShellIcon name="layers" :size="14" />
+                        <span>{{ $t('Epics.panel_title') }}</span>
+                    </button>
                 </template>
                 <span v-else class="pft__mode-chip">{{ $t('ProjectSlider.archived_list') }}</span>
                 <DropDown mode="menu" id="more_features" themed :title="$t('Projects.more_features')" :zIndex="sheetMode ? SHEET_MENU_Z : 10">
@@ -234,7 +247,6 @@
         <template v-if="isListLike">
             <RecentVisitsDropdown v-model="showRecent" />
             <BurndownModal v-model="showBurndown" :projectData="projectData" />
-            <EpicsPanel v-model="showEpics" :projectData="projectData" />
             <PagesPanel v-model="showPages" :projectData="projectData" />
             <ExportTasksDropdown v-model="showExport" :projectData="projectData" />
             <PublicShareModal v-model="showPublicShare" :projectData="projectData" />
@@ -247,7 +259,7 @@
 </template>
 
 <script setup>
-import { ref, computed, defineProps, defineEmits, watch } from 'vue';
+import { ref, computed, defineProps, defineEmits, inject, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { canUseAi } from "@/composable/aiAvailability";
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
@@ -264,7 +276,6 @@ import MonthlyCalendarMilestone from '@/components/atom/MonthlyCalendarMilestone
 import BurndownModal from '@/components/molecules/Burndown/BurndownModal.vue';
 import RecentVisitsDropdown from '@/components/molecules/RecentVisits/RecentVisitsDropdown.vue';
 import { openPalette } from '@/components/molecules/AdvanceSearch/paletteKeys';
-import EpicsPanel from '@/components/molecules/Epics/EpicsPanel.vue';
 import ExportTasksDropdown from '@/components/molecules/ExportTasks/ExportTasksDropdown.vue';
 import PagesPanel from '@/components/molecules/Pages/PagesPanel.vue';
 import PublicShareModal from '@/components/molecules/PublicShare/PublicShareModal.vue';
@@ -289,7 +300,6 @@ InPlace.props = ['open'];
 InPlace.inheritAttrs = false;
 
 const showBurndown = ref(false);
-const showEpics = ref(false);
 const showPages = ref(false);
 const showPublicShare = ref(false);
 const showWhoCanSee = ref(false);
@@ -371,7 +381,10 @@ const emit = defineEmits([
     'prevMonth',
     'nextMonth',
     'defaultMonth',
+    'openEpics',
 ]);
+
+const epicsPanel = inject('epicsPanel', null);
 
 const assigneeFilterCount = computed(() => props.filterUsers.filter((x) => x !== props.userId).length);
 
@@ -420,7 +433,7 @@ const moreGroups = computed(() => {
         ] },
         { key: 'insights', items: [
             { key: 'burndown', label: 'Projects.burndown', open: opener(showBurndown) },
-            { key: 'epics', label: 'Projects.epics', open: opener(showEpics) },
+            { key: 'epics', label: 'Projects.epics', open: () => emit('openEpics') },
             { key: 'pages', label: 'Projects.pages', open: opener(showPages) }
         ] },
         { key: 'share', items: [
