@@ -62,10 +62,11 @@ const saveThroughAgentEdit = (req, agentId) => async (connectors) => {
     return { agent: body.data, pendingRevision: body.pendingRevision || null, statusText: body.statusText };
 };
 
-/* PUT /api/v2/agents/:agentId/apps/:appKey  body: { on } — the agent's owner only. */
+/* PUT /api/v2/agents/:agentId/apps/:appKey  body: { on, reads? } — the agent's owner only. */
 exports.switchApp = handle('switchApp', async (req, res, companyId) => {
+    const body = req.body || {};
     const out = await computerApps.setApp(companyId, {
-        userId: req.uid, agentId: req.params.agentId, appKey: String(req.params.appKey || ''), on: (req.body || {}).on, save: saveThroughAgentEdit(req, req.params.agentId),
+        userId: req.uid, agentId: req.params.agentId, appKey: String(req.params.appKey || ''), on: body.on, reads: body.reads === undefined ? false : body.reads, save: saveThroughAgentEdit(req, req.params.agentId),
     });
     if (out.error) return answer(res, out);
     const { statusText, ...data } = out;

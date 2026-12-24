@@ -308,8 +308,8 @@ describe('F18 — the apps each agent may use', () => {
         const r = await call(work.listApps, req(ANNA));
         expect(r.body.data.agents.map((a) => a.agentId)).toEqual([WRITER, HELPER]);
         expect(r.body.data.apps).toEqual([
-            { key: 'google', name: 'Google', status: 'ok', later: false, agents: [
-                { agentId: WRITER, name: 'Writer', on: true, partly: googleTools.length > 1 }, { agentId: HELPER, name: 'Checker', on: false, partly: false },
+            { key: 'google', name: 'Google', status: 'ok', later: false, live: false, custom: false, tools: googleTools.map((tool) => expect.objectContaining({ key: tool.key })), agents: [
+                { agentId: WRITER, name: 'Writer', on: true, partly: googleTools.length > 1, readsOnly: false }, { agentId: HELPER, name: 'Checker', on: false, partly: false, readsOnly: false },
             ] },
             expect.objectContaining({ key: 'web_browser', later: true, agents: [expect.objectContaining({ on: false }), expect.objectContaining({ on: false })] }),
         ]);
@@ -339,6 +339,33 @@ describe('F18 — the apps each agent may use', () => {
         expect(on.code).toBe(200);
         expect(on.body.data).toMatchObject({ app: { on: false }, waiting: true });
         expect(agentRow(WRITER).connectors).toEqual([]);
+    });
+
+    it('switches an MCP app on for an agent on the PC through the agent edit, all of it or only its reads (task 140)', async () => {
+        const notion = [{ key: 'notion.search', kind: 'read', live: true }, { key: 'notion.create_page', kind: 'write', live: true }];
+        jest.spyOn(agentConnectors, 'offered').mockResolvedValue([{ provider: 'notion', name: 'Notion', status: 'ok', live: true, tools: notion, leftOut: [] }]);
+        mockRole.of[ANNA] = 1;
+        const reads = await call(work.switchApp, req(ANNA, { params: { agentId: WRITER, appKey: 'notion' }, body: { on: true, reads: true }, ip: '' }));
+        expect(reads.code).toBe(200);
+        expect(reads.body.data.app).toMatchObject({ key: 'notion', on: true, readsOnly: true, partly: false });
+        expect(agentRow(WRITER).connectors).toEqual([{ provider: 'notion', tools: ['notion.search'] }]);
+        const all = await call(work.switchApp, req(ANNA, { params: { agentId: WRITER, appKey: 'notion' }, body: { on: true }, ip: '' }));
+        expect(all.body.data.app).toMatchObject({ on: true, readsOnly: false, partly: false });
+        expect(agentRow(WRITER).connectors).toEqual([{ provider: 'notion', tools: ['notion.create_page', 'notion.search'] }]);
+        expect((await call(work.switchApp, req(ANNA, { params: { agentId: WRITER, appKey: 'notion' }, body: { on: true, reads: 'yes' }, ip: '' }))).body.code).toBe('reads');
+    });
+
+    it('refuses an app not connected yet, and reads-only for an app with nothing to read (task 140)', async () => {
+        jest.spyOn(agentConnectors, 'offered').mockResolvedValue([
+            { provider: 'gmail', name: 'Gmail', status: 'not_connected', live: true, tools: [], leftOut: [] },
+            { provider: 'canva', name: 'Canva', status: 'ok', live: true, tools: [{ key: 'canva.create_design', kind: 'write', live: true }], leftOut: [] },
+        ]);
+        mockRole.of[ANNA] = 1;
+        const gmail = await call(work.switchApp, req(ANNA, { params: { agentId: WRITER, appKey: 'gmail' }, body: { on: true }, ip: '' }));
+        expect(gmail.body.code).toBe('no_tools');
+        const canva = await call(work.switchApp, req(ANNA, { params: { agentId: WRITER, appKey: 'canva' }, body: { on: true, reads: true }, ip: '' }));
+        expect(canva.body.code).toBe('no_reads');
+        expect(agentRow(WRITER).connectors || []).toEqual([]);
     });
 
     it('refuses the web browser, a bad switch, an app not connected, and anyone but the owner', async () => {

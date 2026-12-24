@@ -6,6 +6,7 @@ const connectionTools = require('../Connectors/connectionTools');
 
 const MAX_ENTRIES = 100;
 const SERVER_TOOL = /^[A-Za-z0-9_.\-/]{1,128}$/;
+const CUSTOM_APPS_NAME = 'Your workspace\'s own apps';
 
 const invalid = (message) => Object.assign(new Error(message), { status: 400 });
 
@@ -39,10 +40,12 @@ const isTicked = (connectors, key) => (Array.isArray(connectors) ? connectors : 
     .some((entry) => entry && Array.isArray(entry.tools) && entry.tools.map(String).includes(String(key)) && String(key).startsWith(`${entry.provider}.`));
 
 /* A provider or tool this server does not load is refused rather than stored as a tick that never matches. A tool
- * of a provider that is switched off may stay ticked: the run refuses it while it is off. A run has readers only for
- * catalog tools, so a new tick on a live app's tool is refused too: it would never run. One the agent already holds
- * is kept, or it would block every later save of the ticks. */
-const toStore = (list, { held = [] } = {}) => {
+ * of a provider that is switched off may stay ticked: the run refuses it while it is off. A live app lists its tools
+ * per connection, so any well-formed tool of it may be ticked, and the job finds it on its owner's connection. Only a
+ * job on its owner's PC reads a live app (Mcp/jobApps.js); a server run has readers for catalog tools alone, so a new
+ * tick on a live tool is refused for an agent that runs on the server. One the agent already holds is kept, or it
+ * would block every later save of the ticks. */
+const toStore = (list, { held = [], runsOn = '' } = {}) => {
     if (!Array.isArray(list) || list.length > MAX_ENTRIES) throw invalid('connectors must be a list of { provider, tools }.');
     const keys = [];
     list.forEach((entry) => {
@@ -53,7 +56,8 @@ const toStore = (list, { held = [] } = {}) => {
         if (!live && !known.length) throw invalid(`"${provider.slice(0, 60)}" is not a connected app this server has.`);
         entry.tools.forEach((key) => {
             const text = String(key);
-            if (live && !(providerOfKey(text) === provider && isTicked(held, text))) throw invalid(`Agents cannot use ${live.name} yet, so its tools cannot be ticked.`);
+            if (live && !(providerOfKey(text) === provider && SERVER_TOOL.test(connectionTools.splitKey(text).tool))) throw invalid(`"${text.slice(0, 120)}" is not a tool of ${live.name}.`);
+            if (live && runsOn !== require('./runs').RUNS_ON.COMPUTER && !isTicked(held, text)) throw invalid(`Only an agent on your PC can use ${live.name} for now, so its tools cannot be ticked for this agent.`);
             if (!live && !known.some((tool) => tool.key === text)) throw invalid(`"${text.slice(0, 120)}" is not a tool of ${known[0].definition.name}.`);
             keys.push(text);
         });
@@ -120,24 +124,41 @@ const toolView = (tool) => ({
     kind: tool.kind,
     product: tool.product,
     live: Boolean(tool.live),
-    description: String(tool.description || tool.input.description || ''),
+    description: String(tool.description || (tool.input && tool.input.description) || ''),
 });
 
 /* A REST app's tools do not depend on a connection, so a viewer who has not connected it can still tick them. */
 const toolsShown = (app, lookup) => (app.status === lookup.STATUS.OK ? app.tools : toolsOf(app.provider).filter(connectorTools.isOn));
 
-/* The apps this workspace offers (named in CONNECTORS, with an instance or company app), each with the tools the
- * viewer's own connection allows. A live app is left out until a run can read it (see toStore). */
-const offered = async (companyId, userId) => {
+/* A workspace's own MCP servers are reached through three shared tools (Connectors/customTools.js), each call naming
+ * its server and running on the caller's own connection to it, so they are given to an agent together. */
+const customApp = async (companyId) => {
+    const customTools = require('../Connectors/customTools');
+    if (!customTools.isOn()) return null;
+    const servers = await require('../Connectors/customServers').offered(companyId);
+    if (!servers.length) return null;
+    return {
+        provider: customTools.PROVIDER, name: CUSTOM_APPS_NAME, status: require('../Connectors/available').STATUS.OK, live: false, custom: true,
+        servers: servers.map((definition) => definition.name).sort((a, b) => a.localeCompare(b)), tools: toolsOf(customTools.PROVIDER).map(toolView), leftOut: [],
+    };
+};
+
+/* The apps this workspace offers, as its Connectors screen lists them (named in CONNECTORS with a way to sign in, and
+ * its own MCP servers), each with the tools the viewer's own connection allows. `provider` narrows it to one app. */
+const offered = async (companyId, userId, { provider = '' } = {}) => {
     const lookup = require('../Connectors/available');
+    const customTools = require('../Connectors/customTools');
     const companyApps = await require('../Connectors/apps').companyProviders(companyId);
-    const ids = require('../Connectors/registry').offered({ companyApps }).map((definition) => definition.id).filter((id) => !lookup.isLive(id));
-    const found = await lookup.available({ companyId, userId, provider: ids, purpose: lookup.PURPOSE.AGENT });
-    return found.apps
+    const ids = require('../Connectors/registry').offered({ companyApps }).map((definition) => definition.id).filter((id) => !provider || id === provider);
+    const [found, custom] = await Promise.all([
+        ids.length ? lookup.available({ companyId, userId, provider: ids, purpose: lookup.PURPOSE.AGENT }) : { apps: [] },
+        !provider || provider === customTools.PROVIDER ? customApp(companyId) : null,
+    ]);
+    const apps = found.apps
         .filter((app) => app.status !== lookup.STATUS.OFF)
         .map((app) => ({ provider: app.provider, name: app.name, status: app.status, live: lookup.isLive(app.provider), tools: toolsShown(app, lookup).map(toolView), leftOut: app.leftOut }))
-        .filter((app) => app.status !== lookup.STATUS.OK || app.tools.length || app.leftOut.length)
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .filter((app) => app.status !== lookup.STATUS.OK || app.tools.length || app.leftOut.length);
+    return [...apps, ...(custom ? [custom] : [])].sort((a, b) => a.name.localeCompare(b.name));
 };
 
 module.exports = { toStore, isTicked, refusalFor, missingReason, keysOfSkill, ticksForSkills, offered, appsWrittenTo, appChoiceOf, appChoiceReason };

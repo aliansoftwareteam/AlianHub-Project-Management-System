@@ -14,7 +14,7 @@ const createAgentRecord = async (companyId, fields, { ownerId } = {}) => {
     if (!name) throw new Error('name is required.');
     const allowedActions = Array.isArray(fields.allowedActions) ? registry.allowedActionsToStore(fields.allowedActions) : [];
     const role = fields.role === undefined ? {} : { role: require('./agentRole').roleOf(fields.role) };
-    const connectors = fields.connectors === undefined ? [] : require('./agentConnectors').toStore(fields.connectors);
+    const connectors = fields.connectors === undefined ? [] : require('./agentConnectors').toStore(fields.connectors, { runsOn: fields.runsOn });
     const saved = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.AGENTS,
         data: { ...DEFAULTS, ...fields, ...role, name, allowedActions, connectors, ownerId: ownerId ? String(ownerId) : undefined },
