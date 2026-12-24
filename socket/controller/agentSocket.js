@@ -103,4 +103,4 @@ const relay = (change) => {
 
 socketEmitter.on('agent:update', relay);
 
-module.exports = { EVENT, relay, forget: () => lastStatus.clear() };
+module.exports = { EVENT, PC_NOTES, relay, forget: () => lastStatus.clear() };
