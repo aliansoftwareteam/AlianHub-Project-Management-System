@@ -1192,12 +1192,13 @@
     ]);
   };
 
-  /* Screen 07: what needs you, one question at a time. */
+  /* Screen 07, named as in AlianHub: the Inbox's "Needs your approval", one question at a time. */
   const renderNeeds = () => {
     const questions = current.questions || { phase: 'idle', list: [] };
     const list = questionsNow();
     const count = list.length;
-    byId('needs-title').textContent = t(count === 0 ? 'needs.titleNone' : count === 1 ? 'needs.titleOne' : 'needs.titleMany', { count });
+    byId('needs-count').textContent = count ? String(count) : '';
+    byId('needs-count').hidden = !count;
     let status = needsNote;
     if (!status && questions.phase === 'loading') status = { key: 'needs.loading' };
     if (!status && questions.phase === 'failed') status = { key: 'needs.failed' };
@@ -1235,7 +1236,7 @@
     badge.hidden = !count;
     badge.textContent = count > 9 ? '9+' : String(count);
     const nav = byId('nav-needs');
-    if (count) nav.setAttribute('aria-label', t('nav.needsYouCount', { name: t('nav.needsYou'), count }));
+    if (count) nav.setAttribute('aria-label', t('nav.inboxCount', { name: t('nav.inbox'), count }));
     else nav.removeAttribute('aria-label');
   };
 
@@ -1742,6 +1743,11 @@
     });
     on('closeup-stop-yes', () => stopCloseUp());
     on('needs-retry', () => window.agents.refreshQuestions());
+    on('needs-alianhub', async () => {
+      const opened = await window.agents.openInAlianHub('inbox');
+      needsNote = opened && opened.ok ? null : { key: 'needs.openFailed' };
+      if (view === 'needs') renderNeeds();
+    });
     on('apps-retry', () => loadApps());
     on('team-to-now', () => {
       stopReplay();

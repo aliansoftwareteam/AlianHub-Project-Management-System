@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld('agents', {
   openFolder: (runId) => ipcRenderer.invoke('agents:open-folder', String(runId || '')),
   openTask: (runId) => ipcRenderer.invoke('agents:open-task', String(runId || '')),
   openLink: (url) => ipcRenderer.invoke('agents:open-link', String(url || '')),
+  openInAlianHub: (place) => ipcRenderer.invoke('agents:open-in-alianhub', String(place || '')),
   addLesson: (runId, text, forTeam) => ipcRenderer.invoke('agents:lesson-add', String(runId || ''), String(text || ''), forTeam === true),
   deleteLesson: (runId, lessonId) => ipcRenderer.invoke('agents:lesson-delete', String(runId || ''), String(lessonId || '')),
   setPrefs: (patch) => ipcRenderer.invoke('agents:set-prefs', patch && typeof patch === 'object' ? patch : {}),

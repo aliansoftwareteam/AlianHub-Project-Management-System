@@ -873,6 +873,10 @@ th.md__cell { font-weight: 600; background: var(--surface); }
 
 .question__actions { justify-content: flex-end; margin-top: 16px; }
 
+.needs__heading { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
+
+.needs__count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 20px; text-align: center; color: var(--accent); background: var(--accent-soft); }
+
 .needs { display: grid; grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr); gap: 20px; align-items: start; margin: 16px 0 20px; }
 
 .needs__list { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }

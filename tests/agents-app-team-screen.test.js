@@ -47,7 +47,7 @@ describe('screen 05: agents, lines and the step bar', () => {
             [step('researcher', KIND.WRITING, { file: 'reply.txt' }), 'writing', 'Writing reply.txt'],
             [step('researcher', KIND.WORKING, { text: 'task_get' }), 'checking', 'Working in AlianHub'],
             [step('researcher', KIND.TALKING, { text: 'The shop can already do this.' }), 'talking', '“The shop can already do this.”'],
-            [step('researcher', 'asking'), 'asking', 'Waiting for you'],
+            [step('researcher', 'asking'), 'asking', 'Waiting for your approval'],
         ];
         cases.forEach(([s, mood, line]) => {
             TeamView.applyStep(team, s);

@@ -151,7 +151,7 @@ describe('16.3 and 16.4 a message when the team needs a yes', () => {
     it('sums up several new questions in one message', () => {
         const s = setup();
         s.alerts.questionsChanged([question('p1'), question('p2'), question('p3')]);
-        expect(s.shown).toEqual([{ title: '3 things need you', body: strings.alerts.manyBody, silent: true }]);
+        expect(s.shown).toEqual([{ title: '3 things need your approval', body: strings.alerts.manyBody, silent: true }]);
     });
 });
 

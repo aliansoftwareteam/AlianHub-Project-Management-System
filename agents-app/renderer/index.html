@@ -142,7 +142,7 @@
       <p class="rail__name" data-i18n="app.name"></p>
       <ul class="rail__list">
         <li><button class="rail__item" type="button" data-go="agents"><svg data-icon="users" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.teams"></span></button></li>
-        <li><button class="rail__item" type="button" data-go="needs" id="nav-needs"><svg data-icon="bell" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.needsYou"></span><span class="rail__badge" id="needs-badge" aria-hidden="true" hidden></span></button></li>
+        <li><button class="rail__item" type="button" data-go="needs" id="nav-needs"><svg data-icon="inbox" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.inbox"></span><span class="rail__badge" id="needs-badge" aria-hidden="true" hidden></span></button></li>
         <li><button class="rail__item" type="button" data-go="today"><svg data-icon="calendar" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.today"></span></button></li>
         <li><button class="rail__item" type="button" data-go="wakeUps"><svg data-icon="clock" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.wakeUps"></span></button></li>
         <li><button class="rail__item" type="button" data-go="apps"><svg data-icon="apps" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.apps"></span></button></li>
@@ -300,7 +300,13 @@
       </section>
 
       <section class="page" id="page-needs" aria-labelledby="needs-title" hidden>
-        <h1 class="page__title" id="needs-title" tabindex="-1"></h1>
+        <header class="page__head">
+          <h1 class="page__title" id="needs-title" tabindex="-1" data-i18n="needs.title"></h1>
+          <div class="actions actions--end">
+            <button class="btn" type="button" id="needs-alianhub"><svg data-icon="external-link" aria-hidden="true"></svg><span data-i18n="needs.openInAlianHub"></span></button>
+          </div>
+        </header>
+        <h2 class="needs__heading" id="needs-heading"><span data-i18n="needs.heading"></span><span class="needs__count" id="needs-count" hidden></span></h2>
         <p class="status" id="needs-status" role="status"></p>
         <button class="btn" type="button" id="needs-retry" hidden data-i18n="needs.tryAgain"></button>
         <div class="needs">

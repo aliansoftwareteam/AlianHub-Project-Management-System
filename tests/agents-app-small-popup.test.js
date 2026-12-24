@@ -33,7 +33,7 @@ describe('the pop-up by the clock', () => {
         expect(byId('popup-text').hidden).toBe(false);
     });
 
-    it('says an email cannot be undone, in the words and warning look of Needs you, and the Yes button points to it', async () => {
+    it('says an email cannot be undone, in the words and warning look of the Inbox, and the Yes button points to it', async () => {
         const byId = await openPopup(EMAIL);
         expect(byId('popup-undo').textContent).toBe(strings.needs.notUndoable);
         expect(byId('popup-undo').className).toBe('question__undo question__undo--no');
