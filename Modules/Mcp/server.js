@@ -5,6 +5,7 @@ const { resolveActor } = require('../Agents/actor');
 const { RefusedError } = require('../Agents/actions');
 const registry = require('../Agents/registry');
 const tools = require('./tools');
+const jobApps = require('./jobApps');
 const scopes = require('./scopes');
 const manageFlag = require('./manageFlag');
 const dataFlag = require('./dataFlag');
@@ -223,7 +224,7 @@ const handleRpc = async (ctx, message) => {
             return rpcResult(id, {});
 
         case 'tools/list':
-            return rpcResult(id, { tools: tools.manifest(ctx) });
+            return rpcResult(id, { tools: [...tools.manifest(ctx), ...(await jobApps.manifest(ctx))] });
 
         case 'resources/list':
             return rpcResult(id, { resources: [] });

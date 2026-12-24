@@ -31,6 +31,7 @@ const manageTools = require('./manageTools');
 const workTools = require('./workTools');
 const workFlag = require('./workFlag');
 const connectorTools = require('./connectorTools');
+const jobApps = require('./jobApps');
 const argsSchema = require('./argsSchema');
 const { taskRow, planRow } = require('./taskRows');
 const { searchFilters } = require('./searchFilters');
@@ -310,7 +311,10 @@ const formFor = (ctx, tool) => {
     return { ...tool, description, input: { ...tool.input, properties: { ...tool.input.properties, ...more } } };
 };
 
-const toolsFor = (ctx) => offered().filter((tool) => holdsGrantFor(ctx, tool)).map((tool) => describedFor(ctx, formFor(ctx, tool)));
+/* A job's pass reaches connected apps only as the tools of its agent's own apps (./jobApps.js), never as the catalog's. */
+const forThisCaller = (ctx) => (tool) => !(jobApps.isPass(ctx) && Object.hasOwn(connectorTools.SCOPES, tool.name));
+
+const toolsFor = (ctx) => offered().filter(forThisCaller(ctx)).filter((tool) => holdsGrantFor(ctx, tool)).map((tool) => describedFor(ctx, formFor(ctx, tool)));
 
 const toolNames = () => offered().map((t) => t.name);
 
@@ -423,7 +427,7 @@ const readied = async (ctx, tool, args) => {
 };
 
 const resolved = async (ctx, name) => {
-    const plain = offered().find((t) => t.name === String(name));
+    const plain = offered().filter(forThisCaller(ctx)).find((t) => t.name === String(name));
     if (!plain) throw Object.assign(new Error(`Unknown tool "${name}"`), { code: -32601 });
     const tool = formFor(ctx, plain);
     await require('../Workflows/externalSession').checkToolCall(ctx, tool.name);
@@ -449,6 +453,7 @@ const runRead = async (ctx, tool, args) => {
  * writes go through actions.perform, so they are audited and undoable. */
 const answerOf = async (ctx, name, args) => {
     if (sessionTools.owns(name)) return sessionTools.call(ctx, name, args);
+    if (jobApps.owns(name)) return jobApps.call(ctx, name, args);
     const tool = await resolved(ctx, name);
 
     if (tool.run) {

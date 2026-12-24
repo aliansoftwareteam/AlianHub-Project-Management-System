@@ -36,4 +36,4 @@ const heldForGuests = async (ctx, action, params = {}) => {
     return (await guestReach.guestCanReadTask(ctx.companyId, params.taskId)) ? guestReach.REASON : '';
 };
 
-module.exports = { heldByChoice, heldForGuests };
+module.exports = { agentOfPass, heldByChoice, heldForGuests };

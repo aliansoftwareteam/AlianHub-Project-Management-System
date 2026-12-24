@@ -32,6 +32,15 @@ const validProjectIds = (ids) => (Array.isArray(ids) ? ids.map(String).filter((i
 
 const ROLE = Object.freeze({ LEAD: 'lead', HELPER: 'helper' });
 
+/* The opt-in scopes that let a pass reach connected apps at all, for an agent given at least one app when its job is
+ * made. Which apps and tools stays the agent's own ticks, read again on every call (Mcp/jobApps.js). */
+const connectorGrantsOf = (agent) => {
+    const given = (Array.isArray(agent.connectors) ? agent.connectors : []).some((entry) => entry && Array.isArray(entry.tools) && entry.tools.length);
+    if (!given) return [];
+    const { READ_SCOPE, WRITE_SCOPE } = require('../Mcp/connectorTools');
+    return [READ_SCOPE, WRITE_SCOPE];
+};
+
 const mintOne = async (companyId, { run, agent, role, ownerId, computerName, expiresAt, now }) => {
     const raw = generateToken();
     await MongoDbCrudOpration(companyId, {
@@ -44,7 +53,7 @@ const mintOne = async (companyId, { run, agent, role, ownerId, computerName, exp
             agentAccount: { mode: 'personal', provider: 'claude-code', linkedAt: now, label: String(agent.name || '').slice(0, 80) },
             projectIds: validProjectIds(agent.projectIds),
             allowedActions: Array.isArray(agent.allowedActions) ? agent.allowedActions.map(String) : [],
-            grants: [], expiresAt,
+            grants: connectorGrantsOf(agent), expiresAt,
         },
     }, 'save');
     return { agentId: String(agent._id), name: String(agent.name || ''), role, token: raw, prefix: tokenPrefixOf(raw), expiresAt };

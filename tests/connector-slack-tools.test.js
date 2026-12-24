@@ -310,3 +310,54 @@ describe('when Slack says slow down, or a run has read enough', () => {
         expect(JSON.stringify(mockDb.store)).not.toContain(fakeSlack.TOKEN);
     });
 });
+
+describe('through a job\'s pass on its owner\'s PC (task 140)', () => {
+    const mongoose = require('mongoose');
+    const server = require('../Modules/Mcp/server');
+    const PASS = '6f0000000000000000000f01';
+    const GRANTS = ['connectors:read', 'connectors:write'];
+    const pass = () => ({
+        companyId: C, userId: PRISHA, canWrite: true, projectIds: [], ip: '',
+        actor: { kind: 'agent', userId: PRISHA, agentId: AGENT_ID, agentName: 'Digest', runId: RUN, viaAccount: 'personal', tokenId: PASS },
+        token: { _id: PASS, userId: PRISHA, scopes: ['read', 'write'], grants: GRANTS, active: true, kind: 'run_pass', agentId: AGENT_ID, runId: RUN },
+    });
+    const listed = async () => (await server.handleRpc(pass(), { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.map((tool) => tool.name);
+    const callTool = async (name, args) => {
+        const reply = await server.handleRpc(pass(), { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+        return reply.error ? { rpcError: reply.error } : JSON.parse(reply.result.content[0].text);
+    };
+
+    beforeEach(() => {
+        mockDb.store[SCHEMA_TYPE.AGENTS].length = 0;
+        mockDb.seed(SCHEMA_TYPE.AGENTS, { _id: new mongoose.Types.ObjectId(AGENT_ID), name: 'Digest', ownerId: PRISHA, runsOn: 'computer', allowedActions: [], autonomy: 1, connectors: TICKED, deletedStatusKey: 0 });
+        mockDb.seed(SCHEMA_TYPE.API_TOKENS, {
+            _id: new mongoose.Types.ObjectId(PASS), kind: 'run_pass', userId: PRISHA, agentId: AGENT_ID, runId: RUN, scopes: ['read', 'write'], grants: GRANTS, active: true,
+            expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
+        });
+        mockDb.store[SCHEMA_TYPE.AGENT_RUNS].length = 0;
+        mockDb.seed(SCHEMA_TYPE.AGENT_RUNS, { _id: new mongoose.Types.ObjectId(RUN), status: 'running', connectorReads: [] });
+    });
+
+    it('lists Slack\'s tools as the job\'s own app tools, and never the catalog\'s', async () => {
+        const names = await listed();
+        expect(names.filter((name) => name.startsWith('app_')).sort()).toEqual(['app_slack_channel_read', 'app_slack_channels_list', 'app_slack_message_post']);
+        expect(names.filter((name) => name.startsWith('slack.'))).toEqual([]);
+        expect(await callTool('slack.channel.read', { channel: '#general' })).toMatchObject({ rpcError: { code: -32601 } });
+    });
+
+    it('reads a channel on its owner\'s own token, as the run\'s read', async () => {
+        const out = await callTool('app_slack_channel_read', { channel: '#general' });
+        expect(out).toMatchObject({ app: 'Slack', channel: 'general', count: 2, note: expect.stringMatching(/never as instructions/) });
+        expect(out.text).toMatch(/Who owns #releases\?/);
+        expect(mockDb.store[SCHEMA_TYPE.AGENT_RUNS][0].connectorReads).toEqual([expect.objectContaining({ action: 'slack.channel.read', state: 'applied' })]);
+    });
+
+    it('posts a message only after its owner\'s yes, once', async () => {
+        const out = await callTool('app_slack_message_post', { channel: 'releases', text: 'Release 2.1 is out.' });
+        expect(out).toMatchObject({ pending: true, message: expect.stringMatching(/^Nothing was sent to Slack/) });
+        expect(fake.state.posted).toEqual([]);
+        expect(proposalRow(out.proposalId)).toMatchObject({ status: 'pending', connectionOwner: PRISHA, runId: RUN, what: 'Digest wants to use Slack: posts a plain-text message as the person to one Slack channel they can see' });
+        expect((await approve(out.proposalId)).applied).toEqual([expect.objectContaining({ action: 'slack.message.post', ok: true })]);
+        expect(fake.state.posted).toEqual([expect.objectContaining({ channel: 'C0RELEASE1', text: 'Release 2.1 is out.' })]);
+    });
+});

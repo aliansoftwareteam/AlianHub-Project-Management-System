@@ -88,10 +88,10 @@ const rulesReasonFor = (agent, kind, choice, write) => {
         : `The workspace's master rules say "Ask first" before ${who} may ${what}, and a read cannot wait for a yes, so it was not done. Tell the person.`;
 };
 
-/* { kind, choice, write, byRules, reason } for one action of `agent` (null for a caller with no agent record), as the
- * agent record says now, held to the workspace's master `limits` (./masterRules.js): the stricter of the two wins. */
-const choiceFor = (agent, action, limits = null) => {
-    const kind = kindOf(action);
+/* { kind, choice, write, byRules, reason } for one kind of action of `agent` (null for a caller with no agent record), as
+ * the agent record says now, held to the workspace's master `limits` (./masterRules.js): the stricter of the two wins.
+ * A tool of an app that lists its tools per connection has its kind only there, so its caller names the kind. */
+const choiceOfKind = (agent, kind, limits = null) => {
     const write = !READ_KINDS.includes(kind);
     const own = hasChoices(agent) ? storedChoice(agent, kind) : CHOICE.SELF;
     const limit = limits && CHOICES.includes(limits[kind]) ? limits[kind] : CHOICE.SELF;
@@ -99,6 +99,8 @@ const choiceFor = (agent, action, limits = null) => {
     const choice = byRules ? limit : own;
     return { kind, choice, write, byRules, reason: byRules ? rulesReasonFor(agent, kind, choice, write) : reasonFor(agent, kind, choice, write) };
 };
+
+const choiceFor = (agent, action, limits = null) => choiceOfKind(agent, kindOf(action), limits);
 
 const stricterOf = (a, b) => (STRICTNESS[b] > STRICTNESS[a] ? b : a);
 
@@ -167,5 +169,5 @@ const nextChoices = (agent, rows, body = {}) => {
 
 module.exports = {
     KIND, KINDS, CHOICE, CHOICES, CHANGEABLE, READ_KINDS, LOCK, LOCK_WORDS, ALWAYS_OFF, REFUSAL,
-    kindOf, hasChoices, startingChoices, storedChoice, choiceFor, stricterOf, rowsFor, nextChoices,
+    kindOf, hasChoices, startingChoices, storedChoice, choiceFor, choiceOfKind, stricterOf, rowsFor, nextChoices,
 };

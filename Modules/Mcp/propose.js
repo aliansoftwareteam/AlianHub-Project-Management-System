@@ -137,6 +137,14 @@ const propose = async (ctx, tool, params, reason, held = '') => {
     return { ...filed, message: tool.pendingMessage || PENDING_MESSAGE };
 };
 
+/* A change to an outside app that a job asked for. Its params are the app's own, so they name no AlianHub task or
+ * project: it is filed on neither, and no project's declined changes apply to it. */
+const proposeOutside = async (ctx, tool, params, { what, why }) => {
+    await fileable(ctx, tool, params);
+    const filed = await file(ctx, { taskId: null, projectId: null, what, why, changes: [changeOf(tool, params)] });
+    return { ...filed, message: tool.pendingMessage || PENDING_MESSAGE };
+};
+
 /* What the answer of a filed change adds when it waits because of how many tasks the connection has changed. */
 const afterManyTasks = (filed, why, canBatch) => (filed.pending
     ? { ...filed, message: `${filed.message} It waits because ${why}. ${canBatch ? MANY_AS_ONE_BATCH : MANY_TELL}` }
@@ -167,4 +175,4 @@ const proposeBatch = async (ctx, entries, reason) => {
     return { ...filed, message: BATCH_PENDING_MESSAGE };
 };
 
-module.exports = { SOURCE, propose, proposeBatch, afterManyTasks, fileable, holderMayInEach, outsideMayFile, declinedNotes };
+module.exports = { SOURCE, propose, proposeOutside, proposeBatch, afterManyTasks, fileable, holderMayInEach, outsideMayFile, declinedNotes };
