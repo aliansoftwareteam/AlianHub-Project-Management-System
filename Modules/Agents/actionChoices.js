@@ -12,6 +12,7 @@ const KIND = Object.freeze({
 const KINDS = Object.freeze(Object.values(KIND));
 const CHOICE = Object.freeze({ SELF: 'self', ASK: 'ask', NEVER: 'never' });
 const CHOICES = Object.freeze(Object.values(CHOICE));
+const STRICTNESS = Object.freeze({ [CHOICE.SELF]: 0, [CHOICE.ASK]: 1, [CHOICE.NEVER]: 2 });
 const READ_KINDS = Object.freeze([KIND.READ, KIND.FILES, KIND.READ_APPS]);
 
 const LOCK = Object.freeze({ SEND: 'only_you_send', DELETE: 'never_delete', NO_RIGHT: 'no_right', NOT_GIVEN: 'not_given', NOT_OFFERED: 'not_offered' });
@@ -78,13 +79,28 @@ const reasonFor = (agent, kind, choice, write) => {
     return '';
 };
 
-/* { kind, choice, reason } for one action of `agent`, as the agent record says now. */
-const choiceFor = (agent, action) => {
+const rulesReasonFor = (agent, kind, choice, write) => {
+    const what = KIND_WORDS[kind];
+    const who = agent && agent.name ? agent.name : 'an agent';
+    if (choice === CHOICE.NEVER) return `${who.charAt(0).toUpperCase()}${who.slice(1)} may never ${what}: the workspace's master rules say "Never".`;
+    return write
+        ? `the workspace's master rules say "Ask first" before ${who} may ${what}, so it waits for a yes`
+        : `The workspace's master rules say "Ask first" before ${who} may ${what}, and a read cannot wait for a yes, so it was not done. Tell the person.`;
+};
+
+/* { kind, choice, write, byRules, reason } for one action of `agent` (null for a caller with no agent record), as the
+ * agent record says now, held to the workspace's master `limits` (./masterRules.js): the stricter of the two wins. */
+const choiceFor = (agent, action, limits = null) => {
     const kind = kindOf(action);
     const write = !READ_KINDS.includes(kind);
-    const choice = hasChoices(agent) ? storedChoice(agent, kind) : CHOICE.SELF;
-    return { kind, choice, write, reason: reasonFor(agent, kind, choice, write) };
+    const own = hasChoices(agent) ? storedChoice(agent, kind) : CHOICE.SELF;
+    const limit = limits && CHOICES.includes(limits[kind]) ? limits[kind] : CHOICE.SELF;
+    const byRules = STRICTNESS[limit] > STRICTNESS[own];
+    const choice = byRules ? limit : own;
+    return { kind, choice, write, byRules, reason: byRules ? rulesReasonFor(agent, kind, choice, write) : reasonFor(agent, kind, choice, write) };
 };
+
+const stricterOf = (a, b) => (STRICTNESS[b] > STRICTNESS[a] ? b : a);
 
 const activeActions = () => [...registry.ACTIONS, ...registryGroups.flatMap((group) => group.entries).filter((e) => e.enabled()).map((e) => e.action)];
 
@@ -151,5 +167,5 @@ const nextChoices = (agent, rows, body = {}) => {
 
 module.exports = {
     KIND, KINDS, CHOICE, CHOICES, CHANGEABLE, READ_KINDS, LOCK, LOCK_WORDS, ALWAYS_OFF, REFUSAL,
-    kindOf, hasChoices, startingChoices, storedChoice, choiceFor, rowsFor, nextChoices,
+    kindOf, hasChoices, startingChoices, storedChoice, choiceFor, stricterOf, rowsFor, nextChoices,
 };

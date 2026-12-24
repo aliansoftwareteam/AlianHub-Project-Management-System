@@ -15,6 +15,7 @@ const revisions = require('../revisions');
 const taint = require('../taint');
 const proposalText = require('../proposalText');
 const guestReach = require('../guestReach');
+const masterRules = require('../masterRules');
 const { FEATURES } = require('../../AICore/features');
 const { failureOf } = require('../../AICore/providerError');
 const providerContext = require('../../AICore/providerContext');
@@ -163,6 +164,7 @@ async function review(state, config) {
     if (!found.length) return { alreadyTracked, outcome: `nothing new to file — ${alreadyTracked} finding(s) already tracked`, finalStatus: STATUS.DONE };
     const changes = found.map((c) => ({ ...c, rating: ratingOf(c.action) }));
     const reviewing = Number(agent.autonomy) >= policy.REVIEW_LEVEL;
+    const limits = reviewing ? (await masterRules.read(companyId)).limits : null;
     const heldByProject = (change, verdict) => projectPolicy.review({ companyId, actor: deps && deps.actor, action: change.action, params: { taskId: String(task._id), ...change.params }, verdict });
 
     const decisions = [];
@@ -176,7 +178,7 @@ async function review(state, config) {
         else if (reviewing) {
             // eslint-disable-next-line no-await-in-loop
             const guestReadable = guestReach.isComment(change.action) && await guestReach.guestCanReadTask(companyId, namedTaskOf(change) || String(task._id));
-            decided = policy.decide({ agent, action: change.action, params: change.params, rating: change.rating, run, task, targetProjectId: targets.has(namedTaskOf(change)) ? targets.get(namedTaskOf(change)) : null, guestReadable });
+            decided = policy.decide({ agent, action: change.action, params: change.params, rating: change.rating, run, task, targetProjectId: targets.has(namedTaskOf(change)) ? targets.get(namedTaskOf(change)) : null, guestReadable, limits });
         }
         // eslint-disable-next-line no-await-in-loop
         const verdict = await heldByProject(change, decided);

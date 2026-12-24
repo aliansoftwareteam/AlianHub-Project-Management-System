@@ -202,6 +202,7 @@ const settleChanges = async (companyId, { agent, run, askerId, changes }) => {
     const toPropose = [];
     const actor = { kind: 'agent', userId: String(askerId), agentId: String(agent._id), agentName: agent.name, runId: String(run._id), viaAccount: run.viaAccount, tokenId: null };
     const decisions = [];
+    const { limits } = await require('./masterRules').read(companyId);
     for (const change of changes) {
         const rated = { ...change, rating: require('./actions').rating(change.action) };
         // eslint-disable-next-line no-await-in-loop
@@ -212,7 +213,7 @@ const settleChanges = async (companyId, { agent, run, askerId, changes }) => {
         // eslint-disable-next-line no-await-in-loop
         const guestReadable = reviewing && guestReach.isComment(rated.action) && await guestReach.guestCanReadTask(companyId, rated.params && rated.params.taskId);
         const decided = reviewing
-            ? lazy.policy.decide({ agent, action: rated.action, params: rated.params, rating: rated.rating, run, task: target.task ? { ...target.task, ProjectID: target.projectId } : null, guestReadable })
+            ? lazy.policy.decide({ agent, action: rated.action, params: rated.params, rating: rated.rating, run, task: target.task ? { ...target.task, ProjectID: target.projectId } : null, guestReadable, limits })
             : { decision: lazy.policy.DECISION.PROPOSE, reason: '', rating: rated.rating };
         // eslint-disable-next-line no-await-in-loop
         const verdict = await lazy.projectPolicy.review({ companyId, actor, action: rated.action, params: rated.params, verdict: decided });

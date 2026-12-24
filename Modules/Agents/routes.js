@@ -129,6 +129,8 @@ exports.init = (app) => {
     app.delete('/api/v2/agents/account', setByPerson('agent.account.unlink'), ctrl.unlinkAccount);
     app.get('/api/v2/agents/policy', ctrl.getPolicy);
     app.put('/api/v2/agents/policy', ctrl.setPolicy);
+    app.get('/api/v2/agents/master-rules', ctrl.getMasterRules);
+    app.put('/api/v2/agents/master-rules', ctrl.setMasterRules);
     app.get('/api/v2/agents/project-policy/:projectId', projectPolicyCtrl.getProjectPolicy);
     app.put('/api/v2/agents/project-policy/:projectId', projectPolicyCtrl.putProjectPolicy);
     app.get('/api/v2/agents/project-limits/:projectId', projectLimitsCtrl.getProjectLimits);

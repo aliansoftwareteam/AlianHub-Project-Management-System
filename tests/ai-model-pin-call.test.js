@@ -189,3 +189,37 @@ describe('an agent run', () => {
         expect(lastDecision().requested).toEqual({ provider: 'openai', model: 'gpt-4.1-mini', pinned: true });
     });
 });
+
+describe('an agent\'s call opens with its workspace\'s master rules (task 139)', () => {
+    const { dbCollections } = require('../Config/collections');
+    const masterRules = require('../Modules/Agents/masterRules');
+    const sentPrompt = () => [...openai.chat.mock.calls, ...anthropic.chat.mock.calls][0][0].systemPrompt;
+    const setWords = (words) => mockDb.seed(dbCollections.COMPANIES, { _id: C, agentPolicy: { masterRules: { words, limits: {} } } });
+
+    it('puts the rules before the skill\'s own words', async () => {
+        setWords('Never share client names.');
+        await ask(skill({ systemPrompt: 'review the page' }), {});
+        const prompt = sentPrompt();
+        expect(prompt.startsWith(`${masterRules.FIRST_LINE}\n\nNever share client names.\n\n`)).toBe(true);
+        expect(prompt.indexOf('review the page')).toBeGreaterThan(prompt.indexOf('Never share client names.'));
+    });
+
+    it('sends the skill\'s words as before while the workspace has no rules, and to a call that is not an agent\'s', async () => {
+        await ask(skill({ systemPrompt: 'review the page' }), {});
+        expect(sentPrompt()).not.toContain(masterRules.FIRST_LINE);
+        jest.clearAllMocks();
+        setWords('Never share client names.');
+        await ask(skill({ systemPrompt: 'review the page' }));
+        expect(sentPrompt()).not.toContain('Never share client names.');
+    });
+
+    it('buys nothing when the rules cannot be read', async () => {
+        const reading = jest.spyOn(masterRules, 'read').mockRejectedValueOnce(new Error('down'));
+        const out = await ask(skill(), {});
+        reading.mockRestore();
+        expect(out.raw).toBeNull();
+        expect(out.degraded).toMatch(/down/);
+        expect(openai.chat).not.toHaveBeenCalled();
+        expect(anthropic.chat).not.toHaveBeenCalled();
+    });
+});

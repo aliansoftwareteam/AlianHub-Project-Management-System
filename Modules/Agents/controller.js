@@ -19,6 +19,7 @@ const team = require('./team');
 const scope = require('./scope');
 const shipping = require('./shipping');
 const agentAudit = require('./agentAudit');
+const masterRules = require('./masterRules');
 const auditChain = require('../Audit/chain');
 const { inputsOf } = require('./taskInputs');
 const revert = require('./revert');
@@ -1030,6 +1031,41 @@ const saveWorkspacePolicy = async (req, res) => {
 
 exports.setPolicy = [agentsRefused(POLICY_EDIT_ACTION), saveWorkspacePolicy];
 exports.POLICY_EDIT_ACTION = POLICY_EDIT_ACTION;
+
+const MASTER_RULES_EDIT_ACTION = 'workspace.master_rules.edit';
+const MASTER_RULES_CHANGE = 'master_rules';
+
+/* GET /api/v2/agents/master-rules — what every agent of the workspace is held to, for its members, and whether the
+ * caller may change it. */
+exports.getMasterRules = async (req, res) => {
+    try {
+        const companyId = companyOf(req);
+        if (!companyId || !req.uid) return fail(res, 'Unauthorized.', 401);
+        const caller = await callerOf(req, companyId);
+        if (!caller.human || !(caller.member || caller.privileged)) return fail(res, 'Members only.', 403);
+        const rules = await masterRules.read(companyId);
+        return res.send({ status: true, statusText: 'Master rules fetched.', data: { ...rules, mayChange: !req.apiToken && canManageAgents(caller) } });
+    } catch (e) { logger.error(`getMasterRules: ${e.message}`); return fail(res, e.message, 500); }
+};
+
+/* An API token never changes them, whoever holds it: they are what hold every token's agent. */
+const saveMasterRules = async (req, res) => {
+    try {
+        const companyId = companyOf(req);
+        if (!companyId || !req.uid) return fail(res, 'Unauthorized.', 401);
+        if (req.apiToken) return fail(res, 'An API token cannot change the workspace\'s master rules.', 403);
+        const caller = await callerOf(req, companyId);
+        if (!canManageAgents(caller)) return fail(res, 'Owner/admin only.', 403);
+        const out = await masterRules.save(companyId, req.body, caller.actor.userId);
+        if (out.error) return fail(res, out.error, 400, { code: out.code || null });
+        await agentAudit.recordMasterRulesChange(companyId, caller.actor, { from: out.from, to: out.rules, ip: req.ip || '' });
+        socketEmitter.emit('update', { type: 'update', module: 'agent', companyId, data: { kind: MASTER_RULES_CHANGE }, updatedFields: { kind: MASTER_RULES_CHANGE }, actor: { kind: 'human' }, depth: 1 });
+        return res.send({ status: true, statusText: 'Master rules saved.', data: { ...out.rules, mayChange: true } });
+    } catch (e) { logger.error(`setMasterRules: ${e.message}`); return fail(res, e.message, 500); }
+};
+
+exports.setMasterRules = [agentsRefused(MASTER_RULES_EDIT_ACTION), saveMasterRules];
+exports.MASTER_RULES_EDIT_ACTION = MASTER_RULES_EDIT_ACTION;
 
 /* GET /api/v2/agents/team — the Team board (13h): people and agents, what each
  * is on right now, load for the week, PTO, and a composed standup. */

@@ -79,7 +79,7 @@ describe('5.6 a PC job is paid by the person\'s own plan', () => {
         expect((await call(ctrl.takeRun, req({ params: { id: String(run._id) }, body: { computerId: pc } }))).code).toBe(200);
         const handed = await call(ctrl.runPasses, req({ params: { id: String(run._id) }, body: { computerId: pc } }));
         expect(handed.code).toBe(200);
-        expect(Object.keys(handed.body.data).sort()).toEqual(['left', 'mcpUrl', 'passes']);
+        expect(Object.keys(handed.body.data).sort()).toEqual(['left', 'mcpUrl', 'passes', 'rules']);
         const done = await call(ctrl.runState, req({ params: { id: String(run._id) }, body: { computerId: pc, state: 'done', result: 'The intro is written.' } }));
         expect(done.code).toBe(200);
 

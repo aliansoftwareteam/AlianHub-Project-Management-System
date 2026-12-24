@@ -7,6 +7,8 @@ const accounts = require('./accounts');
 const { isAgent } = require('./actor');
 const projectLimits = require('./projectLimits');
 const directChanges = require('./directChanges');
+const actionChoices = require('./actionChoices');
+const masterRules = require('./masterRules');
 const taskTree = require('../Tasks/helpers/taskTree');
 
 // A project's own rule for agents, and the one function every agent write asks. It only holds an agent
@@ -158,6 +160,15 @@ const pausedFor = async (companyId, actor, params) => {
     return (await projectLimits.pausedAmong(companyId, await reachedBy(companyId, params))).length ? projectLimits.REASON.PAUSED : '';
 };
 
+/* What the workspace's master rules (./masterRules.js) hold an agent's write to, or null. A person's yes answers "Ask
+ * first" but not "Never": that limit is the workspace's own, and no approver lifts it. */
+const masterRuled = async (companyId, actor, action, approved) => {
+    const chosen = actionChoices.choiceFor({ name: actor.agentName || '' }, action, (await masterRules.read(companyId)).limits);
+    if (chosen.choice === actionChoices.CHOICE.NEVER) return { decision: DECISION.REFUSE, reason: chosen.reason, byRules: true };
+    if (chosen.choice === actionChoices.CHOICE.ASK && !approved) return { decision: DECISION.PROPOSE, reason: chosen.reason, byRules: true };
+    return null;
+};
+
 /* The state a task is in when the change takes its subtasks with it: a live task archived, an archived one restored. */
 const CARRIES_SUBTASKS_FROM = Object.freeze({ 'task.archive': taskTree.LIVE, 'task.restore': taskTree.ARCHIVED });
 
@@ -202,6 +213,8 @@ const ask = async ({ companyId, actor, action, params = {}, approved = false, st
     const given = params && typeof params === 'object' ? params : {};
     const paused = approved ? '' : await pausedFor(companyId, actor, given);
     if (paused) return { decision: DECISION.REFUSE, reason: paused, paused: true };
+    const ruled = await masterRuled(companyId, actor, entry.key, approved);
+    if (ruled) return ruled;
     if (entry.proposeOnly && !approved) return { decision: DECISION.PROPOSE, reason: REASON.PROPOSE_ONLY };
     const mayClose = STATUS_ACTIONS.has(entry.key) || CREATE_ACTIONS.has(entry.key);
     if (!mayClose && !isConnected(actor)) return act;

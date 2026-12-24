@@ -33,6 +33,7 @@ const REVISION_PROMOTED = 'agent.revision_promoted';
 const REVISION_ROLLED_BACK = 'agent.revision_rolled_back';
 const PROJECT_POLICY_CHANGED = 'agent.project_policy_changed';
 const WORKSPACE_POLICY_CHANGED = 'agent.workspace_policy_changed';
+const MASTER_RULES_CHANGED = 'agent.master_rules_changed';
 const BUDGET_CHANGED = 'agent.budget_changed';
 const ROLE_PLAYBOOK_CHANGED = 'agent.role_playbook_changed';
 const STANDING_APPROVAL_MADE = 'agent.standing_approval_made';
@@ -271,6 +272,16 @@ const recordWorkspacePolicyChange = async (companyId, actor, { from, to, ip }) =
     });
 };
 
+const recordMasterRulesChange = async (companyId, actor, { from, to, ip }) => {
+    const a = attribution(actor);
+    return writeQuietly(companyId, {
+        actorId: a.actorId, actorName: a.label, ip,
+        action: MASTER_RULES_CHANGED,
+        entityType: 'company', entityId: String(companyId),
+        meta: { ...baseMeta(actor), from, to },
+    });
+};
+
 const recordBudgetChange = async (companyId, actor, { from, to, ip }) => {
     const a = attribution(actor);
     return writeQuietly(companyId, {
@@ -347,8 +358,8 @@ const findById = async (companyId, auditId) => {
 };
 
 module.exports = {
-    ACTION_DONE, ACTION_REFUSED, ACTION_UNDONE, PROPOSAL_DECIDED, AGENT_CREATED, AGENT_DELETED, RUN_REVERTED, REVISION_PROMOTED, REVISION_ROLLED_BACK, PROJECT_POLICY_CHANGED, WORKSPACE_POLICY_CHANGED, BUDGET_CHANGED, STANDING_APPROVAL_MADE, STANDING_APPROVAL_ENDED, APPROVAL_REQUESTED, APPROVAL_DECIDED, STATE, AUDIT_UNAVAILABLE, AUDIT_UNMARKED,
+    ACTION_DONE, ACTION_REFUSED, ACTION_UNDONE, PROPOSAL_DECIDED, AGENT_CREATED, AGENT_DELETED, RUN_REVERTED, REVISION_PROMOTED, REVISION_ROLLED_BACK, PROJECT_POLICY_CHANGED, WORKSPACE_POLICY_CHANGED, MASTER_RULES_CHANGED, BUDGET_CHANGED, STANDING_APPROVAL_MADE, STANDING_APPROVAL_ENDED, APPROVAL_REQUESTED, APPROVAL_DECIDED, STATE, AUDIT_UNAVAILABLE, AUDIT_UNMARKED,
     AuditUnavailableError, AuditUnmarkedError,
-    openAction, applyAction, failAction, recordAction, recordRefusal, recordUndo, recordProposalDecision, recordAgentCreated, recordAgentDeleted, recordRunReverted, recordRevisionChange, recordApproval, recordProjectPolicyChange, recordWorkspacePolicyChange, recordBudgetChange, recordRolePlaybookChange, recordStandingApproval, markUndone, findById, findByIdempotencyKey,
+    openAction, applyAction, failAction, recordAction, recordRefusal, recordUndo, recordProposalDecision, recordAgentCreated, recordAgentDeleted, recordRunReverted, recordRevisionChange, recordApproval, recordProjectPolicyChange, recordWorkspacePolicyChange, recordMasterRulesChange, recordBudgetChange, recordRolePlaybookChange, recordStandingApproval, markUndone, findById, findByIdempotencyKey,
     undoneBefore, canRecordChange,
 };

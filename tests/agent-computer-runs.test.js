@@ -292,6 +292,49 @@ describe('what the agent brings to a job on the PC (task 139)', () => {
     });
 });
 
+describe('the workspace\'s master rules on a job (task 139)', () => {
+    const { dbCollections } = require('../Config/collections');
+    const masterRules = require('../Modules/Agents/masterRules');
+    const limitsWith = (over) => ({ ...masterRules.limitsOf(null), ...over });
+    const setRules = (stored) => mockDb.seed(dbCollections.COMPANIES, { _id: CID, agentPolicy: { masterRules: stored } });
+    const writerAs = (over) => Object.assign(mockDb.store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === AGENT_ID), over);
+    const passesOfJob = async () => {
+        const run = await queueRun();
+        await take(run._id, pcA);
+        return (await passes(run._id)).body.data;
+    };
+
+    it('carries no words and leaves every agent its files while the workspace has no rules', async () => {
+        const data = await passesOfJob();
+        expect(data.rules).toBe('');
+        expect(data.passes.map((pass) => pass.files)).toEqual(['self']);
+    });
+
+    it('carries the words after the line that puts them first, and the files limit for each agent', async () => {
+        setRules({ words: 'Never share client names.', limits: limitsWith({ files: 'never' }) });
+        const data = await passesOfJob();
+        expect(data.rules).toBe(`${masterRules.FIRST_LINE}\n\nNever share client names.`);
+        expect(data.passes[0].files).toBe('never');
+    });
+
+    it('keeps the stricter of the agent\'s own choice for files and the workspace\'s limit', async () => {
+        writerAs({ actionChoices: { read: 'self', files: 'never', read_apps: 'self', comment: 'ask', draft: 'ask', tasks: 'ask' } });
+        expect((await passesOfJob()).passes[0].files).toBe('never');
+        writerAs({ actionChoices: { read: 'self', files: 'self', read_apps: 'self', comment: 'ask', draft: 'ask', tasks: 'ask' } });
+        setRules({ words: '', limits: limitsWith({ files: 'ask' }) });
+        expect((await passesOfJob()).passes[0].files).toBe('ask');
+    });
+
+    it('makes no pass when the rules cannot be read', async () => {
+        const run = await queueRun();
+        await take(run._id, pcA);
+        const reading = jest.spyOn(masterRules, 'read').mockRejectedValueOnce(new Error('down'));
+        expect((await passes(run._id)).code).toBe(500);
+        reading.mockRestore();
+        expect(tokenRows()).toHaveLength(0);
+    });
+});
+
 describe('fitting texts to a share', () => {
     const { fitTo } = require('../Modules/Agents/agentAbilities');
 

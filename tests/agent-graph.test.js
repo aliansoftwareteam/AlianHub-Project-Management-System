@@ -178,6 +178,24 @@ describe('a run is a LangGraph thread', () => {
         expect(await checkpointOf(C, run)).toBeUndefined();
     });
 
+    it('at L2 the workspace\'s master rules hold a change the agent would make by itself (task 139)', async () => {
+        const { dbCollections } = require('../Config/collections');
+        const company = mockDb.seed(dbCollections.COMPANIES, { _id: C, agentPolicy: { masterRules: { words: '', limits: { tasks: 'ask' } } } });
+        planned([subtask('One')]);
+        const a = agent({ autonomy: 2 });
+        const asked = await execute(await start(a), a);
+        expect(actions.perform).not.toHaveBeenCalled();
+        expect(proposalRows()).toHaveLength(1);
+        expect(asked.status).not.toBe('done');
+
+        company.agentPolicy.masterRules.limits.tasks = 'never';
+        planned([subtask('Two')]);
+        await execute(await start(a), a);
+        expect(actions.perform).toHaveBeenCalledTimes(1);
+        expect(actions.perform.mock.calls[0][0].decision).toMatchObject({ decision: 'refuse', reason: expect.stringContaining('master rules say "Never"') });
+        expect(proposalRows()).toHaveLength(1);
+    });
+
     it('act hands perform the depth the run was triggered at, so its events land one deeper', async () => {
         planned([subtask('One')]);
         const a = agent({ autonomy: 2 });

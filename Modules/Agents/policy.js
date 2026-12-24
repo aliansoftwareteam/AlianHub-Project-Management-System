@@ -7,7 +7,8 @@ const actionChoices = require('./actionChoices');
 // decision, and the reason is written so a person reading the run can check it.
 // The never-list and allowedActions are absolute at every autonomy level. A
 // tainted run (taint.js) proposes its risky and out-of-project writes. The person's choice for the kind of action
-// (actionChoices.js) narrows all of it: "never" refuses, "ask" proposes a write and refuses a read.
+// (actionChoices.js), held to the workspace's master `limits` (masterRules.js), narrows all of it: "never" refuses,
+// "ask" proposes a write and refuses a read.
 
 const DECISION = Object.freeze({ ACT: 'act', PROPOSE: 'propose', REFUSE: 'refuse' });
 const SCOPES = Object.freeze(['task', 'project', 'workspace']);
@@ -35,7 +36,7 @@ const decide = (args) => {
     return { ...decided, decision: DECISION.PROPOSE, reason: require('./guestReach').REASON };
 };
 
-function decideByRules({ agent = {}, action, params = {}, rating = null, run = null, task = null, targetProjectId = null }) {
+function decideByRules({ agent = {}, action, params = {}, rating = null, run = null, task = null, targetProjectId = null, limits = null }) {
     const key = String(action || '');
     const out = (decision, reason) => ({ decision, reason, rating: isComplete(rating) ? { ...rating } : null });
     const refuse = (reason) => out(DECISION.REFUSE, reason);
@@ -52,7 +53,7 @@ function decideByRules({ agent = {}, action, params = {}, rating = null, run = n
 
     const check = registry.evaluate(key, { ...params, __proposal: true }, { allowedActions: allowed });
     if (!check.allowed) return refuse(check.reason);
-    const chosen = actionChoices.choiceFor(agent, key);
+    const chosen = actionChoices.choiceFor(agent, key, limits);
     if (chosen.choice === actionChoices.CHOICE.NEVER) return refuse(chosen.reason);
     if (!isComplete(rating)) return refuse(`${key} is not ready for agents to use yet.`);
 

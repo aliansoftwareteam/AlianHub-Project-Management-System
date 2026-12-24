@@ -305,6 +305,7 @@ const REFUSED_BY_THEIR_OWN_RULE = [
     'POST /api/v2/agents/proposals/:id/decline',
     'POST /api/v2/agents/proposals/:id/undo',
     'PUT /api/v2/agents/policy',
+    'PUT /api/v2/agents/master-rules',
     'PUT /api/v2/agents/project-policy/:projectId',
     'PUT /api/v2/agents/project-limits/:projectId',
     'DELETE /api/v2/agents/standing-approvals/:projectId/:id',

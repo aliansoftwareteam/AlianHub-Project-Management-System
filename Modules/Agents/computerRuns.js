@@ -242,12 +242,19 @@ const helpersOf = async (companyId, run, computerId, ownerId) => {
     return { working, left };
 };
 
-/* Each pass carries what its agent brings to the job, so the PC can put it in that agent's own instructions. */
-const withAbout = async (companyId, minted, agents) => {
+/* Each pass carries what its agent brings to the job, so the PC can put it in that agent's own instructions, and its
+ * choice for the files in the job's folder held to the workspace's master `limits`, which the PC's folder fence keeps. */
+const withAbout = async (companyId, minted, agents, limits) => {
     const abilities = require('./agentAbilities');
+    const actionChoices = require('./actionChoices');
     const library = await abilities.libraryOf(companyId).catch(() => new Map());
+    const byId = new Map(agents.map((agent) => [String(agent._id), agent]));
     const abouts = new Map(await Promise.all(agents.map(async (agent) => [String(agent._id), await abilities.aboutOf(companyId, agent, library)])));
-    return minted.map((pass) => ({ ...pass, about: abouts.get(String(pass.agentId)) || null }));
+    return minted.map((pass) => ({
+        ...pass,
+        about: abouts.get(String(pass.agentId)) || null,
+        files: actionChoices.stricterOf(actionChoices.storedChoice(byId.get(String(pass.agentId)), actionChoices.KIND.FILES), limits[actionChoices.KIND.FILES]),
+    }));
 };
 
 const passes = async (companyId, { ownerId, runId, computerId, sessionId, now = new Date() }) => {
@@ -257,11 +264,13 @@ const passes = async (companyId, { ownerId, runId, computerId, sessionId, now = 
     const agent = await runs.getAgent(companyId, mine.run.agentId);
     if (!agent) return { error: 'The run\'s agent was deleted.', status: 409 };
     const helpers = await helpersOf(companyId, mine.run, mine.computerId, ownerId);
+    const rules = await require('./masterRules').read(companyId);
     const minted = await runPasses.mint(companyId, {
         run: mine.run, agents: [{ agent, role: runPasses.ROLE.LEAD }, ...helpers.working], ownerId, computerName: await nameOfComputer(companyId, mine.computerId), now,
     });
     const mcpUrl = `${String(process.env.APIURL || '').replace(/\/$/, '')}/mcp?companyId=${companyId}`;
-    return { passes: await withAbout(companyId, minted, [agent, ...helpers.working.map((member) => member.agent)]), mcpUrl, left: helpers.left };
+    const passed = await withAbout(companyId, minted, [agent, ...helpers.working.map((member) => member.agent)], rules.limits);
+    return { passes: passed, mcpUrl, left: helpers.left, rules: require('./masterRules').textOf(rules) };
 };
 
 const dateOf = (value) => {
