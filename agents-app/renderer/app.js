@@ -181,9 +181,16 @@
     showMessage(byId('rename-error'), renaming ? state.renameError : null);
   };
 
-  const isLeadAgent = (agent) => String((agent && agent.role) || '').toLowerCase() === 'lead';
+  /* AlianHub rarely sets an agent's own role, so an agent that leads one of your teams is a lead in every list too. */
+  const teamLeads = () => teamList().flatMap((team) => (team.agents || []).filter((member) => member.role === 'lead').concat(team.leadId ? [{ _id: team.leadId }] : []));
 
-  const isLeadName = (name) => Boolean(name) && agentList().some((agent) => agent.name === name && isLeadAgent(agent));
+  const isLeadAgent = (agent) => {
+    if (String((agent && agent.role) || '').toLowerCase() === 'lead') return true;
+    const id = idOf(agent);
+    return Boolean(id) && teamLeads().some((member) => idOf(member) === id);
+  };
+
+  const isLeadName = (name) => Boolean(name) && (agentList().some((agent) => agent.name === name && isLeadAgent(agent)) || teamLeads().some((member) => member.name === name));
 
   /* A screen that only has a name still draws a lead in the lead's blue. */
   const avatarNode = (name, { lead = false, size = '', icon = '', tone = '', mood = 'ready', live = false, look = null, wake = 0 } = {}) => {

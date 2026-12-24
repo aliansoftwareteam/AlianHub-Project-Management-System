@@ -444,3 +444,43 @@ describe('faces in the tray window and the pop-up', () => {
         expect(classesOf(fromHelper.byId('popup-face').firstChild)).toContain(`bot--${Faces.lookOf('Writer').colour}`);
     });
 });
+
+describe('a team\'s lead is blue in every list', () => {
+    /* The shapes AlianHub sends: an agent's own role is usually empty, and the team names its lead. */
+    const MAYA = '6f00000000000000000000a1';
+    const RAVI = '6f00000000000000000000a2';
+    const serverState = () => ({
+        ...STATE,
+        jobs: { phase: 'idle' },
+        agents: { phase: 'ok', list: [
+            { _id: MAYA, name: 'Maya', role: null, description: 'Plans the website work', on: true, heldBack: null, mine: true },
+            { _id: RAVI, name: 'Ravi', role: null, description: 'Writes the pages', on: true, heldBack: null, mine: true },
+        ] },
+        teams: { phase: 'ok', list: [{
+            _id: '6f00000000000000000000b1', name: 'Website', leadId: MAYA, helperIds: [RAVI], openJobs: 0,
+            agents: [{ _id: MAYA, name: 'Maya', role: 'lead', heldBack: null }, { _id: RAVI, name: 'Ravi', role: 'helper', heldBack: null }],
+        }] },
+    });
+
+    it('draws the agent who leads a team blue in Your agents too, and its helpers in their own colour', async () => {
+        const handlers = {};
+        const agents = new Proxy({}, {
+            get: (target, name) => {
+                if (typeof name !== 'string' || name === 'then') return undefined;
+                return (...args) => {
+                    if (name === 'state') return Promise.resolve(serverState());
+                    if (name.startsWith('on')) { handlers[name] = args[0]; return undefined; }
+                    return Promise.resolve(null);
+                };
+            },
+        });
+        const ui = loadRenderer({ agents });
+        await ui.settle();
+        const faceIn = (card) => card.querySelectorAll('.bot')[0];
+        const cards = ui.byId('agents-grid').querySelectorAll('.agent');
+        expect(cards.map((card) => card.querySelectorAll('.agent__name')[0].textContent)).toEqual(['Maya', 'Ravi']);
+        expect(classesOf(faceIn(cards[0]))).toContain('bot--blue');
+        expect(classesOf(faceIn(cards[1]))).not.toContain('bot--blue');
+        expect(classesOf(faceIn(cards[1]))).toContain(`bot--${Faces.lookOf('Ravi').colour}`);
+    });
+});
