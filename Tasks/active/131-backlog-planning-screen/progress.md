@@ -86,3 +86,4 @@ None.
   - Open work in a completed sprint is no longer lost to sight. **Completed sprints** says how many open tasks a sprint holds (a finished task opened again, or one added there earlier) and **Move to backlog** brings them back.
   - A form, an inbox, a repeat, an import or an automation that still names a completed sprint now files its new task in the backlog. A person adding one there is still refused.
   - The name offered for the next sprint goes on from the last completed one, archived or not. It had started again at "Sprint 1" once no sprint was open.
+  - The close dialog and the header of a sprint count the points done out of all the sprint holds. They had counted them out of the points at the start, so work added later could show as "16 of 11".

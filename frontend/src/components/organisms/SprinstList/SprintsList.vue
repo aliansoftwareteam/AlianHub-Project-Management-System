@@ -35,7 +35,7 @@
             </div>
 
             <div class="spr__actions">
-                <span v-if="showSprintProgress" class="ah-mono spr__pts">{{ $t('Members.sprint_points', { done: donePoints, total: committedPoints }) }}</span>
+                <span v-if="showSprintProgress" class="ah-mono spr__pts">{{ $t('Members.sprint_points', { done: donePoints, total: totalPoints }) }}</span>
 
                 <template v-if="$route?.query?.tab !== 'Calendar'">
                     <button
@@ -519,17 +519,13 @@ const sprintWindow = computed(() => {
     return from && to ? `${from}–${to}` : '';
 });
 
-// Committed vs done, read from the same preview the close step uses so the header
+// Done out of all the sprint holds, work added after the start included, read from the same preview the close step uses so the header
 // and the close decision can never disagree. Paged task lists on the client would.
 const sprintPlan = ref(null);
 const donePoints = computed(() => sprintPlan.value?.done?.points || 0);
-const committedPoints = computed(() => {
-    const committed = Number(sprintPlan.value?.commitment?.points);
-    if (Number.isFinite(committed) && committed > 0) return committed;
-    return (sprintPlan.value?.done?.points || 0) + (sprintPlan.value?.notDone?.points || 0);
-});
-const showSprintProgress = computed(() => !!sprintPlan.value && committedPoints.value > 0);
-const progressPercent = computed(() => (committedPoints.value ? Math.min(100, Math.round((donePoints.value / committedPoints.value) * 100)) : 0));
+const totalPoints = computed(() => donePoints.value + (sprintPlan.value?.notDone?.points || 0));
+const showSprintProgress = computed(() => !!sprintPlan.value && totalPoints.value > 0);
+const progressPercent = computed(() => (totalPoints.value ? Math.min(100, Math.round((donePoints.value / totalPoints.value) * 100)) : 0));
 
 const loadSprintPlan = () => {
     if (!canRunScrum.value || !['active', 'overdue'].includes(scrumState.value) || !props.sprint?.id) return;
