@@ -17,6 +17,7 @@ jest.mock('../Modules/AICore/usage', () => ({ checkConfiguredModelPriced: () => 
 jest.mock('../Modules/Knowledge/ingest/events', () => ({ publishCommentChanged: jest.fn(), publishGuideSaved: jest.fn() }));
 
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const socketEmitter = require('../event/socketEventEmitter');
 const world = require('./fixtures/accessWorld');
 const ctrl = require('../Modules/Agents/controller');
 const skillsCtrl = require('../Modules/Agents/skillsController');
@@ -27,7 +28,7 @@ const codeSkills = require('../Modules/Agents/skills');
 const words = require('../Modules/Agents/skills/wordsSkill');
 const { agentSkillsSchema } = require('../utils/mongo-handler/createSchema');
 
-const { CID, OWNER, ADMIN, INSIDER } = world;
+const { CID, OWNER, ADMIN, INSIDER, OUTSIDER } = world;
 const { seed, rows } = world.create(mockDb);
 
 const res = () => { const r = { code: 200, body: null }; r.status = (c) => { r.code = c; return r; }; r.send = (b) => { r.body = b; return r; }; r.json = r.send; return r; };
@@ -43,6 +44,7 @@ const PLAN = { form: 'words', name: 'Plan the week', description: 'Use when some
 const write = (uid, body = PLAN) => call(skillsCtrl.createSkill, req(uid, { body }));
 const skillRow = (key) => rows(SCHEMA_TYPE.AGENT_SKILLS).find((row) => row.key === key);
 const fakeToken = () => `ghp_${'a1'.repeat(18)}`;
+const told = () => socketEmitter.emit.mock.calls.filter(([event, sent]) => event === 'update' && sent.module === 'agent' && sent.data.kind === 'skills').map(([, sent]) => sent);
 
 const makeAgent = (uid, body) => call(ctrl.createAgent, req(uid, { body: { name: 'Planner', autonomy: 1, spendCapUsd: 5, ...body } }));
 const agentRow = (id) => rows(SCHEMA_TYPE.AGENTS).find((row) => String(row._id) === String(id));
@@ -272,5 +274,27 @@ describe('a words skill runs only on a PC', () => {
         grant('ai_skills', true);
         await write(INSIDER, { ...PLAN, name: 'Waiting plan' });
         expect(await abilities.instructionsOf(CID, 'waiting-plan')).toBeNull();
+    });
+});
+
+describe('the live notice of a skill change', () => {
+    it('tells the web and the desktop app when a skill is written, changed, approved, declined or retired, naming only its key', async () => {
+        grant('ai_skills', true);
+        await write(OWNER);
+        await call(skillsCtrl.updateSkill, req(OWNER, { params: { key: 'plan-the-week' }, body: { name: 'Plan the week ahead' } }));
+        await write(INSIDER, { ...PLAN, name: 'Waiting plan' });
+        await call(skillsCtrl.decideSkill(false), req(OWNER, { params: { key: 'waiting-plan' }, body: { reason: 'Say which week.' } }));
+        await write(INSIDER, { ...PLAN, name: 'Second plan' });
+        await call(skillsCtrl.decideSkill(true), req(ADMIN, { params: { key: 'second-plan' } }));
+        await call(skillsCtrl.retireSkill, req(OWNER, { params: { key: 'plan-the-week' } }));
+        expect(told().map((sent) => sent.data.key)).toEqual(['plan-the-week', 'plan-the-week', 'waiting-plan', 'waiting-plan', 'second-plan', 'second-plan', 'plan-the-week']);
+        expect(told()[0]).toMatchObject({ companyId: CID, data: { kind: 'skills' } });
+        expect(Object.keys(told()[0].data).sort()).toEqual(['key', 'kind']);
+    });
+
+    it('says nothing when a save is refused', async () => {
+        await write(OUTSIDER);
+        await write(OWNER, { ...PLAN, name: '' });
+        expect(told()).toHaveLength(0);
     });
 });

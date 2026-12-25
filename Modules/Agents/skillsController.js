@@ -1,5 +1,6 @@
 const { tenantOf, TenantError } = require('../../Config/tenant');
 const logger = require('../../Config/loggerConfig');
+const socketEmitter = require('../../event/socketEventEmitter');
 const { callerOf, canManageAgents, agentRightsOf, REFUSAL } = require('./access');
 const skillRecord = require('./skillRecord');
 const agentApproval = require('./agentApproval');
@@ -27,6 +28,13 @@ const skillWriter = async (req, res, companyId) => {
     if (!caller.human || !rights.writeSkills) { fail(res, REFUSAL.SKILLS, 403); return null; }
     return caller;
 };
+
+const SKILLS_CHANGE = 'skills';
+
+/* Only the fact of the change: the web and the desktop app read the library again, which decides what each may see. */
+const tellSkillsChanged = (companyId, key) => socketEmitter.emit('update', {
+    type: 'update', module: 'agent', companyId: String(companyId), data: { kind: SKILLS_CHANGE, key: String(key || '') }, updatedFields: { kind: SKILLS_CHANGE }, actor: { kind: 'human' }, depth: 1,
+});
 
 const ownsSkill = (caller, doc) => caller.privileged || (Boolean(doc) && String(doc.createdBy || '') === String(caller.actor.userId));
 
@@ -108,6 +116,7 @@ exports.createSkill = async (req, res) => {
             await agentApproval.audit(companyId, actor, { entityType: 'agent_skill', entityId: saved.key, name: saved.name, ip: req.ip || '' });
             await agentApproval.notifyRequested(companyId, agentApproval.KIND.SKILL, { _id: saved.key, name: saved.name }, { actor });
         }
+        tellSkillsChanged(companyId, saved.key);
         return res.status(201).send({ status: true, statusText: asks ? 'Skill saved. It waits for an Owner or an Admin to approve it.' : 'Skill created.', data: saved });
     } catch (e) { return failWith(res, e); }
 };
@@ -128,6 +137,7 @@ exports.updateSkill = async (req, res) => {
             await agentApproval.audit(companyId, caller.actor, { entityType: 'agent_skill', entityId: saved.key, name: saved.name, ip: req.ip || '' });
             await agentApproval.notifyRequested(companyId, agentApproval.KIND.SKILL, { _id: saved.key, name: saved.name }, { actor: caller.actor });
         }
+        tellSkillsChanged(companyId, saved.key);
         return res.send({ status: true, statusText: asks ? 'Your change waits for an Owner or an Admin to approve it.' : 'Skill updated.', data: saved });
     } catch (e) { return failWith(res, e); }
 };
@@ -145,6 +155,7 @@ exports.decideSkill = (approve) => async (req, res) => {
         const named = { _id: out.skill.key, name: out.skill.name };
         await agentApproval.audit(companyId, actor, { decision: approve ? 'approved' : 'declined', entityType: 'agent_skill', entityId: out.skill.key, name: out.skill.name, reason, ip: req.ip || '' });
         await agentApproval.notifyDecided(companyId, agentApproval.KIND.SKILL, named, { actor, to: out.requestedBy, approved: approve, reason });
+        tellSkillsChanged(companyId, out.skill.key);
         return res.send({ status: true, statusText: approve ? 'Skill approved.' : 'Skill declined.', data: out.skill });
     } catch (e) { return failWith(res, e); }
 };
@@ -171,6 +182,7 @@ exports.retireSkill = async (req, res) => {
         if (!ownsSkill(caller, await skillRecord.findData(companyId, req.params.key))) return fail(res, REFUSAL.OWN_SKILL, 403);
         const saved = await skillRecord.retireSkill(companyId, req.params.key);
         if (!saved) return fail(res, 'Skill not found.', 404);
+        tellSkillsChanged(companyId, saved.key);
         return res.send({ status: true, statusText: 'Skill retired.', data: saved });
     } catch (e) { return failWith(res, e); }
 };

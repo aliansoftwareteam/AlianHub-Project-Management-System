@@ -86,6 +86,12 @@ describe('the live agents signal', () => {
         expect(theirs).not.toHaveBeenCalled();
     });
 
+    it('tells of a change to the skill library, to that company alone and without its words', async () => {
+        await relay(change({ kind: 'skills', key: 'plan-the-week' }));
+        expect(mine).toHaveBeenCalledWith(EVENT, { kind: 'skills' });
+        expect(theirs).not.toHaveBeenCalled();
+    });
+
     it('says nothing for spend, revisions, schedules, alerts and a project\'s limits, which the project relay tells', async () => {
         await relay(change({ kind: 'limits' }));
         await relay(change({ kind: 'agent', agentId: 'a1', spendMonth: { usd: 3 }, paused: false }));
