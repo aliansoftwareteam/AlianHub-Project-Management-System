@@ -1,7 +1,7 @@
 ---
 id: 141
 title: AlianHub Agents — write a skill in the app
-status: backlog
+status: active
 priority: medium
 depends_on: [139]
 created: 2026-12-24
