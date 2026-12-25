@@ -109,11 +109,11 @@ test.describe('sprint capacity', () => {
         for (const [tab, line, fold] of [['ProjectListView', '.lv2__sprint', '.lv2__sprint-head'], ['Calendar', '.sprint', '.spr__id']]) {
             await page.goto(`/#/${state.companyId}/project/${project._id}/f/${folder._id}?tab=${tab}`);
             const own = page.locator(line).filter({ has: page.locator(fold, { hasText: sprint.name }) });
-            await expect(own.locator(fold)).toBeVisible();
-            if (!await chip(own).count()) {
-                await expect(chip(page)).toHaveCount(0);
-                await own.locator(fold).click();
-            }
+            /* The lists are drawn again while the page loads, which can fold the one just opened. */
+            await expect(async () => {
+                if (!await chip(own).count()) await own.locator(fold).click({ timeout: 5000 });
+                await expect(chip(own)).toHaveCount(1, { timeout: 5000 });
+            }).toPass();
             await expect(chip(page)).toHaveCount(1);
             await expect(chip(own)).toHaveText(/75h of 64h\s*11h over/);
             await chip(own).click();
