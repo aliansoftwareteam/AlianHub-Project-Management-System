@@ -74,6 +74,10 @@
                     </span>
                 </span>
 
+                <span v-if="oneOfSeveral && sprint.isExpanded && !sprint.isFolder" @click.stop>
+                    <ListCapacity :project="project" :sprint="sprint" :archived-view="Boolean(showArchiveVar)" @run="runListEntry" />
+                </span>
+
                 <button
                     v-if="canRunScrum && (scrumState === 'active' || scrumState === 'overdue')"
                     type="button"
@@ -325,6 +329,7 @@ import { listMenuEntries } from "@/views/Projects/composables/listMenu"
 import { useGoalLinking } from "@/views/Goals/goalLinking"
 import SprintStateChip from "@/components/molecules/SprintScrum/SprintStateChip.vue"
 import SprintSetupModal from "@/components/molecules/SprintScrum/SprintSetupModal.vue"
+import ListCapacity from "@/components/molecules/SprintScrum/ListCapacity.vue"
 import CloseSprintStep from "./CloseSprintStep.vue"
 import CalendarViewComponent from '@/views/Projects/ProjectCalendarView/CalendarViewComponent.vue';
 import Skelaton from "@/components/atom/Skelaton/AiSkelaton.vue"
@@ -391,7 +396,9 @@ const props = defineProps({
     sprint: Object,
     groupType: Number,
     commonDateFormatForDate: String,
-    calendarDate: Number
+    calendarDate: Number,
+    /* The page header speaks for a list shown alone, so only one of several gives its capacity here. */
+    oneOfSeveral: Boolean
 })
 
 // ─── Sprint hours: Planned, Logged, Overdue ─────────────────────────────────────

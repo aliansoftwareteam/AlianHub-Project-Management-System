@@ -1,7 +1,7 @@
 /* eslint-env browser */
 const AxeBuilder = require('@axe-core/playwright').default;
 const { test, expect, asRole } = require('../support/test');
-const { createList, createProject, createTask, uniqueSuffix } = require('../support/fixtures');
+const { createFolder, createList, createProject, createTask, uniqueSuffix } = require('../support/fixtures');
 const { fadesFinished, skipFirstRun } = require('../support/pages');
 const { newMember } = require('../support/twoPeople');
 
@@ -26,17 +26,19 @@ const estimate = async ({ state, owner, project, task, hours }) => ok(await owne
 }), 'estimate');
 
 /* A planned sprint of ten working days in January, with `hours` of work for one person who is away for two of them. */
-async function sprintWithWork({ state, owner, person, hours, label = 'Capacity' }) {
+async function sprintWithWork({ state, owner, person, hours, label = 'Capacity', inFolder = false }) {
     const suffix = uniqueSuffix();
     const project = await createProject(owner.api, { name: `${label} ${suffix}`, assigneeIds: [owner.uid, person.userId], createdBy: owner.uid });
     const name = `Sprint ${suffix}`;
-    const list = await createList(owner.api, { project, name, user: { id: owner.uid, Employee_Name: 'Owner' } });
+    const user = { id: owner.uid, Employee_Name: 'Owner' };
+    const folder = inFolder ? await createFolder(owner.api, { project, name: `Launch ${suffix}`, user }) : undefined;
+    const list = await createList(owner.api, { project, name, user, folder });
     const sprint = { ...list, _id: String(list._id || list.id), name };
     ok(await owner.api.post('/api/v2/sprints/scrum', { sprintId: sprint._id, isScrum: true, ...DATES }), 'dates');
     ok(await owner.api.post('/api/v1/pto', { userId: person.userId, status: 'approved', startDate: '2026-01-07', endDate: '2026-01-08', hoursPerDay: 9 }), 'time off');
     const task = await createTask(owner.api, { project, sprint, name: `Checkout ${suffix}`, user: state.users.owner, companyOwnerId: owner.uid, assigneeIds: [person.userId] });
     await estimate({ state, owner, project, task, hours });
-    return { project, sprint, task: { ...task, TaskName: `Checkout ${suffix}` }, url: `/#/${state.companyId}/project/${project._id}/s/${sprint._id}` };
+    return { project, folder, sprint, task: { ...task, TaskName: `Checkout ${suffix}` }, url: `/#/${state.companyId}/project/${project._id}/s/${sprint._id}` };
 }
 
 const chip = (page) => page.locator('[data-test="capacity-chip"]');
@@ -95,6 +97,31 @@ test.describe('sprint capacity', () => {
 
         await estimate({ state, owner, project, task: { ...task, sprintId: sprint._id }, hours: 60 });
         await expect(chip(card)).toHaveText(/60h of 64h\s*4h free/);
+    });
+
+    test('a folder of several lists gives the capacity on the line of the open sprint alone, in the List view and on the Calendar', async ({ page, state, loginAs }) => {
+        const { owner, member } = await newMember({ state, loginAs, firstName: 'Ravi' });
+        const { project, folder, sprint } = await sprintWithWork({ state, owner, person: member, hours: 75, inFolder: true });
+        await createList(owner.api, { project, name: `Ideas ${uniqueSuffix()}`, user: { id: owner.uid, Employee_Name: 'Owner' }, folder });
+        const reads = [];
+        page.on('request', (request) => { if (request.url().includes('/sprints/capacity?')) reads.push(request.url()); });
+
+        for (const [tab, line, fold] of [['ProjectListView', '.lv2__sprint', '.lv2__sprint-head'], ['Calendar', '.sprint', '.spr__id']]) {
+            await page.goto(`/#/${state.companyId}/project/${project._id}/f/${folder._id}?tab=${tab}`);
+            const own = page.locator(line).filter({ has: page.locator(fold, { hasText: sprint.name }) });
+            await expect(own.locator(fold)).toBeVisible();
+            if (!await chip(own).count()) {
+                await expect(chip(page)).toHaveCount(0);
+                await own.locator(fold).click();
+            }
+            await expect(chip(page)).toHaveCount(1);
+            await expect(chip(own)).toHaveText(/75h of 64h\s*11h over/);
+            await chip(own).click();
+            await expect(panel(page).locator('[data-test="capacity-team"]')).toContainText('75h of 64h');
+            await page.keyboard.press('Escape');
+            await expect(panel(page)).toHaveCount(0);
+        }
+        expect(new Set(reads.map((url) => new URL(url).searchParams.get('sprintId')))).toEqual(new Set([sprint._id]));
     });
 
     test('starting an over-full sprint warns, and starts only when told to', async ({ page, state, loginAs }) => {

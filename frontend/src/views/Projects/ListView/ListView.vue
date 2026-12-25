@@ -30,6 +30,7 @@
                     v-for="(sprint, index) in groupedTasks"
                     :key="sprint?.id"
                     :sprint="sprint"
+                    :oneOfSeveral="groupedTasks.length > 1"
                     :groupType="grouped"
                     :commonDateFormatForDate="commonDateFormatForDate"
                     :style="{marginBottom: index === groupedTasks.length - 1 ? '0px' : '15px', marginTop: index === 0 ? '15px' : '0px'}"
@@ -84,7 +85,8 @@
                             <span class="lv2__sprint-name">{{ sprint.name }}</span>
                             <span class="lv2__sprint-meta" :title="$t('List.sprint_total_hint')">{{ sprintCount(sprint) }}</span>
                         </button>
-                        <ListMenu v-if="project?._id && sprint?.id && !sprint.isFolder" :project="project" :sprint="sprint" :archived-view="Boolean(showArchived)" />
+                        <ListMenu v-if="project?._id && sprint?.id && !sprint.isFolder" :ref="(menu) => { listMenus[sprint.id] = menu; }" :project="project" :sprint="sprint" :archived-view="Boolean(showArchived)" />
+                        <ListCapacity v-if="sprint.isExpanded && !sprint.isFolder" :project="project" :sprint="sprint" :archived-view="Boolean(showArchived)" @run="listMenus[sprint.id]?.run($event)" />
                         </div></div>
 
                         <template v-if="sprint.isExpanded">
@@ -171,6 +173,7 @@ import Skelaton from "@/components/atom/Skelaton/Skelaton.vue"
 import UpgradePlan from '@/components/atom/UpgradYourPlanComponent/UpgradYourPlanComponent.vue';
 import ListGroup from './ListGroup.vue';
 import ListMenu from '@/components/molecules/ListMenu/ListMenu.vue';
+import ListCapacity from '@/components/molecules/SprintScrum/ListCapacity.vue';
 import ListBulkBar from './ListBulkBar.vue';
 import CreateTask from '@/components/atom/CreateTask/CreateTask.vue';
 import isEqual from 'lodash/isEqual';
@@ -302,6 +305,7 @@ const noSearchResult = require("@/assets/images/svg/No-Search-Result.svg");
 
 const groupedTasks = ref([]);
 const expandedSprint = ref("");
+const listMenus = {};
 const initialDate = ref(0);
 const isLoading = ref(false);
 const creatingFirstTask = ref(false);

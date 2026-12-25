@@ -438,7 +438,7 @@ describe('the capacity in the project header', () => {
             'projectData/sprints': () => ({ [PROJECT._id]: [sprint] }), 'projectData/folders': () => ({}), 'projectData/tasks': () => ({}),
             'settings/selectedCompany': () => ({ planFeature: { timeEstimateProjectApp: estimates } }), 'settings/companyUsers': () => []
         } });
-        const wrapper = shallowMount(ProjectHeader, { props: { project: PROJECT, sprint }, global: { plugins: [i18n, store], stubs: { RouterLink: true } } });
+        const wrapper = shallowMount(ProjectHeader, { props: { project: PROJECT, sprint }, global: { plugins: [i18n, store], stubs: { RouterLink: true, ListCapacity: false } } });
         await flushPromises();
         return wrapper.findComponent(SprintCapacityChip).exists();
     };

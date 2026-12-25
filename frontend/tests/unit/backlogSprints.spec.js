@@ -2,13 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
 
-const { apiRequest, rights, features, toastError, create, updatePoints, commit } = vi.hoisted(() => ({
-    apiRequest: vi.fn(), rights: { value: () => true }, features: { timeEstimateProjectApp: true }, toastError: vi.fn(), create: vi.fn(), updatePoints: vi.fn(), commit: vi.fn(),
+const { apiRequest, rights, toastError, create, updatePoints, commit } = vi.hoisted(() => ({
+    apiRequest: vi.fn(), rights: { value: () => true }, toastError: vi.fn(), create: vi.fn(), updatePoints: vi.fn(), commit: vi.fn(),
 }));
 vi.mock('@/services', () => ({ apiRequest }));
 vi.mock('@/utils/TaskOperations', () => ({ default: { create, updatePoints } }));
-vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [], 'settings/companyUsers': [], 'settings/getSocketInstance': null, 'projectData/sprints': {}, 'settings/selectedCompany': { planFeature: features } }, state: {}, commit }) }));
-vi.mock('@/components/molecules/SprintScrum/SprintCapacityPanel.vue', () => ({ __esModule: true, default: { props: ['project', 'sprint'], emits: ['close'], template: '<button class="panel" @click="$emit(\'close\')">{{ sprint.name }} {{ project._id }}</button>' } }));
+vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [], 'settings/companyUsers': [], 'settings/getSocketInstance': null, 'projectData/sprints': {} }, state: {}, commit }) }));
 vi.mock('vue-toast-notification', () => ({ useToast: () => ({ error: toastError }) }));
 vi.mock('vue-i18n', async (original) => ({ ...(await original()), useI18n: () => ({ t: (...args) => enText(...args) }) }));
 vi.mock('@/composable', () => ({
@@ -34,7 +33,6 @@ const posted = (part) => apiRequest.mock.calls.filter(([method, url]) => method 
 const open = async () => {
     apiRequest.mockImplementation((method, url) => {
         const ok = (data) => Promise.resolve({ data: { status: true, data: structuredClone(data) } });
-        if (url.includes('/sprints/capacity')) return ok(answers.capacity(url));
         if (url.includes('/planning/tasks')) return ok(url.includes('sprintId=b1') ? { items: [task], total: 1, hasMore: false } : { items: [], total: 0, hasMore: false });
         if (url.includes('/planning')) return ok(plan);
         if (url.endsWith('/sprints/scrum')) return answers.scrum();
@@ -56,9 +54,7 @@ beforeEach(() => {
         canListTasks: true, pace: 28, suggestedNext: { name: 'Sprint 9', startDate: new Date(2026, 11, 28), lengthDays: 14 },
         backlog: section('b1', 'Backlog', 'none', { isBacklog: true, totals: totals(1, 3) }), sources: [], sprints: [section('s1', 'Sprint 8', 'planned', { totals: totals(5, 34) })],
     };
-    features.timeEstimateProjectApp = true;
     answers = {
-        capacity: () => ({ scope: 'team', withoutEstimate: 0, team: { assignedMinutes: 75 * 60, availableMinutes: 64 * 60, overMinutes: 11 * 60, peopleOver: 1 }, people: [] }),
         list: () => Promise.resolve({ data: { status: true, data: { _id: 'l9', name: 'Sprint 9' } } }),
         scrum: () => Promise.resolve({ data: { status: true, data: { _id: 'l9', name: 'Sprint 9', isScrum: true } } }),
     };
@@ -112,50 +108,6 @@ describe('"New sprint"', () => {
         rights.value = () => false;
         await open();
         expect([wrapper.find('.bv__new').exists(), wrapper.find('.pa').exists()]).toEqual([false, false]);
-    });
-});
-
-describe('the capacity of a sprint', () => {
-    const dated = { startDate: '2026-01-05T00:00:00.000Z', endDate: '2026-01-16T23:59:59.999Z' };
-    const chip = () => wrapper.find('[data-section="s1"] [data-test="capacity-chip"]');
-    const reads = () => apiRequest.mock.calls.filter(([, url]) => url.includes('/sprints/capacity')).length;
-
-    it('is on its card as in the header of the sprint, and opens the same panel', async () => {
-        Object.assign(plan.sprints[0], dated);
-        await open();
-        expect(chip().text()).toMatch(/75h of 64h\s*11h over/);
-        await chip().trigger('click');
-        await vi.waitFor(() => expect(wrapper.find('.panel').text()).toBe('Sprint 8 p1'));
-        await wrapper.find('.panel').trigger('click');
-        expect(wrapper.find('.panel').exists()).toBe(false);
-    });
-
-    it('is not read again when only the screen changes', async () => {
-        Object.assign(plan.sprints[0], dated);
-        await open();
-        const before = reads();
-        await wrapper.find('[data-section="s1"] .bv__fold').trigger('click');
-        await new Promise((resolve) => { setTimeout(resolve, 700); });
-        expect([before, reads()]).toEqual([1, 1]);
-    });
-
-    it('asks a lead for the dates it needs, and nobody else', async () => {
-        await open();
-        expect(wrapper.find('[data-test="capacity-set-dates"]').exists()).toBe(true);
-        await wrapper.find('[data-test="capacity-set-dates"]').trigger('click');
-        expect(wrapper.html()).toContain('sprint-setup-modal');
-        wrapper.unmount();
-        rights.value = () => false;
-        await open();
-        expect(wrapper.find('[data-test="capacity-set-dates"]').exists()).toBe(false);
-        expect(reads()).toBe(0);
-    });
-
-    it('is left out for a company without time estimates', async () => {
-        Object.assign(plan.sprints[0], dated);
-        features.timeEstimateProjectApp = false;
-        await open();
-        expect([chip().exists(), reads()]).toEqual([false, 0]);
     });
 });
 

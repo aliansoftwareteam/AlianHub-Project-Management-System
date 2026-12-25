@@ -132,7 +132,7 @@ If someone has more work than time, AlianHub tells you who before the sprint sta
 
 ### Check that a sprint fits
 
-A planned or running sprint with dates shows whether its work fits the team's time, beside its dates at the top of the page and on its card in the **Backlog** view: "139h of 144h" and "1 person over". Select it to open the capacity panel.
+A planned or running sprint with dates shows whether its work fits the team's time, beside its dates at the top of the page, on its line when a folder or project shows several lists, and on its card in the **Backlog** view: "139h of 144h" and "1 person over". Select it to open the capacity panel.
 
 | In the panel | What it tells you |
 |---|---|
