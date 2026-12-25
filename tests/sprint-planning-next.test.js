@@ -79,6 +79,11 @@ describe('the suggested sprint', () => {
         expect(suggestedSprint([early, planned], {}, now).startDate.toISOString()).toBe('2026-12-28T00:00:00.000Z');
     });
 
+    it('goes on from a completed sprint, which is archived', async () => {
+        mockDb.seed(SPRINTS, { _id: id(7), name: 'Sprint 7', projectId: P_OPEN, deletedStatusKey: 2, isScrum: true, state: 'closed', endDate: day(20) });
+        expect((await plan()).suggestedNext.name).toBe('Sprint 8');
+    });
+
     it('comes with the plan and does not tell of a sprint the person cannot see', async () => {
         mockDb.seed(SPRINTS, { _id: id(1), name: 'Secret 4', projectId: P_OPEN, deletedStatusKey: 0, isScrum: true, state: 'planned', endDate: day(20), private: true, AssigneeUserId: [INSIDER] });
         expect((await plan(OWNER)).suggestedNext.name).toBe('Secret 5');
