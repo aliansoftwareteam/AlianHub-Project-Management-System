@@ -10,11 +10,11 @@ import { enText } from '../helpers/enText';
 import CompletedSprints from '@/views/Projects/BacklogView/CompletedSprints.vue';
 
 const sprint = (_id, name, extra = {}) => ({ _id, name, isScrum: true, state: 'closed', deletedStatusKey: 2, closeReport: { at: `2026-12-0${_id.slice(1)}`, done: { tasks: 2, points: 5 } }, ...extra });
-const open = (sprints, roleType = 3) => {
+const open = (sprints, roleType = 3, props = {}) => {
     getters['projectData/sprints'] = { p1: sprints };
     getters['settings/companyUserDetail'] = { roleType };
     return mount(CompletedSprints, {
-        props: { projectData: { _id: 'p1' } },
+        props: { projectData: { _id: 'p1' }, ...props },
         global: { mocks: { $t: enText }, provide: { $companyId: ref('c1'), $userId: ref('u1') }, stubs: { ShellIcon: true, ListMenu: true, SprintStateChip: true, RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' } } },
     });
 };
@@ -43,5 +43,21 @@ describe('completed sprints on the planning screen', () => {
         const owner = open(list, 1);
         await owner.find('.bcs__fold').trigger('click');
         expect(names(owner)).toEqual(['Theirs']);
+    });
+
+    it('say how many tasks were left open, and send them to the backlog when that is allowed', async () => {
+        const leftOpen = [{ sprintId: 's1', tasks: 2, taskIds: ['t1', 't2'] }];
+        const list = [sprint('s1', 'Sprint 1'), sprint('s2', 'Sprint 2')];
+        const wrapper = open(list, 3, { leftOpen, canMove: true });
+        expect(wrapper.find('.bcs__fold').text()).toContain('2 open tasks');
+        await wrapper.find('.bcs__fold').trigger('click');
+        expect(wrapper.findAll('.bcs__row button')).toHaveLength(1);
+        await wrapper.find('.bcs__row button').trigger('click');
+        expect(wrapper.emitted('bring-back')).toEqual([[['t1', 't2']]]);
+
+        const reader = open(list, 3, { leftOpen });
+        await reader.find('.bcs__fold').trigger('click');
+        expect(reader.find('.bcs__row button').exists()).toBe(false);
+        expect(reader.text()).toContain('2 open tasks');
     });
 });

@@ -98,3 +98,28 @@ test.each(['active', 'planned'])('a sprint that is %s takes it', async (state) =
     expect((await create()).body).toMatchObject({ status: true });
     expect(saved()).toBe(1);
 });
+
+/* A form, an inbox, a repeat, an import or an automation has nobody there to pick another list. */
+describe('a task nobody is there to place', () => {
+    const BACKLOG = '6f0000000000000000000e02';
+    const { taskMongo } = require('../Modules/Tasks/helpers/task_class_Mongo');
+    const make = async (extra) => {
+        const data = taskDoc(extra);
+        const result = await taskMongo.create({ data, user: USER, projectData: projectData(), indexObj: {} });
+        await settle();
+        return { result, data };
+    };
+    beforeEach(() => mockDb.seed(SCHEMA_TYPE.SPRINTS, { _id: BACKLOG, name: 'Backlog', projectId: OPEN_PROJECT, deletedStatusKey: 0, isBacklog: true }));
+
+    test('goes to the backlog when its sprint is completed, out of the folder of that sprint', async () => {
+        setSprint('closed');
+        const { result, data } = await make({ folderObjId: '6f0000000000000000000f01' });
+        expect(result.status).toBe(true);
+        expect([String(data.sprintId), String(data.sprintArray.id), data.sprintArray.name, data.folderObjId]).toEqual([BACKLOG, BACKLOG, 'Backlog', undefined]);
+    });
+
+    test('stays in a sprint that is still open', async () => {
+        setSprint('active');
+        expect(String((await make()).data.sprintId)).toBe(SPRINT);
+    });
+});

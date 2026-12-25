@@ -83,3 +83,5 @@ None.
   - Migration 094 archives the sprints that were completed before this change, also without their tasks.
   - Deleting a folder takes the tasks of its completed sprints to the trash, and restoring it brings them back.
   - The time reports can still be filtered by a completed sprint.
+  - Open work in a completed sprint is no longer lost to sight. **Completed sprints** says how many open tasks a sprint holds (a finished task opened again, or one added there earlier) and **Move to backlog** brings them back.
+  - A form, an inbox, a repeat, an import or an automation that still names a completed sprint now files its new task in the backlog. A person adding one there is still refused.

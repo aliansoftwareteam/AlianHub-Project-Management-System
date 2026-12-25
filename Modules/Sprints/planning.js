@@ -33,11 +33,11 @@ const IN_PLAN_ORDER = [{ $addFields: { place: { $ifNull: ['$planIndex', LAST] } 
 
 const requireId = (pick, name) => (req, res, next) => (OBJECT_ID.test(String(pick(req) || '')) ? next() : refuse(res, 400, `A valid ${name} is required.`));
 
-const visibleLists = async (companyId, uid, projectId) => {
+const visibleLists = async (companyId, uid, projectId, which = { deletedStatusKey: { $in: LIVE } }) => {
     const [lists, identities, roleType] = await Promise.all([
         MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.SPRINTS,
-            data: [{ projectId: asId(projectId), deletedStatusKey: { $in: LIVE }, mainChat: { $ne: true } }, LIST_FIELDS],
+            data: [{ projectId: asId(projectId), mainChat: { $ne: true }, ...which }, LIST_FIELDS],
         }, 'find'),
         sprintIdentities(companyId, uid),
         getRoleType(companyId, uid),
@@ -59,6 +59,20 @@ const countedByList = (companyId, lists) => MongoDbCrudOpration(companyId, {
     ]],
 }, 'aggregate');
 
+/* Open work in a completed sprint is on no other part of the screen: a task opened again after the close, or put there before that was refused. */
+const leftOpenIn = async (companyId, uid, projectId) => {
+    const completed = await visibleLists(companyId, uid, projectId, { isScrum: true, state: STATE_CLOSED, deletedStatusKey: { $in: [...LIVE, ARCHIVED] } });
+    if (!completed.length) return [];
+    const rows = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.TASKS,
+        data: [[
+            { $match: { sprintId: { $in: completed.map((list) => list._id) }, ...TO_PLAN } },
+            { $group: { _id: '$sprintId', taskIds: { $push: '$_id' } } },
+        ]],
+    }, 'aggregate');
+    return (rows || []).map((row) => ({ sprintId: String(row._id), tasks: row.taskIds.length, taskIds: row.taskIds.slice(0, MAX_RANKED).map(String) }));
+};
+
 const PACE_SPRINTS = 3;
 
 const projectOf = (companyId, projectId) => MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.PROJECTS, data: [{ _id: asId(projectId) }, 'sprintCadence'] }, 'findOne');
@@ -77,14 +91,15 @@ exports.getPlan = async (req, res) => {
         const project = await projectOf(companyId, projectId);
         if (!project) return refuse(res, 404, 'Project not found.');
         const [lists, canListTasks] = await Promise.all([visibleLists(companyId, req.uid, projectId), mayListTasksIn(companyId, req.uid, projectId)]);
-        const [groups, pace] = await Promise.all([
+        const [groups, pace, leftOpen] = await Promise.all([
             canListTasks && lists.length ? countedByList(companyId, lists) : [],
             canListTasks ? paceOf(companyId, req.uid, projectId) : null,
+            canListTasks ? leftOpenIn(companyId, req.uid, projectId) : [],
         ]);
         return res.send({
             status: true,
             statusText: 'Plan fetched.',
-            data: { canListTasks, pace, suggestedNext: suggestedSprint(lists, project.sprintCadence), ...planOf(lists, canListTasks ? groups || [] : null) },
+            data: { canListTasks, pace, leftOpen, suggestedNext: suggestedSprint(lists, project.sprintCadence), ...planOf(lists, canListTasks ? groups || [] : null) },
         });
     } catch (error) {
         logger.error(`ERROR in sprint planning: ${error.message}`);

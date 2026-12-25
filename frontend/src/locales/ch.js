@@ -15501,6 +15501,8 @@ export default {
         "order_off": "Clear the search and filters to change the order.",
         "completing_archives": "The sprint is archived with its finished tasks. Open it again under Completed sprints on the Backlog tab.",
         "completed_sprints": "Completed sprints",
+        "left_open": "{count} open task | {count} open tasks",
+        "left_open_move": "Move to backlog",
         "completed_done": "{count} task done | {count} tasks done"
     },
     "Epics": {

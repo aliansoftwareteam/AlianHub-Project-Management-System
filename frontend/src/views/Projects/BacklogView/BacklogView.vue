@@ -88,7 +88,7 @@
                             <PlanTasks v-if="!folded.has(sprint._id)" v-bind="tasksOf(sprint)" :empty="$t(filteredIn(sprint._id) ? 'Backlog.nothing_matches' : canMove ? 'Backlog.sprint_drop_here' : 'Backlog.sprint_empty')" v-on="tasksEvents(sprint)" />
                             <PlanAdd v-if="canAdd && !folded.has(sprint._id)" :place="sprint.name" :types="projectData.taskTypeCounts" :add="(name, type) => addTask(sprint, name, type)" />
                         </article>
-                        <CompletedSprints :projectData="projectData" />
+                        <CompletedSprints :projectData="projectData" :leftOpen="plan.leftOpen" :canMove="canMove && Boolean(plan.backlog)" :busy="busy" @bring-back="(taskIds) => bringBack(taskIds, plan.backlog)" />
                     </div>
                 </section>
             </div>
@@ -216,7 +216,7 @@ let live = null;
 const planned = { ...board, markStale: (ids) => live.markStale(ids) };
 const dragging = ref(false);
 const saving = ref(0);
-const { move, busy, said, say, holding, folderNameOf } = usePlanMoves({
+const { move, bringBack, busy, said, say, holding, folderNameOf } = usePlanMoves({
     board: planned,
     dragging,
     project: () => props.projectData,

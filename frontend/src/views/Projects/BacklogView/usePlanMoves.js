@@ -154,6 +154,20 @@ export function usePlanMoves({ board, dragging, project, mayRank, userData, name
         });
     }
 
+    /* Tasks of a completed sprint, which takes none back: there is no Undo to offer. */
+    async function bringBack(taskIds, to) {
+        await held([to], async () => {
+            const result = await sendMove(taskIds, to, project());
+            const moved = result.ok ? result.data.updated.length : 0;
+            const report = result.ok ? bulkReport(result.data, t) : result.message || t("Backlog.move_failed");
+            if (report) complain(report);
+            if (!moved || report) return;
+            const message = t("Backlog.moved", { count: moved, name: nameOf(to) }, moved);
+            toast.success(message, { position: "top-right" });
+            say(message);
+        });
+    }
+
     function announceMove(ids, to, undoIt, { quiet }) {
         const message = [
             t("Backlog.moved", { count: ids.length, name: nameOf(to) }, ids.length),
@@ -163,5 +177,5 @@ export function usePlanMoves({ board, dragging, project, mayRank, userData, name
         if (!quiet) say(message);
     }
 
-    return { move, busy, said, say, holding, folderNameOf };
+    return { move, bringBack, busy, said, say, holding, folderNameOf };
 }

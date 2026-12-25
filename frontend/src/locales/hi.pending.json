@@ -3530,6 +3530,8 @@
     "Backlog.filter_priority": "Filter by priority",
     "Backlog.filter_type": "Filter by type",
     "Backlog.finished_hidden": "{count} finished task is not shown | {count} finished tasks are not shown",
+    "Backlog.left_open": "{count} open task | {count} open tasks",
+    "Backlog.left_open_move": "Move to backlog",
     "Backlog.load_failed": "The backlog could not be loaded.",
     "Backlog.loading": "Loading…",
     "Backlog.move_failed": "The move could not be saved.",
