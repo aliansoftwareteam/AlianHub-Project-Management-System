@@ -21,7 +21,7 @@
 
 <script setup>
 import { computed, defineEmits, defineProps, ref } from 'vue';
-import { formatMinutes } from '@/composable/useResourceWorkload';
+import { formatMinutes } from '@/utils/formatMinutes';
 import { useFocusTrap } from '@/composable/useFocusTrap';
 import { useDialogEscape } from '@/composable/useDialogEscape';
 

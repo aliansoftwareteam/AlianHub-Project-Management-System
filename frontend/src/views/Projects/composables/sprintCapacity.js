@@ -1,6 +1,6 @@
 import { onBeforeUnmount, watch } from "vue";
 import { apiRequest } from "@/services";
-import { formatMinutes } from "@/composable/useResourceWorkload";
+import { formatMinutes } from "@/utils/formatMinutes";
 
 export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "";
 

@@ -99,7 +99,7 @@ import { computed, defineEmits, defineProps, inject, nextTick, onBeforeUnmount, 
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import { useGetterFunctions } from '@/composable';
-import { formatMinutes } from '@/composable/useResourceWorkload';
+import { formatMinutes } from '@/utils/formatMinutes';
 import { useFocusTrap } from '@/composable/useFocusTrap';
 import { useDialogEscape } from '@/composable/useDialogEscape';
 import { isOver, loadLabel, readCapacity, rereadOnChange, resultLabel } from '@/views/Projects/composables/sprintCapacity';

@@ -5,8 +5,6 @@ import { ref } from 'vue';
 const { apiRequest, rights, features, toastError, create, updatePoints, commit } = vi.hoisted(() => ({
     apiRequest: vi.fn(), rights: { value: () => true }, features: { timeEstimateProjectApp: true }, toastError: vi.fn(), create: vi.fn(), updatePoints: vi.fn(), commit: vi.fn(),
 }));
-vi.mock('@/store/index', () => ({ default: { getters: {} } }));
-vi.mock('@/composable/commonFunction', () => ({ isBundledPriorityImage: vi.fn(), getTimeRange: vi.fn() }));
 vi.mock('@/services', () => ({ apiRequest }));
 vi.mock('@/utils/TaskOperations', () => ({ default: { create, updatePoints } }));
 vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [], 'settings/companyUsers': [], 'settings/getSocketInstance': null, 'projectData/sprints': {}, 'settings/selectedCompany': { planFeature: features } }, state: {}, commit }) }));
