@@ -12,6 +12,7 @@ const { effectiveActions } = require('./skills/effectiveActions');
 const { requirementDetail } = require('./skills/inputRules');
 const { catalogues } = require('./skills/catalogues');
 const { checkDeclaredReads, unavailableOf } = require('./skills/externalReads');
+const words = require('./skills/wordsSkill');
 
 const isLive = (doc) => Boolean(doc) && doc.enabled !== false && !doc.retiredAt;
 
@@ -24,13 +25,32 @@ const listData = async (companyId, { includeRetired = false } = {}) => ((await M
     data: [includeRetired ? {} : { retiredAt: { $exists: false } }, {}, { sort: { createdAt: 1 } }],
 }, 'find')) || []).map(plainOf);
 
+/* What a words skill resolves to: no run machinery, so a server run that reached one could not start it. */
+const wordsSkillOf = (doc) => ({
+    slug: doc.key,
+    key: doc.key,
+    name: doc.name,
+    description: doc.description || '',
+    kind: words.FORM.WORDS,
+    form: words.FORM.WORDS,
+    source: SOURCE.DATA,
+    version: doc.version,
+    risk: 'low',
+    model: null,
+    inputs: [],
+    emits: [],
+    reads: [],
+    enabled: true,
+    instructions: (doc.prompt && doc.prompt.instructions) || '',
+});
+
 /* Data first, code second. A disabled or retired data skill does not shadow
  * the code skill of the same key. */
 const getSkill = async (companyId, key) => {
     const slug = String(key || '');
     if (!slug) return null;
     const doc = await findData(companyId, slug);
-    if (isLive(doc)) return compile(doc);
+    if (isLive(doc)) return words.isWords(doc) ? wordsSkillOf(doc) : compile(doc);
     return codeSkills.getSkill(slug);
 };
 
@@ -39,6 +59,7 @@ const codeEntry = (skill) => ({
     name: skill.name,
     description: skill.description || '',
     source: SOURCE.CODE,
+    form: words.FORM.FULL,
     aliases: [...(skill.aliases || [])],
     inputs: [...(skill.inputs || [])],
     requires: requirementDetail(skill),
@@ -61,6 +82,8 @@ const dataEntry = (doc) => ({
     name: doc.name,
     description: doc.description || '',
     source: SOURCE.DATA,
+    form: words.isWords(doc) ? words.FORM.WORDS : words.FORM.FULL,
+    ...(words.isWords(doc) ? { instructions: (doc.prompt && doc.prompt.instructions) || '' } : {}),
     aliases: [],
     inputs: [...(doc.inputs || [])],
     requires: requirementDetail(doc),
@@ -86,8 +109,33 @@ const listSkills = async (companyId, options = {}) => {
 
 const invalid = (errors, message = 'The skill has errors.') => Object.assign(new Error(message), { status: 400, errors });
 
+const isDuplicateKey = (error) => Boolean(error) && (error.code === 11000 || /E11000/.test(String(error.message)));
+
+const takenKeys = async (companyId) => new Set([
+    ...(await listData(companyId, { includeRetired: true })).map((doc) => String(doc.key)),
+    ...codeSkills.all().flatMap((skill) => [skill.slug, ...(skill.aliases || [])]),
+]);
+
+/* Its key is made from its name; a key another save takes at the same moment moves it on to the next one. */
+const createWordsSkill = async (companyId, input, { createdBy, waits }) => {
+    const checked = words.validateWords(input);
+    if (!checked.ok) throw invalid(checked.errors);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        const key = words.freeKeyOf(words.baseKeyOf(checked.value.name), await takenKeys(companyId));
+        try {
+            // eslint-disable-next-line no-await-in-loop
+            return plainOf(await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_SKILLS, data: { ...words.documentOf(key, checked.value), createdBy: createdBy || null, ...waits } }, 'save'));
+        } catch (error) {
+            if (!isDuplicateKey(error)) throw error;
+        }
+    }
+    throw invalid([{ field: 'name', code: 'duplicate', message: 'another skill took this name at the same moment; save again' }]);
+};
+
 /* `approval` is set on a skill someone who is not an owner or admin wrote: it stays off until one of them approves it. */
 const createSkill = async (companyId, input, { createdBy, approval = null } = {}) => {
+    if (words.isWords(input)) return createWordsSkill(companyId, input, { createdBy, waits: approval ? { approval, enabled: false } : {} });
     const checked = validateSkill(input);
     if (!checked.ok) throw invalid(checked.errors);
     const readErrors = await checkDeclaredReads(companyId, checked.value);
@@ -119,10 +167,16 @@ const APPROVAL_WAITS = Object.freeze(['pending', 'declined']);
 
 /* `asks` is set for someone who is not an owner or admin. A live skill keeps running as it was and their change
  * waits as `pendingChange`; one not approved yet is changed in place and stays off, and a declined one waits again. */
+const wordsPatch = (existing, patch) => {
+    const out = words.changeOf(existing, patch);
+    if (!out.ok) throw invalid(out.errors);
+    return out.set;
+};
+
 const updateSkill = async (companyId, key, patch = {}, { asks = null } = {}) => {
     const existing = await findData(companyId, key);
     if (!existing) return null;
-    const set = await checkedPatch(companyId, existing, patch);
+    const set = words.isWords(existing) ? wordsPatch(existing, patch) : await checkedPatch(companyId, existing, patch);
     if (!asks) return writeSkill(companyId, { _id: existing._id }, { $set: set });
     if (existing.approval && APPROVAL_WAITS.includes(existing.approval.state)) {
         return writeSkill(companyId, { _id: existing._id }, { $set: { ...set, enabled: false, approval: asks } });
@@ -153,15 +207,25 @@ const decideSkill = async (companyId, key, { approve, actor, reason }) => {
 
 const skillKeyOf = (entry) => (typeof entry === 'string' ? entry : String((entry && (entry.key || entry.slug || entry.name)) || ''));
 
+const PC_ONLY = 'skill_pc_only';
+
+const switchedOn = (entry) => typeof entry === 'string' || (Boolean(entry) && entry.enabled !== false);
+
 /* A key that resolves to nothing is unknown unless a disabled or retired data
- * skill still holds it, which asks a different fix of the person saving. */
-const checkAgentSkills = async (companyId, skills = []) => {
+ * skill still holds it, which asks a different fix of the person saving. A words skill is switched on only for an
+ * agent that runs on a PC; `runsOn` left out reads as AlianHub's server, where every agent runs unless told otherwise. */
+const checkAgentSkills = async (companyId, skills = [], { runsOn } = {}) => {
     const errors = [];
+    const onComputer = runsOn === require('./runs').RUNS_ON.COMPUTER;
     for (const [i, entry] of skills.entries()) {
         const key = skillKeyOf(entry);
         const field = `skills[${i}].key`;
         // eslint-disable-next-line no-await-in-loop
-        if (key && await getSkill(companyId, key)) continue;
+        const skill = key ? await getSkill(companyId, key) : null;
+        if (skill) {
+            if (!onComputer && skill.form === words.FORM.WORDS && switchedOn(entry)) errors.push({ field, code: PC_ONLY, message: `skill "${key}" runs only on a PC`, name: skill.name });
+            continue;
+        }
         // eslint-disable-next-line no-await-in-loop
         const stored = key ? await findData(companyId, key) : null;
         const waiting = stored && stored.approval && APPROVAL_WAITS.includes(stored.approval.state);
@@ -175,6 +239,10 @@ const checkAgentSkills = async (companyId, skills = []) => {
     }
     return errors;
 };
+
+/* What keeps an agent with these skills off AlianHub's server, when only where it runs changes. */
+const pcOnlyErrors = async (companyId, skills = [], { runsOn } = {}) => (await checkAgentSkills(companyId, Array.isArray(skills) ? skills : [], { runsOn }))
+    .filter((problem) => problem.code === PC_ONLY);
 
 /* The named skills riskier than `cap` ('low' | 'medium' | 'high', or null for none), as { key, name, risk }. */
 const skillsAboveRisk = async (companyId, skills = [], cap) => {
@@ -195,12 +263,13 @@ const manifestSkill = async (agent, entry, resolve) => {
     const skill = key ? await resolve(key) : null;
     const own = entry && typeof entry === 'object' ? entry : {};
     const base = { key, name: String(own.name || (skill && skill.name) || key), enabled: own.enabled !== false };
-    if (!skill) return { ...base, resolved: false, source: null, version: null, inputs: [], requires: null, emits: [], risk: null, effectiveActions: [], unavailable: null };
+    if (!skill) return { ...base, resolved: false, source: null, form: null, version: null, inputs: [], requires: null, emits: [], risk: null, effectiveActions: [], unavailable: null };
     const source = skill.source || SOURCE.CODE;
     return {
         ...base,
         resolved: true,
         source,
+        form: skill.form === words.FORM.WORDS ? words.FORM.WORDS : words.FORM.FULL,
         version: source === SOURCE.DATA ? skill.version : null,
         inputs: [...(skill.inputs || [])],
         requires: requirementDetail(skill),
@@ -249,4 +318,4 @@ const retireSkill = async (companyId, key) => {
     return plainOf(await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_SKILLS, data: [{ _id: existing._id }, { $set: { enabled: false, retiredAt: new Date() } }, { returnDocument: 'after' }] }, 'findOneAndUpdate'));
 };
 
-module.exports = { SOURCE, compile, taskView, contextOf, getSkill, listSkills, findData, createSkill, updateSkill, decideSkill, retireSkill, checkAgentSkills, skillsAboveRisk, agentManifest, enrichAgentSkills, validateSkill, catalogues };
+module.exports = { SOURCE, FORM: words.FORM, PC_ONLY, pcOnlyErrors, compile, taskView, contextOf, getSkill, listSkills, findData, createSkill, updateSkill, decideSkill, retireSkill, checkAgentSkills, skillsAboveRisk, agentManifest, enrichAgentSkills, validateSkill, catalogues };

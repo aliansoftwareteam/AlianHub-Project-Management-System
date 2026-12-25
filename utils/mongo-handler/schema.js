@@ -1531,6 +1531,8 @@ const schema = {
         name: { type: String, required: true },
         description: { type: String, required: false },
         version: { type: Number, required: true },
+        // 'words' for a skill of words alone, which only an agent on a PC runs (Agents/skills/wordsSkill.js); absent for a full skill.
+        form: { type: String, required: false },
         enabled: { type: Boolean, default: true, required: false },
         inputs: { type: Array, default: [], required: false },
         // [{ reader, as, params }]

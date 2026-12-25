@@ -30,7 +30,8 @@ const skillWriter = async (req, res, companyId) => {
 
 const ownsSkill = (caller, doc) => caller.privileged || (Boolean(doc) && String(doc.createdBy || '') === String(caller.actor.userId));
 
-/* GET /api/v2/agents/skills — the library for whoever may see it, and for whoever builds agents, who picks from it. */
+/* GET /api/v2/agents/skills — the library for whoever may see it, and for whoever builds agents, who picks from it.
+ * `rights` and each skill's `mayChange` say what the caller may write, for a client without AlianHub's role rules. */
 exports.listSkills = async (req, res) => {
     try {
         const companyId = tenantOf(req);
@@ -38,7 +39,10 @@ exports.listSkills = async (req, res) => {
         const rights = await agentRightsOf(companyId, caller);
         if (caller.human && !rights.seesSkills && !rights.build) return fail(res, REFUSAL.SKILLS, 403);
         const includeRetired = String(req.query && req.query.retired) === 'true';
-        return res.send({ status: true, statusText: 'Skills fetched.', data: await skillRecord.listSkills(companyId, { includeRetired }) });
+        const write = Boolean(caller.human && rights.writeSkills);
+        const skills = (await skillRecord.listSkills(companyId, { includeRetired }))
+            .map((skill) => ({ ...skill, mayChange: write && skill.source === skillRecord.SOURCE.DATA && ownsSkill(caller, skill) }));
+        return res.send({ status: true, statusText: 'Skills fetched.', data: skills, rights: { write, changeAny: write && Boolean(caller.privileged) } });
     } catch (e) { return failWith(res, e); }
 };
 
@@ -90,7 +94,8 @@ exports.getSkill = async (req, res) => {
     } catch (e) { return failWith(res, e); }
 };
 
-/* POST /api/v2/agents/skills — an owner or admin's skill is on at once; anyone else's waits for one of them */
+/* POST /api/v2/agents/skills  body: a full skill, or { form: 'words', name, description, instructions } for agents on a PC —
+ * an owner or admin's skill is on at once; anyone else's waits for one of them */
 exports.createSkill = async (req, res) => {
     try {
         const companyId = tenantOf(req);

@@ -268,7 +268,7 @@ const oidOf = (id) => {
 const unrunnableSkills = async (companyId, snapshot) => {
     const skills = (snapshot && snapshot.skills) || [];
     // eslint-disable-next-line global-require
-    return skills.length ? require('./skillRecord').checkAgentSkills(companyId, skills) : [];
+    return skills.length ? require('./skillRecord').checkAgentSkills(companyId, skills, { runsOn: snapshot.runsOn }) : [];
 };
 
 const refusedForSkills = (n, errors) => ({ error: `Revision ${n} names skills that cannot run.`, status: 400, errors });

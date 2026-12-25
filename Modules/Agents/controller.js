@@ -123,9 +123,17 @@ const refusePin = (res, set) => {
     return null;
 };
 
-const refuseSkills = async (res, companyId, set) => {
-    const errors = set.skills ? await skillRecord.checkAgentSkills(companyId, set.skills) : [];
-    return errors.length ? fail(res, 'The agent names skills that cannot run.', 400, { data: { errors } }) : null;
+/* A words skill switched on keeps an agent on its PC: adding one to an agent on the server is refused, and so is moving
+ * an agent that has one to the server. */
+const refuseSkills = async (res, companyId, set, before = null) => {
+    const runsOn = set.runsOn || (before && before.runsOn) || runs.RUNS_ON.SERVER;
+    let errors = [];
+    if (set.skills) errors = await skillRecord.checkAgentSkills(companyId, set.skills, { runsOn });
+    else if (set.runsOn !== undefined && before) errors = await skillRecord.pcOnlyErrors(companyId, before.skills, { runsOn });
+    if (!errors.length) return null;
+    const pcOnly = errors.find((problem) => problem.code === skillRecord.PC_ONLY);
+    if (pcOnly) return fail(res, `"${pcOnly.name}" runs only on a PC, so an agent on AlianHub's server cannot use it. Switch it off first.`, 400, { code: skillRecord.PC_ONLY, data: { errors } });
+    return fail(res, 'The agent names skills that cannot run.', 400, { data: { errors } });
 };
 
 /* What only an owner or admin may give an agent: a skill above the caller's risk cap. A skill already on the agent stays.
@@ -325,7 +333,7 @@ exports.updateAgent = async (req, res) => {
         if (!canEditAgent(caller, rights, before)) return fail(res, REFUSAL.OWN_AGENT, 403);
         if (refuseBuiltInEdit(res, before, fields)) return undefined;
         if (refusePin(res, fields)) return undefined;
-        if (await refuseSkills(res, companyId, fields)) return undefined;
+        if (await refuseSkills(res, companyId, fields, before)) return undefined;
         if (await refuseAgentFields(res, companyId, caller, rights, fields, before)) return undefined;
         const ip = req.ip || '';
         const saveLive = async (set, extra = {}) => {
@@ -486,7 +494,7 @@ exports.createRevision = async (req, res) => {
         const body = req.body || {};
         const fields = agentPatchFields(body, ctx.agent);
         if (refuseBuiltInEdit(res, ctx.agent, fields)) return undefined;
-        if (await refuseSkills(res, ctx.companyId, fields)) return undefined;
+        if (await refuseSkills(res, ctx.companyId, fields, ctx.agent)) return undefined;
         const row = await revisions.createDraft(ctx.companyId, ctx.agent, { fields, state: body.state, note: body.note, actor: ctx.actor });
         return res.send({ status: true, statusText: `Revision ${row.n} saved as ${row.state}.`, data: revisionRow(row) });
     } catch (e) { logger.error(`createRevision: ${e.message}`); return fail(res, e.message, e.status || 500); }

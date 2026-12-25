@@ -9,6 +9,7 @@ const egressContext = require('./egressContext');
 const { isBlockedHostname } = require('./safeFetch');
 const skillIndex = require('../skills');
 const skillRecord = require('../skillRecord');
+const words = require('../skills/wordsSkill');
 const { narrowChanges } = require('../skills/effectiveActions');
 const taint = require('../taint');
 const confidence = require('./confidence');
@@ -30,10 +31,11 @@ const GATHERED = 'gathered';
 
 const getSkill = (slug) => skillIndex.getSkill(slug);
 
-/* A company's data skill first, the built-in code skill second. */
+/* A company's data skill first, the built-in code skill second. A words skill is for a job on a PC alone. */
 const requireSkill = async (companyId, slug) => {
     const skill = companyId ? await skillRecord.getSkill(companyId, slug) : getSkill(slug);
     if (!skill) throw Object.assign(new Error(`unknown skill "${slug}"`), { deterministic: true });
+    if (words.isWords(skill)) throw Object.assign(new Error(`skill "${slug}" runs only on a PC`), { deterministic: true });
     return skill;
 };
 

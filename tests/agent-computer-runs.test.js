@@ -258,6 +258,13 @@ describe('what the agent brings to a job on the PC (task 139)', () => {
         expect(about.skills[1].instructions).not.toMatch(/JSON/);
     });
 
+    it('carries a words skill written in the desktop app as it carries any other (task 141)', async () => {
+        const words = require('../Modules/Agents/skills/wordsSkill');
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, words.documentOf('plan-the-week', { name: 'Plan the week', description: 'Use when someone asks what to do this week.', instructions: 'List the tasks due this week.' }));
+        writerAs({ description: 'Plans.', skills: [{ key: 'plan-the-week', name: 'Plan the week', enabled: true }] });
+        expect((await aboutOfLead()).skills).toEqual([{ name: 'Plan the week', description: 'Use when someone asks what to do this week.', instructions: 'List the tasks due this week.' }]);
+    });
+
     it('carries the role\'s own playbook when the company kept it as AlianHub wrote it, and nothing for an agent without a role or skills', async () => {
         writerAs({ role: 'agency/agency-brand-guardian' });
         const playbook = require('../Modules/Agents/rolePlaybooks').find('agency', 'agency-brand-guardian').body;
