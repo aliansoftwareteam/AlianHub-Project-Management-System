@@ -43,7 +43,7 @@ test.describe('reports screens as the owner', () => {
         await page.goto(`/#/${state.companyId}/connections`);
         await expect(page.getByRole('heading', { level: 1, name: 'Customize' })).toBeVisible();
         await expect(page.getByRole('tab', { name: 'Connectors', selected: true })).toBeVisible();
-        await expect(page.locator('[data-test="cx-off"]')).toBeVisible();
+        await expect(page.locator('[data-test="cx-mine"]')).toBeVisible();
         expect(errors).toEqual([]);
     });
 

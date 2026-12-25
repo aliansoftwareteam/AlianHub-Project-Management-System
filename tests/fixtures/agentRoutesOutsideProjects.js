@@ -80,6 +80,9 @@ const OUTSIDE_EVERY_PROJECT = {
         'POST /api/v2/registry/plugins',
         'PUT /api/v2/plugins/:pluginId/config', 'PUT /api/v2/plugins/:pluginId/projects/:projectId',
     ],
+    'manages a connector app, quota or file import for the company, guarded by admin checks': [
+        'POST /api/v2/connectors/picker/:source/import', 'PUT /api/v2/connectors/admin/quotas', 'PUT /api/v2/connectors/apps/:provider',
+    ],
     'stores or reads a file under the bucket\'s own rule; a task route attaches it': [
         'PATCH /api/v1/updateBucket/:bucketId', 'POST /api/v1/createBucket', 'POST /api/v1/getTaskTypeImage', 'POST /api/v1/getUserProfile',
         'POST /api/v1/storage/uploadFile', 'POST /api/v1/storage/uploadFileBase64', 'POST /api/v1/admin/wasabi/retriveObject', 'POST /api/v1/wasabi/retriveObject',
