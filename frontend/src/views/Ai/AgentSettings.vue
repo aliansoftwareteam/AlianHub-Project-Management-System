@@ -63,9 +63,17 @@
                                 </button>
                                 <div v-show="i < usedSkillCount || showLibrary || skill.enabled" class="ai-skill">
                                     <div class="ai-skill__head">
-                                        <input :id="`sk-${skill.key}`" v-model="skill.enabled" type="checkbox" class="ah-check" :disabled="!editable" />
+                                        <input
+                                            :id="`sk-${skill.key}`"
+                                            v-model="skill.enabled"
+                                            type="checkbox"
+                                            class="ah-check"
+                                            :disabled="!editable || (onlyOnPc(skill) && !skill.enabled)"
+                                            :aria-describedby="onlyOnPc(skill) ? `sk-${skill.key}-pc` : null"
+                                        />
                                         <label :for="`sk-${skill.key}`" class="ai-skill__name" :title="skill.key">{{ skillLabel(t, skill) }}</label>
-                                        <span v-if="skill.source === 'data'" class="ah-chip ah-chip--brand ah-chip--sm">{{ $t('Ai.skill_source_yours') }}</span>
+                                        <span v-if="isWordsSkill(skill)" class="ah-chip ah-chip--brand ah-chip--sm" data-test="skill-words">{{ $t('SkillWords.tag') }}</span>
+                                        <span v-else-if="skill.source === 'data'" class="ah-chip ah-chip--brand ah-chip--sm">{{ $t('Ai.skill_source_yours') }}</span>
                                         <span v-if="skill.model" class="ah-chip ah-chip--mono ah-chip--sm">{{ skill.model }}</span>
                                         <span v-if="!skill.enabled" class="ah-chip ah-chip--sm">{{ $t('Ai.off') }}</span>
                                         <span v-else-if="!skill.resolved" class="ah-chip ah-chip--danger ah-chip--sm">{{ $t('Ai.skill_unresolved') }}</span>
@@ -74,7 +82,8 @@
                                         <span v-for="a in effectiveOf(skill)" :key="a" class="ah-chip ah-chip--sm" :title="a">{{ nameOfAction(a) }}</span>
                                         <span v-for="a in outsideOf(skill)" :key="`x-${a}`" class="ah-chip ah-chip--sm ai-skill__outside" :title="a">{{ nameOfAction(a) }}</span>
                                     </div>
-                                    <p v-if="skill.enabled" class="ah-small ai-skill__needs">
+                                    <p v-if="onlyOnPc(skill)" :id="`sk-${skill.key}-pc`" class="ah-small ai-skill__needs" :data-test="`skill-pc-only-${skill.key}`">{{ $t('SkillWords.pc_only') }}</p>
+                                    <p v-if="skill.enabled && !isWordsSkill(skill)" class="ah-small ai-skill__needs">
                                         {{ $t('Ai.skill_needs', { what: $t(`Ai.req_${skill.requires ? skill.requires.code : 'task'}`) }) }}
                                         <span v-if="outsideOf(skill).length">· {{ $t('Ai.skill_outside_agent', { list: outsideOf(skill).map(nameOfAction).join(', ') }) }}</span>
                                     </p>
@@ -315,6 +324,7 @@ import { useAgents, refusalCount } from "./useAgents";
 import { splitPreview } from "./policyPreview";
 import { changedFields, formFromAgent, skillsPayload } from "./agentSavePatch";
 import { useAgentAccess } from "./agentAccess";
+import { isWordsSkill } from "./skillWords";
 import { actionLabel, autonomyAbout, autonomyName, autonomyTip, skillLabel } from "./plainLabels";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
@@ -346,6 +356,7 @@ const roles = ref([]);
 const offeredConnectors = ref([]);
 const openRunCount = computed(() => (activeRuns.value[String(route.params.id)] || []).length);
 const editable = computed(() => mayEdit(agent.value));
+const onlyOnPc = (skill) => isWordsSkill(skill) && form.runsOn !== "computer";
 
 const AUTONOMY_LEVELS = computed(() => (registryManifest.value.autonomy || []).map((a) => a.level).slice(0, 4));
 const nameOfAction = (key) => actionLabel(t, key, registryManifest.value.actions);
@@ -478,6 +489,7 @@ const load = async () => {
         emits: s.emits || s.actions || [],
         requires: s.requires || null,
         source: s.source || null,
+        form: s.form || null,
         model: s.model || null,
         resolved: s.resolved !== false,
         enabled: s.enabled !== false
@@ -486,7 +498,7 @@ const load = async () => {
     namedKeys.value = named;
     const offered = (skillManifest.value || [])
         .filter((s) => !named.has(s.key) && !s.retiredAt && s.enabled !== false)
-        .map((s) => ({ key: s.key, name: s.name, emits: s.emits || [], requires: s.requires || null, source: s.source, model: s.model || null, resolved: true, enabled: false }));
+        .map((s) => ({ key: s.key, name: s.name, emits: s.emits || [], requires: s.requires || null, source: s.source, form: s.form || null, model: s.model || null, resolved: true, enabled: false }));
     skills.value = [...chosen, ...offered];
     skillsOnAtLoad.value = new Set(chosen.filter((s) => s.enabled).map((s) => s.key));
     saved.value = currentSettings();

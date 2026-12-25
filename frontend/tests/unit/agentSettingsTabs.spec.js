@@ -267,3 +267,44 @@ describe('the tab strings', () => {
         keys.filter((key) => !key.endsWith('_')).forEach((key) => expect(en.Ai[key.slice(3)], key).toEqual(expect.any(String)));
     });
 });
+
+describe('a skill in words on the Skills tab', () => {
+    const plan = { key: 'plan-the-week', name: 'Plan the week', source: 'data', form: 'words', instructions: 'List the tasks.' };
+    const serveWords = (runsOn, skills = agent.skills) => apiRequest.mockImplementation((type, url) => {
+        if (type !== 'get') return ok({});
+        if (url === '/api/v2/agents') return ok([{ ...agent, runsOn, skills }]);
+        if (url === '/api/v2/agents/skills') return ok([...manifest, plan]);
+        if (url === '/api/v2/agents/registry') return ok({ actions: [], never: [], autonomy: [{ level: 0 }, { level: 1 }, { level: 2 }, { level: 3 }] });
+        return ok([]);
+    });
+
+    it("can't be switched on for an agent on AlianHub's server, and says it runs only on the PC", async () => {
+        serveWords('server');
+        const wrapper = await mountSettings();
+        await wrapper.find('[data-test="skills-more"]').trigger('click');
+        expect(wrapper.find('#sk-plan-the-week').element.disabled).toBe(true);
+        expect(wrapper.find('[data-test="skill-pc-only-plan-the-week"]').text()).toBe('SkillWords.pc_only');
+        expect(wrapper.find('#sk-plan-the-week').attributes('aria-describedby')).toBe('sk-plan-the-week-pc');
+        expect(wrapper.find('[data-test="skill-words"]').text()).toBe('SkillWords.tag');
+        expect(wrapper.find('#sk-triage').element.disabled).toBe(false);
+        expect(en.SkillWords.pc_only).toMatch(/^Runs only on the PC/);
+    });
+
+    it("is switched on for an agent that works on its owner's computer", async () => {
+        serveWords('computer');
+        const wrapper = await mountSettings();
+        await wrapper.find('[data-test="skills-more"]').trigger('click');
+        expect(wrapper.find('#sk-plan-the-week').element.disabled).toBe(false);
+        expect(wrapper.find('[data-test="skill-pc-only-plan-the-week"]').exists()).toBe(false);
+    });
+
+    it('can still be switched off when the agent has moved to the server', async () => {
+        serveWords('server', [...agent.skills, { key: 'plan-the-week', name: 'Plan the week', enabled: true, form: 'words', source: 'data' }]);
+        const wrapper = await mountSettings();
+        const box = wrapper.find('#sk-plan-the-week');
+        expect(box.element.disabled).toBe(false);
+        expect(wrapper.find('[data-test="skill-pc-only-plan-the-week"]').exists()).toBe(true);
+        await box.setValue(false);
+        expect(box.element.disabled).toBe(true);
+    });
+});
