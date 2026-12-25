@@ -4,6 +4,7 @@ import { ref } from 'vue';
 
 const { apiRequest, rights, features } = vi.hoisted(() => ({ apiRequest: vi.fn(), rights: { value: () => true }, features: { timeEstimateProjectApp: true } }));
 vi.mock('@/services', () => ({ apiRequest }));
+vi.mock('@/components/molecules/Assignee/Assignee.vue', () => ({ default: { template: '<i />' } }));
 vi.mock('@/utils/TaskOperations', () => ({ default: {} }));
 vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [], 'settings/companyUsers': [], 'settings/getSocketInstance': null, 'projectData/sprints': {}, 'settings/selectedCompany': { planFeature: features } }, state: {}, commit: vi.fn() }) }));
 vi.mock('@/components/molecules/SprintScrum/SprintCapacityPanel.vue', () => ({ __esModule: true, default: { props: ['project', 'sprint'], emits: ['close'], template: '<button class="panel" @click="$emit(\'close\')">{{ sprint.name }} {{ project._id }}</button>' } }));
