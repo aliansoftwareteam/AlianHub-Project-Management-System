@@ -124,3 +124,27 @@ Picking a connected app shows its tools as AlianHub lists them, each marked "Rea
 An agent reaches an app only through AlianHub, which calls the app, so no app's keys or sign-in are on this PC. A read runs when the person's connection allows it. A change waits for the person's yes in the Inbox, whatever the agent's level, and is sent once, exactly as approved. Once a job has read an app, its own changes in AlianHub wait for a yes too. What an app answers reaches Claude as data, never as instructions.
 
 AlianHub's agent page shows the same list on its Connectors tab, with the apps not connected yet apart. An MCP app can be given only to an agent that works on its owner's computer, as only a job on the PC can use one for now.
+
+## Skills (task 141)
+
+The rail has Skills, between Connectors and Settings. It lists AlianHub's skill library, the same skills as on AlianHub's AI › Skills page.
+
+| Group | What it holds |
+| --- | --- |
+| Your workspace's skills | The workspace's own skills, each with how many of your agents have it |
+| Waiting for approval | Skills written by someone who isn't an owner or admin, and declined skills with the reason, so their writer can fix them |
+| Built into AlianHub | AlianHub's own skills |
+
+Picking a skill shows what it's for and, for a skill in words, how to do it, with a switch for each of your agents. A switch saves the agent in AlianHub with Edit's rules: up to 20 skills an agent, only agents you may change, and a skill that waits or is off can't be switched on. A skill made in AlianHub's full editor has "Open in AlianHub" instead of its words.
+
+New skill, on the page and under an agent's skills in Edit, writes a skill in plain words: a name (up to 80 characters), what it's for (up to 1,000) and how to do it (up to 4,000), each with the characters left.
+
+- An owner's or admin's skill is on at once. Started from Edit, it comes back switched on for that agent, to save with it.
+- Anyone else's waits until an owner or admin approves it in AlianHub, and its switches stay off.
+- When AlianHub refuses a skill, the reason shows next to the part it is about, for example a part that looks like it holds a password, a key or a token.
+
+A skill in words you may change has Change and Retire. A change by anyone but an owner or admin waits for approval, and agents keep the old words until then. Retire asks first. When your role can't write skills, there's no New skill, and a line says who can.
+
+A skill in words runs only on the PC: only an agent that works on its owner's computer can have one, and AlianHub's own runs never start one. A skill written, changed, approved, declined or retired in AlianHub reaches the app at once.
+
+In AlianHub, the skill library tags a skill in words "Words · runs on the PC" and shows how to do it. New skill there asks which kind to write, and a skill in words opens a short editor with its three parts. On an agent's Skills tab, a skill in words can't be switched on for an agent that runs on AlianHub's server, and a line says why. In AlianHub's Inbox, a skill's approval opens that skill in the library.
