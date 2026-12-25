@@ -182,8 +182,8 @@ onBeforeUnmount(() => {
 .pwc { height: 100%; display: flex; flex-direction: column; }
 .pwc__frame { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: transparent; }
 .pwc__counter { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-1); padding: var(--sp-4) 0; }
-.pwc__value { font-size: 40px; font-weight: 600; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
-.pwc__unit { margin-left: 4px; font-size: 18px; color: var(--ink-2); }
+.pwc__value { font-size: calc(var(--fs-xl, 20px) * 2); font-weight: 600; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pwc__unit { margin-left: 4px; font-size: calc(var(--fs-xl, 20px) - 2px); color: var(--ink-2); }
 .pwc__label { font-size: var(--fs-sm, 12.5px); color: var(--ink-2); }
 .pwc__trend { font-size: var(--fs-sm, 12.5px); font-weight: 600; }
 .pwc__trend--up { color: var(--ok-ink); }
