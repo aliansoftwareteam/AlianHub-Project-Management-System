@@ -12,6 +12,7 @@ const SKILL_KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/i;
 const ACTIONS_MAX = 40;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const NEW_REF = /^new:[a-z0-9_-]{1,40}$/;
+const WORDS_LIMITS = Object.freeze({ name: 80, description: 1000, instructions: 4000 });
 
 /* A skill as AlianHub stores it on an agent; one switched off stays named, as AlianHub's own editor keeps it. Actions are sent back as they came. */
 const skillOf = (skill) => {
@@ -83,4 +84,14 @@ const masterRulesOf = (body) => {
   return valid ? { words: body.words.trim(), limits: Object.fromEntries(entries) } : null;
 };
 
-module.exports = { NAME_MAX, DESCRIPTION_MAX, SKILLS_MAX, TEAM_DESCRIPTION_MAX, RULES_WORDS_MAX, LIMIT_KINDS, agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf };
+const isSkillKey = (key) => typeof key === 'string' && SKILL_KEY.test(key);
+
+/* A skill written in words as the window may send it. An empty part is passed on, so AlianHub says which part it needs; null when a part is not text or too long. */
+const wordsSkillOf = (body) => {
+  if (!body || typeof body !== 'object') return null;
+  const parts = Object.keys(WORDS_LIMITS).map((part) => [part, typeof body[part] === 'string' ? body[part].trim() : null]);
+  if (parts.some(([part, text]) => text === null || text.length > WORDS_LIMITS[part])) return null;
+  return Object.fromEntries(parts.map(([part, text]) => [part, part === 'name' ? text.replace(/\s+/g, ' ') : text]));
+};
+
+module.exports = { WORDS_LIMITS, isSkillKey, wordsSkillOf, NAME_MAX, DESCRIPTION_MAX, SKILLS_MAX, TEAM_DESCRIPTION_MAX, RULES_WORDS_MAX, LIMIT_KINDS, agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf };

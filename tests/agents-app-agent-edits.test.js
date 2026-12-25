@@ -64,7 +64,7 @@ describe('the calls to AlianHub', () => {
 
     it('reads the skill library and changes a team', async () => {
         const library = apiWith(reply(200, { status: true, data: [{ key: 'brand-voice', name: 'Brand voice' }] }));
-        expect(await library.api.listSkills()).toEqual({ outcome: 'ok', skills: [{ key: 'brand-voice', name: 'Brand voice' }] });
+        expect(await library.api.listSkills()).toEqual({ outcome: 'ok', skills: [{ key: 'brand-voice', name: 'Brand voice' }], rights: { write: false, changeAny: false } });
         expect(library.fetchImpl.mock.calls[0][0]).toBe(`${LOCAL}/api/v2/agents/skills`);
         const team = apiWith(reply(200, { status: true, data: { team: { _id: TEAM } } }));
         expect(await team.api.updateTeam(TEAM, { description: 'Mail' })).toEqual(expect.objectContaining({ outcome: 'ok' }));

@@ -43,6 +43,9 @@ describe('what the app changes reaches the same place in AlianHub as a change ma
     const CASES = [
         ['updateAgent', [ID, { name: 'Writer' }], 'PUT', '/api/v2/agents/:id'],
         ['listSkills', [], 'GET', '/api/v2/agents/skills'],
+        ['createSkill', [{ name: 'Weekly recap', description: 'Use on Fridays.', instructions: 'Sum up the week.' }], 'POST', '/api/v2/agents/skills'],
+        ['updateSkill', ['plan-the-week', { name: 'Plan the week', description: 'Plans.', instructions: 'List the tasks.' }], 'PUT', '/api/v2/agents/skills/:key'],
+        ['retireSkill', ['plan-the-week'], 'DELETE', '/api/v2/agents/skills/:key'],
         ['listTeams', [], 'GET', '/api/v2/agents/teams'],
         ['readyMadeTeams', [], 'GET', '/api/v2/agents/teams/ready-made'],
         ['saveTeam', [{ name: 'Blog team', leadId: ID, helperIds: [] }], 'POST', '/api/v2/agents/teams'],
@@ -63,7 +66,7 @@ describe('what the app changes reaches the same place in AlianHub as a change ma
 });
 
 describe('what AlianHub changes reaches the app', () => {
-    it('passes on every note AlianHub sends to the owner\'s computer, and a change to the master rules', () => {
-        expect(NOTES).toEqual(expect.arrayContaining([...Object.keys(PC_NOTES), 'master_rules']));
+    it('passes on every note AlianHub sends to the owner\'s computer, and a change to the master rules or the skill library', () => {
+        expect(NOTES).toEqual(expect.arrayContaining([...Object.keys(PC_NOTES), 'master_rules', 'skills']));
     });
 });

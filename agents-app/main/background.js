@@ -38,7 +38,7 @@ const { createSmallWindows } = require('./smallWindows');
 const TeamView = require('../renderer/teamView');
 const ChatText = require('../renderer/chatText');
 const { alianhubLink } = require('./helpers/alianhubLinks');
-const { agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf } = require('./helpers/agentEdits');
+const { agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf, isSkillKey, wordsSkillOf } = require('./helpers/agentEdits');
 
 const PRODUCT_NAME = strings.app.name;
 const HIDDEN_ARG = '--hidden';
@@ -540,6 +540,10 @@ const handleNote = (kind, payload) => {
     teamsSoon();
   } else if (kind === 'master_rules') {
     sendToWindow('agents:master-rules-changed');
+  } else if (kind === 'skills') {
+    sendToWindow('agents:skills-changed');
+    agentsSoon();
+    teamsSoon();
   } else if (kind === 'run.waiting' || kind === 'run.stop') {
     jobLoop.notice(kind, payload).catch((error) => log.warn(`job note failed: ${error.message}`));
     teamsSoon();
@@ -940,6 +944,28 @@ ipcMain.handle('agents:master-rules-save', async (event, body) => {
 ipcMain.handle('agents:skills', async (event) => {
   if (!fromOwnWindow(event) || state.phase !== 'connected') return { outcome: 'refused', skills: [] };
   return api.listSkills();
+});
+ipcMain.handle('agents:skill-create', async (event, body) => {
+  const skill = wordsSkillOf(body);
+  if (!fromOwnWindow(event) || state.phase !== 'connected' || !skill) return { outcome: 'refused', errors: [] };
+  const saved = await api.createSkill(skill);
+  if (saved.outcome !== 'ok') log.warn(`writing a skill failed (${saved.outcome}${saved.code ? ` ${saved.code}` : ''})`);
+  return saved;
+});
+ipcMain.handle('agents:skill-update', async (event, key, body) => {
+  const skill = wordsSkillOf(body);
+  if (!fromOwnWindow(event) || state.phase !== 'connected' || !isSkillKey(key) || !skill) return { outcome: 'refused', errors: [] };
+  const saved = await api.updateSkill(key, skill);
+  if (saved.outcome === 'ok') agentsSoon();
+  else log.warn(`changing a skill failed (${saved.outcome}${saved.code ? ` ${saved.code}` : ''})`);
+  return saved;
+});
+ipcMain.handle('agents:skill-retire', async (event, key) => {
+  if (!fromOwnWindow(event) || state.phase !== 'connected' || !isSkillKey(key)) return { outcome: 'refused', errors: [] };
+  const saved = await api.retireSkill(key);
+  if (saved.outcome === 'ok') loadAgents().then(loadTeams).catch(() => null);
+  else log.warn(`retiring a skill failed (${saved.outcome}${saved.code ? ` ${saved.code}` : ''})`);
+  return saved;
 });
 ipcMain.handle('agents:update-agent', async (event, agentId, body) => {
   const patch = agentPatchOf(body);

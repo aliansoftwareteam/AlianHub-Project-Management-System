@@ -1,4 +1,4 @@
-const NOTES = Object.freeze(['run.waiting', 'run.stop', 'computer.removed', 'agents.changed', 'teams.changed', 'run.talk', 'proposal.changed', 'proposal.change', 'master_rules']);
+const NOTES = Object.freeze(['run.waiting', 'run.stop', 'computer.removed', 'agents.changed', 'teams.changed', 'run.talk', 'proposal.changed', 'proposal.change', 'master_rules', 'skills']);
 const SERVER_EVENT = 'agentsChanged';
 const COMPANY_ROOM = 'selected_companies_';
 const RETRY_MS = [2000, 5000, 15000, 30000, 60000];

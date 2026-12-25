@@ -14,6 +14,9 @@ contextBridge.exposeInMainWorld('agents', {
   choices: (agentId) => ipcRenderer.invoke('agents:choices', String(agentId || '')),
   saveChoices: (agentId, choices) => ipcRenderer.invoke('agents:save-choices', String(agentId || ''), { choices }),
   listSkills: () => ipcRenderer.invoke('agents:skills'),
+  createSkill: (skill) => ipcRenderer.invoke('agents:skill-create', skill && typeof skill === 'object' ? { name: String(skill.name || ''), description: String(skill.description || ''), instructions: String(skill.instructions || '') } : {}),
+  updateSkill: (key, skill) => ipcRenderer.invoke('agents:skill-update', String(key || ''), skill && typeof skill === 'object' ? { name: String(skill.name || ''), description: String(skill.description || ''), instructions: String(skill.instructions || '') } : {}),
+  retireSkill: (key) => ipcRenderer.invoke('agents:skill-retire', String(key || '')),
   updateAgent: (agentId, body) => ipcRenderer.invoke('agents:update-agent', String(agentId || ''), body),
   updateTeam: (teamId, body) => ipcRenderer.invoke('agents:update-team', String(teamId || ''), body),
   askAboutEverything: (agentId) => ipcRenderer.invoke('agents:save-choices', String(agentId || ''), { askAll: true }),
@@ -82,6 +85,11 @@ contextBridge.exposeInMainWorld('agents', {
     const listener = () => callback();
     ipcRenderer.on('agents:master-rules-changed', listener);
     return () => ipcRenderer.removeListener('agents:master-rules-changed', listener);
+  },
+  onSkillsChanged: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('agents:skills-changed', listener);
+    return () => ipcRenderer.removeListener('agents:skills-changed', listener);
   },
   onTryOut: (callback) => {
     const listener = (_event, payload) => callback(payload);

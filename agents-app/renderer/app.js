@@ -1,5 +1,5 @@
 (() => {
-  const { TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText, ReadyTeams, MasterRules, Connectors } = window;
+  const { TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText, ReadyTeams, MasterRules, Connectors, Skills } = window;
   let strings = {};
   let current = null;
   let view = null;
@@ -505,26 +505,12 @@
 
   /* Changing an agent goes through AlianHub's own edit, so its rules decide and the change shows there too. */
   const SKILLS_MAX = 20;
-  const WAITING = ['pending', 'declined'];
   let editing = null;
 
   const editedAgent = () => (editing && agentList().find((agent) => String(agent._id) === editing.agentId)) || null;
   const librarySkill = (key) => (editing && editing.library.find((skill) => skill.key === key)) || null;
 
-  /* AlianHub refuses an edit that names a skill it can't find, or one switched off or waiting there, even one the agent has switched off. */
-  const savable = (key) => {
-    if (!editing || editing.phase !== 'ok') return true;
-    const skill = librarySkill(key);
-    return Boolean(skill) && !skill.retiredAt && skill.enabled !== false && !(skill.approval && WAITING.includes(skill.approval.state));
-  };
-
-  const skillBlock = (key) => {
-    if (!editing || editing.phase !== 'ok') return null;
-    const skill = librarySkill(key);
-    if (skill && skill.approval && skill.approval.state === 'pending') return 'pending';
-    if (!savable(key)) return skill ? 'off' : 'cantRun';
-    return skill.unavailable ? 'cantRun' : null;
-  };
+  const skillBlock = (key) => (!editing || editing.phase !== 'ok' ? null : Skills.blockOf(editing.library, key));
 
   const newlyOn = () => [...editing.on].filter((key) => !editing.namedKeys.has(key));
 
@@ -574,6 +560,7 @@
     list.replaceChildren(...rows.map(skillRow));
     list.hidden = !rows.length;
     byId('agent-edit-skills-count').textContent = t('agent.skillsCount', { count: editing.on.size });
+    byId('agent-edit-new-skill').hidden = !(editing.phase === 'ok' && editing.rights.write);
     let status = '';
     if (editing.phase === 'loading') status = t('agent.skillsLoading');
     else if (editing.phase === 'failed') status = t('agent.skillsFailed');
@@ -591,7 +578,7 @@
     if (!agent || !agent.mayEdit) return;
     const id = agentId;
     const named = agent.skills || [];
-    editing = { agentId: id, phase: 'loading', library: [], namedKeys: new Set(named.map((skill) => skill.key)), on: new Set(skillsOn(agent).map((skill) => skill.key)) };
+    editing = { agentId: id, phase: 'loading', library: [], rights: rightsOf(null), namedKeys: new Set(named.map((skill) => skill.key)), on: new Set(skillsOn(agent).map((skill) => skill.key)) };
     byId('choices-part').hidden = true;
     byId('agent-edit-form').hidden = false;
     byId('agent-message').hidden = true;
@@ -606,24 +593,31 @@
     const answer = await window.agents.listSkills();
     if (!editing || editing.agentId !== id) return;
     editing.phase = answer && answer.outcome === 'ok' ? 'ok' : 'failed';
-    editing.library = (answer && Array.isArray(answer.skills) ? answer.skills : []).filter((skill) => skill && typeof skill.key === 'string');
+    editing.library = libraryOf(answer);
+    editing.rights = rightsOf(answer);
     renderEditSkills();
+  };
+
+  const refreshEditSkills = async () => {
+    const id = editing.agentId;
+    const answer = await window.agents.listSkills();
+    if (!editing || editing.agentId !== id || !answer || answer.outcome !== 'ok') return;
+    editing.library = libraryOf(answer);
+    editing.rights = rightsOf(answer);
+    const active = document.activeElement;
+    renderEditSkills(active && byId('agent-edit-skills').contains(active) ? active.getAttribute('data-skill') : null);
   };
 
   const closeEdit = ({ focus = true } = {}) => {
     editing = null;
+    if (skillForm && skillForm.from === 'edit') closeSkillForm({ focus: false });
     byId('agent-edit-form').hidden = true;
     byId('choices-part').hidden = false;
     renderAgentHero();
     if (focus && !byId('agent-edit').hidden) byId('agent-edit').focus();
   };
 
-  const skillsToSend = (agent) => {
-    const kept = (agent.skills || []).filter((skill) => editing.on.has(skill.key) || savable(skill.key))
-      .map((skill) => ({ key: skill.key, name: skill.name || skill.key, enabled: editing.on.has(skill.key), ...(Array.isArray(skill.actions) ? { actions: skill.actions } : {}) }));
-    const added = newlyOn().map((key) => ({ key, name: (librarySkill(key) || {}).name || key, enabled: true }));
-    return [...kept, ...added];
-  };
+  const skillsToSend = (agent) => Skills.skillsToSend(agent.skills || [], editing.on, editing.phase === 'ok' ? editing.library : null);
 
   const sameKeys = (a, b) => [...a].sort().join('\n') === [...b].sort().join('\n');
 
@@ -2223,6 +2217,419 @@
     byId('apps-detail').replaceChildren(...(app ? appDetail(app) : [el('p', { className: 'card__note', text: t('apps.addInAlianHub') })]).filter(Boolean));
   };
 
+  /* Skills: AlianHub's skill library, which of your agents have each skill, and a skill in words written or changed here. */
+  let skillsLib = { phase: 'idle', skills: [], rights: { write: false, changeAny: false } };
+  let skillPick = null;
+  let skillNote = null;
+  let skillForm = null;
+  let skillAsking = null;
+  let skillSwitching = null;
+  let skillsDrawn = '';
+
+  const rightsOf = (answer) => ({ write: Boolean(answer && answer.rights && answer.rights.write), changeAny: Boolean(answer && answer.rights && answer.rights.changeAny) });
+
+  const libraryOf = (answer) => (answer && Array.isArray(answer.skills) ? answer.skills : []).filter((skill) => skill && typeof skill.key === 'string');
+
+  const myAgents = () => agentList().filter((agent) => agent.mine && agent.heldBack !== 'deleted');
+
+  const drawnFrom = () => JSON.stringify(myAgents().map((agent) => [String(agent._id), agent.name, agent.mayEdit === true, agent.editBlock || '', (agent.skills || []).map((skill) => [skill.key, skill.enabled !== false])]));
+
+  const numberWords = (count) => new Intl.NumberFormat().format(count);
+
+  /* A redraw puts focus back on the same control, so the keyboard stays where it was. */
+  const redrawKeepingFocus = (container, nodes) => {
+    const active = document.activeElement;
+    const mark = active && active !== container && container.contains(active) ? active.getAttribute('data-focus') : null;
+    container.replaceChildren(...nodes.filter(Boolean));
+    const again = mark ? container.querySelector(`[data-focus="${mark}"]`) : null;
+    if (again) again.focus();
+  };
+
+  const loadSkills = async () => {
+    if (!skillsLib.skills.length) skillsLib = { ...skillsLib, phase: 'loading' };
+    renderSkills();
+    const answer = await window.agents.listSkills();
+    skillsLib = answer && answer.outcome === 'ok' ? { phase: 'ok', skills: libraryOf(answer), rights: rightsOf(answer) } : { ...skillsLib, phase: 'failed' };
+    renderSkills();
+  };
+
+  const agentCountWords = (skill) => {
+    const count = Skills.countOf(skill, myAgents());
+    if (!count) return t('skills.agentsNone');
+    return t(count === 1 ? 'skills.agentsOne' : 'skills.agentsMany', { count });
+  };
+
+  const skillMark = (size = '') => el('span', { className: `app-logo skill-mark${size ? ` app-logo--${size}` : ''}`, 'aria-hidden': 'true' }, [Icons.icon('book')]);
+
+  const iconButton = ({ id = null, className = 'btn btn--small', icon = '', text, label = null, focus = null }, handler) => {
+    const button = el('button', { className, type: 'button', id, 'aria-label': label, 'data-focus': focus }, [icon ? Icons.icon(icon) : null, el('span', { text })]);
+    button.addEventListener('click', handler);
+    return button;
+  };
+
+  const pickSkill = (key) => {
+    if (skillForm && skillForm.from === 'page') skillForm = null;
+    skillPick = key;
+    skillNote = null;
+    skillAsking = null;
+    byId('skills-message').hidden = true;
+    renderSkills();
+    const shown = byId('skills-detail');
+    if (window.getComputedStyle(shown).getPropertyValue('position') !== 'sticky') shown.scrollIntoView({ block: 'start' });
+  };
+
+  const skillListRow = (skill, picked) => {
+    const status = Skills.statusOf(skill);
+    const count = agentCountWords(skill);
+    const said = [skill.name || skill.key, status ? t(`skills.status.${status}`) : '', count].filter(Boolean).join(', ');
+    const button = el('button', {
+      className: `app-row skill-pick${picked ? ' app-row--on' : ''}`, type: 'button', 'aria-pressed': String(picked), 'aria-label': t('skills.pick', { skill: said }), 'data-focus': `pick-${skill.key}`,
+    }, [
+      skillMark(),
+      el('span', { className: 'app-row__text', 'aria-hidden': 'true' }, [
+        el('span', { className: 'app-row__name', text: skill.name || skill.key }),
+        skill.description ? el('span', { className: 'skill-pick__about', text: skill.description }) : null,
+        status ? el('span', { className: `skill-pick__state skill-pick__state--${status}`, text: t(`skills.status.${status}`) }) : null,
+      ]),
+      el('span', { className: 'skill-pick__count', 'aria-hidden': 'true', text: count }),
+    ]);
+    button.addEventListener('click', () => pickSkill(skill.key));
+    return el('li', {}, [button]);
+  };
+
+  const skillGroup = (key, rows, empty = '') => {
+    if (!rows.length && !empty) return null;
+    return el('section', { className: 'app-group', 'aria-labelledby': `skills-group-${key}` }, [
+      el('h2', { className: 'app-group__title', id: `skills-group-${key}`, text: t('skills.groups.counted', { group: t(`skills.groups.${key}`), count: rows.length }) }),
+      rows.length ? el('ul', { className: 'app-rows' }, rows) : el('p', { className: 'app-group__empty', text: empty }),
+    ]);
+  };
+
+  const skillStateNote = (skill) => {
+    const status = Skills.statusOf(skill);
+    if (!status) return null;
+    const reason = (skill.approval && skill.approval.reason) || t('skills.state.noReason');
+    const key = status === 'declined' && Skills.mayChange(skill) ? 'skills.state.declinedYours' : `skills.state.${status}`;
+    return el('p', { className: `skill-state skill-state--${status}`, text: t(key, { reason }) });
+  };
+
+  const skillOpener = (skill) => iconButton({
+    className: 'btn btn--small apps__open', icon: 'external-link', text: t('skills.openInAlianHub'), label: t('skills.openInAlianHubLabel', { skill: skill.name || skill.key }), focus: 'open',
+  }, async () => {
+    const opened = await window.agents.openInAlianHub('skill', skill.key);
+    skillNote = opened && opened.ok ? null : { key: 'skills.openFailed' };
+    renderSkills();
+  });
+
+  const retireSkill = async (skill) => {
+    const res = await window.agents.retireSkill(skill.key);
+    skillAsking = null;
+    if (res && res.outcome === 'ok') {
+      skillPick = null;
+      skillNote = null;
+      await loadSkills();
+      say(byId('skills-message'), 'skills.retired', { skill: skill.name || skill.key });
+      byId('skills-title').focus();
+      return;
+    }
+    skillNote = { key: res && res.status === 403 ? 'skills.retireRefused' : 'skills.retireFailed' };
+    renderSkills();
+    byId('skill-retire').focus();
+  };
+
+  const skillActions = (skill) => {
+    const name = skill.name || skill.key;
+    if (skillAsking === skill.key) {
+      return el('div', { className: 'confirm confirm--light skill-retire', role: 'group', 'aria-labelledby': 'skill-retire-text' }, [
+        el('p', { id: 'skill-retire-text', text: t('skills.retireAsk', { skill: name }) }),
+        el('div', { className: 'actions' }, [
+          iconButton({ id: 'skill-retire-yes', className: 'btn btn--danger', text: t('skills.retireYes'), focus: 'retire-yes' }, () => retireSkill(skill)),
+          iconButton({ id: 'skill-retire-no', className: 'btn', text: t('skills.retireNo'), focus: 'retire-no' }, () => {
+            skillAsking = null;
+            renderSkills();
+            byId('skill-retire').focus();
+          }),
+        ]),
+      ]);
+    }
+    return el('div', { className: 'actions skill-actions' }, [
+      iconButton({ id: 'skill-change', icon: 'pencil', text: t('skills.change'), label: t('skills.changeLabel', { skill: name }), focus: 'change' }, () => openSkillForm({ from: 'page', skill })),
+      iconButton({ id: 'skill-retire', className: 'btn btn--small btn--ghost', text: t('skills.retire'), label: t('skills.retireLabel', { skill: name }), focus: 'retire' }, () => {
+        skillAsking = skill.key;
+        skillNote = null;
+        renderSkills();
+        byId('skill-retire-no').focus();
+      }),
+    ]);
+  };
+
+  const switchSkill = async (skill, agent, on) => {
+    if (skillSwitching) return;
+    const id = String(agent._id);
+    const skills = Skills.skillsToSend(agent.skills || [], Skills.switchedOn(agent, skill, on), skillsLib.phase === 'ok' ? skillsLib.skills : null);
+    skillSwitching = `${skill.key}:${id}`;
+    skillNote = null;
+    renderSkills();
+    const saved = await window.agents.updateAgent(id, { skills });
+    skillSwitching = null;
+    const params = { agent: agent.name || '', skill: skill.name || skill.key };
+    if (saved && saved.outcome === 'ok') {
+      if (!saved.pendingRevision) agent.skills = skills;
+      if (saved.pendingRevision) skillNote = { key: 'skills.switchWaits', params };
+      else if (saved.waitsForApproval) skillNote = { key: 'agent.savedNotApproved' };
+      else skillNote = { key: on ? 'skills.switchedOn' : 'skills.switchedOff', params };
+    } else if (saved && saved.code === 'skill_risk') skillNote = { key: 'agent.skillRisk', params: { names: (saved.refusedSkills || []).join(', ') } };
+    else if (saved && saved.code === 'skill_pc_only') skillNote = { key: 'skills.pcOnly', params };
+    else if (saved && saved.skillsCantRun) skillNote = { key: 'skills.switchBroken', params };
+    else if (saved && saved.status === 403) skillNote = { key: 'agent.saveRefused' };
+    else skillNote = { key: 'skills.switchFailed' };
+    renderSkills();
+  };
+
+  const skillWhoRow = (skill, agent, blocked) => {
+    const id = String(agent._id);
+    const name = agent.name || '';
+    const has = Skills.hasIt(agent, skill);
+    let agentWhy = null;
+    if (!agent.mayEdit) agentWhy = agent.editBlock || 'maker';
+    else if (!has && Skills.isFull(agent, skill)) agentWhy = 'full';
+    const subId = `skill-who-${id}-sub`;
+    const sw = el('button', {
+      className: 'switch', type: 'button', role: 'switch', 'aria-checked': String(has), 'aria-label': t('skills.switchLabel', { agent: name, skill: skill.name || skill.key }),
+      'aria-describedby': [subId, !has && blocked ? 'skills-blocked' : null].filter(Boolean).join(' '),
+      'aria-disabled': skillSwitching === `${skill.key}:${id}` ? 'true' : null, 'data-focus': `switch-${id}`, 'data-agent': id,
+    }, [el('span', { className: 'switch__knob', 'aria-hidden': 'true' })]);
+    sw.disabled = Boolean(agentWhy) || (!has && Boolean(blocked));
+    sw.addEventListener('click', () => switchSkill(skill, agent, !has));
+    return el('li', { className: 'who' }, [
+      avatarNode(name, { lead: isLeadAgent(agent), tone: has ? '' : 'off' }),
+      el('div', { className: 'row__text' }, [
+        el('span', { className: 'row__title', text: name }),
+        el('span', { className: `row__body${agentWhy ? ' row__body--why' : ''}`, id: subId, text: agentWhy ? t(`skills.agentWhy.${agentWhy}`) : t(has ? 'skills.has' : 'skills.hasNot') }),
+      ]),
+      sw,
+    ]);
+  };
+
+  const skillDetail = (skill) => {
+    const kind = Skills.kindOf(skill);
+    const blocked = Skills.blockOf(skillsLib.skills, skill.key);
+    const agents = myAgents();
+    return [
+      el('div', { className: 'app-head' }, [skillMark('large'), el('div', {}, [
+        el('h2', { className: 'page__title', id: 'skill-title', tabindex: '-1', text: skill.name || skill.key }),
+        el('p', { className: 'card__body', text: t(`skills.kind.${kind}`) }),
+      ])]),
+      el('p', { className: 'message', role: 'status', id: 'skill-note', text: skillNote ? t(skillNote.key, skillNote.params || {}) : '' }),
+      skillStateNote(skill),
+      el('h3', { className: 'apps__who-title', text: t('skills.forTitle') }),
+      el('p', { className: 'skill-words', text: skill.description || t('skills.noAbout') }),
+      kind === 'words' ? el('h3', { className: 'apps__who-title', text: t('skills.howTitle') }) : null,
+      kind === 'words' ? el('p', { className: 'skill-words skill-words--how', text: skill.instructions || '' }) : null,
+      kind === 'full' ? el('p', { className: 'card__note', text: t('skills.fullNote') }) : null,
+      kind === 'full' ? skillOpener(skill) : null,
+      kind === 'builtIn' ? el('p', { className: 'card__note', text: t('skills.builtInNote') }) : null,
+      Skills.mayChange(skill) ? skillActions(skill) : null,
+      el('h3', { className: 'apps__who-title', text: t('skills.whoTitle') }),
+      blocked ? el('p', { className: 'card__note', id: 'skills-blocked', text: t(`skills.whyOff.${blocked}`) }) : null,
+      agents.length ? el('ul', { className: 'whos' }, agents.map((agent) => skillWhoRow(skill, agent, blocked))) : el('p', { className: 'card__body', text: t('skills.noAgents') }),
+    ];
+  };
+
+  const renderSkills = () => {
+    if (view !== 'skills') return;
+    const groups = Skills.groupsOf(skillsLib.skills);
+    const ready = skillsLib.phase === 'ok';
+    let status = null;
+    if (skillsLib.phase === 'loading') status = { key: 'skills.loading' };
+    else if (skillsLib.phase === 'failed') status = { key: 'skills.failed' };
+    showMessage(byId('skills-status'), status);
+    byId('skills-retry').hidden = skillsLib.phase !== 'failed';
+    byId('skills-new').hidden = !ready || !skillsLib.rights.write;
+    byId('skills-who').hidden = !ready || skillsLib.rights.write;
+    const all = [...groups.workspace, ...groups.waiting, ...groups.builtIn];
+    const picked = all.some((skill) => skill.key === skillPick) ? skillPick : (all[0] || {}).key || null;
+    skillsDrawn = drawnFrom();
+    const row = (skill) => skillListRow(skill, skill.key === picked);
+    redrawKeepingFocus(byId('skills-list'), [
+      skillGroup('workspace', groups.workspace.map(row), ready ? t('skills.workspaceNone') : ''),
+      skillGroup('waiting', groups.waiting.map(row)),
+      skillGroup('builtIn', groups.builtIn.map(row)),
+    ]);
+    if (skillForm && skillForm.from === 'page') return;
+    const skill = all.find((s) => s.key === picked);
+    let detail = [];
+    if (skill) detail = skillDetail(skill);
+    else if (ready) detail = [el('p', { className: 'card__note', text: t('skills.pickOne') })];
+    redrawKeepingFocus(byId('skills-detail'), detail);
+  };
+
+  const SKILL_ROWS = { description: 3, instructions: 10 };
+
+  const skillReasonWords = (part, reason) => {
+    if (reason === 'required') return t(`skills.form.why.required.${part}`);
+    if (reason === 'too_long') return t('skills.form.why.tooLong', { max: numberWords(Skills.LIMITS[part]) });
+    if (reason === 'secret_in_body') return t('skills.form.why.secret');
+    return t('skills.form.why.invalid');
+  };
+
+  const paintSkillPart = (part) => {
+    if (!skillForm) return;
+    const id = `skill-form-${part}`;
+    const field = byId(id);
+    const reason = skillForm.errors[part];
+    byId(`${id}-count`).textContent = t('skills.form.left', { count: numberWords(Skills.leftOf(part, field.value)) });
+    byId(`${id}-why`).textContent = reason ? skillReasonWords(part, reason) : '';
+    byId(`${id}-why`).hidden = !reason;
+    if (reason) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+    field.setAttribute('aria-describedby', [`${id}-hint`, reason ? `${id}-why` : null, `${id}-count`].filter(Boolean).join(' '));
+  };
+
+  const skillPartNode = (part, value) => {
+    const id = `skill-form-${part}`;
+    const attrs = { className: part === 'name' ? 'field' : 'field field--area', id, maxlength: String(Skills.LIMITS[part]), autocomplete: 'off', placeholder: t(`skills.form.${part}Placeholder`) };
+    const field = part === 'name' ? el('input', { ...attrs, type: 'text' }) : el('textarea', { ...attrs, rows: String(SKILL_ROWS[part]) });
+    field.value = value || '';
+    field.addEventListener('input', () => {
+      if (skillForm) delete skillForm.errors[part];
+      paintSkillPart(part);
+    });
+    return el('div', { className: 'skill-form__part' }, [
+      el('label', { className: 'field-label', for: id, text: t(`skills.form.${part}Label`) }),
+      el('p', { className: 'skill-form__hint', id: `${id}-hint`, text: t(`skills.form.${part}Hint`) }),
+      field,
+      el('div', { className: 'skill-form__foot' }, [
+        el('p', { className: 'field-why', id: `${id}-why`, hidden: true }),
+        el('p', { className: 'field-count', id: `${id}-count` }),
+      ]),
+    ]);
+  };
+
+  const skillFormNode = (values) => {
+    const cancel = el('button', { className: 'btn', type: 'button', id: 'skill-form-cancel', text: t('skills.form.cancel') });
+    cancel.addEventListener('click', () => closeSkillForm());
+    const form = el('form', { className: 'skill-form', id: 'skill-form', novalidate: true, 'aria-labelledby': 'skill-form-title' }, [
+      el(skillForm.from === 'edit' ? 'h1' : 'h2', { className: 'page__title', id: 'skill-form-title', tabindex: '-1', text: skillForm.key ? t('skills.form.changeTitle', { skill: skillForm.name }) : t('skills.form.newTitle') }),
+      el('p', { className: 'page__sub', text: t('skills.form.body') }),
+      el('div', { className: 'panel skill-form__fields' }, Skills.PARTS.map((part) => skillPartNode(part, values[part]))),
+      el('p', { className: 'message', id: 'skill-form-message', role: 'status', hidden: true }),
+      el('div', { className: 'actions actions--save' }, [el('button', { className: 'btn btn--primary', type: 'submit', id: 'skill-form-save', text: t('skills.form.save') }), cancel]),
+    ]);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      saveSkillForm();
+    });
+    return form;
+  };
+
+  const openSkillForm = ({ from, skill = null }) => {
+    const before = skill ? Skills.partsOf(skill) : null;
+    skillAsking = null;
+    skillNote = null;
+    byId('skills-message').hidden = true;
+    skillForm = { from, key: skill ? skill.key : null, name: skill ? skill.name || skill.key : '', before, wasLive: Boolean(skill) && !Skills.WAITING.includes(Skills.stateOf(skill)), errors: {}, saving: false };
+    const host = from === 'edit' ? byId('agent-skill-form') : byId('skills-detail');
+    host.replaceChildren(skillFormNode(before || {}));
+    Skills.PARTS.forEach(paintSkillPart);
+    if (from === 'edit') {
+      byId('agent-edit-form').hidden = true;
+      host.hidden = false;
+    } else if (window.getComputedStyle(host).getPropertyValue('position') !== 'sticky') host.scrollIntoView({ block: 'start' });
+    byId('skill-form-title').focus();
+  };
+
+  const closeSkillForm = ({ focus = true } = {}) => {
+    const form = skillForm;
+    if (!form) return;
+    skillForm = null;
+    if (form.from === 'edit') {
+      byId('agent-skill-form').replaceChildren();
+      byId('agent-skill-form').hidden = true;
+      if (!editing) return;
+      byId('agent-edit-form').hidden = false;
+      if (focus) byId('agent-edit-new-skill').focus();
+      return;
+    }
+    renderSkills();
+    if (focus) byId(form.key ? 'skill-change' : 'skills-new').focus();
+  };
+
+  const savedWords = (form, saved) => {
+    if (!form.key) return saved.waits ? 'skills.savedWaits' : 'skills.savedOn';
+    if (!saved.waits) return 'skills.savedChange';
+    return form.wasLive ? 'skills.savedChangeWaits' : 'skills.savedWaits';
+  };
+
+  /* Started from Edit, the new skill comes back switched on for the agent, ready to save with it; one that waits for approval stays off. */
+  const newSkillInEdit = async (saved, values) => {
+    const { key, name } = saved.skill;
+    const id = editing && editing.agentId;
+    closeSkillForm({ focus: false });
+    if (!editing || editing.agentId !== id) return;
+    const answer = await window.agents.listSkills();
+    if (!editing || editing.agentId !== id) return;
+    if (answer && answer.outcome === 'ok') {
+      editing.library = libraryOf(answer);
+      editing.rights = rightsOf(answer);
+    }
+    if (!editing.library.some((skill) => skill.key === key)) {
+      editing.library = [...editing.library, { key, name, description: values.description, source: 'data', form: 'words', enabled: !saved.waits, approval: saved.waits ? { state: 'pending' } : null }];
+    }
+    let words = 'skills.savedWaits';
+    if (!saved.waits) words = editing.namedKeys.size + newlyOn().length >= SKILLS_MAX ? 'agent.newSkillFull' : 'agent.newSkillOn';
+    if (words === 'agent.newSkillOn') editing.on.add(key);
+    renderEditSkills(words === 'agent.newSkillOn' ? key : null);
+    if (words !== 'agent.newSkillOn') byId('agent-edit-new-skill').focus();
+    say(byId('agent-edit-message'), words, { skill: name, agent: (editedAgent() || {}).name || '' });
+  };
+
+  const saveSkillForm = async () => {
+    const form = skillForm;
+    if (!form || form.saving) return undefined;
+    const message = byId('skill-form-message');
+    const values = Object.fromEntries(Skills.PARTS.map((part) => [part, byId(`skill-form-${part}`).value]));
+    form.errors = Skills.formErrors(values);
+    Skills.PARTS.forEach(paintSkillPart);
+    const missing = Skills.PARTS.find((part) => form.errors[part]);
+    if (missing) {
+      say(message, null);
+      byId(`skill-form-${missing}`).focus();
+      return undefined;
+    }
+    const body = Skills.partsOf(values);
+    if (form.before && Skills.sameParts(form.before, body)) return say(message, 'skills.form.nothingChanged');
+    form.saving = true;
+    byId('skill-form-save').disabled = true;
+    say(message, 'skills.form.saving');
+    const saved = form.key ? await window.agents.updateSkill(form.key, body) : await window.agents.createSkill(body);
+    if (skillForm !== form) return undefined;
+    form.saving = false;
+    byId('skill-form-save').disabled = false;
+    if (saved && saved.outcome === 'ok' && saved.skill) {
+      if (form.from === 'edit') return newSkillInEdit(saved, body);
+      closeSkillForm({ focus: false });
+      skillPick = saved.skill.key;
+      await loadSkills();
+      skillNote = { key: savedWords(form, saved), params: { skill: saved.skill.name } };
+      renderSkills();
+      byId('skill-title').focus();
+      return undefined;
+    }
+    const reasons = Skills.reasonsOf(saved && saved.errors);
+    form.errors = Object.fromEntries(Skills.PARTS.filter((part) => reasons[part]).map((part) => [part, reasons[part]]));
+    Skills.PARTS.forEach(paintSkillPart);
+    const refused = Skills.PARTS.find((part) => form.errors[part]);
+    if (refused) {
+      say(message, 'skills.form.fix');
+      byId(`skill-form-${refused}`).focus();
+      return undefined;
+    }
+    if (saved && saved.status === 403) return say(message, form.key ? 'skills.form.refusedChange' : 'skills.form.refused');
+    if (saved && saved.outcome === 'gone') return say(message, 'skills.form.gone');
+    return say(message, reasons.other ? 'skills.form.invalid' : 'skills.form.failed');
+  };
+
   const setupView = (state) => {
     if (state.probe) return null;
     if (!state.setupDone && ['asleep', 'awake'].includes(state.setupStep)) return 'welcome';
@@ -2234,7 +2641,7 @@
   };
 
   const PAGES = {
-    agents: 'page-agents', agent: 'page-agent', settings: 'page-settings', team: 'page-team', newTeam: 'page-newTeam', closeUp: 'page-closeUp', needs: 'page-needs', apps: 'page-apps',
+    agents: 'page-agents', agent: 'page-agent', settings: 'page-settings', team: 'page-team', newTeam: 'page-newTeam', closeUp: 'page-closeUp', needs: 'page-needs', apps: 'page-apps', skills: 'page-skills',
     result: 'page-result', today: 'page-today', wakeUps: 'page-wakeUps',
   };
 
@@ -2242,6 +2649,7 @@
     if (next !== 'team' && live && live.replay) stopReplay();
     const before = view;
     view = next;
+    if (skillForm && skillForm.from !== { agent: 'edit', skills: 'page' }[next]) closeSkillForm({ focus: false });
     byId('view-welcome').hidden = next !== 'welcome';
     byId('view-connect').hidden = next !== 'connect';
     byId('view-wait').hidden = next !== 'wait';
@@ -2260,6 +2668,10 @@
     if (next === 'needs') needsNote = null;
     if (current) render(current);
     if (next === 'apps') loadApps();
+    if (next === 'skills' && before !== 'skills') {
+      byId('skills-message').hidden = true;
+      loadSkills();
+    }
     if (next === 'newTeam') loadReadyMade();
     if (next === 'today') pages.loadToday();
     if (next === 'connect' && before !== 'connect' && current) setup.focusNext(current);
@@ -2268,7 +2680,7 @@
   const go = (next) => {
     show(next);
     const heading = {
-      agents: 'agents-title', settings: 'settings-title', meet: 'meet-title', team: 'team-title', newTeam: 'new-title', wait: 'view-wait-title', closeUp: 'closeup-title', needs: 'needs-title', apps: 'apps-title',
+      agents: 'agents-title', settings: 'settings-title', meet: 'meet-title', team: 'team-title', newTeam: 'new-title', wait: 'view-wait-title', closeUp: 'closeup-title', needs: 'needs-title', apps: 'apps-title', skills: 'skills-title',
       welcome: 'welcome-title', result: 'result-title', today: 'today-title', wakeUps: 'wake-title',
     }[next];
     if (heading) byId(heading).focus();
@@ -2311,6 +2723,7 @@
     }
     if (view === 'closeUp') renderCloseUp();
     if (view === 'needs') renderNeeds();
+    if (view === 'skills' && drawnFrom() !== skillsDrawn) renderSkills();
     renderBadge(state);
     renderSettings(state);
     setup.renderPrefs(state);
@@ -2417,6 +2830,11 @@
       if (view === 'needs') renderNeeds();
     });
     on('apps-retry', () => loadApps());
+    on('skills-retry', () => loadSkills());
+    on('skills-new', () => openSkillForm({ from: 'page' }));
+    on('agent-edit-new-skill', () => {
+      if (editing && editing.rights.write) openSkillForm({ from: 'edit' });
+    });
     byId('apps-find').addEventListener('input', (event) => {
       appWords = String(event.target.value || '').slice(0, 80);
       renderApps();
@@ -2595,6 +3013,10 @@
     });
     window.agents.onMasterRulesChanged(() => {
       if (view === 'settings' && !rulesSaving && !rulesEdited()) loadRules();
+    });
+    window.agents.onSkillsChanged(() => {
+      if (view === 'skills' && !(skillForm && skillForm.saving)) loadSkills();
+      if (editing && editing.phase === 'ok') refreshEditSkills();
     });
     window.agents.onTryOut((snapshot) => {
       if (current) current = { ...current, tryOut: snapshot };

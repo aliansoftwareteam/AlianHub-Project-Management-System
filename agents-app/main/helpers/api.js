@@ -184,8 +184,30 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
   const listSkills = async () => {
     const res = await authorised('GET', '/api/v2/agents/skills');
     const skills = res.body && res.body.data;
-    return { outcome: runOutcome(res), skills: Array.isArray(skills) ? skills : [] };
+    const rights = (res.body && res.body.rights) || {};
+    return { outcome: runOutcome(res), skills: Array.isArray(skills) ? skills : [], rights: { write: rights.write === true, changeAny: rights.changeAny === true } };
   };
+
+  /* AlianHub's own skill routes, so its rules decide: a skill, or a change to one, by anyone but an owner or admin waits for one of them. */
+  const skillAnswer = (res) => {
+    const answer = res.body || {};
+    const data = answer.data || {};
+    const saved = res.outcome === 'ok' && answer.status !== false;
+    const errors = !saved && Array.isArray(data.errors) ? data.errors : [];
+    return {
+      outcome: runOutcome(res), status: res.status, code: answer.code || null,
+      skill: saved && typeof data.key === 'string' ? { key: data.key, name: String(data.name || data.key) } : null,
+      waits: saved && Boolean((data.approval && data.approval.state === 'pending') || data.pendingChange),
+      errors: errors.filter((error) => error && typeof error.field === 'string')
+        .map((error) => ({ field: error.field, code: String(error.code || ''), ...(Number.isFinite(error.max) ? { max: error.max } : {}) })),
+    };
+  };
+
+  const createSkill = async (body) => skillAnswer(await authorised('POST', '/api/v2/agents/skills', { form: 'words', ...body }));
+
+  const updateSkill = async (key, body) => skillAnswer(await authorised('PUT', `/api/v2/agents/skills/${encodeURIComponent(key)}`, body));
+
+  const retireSkill = async (key) => ({ ...skillAnswer(await authorised('DELETE', `/api/v2/agents/skills/${encodeURIComponent(key)}`)), waits: false });
 
   /* AlianHub's own agent edit, so its rules decide; a change it holds for an owner or admin comes back as pendingRevision. */
   const updateAgent = async (agentId, body) => {
@@ -318,7 +340,7 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
 
   const identity = () => ({ companyId: companyIdsFromToken(secrets.accessToken())[0] || null, userId: secrets.userId() });
 
-  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listSkills, updateAgent, updateTeam, listTeams, draftTeam, readyMadeTeams, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, masterRules, saveMasterRules, identity };
+  return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listSkills, createSkill, updateSkill, retireSkill, updateAgent, updateTeam, listTeams, draftTeam, readyMadeTeams, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, masterRules, saveMasterRules, identity };
 };
 
 module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };

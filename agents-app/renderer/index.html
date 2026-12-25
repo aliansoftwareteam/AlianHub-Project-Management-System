@@ -146,6 +146,7 @@
         <li><button class="rail__item" type="button" data-go="today"><svg data-icon="calendar" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.today"></span></button></li>
         <li><button class="rail__item" type="button" data-go="wakeUps"><svg data-icon="clock" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.wakeUps"></span></button></li>
         <li><button class="rail__item" type="button" data-go="apps"><svg data-icon="apps" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.apps"></span></button></li>
+        <li><button class="rail__item" type="button" data-go="skills"><svg data-icon="book" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.skills"></span></button></li>
         <li><button class="rail__item" type="button" data-go="settings"><svg data-icon="settings" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.settings"></span></button></li>
       </ul>
       <button class="rail__new" type="button" data-go="newTeam"><svg data-icon="plus" aria-hidden="true"></svg><span class="rail__label" data-i18n="nav.newTeam"></span></button>
@@ -347,6 +348,22 @@
         <div class="split__main box" id="apps-detail"></div>
       </section>
 
+      <section class="page page--split" id="page-skills" aria-labelledby="skills-title" hidden>
+        <div class="split__side">
+          <div class="skills__head">
+            <h1 class="page__title" id="skills-title" tabindex="-1" data-i18n="skills.title"></h1>
+            <button class="btn btn--small btn--primary" type="button" id="skills-new" hidden><svg data-icon="plus" aria-hidden="true"></svg><span data-i18n="skills.new"></span></button>
+          </div>
+          <p class="page__sub" data-i18n="skills.intro"></p>
+          <p class="card__note" id="skills-who" data-i18n="skills.whoCan" hidden></p>
+          <p class="status" id="skills-status" role="status"></p>
+          <button class="btn" type="button" id="skills-retry" hidden data-i18n="skills.tryAgain"></button>
+          <p class="message" id="skills-message" role="status" hidden></p>
+          <div class="apps" id="skills-list" role="region" data-i18n-label="skills.listLabel"></div>
+        </div>
+        <div class="split__main box" id="skills-detail"></div>
+      </section>
+
       <section class="page page--split" id="page-newTeam" hidden>
         <div class="split__side">
           <h1 class="page__title" id="new-title" tabindex="-1" data-i18n="newTeam.title"></h1>
@@ -447,12 +464,14 @@
             <h2 class="section-title agent-edit__skills-title" id="agent-edit-skills-title"><span data-i18n="agent.skillsLabel"></span><span class="pill pill--count" id="agent-edit-skills-count"></span></h2>
             <p class="status" id="agent-edit-status" role="status"></p>
             <ul class="panel skill-list" id="agent-edit-skills" aria-labelledby="agent-edit-skills-title"></ul>
+            <button class="btn btn--small agent-edit__new-skill" type="button" id="agent-edit-new-skill" hidden><svg data-icon="plus" aria-hidden="true"></svg><span data-i18n="skills.new"></span></button>
             <p class="message" id="agent-edit-message" role="status" hidden></p>
             <div class="actions actions--save">
               <button class="btn btn--primary" type="submit" id="agent-edit-save" data-i18n="agent.save"></button>
               <button class="btn" type="button" id="agent-edit-cancel" data-i18n="agent.cancel"></button>
             </div>
           </form>
+          <div class="agent-skill-form" id="agent-skill-form" hidden></div>
         </div>
       </section>
 
@@ -763,6 +782,7 @@
   <script src="readyTeams.js"></script>
   <script src="masterRules.js"></script>
   <script src="connectors.js"></script>
+  <script src="skills.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
