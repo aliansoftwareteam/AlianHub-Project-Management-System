@@ -393,6 +393,36 @@ describe('changing and retiring a skill', () => {
         expect(note(ui)).toBe(strings.skills.savedChangeWaits);
     });
 
+    it('stays on Saving until it has read the library again, so the old words never show', async () => {
+        const hold = { next: false, release: null, library: LIBRARY() };
+        const listed = () => ({ outcome: 'ok', skills: hold.library, rights: OWNER });
+        const { ui, press } = await openSkills({
+            known: {
+                listSkills: () => (hold.next ? new Promise((resolve) => { hold.release = () => resolve(listed()); }) : Promise.resolve(listed())),
+                updateSkill: async (key, body) => {
+                    hold.library = hold.library.map((skill) => (skill.key === key ? { ...skill, ...body } : skill));
+                    hold.next = true;
+                    return { outcome: 'ok', skill: { key, name: body.name }, waits: false, errors: [] };
+                },
+            },
+        });
+        await press(rowOf(ui, 'Plan the week'));
+        await press(ui.byId('skill-change'));
+        typeIn(ui, 'instructions', 'List the tasks due this week, the oldest first.');
+        await submit(ui);
+        expect(Boolean(detail(ui).querySelector('#skill-form'))).toBe(true);
+        expect(ui.byId('skill-form-message').textContent).toBe(strings.skills.form.saving);
+        expect(ui.byId('skill-form-save').disabled).toBe(true);
+
+        hold.next = false;
+        hold.release();
+        await ui.settle();
+        expect(Boolean(detail(ui).querySelector('#skill-form'))).toBe(false);
+        expect(detailText(ui)).toContain('List the tasks due this week, the oldest first.');
+        expect(detailText(ui)).not.toContain('Say which ones are late.');
+        expect(note(ui)).toBe(strings.skills.savedChange);
+    });
+
     it('asks before it retires a skill, then retires it in AlianHub', async () => {
         const { ui, world, press, called } = await openSkills({
             known: { retireSkill: async () => { world.library = world.library.filter((s) => s.key !== 'plan-the-week'); return { outcome: 'ok', skill: { key: 'plan-the-week', name: 'Plan the week' }, waits: false, errors: [] }; } },
@@ -410,6 +440,35 @@ describe('changing and retiring a skill', () => {
         expect(called('retireSkill')).toEqual([['plan-the-week']]);
         expect(ui.byId('skills-message').textContent).toBe('Plan the week is retired. Agents that had it no longer use it.');
         expect(Boolean(rowOf(ui, 'Plan the week'))).toBe(false);
+    });
+
+    it('keeps the skill on screen while it retires, until the library is read again', async () => {
+        const hold = { next: false, release: null, library: LIBRARY() };
+        const listed = () => ({ outcome: 'ok', skills: hold.library, rights: OWNER });
+        const { ui, press, called } = await openSkills({
+            known: {
+                listSkills: () => (hold.next ? new Promise((resolve) => { hold.release = () => resolve(listed()); }) : Promise.resolve(listed())),
+                retireSkill: async (key) => {
+                    hold.library = hold.library.filter((skill) => skill.key !== key);
+                    hold.next = true;
+                    return { outcome: 'ok', skill: { key, name: 'Plan the week' }, waits: false, errors: [] };
+                },
+            },
+        });
+        await press(rowOf(ui, 'Plan the week'));
+        await press(ui.byId('skill-retire'));
+        await press(ui.byId('skill-retire-yes'));
+        expect(called('retireSkill')).toEqual([['plan-the-week']]);
+        expect(ui.byId('skill-title').textContent).toBe('Plan the week');
+        expect(ui.byId('skill-retire-yes').disabled).toBe(true);
+        expect(ui.byId('skill-retire-no').disabled).toBe(true);
+
+        hold.next = false;
+        hold.release();
+        await ui.settle();
+        expect(Boolean(rowOf(ui, 'Plan the week'))).toBe(false);
+        expect(ui.byId('skill-title').textContent).not.toBe('Plan the week');
+        expect(ui.byId('skills-message').textContent).toBe('Plan the week is retired. Agents that had it no longer use it.');
     });
 
     it('reads the library again when AlianHub says it changed', async () => {

@@ -2245,11 +2245,15 @@
     if (again) again.focus();
   };
 
+  const readSkills = async () => {
+    const answer = await window.agents.listSkills();
+    skillsLib = answer && answer.outcome === 'ok' ? { phase: 'ok', skills: libraryOf(answer), rights: rightsOf(answer) } : { ...skillsLib, phase: 'failed' };
+  };
+
   const loadSkills = async () => {
     if (!skillsLib.skills.length) skillsLib = { ...skillsLib, phase: 'loading' };
     renderSkills();
-    const answer = await window.agents.listSkills();
-    skillsLib = answer && answer.outcome === 'ok' ? { phase: 'ok', skills: libraryOf(answer), rights: rightsOf(answer) } : { ...skillsLib, phase: 'failed' };
+    await readSkills();
     renderSkills();
   };
 
@@ -2275,6 +2279,7 @@
     byId('skills-message').hidden = true;
     renderSkills();
     const shown = byId('skills-detail');
+    shown.scrollTop = 0;
     if (window.getComputedStyle(shown).getPropertyValue('position') !== 'sticky') shown.scrollIntoView({ block: 'start' });
   };
 
@@ -2322,19 +2327,23 @@
   });
 
   const retireSkill = async (skill) => {
+    byId('skill-retire-yes').disabled = true;
+    byId('skill-retire-no').disabled = true;
     const res = await window.agents.retireSkill(skill.key);
-    skillAsking = null;
-    if (res && res.outcome === 'ok') {
-      skillPick = null;
-      skillNote = null;
-      await loadSkills();
-      say(byId('skills-message'), 'skills.retired', { skill: skill.name || skill.key });
-      byId('skills-title').focus();
+    if (!res || res.outcome !== 'ok') {
+      skillAsking = null;
+      skillNote = { key: res && res.status === 403 ? 'skills.retireRefused' : 'skills.retireFailed' };
+      renderSkills();
+      byId('skill-retire').focus();
       return;
     }
-    skillNote = { key: res && res.status === 403 ? 'skills.retireRefused' : 'skills.retireFailed' };
+    await readSkills();
+    skillAsking = null;
+    if (skillPick === skill.key) skillPick = null;
+    skillNote = null;
     renderSkills();
-    byId('skill-retire').focus();
+    say(byId('skills-message'), 'skills.retired', { skill: skill.name || skill.key });
+    byId('skills-title').focus();
   };
 
   const skillActions = (skill) => {
@@ -2402,7 +2411,7 @@
     sw.disabled = Boolean(agentWhy) || (!has && Boolean(blocked));
     sw.addEventListener('click', () => switchSkill(skill, agent, !has));
     return el('li', { className: 'who' }, [
-      avatarNode(name, { lead: isLeadAgent(agent), tone: has ? '' : 'off' }),
+      avatarNode(name, { lead: isLeadAgent(agent), tone: agent.on === false ? 'off' : '' }),
       el('div', { className: 'row__text' }, [
         el('span', { className: 'row__title', text: name }),
         el('span', { className: `row__body${agentWhy ? ' row__body--why' : ''}`, id: subId, text: agentWhy ? t(`skills.agentWhy.${agentWhy}`) : t(has ? 'skills.has' : 'skills.hasNot') }),
@@ -2531,6 +2540,7 @@
     skillForm = { from, key: skill ? skill.key : null, name: skill ? skill.name || skill.key : '', before, wasLive: Boolean(skill) && !Skills.WAITING.includes(Skills.stateOf(skill)), errors: {}, saving: false };
     const host = from === 'edit' ? byId('agent-skill-form') : byId('skills-detail');
     host.replaceChildren(skillFormNode(before || {}));
+    host.scrollTop = 0;
     Skills.PARTS.forEach(paintSkillPart);
     if (from === 'edit') {
       byId('agent-edit-form').hidden = true;
@@ -2552,6 +2562,7 @@
       return;
     }
     renderSkills();
+    byId('skills-detail').scrollTop = 0;
     if (focus) byId(form.key ? 'skill-change' : 'skills-new').focus();
   };
 
@@ -2604,18 +2615,19 @@
     say(message, 'skills.form.saving');
     const saved = form.key ? await window.agents.updateSkill(form.key, body) : await window.agents.createSkill(body);
     if (skillForm !== form) return undefined;
-    form.saving = false;
-    byId('skill-form-save').disabled = false;
     if (saved && saved.outcome === 'ok' && saved.skill) {
       if (form.from === 'edit') return newSkillInEdit(saved, body);
-      closeSkillForm({ focus: false });
       skillPick = saved.skill.key;
       await loadSkills();
+      if (skillForm !== form) return undefined;
+      closeSkillForm({ focus: false });
       skillNote = { key: savedWords(form, saved), params: { skill: saved.skill.name } };
       renderSkills();
       byId('skill-title').focus();
       return undefined;
     }
+    form.saving = false;
+    byId('skill-form-save').disabled = false;
     const reasons = Skills.reasonsOf(saved && saved.errors);
     form.errors = Object.fromEntries(Skills.PARTS.filter((part) => reasons[part]).map((part) => [part, reasons[part]]));
     Skills.PARTS.forEach(paintSkillPart);
