@@ -62,9 +62,9 @@ const pageOf = (sprint) => ({ ...treeRoute('sprint', { cid: companyId.value, pro
 .bcs__rows { margin: 6px 0 0; padding: 0; list-style: none; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); }
 .bcs__row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
 .bcs__row + .bcs__row { border-top: 1px solid var(--hairline); }
-.bcs__name { flex: 1 0 auto; max-width: 60%; color: var(--ink); font-weight: var(--fw-title); overflow-wrap: anywhere; }
+.bcs__name { flex: 1 1 40%; min-width: 0; color: var(--ink); font-weight: var(--fw-title); overflow-wrap: anywhere; }
 .bcs__name:hover { color: var(--brand); }
-.bcs__about { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; }
+.bcs__about { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; }
 .bcs__about :deep(.ssc) { margin-inline-start: 0; }
 .bcs__about :deep(.ssc__range) { display: inline; }
 </style>

@@ -81,3 +81,5 @@ None.
   - Only the list is archived, not its tasks. An ordinary archive marks the tasks too, and velocity, burndown, the sprint report and the usual pace leave those out. Archiving a completed sprint by hand keeps its tasks as well, and the project dashboard goes on counting them.
   - **Completed sprints**, at the foot of the sprints on this screen, lists them newest first with their dates and what was finished. A name opens the sprint with its tasks; its menu can restore it to the project tree. Restoring does not reopen the sprint.
   - Migration 094 archives the sprints that were completed before this change, also without their tasks.
+  - Deleting a folder takes the tasks of its completed sprints to the trash, and restoring it brings them back.
+  - The time reports can still be filtered by a completed sprint.

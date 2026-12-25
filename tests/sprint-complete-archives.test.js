@@ -17,7 +17,7 @@ const { SCHEMA_TYPE } = require('../Config/schemaType');
 const world = require('./fixtures/accessWorld');
 const { callRoute } = require('./fixtures/sprintRoutes');
 const { velocityFor } = require('../Modules/AgileReports/velocity');
-const { updateSprintFun } = require('../Modules/Sprints/controller');
+const { updateSprintFun, updateFolderFun } = require('../Modules/Sprints/controller');
 const { getProjectDashboard } = require('../Modules/ProjectDashboard/controller');
 
 const { CID, OWNER, P_OPEN, settle } = world;
@@ -62,6 +62,23 @@ it('archives the list and leaves its tasks as they were', async () => {
     expect(answer.status).toBe(true);
     expect(answer.data).toMatchObject({ state: 'closed', deletedStatusKey: 2 });
     expect([taskKey(1), taskKey(2)]).toEqual([0, 0]);
+});
+
+it('goes to the trash with its folder, tasks too, and comes back with it', async () => {
+    const FOLDER = id(9);
+    mockDb.seed(SCHEMA_TYPE.FOLDERS, { _id: FOLDER, name: 'Q4', projectId: P_OPEN, deletedStatusKey: 0 });
+    Object.assign(list(RUNNING), { folderId: FOLDER });
+    await complete();
+    const folder = async (deletedStatusKey, fromTrash = false) => {
+        const { cascade } = await updateFolderFun({ companyId: CID, id: FOLDER, updateObject: { $set: { deletedStatusKey } }, projectData: { ProjectName: 'Open' }, userData: { Employee_Name: 'Olivia' }, fromTrash });
+        await cascade;
+        return [taskKey(1), taskKey(2)];
+    };
+    expect(await folder(2)).toEqual([0, 0]);
+    expect(await folder(0)).toEqual([0, 0]);
+    expect(await folder(1)).toEqual([1, 1]);
+    expect(await folder(0, true)).toEqual([0, 0]);
+    expect(list(RUNNING).deletedStatusKey).toBe(2);
 });
 
 it('still counts in velocity, the sprint report and the project dashboard', async () => {
