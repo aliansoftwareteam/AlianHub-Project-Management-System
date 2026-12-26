@@ -1,5 +1,8 @@
 const pdfOps = require('../Plugins/helpers/pdfOperations');
 const pdfFlag = require('./pdfFlag');
+const lifecycle = require('../Plugins/helpers/lifecycle');
+
+const PDF_PLUGIN = 'alianhub-pdf-tools';
 
 const str = (v, max = 500) => String(v === undefined || v === null ? '' : v).slice(0, max);
 const MAX_PDF_SIZE = 50 * 1024 * 1024;
@@ -13,7 +16,15 @@ function bufferFromArg(input) {
 
 const VIS = { visibility: 'none', visibilityReason: 'Operates on raw PDF bytes the caller passes in, not project-scoped data.' };
 
-const TOOLS = [
+/* An admin who turns agent access off in PDF Tools' settings, or turns the plugin off, keeps agents out of it; a workspace never seeded has it on. */
+async function refuseWhenOff(companyId) {
+    const plugin = await lifecycle.getPlugin(companyId, PDF_PLUGIN);
+    if (plugin && (plugin.status !== 'active' || plugin.config?.MCP_TOOLS_PDF === false)) {
+        throw Object.assign(new Error('PDF Tools is turned off for agents in this workspace.'), { code: -32004 });
+    }
+}
+
+const PDF_TOOLS = [
     {
         name: 'pdf.info',
         action: 'pdf.info',
@@ -116,6 +127,14 @@ const TOOLS = [
         },
     },
 ];
+
+const TOOLS = PDF_TOOLS.map((tool) => ({
+    ...tool,
+    run: async (ctx, args, vis) => {
+        await refuseWhenOff(ctx.companyId);
+        return tool.run(ctx, args, vis);
+    },
+}));
 
 const enabled = pdfFlag.enabled;
 const names = () => TOOLS.map((t) => t.name);

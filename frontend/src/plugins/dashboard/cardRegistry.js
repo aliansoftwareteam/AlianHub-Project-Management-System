@@ -1,4 +1,5 @@
 import { defineAsyncComponent } from 'vue';
+import { isWidgetCardKey } from './pluginWidgets';
 
 /**
  * Card key → the component that renders its body inside DashboardCard.
@@ -19,4 +20,6 @@ const COMPONENTS = {
     AskAQuestionCard: defineAsyncComponent(() => import(/* webpackChunkName: "dash-cards" */ '@/components/organisms/AskAQuestionCard/AskAQuestionCard.vue')),
 };
 
-export const cardComponent = (key) => COMPONENTS[key] || null;
+const PluginWidgetCard = defineAsyncComponent(() => import(/* webpackChunkName: "dash-cards" */ '@/components/organisms/PluginWidgetCard/PluginWidgetCard.vue'));
+
+export const cardComponent = (key) => COMPONENTS[key] || (isWidgetCardKey(key) ? PluginWidgetCard : null);

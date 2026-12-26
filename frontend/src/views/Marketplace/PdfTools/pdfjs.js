@@ -10,7 +10,12 @@ export async function getPdfjs() {
     return pdfjsLib;
 }
 
-export async function getDocument(opts) {
+export async function openPdf(opts) {
     const lib = await getPdfjs();
-    return lib.getDocument(opts);
+    return lib.getDocument(opts).promise;
+}
+
+/* pdf.js 6 closes a document through the task that opened it; the document has no destroy(). */
+export function closePdf(pdf) {
+    return pdf?.loadingTask?.destroy();
 }

@@ -69,6 +69,7 @@ const OUTSIDE_EVERY_PROJECT = {
         'POST /api/v2/agents/proposals/:id/approve', 'POST /api/v2/agents/proposals/:id/decline', 'POST /api/v2/agents/proposals/:id/undo',
         'POST /api/v2/workflows/runs/:id/steps/:stepId/decide', 'PUT /api/v1/pto/:id/status', 'PUT /api/v2/ai-switch', 'PUT /api/v2/provider-keys/:provider',
         'POST /api/v2/secrets', 'POST /api/v2/secrets/:handle/revoke', 'POST /api/v2/secrets/:handle/rotate', 'POST /api/v1/ai/quality/held-out',
+        'POST /api/v2/plugins/:pluginId/bridge',
     ],
     'is the agent\'s own road, where the registry, the person\'s rights and the project\'s rule are asked of each change': [
         'POST /mcp', 'POST /api/v2/agents/proposals', 'POST /api/v2/agents/runs', 'POST /api/v2/agents/draft', 'POST /api/v2/agents/chat/direct',
@@ -76,9 +77,12 @@ const OUTSIDE_EVERY_PROJECT = {
     ],
     'installs, configures or publishes a plugin for the company, guarded by requireCompanyAdmin': [
         'POST /api/v2/plugins/:pluginId/activate', 'POST /api/v2/plugins/:pluginId/deactivate',
-        'POST /api/v2/plugins/:pluginId/uninstall', 'POST /api/v2/plugins/install',
-        'POST /api/v2/registry/plugins',
+        'POST /api/v2/plugins/:pluginId/uninstall', 'POST /api/v2/plugins/install', 'POST /api/v2/plugins/:pluginId/update',
+        'POST /api/v2/plugins/:pluginId/hooks/test', 'POST /api/v2/registry/plugins',
         'PUT /api/v2/plugins/:pluginId/config', 'PUT /api/v2/plugins/:pluginId/projects/:projectId',
+    ],
+    'saves what an installed app keeps for the company or the person, behind the app\'s data:write permission': [
+        'PUT /api/v2/plugins/:pluginId/data/:key',
     ],
     'stores or reads a file under the bucket\'s own rule; a task route attaches it': [
         'PATCH /api/v1/updateBucket/:bucketId', 'POST /api/v1/createBucket', 'POST /api/v1/getTaskTypeImage', 'POST /api/v1/getUserProfile',

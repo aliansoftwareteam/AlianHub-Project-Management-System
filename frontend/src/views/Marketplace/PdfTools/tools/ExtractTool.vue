@@ -57,9 +57,9 @@ async function run() {
 
 <style scoped>
 .tool-body { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
+.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
 .tool-link { border: none; background: none; color: var(--brand); cursor: pointer; font-size: 13px; }
-.extract-hint { font-size: 12px; color: var(--ink-muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.extract-hint { font-size: 12px; color: var(--ink-2); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .extract-quick-btns { display: flex; gap: 8px; }
 .extract-selection { font-size: 13px; font-weight: 500; color: var(--brand); }
 .tool-actions { display: flex; gap: 8px; }

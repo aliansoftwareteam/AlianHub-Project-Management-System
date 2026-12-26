@@ -77,17 +77,17 @@ async function run() {
 
 <style scoped>
 .tool-body { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
+.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
 .tool-link { border: none; background: none; color: var(--brand); cursor: pointer; font-size: 13px; }
-.rotate-hint { font-size: 12px; color: var(--ink-muted); }
+.rotate-hint { font-size: 12px; color: var(--ink-2); }
 .rotate-bulk { display: flex; gap: 12px; }
 .rotate-btns { display: flex; gap: 2px; }
 .rotate-btn {
     display: flex; align-items: center; justify-content: center;
     width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 4px;
-    background: var(--surface); cursor: pointer; color: var(--ink-muted);
+    background: var(--surface); cursor: pointer; color: var(--ink-2);
 }
-.rotate-btn:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-faint); }
+.rotate-btn:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-tint); }
 .tool-actions { display: flex; gap: 8px; }
 .tool-btn { padding: 10px 24px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
 .tool-btn:disabled { opacity: 0.6; cursor: not-allowed; }

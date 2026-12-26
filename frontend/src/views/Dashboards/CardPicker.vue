@@ -29,10 +29,10 @@
                             class="dpick__card"
                             :class="{ 'is-disabled': !entry.built, 'is-added': added.includes(entry.key) }"
                         >
-                            <div class="dpick__card-title">{{ $t(entry.titleKey) }}</div>
-                            <p class="dpick__card-answer">{{ $t(entry.answerKey) }}</p>
+                            <div class="dpick__card-title">{{ titleOf(entry) }}</div>
+                            <p class="dpick__card-answer">{{ answerOf(entry) }}</p>
                             <div class="dpick__card-foot">
-                                <span class="ah-chip ah-chip--mono">{{ $t(entry.scopeKey) }}</span>
+                                <span class="ah-chip ah-chip--mono">{{ scopeOf(entry) }}</span>
                                 <span v-if="entry.built && !repeatable && added.includes(entry.key)" class="ah-chip dpick__soon" data-test="picker-added">{{ $t('Dash.on_already') }}</span>
                                 <button
                                     v-else-if="entry.built"
@@ -79,10 +79,15 @@ const searchInput = ref(null);
 const totalCount = computed(() => props.entries.length);
 const builtCount = computed(() => props.entries.filter((c) => c.built).length);
 
+/* A plugin's widget carries its own words; a built-in card carries translation keys. */
+const titleOf = (entry) => entry.title || t(entry.titleKey);
+const answerOf = (entry) => (entry.title ? entry.answer || '' : t(entry.answerKey));
+const scopeOf = (entry) => entry.scope || t(entry.scopeKey);
+
 const matches = (entry) => {
     const q = search.value.trim().toLowerCase();
     if (!q) return true;
-    return `${t(entry.titleKey)} ${t(entry.answerKey)}`.toLowerCase().includes(q);
+    return `${titleOf(entry)} ${answerOf(entry)} ${scopeOf(entry)}`.toLowerCase().includes(q);
 };
 
 const groups = computed(() => props.families
