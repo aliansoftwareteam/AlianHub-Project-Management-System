@@ -3459,7 +3459,6 @@ export default {
         "builder_no_model": "No AI model is set up yet, so the builder is not available. Pick a template or start blank.",
         "draft_failed": "The draft could not be made. Try again or pick a template.",
         "templates_title": "Or start from a template",
-        "templates_title_only": "Start from a template",
         "search_placeholder": "Search templates",
         "categories": "Template categories",
         "category_all": "All",
@@ -3930,12 +3929,6 @@ export default {
         "back": "Back",
         "next": "Next",
         "step_of": "Step {a} of {b}",
-        "wizard_step_job": "Job",
-        "wizard_step_actions": "What it may do",
-        "wizard_step_limits": "Limits",
-        "agent_name": "Name",
-        "agent_name_hint": "Name it after its job, for example Standup Reporter.",
-        "actions_picked": "{n} picked",
         "job_name": "What is this agent's job?",
         "job_desc": "Describe it in a sentence",
         "job_desc_hint": "e.g. Post a standup every weekday and nudge stale tasks.",
@@ -16270,7 +16263,6 @@ export default {
             "tool_failed": "Could not change that tool. Try again in a moment."
         },
         "page": {
-            "details_title": "Details",
             "not_connected": "Not connected",
             "source": "Source",
             "source_builtin": "Built-in",

@@ -9,11 +9,8 @@
             </div>
 
             <div class="cp__body ah-scroll">
-                <p v-if="loading" class="cp__state" role="status" data-test="cx-page-loading"><span class="ah-spin" aria-hidden="true"></span>{{ $t('Connectors.screen.loading') }}</p>
-                <div v-else-if="loadError" class="ah-empty cp__state cp__state--error" data-test="cx-page-load-error">
-                    <p class="cp__state-text" role="alert">{{ loadError }}</p>
-                    <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" data-test="cx-page-retry" @click="load()">{{ $t('Connectors.detail.try_again') }}</button>
-                </div>
+                <p v-if="loading" class="ah-small" data-test="cx-page-loading">{{ $t('Connectors.screen.loading') }}</p>
+                <p v-else-if="loadError" class="ah-field__error" role="alert" data-test="cx-page-load-error">{{ loadError }}</p>
 
                 <template v-else-if="detail">
                     <header class="cp__head">
@@ -71,8 +68,14 @@
                                     <button v-if="detail.custom" type="button" role="menuitem" class="cp__item cp__item--danger" data-test="cx-page-remove" @click="askRemove">{{ $t('Connectors.custom.remove') }}</button>
                                 </div>
                             </div>
-                            <template v-else-if="!whyNote">
-                                <button v-if="connectState === 'request'" type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy === 'request'" data-test="cx-page-request" @click="requestConnect">{{ $t('Connectors.policy.request') }}</button>
+                            <template v-else>
+                                <p v-if="detail.awaitingApproval" class="ah-small cp__why" data-test="cx-page-awaiting">{{ $t('Connectors.custom.awaiting_approval') }}</p>
+                                <p v-else-if="!detail.offered" class="ah-small cp__why" data-test="cx-page-setup">
+                                    {{ $t(privileged ? 'Connectors.screen.setup_admin' : 'Connectors.screen.setup_member', { provider: name }) }}
+                                </p>
+                                <p v-else-if="connectState === 'blocked'" class="ah-small cp__why" data-test="cx-page-blocked">{{ $t('Connectors.policy.not_allowed') }}</p>
+                                <p v-else-if="connectState === 'requested'" class="ah-small cp__why" data-test="cx-page-requested">{{ $t('Connectors.policy.request_sent') }}</p>
+                                <button v-else-if="connectState === 'request'" type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy === 'request'" data-test="cx-page-request" @click="requestConnect">{{ $t('Connectors.policy.request') }}</button>
                                 <button v-else type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy === 'connect'" data-test="cx-page-add" @click="connect">
                                     {{ busy === 'connect' ? $t('Connectors.conn.connecting') : $t('Connectors.page.add') }}
                                 </button>
@@ -80,7 +83,6 @@
                         </div>
                     </header>
 
-                    <p v-if="whyNote" class="cp__why" :data-test="whyNote.test"><ShellIcon name="info" :size="14" /><span>{{ whyNote.text }}</span></p>
                     <p v-if="notice" class="cp__notice" role="status" data-test="cx-page-notice">{{ notice }}</p>
                     <p v-if="error" class="ah-field__error" role="alert" data-test="cx-page-error">{{ error }}</p>
 
@@ -188,14 +190,6 @@ const row = computed(() => ({
 }));
 const attention = computed(() => needsAttention(row.value));
 const connectState = computed(() => connectStateOf(detail.value.allowed));
-const whyNote = computed(() => {
-    if (connected.value) return null;
-    if (detail.value.awaitingApproval) return { test: "cx-page-awaiting", text: t("Connectors.custom.awaiting_approval") };
-    if (!detail.value.offered) return { test: "cx-page-setup", text: t(privileged.value ? "Connectors.screen.setup_admin" : "Connectors.screen.setup_member", { provider: name.value }) };
-    if (connectState.value === "blocked") return { test: "cx-page-blocked", text: t("Connectors.policy.not_allowed") };
-    if (connectState.value === "requested") return { test: "cx-page-requested", text: t("Connectors.policy.request_sent") };
-    return null;
-});
 const sourceName = computed(() => t(detail.value.custom ? "Connectors.page.source_custom" : "Connectors.page.source_builtin"));
 
 const catalogText = (suffix, fallback) => {
@@ -410,11 +404,7 @@ watch(provider, () => {
 .cp__title { overflow-wrap: anywhere; }
 .cp__line { margin: 0; font: var(--text-small); color: var(--ink-2); }
 .cp__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: 100%; }
-.cp__state { margin: 0; display: flex; align-items: center; gap: 10px; font: var(--text-body); color: var(--ink-2); max-width: 1080px; box-sizing: border-box; }
-.cp__state--error { flex-wrap: wrap; justify-content: space-between; }
-.cp__state-text { margin: 0; color: var(--danger-ink); }
-.cp__why { margin: 0; display: flex; align-items: flex-start; gap: 8px; padding: 10px 14px; border-radius: var(--r-card); background: var(--surface-2); border: 1px solid var(--hairline); font: var(--text-body); color: var(--ink-2); max-width: 1080px; box-sizing: border-box; }
-.cp__why :deep(svg) { flex: none; margin-top: 3px; color: var(--ink-2); }
+.cp__why { margin: 0; max-width: 320px; }
 .cp__notice { margin: 0; padding: 10px 14px; border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--hairline); font: var(--text-body); color: var(--ink); max-width: 1080px; }
 .cp__added { gap: 6px; }
 .cp__more { position: relative; }

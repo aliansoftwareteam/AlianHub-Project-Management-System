@@ -553,6 +553,7 @@ onMounted(load);
 .ai-skill { padding: 9px 0; border-bottom: 1px solid var(--hairline); }
 .ai-skill__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .ai-skill__name { font: 600 13px/1.2 var(--font-ui); cursor: pointer; }
+.ai-radio__level { display: flex; flex-direction: column; gap: 2px; }
 .ai-skill__actions { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 0 24px; }
 .ai-skill__outside { opacity: .5; text-decoration: line-through; }
 .ai-skill__needs { margin: 5px 0 0 24px; }
@@ -561,6 +562,8 @@ onMounted(load);
 .ai-skills__chev.is-open { transform: rotate(180deg); }
 .ai-skills__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; }
 .ai-skills__foot .ah-small { margin: 0; flex: 1; min-width: 220px; }
+.ai-never { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--hairline); font: var(--text-small); color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; }
+.ai-never strong { color: var(--ink); }
 .ai-scope__tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .ah-input.ai-scope__search { flex: 1 1 220px; min-width: 0; }
 .ai-scope__count { color: var(--ink-2); white-space: nowrap; }
@@ -572,6 +575,10 @@ onMounted(load);
 .ai-scope__item:hover { background: var(--surface-hover); }
 .ai-scope__item.is-on { background: var(--brand-tint); }
 .ai-scope__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-radios { display: flex; flex-direction: column; gap: 7px; margin: 8px 0 10px; }
+.ai-radios--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ai-radio { display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 9px; cursor: pointer; font: var(--text-body); }
+.ai-radio.is-on { border-color: var(--brand); background: var(--brand-tint); }
 .ai-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 10px; }
 .ai-savebar {
     position: sticky; bottom: -20px; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
@@ -595,5 +602,6 @@ onMounted(load);
 .ai-danger { border-color: var(--danger-ink); }
 @media (max-width: 767px) {
     .ai-tabbar { padding: 8px 16px; }
+    .ai-radios--grid { grid-template-columns: 1fr; }
 }
 </style>

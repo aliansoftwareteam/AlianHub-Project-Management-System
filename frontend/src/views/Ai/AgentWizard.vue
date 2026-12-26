@@ -5,22 +5,16 @@
                 <div class="aw__head">
                     <span class="ah-avatar ah-avatar--agent"><ShellIcon name="agent" :size="13" /></span>
                     <span id="aw-title" class="ah-h3">{{ $t('Ai.new_agent') }}</span>
+                    <span class="ah-chip ah-chip--mono">{{ $t('Ai.step_of', { a: step, b: 3 }) }}</span>
                     <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" :aria-label="$t('AgentCatalogue.close')" @click="$emit('close')"><ShellIcon name="x" :size="15" /></button>
                 </div>
-                <ol class="aw__steps" :aria-label="$t('Ai.step_of', { a: step, b: STEPS.length })" data-test="wizard-steps">
-                    <li v-for="(key, at) in STEPS" :key="key" class="aw__step" :class="{ 'is-on': at + 1 === step, 'is-done': at + 1 < step }" :aria-current="at + 1 === step ? 'step' : undefined">
-                        <span class="aw__step-num" aria-hidden="true"><ShellIcon v-if="at + 1 < step" name="check" :size="11" /><template v-else>{{ at + 1 }}</template></span>
-                        <span class="aw__step-name">{{ $t(`Ai.wizard_step_${key}`) }}</span>
-                    </li>
-                </ol>
 
                 <div class="aw__body">
                     <template v-if="step === 1">
                         <div class="ah-field">
-                            <label class="ah-field__label" for="aw-name">{{ $t('Ai.agent_name') }}</label>
-                            <input id="aw-name" ref="nameField" v-model.trim="form.name" type="text" class="ah-input" :class="{ 'ah-input--error': errors.name }" maxlength="80" aria-describedby="aw-name-hint" :aria-invalid="errors.name ? 'true' : undefined" @keydown.enter.prevent="next" />
-                            <div v-if="errors.name" class="ah-field__error" role="alert">{{ errors.name }}</div>
-                            <span v-else id="aw-name-hint" class="ah-field__hint">{{ $t('Ai.agent_name_hint') }}</span>
+                            <label class="ah-field__label" for="aw-name">{{ $t('Ai.job_name') }}</label>
+                            <input id="aw-name" ref="nameField" v-model.trim="form.name" type="text" class="ah-input" :class="{ 'ah-input--error': errors.name }" maxlength="80" />
+                            <div v-if="errors.name" class="ah-field__error">{{ errors.name }}</div>
                             <p v-if="whyOf('name')" class="ah-small aw__why" data-test="why-name">{{ whyOf('name') }}</p>
                         </div>
                         <div v-if="!props.prefill" class="ah-field">
@@ -47,14 +41,11 @@
                     </template>
 
                     <template v-else-if="step === 2">
-                        <div class="aw__lead-row">
-                            <p class="ai-lead aw__lead">{{ $t('Ai.actions_lead') }}</p>
-                            <span class="ah-chip" data-test="wizard-picked">{{ $t('Ai.actions_picked', { n: form.allowedActions.length }) }}</span>
-                        </div>
+                        <p class="ai-lead">{{ $t('Ai.actions_lead') }}</p>
                         <p v-if="whyOf('actions')" class="ah-small aw__why" data-test="why-actions">{{ whyOf('actions') }}</p>
                         <p v-if="requirements.length" class="ah-small aw__reqs-line">{{ $t('Ai.needs_line', { what: requirements.map((code) => $t(`Ai.req_${code}`)).join(' · ') }) }}</p>
                         <div class="aw__actions">
-                            <label v-for="action in writeActions" :key="action.key" class="aw__action" :class="{ 'is-on': form.allowedActions.includes(action.key) }" :title="action.key">
+                            <label v-for="action in writeActions" :key="action.key" class="aw__action" :title="action.key">
                                 <input v-model="form.allowedActions" type="checkbox" :value="action.key" class="ah-check" />
                                 <span class="aw__action-label">{{ actionLabel(t, action) }}</span>
                                 <span v-if="action.risk !== 'low'" class="ah-chip ah-chip--warn">{{ riskLabel(action.risk) }}</span>
@@ -88,7 +79,7 @@
                         </div>
                         <div class="ah-field">
                             <span class="ah-field__label">{{ $t('Ai.scope') }}</span>
-                            <div v-if="projects.length" class="ai-radios ai-radios--grid">
+                            <div v-if="projects.length" class="ai-radios">
                                 <label v-for="p in projects" :key="p._id" class="ai-radio" :class="{ 'is-on': form.projectIds.includes(String(p._id)) }">
                                     <input v-model="form.projectIds" type="checkbox" :value="String(p._id)" class="ah-check" />
                                     <span>{{ p.ProjectName }}</span>
@@ -101,13 +92,13 @@
                         <AgentAudience v-model:visibility="form.visibility" v-model:sharedWith="form.sharedWith" />
                         <div class="ah-field">
                             <label class="ah-field__label" for="aw-cap">{{ $t('Ai.spend_cap') }}</label>
-                            <input id="aw-cap" v-model.number="form.spendCapUsd" type="number" min="0" step="1" class="ah-input aw__cap" />
+                            <input id="aw-cap" v-model.number="form.spendCapUsd" type="number" min="0" step="1" class="ah-input" />
                             <p v-if="whyOf('spendCap')" class="ah-small aw__why" data-test="why-spendCap">{{ whyOf('spendCap') }}</p>
                         </div>
                     </template>
 
                     <p v-if="step === 3 && !canManage" class="ah-small aw__why" data-test="wizard-approval">{{ $t('AgentAccess.waits_for_approval') }}</p>
-                    <div v-if="errors.form" class="ah-field__error" role="alert">{{ errors.form }}</div>
+                    <div v-if="errors.form" class="ah-field__error">{{ errors.form }}</div>
                 </div>
 
                 <div class="aw__foot">
@@ -143,7 +134,6 @@ defineOptions({ name: "AgentWizard" });
 const props = defineProps({ prefill: { type: Object, default: null } });
 const emit = defineEmits(["close", "created"]);
 
-const STEPS = Object.freeze(["job", "actions", "limits"]);
 const WIZARD_LEVELS = [0, 1, 2];
 const SCHEDULED = 3;
 
@@ -267,28 +257,14 @@ onMounted(async () => {
 
 <style>
 @import "./style.css";
-.aw__steps { list-style: none; margin: 0; padding: 10px 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--hairline); background: var(--surface-2); }
-.aw__step { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; font: var(--text-small); color: var(--ink-2); }
-.aw__step:not(:last-child)::after { content: ""; flex: 1; min-width: 12px; height: 1px; background: var(--border); }
-.aw__step:last-child { flex: none; }
-.aw__step-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border); font: 600 11px/1 var(--font-ui); color: var(--ink-2); box-sizing: border-box; }
-.aw__step-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.aw__step.is-on { color: var(--ink); font-weight: 600; }
-.aw__step.is-on .aw__step-num { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
-.aw__step.is-done .aw__step-num { border-color: var(--brand); color: var(--brand); }
-.aw__lead-row { display: flex; align-items: flex-start; gap: 12px; }
-.aw__lead { flex: 1; margin: 0; }
 .aw__actions { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow: auto; }
 .aw__reqs { list-style: none; margin: -6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .aw__reqs li { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
 .aw__reqs-line { margin: -8px 0 0; color: var(--ink-2); }
-.aw__action { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--hairline); border-radius: 9px; cursor: pointer; font: var(--text-body); color: var(--ink); }
-.aw__action:hover { background: var(--surface-hover); }
-.aw__action.is-on { border-color: var(--brand-border); background: var(--brand-tint); }
+.aw__action { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid var(--hairline); border-radius: 9px; cursor: pointer; }
 .aw__action-label { flex: 1; min-width: 0; }
 .aw__level { display: flex; flex-direction: column; gap: 2px; }
 .aw__skills { display: flex; flex-wrap: wrap; gap: 4px; }
 .aw__why { margin: 2px 0 0; color: var(--ink-2); }
-.ah-input.aw__cap { max-width: 180px; }
 .aw__schedule { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font: var(--text-body); cursor: pointer; }
 </style>

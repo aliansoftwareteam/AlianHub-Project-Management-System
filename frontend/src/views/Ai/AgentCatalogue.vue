@@ -34,7 +34,7 @@
                     <p v-else class="ah-small ac-builder__off" data-test="builder-off">{{ builderOffText }} <ConnectAiHint /></p>
 
                     <div class="ac-browse">
-                        <label class="ah-field__label" for="ac-search">{{ $t(builderOpen ? 'AgentCatalogue.templates_title' : 'AgentCatalogue.templates_title_only') }}</label>
+                        <label class="ah-field__label" for="ac-search">{{ $t('AgentCatalogue.templates_title') }}</label>
                         <input id="ac-search" ref="searchField" v-model="query" data-test="catalogue-search" type="search" class="ah-input" :placeholder="$t('AgentCatalogue.search_placeholder')" />
                         <div class="ac-chips" role="group" :aria-label="$t('AgentCatalogue.categories')">
                             <button
@@ -117,9 +117,9 @@
                 </div>
 
                 <div class="aw__foot">
-                    <button type="button" class="ah-btn ah-btn--secondary" data-test="start-blank" @click="$emit('pick', null)"><ShellIcon name="plus" :size="14" />{{ $t('AgentCatalogue.start_blank') }}</button>
                     <div class="ah-toolbar__spacer"></div>
-                    <button type="button" class="ah-btn ah-btn--ghost" @click="$emit('close')">{{ $t('Ai.cancel') }}</button>
+                    <button type="button" class="ah-btn ah-btn--secondary" @click="$emit('close')">{{ $t('Ai.cancel') }}</button>
+                    <button type="button" class="ah-btn ah-btn--ghost" data-test="start-blank" @click="$emit('pick', null)">{{ $t('AgentCatalogue.start_blank') }}</button>
                 </div>
             </div>
         </div>
@@ -237,11 +237,10 @@ onMounted(async () => {
 .ac-chip:focus-visible { outline: none; box-shadow: var(--focus); }
 .ac-chip--on { background: var(--brand-tint); color: var(--brand); border-color: var(--brand); }
 .ac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.ac-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); min-width: 0; transition: border-color var(--t-state) var(--ease); }
-.ac-card:hover { border-color: var(--border); }
+.ac-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); min-width: 0; }
 .ac-card--blocked { background: var(--surface-2); }
 .ac-card__head { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
-.ac-card__name { flex: 1 1 9em; min-width: 0; color: var(--ink); }
+.ac-card__name { flex: 1; min-width: 0; color: var(--ink); }
 .ac-card__about { margin: 0; font: var(--text-small); color: var(--ink-2); }
 .ac-card__skills { display: flex; flex-wrap: wrap; gap: 4px; }
 .ac-card__line { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--ink-2); }
