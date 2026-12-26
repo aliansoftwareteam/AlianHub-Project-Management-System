@@ -30,7 +30,7 @@ const SHELL = 'components/organisms/DashboardCard/DashboardCard.vue';
 const BODY = 'components/organisms/DashboardCard/cardBody.css';
 const card = (name) => `components/organisms/${name}/${name}.vue`;
 const CARDS = ['DueSoonCard', 'MyTimeCard', 'ProjectPulseCard', 'TeamLoggedVsEtaCard', 'FreeResourcesCard', 'AtRiskTodayCard',
-    'AgentSpendCard', 'TasksByStatusCard', 'BurndownCard', 'VelocityCard', 'AskAQuestionCard'].map(card);
+    'AgentSpendCard', 'TasksByStatusCard', 'BurndownCard', 'VelocityCard', 'AskAQuestionCard', 'PluginWidgetCard'].map(card);
 const CONVERTED = [DASH, SHELL, BODY, PICKER, SETTINGS, ...CARDS];
 const TABLET = '(max-width: 768px)';
 

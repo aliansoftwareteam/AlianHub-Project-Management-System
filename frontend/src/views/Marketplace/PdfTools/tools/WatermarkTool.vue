@@ -124,11 +124,11 @@ async function run() {
 .tool-link { border: none; background: none; color: var(--brand); cursor: pointer; font-size: 13px; }
 
 .wm-field { display: flex; flex-direction: column; gap: 4px; }
-.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
 .tool-input { font-size: 14px; }
 .wm-range-row { display: flex; align-items: center; gap: 8px; }
 .tool-range { flex: 1; }
-.tool-range-val { font-size: 11px; color: var(--ink-muted); min-width: 40px; }
+.tool-range-val { font-size: 11px; color: var(--ink-2); min-width: 40px; }
 
 .wm-color-row { display: flex; align-items: center; gap: 8px; }
 .wm-color-input { width: 36px; height: 28px; border: 1px solid var(--border); border-radius: 4px; padding: 1px; cursor: pointer; }
@@ -137,7 +137,7 @@ async function run() {
 .tool-btn { width: 100%; padding: 10px 20px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
 .tool-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.wm-preview { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 16px; overflow-y: auto; background: var(--surface-sunken); }
+.wm-preview { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 16px; overflow-y: auto; background: var(--fill); }
 
 .wm-overlay {
     position: absolute; top: 0; left: 0; display: flex; align-items: center; justify-content: center;

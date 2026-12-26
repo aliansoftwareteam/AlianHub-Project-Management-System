@@ -170,6 +170,8 @@ const dbCollections = {
     PLUGINS: "plugins",
     PLUGIN_REGISTRY: "plugin_registry",
     PLUGIN_SETTINGS: "plugin_settings",
+    PLUGIN_HOOK_LOGS: "plugin_hook_logs",
+    PLUGIN_DATA: "plugin_data",
     SYSTEM: "_system",
     UPDATE_HISTORY: "update_history",
 }

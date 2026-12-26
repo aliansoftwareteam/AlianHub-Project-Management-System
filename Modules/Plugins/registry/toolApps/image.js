@@ -1,0 +1,35 @@
+module.exports = {
+    pluginId: 'alianhub-image-tools',
+    name: 'Image Tools',
+    description: 'Twenty image tools: compress, convert, resize, crop, rotate, watermark, blur, filter, frame, combine and split images, read and remove their metadata, pick their colours, compare two of them, and make favicons and captioned or framed pictures. Images are processed in your browser and never uploaded. AI agents can also read, resize, convert, compress, rotate, crop, clean and watermark images sent to them.',
+    author: 'Alian Software',
+    authorUrl: 'https://alianhub.com',
+    icon: 'image_tools',
+    category: 'tools',
+    pluginType: 'app',
+    latestVersion: '1.0.0',
+    minAppVersion: '14.36.0',
+    permissions: [],
+    entryPoints: { frontend: true, backend: true },
+    projectToggle: false,
+    featured: true,
+    releasedAt: '2026-12-18',
+    screenshots: [
+        { url: '/marketplace/screenshots/alianhub-image-tools-1.jpg', caption: 'Twenty image tools, processed in your browser' },
+        { url: '/marketplace/screenshots/alianhub-image-tools-2.jpg', caption: 'Resize an image by pixels or percent' },
+    ],
+    tags: ['image', 'photo', 'compress', 'convert', 'resize', 'crop', 'rotate', 'watermark', 'blur', 'filters', 'exif', 'metadata', 'palette', 'favicon', 'screenshot', 'png', 'jpeg', 'webp', 'avif'],
+    sidebar: { icon: 'image_tools', label: 'Marketplace.plugin_image_tools' },
+    settingsPanel: {
+        label: 'Marketplace.plugin_image_tools',
+        fields: [
+            { key: 'MCP_TOOLS_IMAGE', type: 'boolean', label: 'Marketplace.image_agent_access', help: 'Marketplace.image_agent_access_help', default: true },
+        ],
+    },
+    changelog: [
+        { version: '1.0.0', date: '2026-12-18', changes: 'First release: 20 browser tools (compress, batch, convert, Base64, resize, crop, rotate and flip, watermark, filters, blur and pixelate, border and corners, combine, split, metadata, remove metadata, colour palette, compare, favicon and app icons, screenshot frame, text on image) and 8 agent tools.' },
+    ],
+    widgets: [],
+    hooks: [],
+    appUrl: '',
+};

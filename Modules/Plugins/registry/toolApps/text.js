@@ -1,0 +1,35 @@
+module.exports = {
+    pluginId: 'alianhub-text-tools',
+    name: 'Text Tools',
+    description: 'Twelve text tools: count words, change case, find and replace, clean up lines, compare two texts, convert Markdown, strip HTML, pull out emails and links, make slugs, redact, generate placeholder text and style it with Unicode. Everything runs in your browser; agents get the same counting, case, line, diff, Markdown and extract tools.',
+    author: 'Alian Software',
+    authorUrl: 'https://alianhub.com',
+    icon: 'text_tools',
+    category: 'tools',
+    pluginType: 'app',
+    latestVersion: '1.0.0',
+    minAppVersion: '14.36.0',
+    permissions: [],
+    entryPoints: { frontend: true, backend: true },
+    projectToggle: false,
+    featured: false,
+    releasedAt: '2026-12-18',
+    screenshots: [
+        { url: '/marketplace/screenshots/alianhub-text-tools-1.jpg', caption: 'Twelve tools for everyday text' },
+        { url: '/marketplace/screenshots/alianhub-text-tools-2.jpg', caption: 'Change the case of any text' },
+    ],
+    tags: ['text', 'word count', 'case', 'replace', 'diff', 'markdown', 'lines', 'slug', 'lorem ipsum', 'redact', 'extract', 'fancy text'],
+    sidebar: { icon: 'text_tools', label: 'Marketplace.plugin_text_tools' },
+    settingsPanel: {
+        label: 'Marketplace.plugin_text_tools',
+        fields: [
+            { key: 'MCP_TOOLS_TEXT', type: 'boolean', label: 'Marketplace.text_agent_access', help: 'Marketplace.text_agent_access_help', default: true },
+        ],
+    },
+    changelog: [
+        { version: '1.0.0', date: '2026-12-17', changes: 'First release: 12 browser tools and 6 agent tools.' },
+    ],
+    widgets: [],
+    hooks: [],
+    appUrl: '',
+};

@@ -44,9 +44,9 @@ async function run() {
 
 <style scoped>
 .tool-body { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
+.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
 .tool-link { border: none; background: none; color: var(--brand); cursor: pointer; font-size: 13px; }
-.reorder-hint { font-size: 12px; color: var(--ink-muted); }
+.reorder-hint { font-size: 12px; color: var(--ink-2); }
 .tool-actions { display: flex; gap: 8px; }
 .tool-btn { padding: 10px 24px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
 .tool-btn:disabled { opacity: 0.6; cursor: not-allowed; }

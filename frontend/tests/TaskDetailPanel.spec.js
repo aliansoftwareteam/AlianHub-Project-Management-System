@@ -94,6 +94,7 @@ vi.mock('@/components/organisms/TaskDetailOverlay/TaskSubtaskList.vue', () => sl
 vi.mock('@/components/organisms/TaskDetailOverlay/TaskTimerChip.vue', () => stub('TaskTimerChip'));
 vi.mock('@/components/organisms/TaskDetailOverlay/TaskAgentStrip.vue', () => stub('TaskAgentStrip'));
 vi.mock('@/components/organisms/TaskDetailOverlay/TaskTrackerHandoff.vue', () => slotStub('TaskTrackerHandoff', 'none', ['start']));
+vi.mock('@/views/Marketplace/PluginTaskPanel.vue', () => ({ default: { name: 'PluginTaskPanel', props: ['plugin', 'task', 'projectId', 'companyId'], template: '<div class="plugin-panel-stub">{{ plugin.pluginId }} {{ task._id }} {{ projectId }}</div>' } }));
 
 import TaskDetailPanel from '@/components/organisms/TaskDetailOverlay/TaskDetailPanel.vue';
 import { undoToast, runUndo, dismissUndoToast } from '@/composable/useUndoToast';
@@ -106,9 +107,11 @@ const i18n = config.global.plugins[0];
 i18n.global.setLocaleMessage('en', en);
 const t = i18n.global.t;
 
-function mountPanel({ roleType = 1, userId = 'u1', socket = null, nav = null, width = 1280, stubs = {}, folders = [] } = {}) {
+function mountPanel({ roleType = 1, userId = 'u1', socket = null, nav = null, width = 1280, stubs = {}, folders = [], taskPanels = [] } = {}) {
     const store = createStore({
         getters: {
+            'plugins/taskPanels': () => taskPanels,
+            'plugins/projectToggleTick': () => 0,
             'projectData/folders': () => ({ 'proj-1': folders }),
             'settings/companyUserDetail': () => ({ roleType }),
             'settings/companyOwnerDetail': () => ({}),
@@ -645,6 +648,26 @@ describe('TaskDetailPanel', () => {
             const wrapper = mountPanel();
             await flushPromises();
             expect(crumbs(wrapper)).toEqual(['Alpha', 'Icons', 'Sprint 1']);
+        });
+    });
+
+    describe('app tabs', () => {
+        const notes = { pluginId: 'notes', name: 'Notes', status: 'active', entryPoints: { taskPanel: { label: 'Team notes', url: 'https://notes.example.test/panel' } } };
+
+        it('adds a tab after the built-in ones for an app with a task panel, and opens its panel for this task', async () => {
+            const wrapper = mountPanel({ taskPanels: [notes] });
+            await flushPromises();
+            const tabs = wrapper.findAll('.ah-detail__tab');
+            expect(tabs.at(-1).text()).toBe('Team notes');
+            expect(wrapper.find('.plugin-panel-stub').exists()).toBe(false);
+            await tabs.at(-1).trigger('click');
+            expect(wrapper.find('.plugin-panel-stub').text()).toBe('notes task-1 proj-1');
+        });
+
+        it('shows no app tab when no active app declares a task panel', async () => {
+            const wrapper = mountPanel();
+            await flushPromises();
+            expect(wrapper.findAll('.ah-detail__tab').map((tab) => tab.text())).not.toContain('Team notes');
         });
     });
 });

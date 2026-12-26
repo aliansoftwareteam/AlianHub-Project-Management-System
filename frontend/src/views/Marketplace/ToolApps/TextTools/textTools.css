@@ -1,0 +1,24 @@
+.tt-body { flex: 1; padding: 24px; display: flex; flex-direction: column; gap: 16px; max-width: 960px; width: 100%; }
+.tt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.tt-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tt-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tt-field-bar { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.tt-field-actions { margin-left: auto; display: flex; gap: 4px; }
+.tt-label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.ah-input.tt-textarea { width: 100%; height: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.5; resize: vertical; padding: 10px 12px; }
+.ah-input.tt-input { min-width: 0; }
+.ah-input.tt-input--narrow { width: 96px; }
+.tt-hidden { display: none; }
+.tt-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.tt-note { font-size: 13px; color: var(--ink-2); margin: 0; }
+.tt-error { font-size: 13px; color: var(--danger); margin: 0; }
+.tt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tt-chip { padding: 5px 10px; font-size: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; }
+.tt-chip:hover { border-color: var(--brand); }
+.tt-chip.is-active { border-color: var(--brand); background: var(--brand-tint); color: var(--brand); font-weight: 600; }
+.ah-input.tt-select { height: var(--control-h-lg, 32px); }
+
+@media (max-width: 720px) {
+    .tt-body { padding: 16px; }
+    .tt-grid-2 { grid-template-columns: 1fr; }
+}
