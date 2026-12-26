@@ -9,8 +9,8 @@
             <span>{{ listProblem }}</span>
             <button v-if="state.listStatus === 'unreachable'" type="button" class="ah-btn ah-btn--ghost ah-btn--sm" data-test="cx-tools-retry" @click="state.load()">{{ $t('Connectors.detail.try_again') }}</button>
         </p>
-        <p v-else-if="waitsForConnection" class="ah-small ct__text" data-test="cx-tools-connect-first">{{ $t('Connectors.detail.list_not_connected', { provider: name }) }}</p>
-        <p v-else-if="!state.tools.length" class="ah-small ct__text">{{ $t('Connectors.detail.tools_none') }}</p>
+        <p v-else-if="waitsForConnection" class="ah-empty ct__text" data-test="cx-tools-connect-first">{{ $t('Connectors.detail.list_not_connected', { provider: name }) }}</p>
+        <p v-else-if="!state.tools.length" class="ah-empty ct__text">{{ $t('Connectors.detail.tools_none') }}</p>
         <template v-else>
             <section v-for="group in shownGroups" :key="group.id" class="ct__group" :data-test="`cx-tools-${group.id}`">
                 <header class="ct__group-head">

@@ -3,7 +3,7 @@
         <div class="co__main">
             <p class="co__about">{{ about }}</p>
 
-            <h2 class="ah-h3">{{ $t('Connectors.screen.connectors_title') }}</h2>
+            <h2 class="ah-h3">{{ $t('Connectors.page.details_title') }}</h2>
             <section class="ah-card co__card" data-test="cx-page-connection">
                 <p v-if="attention" class="co__alert" role="alert">{{ detail.connection.status === 'reauth_required' ? $t('Connectors.conn.reauth_note') : $t('Connectors.conn.broken_note') }}</p>
 

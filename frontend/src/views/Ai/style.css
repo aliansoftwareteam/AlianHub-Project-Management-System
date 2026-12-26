@@ -10,6 +10,17 @@
 .ai-lead { font: var(--text-small); margin: 0 0 14px; max-width: 640px; }
 .ai-lead strong { color: var(--ink); font-weight: 600; }
 
+.ai-radios { display: flex; flex-direction: column; gap: 7px; margin: 8px 0 10px; }
+.ai-radios--grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ai-radio { display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 9px; cursor: pointer; font: var(--text-body); color: var(--ink); }
+.ai-radio.is-on { border-color: var(--brand); background: var(--brand-tint); }
+.ai-radio__level { display: flex; flex-direction: column; gap: 2px; }
+.ai-never { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--hairline); font: var(--text-small); color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; }
+.ai-never strong { color: var(--ink); }
+@media (max-width: 767px) {
+    .ai-radios--grid { grid-template-columns: 1fr; }
+}
+
 .ai-grid { display: grid; gap: 12px; }
 .ai-agent { padding: 14px 16px; }
 .ai-agent__top { display: flex; align-items: flex-start; gap: 12px; }
