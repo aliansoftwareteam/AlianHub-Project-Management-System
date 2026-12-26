@@ -11,7 +11,7 @@
 
 ## Last step
 
-Built, checked and pictured on the local demo. Waiting for Harmit's review. Nothing is pushed.
+Done. A skill can come in from a Claude Code `SKILL.md`, built, checked and pictured on the local demo. Nothing is pushed.
 
 ## Blockers
 
@@ -43,3 +43,4 @@ None.
 - A skill brought in from `meeting-notes\SKILL.md` saved in the demo's AlianHub and showed in the web's skill library as "Words · runs on the PC" (`resources/built/web-skill-from-claude-code.png`). Each picture run saved one and retired it afterwards.
 - Checks: app tests pass (45 suites, 640 tests), and app lint is clean. AlianHub's server and web are unchanged, so their checks weren't rerun.
 - No new npm packages.
+- Harmit: "Close task 143". Every acceptance item is met. Moved the task to `done/`.

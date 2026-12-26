@@ -1,7 +1,7 @@
 ---
 id: 143
 title: AlianHub Agents — bring in a skill from Claude Code
-status: active
+status: done
 priority: medium
 depends_on: [141]
 created: 2026-12-26
@@ -119,8 +119,8 @@ In `resources/`, drawn into the running app on the local demo:
 
 ## Acceptance
 
-- [ ] Commits: this file and its previews; the file reader with its tests; the form and the list with their tests; the docs and the pictures.
-- [ ] Reader tests cover:
+- [x] Commits: this file and its previews; the file reader with its tests; the form and the list with their tests; the docs and the pictures.
+- [x] Reader tests cover:
   - each way a header writes `name`, `description` and `when_to_use`;
   - no header, and a header with no closing line;
   - the name from the heading, from `name` and from the folder;
@@ -129,14 +129,14 @@ In `resources/`, drawn into the running app on the local demo:
   - the folder's other files;
   - a part over its limit;
   - an empty file, a file over 256 KB and one that isn't text.
-- [ ] Screen tests cover:
+- [x] Screen tests cover:
   - the box in all three places;
   - the list, with "In your library" and a left-out folder; no skills; the file picker;
   - the filled form with each note; Choose another; Undo;
   - Back and Cancel leaving the form as it was;
   - the reason and the "over" count for a long part;
   - a skill brought in and saved.
-- [ ] A skill brought in from a `SKILL.md` saves in AlianHub and shows in its skill library on the web.
-- [ ] Every new screen and state is pictured from the built app and matches its preview.
-- [ ] App tests and lint pass. New strings are in the app's locale files.
-- [ ] AlianHub's server and web are unchanged, so their checks don't change. Run them if anything there does.
+- [x] A skill brought in from a `SKILL.md` saves in AlianHub and shows in its skill library on the web.
+- [x] Every new screen and state is pictured from the built app and matches its preview.
+- [x] App tests and lint pass. New strings are in the app's locale files.
+- [x] AlianHub's server and web are unchanged, so their checks don't change. Run them if anything there does.
