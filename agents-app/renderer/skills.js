@@ -122,8 +122,10 @@
 
   const leftOf = (part, value) => Math.max(0, LIMITS[part] - String(value || '').length);
 
+  const overOf = (part, value) => Math.max(0, String(value || '').length - LIMITS[part]);
+
   return {
     LIMITS, PARTS, AGENT_MAX, WAITING, isWords, stateOf, groupsOf, kindOf, statusOf, mayChange, hasIt, countOf, isFull, savable, blockOf,
-    skillsToSend, switchedOn, partsOf, sameParts, formErrors, reasonsOf, leftOf,
+    skillsToSend, switchedOn, partsOf, sameParts, formErrors, reasonsOf, leftOf, overOf,
   };
 });

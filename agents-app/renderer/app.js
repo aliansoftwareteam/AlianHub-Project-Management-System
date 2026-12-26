@@ -2475,9 +2475,11 @@
 
   const SKILL_ROWS = { description: 3, instructions: 10 };
 
-  const skillReasonWords = (part, reason) => {
+  const skillReasonWords = (part, reason, value) => {
+    const max = numberWords(Skills.LIMITS[part]);
     if (reason === 'required') return t(`skills.form.why.required.${part}`);
-    if (reason === 'too_long') return t('skills.form.why.tooLong', { max: numberWords(Skills.LIMITS[part]) });
+    if (reason === 'too_long' && Skills.overOf(part, value)) return t('skills.form.why.tooLongBy', { count: numberWords(String(value).length), max });
+    if (reason === 'too_long') return t('skills.form.why.tooLong', { max });
     if (reason === 'secret_in_body') return t('skills.form.why.secret');
     return t('skills.form.why.invalid');
   };
@@ -2487,8 +2489,11 @@
     const id = `skill-form-${part}`;
     const field = byId(id);
     const reason = skillForm.errors[part];
-    byId(`${id}-count`).textContent = t('skills.form.left', { count: numberWords(Skills.leftOf(part, field.value)) });
-    byId(`${id}-why`).textContent = reason ? skillReasonWords(part, reason) : '';
+    const over = Skills.overOf(part, field.value);
+    const count = byId(`${id}-count`);
+    count.textContent = over ? t('skills.form.over', { count: numberWords(over) }) : t('skills.form.left', { count: numberWords(Skills.leftOf(part, field.value)) });
+    count.classList.toggle('field-count--over', over > 0);
+    byId(`${id}-why`).textContent = reason ? skillReasonWords(part, reason, field.value) : '';
     byId(`${id}-why`).hidden = !reason;
     if (reason) field.setAttribute('aria-invalid', 'true');
     else field.removeAttribute('aria-invalid');
@@ -2501,7 +2506,8 @@
     const field = part === 'name' ? el('input', { ...attrs, type: 'text' }) : el('textarea', { ...attrs, rows: String(SKILL_ROWS[part]) });
     field.value = value || '';
     field.addEventListener('input', () => {
-      if (skillForm) delete skillForm.errors[part];
+      if (skillForm && Skills.overOf(part, field.value)) skillForm.errors[part] = 'too_long';
+      else if (skillForm) delete skillForm.errors[part];
       paintSkillPart(part);
     });
     return el('div', { className: 'skill-form__part' }, [
@@ -2521,6 +2527,7 @@
     const form = el('form', { className: 'skill-form', id: 'skill-form', novalidate: true, 'aria-labelledby': 'skill-form-title' }, [
       el(skillForm.from === 'edit' ? 'h1' : 'h2', { className: 'page__title', id: 'skill-form-title', tabindex: '-1', text: skillForm.key ? t('skills.form.changeTitle', { skill: skillForm.name }) : t('skills.form.newTitle') }),
       el('p', { className: 'page__sub', text: t('skills.form.body') }),
+      el('div', { id: 'skill-form-claude' }, [claudeBoxNode()]),
       el('div', { className: 'panel skill-form__fields' }, Skills.PARTS.map((part) => skillPartNode(part, values[part]))),
       el('p', { className: 'message', id: 'skill-form-message', role: 'status', hidden: true }),
       el('div', { className: 'actions actions--save' }, [el('button', { className: 'btn btn--primary', type: 'submit', id: 'skill-form-save', text: t('skills.form.save') }), cancel]),
@@ -2532,12 +2539,254 @@
     return form;
   };
 
+  const CLAUDE_REASONS = Object.freeze(['header_open', 'empty', 'too_big', 'not_text', 'unreadable']);
+
+  const codeNode = (text) => el('code', { className: 'cc-code', text });
+
+  const listNode = (items) => {
+    const words = items.map((item) => (typeof item === 'string' ? item : item.code));
+    let at = 0;
+    return el('span', {}, new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).formatToParts(words).map((part) => {
+      if (part.type !== 'element') return document.createTextNode(part.value);
+      const item = items[at];
+      at += 1;
+      return typeof item === 'string' ? document.createTextNode(item) : codeNode(item.code);
+    }));
+  };
+
+  const richNode = (key, params = {}) => el('span', {}, t(key).split(/(\{\w+\})/).filter(Boolean).map((piece) => {
+    const name = /^\{(\w+)\}$/.exec(piece);
+    const value = name ? params[name[1]] : undefined;
+    if (value === undefined || value === null) return document.createTextNode(piece);
+    return typeof value === 'object' ? value : document.createTextNode(String(value));
+  }));
+
+  const oneOrMany = (count) => (count === 1 ? 'One' : 'Many');
+
+  const textList = (value) => (Array.isArray(value) ? value.map(String) : []);
+
+  const codeWords = (words, more = 0) => listNode([...words.map((word) => ({ code: word })), ...(more > 0 ? [t('skills.claude.note.more', { count: numberWords(more) })] : [])]);
+
+  const CLAUDE_NOTES = {
+    same_name: (note) => richNode(note.mayChange ? 'skills.claude.note.sameName' : 'skills.claude.note.sameNameOnly', { skill: note.skill }),
+    no_header: (note) => richNode(note.name === 'file' ? 'skills.claude.note.noHeaderFile' : 'skills.claude.note.noHeaderFolder'),
+    no_description: () => richNode('skills.claude.note.noDescription'),
+    settings: (note) => richNode(`skills.claude.note.settings${oneOrMany(note.keys.length)}`, { keys: codeWords(note.keys) }),
+    files: (note) => richNode(`skills.claude.note.files${oneOrMany(note.count)}`, { count: numberWords(note.count), names: codeWords(note.names, note.count - note.names.length) }),
+    fill_ins: (note) => richNode(`skills.claude.note.fillIns${oneOrMany(note.words.length + note.more)}`, { words: codeWords(note.words, note.more) }),
+    commands: (note) => richNode(`skills.claude.note.commands${oneOrMany(note.words.length + note.more)}`, { words: codeWords(note.words, note.more) }),
+    manual: () => richNode('skills.claude.note.manual'),
+  };
+
+  const claudeNoteOf = (note) => {
+    if (!note || !Object.prototype.hasOwnProperty.call(CLAUDE_NOTES, note.code) || note.code === 'same_name') return null;
+    const count = (value) => (Number.isInteger(value) && value > 0 ? value : 0);
+    return { code: note.code, name: note.name, keys: textList(note.keys), names: textList(note.names), words: textList(note.words), more: count(note.more), count: count(note.count) };
+  };
+
+  const plainName = (name) => String(name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+
+  const formLibrary = () => (skillForm && skillForm.from === 'edit' ? (editing && editing.library) || [] : skillsLib.skills);
+
+  const inLibrary = (name, except = null) => formLibrary().find((skill) => skill && !skill.retiredAt && skill.key !== except && plainName(skill.name || skill.key) === plainName(name)) || null;
+
+  const skillHost = () => byId(skillForm && skillForm.from === 'edit' ? 'agent-skill-form' : 'skills-detail');
+
+  const claudeBoxNode = () => {
+    const { brought } = skillForm;
+    if (!brought) {
+      return el('div', { className: 'cc-box' }, [
+        el('span', { className: 'cc-box__icon', 'aria-hidden': 'true' }, [Icons.icon('file-import')]),
+        el('div', { className: 'cc-box__text' }, [el('strong', { text: t('skills.claude.boxTitle') }), el('span', { text: t('skills.claude.boxText') })]),
+        iconButton({ id: 'skill-form-claude-choose', text: t('skills.claude.choose') }, () => openClaudeChooser()),
+      ]);
+    }
+    const same = inLibrary(brought.name, skillForm.key);
+    const notes = [same ? { code: 'same_name', skill: same.name || same.key, mayChange: Skills.mayChange(same) } : null, ...brought.notes]
+      .filter(Boolean).map((note) => CLAUDE_NOTES[note.code](note));
+    return el('div', { className: 'cc-note', role: 'status' }, [
+      el('div', { className: 'cc-note__head' }, [
+        el('span', { className: 'cc-note__icon', 'aria-hidden': 'true' }, [Icons.icon('file-import')]),
+        el('div', { className: 'cc-note__text' }, [
+          el('p', { className: 'cc-note__title', id: 'skill-form-claude-file' }, [richNode('skills.claude.from', { file: el('span', { className: 'cc-path', text: brought.file }) })]),
+          el('p', { className: 'cc-note__sub', text: t(brought.undo ? 'skills.claude.replaced' : 'skills.claude.check') }),
+        ]),
+        el('div', { className: 'cc-note__actions' }, [
+          brought.undo ? iconButton({ id: 'skill-form-claude-undo', icon: 'arrow-back-up', text: t('skills.claude.undo') }, () => undoBringIn()) : null,
+          iconButton({ id: 'skill-form-claude-again', text: t('skills.claude.chooseAnother') }, () => openClaudeChooser()),
+        ]),
+      ]),
+      notes.length ? el('ul', { className: 'cc-note__list', id: 'skill-form-claude-notes' }, notes.map((node) => el('li', {}, [node]))) : null,
+    ]);
+  };
+
+  const paintClaudeBox = () => {
+    if (skillForm) byId('skill-form-claude').replaceChildren(claudeBoxNode());
+  };
+
+  const fillSkillForm = (values) => {
+    skillForm.errors = {};
+    Skills.PARTS.forEach((part) => {
+      const field = byId(`skill-form-${part}`);
+      field.value = values[part] || '';
+      field.scrollTop = 0;
+      if (Skills.overOf(part, field.value)) skillForm.errors[part] = 'too_long';
+      paintSkillPart(part);
+    });
+    say(byId('skill-form-message'), null);
+  };
+
+  const claudeErrorNode = (error) => el('p', { className: 'cc-error', id: 'skill-chooser-error', role: 'alert' }, [
+    Icons.icon('alert-triangle'),
+    richNode('skills.claude.cantUse', { file: error.file, why: richNode(`skills.claude.why.${error.reason}`, { line: codeNode('---') }) }),
+  ]);
+
+  const claudeRow = (skill) => {
+    const button = el('button', { className: 'app-row skill-pick cc-row', type: 'button', 'data-focus': `cc-${skill.key}` }, [
+      skillMark(),
+      el('span', { className: 'app-row__text' }, [
+        el('span', { className: 'app-row__name', text: skill.name }),
+        el('span', { className: 'cc-row__folder', text: skill.key }),
+        skill.description ? el('span', { className: 'skill-pick__about', text: skill.description }) : null,
+      ]),
+      inLibrary(skill.name) ? el('span', { className: 'pill pill--have', text: t('skills.claude.inLibrary') }) : null,
+      Icons.icon('chevron-right'),
+    ]);
+    button.addEventListener('click', () => readClaudeFile(() => window.agents.readClaudeSkill(skill.key)));
+    return el('li', {}, [button]);
+  };
+
+  const claudeChooserParts = (chooser) => {
+    const heading = el(skillForm.from === 'edit' ? 'h1' : 'h2', { className: 'page__title', id: 'skill-chooser-title', tabindex: '-1', 'data-focus': 'cc-title', text: t('skills.claude.title') });
+    const where = chooser.folder ? el('p', { className: 'page__sub' }, [richNode('skills.claude.where', { folder: el('span', { className: 'cc-path', text: chooser.folder }) })]) : null;
+    if (chooser.phase === 'loading') return [heading, where, el('p', { className: 'card__note', role: 'status', text: t('skills.claude.looking') })];
+    const left = (keys, one, many) => (keys.length ? el('p', { className: 'card__note' }, [richNode(keys.length === 1 ? one : many, { folders: codeWords(keys) })]) : null);
+    const rows = chooser.skills.map(claudeRow);
+    return [
+      heading,
+      where,
+      rows.length ? el('ul', { className: 'app-rows cc-list', id: 'skill-chooser-list' }, rows) : el('div', { className: 'panel cc-empty', id: 'skill-chooser-empty' }, [
+        el('span', { className: 'app-logo app-logo--large skill-mark', 'aria-hidden': 'true' }, [Icons.icon('folder')]),
+        el('p', { className: 'cc-empty__title', text: t('skills.claude.emptyTitle') }),
+        el('p', { className: 'cc-empty__text', text: t('skills.claude.emptyText') }),
+      ]),
+      left(chooser.leftOut, 'skills.claude.leftOutOne', 'skills.claude.leftOutMany'),
+      left(chooser.cantUse, 'skills.claude.cantUseOne', 'skills.claude.cantUseMany'),
+      el('div', { className: 'cc-foot' }, [
+        iconButton({ id: 'skill-chooser-pick', icon: 'folder', text: t('skills.claude.pickOther'), focus: 'cc-pick' }, () => readClaudeFile(() => window.agents.pickClaudeSkill())),
+        iconButton({ id: 'skill-chooser-back', className: 'btn btn--small btn--ghost', icon: 'arrow-left', text: t('skills.claude.back'), focus: 'cc-back' }, () => closeClaudeChooser()),
+      ]),
+      chooser.error ? claudeErrorNode(chooser.error) : null,
+      rows.length ? el('p', { className: 'card__note', text: t('skills.claude.elsewhere') }) : null,
+    ];
+  };
+
+  const paintClaudeChooser = ({ focus = false } = {}) => {
+    const form = skillForm;
+    if (!form) return;
+    if (!form.chooser) {
+      if (form.chooserNode) form.chooserNode.remove();
+      form.chooserNode = null;
+      return;
+    }
+    if (!form.chooserNode) {
+      form.chooserNode = el('div', { className: 'cc-chooser', id: 'skill-chooser' });
+      skillHost().appendChild(form.chooserNode);
+    }
+    redrawKeepingFocus(form.chooserNode, claudeChooserParts(form.chooser));
+    if (focus) byId('skill-chooser-title').focus();
+  };
+
+  const openClaudeChooser = async () => {
+    const form = skillForm;
+    if (!form || form.saving || form.chooser) return;
+    form.chooser = { phase: 'loading', folder: '', skills: [], leftOut: [], cantUse: [], error: null, busy: false };
+    byId('skill-form').hidden = true;
+    paintClaudeChooser({ focus: true });
+    skillHost().scrollTop = 0;
+    const answer = await window.agents.claudeSkills();
+    if (skillForm !== form || !form.chooser) return;
+    const ok = Boolean(answer) && answer.outcome === 'ok';
+    const skills = ok && Array.isArray(answer.skills) ? answer.skills.filter((skill) => skill && typeof skill.key === 'string') : [];
+    form.chooser = {
+      ...form.chooser,
+      phase: 'ok',
+      folder: ok ? String(answer.folder || '') : '',
+      skills: skills.map((skill) => ({ key: skill.key, name: String(skill.name || skill.key), description: String(skill.description || '') })),
+      leftOut: ok ? textList(answer.leftOut) : [],
+      cantUse: ok ? textList(answer.cantUse) : [],
+    };
+    paintClaudeChooser();
+  };
+
+  const closeClaudeChooser = () => {
+    const form = skillForm;
+    if (!form || !form.chooser) return;
+    form.chooser = null;
+    paintClaudeChooser();
+    byId('skill-form').hidden = false;
+    byId(form.brought ? 'skill-form-claude-again' : 'skill-form-claude-choose').focus();
+  };
+
+  const bringIn = (form, skill) => {
+    const was = Object.fromEntries(Skills.PARTS.map((part) => [part, byId(`skill-form-${part}`).value]));
+    const next = { name: String(skill.name || ''), description: String(skill.description || ''), instructions: String(skill.instructions || '') };
+    const before = Skills.partsOf(was);
+    const after = Skills.partsOf(next);
+    const replaced = Skills.PARTS.some((part) => before[part] && before[part] !== after[part]);
+    form.brought = {
+      name: next.name,
+      file: String(skill.file || ''),
+      notes: (Array.isArray(skill.notes) ? skill.notes : []).map(claudeNoteOf).filter(Boolean),
+      undo: replaced ? { values: was, brought: form.brought } : null,
+    };
+    form.chooser = null;
+    paintClaudeChooser();
+    fillSkillForm(next);
+    byId('skill-form').hidden = false;
+    paintClaudeBox();
+    skillHost().scrollTop = 0;
+    byId('skill-form-title').focus();
+  };
+
+  /* Reading waits on the disk or on Windows' picker; the form may have closed, or another file been chosen, by the time it answers. */
+  const readClaudeFile = async (read) => {
+    const form = skillForm;
+    if (!form || !form.chooser || form.chooser.busy) return;
+    form.chooser.busy = true;
+    const answer = await read();
+    if (skillForm !== form || !form.chooser) return;
+    form.chooser.busy = false;
+    if (answer && answer.outcome === 'ok' && answer.skill) {
+      bringIn(form, answer.skill);
+      return;
+    }
+    form.chooser.error = answer && answer.outcome === 'cancelled' ? null : {
+      file: String((answer && answer.file) || ''),
+      reason: CLAUDE_REASONS.includes(answer && answer.reason) ? answer.reason : 'unreadable',
+    };
+    paintClaudeChooser();
+  };
+
+  const undoBringIn = () => {
+    const form = skillForm;
+    if (!form || !form.brought || !form.brought.undo) return;
+    const { values, brought } = form.brought.undo;
+    form.brought = brought;
+    fillSkillForm(values);
+    paintClaudeBox();
+    byId(form.brought ? 'skill-form-claude-again' : 'skill-form-claude-choose').focus();
+  };
+
   const openSkillForm = ({ from, skill = null }) => {
     const before = skill ? Skills.partsOf(skill) : null;
     skillAsking = null;
     skillNote = null;
     byId('skills-message').hidden = true;
-    skillForm = { from, key: skill ? skill.key : null, name: skill ? skill.name || skill.key : '', before, wasLive: Boolean(skill) && !Skills.WAITING.includes(Skills.stateOf(skill)), errors: {}, saving: false };
+    skillForm = {
+      from, key: skill ? skill.key : null, name: skill ? skill.name || skill.key : '', before, wasLive: Boolean(skill) && !Skills.WAITING.includes(Skills.stateOf(skill)), errors: {}, saving: false,
+      brought: null, chooser: null, chooserNode: null,
+    };
     const host = from === 'edit' ? byId('agent-skill-form') : byId('skills-detail');
     host.replaceChildren(skillFormNode(before || {}));
     host.scrollTop = 0;

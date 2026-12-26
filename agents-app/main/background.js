@@ -38,6 +38,7 @@ const { createSmallWindows } = require('./smallWindows');
 const TeamView = require('../renderer/teamView');
 const ChatText = require('../renderer/chatText');
 const { alianhubLink } = require('./helpers/alianhubLinks');
+const claudeSkills = require('./helpers/claudeSkills');
 const { agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf, isSkillKey, wordsSkillOf } = require('./helpers/agentEdits');
 
 const PRODUCT_NAME = strings.app.name;
@@ -966,6 +967,38 @@ ipcMain.handle('agents:skill-retire', async (event, key) => {
   if (saved.outcome === 'ok') loadAgents().then(loadTeams).catch(() => null);
   else log.warn(`retiring a skill failed (${saved.outcome}${saved.code ? ` ${saved.code}` : ''})`);
   return saved;
+});
+
+/* The window names a listed skill by its folder, so it can only have read what was listed or picked in Windows' own picker. */
+const claudeSkillFiles = new Map();
+const readClaudeSkill = (file) => {
+  const read = claudeSkills.readSkillFile({ file });
+  if (read.outcome !== 'ok') log.info(`a skill file couldn't be used (${read.reason})`);
+  return read;
+};
+ipcMain.handle('agents:claude-skills', (event) => {
+  if (!fromOwnWindow(event)) return { outcome: 'refused' };
+  const listed = claudeSkills.listSkills({ folder: claudeSkills.skillsFolder() });
+  claudeSkillFiles.clear();
+  listed.skills.forEach((skill) => claudeSkillFiles.set(skill.key, skill.path));
+  return { ...listed, skills: listed.skills.map(({ key, name, description }) => ({ key, name, description })) };
+});
+ipcMain.handle('agents:claude-skill-read', (event, key) => {
+  const file = fromOwnWindow(event) ? claudeSkillFiles.get(String(key || '')) : null;
+  if (!file) return { outcome: 'refused', reason: 'unreadable', file: String(key || '') };
+  return readClaudeSkill(file);
+});
+ipcMain.handle('agents:claude-skill-pick', async (event) => {
+  if (!fromOwnWindow(event)) return { outcome: 'refused', reason: 'unreadable', file: '' };
+  const folder = claudeSkills.skillsFolder();
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    title: strings.skills.claude.pickTitle,
+    defaultPath: fs.existsSync(folder) ? folder : app.getPath('home'),
+    properties: ['openFile'],
+    filters: [{ name: strings.skills.claude.pickFiles, extensions: ['md'] }, { name: strings.skills.claude.pickAll, extensions: ['*'] }],
+  });
+  if (picked.canceled || !picked.filePaths[0]) return { outcome: 'cancelled' };
+  return readClaudeSkill(picked.filePaths[0]);
 });
 ipcMain.handle('agents:update-agent', async (event, agentId, body) => {
   const patch = agentPatchOf(body);

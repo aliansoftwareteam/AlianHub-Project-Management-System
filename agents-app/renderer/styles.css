@@ -1402,6 +1402,72 @@ button.app-row:hover { border-color: var(--line-strong); }
 
 .agent-edit__new-skill { margin-top: 10px; }
 
+.field-count--over { color: var(--bad); font-weight: 500; }
+
+.cc-box { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 12px 12px 14px; background: var(--surface-muted); border-radius: 12px; }
+
+.cc-box__icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
+
+.cc-box__icon .icon, .cc-note__icon .icon { width: 18px; height: 18px; }
+
+.cc-box__icon .icon { color: var(--ink-2); }
+
+.cc-box__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+
+.cc-box__text strong { font-size: 14px; font-weight: 500; color: var(--ink); }
+
+.cc-box .btn, .cc-note__actions .btn { flex: none; background: var(--surface); }
+
+.cc-note { margin-top: 16px; padding: 12px 12px 12px 14px; background: var(--accent-soft); border-radius: 12px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+
+.cc-note__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.cc-note__icon { flex: none; align-self: flex-start; margin-top: 2px; }
+
+.cc-note__icon .icon { color: var(--accent); }
+
+.cc-note__text { flex: 1 1 240px; min-width: 0; }
+
+.cc-note__title { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+.cc-note__sub { margin: 2px 0 0; color: var(--ink-2); }
+
+.cc-note__actions { flex: none; display: flex; gap: 8px; margin-left: auto; }
+
+.cc-note__list { margin: 12px 0 0; padding: 10px 0 0 46px; border-top: 1px solid var(--line); display: grid; gap: 6px; color: var(--ink-2); }
+
+.cc-path { white-space: nowrap; }
+
+.cc-path, .cc-code, .cc-row__folder { font-family: "Cascadia Mono", Consolas, monospace; }
+
+.cc-path, .cc-code { font-size: 12px; }
+
+.cc-code { padding: 0 4px; border-radius: 4px; background: var(--surface); color: var(--ink); }
+
+.cc-list { gap: 8px; margin-top: 16px; }
+
+.cc-row__folder { font-size: 11.5px; line-height: 1.5; color: var(--ink-3); }
+
+.cc-row > .pill, .cc-row > .icon { flex: none; align-self: center; }
+
+.cc-row > .icon { width: 18px; height: 18px; color: var(--ink-3); }
+
+.pill--have { color: var(--ok); background: var(--ok-soft); }
+
+.cc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+
+.cc-empty { margin-top: 16px; padding: 28px 24px; display: grid; justify-items: center; gap: 4px; text-align: center; }
+
+.cc-empty .app-logo { margin-bottom: 8px; }
+
+.cc-empty__title { margin: 0; font-size: 15px; font-weight: 500; color: var(--ink); }
+
+.cc-empty__text { margin: 0; max-width: 380px; font-size: 13px; color: var(--ink-2); }
+
+.cc-error { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); font-size: 13px; font-weight: 500; }
+
+.cc-error .icon { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+
 .wake__box { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
 
 .wake__clock { width: min(100%, 260px); height: auto; }
