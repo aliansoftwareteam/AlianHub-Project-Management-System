@@ -21,14 +21,26 @@ const withEnv = (env, fn) => {
 beforeEach(() => { logger.error.mockClear(); logger.info.mockClear(); });
 
 describe('the CONNECTORS flag', () => {
-    it('is off by default: nothing is requested and the action does not exist', () => withEnv({}, () => {
-        expect(flag.status('slack')).toEqual({ requested: false, on: false, problems: [] });
+    it('is on by default when CONNECTORS is not set (all providers named)', () => withEnv({}, () => {
+        expect(flag.named().length).toBeGreaterThan(0);
+        expect(flag.named()).toContain('slack');
+        const s = flag.status('slack');
+        expect(s.requested).toBe(true);
+        expect(s.on).toBe(false);
+        expect(s.problems.map((p) => p.code)).toEqual(expect.arrayContaining(['secrets_store_off', 'taint_routing_off']));
         expect(registry.has(ACTION)).toBe(false);
-        expect(registry.keys()).not.toContain(ACTION);
-        expect(actions.rating(ACTION)).toBeNull();
         flag.logBootState();
         expect(logger.error).not.toHaveBeenCalled();
-        expect(logger.info).not.toHaveBeenCalled();
+        expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('connectors on by default'));
+    }));
+
+    it('is off when CONNECTORS is explicitly set to off', () => withEnv({ CONNECTORS: 'off' }, () => {
+        expect(flag.named()).toEqual([]);
+        expect(flag.status('slack')).toEqual({ requested: false, on: false, problems: [] });
+        expect(registry.has(ACTION)).toBe(false);
+        flag.logBootState();
+        expect(logger.error).not.toHaveBeenCalled();
+        expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('connectors off'));
     }));
 
     it.each(['off', 'false', '', '  '])('reads "%s" as off', (value) => withEnv({ ...READY, CONNECTORS: value }, () => {

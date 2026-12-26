@@ -81,6 +81,9 @@ const OUTSIDE_EVERY_PROJECT = {
         'POST /api/v2/plugins/:pluginId/hooks/test', 'POST /api/v2/registry/plugins',
         'PUT /api/v2/plugins/:pluginId/config', 'PUT /api/v2/plugins/:pluginId/projects/:projectId',
     ],
+    'manages a connector app, quota or file import for the company, guarded by admin checks': [
+        'POST /api/v2/connectors/picker/:source/import', 'PUT /api/v2/connectors/admin/quotas', 'PUT /api/v2/connectors/apps/:provider',
+    ],
     'saves what an installed app keeps for the company or the person, behind the app\'s data:write permission': [
         'PUT /api/v2/plugins/:pluginId/data/:key',
     ],

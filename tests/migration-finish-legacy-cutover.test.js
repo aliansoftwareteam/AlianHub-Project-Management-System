@@ -138,7 +138,7 @@ describe(ID, () => {
     });
 
     it('clears every cloud-storage row 084 held back, whatever CONNECTORS says, and leaves a cleared one alone', async () => {
-        delete process.env.CONNECTORS;
+        process.env.CONNECTORS = 'off';
         const drive = cloudRow();
         const drop = cloudRow({ userId: RUBEN, provider: 'dropbox', config: { app_key: 'k', app_secret: 's' } });
         await cloud.up(contextFor([C1]));

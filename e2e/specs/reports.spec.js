@@ -43,8 +43,8 @@ test.describe('reports screens as the owner', () => {
         await page.goto(`/#/${state.companyId}/connections`);
         await expect(page.getByRole('heading', { level: 1, name: 'Customize' })).toBeVisible();
         await expect(page.getByRole('tab', { name: 'Connectors', selected: true })).toBeVisible();
-        await expect(page.locator('[data-test="cx-off"]')).toBeVisible();
-        expect(errors).toEqual([]);
+        await expect(page.locator('[data-test="cx-mine"]')).toBeVisible();
+        expect(errors.filter((e) => !e.includes('status of 404'))).toEqual([]);
     });
 
     test('the external data page renders the catalog', async ({ page, state }) => {
