@@ -148,3 +148,22 @@ A skill in words you may change has Change and Retire. A change by anyone but an
 A skill in words runs only on the PC: only an agent that works on its owner's computer can have one, and AlianHub's own runs never start one. A skill written, changed, approved, declined or retired in AlianHub reaches the app at once.
 
 In AlianHub, the skill library tags a skill in words "Words · runs on the PC" and shows how to do it. New skill there asks which kind to write, and a skill in words opens a short editor with its three parts. On an agent's Skills tab, a skill in words can't be switched on for an agent that runs on AlianHub's server, and a line says why. In AlianHub's Inbox, a skill's approval opens that skill in the library.
+
+## Bringing in a skill from Claude Code (task 143)
+
+The skill form has a box at the top wherever it opens: New skill on the Skills page, New skill in an agent's Edit, and Change. **Choose a Claude Code skill** lists the skills in Claude Code's own folder, `C:\Users\<you>\.claude\skills\`, or the folder `CLAUDE_CONFIG_DIR` names.
+
+- Each skill in the list shows its name, its folder and what it's for. "In your library" marks a skill whose name the library already has. A folder without a `SKILL.md` is left out, and a line names it.
+- **Pick a SKILL.md somewhere else…** opens Windows' file picker, for a project's, a plugin's or another tool's skills.
+- Choosing a skill fills in the form the way Claude Code reads the file. The name comes from its first heading, else from `name` in words (`release-notes` becomes "Release notes"), else from its folder. What it's for comes from `description` and `when_to_use`, else from the first line. How to do it is the rest.
+- A note names the file and says to check the words, then save. It has Choose another, and Undo when the file replaced words that were there. It also says, when it applies, that:
+  - Claude Code's own settings, such as `allowed-tools` and `model`, were left out;
+  - the folder's other files don't come in;
+  - the words use what Claude Code fills in when a skill starts, or a `` !`command` `` line, which an agent sees as written;
+  - only the person could start the skill in Claude Code;
+  - the library already has a skill with this name;
+  - the file has no header.
+- A part over its limit is never cut. Its reason shows at once, the count says how far over it is, and Save waits until it fits.
+- A file it can't use gets a reason, and the form doesn't change: its header has no closing `---` line, or it is empty, over 256 KB or not text.
+
+Only the app's main process reads a `SKILL.md`, and only one in Claude Code's folder or one picked in Windows' own picker. It runs nothing and copies nothing from a skill's folder. Saving works as in task 141, and AlianHub's server and web are unchanged: a skill brought in is a skill in words like any other.
