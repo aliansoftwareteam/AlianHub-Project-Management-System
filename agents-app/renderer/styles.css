@@ -1438,6 +1438,8 @@ button.app-row:hover { border-color: var(--line-strong); }
 
 .cc-path { white-space: nowrap; }
 
+.cc-where .cc-path { white-space: normal; overflow-wrap: break-word; }
+
 .cc-path, .cc-code, .cc-row__folder { font-family: "Cascadia Mono", Consolas, monospace; }
 
 .cc-path, .cc-code { font-size: 12px; }
@@ -1464,7 +1466,7 @@ button.app-row:hover { border-color: var(--line-strong); }
 
 .cc-empty__text { margin: 0; max-width: 380px; font-size: 13px; color: var(--ink-2); }
 
-.cc-error { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); font-size: 13px; font-weight: 500; }
+.cc-error { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); font-size: 13px; font-weight: 500; scroll-margin-bottom: 16px; }
 
 .cc-error .icon { flex: none; width: 16px; height: 16px; margin-top: 1px; }
 

@@ -1,6 +1,8 @@
 /* AlianHub Agents task 143: the skill form brings in a Claude Code SKILL.md, from Claude Code's folder or Windows' picker, for the person to check and save. */
 const strings = require('../agents-app/locales/en.json');
-const { loadRenderer } = require('./support/agentsRenderer');
+const { loadRenderer, FakeElement } = require('./support/agentsRenderer');
+
+afterEach(() => jest.restoreAllMocks());
 
 const LOCAL = 'http://localhost:4000';
 const WRITER = '6f00000000000000000000a1';
@@ -315,7 +317,9 @@ describe('the form, filled in', () => {
         expect(called('createSkill')).toEqual([]);
     });
 
-    it('says why a file can’t be used, and leaves the form as it was', async () => {
+    it('says why a file can’t be used, in view, and leaves the form as it was', async () => {
+        const scrolled = [];
+        jest.spyOn(FakeElement.prototype, 'scrollIntoView').mockImplementation(function seen(options) { scrolled.push([this.id, options]); });
         const { ui, world, press } = await openNew();
         typeIn(ui, 'name', 'My draft');
         world.files['meeting-notes'] = { outcome: 'refused', reason: 'header_open', file: 'meeting-notes\\SKILL.md' };
@@ -327,6 +331,7 @@ describe('the form, filled in', () => {
         expect(error.textContent).toBe('“meeting-notes\\SKILL.md” can’t be used: its header has no closing --- line.');
         expect(error.querySelectorAll('.cc-code').map((node) => node.textContent)).toEqual(['---']);
         expect(focused(ui)).toBe('cc-meeting-notes');
+        expect(scrolled).toContainEqual(['skill-chooser-error', { block: 'nearest' }]);
 
         world.picked = { outcome: 'refused', reason: 'too_big', file: 'notes.md' };
         await pressFocused({ ui, press }, ui.byId('skill-chooser-pick'));

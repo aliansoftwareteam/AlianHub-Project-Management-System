@@ -2658,7 +2658,7 @@
 
   const claudeChooserParts = (chooser) => {
     const heading = el(skillForm.from === 'edit' ? 'h1' : 'h2', { className: 'page__title', id: 'skill-chooser-title', tabindex: '-1', 'data-focus': 'cc-title', text: t('skills.claude.title') });
-    const where = chooser.folder ? el('p', { className: 'page__sub' }, [richNode('skills.claude.where', { folder: el('span', { className: 'cc-path', text: chooser.folder }) })]) : null;
+    const where = chooser.folder ? el('p', { className: 'page__sub cc-where' }, [richNode('skills.claude.where', { folder: el('span', { className: 'cc-path', text: chooser.folder }) })]) : null;
     if (chooser.phase === 'loading') return [heading, where, el('p', { className: 'card__note', role: 'status', text: t('skills.claude.looking') })];
     const left = (keys, one, many) => (keys.length ? el('p', { className: 'card__note' }, [richNode(keys.length === 1 ? one : many, { folders: codeWords(keys) })]) : null);
     const rows = chooser.skills.map(claudeRow);
@@ -2766,6 +2766,8 @@
       reason: CLAUDE_REASONS.includes(answer && answer.reason) ? answer.reason : 'unreadable',
     };
     paintClaudeChooser();
+    /* The reason sits under the list, which can run past the bottom of the window. */
+    if (form.chooser.error) byId('skill-chooser-error').scrollIntoView({ block: 'nearest' });
   };
 
   const undoBringIn = () => {
