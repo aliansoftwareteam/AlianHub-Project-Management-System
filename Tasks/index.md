@@ -141,4 +141,4 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 139 | AlianHub Agents — agents and teams the AlianHub way: edit agents, skills, ready-made teams, master rules | active | high | 138 | active/139-agents-app-agents-skills-teams |
 | 140 | AlianHub Agents — every app connected in AlianHub, usable by the agents | active | high | 138 | active/140-agents-app-every-connected-app |
 | 141 | AlianHub Agents — write a skill in the app | active | medium | 139 | active/141-agents-app-write-skills |
-| 143 | AlianHub Agents — bring in a skill from Claude Code | backlog | medium | 141 | backlog/143-agents-app-skill-from-claude-code |
+| 143 | AlianHub Agents — bring in a skill from Claude Code | active | medium | 141 | active/143-agents-app-skill-from-claude-code |

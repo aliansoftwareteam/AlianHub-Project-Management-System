@@ -1,7 +1,7 @@
 ---
 id: 143
 title: AlianHub Agents — bring in a skill from Claude Code
-status: backlog
+status: active
 priority: medium
 depends_on: [141]
 created: 2026-12-26
