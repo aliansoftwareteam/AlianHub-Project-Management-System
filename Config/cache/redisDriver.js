@@ -28,6 +28,7 @@ class CacheUnavailable extends Error {
 let client = null;
 let base = '';
 let version = '';
+let mark = '';
 let trusted = false;
 let missedClears = false;
 let recovering = null;
@@ -92,8 +93,9 @@ async function recover() {
     if (recovering || !connected()) return recovering;
     recovering = (async () => {
         try {
-            const last = await client.getset(`${base}:meta:version`, version);
-            if (missedClears || (last !== null && last !== version)) {
+            const now = `${version} ${mark}`;
+            const last = await client.getset(`${base}:meta:version`, now);
+            if (missedClears || (last !== null && last !== now)) {
                 missedClears = false;
                 flushing = true;
                 forgetNear(() => true);
@@ -274,10 +276,11 @@ async function status() {
 }
 
 /* Answers once Redis is usable, or after a short wait: a server whose Redis is down still starts. */
-async function connect({ url, instance, prefix, cacheVersion }) {
+async function connect({ url, instance, prefix, cacheVersion, cacheMark }) {
     if (client) return;
     base = `${prefix}:${instance}`;
     version = cacheVersion;
+    mark = cacheMark;
     client = openClient(url, 'cache');
     const opened = client;
     client.on('close', () => {

@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
+jest.mock('../Config/cache/mark', () => ({ renew: jest.fn(async () => {}), current: jest.fn(async () => '') }));
 jest.mock('../Config/loggerConfig', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn(), debug: jest.fn() }));
 
 const { createFakeRedis } = require('./support/fakeRedis');

@@ -81,3 +81,8 @@ Results:
 Found by hand with two servers: a role changed on one stayed old on the other. The version was part of the key of a saved copy, so a clear removed only the copies of its own version; the other server could show the old one for up to a day. One server had read its version from git, the other had fallen back to `package.json`. The version is now in the value (`Config/cache/redisDriver.js`): one copy for every server, cleared by any of them, and read only by the version that wrote it. Two versions side by side replace each other's copies, so MongoDB is read more often until both are updated.
 - `cache-drivers.test.js`: 47 of 47, on the test double and on a real Redis; four of the new ones fail without the fix.
 - `saved-copies.int` and `two-servers.int` on a real Redis: 44 of 44, one of them with a second server that reads another version.
+
+#### Old copies after running without Redis (2026-12-28)
+A copy kept in Redis was shown again when the app was started without `REDIS_URL`, data was changed, and Redis was turned on within a day. A start without Redis now leaves a new mark in the database (`Config/cache/mark.js`), and a server that finds a mark it does not know drops the saved copies first. A normal restart keeps them.
+- Unit: 88 of 88 in the shared-cache tests. On a real Redis: `cache-drivers` 48 of 48, `saved-copies.int` with `two-servers.int` 45 of 45. The new test fails without the fix.
+- Not covered: Redis goes away, data is changed, and the app is stopped before it reconnects and started after Redis is back. "Clear saved copies" removes what is left; otherwise it goes within a day.

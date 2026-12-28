@@ -1,3 +1,4 @@
+jest.mock('../Config/cache/mark', () => ({ renew: jest.fn(async () => {}), current: jest.fn(async () => '') }));
 jest.mock('../Config/loggerConfig', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn(), debug: jest.fn() }));
 
 const mongoose = require('mongoose');
@@ -195,6 +196,30 @@ describe('with Redis', () => {
         await connect(url());
         expect(await cache.get('k')).toBeUndefined();
         ready.mockRestore();
+    });
+
+    it('drops the copies kept before the app ran without Redis, and only then', async () => {
+        const mark = require('../Config/cache/mark');
+        const { connectShared } = require('../Config/cache/boot');
+        let value = 'first';
+        mark.current.mockImplementation(async () => value);
+        mark.renew.mockImplementation(async () => { value += '+'; });
+        await connect(url());
+        await cache.set('k', 'before the change', 60);
+        await cache.durable('auth').set('s', 'kept', 60);
+        await cache.disconnect();
+        await connect(url());
+        expect(await cache.get('k')).toBe('before the change');
+        await cache.disconnect();
+
+        process.env.REDIS_URL = '';
+        await connectShared();
+        expect(cache.isShared()).toBe(false);
+        await connect(url());
+        expect(await cache.get('k')).toBeUndefined();
+        expect(await cache.durable('auth').get('s')).toBe('kept');
+        mark.current.mockImplementation(async () => '');
+        mark.renew.mockImplementation(async () => {});
     });
 
     describe('with a server of another version running beside it', () => {

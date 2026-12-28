@@ -322,6 +322,28 @@ describe('with REDIS_URL set', () => {
         });
     });
 
+    it('does not show the copy from before the app ran without Redis', async () => {
+        const env = { REDIS_URL: gate.url(), REDIS_KEY_PREFIX: `${prefix}off` };
+        const switched = createHost('redis-off-and-on', env, secret);
+        await switched.start();
+        try {
+            await switched.members();
+            expect((await switched.members()).saved).toBe(true);
+            env.REDIS_URL = '';
+            await switched.restart();
+            const added = await switched.addMember();
+            env.REDIS_URL = gate.url();
+            await switched.restart();
+            const read = await switched.members();
+            expect(read.saved).toBe(false);
+            expect(read.userIds).toContain(added);
+        } finally {
+            await switched.server.stop();
+            const left = await redis.keys(`${prefix}off:*`);
+            if (left.length) await redis.del(...left);
+        }
+    }, BOOT_TIMEOUT_MS * 2);
+
     describe('while Redis is out of reach', () => {
         let added;
         beforeAll(async () => {

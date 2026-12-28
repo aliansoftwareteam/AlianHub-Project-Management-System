@@ -1,6 +1,7 @@
 const mockDb = require('./fixtures/fakeMongo').create();
 const mockMails = [];
 
+jest.mock('../Config/cache/mark', () => ({ renew: jest.fn(async () => {}), current: jest.fn(async () => '') }));
 jest.mock('../utils/mongo-handler/mongoQueries', () => ({ MongoDbCrudOpration: (...a) => mockDb.crud(...a) }));
 jest.mock('../Config/loggerConfig', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn(), debug: jest.fn() }));
 jest.mock('../Modules/service.js', () => ({ SendEmail: (subject, body, to, html, done) => { mockMails.push({ to, body }); done({ status: true }); } }));

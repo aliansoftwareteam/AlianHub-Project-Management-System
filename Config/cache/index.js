@@ -47,6 +47,7 @@ async function connect() {
         instance,
         prefix: String(process.env.REDIS_KEY_PREFIX || '').trim() || 'ah',
         cacheVersion: build.version,
+        cacheMark: await require('./mark').current(),
     });
 }
 

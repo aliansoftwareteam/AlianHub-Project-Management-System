@@ -34,7 +34,7 @@ Per API key limits, grouped emails, BullMQ, and setting up a second server.
 ## Design
 
 - **Two promises.** `cache.*` fails soft: when Redis is away a read is a miss and the caller asks MongoDB. `cache.durable(kind)` refuses with `CACHE_UNAVAILABLE`, for what cannot be rebuilt: `auth`, `plan`, `rate`, `lock`, `call`, `agents`.
-- **After an outage** the saved copies are cleared before they are read again. Sign-in data and counters stay.
+- **After an outage, or a start without Redis,** the saved copies are cleared before they are read again. Sign-in data and counters stay.
 - **Keys** carry the prefix and the instance id. A saved copy carries the version that wrote it in its value, so another version never reads it, and a clear on one server reaches every version. A backup restore clears this instance's keys only.
 - **Session, role and membership checks** may answer from a server's own copy for up to 5 seconds.
 
