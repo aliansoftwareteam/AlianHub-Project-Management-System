@@ -18,6 +18,7 @@
                 <div class="ah-app">
                     <GlobalRail v-if="!$route.meta.hideHeader" @change="changeCompany($event)" />
                     <main class="ah-app__main" id="ah-main">
+                        <CommunityNudge v-if="logged" />
                         <CommandPalette v-if="!$route.meta.preventAdvanceSearch" :open="isAdvanceSearch" @close="isAdvanceSearch = false"/>
                         <QuickCreateTask />
                         <KeyboardShortcuts />
@@ -76,6 +77,7 @@ import GlobalRail from '@/components/organisms/Shell/GlobalRail.vue'
 import MobileTabBar from '@/components/organisms/Shell/MobileTabBar.vue'
 import ShellPanels from '@/components/organisms/Shell/ShellPanels.vue'
 import ChatAlerts from '@/components/organisms/Shell/ChatAlerts.vue'
+import CommunityNudge from '@/components/organisms/Shell/CommunityNudge.vue'
 import TaskDetailOverlay from '@/components/organisms/TaskDetailOverlay/TaskDetailOverlay.vue'
 import AgentLiveStrip from '@/views/Ai/AgentLiveStrip.vue'
 import '@/components/organisms/Shell/style.css'
@@ -83,6 +85,7 @@ import CallOverlay from '@/components/organisms/CallOverlay/CallOverlay.vue'
 import KeyboardShortcuts from '@/components/organisms/KeyboardShortcuts/KeyboardShortcuts.vue'
 import SkipLink from '@/components/atom/SkipLink/SkipLink.vue'
 import { PALETTE_OPEN_EVENT, isPaletteShortcut } from '@/components/molecules/AdvanceSearch/paletteKeys'
+import { useCommunityNudge } from '@/composable/useCommunity'
 import { recordRouteVisit } from '@/components/molecules/RecentVisits/routeVisits'
 import { useStore } from 'vuex';
 import axios from 'axios'
@@ -124,6 +127,7 @@ import { AI_GATE, aiGateFor } from '@/router/ai/gate';
 import { opensWithoutWorkspace } from '@/router/withoutWorkspace';
 import { workspaceSwitchRoute } from '@/utils/workspaceSwitchRoute';
 const {tabSync} = tabSyncHelper();
+const { recordLogin: recordCommunityLogin } = useCommunityNudge();
 const mainTour = ref();
 
 defineComponent({
@@ -360,6 +364,7 @@ async function getFirebaseData() {
 
                 dispatch("users/setUsers", {cid: companyId.value}).then(() => {
                     logged.value = true;
+                    recordCommunityLogin();
                 }).catch((error) => {
                     logged.value = true;
                     console.error("ERROR in setUsers: ", error);
