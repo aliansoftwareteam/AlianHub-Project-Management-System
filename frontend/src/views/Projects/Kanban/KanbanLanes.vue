@@ -1,5 +1,5 @@
 <template>
-    <div ref="boardRoot" class="kanban-board kanban-lanes style-scroll-6-px ah-scroll" @dragover.capture="trackPointer" @touchmove.capture.passive="trackTouch">
+    <div ref="boardRoot" class="kanban-board kanban-lanes style-scroll-6-px ah-scroll" @dragover.capture="pointer.trackPointer" @touchmove.capture.passive="pointer.trackTouch">
         <div class="kanban-lanes__heads">
             <div class="kanban-lanes__corner"></div>
             <div v-for="column in columns" :key="column.key" class="kanban-lanes__head">
@@ -103,6 +103,7 @@ import LaneMark from "@/views/Projects/Kanban/LaneMark.vue";
 import { useBoardColumns } from "@/views/Projects/Kanban/useBoardColumns";
 import { useLanes } from "@/views/Projects/Kanban/useLanes";
 import { useLaneDrop } from "@/views/Projects/Kanban/useLaneDrop";
+import { useDropPointer } from "@/views/Projects/Kanban/useDropPointer";
 import { useBoardLanes } from "@/views/Projects/composables/boardLaneState";
 import { cellKey, keepsOrder } from "@/views/Projects/composables/boardLanes";
 import { taskNavAttrs } from "@/components/organisms/TaskDetailOverlay/taskNavigation";
@@ -130,17 +131,13 @@ const { lanes, searched, placedOthers, unplacedOthers, cardsOf, countOf, laneCou
 const { lift, takes, drop, mayColumn, mayRow } = useLaneDrop({ projectData, may, groupValue, laneBy: () => props.laneBy, listId: () => listId.value, manyTicked, rebuild });
 /* A lifted card would shrink its row, and stretch each row it passes over: the rows below would move under the pointer, and a drop could land one row off. */
 const heldHeights = shallowRef({});
-let over;
-const cellAt = (element) => element?.closest?.("[data-cell]")?.dataset.cell || "";
-const trackPointer = (event) => { over = cellAt(event.target); };
-const trackTouch = ({ touches: [touch] }) => { over = cellAt(document.elementFromPoint(touch.clientX, touch.clientY)); };
-/* A cell that refuses a card, and a row's name, leave it in the last cell it passed over, which nobody chose. */
+const pointer = useDropPointer();
 function dropAtPointer(event, column, lane) {
-    if (event.added && over !== undefined && over !== cellKey(column.searchValue, lane.id)) rebuild();
+    if (pointer.missed(event, cellKey(column.searchValue, lane.id))) rebuild();
     else drop(event, column, lane, cardsOf(column, lane));
 }
 function startDrag(column, lane) {
-    over = undefined;
+    pointer.begin();
     heldHeights.value = Object.fromEntries([...boardRoot.value.querySelectorAll("[data-lane]")].map((row) => [row.dataset.lane, { height: `${row.offsetHeight}px`, overflow: "clip" }]));
     lift(column, lane);
 }

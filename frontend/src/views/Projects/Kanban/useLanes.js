@@ -14,8 +14,9 @@ const NO_COUNTS = Object.freeze({ key: "", rows: null, before: {} });
 
 const whereItSits = ({ _id, AssigneeUserId, epicId, Task_Priority }) => ({ _id, AssigneeUserId, epicId, Task_Priority });
 
-/* The Board's rows, the cards and the true count of each cell. `columns`, `otherRows` and `laneBy` are getters. */
-export function useLanes({ columns, otherRows, laneBy, listId }) {
+/* The rows, the cards and the true count of each cell, on the Board and in the List and the Table. `columns`, `otherRows` and
+ * `laneBy` are getters; the Table keeps its tasks in a store of its own (`table`). */
+export function useLanes({ columns, otherRows, laneBy, listId, table = false }) {
     const { getters } = useStore();
     const { t } = useI18n();
     const { getUser } = useGetterFunctions();
@@ -25,7 +26,7 @@ export function useLanes({ columns, otherRows, laneBy, listId }) {
     const searched = inject("searchedTask", ref(false));
     const epics = useProjectEpics(() => laneBy() === "epic");
 
-    const bucket = computed(() => getters["projectData/tasks"]?.[project.value?._id]?.[listId.value]);
+    const bucket = computed(() => getters[table ? "projectData/tableTasks" : "projectData/tasks"]?.[project.value?._id]?.[listId.value]);
     const countsKey = computed(() => [project.value?._id, listId.value, laneBy(), ...columns().map((column) => `${column.searchKey}_${column.searchValue}`)].join("|"));
     const counted = shallowRef(NO_COUNTS);
     /* A search or a filter shows every card it matched, so there the cards are the count. */
@@ -68,8 +69,12 @@ export function useLanes({ columns, otherRows, laneBy, listId }) {
     const placedOthers = computed(() => placeEach(Object.fromEntries(columns().map((column) => [column.searchValue, otherRows().placed[column.key]]))));
     const unplacedOthers = computed(() => placeInLanes(otherRows().unplaced, allLanes.value, taskInGroup));
 
-    const cellsBefore = computed(() => cellsByTask(placeEach(counted.value.before)));
     const cellsNow = computed(() => cellsByTask(placed.value));
+    /* The Table drops every task it holds when its sort changes, so there a task that is gone has not left its cell. */
+    const cellsBefore = computed(() => {
+        const before = cellsByTask(placeEach(counted.value.before));
+        return table ? new Map([...before].filter(([id]) => cellsNow.value.has(id))) : before;
+    });
     const serverCounts = computed(() => (serverRows.value ? countCells(serverRows.value, allLanes.value, taskInGroup) : null));
     const counts = computed(() => (serverCounts.value ? currentCounts(serverCounts.value, cellsBefore.value, cellsNow.value) : null));
 

@@ -103,7 +103,7 @@
                             </DropDownOption>
                         </template>
                     </DropDown>
-                    <BoardRowsMenu v-if="activeTab === 'ProjectKanban'" :zIndex="sheetMode ? SHEET_MENU_Z : 7" :showReason="sheetMode" />
+                    <BoardRowsMenu v-if="ROW_TABS.includes(activeTab)" :columns="activeTab === 'ProjectKanban'" :zIndex="sheetMode ? SHEET_MENU_Z : 7" :showReason="sheetMode" />
                     <button
                         type="button"
                         v-if="activeTab === 'ProjectListView'"
@@ -296,6 +296,7 @@ const groupLabel = (option) => (option?.title !== undefined ? option.title : t(`
 const LIST_LIKE_TABS = ['ProjectListView', 'ProjectKanban', 'TableView'];
 // Menus opened from the sheet have to stack above its backdrop.
 const SHEET_MENU_Z = 70;
+const ROW_TABS = ['ProjectListView', 'ProjectKanban'];
 
 const InPlace = (_, { slots }) => slots.default?.();
 InPlace.props = ['open'];

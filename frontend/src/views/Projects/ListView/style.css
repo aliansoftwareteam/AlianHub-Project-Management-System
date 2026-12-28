@@ -293,6 +293,38 @@
     text-align: left;
 }
 .lv2__collapsed-item:hover { color: var(--ink); }
+
+/* A row of the List ("Rows"): its name, its groups, and its empty groups on one line. */
+.lv2__lanes { display: flex; flex-direction: column; gap: var(--sp-6); }
+.lv2__lane { display: flex; flex-direction: column; gap: var(--sp-3); }
+.lv2__lane-bar { display: flex; border-bottom: 1px solid var(--hairline); }
+.lv2__lane-head {
+    position: sticky;
+    left: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-width: 0;
+    min-height: max(var(--row-h), var(--hit-min));
+    padding: 0 var(--sp-2);
+    background: none;
+    border: 0;
+    border-radius: var(--r-sm, 4px);
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+}
+.lv2__lane-head:hover { background: var(--surface-hover); }
+.lv2__lane-head:focus-visible { outline: none; box-shadow: var(--focus); }
+.lv2__lane-name { font: var(--text-h3); }
+.lv2__lane > .lv2__group,
+.lv2__lane-closed { margin-left: 16px; }
+.lv2__lane-closed { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+.lv2__lane-chip { min-height: var(--hit-min); display: inline-flex; align-items: center; border-radius: var(--r-sm, 4px); }
+.lv2__sprint .lv2__lane-chip .lv2__collapsed-item { margin-left: 0; min-height: var(--hit-min); }
+/* A row passing over a chip is not drawn in it: the chip itself says it takes the row. */
+.lv2__lane-chip > .sortable-ghost { display: none; }
+.lv2__lane-chip:has(> .sortable-ghost) { box-shadow: inset 0 0 0 1.5px var(--brand); }
 .lv2__collapsed-count { font: 500 var(--fs-sm, 11.5px)/1.2 var(--font-mono); color: var(--ink-label); }
 
 .lv2__empty-group { margin: 0; padding: 10px var(--cell-pad-x, 12px); color: var(--ink-2); font-size: var(--fs-sm, 12px); }
@@ -461,5 +493,7 @@ button.lv2__status-chip:focus-visible { outline: none; box-shadow: var(--focus);
     /* 16px of a 375px viewport is worth more to the task name than to the indent. */
     .lv2__cols { padding: 12px calc(var(--cell-pad-x, 12px) + 1px) 8px; }
     .lv2__sprint > .lv2__group,
+    .lv2__lane > .lv2__group,
+    .lv2__lane-closed,
     .lv2__sprint .lv2__collapsed-item { margin-left: 0; }
 }

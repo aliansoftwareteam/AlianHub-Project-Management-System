@@ -11,6 +11,7 @@
 
 <script setup>
 import AvatarImage from "@/components/atom/AvatarImage/AvatarImage.vue";
+import "@/views/Projects/Kanban/kanban-lanes.css";
 import WasabiImage from "@/components/atom/WasabiIamgeCompp/WasabiIamgeCompp.vue";
 import { companyPrioritiesIcons, isBundledPriorityImage } from "@/composable/commonFunction";
 
