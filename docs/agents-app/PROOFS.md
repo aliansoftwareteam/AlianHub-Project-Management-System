@@ -38,7 +38,7 @@ Reports: [step 1](STEP-1-REPORT.md), [2](STEP-2-REPORT.md), [3](STEP-3-REPORT.md
 | 6.1–6.4 Agents on this PC | Tests. | `agent-computer-agents` |
 | 7.1 One agent in two teams | Tests. | `agent-teams` |
 | 7.2 Nothing saved before yes | Tests. The real window scripts run with a fake app: a suggestion, then leaving screen 10 or closing the window, calls only the draft; only Save sends the team. The draft route saves no agent or team. | `agents-app-new-team-unsaved`, `agent-teams` |
-| 7.3 New agents ask first | Tests. | `agent-action-choices-mcp` |
+| 7.3 New agents ask first | Tests. An agent on a PC with no choices yet, new or moved there, reads by itself and its first change waits for a yes. An agent on AlianHub's server keeps its autonomy level. | `agent-action-choices-mcp`, `agent-runs-on-computer-paths`, `agent-teams` |
 | 7.4 Waiting for an admin | Tests. | `agent-teams` |
 | 7.5 A helper has only its own rights | Real jobs: 14 of 14 refused. | `spikes/team-job/` case 2 |
 | 8.1 A tester names each agent's work | Needs a person. | — |

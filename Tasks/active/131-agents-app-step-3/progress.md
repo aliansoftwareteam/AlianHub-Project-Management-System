@@ -17,5 +17,6 @@
 - 2026-12-21: App half built and committed (`56f1ea5e1`).
 - 2026-12-21: Real-job check passed 5 of 5 with 23 haiku jobs. A refused write listed as made was fixed (`657e7f4b6`). Two server issues (proposals without their run, technical Inbox titles) handed to step 5 and fixed there.
 - 2026-12-21: Full suite on `50330852d` with 2 workers: only the base commit's failures and two native crashes.
+- 2026-12-28: The starting choices were stored on every new agent, so an agent made in the web app for AlianHub's server asked before every change whatever its autonomy level, with no screen there to change it. Now nothing is stored when an agent is made: until its owner chooses, an agent on a PC (new, or moved there) has the starting choices, and an agent on the server keeps its autonomy level.
 
 Last step: report written and committed.
