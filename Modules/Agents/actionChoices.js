@@ -4,7 +4,8 @@ const connectorTools = require('../Connectors/tools');
 
 // What a person lets one of their agents do, kind by kind (PRD F12). A choice only narrows: "self" leaves the agent to
 // today's rules (policy.decide, the registry, the person's own rights), "ask" files the change for a yes, "never" refuses.
-// An agent with no choices stored is from before them and follows today's rules alone.
+// Until its owner chooses, an agent on a PC has the careful starting choices (PRD 7.3), and an agent on AlianHub's server
+// has none: today's rules alone decide for it, its autonomy level among them.
 
 const KIND = Object.freeze({
     READ: 'read', FILES: 'files', READ_APPS: 'read_apps', COMMENT: 'comment', DRAFT: 'draft', TASKS: 'tasks', SEND: 'send', DELETE: 'delete',
@@ -55,10 +56,19 @@ const hasChoices = (agent) => Boolean(agent && agent.actionChoices && typeof age
 /* Reads start by themselves, or a new agent could not open the task it was given; every change starts at "ask" (PRD 7.3). */
 const startingChoices = () => Object.fromEntries(CHANGEABLE.map((kind) => [kind, READ_KINDS.includes(kind) ? CHOICE.SELF : CHOICE.ASK]));
 
-const storedChoice = (agent, kind) => {
+// runs.RUNS_ON.COMPUTER: requiring ./runs here would load the whole run machinery for every choice.
+const ON_A_PC = 'computer';
+
+const choicesOf = (agent) => {
+    if (hasChoices(agent)) return agent.actionChoices;
+    return agent && agent.runsOn === ON_A_PC ? startingChoices() : null;
+};
+
+const ownChoice = (agent, kind) => {
     if (ALWAYS_OFF[kind]) return CHOICE.NEVER;
-    if (!hasChoices(agent)) return CHOICE.SELF;
-    const value = agent.actionChoices[kind];
+    const choices = choicesOf(agent);
+    if (!choices) return CHOICE.SELF;
+    const value = choices[kind];
     return CHOICES.includes(value) ? value : CHOICE.ASK;
 };
 
@@ -93,7 +103,7 @@ const rulesReasonFor = (agent, kind, choice, write) => {
  * A tool of an app that lists its tools per connection has its kind only there, so its caller names the kind. */
 const choiceOfKind = (agent, kind, limits = null) => {
     const write = !READ_KINDS.includes(kind);
-    const own = hasChoices(agent) ? storedChoice(agent, kind) : CHOICE.SELF;
+    const own = choicesOf(agent) ? ownChoice(agent, kind) : CHOICE.SELF;
     const limit = limits && CHOICES.includes(limits[kind]) ? limits[kind] : CHOICE.SELF;
     const byRules = STRICTNESS[limit] > STRICTNESS[own];
     const choice = byRules ? limit : own;
@@ -133,7 +143,7 @@ const rowsFor = async (companyId, agent) => {
     const locks = await Promise.all(KINDS.map((kind) => lockOf(companyId, agent, kind, holderMay)));
     return KINDS.map((kind, i) => ({
         kind,
-        choice: locks[i] ? CHOICE.NEVER : storedChoice(agent, kind),
+        choice: locks[i] ? CHOICE.NEVER : ownChoice(agent, kind),
         locked: Boolean(locks[i]),
         lockedReason: locks[i] || null,
         lockedWords: locks[i] ? LOCK_WORDS[locks[i]] : null,
@@ -149,7 +159,7 @@ const REFUSAL = Object.freeze({
 
 /* The map to store from what a person sent, or { error, status, kind }. Locked kinds may only stay "never". */
 const nextChoices = (agent, rows, body = {}) => {
-    const current = Object.fromEntries(CHANGEABLE.map((kind) => [kind, storedChoice(agent, kind)]));
+    const current = Object.fromEntries(CHANGEABLE.map((kind) => [kind, ownChoice(agent, kind)]));
     const locked = new Map(rows.filter((row) => row.locked).map((row) => [row.kind, row.lockedWords]));
     if (body.askAll === true) {
         // A read can't wait for a yes, so "ask about everything" leaves reads as they are.
@@ -169,5 +179,5 @@ const nextChoices = (agent, rows, body = {}) => {
 
 module.exports = {
     KIND, KINDS, CHOICE, CHOICES, CHANGEABLE, READ_KINDS, LOCK, LOCK_WORDS, ALWAYS_OFF, REFUSAL,
-    kindOf, hasChoices, startingChoices, storedChoice, choiceFor, choiceOfKind, stricterOf, rowsFor, nextChoices,
+    kindOf, hasChoices, startingChoices, ownChoice, choiceFor, choiceOfKind, stricterOf, rowsFor, nextChoices,
 };

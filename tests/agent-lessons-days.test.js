@@ -36,6 +36,7 @@ const runs = require('../Modules/Agents/runs');
 const computers = require('../Modules/Agents/computers');
 const memory = require('../Modules/Agents/memory');
 const computersCtrl = require('../Modules/Agents/computersController');
+const actionChoices = require('../Modules/Agents/actionChoices');
 const work = require('../Modules/Agents/computerWorkController');
 const ctrl = require('../Modules/Agents/controller');
 const { ACTION_DONE } = require('../Modules/Agents/agentAudit');
@@ -270,6 +271,7 @@ describe('F15.5 — the last 7 days', () => {
 
 describe('F15.1 — the finished job, for its owner', () => {
     it('gives the result, the comment, the times and what each agent did', async () => {
+        agentRow(WRITER).actionChoices = { ...actionChoices.startingChoices(), comment: 'self' };
         const started = await runs.start(CID, { agent: agentRow(WRITER), taskId: TASK_ID, projectId: PROJECT, trigger: 'assign', startedBy: ANNA });
         const runId = String(started.run._id);
         mockDb.store[SCHEMA_TYPE.AGENT_RUNS].find((r) => String(r._id) === runId).helperIds = [CHECKER];

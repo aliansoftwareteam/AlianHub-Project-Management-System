@@ -87,6 +87,13 @@ describe('a job\'s pass is held to the person\'s choices on the server', () => {
         expect(proposalsFiled()).toHaveLength(1);
     });
 
+    it('with no choices made yet, a read goes ahead and the first comment waits for a yes', async () => {
+        expect(JSON.stringify(await rpc(pass(), 'task.get', { taskId: fx.top._id }))).not.toMatch(/Ask me|cannot wait|Never/);
+        expect(await rpc(pass(), 'task.comment', { taskId: fx.top._id, body: 'Done.' })).toMatchObject({ pending: true });
+        expect(comments()).toEqual([]);
+        expect(proposalsFiled()).toHaveLength(1);
+    });
+
     it('refuses every forbidden call sent straight to the server, and changes nothing', async () => {
         choose({ read: 'never', comment: 'never', tasks: 'never', draft: 'never', files: 'self', read_apps: 'self' });
         const before = JSON.stringify([rows(SCHEMA_TYPE.TASKS), comments()]);

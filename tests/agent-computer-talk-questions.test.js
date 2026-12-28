@@ -36,6 +36,7 @@ const work = require('../Modules/Agents/computerWorkController');
 const proposals = require('../Modules/Agents/proposals');
 const policy = require('../Modules/Agents/policy');
 const guestReach = require('../Modules/Agents/guestReach');
+const actionChoices = require('../Modules/Agents/actionChoices');
 const agentConnectors = require('../Modules/Agents/agentConnectors');
 const connectorTools = require('../Modules/Connectors/tools');
 const { heldByChoice, heldForGuests } = require('../Modules/Mcp/choiceGate');
@@ -237,6 +238,8 @@ describe('F11 — questions of the person\'s jobs', () => {
 });
 
 describe('F11.5 — a comment where a guest can read always asks', () => {
+    beforeEach(() => { agentRow(WRITER).actionChoices = { ...actionChoices.startingChoices(), comment: 'self' }; });
+
     const decide = (guestReadable, action = 'task.comment') => policy.decide({
         agent: { name: 'Writer', autonomy: 2, projectIds: [PROJECT], allowedActions: [], actionChoices: { comment: 'self', tasks: 'self' } },
         action, params: { taskId: TASK_ID, projectId: PROJECT, body: 'hi' }, rating: { write: true, reversible: true, scope: 'task', money: false }, guestReadable,

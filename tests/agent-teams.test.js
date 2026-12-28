@@ -34,6 +34,7 @@ const { buildContext, listMigrations } = require('../migrations');
 const socketEmitter = require('../event/socketEventEmitter');
 const world = require('./fixtures/accessWorld');
 const registry = require('../Modules/Agents/registry');
+const actionChoices = require('../Modules/Agents/actionChoices');
 const runStart = require('../Modules/Agents/runStart');
 const computers = require('../Modules/Agents/computers');
 const agentsCtrl = require('../Modules/Agents/controller');
@@ -335,7 +336,7 @@ describe('new agents saved with a team', () => {
         expect(made).toHaveLength(2);
         made.forEach((a) => {
             expect(a).toMatchObject({ ownerId: INSIDER, runsOn: 'computer', autonomy: 0, approval: { state: 'pending' } });
-            expect(a.actionChoices).toMatchObject({ read: 'self', comment: 'ask', draft: 'ask', tasks: 'ask' });
+            expect(['read', 'comment', 'draft', 'tasks'].map((kind) => actionChoices.choiceOfKind(a, kind).choice)).toEqual(['self', 'ask', 'ask', 'ask']);
         });
         expect(agentRows().find((a) => a.name === 'Never made')).toBeUndefined();
         expect(r.body.data.team).toMatchObject({ waitingForAdmin: true, leadId: String(made.find((a) => a.name === 'My planner')._id) });

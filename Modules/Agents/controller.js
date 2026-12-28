@@ -45,7 +45,6 @@ const { personDecides, refuse } = require('./personDecides');
 const runStart = require('./runStart');
 const proposalFiling = require('./proposalFiling');
 const { tokenAllowsProject } = require('../../Config/tokenNarrowing');
-const actionChoices = require('./actionChoices');
 const { tellChanged } = require('./computerAgents');
 
 // Every /api/v2/agents route sits behind the company-header JWT check, so the header is the verified tenant.
@@ -290,7 +289,7 @@ exports.createAgent = async (req, res) => {
             type: SCHEMA_TYPE.AGENTS,
             data: {
                 autonomy: 1, spendCapUsd: 30, rateLimitPerDay: DEFAULT_RATE_LIMIT_PER_DAY, paused: false, account: 'workspace', deletedStatusKey: 0, projectIds: [], connectors: [],
-                visibility: audience.VISIBILITY.PRIVATE, actionChoices: actionChoices.startingChoices(), ...set, ownerId: actor.userId, ...(asks ? { approval: agentApproval.requested(actor) } : {}),
+                visibility: audience.VISIBILITY.PRIVATE, ...set, ownerId: actor.userId, ...(asks ? { approval: agentApproval.requested(actor) } : {}),
             },
         }, 'save');
         tellChanged(companyId, null, saved);

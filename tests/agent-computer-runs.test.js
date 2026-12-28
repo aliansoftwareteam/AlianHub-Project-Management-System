@@ -28,6 +28,7 @@ const { handleNotificationtFun } = require('../Modules/notification/prepare-noti
 const runs = require('../Modules/Agents/runs');
 const computers = require('../Modules/Agents/computers');
 const computerRuns = require('../Modules/Agents/computerRuns');
+const actionChoices = require('../Modules/Agents/actionChoices');
 const ctrl = require('../Modules/Agents/computersController');
 const apiTokens = require('../Modules/ApiTokens/controller');
 const { relay } = require('../socket/controller/agentSocket');
@@ -407,6 +408,10 @@ describe('POST /runs/:id/state', () => {
         await take(run._id, pcA);
         return run;
     };
+
+    beforeEach(() => {
+        mockDb.store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === AGENT_ID).actionChoices = { ...actionChoices.startingChoices(), comment: 'self' };
+    });
 
     it('working stamps lastSeenAt and clears the wait', async () => {
         const run = await taken();

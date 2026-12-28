@@ -253,7 +253,7 @@ const withAbout = async (companyId, minted, agents, limits) => {
     return minted.map((pass) => ({
         ...pass,
         about: abouts.get(String(pass.agentId)) || null,
-        files: actionChoices.stricterOf(actionChoices.storedChoice(byId.get(String(pass.agentId)), actionChoices.KIND.FILES), limits[actionChoices.KIND.FILES]),
+        files: actionChoices.stricterOf(actionChoices.ownChoice(byId.get(String(pass.agentId)), actionChoices.KIND.FILES), limits[actionChoices.KIND.FILES]),
     }));
 };
 

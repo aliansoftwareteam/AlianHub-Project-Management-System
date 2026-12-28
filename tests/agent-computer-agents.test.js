@@ -254,17 +254,24 @@ describe('what an agent may do', () => {
         expect(['google.drive.files.read', 'slack.message.post', 'task.delete', 'project.delete'].map(actionChoices.kindOf)).toEqual(['read_apps', 'send', 'delete', 'delete']);
     });
 
-    it('shows an agent from before the choices as doing everything by itself, with send and delete always off', async () => {
+    it('shows an agent on a PC with no choices yet at the starting ones: reads by itself, asks before a change, send and delete always off', async () => {
         const r = await getChoices();
         expect(r.code).toBe(200);
         expect(r.body.data).toMatchObject({ agentId: WRITER, agentName: 'Writer', isDefault: true });
         expect(r.body.data.kinds.map((row) => [row.kind, row.choice, row.locked])).toEqual([
-            ['read', 'self', false], ['files', 'self', false], ['read_apps', 'never', true], ['comment', 'self', false],
-            ['draft', 'self', false], ['tasks', 'self', false], ['send', 'never', true], ['delete', 'never', true],
+            ['read', 'self', false], ['files', 'self', false], ['read_apps', 'never', true], ['comment', 'ask', false],
+            ['draft', 'ask', false], ['tasks', 'ask', false], ['send', 'never', true], ['delete', 'never', true],
         ]);
         expect(rowOf(r, 'send')).toMatchObject({ lockedReason: 'only_you_send', lockedWords: 'Only you can send.' });
         expect(rowOf(r, 'delete').lockedReason).toBe('never_delete');
         expect(rowOf(r, 'read_apps').lockedReason).toBe('not_offered');
+    });
+
+    it('shows an agent on the server with no choices as doing everything by itself, so its level decides', async () => {
+        const r = await getChoices(ANNA, SERVER_ONE);
+        expect(r.body.data.kinds.filter((row) => !row.locked).map((row) => [row.kind, row.choice])).toEqual([
+            ['read', 'self'], ['files', 'self'], ['comment', 'self'], ['draft', 'self'], ['tasks', 'self'],
+        ]);
     });
 
     it('locks a kind the person cannot do in AlianHub, and one the agent was not given', async () => {
@@ -277,10 +284,10 @@ describe('what an agent may do', () => {
         expect((await putChoices({ choices: { comment: 'self' } })).body).toMatchObject({ code: 'locked', kind: 'comment' });
     });
 
-    it('saves a choice for the agent\'s owner, from the next action on', async () => {
-        const r = await putChoices({ choices: { comment: 'never', tasks: 'ask' } });
+    it('saves a choice for the agent\'s owner, from the next action on; the kinds left alone keep their starting choice', async () => {
+        const r = await putChoices({ choices: { comment: 'never', tasks: 'self' } });
         expect(r.code).toBe(200);
-        expect(agentRow(WRITER).actionChoices).toEqual({ read: 'self', files: 'self', read_apps: 'self', comment: 'never', draft: 'self', tasks: 'ask' });
+        expect(agentRow(WRITER).actionChoices).toEqual({ read: 'self', files: 'self', read_apps: 'self', comment: 'never', draft: 'ask', tasks: 'self' });
         expect(rowOf(r, 'comment').choice).toBe('never');
         expect(notes('agents.changed')).toHaveLength(1);
     });
@@ -328,9 +335,18 @@ describe('policy.decide follows the choice', () => {
         expect(out.decision).toBe('propose');
     });
 
-    it('leaves an agent with no choices to today\'s rules', () => {
+    it('leaves an agent on the server with no choices to today\'s rules', () => {
         expect(decide(null, 'task.comment', true).decision).toBe('act');
         expect(decide(null, 'task.get', false).decision).toBe('act');
+    });
+
+    it('has an agent on a PC with no choices yet ask before a change and still read by itself', () => {
+        const onPc = (action, write) => policy.decide({
+            agent: { name: 'Writer', autonomy: 2, projectIds: [PROJECT], allowedActions: [], runsOn: 'computer' },
+            action, params: { projectId: PROJECT, taskId: TASK_ID, body: 'x' }, rating: rating(write),
+        });
+        expect(onPc('task.comment', true)).toMatchObject({ decision: 'propose', reason: expect.stringMatching(/Ask me/) });
+        expect(onPc('task.get', false).decision).toBe('act');
     });
 });
 
@@ -341,7 +357,14 @@ describe('the result of a PC run follows the choice for comments', () => {
         return call(ctrl.runState, req(ANNA, { params: { id: String(run._id) }, body: { computerId: pcA, state: 'done', result: 'All written.' } }));
     };
 
+    it('with no choice made yet, files it for the person\'s yes, as a new agent on a PC asks first', async () => {
+        const r = await doneRun();
+        expect(r.body.data.comment).toMatchObject({ posted: false, proposed: true, proposalId: expect.any(String) });
+        expect(mockPosted).toEqual([]);
+    });
+
     it('"self" posts it as the agent, on this PC', async () => {
+        agentRow(WRITER).actionChoices = { comment: 'self' };
         const r = await doneRun();
         expect(r.body.data.comment).toMatchObject({ posted: true });
         expect(mockPosted[0].actor).toMatchObject({ agentId: WRITER, computerId: pcA, computerName: 'DESK-A' });

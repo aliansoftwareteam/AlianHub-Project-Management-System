@@ -28,6 +28,8 @@ const { runGraph } = require('../Modules/Agents/engine/graph');
 const runs = require('../Modules/Agents/runs');
 const triggers = require('../Modules/Agents/triggers');
 const agentsCtrl = require('../Modules/Agents/controller');
+const actionChoices = require('../Modules/Agents/actionChoices');
+const policy = require('../Modules/Agents/policy');
 const workflows = require('../Modules/Workflows');
 const workflowAgentRun = require('../Modules/Workflows/agentRun');
 const runAgentAction = require('../Modules/Automations/engine/actions/runAgent');
@@ -169,9 +171,29 @@ describe('choosing where an agent runs', () => {
         expect(r.body.data).toMatchObject({ ownerId: OWNER, runsOn: 'computer' });
     });
 
-    it('a new agent asks before every change and reads by itself', async () => {
-        const r = await call(agentsCtrl.createAgent, { uid: OWNER, body: { name: 'Planner' } });
-        expect(r.body.data.actionChoices).toEqual({ read: 'self', files: 'self', read_apps: 'self', comment: 'ask', draft: 'ask', tasks: 'ask' });
+    const choicesOf = (agent) => Object.fromEntries(actionChoices.CHANGEABLE.map((kind) => [kind, actionChoices.choiceOfKind(agent, kind).choice]));
+    const CAREFUL = { read: 'self', files: 'self', read_apps: 'self', comment: 'ask', draft: 'ask', tasks: 'ask' };
+    const BY_ITSELF = { read: 'self', files: 'self', read_apps: 'self', comment: 'self', draft: 'self', tasks: 'self' };
+
+    it('a new agent on its maker\'s computer asks before every change and reads by itself', async () => {
+        const r = await call(agentsCtrl.createAgent, { uid: OWNER, body: { name: 'Planner', runsOn: 'computer' } });
+        expect(choicesOf(r.body.data)).toEqual(CAREFUL);
+    });
+
+    it('a new agent on the server stores no choices, so its autonomy level decides as before', async () => {
+        const r = await call(agentsCtrl.createAgent, { uid: OWNER, body: { name: 'Planner', autonomy: 2, projectIds: [P_OPEN] } });
+        expect(r.body.data.actionChoices).toBeUndefined();
+        expect(choicesOf(r.body.data)).toEqual(BY_ITSELF);
+        const rating = { write: true, reversible: true, scope: 'task', money: false };
+        expect(policy.decide({ agent: r.body.data, action: 'task.comment', params: { projectId: P_OPEN, taskId: T_OPEN, body: 'x' }, rating }).decision).toBe('act');
+    });
+
+    it('an agent moved onto a PC asks before every change until its owner chooses, and back on the server its level decides again', async () => {
+        await call(agentsCtrl.updateAgent, { uid: OWNER, params: { id: SERVER_AGENT }, body: { runsOn: 'computer' } });
+        expect(choicesOf(agentRow(SERVER_AGENT))).toEqual(CAREFUL);
+        const back = await call(agentsCtrl.updateAgent, { uid: OWNER, params: { id: SERVER_AGENT }, body: { runsOn: 'server' } });
+        expect(back.body.status).toBe(true);
+        expect(choicesOf(agentRow(SERVER_AGENT))).toEqual(BY_ITSELF);
     });
 });
 
