@@ -89,20 +89,9 @@ export function useLaneDrop({ projectData, may, groupValue, laneBy, listId, many
 
     const personOf = (column) => ({ value: column.value, name: column.name, teamIds: column.teamIds || [], none: !column.value });
 
-    async function saveField(task, to) {
-        const { customField } = task;
-        try {
-            await updateTaskByGroup({ ...task }, to, groupValue.value);
-        } catch (error) {
-            commit("projectData/mutateUpdateFirebaseTasks", { snap: null, op: "modified", pid: task.ProjectID, sprintId: task.sprintId, data: task, updatedFields: { customField } });
-            throw error;
-        }
-    }
-
     async function saveColumn(task, from, to, announce) {
         if (groupValue.value === BY_ASSIGNEE) return savePeople(task, personOf(from), personOf(to));
         if (groupValue.value === EPIC_GROUP) return saveEpic(task, to);
-        if (to.customFieldId) return saveField(task, to);
         await updateTaskByGroup(task, to, groupValue.value, null, true, announce);
         return {};
     }

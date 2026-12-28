@@ -63,7 +63,7 @@ export function useBoardColumns({ columns, groupValue, sprintId }) {
     const activeColumnId = ref(null);
     const showAddInput = (columnId) => {
         activeColumnId.value = activeColumnId.value ? "" : columnId;
-        if (activeColumnId.value) nextTick(() => document.getElementById(columnId).scrollIntoView());
+        if (activeColumnId.value) nextTick(() => document.getElementById(columnId).scrollIntoView({ block: "nearest", inline: "nearest" }));
     };
 
     // "+ Task" in the project header (ProjectHeader) bumps this counter; the board

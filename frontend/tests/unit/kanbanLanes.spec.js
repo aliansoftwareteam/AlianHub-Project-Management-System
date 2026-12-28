@@ -78,6 +78,7 @@ import { apiRequest } from '@/services';
 import BoardView from '@/views/Projects/Kanban/BoardView.vue';
 import BoardRowsMenu from '@/views/Projects/components/BoardRowsMenu.vue';
 import { laneStorageKey, provideBoardLanes } from '@/views/Projects/composables/boardLaneState';
+import { useUpdateTasks } from '@/views/Projects/helper';
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en }, missingWarn: false, fallbackWarn: false });
 config.global.plugins = [i18n];
@@ -395,8 +396,7 @@ describe('a card dropped in a cell', () => {
         const target = cell('u3', 1);
         const element = cardIn('u2', 1, 't1');
         await source.vm.$emit('start');
-        target.element.closest('[data-cell]').getBoundingClientRect = () => ({ left: 0, right: 100, top: 0, bottom: 50 });
-        wrapper.find('.kanban-lanes').element.dispatchEvent(new MouseEvent('dragover', { clientX: 300, clientY: 20 }));
+        wrapper.find('.kanban-lane__name').element.dispatchEvent(new MouseEvent('dragover', { bubbles: true }));
         target.props('list').push(element);
         target.vm.$emit('change', { added: { element, newIndex: 0 } });
         await settle();
@@ -463,5 +463,26 @@ describe('a card dropped in a cell', () => {
         const form = wrapper.findComponent({ name: 'BoardViewTaskCreate' });
         expect(form.props('lane')).toMatchObject({ value: 'u3' });
         expect(form.props('data')).toMatchObject({ searchValue: 2 });
+    });
+});
+
+describe('a card dropped on another value of a custom field', () => {
+    it('takes the old value back when the save is refused, and says so', async () => {
+        const FIELD = '6c0000000000000000000001';
+        const stored = () => Store.state.projectData.tasks[PID][SPRINT].tasks.find((row) => row._id === 't1');
+        Store.state.projectData.tasks = { [PID]: { sprints: [SPRINT], [SPRINT]: { tasks: [task(1, 1)], found: {}, totals: {} } } };
+        refusals.clear();
+        said.length = 0;
+        const old = { [FIELD]: { fieldValue: ['1'], _id: FIELD } };
+        const dragged = { ...stored(), customField: old };
+        let moveTo;
+        const Mover = defineComponent({ setup() { moveTo = useUpdateTasks().updateTaskByGroup; return () => h('i'); } });
+        wrapper = mount(Mover, { global: { plugins: [Store], provide: { $userId: ref('u1'), $companyId: ref('c1'), $dateFormat: ref('DD/MM/YYYY'), selectedProject: ref(PROJECT) } } });
+        refusals.add('updateTaskCustomField');
+        const saving = moveTo(dragged, { customFieldId: FIELD, customFieldType: 'dropdown', searchValue: '2' }, `cf:${FIELD}`);
+        expect(stored().customField[FIELD].fieldValue).toEqual(['2']);
+        await expect(saving).rejects.toBeTruthy();
+        expect(stored().customField).toEqual(old);
+        expect(said).toContain(en.Toast.something_went_wrong);
     });
 });

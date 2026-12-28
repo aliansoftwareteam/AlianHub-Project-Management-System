@@ -463,6 +463,7 @@ export function useProjectsHelper() {
 }
 
 export function useUpdateTasks(project) {
+    const store = useStore();
     const $toast = useToast();
     const {getTaskStatus, getUser, getPriority, getTaskType} = useGetterFunctions();
     const {changeDateFormate} = useMoment();
@@ -492,7 +493,12 @@ export function useUpdateTasks(project) {
     function updateCustomFieldGroup(task, group) {
         const updateDetail = customGroupUpdate(group);
         if (!updateDetail) return Promise.reject(new Error("This group cannot take a dropped task"));
-        return taskClass.updateTaskCustomField({ companyId: companyId.value, taskId: task._id, customFieldId: updateDetail._id, updateDetail, taskObj: task });
+        return taskClass.updateTaskCustomField({ companyId: companyId.value, taskId: task._id, customFieldId: updateDetail._id, updateDetail, taskObj: { ...task } }).catch((error) => {
+            const fields = { customField: task.customField || {} };
+            store.commit("projectData/mutateUpdateFirebaseTasks", { snap: null, op: "modified", pid: task.ProjectID, sprintId: task.sprintId, data: { ...task, ...fields }, updatedFields: fields });
+            $toast.error(t("Toast.something_went_wrong"), { position: "top-right" });
+            throw error;
+        });
     }
 
     function updateEpicGroup(task, group) {

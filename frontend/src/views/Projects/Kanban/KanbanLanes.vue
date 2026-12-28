@@ -1,5 +1,5 @@
 <template>
-    <div ref="boardRoot" class="kanban-board kanban-lanes style-scroll-6-px ah-scroll" @dragover.capture="trackPointer" @touchmove.capture.passive="trackPointer($event.touches[0])">
+    <div ref="boardRoot" class="kanban-board kanban-lanes style-scroll-6-px ah-scroll" @dragover.capture="trackPointer" @touchmove.capture.passive="trackTouch">
         <div class="kanban-lanes__heads">
             <div class="kanban-lanes__corner"></div>
             <div v-for="column in columns" :key="column.key" class="kanban-lanes__head">
@@ -130,18 +130,17 @@ const { lanes, searched, placedOthers, unplacedOthers, cardsOf, countOf, laneCou
 const { lift, takes, drop, mayColumn, mayRow } = useLaneDrop({ projectData, may, groupValue, laneBy: () => props.laneBy, listId: () => listId.value, manyTicked, rebuild });
 /* A lifted card would shrink its row, and stretch each row it passes over: the rows below would move under the pointer, and a drop could land one row off. */
 const heldHeights = shallowRef({});
-let pointer = null;
-const trackPointer = ({ clientX, clientY }) => { pointer = { x: clientX, y: clientY }; };
-/* A cell that refuses a card leaves it in the last cell it passed over, which nobody chose. */
+let over;
+const cellAt = (element) => element?.closest?.("[data-cell]")?.dataset.cell || "";
+const trackPointer = (event) => { over = cellAt(event.target); };
+const trackTouch = ({ touches: [touch] }) => { over = cellAt(document.elementFromPoint(touch.clientX, touch.clientY)); };
+/* A cell that refuses a card, and a row's name, leave it in the last cell it passed over, which nobody chose. */
 function dropAtPointer(event, column, lane) {
-    const key = cellKey(column.searchValue, lane.id);
-    const box = [...boardRoot.value.querySelectorAll("[data-cell]")].find((cell) => cell.dataset.cell === key)?.getBoundingClientRect();
-    const missed = event.added && pointer && box && (pointer.x < box.left || pointer.x > box.right || pointer.y < box.top || pointer.y > box.bottom);
-    if (missed) rebuild();
+    if (event.added && over !== undefined && over !== cellKey(column.searchValue, lane.id)) rebuild();
     else drop(event, column, lane, cardsOf(column, lane));
 }
 function startDrag(column, lane) {
-    pointer = null;
+    over = undefined;
     heldHeights.value = Object.fromEntries([...boardRoot.value.querySelectorAll("[data-lane]")].map((row) => [row.dataset.lane, { height: `${row.offsetHeight}px`, overflow: "clip" }]));
     lift(column, lane);
 }

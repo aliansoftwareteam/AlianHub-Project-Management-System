@@ -27,3 +27,7 @@
   - Replacing the people of a task wrote a false "removed from Watcher" history line (server, older than this work).
 - Seen on the card itself, with rows on or off, and left alone: the "+1" on the avatars cannot be read in dark mode, and the assignee button sits inside another button.
 - 2026-12-28: Prinsa asked for Rows and "Group by" to work together, so D-1, R2 and AC-1.2 were changed. The counts are now one facet per column. Person columns show the person's name; every one of them was headed "Assignee" before, on the plain Board too.
+- 2026-12-28: Harder checks in the app on a throwaway database: refused saves, missing rights, team tasks, every custom field type, 300 tasks, a second person at the same time, search, fast switching, dark mode, axe, phone size and touch. Faults found, all fixed:
+  - A refused custom field value stayed on the card with no message, in the rows, the plain Board and the List. It now goes back and says so (`useUpdateTasks`).
+  - A card let go on a row's name was moved to the last cell it had passed. It now goes back.
+  - The "+" of a column heading pushed the whole page up while rows were on.
