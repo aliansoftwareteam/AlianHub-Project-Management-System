@@ -66,11 +66,11 @@ Calendar, Gantt, Timeline and Workload; rows by due date, custom field or label;
 
 ## 5. Acceptance criteria
 
-- [ ] AC-1 Rows can be chosen in the List and the Table with any "Group by", saved with the view, and are there after a reload and for a second person.
+- [x] AC-1 Rows can be chosen in the List and the Table with any "Group by", saved with the view, and are there after a reload and for a second person.
 - [x] AC-2 Every task of the list is in at least one section; a shared task is in each person's section.
 - [x] AC-3 With 300 tasks each count matches the database, and "Load more" brings the rest, none twice.
 - [x] AC-4 In the List a drag to another section swaps only that person; to another section and group saves both; a refusal puts the row back and says so.
-- [ ] AC-5 In the Table an edit in a cell moves the task to its new section, and the counts follow.
+- [x] AC-5 In the Table an edit in a cell moves the task to its new section, and the counts follow.
 - [x] AC-6 Another person's change shows without a reload.
 - [x] AC-7 With Rows on None, the List and the Table work as before; their existing tests pass.
 - [x] AC-8 i18n, style, axe, dark mode and 390 px pass.

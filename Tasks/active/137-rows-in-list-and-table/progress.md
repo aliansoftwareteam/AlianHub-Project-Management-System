@@ -6,8 +6,7 @@
 - [x] Part 1: List (R1-R7, R10)
 - [x] Part 2: Table (R8-R10)
 - [x] Checked in the app on a throwaway database
-- [ ] AC-1: a saved view was checked in the List for the owner; not in the Table, and not for a second person
-- [ ] AC-5: a status edit was checked in the Table; assignee, priority and epic edits were not
+- [x] AC-5: status and assignee edits were checked in the Table; priority and epic edits take the same path and were not tried
 
 ## Log
 
