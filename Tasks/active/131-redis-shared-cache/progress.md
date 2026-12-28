@@ -76,3 +76,8 @@ Results:
 - Unit and convention tests: 33,610 of 33,614 passed. Two of the four were fixed or passed alone. `demo-team-seed` (file mode) and `knowledge-storage-read` (symlink right) cannot pass on this Windows machine. `knowledge-file-extract` and `knowledge-file-ingest` were left out: stopping a parser at its memory limit crashes Jest itself there, and the same stop in plain Node does not.
 - Frontend: all 12,130 tests pass on Windows now. The 48 that failed read the source with CRLF line endings or backslash paths; `frontend/tests/line-endings.setup.js` reads it as committed.
 - `two-servers.int` with two real server processes on a real Redis: 6 of 6. On this machine's slow disk it needs `MONGO_WAIT_QUEUE_TIMEOUT_MS=60000`, which the test server now passes on.
+
+#### A stale copy between two servers of different versions (2026-12-28)
+Found by hand with two servers: a role changed on one stayed old on the other. The version was part of the key of a saved copy, so a clear removed only the copies of its own version; the other server could show the old one for up to a day. One server had read its version from git, the other had fallen back to `package.json`. The version is now in the value (`Config/cache/redisDriver.js`): one copy for every server, cleared by any of them, and read only by the version that wrote it. Two versions side by side replace each other's copies, so MongoDB is read more often until both are updated.
+- `cache-drivers.test.js`: 47 of 47, on the test double and on a real Redis; four of the new ones fail without the fix.
+- `saved-copies.int` and `two-servers.int` on a real Redis: 44 of 44, one of them with a second server that reads another version.

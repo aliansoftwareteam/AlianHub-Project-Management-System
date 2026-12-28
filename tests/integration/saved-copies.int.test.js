@@ -200,7 +200,7 @@ describe('with REDIS_URL set', () => {
 
     it('reads the database when the copy is damaged, and replaces it', async () => {
         const { userIds } = await host.members();
-        await redis.set(await membersKey(), '{"broken', 'PX', DAY_MS);
+        await redis.set(await membersKey(), (await redis.get(await membersKey())).slice(0, -5), 'PX', DAY_MS);
         const read = await host.members();
         expect(read.saved).toBe(false);
         expect(read.userIds).toEqual(userIds);
@@ -300,6 +300,25 @@ describe('with REDIS_URL set', () => {
             await host.members();
             await second.clear();
             expect((await host.members()).saved).toBe(false);
+        });
+    });
+
+    describe('with a second server that reads its version differently', () => {
+        let second;
+        beforeAll(async () => {
+            // Without git it goes by package.json, as a server that starts while the machine is busy does.
+            second = createHost('redis-other-version', { REDIS_URL: gate.url(), REDIS_KEY_PREFIX: prefix, GIT_DIR: path.join(STATE_DIR, 'no-git') }, secret);
+            await second.start();
+        }, BOOT_TIMEOUT_MS);
+        afterAll(async () => { await second?.server?.stop(); }, 60000);
+
+        it('shows on each a member added on the other', async () => {
+            await second.members();
+            const addedHere = await host.addMember();
+            expect((await second.members()).userIds).toContain(addedHere);
+            await host.members();
+            const addedThere = await second.addMember();
+            expect((await host.members()).userIds).toContain(addedThere);
         });
     });
 

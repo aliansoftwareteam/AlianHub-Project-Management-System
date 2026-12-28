@@ -40,8 +40,19 @@ const near = new Map();
 let clears = 0;
 
 const escapeGlob = (text) => String(text).replace(/[\\*?[\]]/g, '\\$&');
-const prefixOf = (kind) => (kind === DATA ? `${base}:${DATA}:${version}:` : `${base}:${kind}:`);
+const prefixOf = (kind) => `${base}:${kind}:`;
 const px = (ttlSeconds) => Math.max(1, Math.round(ttlSeconds * 1000));
+/* Cached data carries the version that wrote it in the value, not in the key: servers of two versions run side by
+ * side during an update, and a clear on one has to reach what the other reads. */
+const toText = (kind, value) => {
+    const text = encode(value);
+    return kind === DATA && text !== undefined ? `${version}\n${text}` : text;
+};
+const fromText = (kind, text) => {
+    if (text === null) return undefined;
+    if (kind !== DATA) return decode(text);
+    return text.startsWith(`${version}\n`) ? decode(text.slice(version.length + 1)) : undefined;
+};
 const connected = () => Boolean(client) && client.status === 'ready';
 
 const forgetNear = (matches) => {
@@ -150,23 +161,23 @@ const nearCopy = (key) => {
 async function get(kind, key, { nearSeconds = 0 } = {}) {
     if (nearSeconds) {
         const copy = nearCopy(key);
-        if (copy) return decode(copy.text);
+        if (copy) return fromText(kind, copy.text);
     }
     const before = clears;
     return onData(kind, undefined, async () => {
         const text = await client.get(prefixOf(kind) + key);
-        if (text === null) return undefined;
-        if (nearSeconds && before === clears) {
+        const value = fromText(kind, text);
+        if (value !== undefined && nearSeconds && before === clears) {
             if (near.size >= NEAR_MAX) near.clear();
             near.set(key, { text, until: Date.now() + nearSeconds * 1000 });
         }
-        return decode(text);
+        return value;
     });
 }
 
 async function set(kind, key, value, ttlSeconds) {
     if (kind === DATA) forgetNearKeys([key]);
-    const text = encode(value);
+    const text = toText(kind, value);
     await onData(kind, undefined, () => (text === undefined
         ? client.unlink(prefixOf(kind) + key)
         : client.set(prefixOf(kind) + key, text, 'PX', px(ttlSeconds))), { write: FILLS });
@@ -198,7 +209,7 @@ async function delByPrefix(kind, prefix) {
     return onData(kind, 0, () => dropPattern(`${escapeGlob(prefixOf(kind) + prefix)}*`), { write: CLEARS });
 }
 
-const has = (kind, key) => onData(kind, false, async () => (await client.exists(prefixOf(kind) + key)) === 1);
+const has = (kind, key) => onData(kind, false, async () => fromText(kind, await client.get(prefixOf(kind) + key)) !== undefined);
 
 const expiresAt = (kind, key) => onData(kind, undefined, async () => {
     const left = await client.pttl(prefixOf(kind) + key);
@@ -208,17 +219,17 @@ const expiresAt = (kind, key) => onData(kind, undefined, async () => {
 const take = (kind, key) => onData(kind, undefined, async () => {
     const name = prefixOf(kind) + key;
     const [text] = await runAll(client.multi().get(name).del(name));
-    return text === null ? undefined : decode(text);
+    return fromText(kind, text);
 }, { write: CLEARS });
 
 const claim = (kind, key, value, ttlSeconds) => onData(kind, false, async () => (
-    (await client.set(prefixOf(kind) + key, encode(value), 'PX', px(ttlSeconds), 'NX')) === 'OK'), { write: CLEARS });
+    (await client.set(prefixOf(kind) + key, toText(kind, value), 'PX', px(ttlSeconds), 'NX')) === 'OK'), { write: CLEARS });
 
 const extend = (kind, key, value, ttlSeconds) => onData(kind, false, async () => (
-    (await client.eval(SCRIPTS.extend, 1, prefixOf(kind) + key, encode(value), px(ttlSeconds))) === 1), { write: CLEARS });
+    (await client.eval(SCRIPTS.extend, 1, prefixOf(kind) + key, toText(kind, value), px(ttlSeconds))) === 1), { write: CLEARS });
 
 const release = (kind, key, value) => onData(kind, false, async () => (
-    (await client.eval(SCRIPTS.release, 1, prefixOf(kind) + key, encode(value))) === 1), { write: CLEARS });
+    (await client.eval(SCRIPTS.release, 1, prefixOf(kind) + key, toText(kind, value))) === 1), { write: CLEARS });
 
 const increment = (kind, key, ttlSeconds) => onData(kind, { count: 1, resetAt: Date.now() + ttlSeconds * 1000 }, async () => {
     const name = prefixOf(kind) + key;

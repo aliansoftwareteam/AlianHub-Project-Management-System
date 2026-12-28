@@ -197,13 +197,65 @@ describe('with Redis', () => {
         ready.mockRestore();
     });
 
+    describe('with a server of another version running beside it', () => {
+        const openVersion = async (version) => {
+            let server;
+            jest.isolateModules(() => { server = require('../Config/cache'); });
+            const ready = jest.spyOn(require('../Config/buildInfo'), 'ready').mockResolvedValue({ version });
+            process.env.REDIS_URL = url();
+            process.env.INSTANCE_ID = instance;
+            await server.connect();
+            ready.mockRestore();
+            return server;
+        };
+        let older;
+        let newer;
+
+        beforeAll(async () => {
+            older = await openVersion('1.0.0');
+            newer = await openVersion('2.0.0');
+        }, 60000);
+        afterEach(() => newer.clearInstance());
+        afterAll(() => Promise.all([older.disconnect(), newer.disconnect()]));
+
+        it.each([
+            ['its key', (server) => server.del('members:a')],
+            ['a prefix', (server) => server.delByPrefix('members:')],
+            ['a word in it', (server) => server.delMatching('bers:a')],
+            ['clearing everything', (server) => server.clearCached()],
+        ])('clears the other one\'s copy too, by %s', async (_how, clear) => {
+            await older.set('members:a', 'before the change', 60);
+            await clear(newer);
+            expect(await older.get('members:a')).toBeUndefined();
+            await newer.set('members:a', 'before the change', 60);
+            await clear(older);
+            expect(await newer.get('members:a')).toBeUndefined();
+        });
+
+        it('never reads what the other one stored', async () => {
+            await older.set('k', 'old shape', 60);
+            expect(await newer.get('k')).toBeUndefined();
+            expect(await newer.get('k', { nearSeconds: 5 })).toBeUndefined();
+            expect(await newer.has('k')).toBe(false);
+            expect(await older.get('k')).toBe('old shape');
+            await newer.set('k', 'new shape', 60);
+            expect(await newer.get('k')).toBe('new shape');
+            expect(await older.get('k')).toBeUndefined();
+        });
+
+        it('shares sign-ins with it', async () => {
+            await older.durable('auth').set('state', 'kept', 60);
+            expect(await newer.durable('auth').take('state')).toBe('kept');
+        });
+    });
+
     it('answers from its own copy for a few seconds, and drops that copy with the key', async () => {
         await connect(url());
         const other = new Redis(url());
         await cache.set('role', 3, 60);
         expect(await cache.get('role', { nearSeconds: 0.3 })).toBe(3);
         const [name] = (await other.keys(`*${instance}*:role`));
-        await other.set(name, '1');
+        await other.set(name, (await other.get(name)).replace(/3$/, '1'));
         expect(await cache.get('role', { nearSeconds: 0.3 })).toBe(3);
         await until(async () => (await cache.get('role', { nearSeconds: 0.3 })) === 1);
         await cache.del('role');
