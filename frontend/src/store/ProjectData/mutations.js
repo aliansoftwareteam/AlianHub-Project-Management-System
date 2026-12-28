@@ -247,8 +247,9 @@ export const mutateGroupCounts = (state, payload) => {
     if(totals) state.tasks[pid][sprintId].totals = {...state.tasks[pid][sprintId].totals, ...totals};
 }
 
-export const mutateLanesStale = (state, {pid, sprintId}) => {
-    const bucket = state.tasks?.[pid]?.sprints?.includes(sprintId) ? state.tasks[pid][sprintId] : null;
+export const mutateLanesStale = (state, {pid, sprintId, table = false}) => {
+    const held = (table ? state.tableTasks : state.tasks)?.[pid];
+    const bucket = held?.sprints?.includes(sprintId) ? held[sprintId] : null;
     if(bucket) bucket.lanesStale = (bucket.lanesStale || 0) + 1;
 }
 
@@ -700,10 +701,20 @@ export const emptyTableTasks = (state, payload) => {
     state.tableTasks = payload
 }
 
+const laneValues = (task) => JSON.stringify([...LANE_COUNT_FIELDS, "customField"].map((field) => task?.[field] ?? null));
+
+/* A change the Table hears of names no fields, so the task it holds is compared with the one it is told. */
+function markTableLanes(bucket, data, op) {
+    const held = bucket.tasks.find((x) => x._id === data._id);
+    if(op === "modified" && held && laneValues(held) === laneValues(data)) return;
+    bucket.lanesStale = (bucket.lanesStale || 0) + 1;
+}
+
 export const mutateTypesenseTableTasks = (state, payload) => {
     const {pid, sprintId, data, nextPage, total = 0, op } = payload;
     const keys = Object.keys(state.tableTasks);
     const projectFound = keys.includes(pid);
+    if(op && data && data.isParentTask !== false && projectFound && state.tableTasks[pid][sprintId]) markTableLanes(state.tableTasks[pid][sprintId], data, op);
     /* An event, unlike a page the Table asked for, can be about a task this list does not show (any more), or a deleted one. */
     if(op && data && (op === "removed" || !shownInList(data, pid, sprintId))) {
         const held = projectFound ? state.tableTasks[pid][sprintId]?.tasks : null;

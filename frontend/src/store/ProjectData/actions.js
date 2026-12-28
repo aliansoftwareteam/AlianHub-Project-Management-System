@@ -360,7 +360,7 @@ export const setTableTasksFromTypesense = ({ state, commit, rootGetters }, paylo
     return new Promise((resolve, reject) => {
         try {
             const {pid, sprintId, item, fetchNew, parentId = "",sortKey = '',isFirst=false,resetTable=false} = payload;
-            commit("setGetTableTaskPayload",{data:payload,op: 'add'});
+            if(!item.cell) commit("setGetTableTaskPayload",{data:payload,op: 'add'});
             const projectFound = Object.keys(state.tableTasks).includes(pid);
             let sprintFound = false;
             if(projectFound) {
@@ -498,6 +498,7 @@ export const tabSyncTableCommit = ({state,commit},payload) => {
                 }
                 commit('mutateTypesenseTableTasks', {nextPage: {[indexKey]: page+1}, pid, sprintId, data: {...doc}, total: result.found})
             })
+            commit('mutateLanesStale', {pid, sprintId, table: true});
         } else {
             commit('mutateTypesenseTableTasks', {nextPage: {[indexKey]: page}, pid, sprintId, data: null})
         }

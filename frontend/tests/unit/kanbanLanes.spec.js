@@ -76,6 +76,8 @@ vi.mock('@/composable/firstRunProgress', () => ({ markFirstRunStep: vi.fn(), FIR
 import Store from '@/store/index';
 import { apiRequest } from '@/services';
 import BoardView from '@/views/Projects/Kanban/BoardView.vue';
+import ListLanes from '@/views/Projects/ListView/ListLanes.vue';
+import TableLanes from '@/views/Projects/TableView/TableLanes.vue';
 import BoardRowsMenu from '@/views/Projects/components/BoardRowsMenu.vue';
 import { laneStorageKey, provideBoardLanes } from '@/views/Projects/composables/boardLaneState';
 import { useUpdateTasks } from '@/views/Projects/helper';
@@ -484,5 +486,76 @@ describe('a card dropped on another value of a custom field', () => {
         await expect(saving).rejects.toBeTruthy();
         expect(stored().customField).toEqual(old);
         expect(said).toContain(en.Toast.something_went_wrong);
+    });
+});
+
+describe('rows in the List and the Table', () => {
+    const item = (status) => ({ ...status, key: `0_${status.key}`, searchKey: 'statusKey', searchValue: status.key, indexName: 'groupByStatusIndex', conditions: [{ statusKey: { $eq: status.key } }], isExpanded: true });
+    const GroupStub = defineComponent({
+        name: 'GroupStub', props: ['item', 'data', 'cell'],
+        setup: (props) => () => h('div', { class: 'part' }, [`${(props.item || props.data).name} ${props.cell.count}: `, props.cell.tasks.map((row) => row.TaskName).join(', ')])
+    });
+    async function openRows(view, bucket) {
+        const held = { [PID]: { projectId: PID, sprints: [SPRINT], [SPRINT]: { tasks: server.tasks.map((row) => ({ ...row })), index: {}, found: {} } } };
+        Store.state.projectData[bucket] = held;
+        const items = [item(TODO), item(DONE)];
+        const Page = defineComponent({
+            setup() {
+                provideBoardLanes({ laneBy, groupBy: () => 0, userId: () => 'u1', projectId: () => PID });
+                return () => [h(BoardRowsMenu, { columns: false }), view === ListLanes
+                    ? h(ListLanes, { laneBy: laneBy.value, sprint: { id: SPRINT, items }, project: PROJECT, groupType: 0 })
+                    : h(TableLanes, { laneBy: laneBy.value, items, sprintId: SPRINT, group: 0 })];
+            }
+        });
+        wrapper = mount(Page, {
+            attachTo: document.body,
+            global: {
+                plugins: [Store],
+                mocks: { $t: (...args) => i18n.global.t(...args) },
+                provide: { $userId: ref('u1'), selectedProject: ref(PROJECT), $companyId: ref('c1'), $dateFormat: ref('DD/MM/YYYY'), showArchived: ref(false), searchedTask: ref(false), $defaultUserAvatar: ref('') },
+                stubs: { draggable: defineComponent({ setup: (_, { slots }) => () => h('div', slots.header()) }), ListGroup: GroupStub, TableViewTable: GroupStub, AvatarImage: true }
+            }
+        });
+        await settle();
+    }
+    const drawn = (head) => {
+        const out = {};
+        let name;
+        wrapper.element.parentElement.querySelectorAll(`${head}, .part`).forEach((el) => {
+            if (el.classList.contains('part')) out[name].push(el.textContent);
+            else out[name = el.textContent] = [];
+        });
+        return out;
+    };
+
+    it.each([['List', ListLanes, 'tasks', '.lv2__lane-name'], ['Table', TableLanes, 'tableTasks', '.tv2__lane-name']])('the %s has the Board\'s rows, each with only its groups that hold a task', async (_, view, bucket, head) => {
+        laneBy.value = 'assignee';
+        await openRows(view, bucket);
+        expect(drawn(head)).toEqual({ Zoya: [], Neha: ['Done 1: Task 2'], Ravi: ['To Do 1: Task 1', 'Done 1: Task 2'], Unassigned: ['To Do 1: Task 3'] });
+        expect(countQueries()).toHaveLength(1);
+    });
+
+    it('the Table counts again when it hears of a change to where a task sits, and not for another field', async () => {
+        laneBy.value = 'assignee';
+        await openRows(TableLanes, 'tableTasks');
+        const tell = (over) => {
+            server.tasks[0] = { ...server.tasks[0], ...over };
+            Store.commit('projectData/mutateTypesenseTableTasks', { op: 'modified', pid: PID, sprintId: SPRINT, data: { ...server.tasks[0] } });
+        };
+        tell({ TaskName: 'Renamed' });
+        await settle();
+        expect(countQueries()).toHaveLength(1);
+        tell({ statusKey: 2 });
+        await settle();
+        expect(countQueries()).toHaveLength(2);
+        expect(drawn('.tv2__lane-name').Ravi).toEqual(['Done 2: Renamed, Task 2']);
+    });
+
+    it('a sort that empties the Table keeps the counts', async () => {
+        laneBy.value = 'assignee';
+        await openRows(TableLanes, 'tableTasks');
+        Store.state.projectData.tableTasks = {};
+        await settle();
+        expect(drawn('.tv2__lane-name').Ravi).toEqual(['To Do 1: ', 'Done 1: ']);
     });
 });

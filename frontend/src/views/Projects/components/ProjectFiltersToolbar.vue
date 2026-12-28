@@ -296,7 +296,7 @@ const groupLabel = (option) => (option?.title !== undefined ? option.title : t(`
 const LIST_LIKE_TABS = ['ProjectListView', 'ProjectKanban', 'TableView'];
 // Menus opened from the sheet have to stack above its backdrop.
 const SHEET_MENU_Z = 70;
-const ROW_TABS = ['ProjectListView', 'ProjectKanban'];
+const ROW_TABS = ['ProjectListView', 'ProjectKanban', 'TableView'];
 
 const InPlace = (_, { slots }) => slots.default?.();
 InPlace.props = ['open'];
