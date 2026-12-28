@@ -45,7 +45,7 @@
                     />
                     <ViewDensityControl :model-value="density" @update:model-value="setDensity" />
                 </div>
-                <KanbanLanes v-if="boardLanes?.active.value" :laneBy="boardLanes.shown.value" :data="processedBoardData" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
+                <KanbanLanes v-if="boardLanes?.active.value" :laneBy="boardLanes.shown.value" :group="grouped" :data="processedBoardData" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
                 <KanbanBoard v-else @refused="refusedDrops += 1" :data="processedBoardData" :group="grouped" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
             </template>
             <template v-else>
@@ -253,6 +253,7 @@ const processedBoardData = computed(() => {
 
         return {
             ...group,
+            name: group.users?.[0]?.Employee_Name || group.name,
             sprintId: currentSprintId,
             tasksArray: processedTasks,
             disabled: group.dropDisabled || (group.searchKey === "DueDate" && ["Next", "Overdue", "No Due Date"].includes(group.name)),

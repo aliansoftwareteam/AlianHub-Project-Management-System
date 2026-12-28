@@ -53,14 +53,18 @@ const readGroupTotals = (items, facets, totals) => Object.fromEntries(
 
 const LANE_FIELDS = Object.freeze({ assignee: 'AssigneeUserId', epic: 'epicId', priority: 'Task_Priority' });
 
-/* One count for each status and row value the list holds. A task's people are grouped as the whole list they are
+/* One facet per column, holding a count for each row value in it. A task's people are grouped as the whole list they are
    stored as, so the reader can place a shared or team task by the same rule as its card. */
-const laneCountsQuery = ({ pid, sprintId, laneBy, showAllTasks, userId }) => [
+const laneCountsQuery = ({ pid, sprintId, laneBy, items, showAllTasks, userId }) => [
     { $match: { ...sprintTaskMatch({ pid, sprintId, showAllTasks, userId }), isParentTask: true } },
-    { $group: { _id: { statusKey: '$statusKey', [LANE_FIELDS[laneBy]]: `$${LANE_FIELDS[laneBy]}` }, count: { $sum: 1 } } },
+    { $facet: Object.fromEntries((items || []).map((item, index) => [`g${index}`, [
+        { $match: groupCondition(item) },
+        { $group: { _id: { [LANE_FIELDS[laneBy]]: `$${LANE_FIELDS[laneBy]}` }, count: { $sum: 1 } } },
+    ]])) },
 ];
 
-const readLaneCounts = (rows) => (rows || []).map((row) => ({ ...(row?._id || {}), count: Number(row?.count) || 0 }));
+const readLaneCounts = (items, facets) => (items || []).flatMap((item, index) => (facets?.[`g${index}`] || [])
+    .map((row) => ({ ...(row?._id || {}), column: String(item.searchValue), count: Number(row?.count) || 0 })));
 
 const IN_TRASH = 1;
 

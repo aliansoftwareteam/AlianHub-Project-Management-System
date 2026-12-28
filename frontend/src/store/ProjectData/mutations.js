@@ -217,14 +217,14 @@ function changesGroupCounts(groupBy, op, data, updatedFields) {
     return fields.some((field) => MEMBERSHIP_FIELDS.includes(field) || (grouping ? grouping.includes(field) : field.startsWith("customField")));
 }
 
-const LANE_COUNT_FIELDS = ["statusKey", "AssigneeUserId", "epicId", "Task_Priority", ...MEMBERSHIP_FIELDS];
+const LANE_COUNT_FIELDS = ["statusKey", "AssigneeUserId", "epicId", "Task_Priority", "DueDate", ...MEMBERSHIP_FIELDS];
 
-/* The Board's rows are counted by status and one more field, whatever the view is grouped by. */
+/* The Board's rows are counted by the column's field and the row's, whatever they are. */
 function changesLaneCounts(op, data, updatedFields) {
     if(op === "added" || op === "removed") return data?.isParentTask !== false;
     const fields = Object.keys(updatedFields || {});
     if(data?.isParentTask === false && !fields.includes("isParentTask")) return false;
-    return op === "modified" && (!fields.length || fields.some((field) => LANE_COUNT_FIELDS.includes(field)));
+    return op === "modified" && (!fields.length || fields.some((field) => LANE_COUNT_FIELDS.includes(field) || field.startsWith("customField")));
 }
 
 /* A value a group total adds was changed on the server. A group that is only partly loaded cannot add it up itself. */

@@ -33,16 +33,15 @@ vi.mock('@/services', () => {
     });
     const answer = (stages) => {
         const rows = server.tasks.filter((task) => matches(task, stages.find((stage) => stage.$match)?.$match || {}));
-        const group = stages.find((stage) => stage.$group)?.$group;
-        if (group && typeof group._id === 'object') {
+        const grouped = (held, group) => {
             const found = new Map();
-            rows.forEach((task) => {
+            held.forEach((task) => {
                 const id = Object.fromEntries(Object.entries(group._id).map(([name, path]) => [name, task[path.slice(1)]]).filter(([, value]) => value !== undefined));
                 const key = JSON.stringify(id);
                 found.set(key, { _id: id, count: (found.get(key)?.count || 0) + 1 });
             });
             return [...found.values()];
-        }
+        };
         const facet = stages.find((stage) => stage.$facet)?.$facet;
         if (facet?.result) {
             const from = facet.result.find((stage) => '$skip' in stage).$skip;
@@ -51,7 +50,10 @@ vi.mock('@/services', () => {
             return [{ result: sorted.slice(from, from + size).map((task) => ({ ...task })), count: rows.length ? [{ count: rows.length }] : [] }];
         }
         if (facet) return [Object.fromEntries(Object.entries(facet).map(([name, pipeline]) => {
-            const count = rows.filter((task) => matches(task, pipeline[0].$match)).length;
+            const held = rows.filter((task) => matches(task, pipeline[0].$match));
+            const group = pipeline.find((stage) => stage.$group)?.$group;
+            if (group?._id) return [name, grouped(held, group)];
+            const count = held.length;
             return [name, count ? [{ count }] : []];
         }))];
         return rows.map((task) => ({ ...task }));
@@ -160,11 +162,12 @@ async function open() {
 const rows = () => wrapper.findAll('.kanban-lane').map((lane) => [lane.find('.kanban-lane__name').text(), lane.findAll('.kanban-lane__cell').map((cell) => cell.findAll('.card').map((card) => card.text()))]);
 const counts = () => Object.fromEntries(wrapper.findAll('.kanban-lane').map((lane) => [lane.find('.kanban-lane__name').text(), Number(lane.find('.kanban-lane__count').text())]));
 const lane = (name) => wrapper.findAll('.kanban-lane').find((el) => el.find('.kanban-lane__name').text() === name);
-const countQueries = () => server.calls.filter((stages) => typeof stages.find((stage) => stage.$group)?.$group._id === 'object');
+const countQueries = () => server.calls.filter((stages) => Object.values(stages.find((stage) => stage.$facet)?.$facet || {}).some((pipeline) => pipeline.some((stage) => stage.$group?._id)));
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     observers = [];
+    document.body.innerHTML = '<div id="my-dropdown"></div>';
     window.IntersectionObserver = FakeIntersectionObserver;
     localStorage.clear();
     server.calls = [];
@@ -247,14 +250,55 @@ describe('the Board in rows', () => {
         expect(lane('Neha').findAll('.card')).toHaveLength(1);
     });
 
-    it('keeps the choice but draws the plain Board, with the reason, when the board is not grouped by status', async () => {
+    it.each([[2, 'priority', 'assignee'], [1, 'assignee', 'priority']])('works with columns by %s, whichever is chosen first', async (by, columns, rowsBy) => {
+        grouped.value = by;
+        await open();
+        const choice = (name) => document.querySelector(`[data-rows-choice="${name}"]`);
+        await wrapper.find('[data-test="board-rows"]').trigger('click');
+        await settle();
+        expect(choice(columns).getAttribute('aria-disabled')).toBe('true');
+        choice(columns).click();
+        expect(laneBy.value).toBe('none');
+        choice(rowsBy).click();
+        await settle();
+        const byRows = rows();
+        expect(byRows.length).toBeGreaterThan(1);
+
+        grouped.value = 0;
+        await settle();
+        grouped.value = by;
+        await settle();
+        expect(rows()).toEqual(byRows);
+    });
+
+    it('draws people across and priorities down, a shared card under each of its people', async () => {
+        laneBy.value = 'priority';
+        grouped.value = 1;
+        await open();
+        expect(wrapper.findAll('.kanban-lanes__head .column-title').map((el) => el.text())).toEqual(['Zoya', 'Ravi', 'Neha', 'Unassigned']);
+        expect(rows()).toEqual([['High', [[], ['Task 1'], [], ['Task 3']]], ['Low', [[], ['Task 2'], ['Task 2'], []]]]);
+        expect(counts()).toEqual({ High: 2, Low: 2 });
+        expect(countQueries()).toHaveLength(1);
+    });
+
+    it('counts tasks that are not loaded in columns by priority too', async () => {
+        server.tasks = Array.from({ length: 80 }, (_, n) => task(n + 1, 1, { AssigneeUserId: [n < 78 ? 'u2' : 'u3'] }));
+        laneBy.value = 'assignee';
+        grouped.value = 2;
+        await open();
+        expect(counts()).toMatchObject({ Ravi: 78, Neha: 2 });
+        showEveryCell();
+        await settle();
+        expect(rows().find(([name]) => name === 'Neha')[1][0]).toEqual(['Task 79', 'Task 80']);
+    });
+
+    it('keeps the choice but draws the plain Board, with the reason, when the columns already are what the rows would be', async () => {
         laneBy.value = 'priority';
         grouped.value = 2;
         await open();
         expect(wrapper.find('.plain-board').exists()).toBe(true);
         const button = wrapper.find('[data-test="board-rows"]');
-        expect(button.attributes('aria-disabled')).toBe('true');
-        expect(wrapper.find(`#${button.attributes('aria-describedby')}`).text()).toBe(en.Projects.rows_need_status);
+        expect(wrapper.find(`#${button.attributes('aria-describedby')}`).text()).toBe(en.Projects.rows_same_as_columns);
         grouped.value = 0;
         await settle();
         expect(rows().map(([name]) => name)).toEqual(['High', 'Low']);
@@ -319,7 +363,7 @@ describe('a card dropped in a cell', () => {
         await drag('t1', ['u2', 1], ['u3', 2]);
         expect(writes().map(({ body }) => body.action)).toEqual(['updateAssignee', 'updateStatus']);
         expect(rows().find(([name]) => name === 'Neha')[1]).toEqual([['Task 1'], ['Task 2']]);
-        expect(said).toContain('Moved to Neha, but the status was not changed.');
+        expect(said).toContain('Moved to Neha, but not to Done.');
     });
 
     it('of a team is not given to another person, and the message names the team', async () => {
@@ -346,6 +390,21 @@ describe('a card dropped in a cell', () => {
         tall.mockRestore();
     });
 
+    it('goes back when it is let go over another cell than the one it was left in', async () => {
+        const source = cell('u2', 1);
+        const target = cell('u3', 1);
+        const element = cardIn('u2', 1, 't1');
+        await source.vm.$emit('start');
+        target.element.closest('[data-cell]').getBoundingClientRect = () => ({ left: 0, right: 100, top: 0, bottom: 50 });
+        wrapper.find('.kanban-lanes').element.dispatchEvent(new MouseEvent('dragover', { clientX: 300, clientY: 20 }));
+        target.props('list').push(element);
+        target.vm.$emit('change', { added: { element, newIndex: 0 } });
+        await settle();
+        expect(writes()).toHaveLength(0);
+        expect(rows().find(([name]) => name === 'Ravi')[1][0]).toEqual(['Task 1']);
+        expect(rows().find(([name]) => name === 'Neha')[1][0]).toEqual([]);
+    });
+
     it('is not offered a cell that needs a right the person does not have', async () => {
         const offered = (row, column) => cell(row, column).props('group').put();
         await cell('u2', 1).vm.$emit('start');
@@ -355,6 +414,48 @@ describe('a card dropped in a cell', () => {
         await settle();
         await cell('u2', 1).vm.$emit('start');
         expect([offered('u2', 2), offered('u3', 1), offered('u3', 2)]).toEqual([true, false, false]);
+    });
+
+    describe('with columns by priority', () => {
+        beforeEach(async () => {
+            grouped.value = 2;
+            await settle();
+            apiRequest.mockClear();
+        });
+
+        it('along a row saves the priority and the place, and nothing about people or status', async () => {
+            await drag('t1', ['u2', 'HIGH'], ['u2', 'LOW']);
+            expect(writes().map(({ body }) => body.action || body.searchKey)).toEqual(['updatePriority', 'Task_Priority']);
+            expect(rows().find(([name]) => name === 'Ravi')[1]).toEqual([[], ['Task 1', 'Task 2']]);
+        });
+
+        it('in another row and column saves the person first, and the stored card keeps both', async () => {
+            await drag('t1', ['u2', 'HIGH'], ['u3', 'LOW']);
+            expect(writes().map(({ body }) => body.action || 'place')).toEqual(['updateAssignee', 'updatePriority', 'place']);
+            expect(Store.state.projectData.tasks[PID][SPRINT].tasks.find((row) => row._id === 't1')).toMatchObject({ statusKey: 1, Task_Priority: 'LOW', AssigneeUserId: ['u3'] });
+        });
+
+        it('says which column refused it', async () => {
+            refusals.add('updatePriority');
+            await drag('t1', ['u2', 'HIGH'], ['u3', 'LOW']);
+            expect(said).toContain('Moved to Neha, but not to Low.');
+        });
+    });
+
+    it('in another person\'s column swaps that person only, and the place keeps the others', async () => {
+        laneBy.value = 'priority';
+        grouped.value = 1;
+        await settle();
+        apiRequest.mockClear();
+        const at = (person, priority) => wrapper.findAllComponents(DraggableStub).find((el) => el.element.closest('[data-cell]').dataset.cell === `${person}|priority:${priority}`);
+        const element = at('u2', 'LOW').props('list').find((card) => card._id === 't2');
+        await at('u2', 'LOW').vm.$emit('start');
+        at('u1', 'LOW').props('list').push(element);
+        at('u1', 'LOW').vm.$emit('change', { added: { element, newIndex: 0 } });
+        await settle();
+        expect(writes()[0].body).toMatchObject({ action: 'updateAssignee', firebaseObj: { AssigneeUserId: ['u1', 'u3'] } });
+        expect(writes()[1].body.updateData.AssigneeUserId).toEqual(['u1', 'u3']);
+        expect(rows().find(([name]) => name === 'Low')[1]).toEqual([['Task 2'], [], ['Task 2'], []]);
     });
 
     it('"+" opens the form of that cell, which starts with the row\'s person', async () => {

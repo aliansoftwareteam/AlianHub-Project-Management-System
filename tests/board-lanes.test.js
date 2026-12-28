@@ -1,4 +1,4 @@
-const { assigneeLanes, cellItem, cellsByTask, countCells, currentCounts, drawnLanes, epicLanes, lanesOf, peopleAfterDrop, placeInLanes, priorityLanes } = require('../frontend/src/views/Projects/composables/boardLanes');
+const { assigneeLanes, cellItem, cellsByTask, countCells, currentCounts, drawnLanes, epicLanes, keepsOrder, lanesOf, peopleAfterDrop, placeInLanes, priorityLanes, takesCards } = require('../frontend/src/views/Projects/composables/boardLanes');
 const { inEpicGroup } = require('../frontend/src/views/Projects/composables/epicGroups');
 
 /* The rule of ListView/listFilter.js `taskInGroup` for the three fields a row can be; frontend/tests/unit/kanbanLanes.spec.js runs the real one. */
@@ -86,24 +86,23 @@ describe('rows by priority', () => {
 describe('cards and counts', () => {
     const lanes = people();
     const rows = [
-        { statusKey: 1, AssigneeUserId: ['ravi', 'neha'], count: 3 },
-        { statusKey: 1, AssigneeUserId: ['neha', 'ravi'], count: 1 },
-        { statusKey: 2, AssigneeUserId: ['tId_t1'], count: 2 },
-        { statusKey: 2, count: 5 },
-        { statusKey: 99, AssigneeUserId: ['ravi'], count: 7 },
+        { column: '1', AssigneeUserId: ['ravi', 'neha'], count: 3 },
+        { column: '1', AssigneeUserId: ['neha', 'ravi'], count: 1 },
+        { column: '2', AssigneeUserId: ['tId_t1'], count: 2 },
+        { column: '2', count: 5 },
     ];
 
-    test('a cell counts shared and team tasks by the rule the cards are placed by, and no status without a column', () => {
-        expect(countCells(rows, lanes, [1, 2], inGroup)).toEqual({
+    test('a cell counts shared and team tasks by the rule the cards are placed by', () => {
+        expect(countCells(rows, lanes, inGroup)).toEqual({
             '1|assignee:ravi': 4, '1|assignee:neha': 4, '2|assignee:neha': 2, '2|assignee:': 5,
         });
     });
 
     test('placing the counted tasks as cards gives the same numbers', () => {
-        const cards = rows.filter((row) => row.statusKey !== 99).flatMap((row, at) => Array.from({ length: row.count }, (_, n) => task(`${at}-${n}`, row)));
-        const counts = countCells(rows, lanes, [1, 2], inGroup);
-        [1, 2].forEach((statusKey) => Object.entries(placeInLanes(cards.filter((card) => card.statusKey === statusKey), lanes, inGroup))
-            .forEach(([laneId, placed]) => expect(placed.length).toBe(counts[`${statusKey}|${laneId}`] || 0)));
+        const cards = rows.flatMap((row, at) => Array.from({ length: row.count }, (_, n) => task(`${at}-${n}`, row)));
+        const counts = countCells(rows, lanes, inGroup);
+        ['1', '2'].forEach((column) => Object.entries(placeInLanes(cards.filter((card) => card.column === column), lanes, inGroup))
+            .forEach(([laneId, placed]) => expect(placed.length).toBe(counts[`${column}|${laneId}`] || 0)));
     });
 
     test('a card moved since the last answer is counted where it is now; a card loaded since is not counted twice', () => {
@@ -118,6 +117,24 @@ describe('cards and counts', () => {
         const item = cellItem(column, lanes.find((lane) => lane.value === 'neha'));
         expect(item).toMatchObject({ cell: true, searchKey: 'cell', searchValue: '2|assignee:neha', indexName: 'groupByStatusIndex' });
         expect(item.conditions).toEqual([{ $and: [{ statusKey: { $eq: 2 } }, { AssigneeUserId: { $in: ['neha', 'tId_t1'] } }] }]);
+    });
+
+    test('a due date column brings its own server condition into the cell', () => {
+        const due = { DueDate: { dbDate: { $gte: 1, $lt: 2 } } };
+        expect(cellItem({ key: 'd', searchKey: 'DueDate', searchValue: 1, mongoConditions: [due] }, lanes[0]).conditions[0].$and[0]).toEqual(due);
+    });
+});
+
+describe('what a column does with a dropped card', () => {
+    test('a range is no value to give a card, save the due dates that start with a day', () => {
+        expect(takesCards({ searchKey: 'statusKey', searchValue: 1 })).toBe(true);
+        expect(takesCards({ customFieldId: 'f1', dropDisabled: true })).toBe(false);
+        expect(['lt', 'range', 'gt', 'non'].filter((operation) => takesCards({ searchKey: 'DueDate', operation }))).toEqual(['range']);
+    });
+
+    test('only the built-in groups keep their rows in an order', () => {
+        expect(keepsOrder({ searchKey: 'Task_Priority' })).toBe(true);
+        [{ customFieldId: 'f1' }, { epicGroup: true }, { agentWork: true }].forEach((column) => expect(keepsOrder(column)).toBe(false));
     });
 });
 

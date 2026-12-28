@@ -1,8 +1,9 @@
 import { computed, inject, provide, ref, watch } from "vue";
+import { EPIC_GROUP } from "@viewSettings";
 
 const BOARD_LANES = Symbol("boardLanes");
 const NO_LANES = "none";
-const BY_STATUS = 0;
+const COLUMNS_OF = Object.freeze({ assignee: 1, priority: 2, epic: EPIC_GROUP });
 
 /* What is folded, kept so "Collapse all" also covers a row that appears later: `all`, and the rows that differ from it. */
 const OPEN = Object.freeze({ all: false, except: [] });
@@ -29,8 +30,8 @@ function writeFolded(key, folded) {
 
 /* The Board's rows are chosen in the toolbar and drawn by the Board, so the project page holds the choice for both. */
 export function provideBoardLanes({ laneBy, groupBy, userId, projectId }) {
-    const allowed = computed(() => groupBy() === BY_STATUS);
-    const shown = computed(() => (allowed.value ? laneBy.value : NO_LANES));
+    const isColumns = (choice) => COLUMNS_OF[choice] !== undefined && COLUMNS_OF[choice] === groupBy();
+    const shown = computed(() => (isColumns(laneBy.value) ? NO_LANES : laneBy.value));
     const key = computed(() => laneStorageKey(userId(), projectId(), laneBy.value));
     const folded = ref(OPEN);
     watch(key, (now) => { folded.value = readFolded(now); }, { immediate: true });
@@ -43,7 +44,7 @@ export function provideBoardLanes({ laneBy, groupBy, userId, projectId }) {
 
     const lanes = {
         laneBy,
-        allowed,
+        isColumns,
         shown,
         active: computed(() => shown.value !== NO_LANES),
         choose: (value) => { laneBy.value = value; },

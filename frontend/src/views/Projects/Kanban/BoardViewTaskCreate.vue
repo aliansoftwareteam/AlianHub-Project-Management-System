@@ -348,8 +348,9 @@
                         if (props.taskId === "") {
                             obj[props.data.indexName] = -999999999999999
                             // An epic is set by its own route, which checks the epic, keeps its counts and tells the project.
-                            if (!(props.data.searchKey === "AssigneeUserId" && props.data.searchValue === "[]") && !props.data.epicGroup) {
-                                if (props.data.searchKey === "DueDate" && props.data.searchValue !== 0) {
+                            const noValue = (props.data.searchKey === "AssigneeUserId" && props.data.searchValue === "[]") || (props.data.searchKey === "DueDate" && props.data.searchValue === 0);
+                            if (!noValue && !props.data.epicGroup) {
+                                if (props.data.searchKey === "DueDate") {
                                     obj[props.data.searchKey] = new Date(props.data.searchValue * 1000)
                                 } else {
                                     obj[props.data.searchKey] = props.data.searchValue

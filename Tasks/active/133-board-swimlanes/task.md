@@ -90,7 +90,6 @@ What AlianHub already has that swimlanes can build on:
 
 - Rows in List, Table or any other view.
 - Rows by due date, custom field, label or "who is working".
-- Rows when the columns are not statuses (D-1).
 - WIP limits per row, or strict WIP limits (feature 10).
 - Capacity or hours per person (feature 2); the row shows a task count only.
 - Moving cards by keyboard: the Board has none today. The status can still be changed by opening the task.
@@ -148,7 +147,7 @@ other row, other column   ->  row value first, then status and place
 ### PR 1 — See the rows
 
 - **R1 Setting.** View settings gain `laneBy`: `none` (default), `assignee`, `epic` or `priority`. Any other value is stored as `none`. Views saved before this read as `none` and do not show as unsaved.
-- **R2 Rows menu.** Beside Group by, on the Board only. When the Board is not grouped by status, it is disabled and says why; the choice is kept (D-1). It takes part in Save view, Reset and view templates, like Group by.
+- **R2 Rows menu.** Beside Group by, on the Board only. It works with every "Group by" (D-1). Only the choice the columns already show is disabled and says why; if it was chosen before, it is kept and the plain Board is drawn. It takes part in Save view, Reset and view templates, like Group by.
 - **R3 Layout.** Status headers stay at the top while the board scrolls down; the row header stays in view while it scrolls sideways. The board scrolls as one. New `Kanban/KanbanLanes.vue`; with rows off, `KanbanBoard.vue` draws the Board as today.
 - **R4 Which rows.** As in section 5. Rows are built by pure functions in a new `composables/boardLanes.js`, placing cards with `taskInGroup`. Every task of the list is in at least one row.
 - **R5 Row header.** Avatar, epic colour or priority icon; name; task count. A button collapses the row; a collapsed row still shows its count per column. Collapsed rows are remembered per person in the browser (D-7).
@@ -278,7 +277,7 @@ PR 1 and PR 2 are released together, because rows take no drags until PR 2. Rows
 **PR 1**
 
 - [x] AC-1.1 Rows can be set and saved with the view, and are there after a reload and for a second person. An older view opens without an unsaved mark.
-- [x] AC-1.2 With Rows set to None the Board looks and works as before. When it is not grouped by status, Rows is disabled with a reason.
+- [x] AC-1.2 With Rows set to None the Board looks and works as before. Rows work with every "Group by", whichever is chosen first; only the choice the columns already show is disabled, with a reason.
 - [x] AC-1.3 For each choice, every task of the list is in at least one row, including a removed priority, an archived epic and a person who left. Members with no tasks have a row.
 - [x] AC-1.4 Status headers and row headers stay in view while scrolling. A collapsed row shows its counts and stays collapsed after a reload, for that person only.
 - [x] AC-1.5 In a column of 100 tasks each cell count matches the database, and "N more" brings the rest of that cell. Another person's change updates the counts without a reload.
@@ -311,7 +310,7 @@ Every PR: a Conventional Commit title, stopping at a local commit (Prinsa merges
 
 | # | Question | Proposal | Reason |
 |---|---|---|---|
-| D-1 | Rows with every "Group by"? | Only when grouped by **status** | It is what the feature asks for; each extra pair needs its own drop rules |
+| D-1 | Rows with every "Group by"? | **Yes** (changed by Prinsa on 2026-12-28; it was "only when grouped by status") | Both menus must work together. The same field on both sides would only draw a diagonal, so that one choice is off. A drop between people swaps the one person, as between rows; a range (a number band, "Overdue") takes no card |
 | D-2 | Where is a task with two people? | In **both** rows | As Group by assignee today; hiding it would make one person look free |
 | D-3 | Who is on a shared task after a drag? | Only the row's person is swapped; "Unassigned" removes everyone | Replacing everyone would silently remove the others |
 | D-4 | Which people get a row? | Project members, even with no tasks, plus anyone holding a task here | "Who is free" needs the empty row; the whole company is too many |

@@ -303,9 +303,9 @@ export const refreshGroupCounts = ({state, commit}, payload) => {
     });
 }
 
-export const getLaneCounts = (_, {pid, sprintId, laneBy, showAllTasks, userId}) =>
-    apiRequest('post',`${env.TASK}/find`,{findQuery: laneCountsQuery({ pid, sprintId, laneBy, showAllTasks, userId }), inList: sprintId})
-    .then((resp) => readLaneCounts(resp.data));
+export const getLaneCounts = (_, {pid, sprintId, laneBy, items, showAllTasks, userId}) =>
+    apiRequest('post',`${env.TASK}/find`,{findQuery: laneCountsQuery({ pid, sprintId, laneBy, items, showAllTasks, userId }), inList: sprintId})
+    .then((resp) => readLaneCounts(items, resp.data?.[0]));
 
 export const keepRequestsOfGroups = ({commit}, payload) => commit('keepRequestsOfGroups', payload);
 

@@ -1,11 +1,12 @@
 /* The Board's rows ("swimlanes"): which rows there are, which row a card sits in, and how many tasks each cell holds.
  * CommonJS so tests/board-lanes.test.js can require it directly; the rule that places a task (`taskInGroup`) and the
  * assignee condition live in ES modules and are passed in. */
+const { groupCondition } = require('../../../store/ProjectData/taskQueries');
 const { epicGroups } = require('./epicGroups');
 
 const TEAM_PREFIX = 'tId_';
 
-const cellKey = (statusKey, laneId) => `${statusKey}|${laneId}`;
+const cellKey = (columnValue, laneId) => `${columnValue}|${laneId}`;
 
 const namesOf = (task) => {
     const ids = task?.AssigneeUserId;
@@ -100,27 +101,24 @@ function placeInLanes(tasks, lanes, inGroup) {
     return placed;
 }
 
-/* The server's counts by status and row value, placed by the rule the cards are placed by. A status the Board draws no
- * column for is left out, so a row's count is the sum of its cells. */
-function countCells(rows, lanes, statusKeys, inGroup) {
+/* The server's counts by column and row value, placed by the rule the cards are placed by. */
+function countCells(rows, lanes, inGroup) {
     const cells = {};
-    const shown = new Set(statusKeys.map(String));
     (rows || []).forEach((row) => {
-        if (!shown.has(String(row.statusKey))) return;
         lanesOf(row, lanes, inGroup).forEach((lane) => {
-            const key = cellKey(row.statusKey, lane.id);
+            const key = cellKey(row.column, lane.id);
             cells[key] = (cells[key] || 0) + row.count;
         });
     });
     return cells;
 }
 
-/* Which cells each loaded task sits in. `placed` is what placeInLanes gave for each status. */
+/* Which cells each loaded task sits in. `placed` is what placeInLanes gave for each column. */
 function cellsByTask(placed) {
     const cells = new Map();
-    Object.entries(placed).forEach(([statusKey, lanes]) => Object.entries(lanes).forEach(([laneId, tasks]) => tasks.forEach((task) => {
+    Object.entries(placed).forEach(([columnValue, lanes]) => Object.entries(lanes).forEach(([laneId, tasks]) => tasks.forEach((task) => {
         const id = String(task._id);
-        cells.set(id, [...(cells.get(id) || []), cellKey(statusKey, laneId)]);
+        cells.set(id, [...(cells.get(id) || []), cellKey(columnValue, laneId)]);
     })));
     return cells;
 }
@@ -137,6 +135,12 @@ function currentCounts(counts, before, now) {
     return cells;
 }
 
+/* A column's own rows are kept in order by its value; a custom field, an epic and an agent's work keep none. */
+const keepsOrder = (column) => !column.customFieldId && !column.epicGroup && !column.agentWork;
+
+/* A range of days or numbers is no value to give a card, save a due date, which takes the first day of its range. */
+const takesCards = (column) => !column.dropDisabled && (column.searchKey !== 'DueDate' || column.operation === 'range');
+
 /* What the task store is asked for to load one cell. `cell` keeps its page out of the column's own requests. */
 const cellItem = (column, lane) => ({
     cell: true,
@@ -144,7 +148,7 @@ const cellItem = (column, lane) => ({
     searchKey: 'cell',
     searchValue: cellKey(column.searchValue, lane.id),
     indexName: column.indexName,
-    conditions: [{ $and: [column.conditions[0], lane.condition] }],
+    conditions: [{ $and: [groupCondition(column), lane.condition] }],
 });
 
-module.exports = { TEAM_PREFIX, cellKey, assigneeLanes, epicLanes, priorityLanes, peopleAfterDrop, lanesOf, drawnLanes, placeInLanes, countCells, cellsByTask, currentCounts, cellItem };
+module.exports = { TEAM_PREFIX, cellKey, assigneeLanes, epicLanes, priorityLanes, peopleAfterDrop, lanesOf, drawnLanes, placeInLanes, countCells, cellsByTask, currentCounts, cellItem, keepsOrder, takesCards };

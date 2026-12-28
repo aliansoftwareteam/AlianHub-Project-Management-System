@@ -14,6 +14,7 @@
   - [x] R9–R12 `useLaneDrop.js`: the row's value first, then status and place; people swapped by `peopleAfterDrop`
   - [x] R13 a cell that would be refused is not offered as a target
   - [x] R14 "+" in a cell
+- [x] `feat(board): rows with every grouping` (D-1 changed), committed locally
 - [ ] Pushed, reviewed and merged (Prinsa)
 
 ## Log
@@ -25,3 +26,4 @@
   - The message after a person change showed its key: the key was misspelt in every locale.
   - Replacing the people of a task wrote a false "removed from Watcher" history line (server, older than this work).
 - Seen on the card itself, with rows on or off, and left alone: the "+1" on the avatars cannot be read in dark mode, and the assignee button sits inside another button.
+- 2026-12-28: Prinsa asked for Rows and "Group by" to work together, so D-1, R2 and AC-1.2 were changed. The counts are now one facet per column. Person columns show the person's name; every one of them was headed "Assignee" before, on the plain Board too.

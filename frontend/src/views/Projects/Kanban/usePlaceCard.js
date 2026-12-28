@@ -25,14 +25,14 @@ export function dropPlace(cards, index, indexName) {
     return { shown: index + 1 === cards.length ? above + GAP : (above + cards[index + 1][indexName]) / 2, relevant: above, isFirst: false, isFirstWithRecord: false };
 }
 
-/* Saves where a dropped card stands in its column. `groupValue` is a ref, `listId` a getter. */
+/* Saves where a dropped card stands in its column. `groupValue` is a ref, `listId` a getter; `fields` are values already saved that the column alone would get wrong. */
 export function usePlaceCard({ projectData, groupValue, listId }) {
     const { commit } = useStore();
 
-    return function placeCard({ element, index, column, cards }) {
+    return function placeCard({ element, index, column, cards, fields = {} }) {
         const { shown, relevant, isFirst, isFirstWithRecord } = dropPlace(cards, index, column.indexName);
         const marker = new Date().getTime();
-        const updateData = columnFields(column, groupValue.value, marker);
+        const updateData = { ...columnFields(column, groupValue.value, marker), ...fields };
         return apiRequest("post", env.UPDATA_TASK_INDEX, {
             relevantIndex: relevant,
             projectId: element.ProjectID,

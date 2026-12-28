@@ -865,12 +865,13 @@ export function taskListHelper() {
             showAllTasks: projectData.isGlobalPermission === false ? permit : true
         });
     }
-    function getLaneCounts({projectId, sprintId, laneBy, projectData}) {
+    function getLaneCounts({projectId, sprintId, laneBy, items, projectData}) {
         if(permit === null && projectData.isGlobalPermission === false) return Promise.resolve([]);
         return dispatch("projectData/getLaneCounts", {
             pid: projectId,
             sprintId,
             laneBy,
+            items,
             userId: userId.value,
             showAllTasks: projectData.isGlobalPermission === false ? permit : true
         });

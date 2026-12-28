@@ -8,16 +8,34 @@ const { replaceObjectKey } = require('../Modules/Auth/helper');
 const PID = '6aa3b13ed1b2a9fd26131a1e';
 const SPRINT = '6aa3b13ed1b2a9fd26131a2f';
 const EPIC = '6aa3b13ed1b2a9fd26131a3a';
-const build = (laneBy, extra = {}) => laneCountsQuery({ pid: PID, sprintId: SPRINT, laneBy, ...extra });
+const BY_STATUS = [1, 2].map((key) => ({ searchKey: 'statusKey', searchValue: key, conditions: [{ statusKey: { $eq: key } }] }));
+const COLUMNS = {
+    status: BY_STATUS,
+    assignee: [{ searchValue: ['u1'], conditions: [{ AssigneeUserId: { $in: ['u1'] } }] }, { searchValue: '[]', conditions: [{ AssigneeUserId: { $in: [null, []] } }] }],
+    'due date': [{ searchValue: 5, mongoConditions: [{ DueDate: { dbDate: { $gte: new Date(5000), $lt: new Date(9000) } } }] }],
+    epic: epicLanes({ live: [{ _id: EPIC, name: 'E' }], t: (key) => key }),
+    'custom field': [{ searchValue: 'red', conditions: [{ 'customField.f1.fieldValue': 'red' }] }],
+};
+const build = (laneBy, extra = {}) => laneCountsQuery({ pid: PID, sprintId: SPRINT, laneBy, items: BY_STATUS, ...extra });
 
 describe('the row counts query', () => {
-    test.each([['assignee', 'AssigneeUserId'], ['epic', 'epicId'], ['priority', 'Task_Priority']])('by %s groups once by status and %s, and passes the guard', (laneBy, field) => {
+    test.each([['assignee', 'AssigneeUserId'], ['epic', 'epicId'], ['priority', 'Task_Priority']])('by %s counts %s in each column, and passes the guard', (laneBy, field) => {
         const query = build(laneBy);
         expect(query).toEqual([
             { $match: { objId: { sprintId: SPRINT, ProjectID: PID }, deletedStatusKey: 0, isParentTask: true } },
-            { $group: { _id: { statusKey: '$statusKey', [field]: `$${field}` }, count: { $sum: 1 } } },
+            { $facet: Object.fromEntries([1, 2].map((key, at) => [`g${at}`, [
+                { $match: { statusKey: { $eq: key } } },
+                { $group: { _id: { [field]: `$${field}` }, count: { $sum: 1 } } },
+            ]])) },
         ]);
         expect(() => validatePipeline(query)).not.toThrow();
+    });
+
+    test.each(Object.keys(COLUMNS))('takes columns by %s through the guard, each with its own condition', (columns) => {
+        const items = COLUMNS[columns];
+        const [, { $facet }] = replaceObjectKey(validatePipeline(build('priority', { items })), ['objId', 'dbDate']);
+        expect(Object.keys($facet)).toHaveLength(items.length);
+        expect(Object.values($facet).every(([stage]) => Object.keys(stage.$match).length > 0)).toBe(true);
     });
 
     test('keeps the restriction of someone who only sees their own tasks', () => {
@@ -32,8 +50,8 @@ describe('the row counts query', () => {
     });
 
     test('is read back as rows that look like tasks, so the card rule can place them', () => {
-        expect(readLaneCounts([{ _id: { statusKey: 1, AssigneeUserId: ['u1', 'u2'] }, count: 4 }, { _id: { statusKey: 2 }, count: 1 }])).toEqual([
-            { statusKey: 1, AssigneeUserId: ['u1', 'u2'], count: 4 }, { statusKey: 2, count: 1 },
+        expect(readLaneCounts(BY_STATUS, { g0: [{ _id: { AssigneeUserId: ['u1', 'u2'] }, count: 4 }], g1: [{ _id: {}, count: 1 }] })).toEqual([
+            { column: '1', AssigneeUserId: ['u1', 'u2'], count: 4 }, { column: '2', count: 1 },
         ]);
     });
 });

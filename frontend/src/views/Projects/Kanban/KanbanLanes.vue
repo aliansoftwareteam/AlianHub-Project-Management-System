@@ -1,11 +1,11 @@
 <template>
-    <div ref="boardRoot" class="kanban-board kanban-lanes style-scroll-6-px ah-scroll">
+    <div ref="boardRoot" class="kanban-board kanban-lanes style-scroll-6-px ah-scroll" @dragover.capture="trackPointer" @touchmove.capture.passive="trackPointer($event.touches[0])">
         <div class="kanban-lanes__heads">
             <div class="kanban-lanes__corner"></div>
             <div v-for="column in columns" :key="column.key" class="kanban-lanes__head">
                 <KanbanColumnHead :column="column" :wip="wip" @add="showAddInput(column.key)" />
                 <div v-if="activeColumnId === column.key" :id="column.key" class="add-task-section">
-                    <BoardViewTaskCreate :data="column" :groupValue="0" @toggle="showAddInput" :sprintData="{}" :sprintId="sprintId" />
+                    <BoardViewTaskCreate :data="column" :groupValue="group" @toggle="showAddInput" :sprintData="{}" :sprintId="sprintId" />
                 </div>
             </div>
             <div v-if="hasUnplaced" class="kanban-lanes__head">
@@ -41,23 +41,23 @@
                         <Draggable
                             class="kanban-cards"
                             :list="cardsOf(column, lane)"
-                            :group="{ name: 'tasks', put: () => takes(column, lane) }"
-                            :sort="!manyTicked && mayStatus"
+                            :group="{ name: 'tasks', put: (to, from, card) => takes(column, lane, card?.dataset?.taskType) }"
+                            :sort="!manyTicked && mayColumn && keepsOrder(column)"
                             item-key="_id"
-                            :disabled="dragOff || !(mayStatus || mayRow)"
+                            :disabled="dragOff || !(mayColumn || mayRow)"
                             :delay="clientWidth <= 767 ? 250 : 0"
                             :delayOnTouchOnly="true"
                             :emptyInsertThreshold="0"
                             @start="startDrag(column, lane)"
                             @end="heldHeights = {}"
-                            @change="drop($event, column, lane, cardsOf(column, lane))"
+                            @change="dropAtPointer($event, column, lane)"
                         >
                             <template #item="{ element }">
                                 <div class="kanban-card" :class="{ 'is-agent-run': !!runFor(element._id), 'is-flagged': element.flagged === true }" :data-task-type="element.TaskTypeKey" v-bind="taskNavAttrs(element)">
                                     <BoardViewDisplayCardComponent
                                         :data="element"
                                         :itemData="column"
-                                        :groupValue="0"
+                                        :groupValue="group"
                                         :isSubTask="false"
                                         :agentRun="runFor(element._id)"
                                         :agentProposal="proposalFor(element._id)"
@@ -67,8 +67,8 @@
                         </Draggable>
                         <OtherProjectRows as="card" :rows="placedOthers[column.searchValue]?.[lane.id] || []" :projects="otherProjects" :list="viewedList" />
                         <button v-if="moreIn(column, lane) > 0" type="button" class="more-count" @click="loadCell(column, lane)">{{ $t('Projects.more_count', { n: moreIn(column, lane) }) }}</button>
-                        <template v-if="mayAdd && !lane.extra">
-                            <BoardViewTaskCreate v-if="addingIn === cellKey(column.searchValue, lane.id)" class="kanban-lane__create" :data="column" :lane="lane" :groupValue="0" @toggle="addingIn = ''" :sprintData="{}" :sprintId="sprintId" />
+                        <template v-if="mayAdd && !lane.extra && !column.dropDisabled">
+                            <BoardViewTaskCreate v-if="addingIn === cellKey(column.searchValue, lane.id)" class="kanban-lane__create" :data="column" :lane="lane" :groupValue="group" @toggle="addingIn = ''" :sprintData="{}" :sprintId="sprintId" />
                             <button
                                 v-else
                                 type="button"
@@ -104,12 +104,14 @@ import { useBoardColumns } from "@/views/Projects/Kanban/useBoardColumns";
 import { useLanes } from "@/views/Projects/Kanban/useLanes";
 import { useLaneDrop } from "@/views/Projects/Kanban/useLaneDrop";
 import { useBoardLanes } from "@/views/Projects/composables/boardLaneState";
-import { cellKey } from "@/views/Projects/composables/boardLanes";
+import { cellKey, keepsOrder } from "@/views/Projects/composables/boardLanes";
 import { taskNavAttrs } from "@/components/organisms/TaskDetailOverlay/taskNavigation";
 import "@/views/Projects/Kanban/kanban-lanes.css";
 
 const props = defineProps({
     laneBy: { type: String, required: true },
+    /** What the columns are, as in "Group by". */
+    group: { type: [Number, String], default: 0 },
     data: { type: Array, default: () => [] },
     sprintId: { type: String, default: "" },
     /** As in KanbanBoard: `placed` by column key, `unplaced` when no column is named for them. */
@@ -121,13 +123,25 @@ const props = defineProps({
 const boardLanes = useBoardLanes();
 const clientWidth = inject("$clientWidth", ref(1280));
 const columns = computed(() => props.data);
-const { boardRoot, listId, viewedList, projectData, may, runFor, proposalFor, manyTicked, dragOff, activeColumnId, showAddInput, wip, repairIndexes } = useBoardColumns({ columns, groupValue: ref(0), sprintId: () => props.sprintId });
+const groupValue = computed(() => props.group);
+const { boardRoot, listId, viewedList, projectData, may, runFor, proposalFor, manyTicked, dragOff, activeColumnId, showAddInput, wip, repairIndexes } = useBoardColumns({ columns, groupValue, sprintId: () => props.sprintId });
 const { lanes, searched, placedOthers, unplacedOthers, cardsOf, countOf, laneCount, loadCell, rebuild } = useLanes({ columns: () => props.data, otherRows: () => props.otherRows, laneBy: () => props.laneBy, listId });
 
-const { lift, takes, drop, mayStatus, mayRow } = useLaneDrop({ projectData, may, laneBy: () => props.laneBy, listId: () => listId.value, manyTicked, rebuild });
+const { lift, takes, drop, mayColumn, mayRow } = useLaneDrop({ projectData, may, groupValue, laneBy: () => props.laneBy, listId: () => listId.value, manyTicked, rebuild });
 /* A lifted card would shrink its row, and stretch each row it passes over: the rows below would move under the pointer, and a drop could land one row off. */
 const heldHeights = shallowRef({});
+let pointer = null;
+const trackPointer = ({ clientX, clientY }) => { pointer = { x: clientX, y: clientY }; };
+/* A cell that refuses a card leaves it in the last cell it passed over, which nobody chose. */
+function dropAtPointer(event, column, lane) {
+    const key = cellKey(column.searchValue, lane.id);
+    const box = [...boardRoot.value.querySelectorAll("[data-cell]")].find((cell) => cell.dataset.cell === key)?.getBoundingClientRect();
+    const missed = event.added && pointer && box && (pointer.x < box.left || pointer.x > box.right || pointer.y < box.top || pointer.y > box.bottom);
+    if (missed) rebuild();
+    else drop(event, column, lane, cardsOf(column, lane));
+}
 function startDrag(column, lane) {
+    pointer = null;
     heldHeights.value = Object.fromEntries([...boardRoot.value.querySelectorAll("[data-lane]")].map((row) => [row.dataset.lane, { height: `${row.offsetHeight}px`, overflow: "clip" }]));
     lift(column, lane);
 }

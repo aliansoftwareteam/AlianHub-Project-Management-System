@@ -12,7 +12,7 @@ import { assigneeLanes, cellItem, cellKey, cellsByTask, countCells, currentCount
 const RECOUNT_MS = 400;
 const NO_COUNTS = Object.freeze({ key: "", rows: null, before: {} });
 
-const whereItSits = ({ _id, statusKey, AssigneeUserId, epicId, Task_Priority }) => ({ _id, statusKey, AssigneeUserId, epicId, Task_Priority });
+const whereItSits = ({ _id, AssigneeUserId, epicId, Task_Priority }) => ({ _id, AssigneeUserId, epicId, Task_Priority });
 
 /* The Board's rows, the cards and the true count of each cell. `columns`, `otherRows` and `laneBy` are getters. */
 export function useLanes({ columns, otherRows, laneBy, listId }) {
@@ -26,7 +26,7 @@ export function useLanes({ columns, otherRows, laneBy, listId }) {
     const epics = useProjectEpics(() => laneBy() === "epic");
 
     const bucket = computed(() => getters["projectData/tasks"]?.[project.value?._id]?.[listId.value]);
-    const countsKey = computed(() => `${project.value?._id}|${listId.value}|${laneBy()}`);
+    const countsKey = computed(() => [project.value?._id, listId.value, laneBy(), ...columns().map((column) => `${column.searchKey}_${column.searchValue}`)].join("|"));
     const counted = shallowRef(NO_COUNTS);
     /* A search or a filter shows every card it matched, so there the cards are the count. */
     const serverRows = computed(() => (!searched.value && counted.value.key === countsKey.value ? counted.value.rows : null));
@@ -53,12 +53,12 @@ export function useLanes({ columns, otherRows, laneBy, listId }) {
     });
     const lanes = computed(() => drawnLanes(allLanes.value, held.value, taskInGroup));
 
-    const tasksByStatus = computed(() => Object.fromEntries(columns().map((column) => [column.searchValue, column.tasksArray])));
-    const placeEach = (byStatus) => Object.fromEntries(Object.entries(byStatus).map(([statusKey, tasks]) => [statusKey, placeInLanes(tasks, allLanes.value, taskInGroup)]));
+    const tasksByColumn = computed(() => Object.fromEntries(columns().map((column) => [column.searchValue, column.tasksArray])));
+    const placeEach = (byColumn) => Object.fromEntries(Object.entries(byColumn).map(([columnValue, tasks]) => [columnValue, placeInLanes(tasks, allLanes.value, taskInGroup)]));
     const drawn = ref(0);
     const placed = computed(() => {
         void drawn.value;
-        return placeEach(tasksByStatus.value);
+        return placeEach(tasksByColumn.value);
     });
     /* The drag library has already moved a dropped card in the cells' own lists. */
     const rebuild = () => { drawn.value += 1; };
@@ -70,7 +70,7 @@ export function useLanes({ columns, otherRows, laneBy, listId }) {
 
     const cellsBefore = computed(() => cellsByTask(placeEach(counted.value.before)));
     const cellsNow = computed(() => cellsByTask(placed.value));
-    const serverCounts = computed(() => (serverRows.value ? countCells(serverRows.value, allLanes.value, columns().map((column) => column.searchValue), taskInGroup) : null));
+    const serverCounts = computed(() => (serverRows.value ? countCells(serverRows.value, allLanes.value, taskInGroup) : null));
     const counts = computed(() => (serverCounts.value ? currentCounts(serverCounts.value, cellsBefore.value, cellsNow.value) : null));
 
     const cardsOf = (column, lane) => cells.value[column.searchValue]?.[lane.id] || [];
@@ -84,9 +84,9 @@ export function useLanes({ columns, otherRows, laneBy, listId }) {
         const key = countsKey.value;
         if (searched.value || !project.value?._id || !listId.value) return;
         try {
-            const rows = await getLaneCounts({ projectId: project.value._id, sprintId: listId.value, laneBy: laneBy(), projectData: project.value });
+            const rows = await getLaneCounts({ projectId: project.value._id, sprintId: listId.value, laneBy: laneBy(), items: columns(), projectData: project.value });
             if (key !== countsKey.value) return;
-            const before = Object.fromEntries(Object.entries(tasksByStatus.value).map(([statusKey, tasks]) => [statusKey, tasks.map(whereItSits)]));
+            const before = Object.fromEntries(Object.entries(tasksByColumn.value).map(([columnValue, tasks]) => [columnValue, tasks.map(whereItSits)]));
             counted.value = { key, rows, before };
         } catch (error) {
             console.error("ERROR in board row counts: ", error);

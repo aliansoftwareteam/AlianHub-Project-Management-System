@@ -1,8 +1,8 @@
 <template>
     <template v-if="lanes">
-        <DropDown v-if="lanes.allowed.value" mode="menu" id="board_rows" themed :title="$t('Projects.rows')" :zIndex="zIndex">
+        <DropDown mode="menu" id="board_rows" themed :title="$t('Projects.rows')" :zIndex="zIndex">
             <template #button="{ triggerAttrs }">
-                <button ref="trigger" type="button" class="pft__ctl pft__pill" :class="{ 'is-active': lanes.active.value }" :title="$t('Projects.rows')" :aria-label="label" data-test="board-rows" v-bind="triggerAttrs">
+                <button ref="trigger" type="button" class="pft__ctl pft__pill" :class="{ 'is-active': lanes.active.value }" :title="unused ? $t('Projects.rows_same_as_columns') : $t('Projects.rows')" :aria-label="label" :aria-describedby="unused ? 'board_rows_reason' : undefined" data-test="board-rows" v-bind="triggerAttrs">
                     <ShellIcon name="layers" :size="14" />
                     <span class="pft__group-label">{{ label }}</span>
                 </button>
@@ -13,12 +13,15 @@
                     :key="choice"
                     role="menuitemradio"
                     :aria-checked="String(choice === lanes.laneBy.value)"
+                    :aria-disabled="lanes.isColumns(choice) ? 'true' : undefined"
+                    :title="lanes.isColumns(choice) ? $t('Projects.rows_same_as_columns') : undefined"
                     :data-rows-choice="choice"
-                    @click="run(() => lanes.choose(choice))"
+                    @click="lanes.isColumns(choice) || run(() => lanes.choose(choice))"
                 >
                     <div class="pft__group-option">
                         <ShellIcon :name="choice === lanes.laneBy.value ? 'check' : ICONS[choice]" :size="12" />
                         <span>{{ $t(`Projects.rows_${choice}`) }}</span>
+                        <span v-if="lanes.isColumns(choice)" class="pft__rows-used">{{ $t('Projects.rows_in_columns') }}</span>
                     </div>
                 </DropDownOption>
                 <template v-if="lanes.active.value">
@@ -28,13 +31,7 @@
                 </template>
             </template>
         </DropDown>
-        <template v-else>
-            <button type="button" class="pft__ctl pft__pill" aria-disabled="true" aria-describedby="board_rows_reason" :title="$t('Projects.rows_need_status')" data-test="board-rows">
-                <ShellIcon name="layers" :size="14" />
-                <span class="pft__group-label">{{ label }}</span>
-            </button>
-            <span id="board_rows_reason" :class="showReason ? 'pft__rows-reason' : 'ah-sr-only'">{{ $t('Projects.rows_need_status') }}</span>
-        </template>
+        <span v-if="unused" id="board_rows_reason" :class="showReason ? 'pft__rows-reason' : 'ah-sr-only'">{{ $t('Projects.rows_same_as_columns') }}</span>
     </template>
 </template>
 
@@ -59,6 +56,8 @@ const { t } = useI18n();
 const lanes = useBoardLanes();
 const trigger = ref(null);
 const label = computed(() => (lanes.laneBy.value === "none" ? t("Projects.rows") : t("Projects.rows_by", { name: t(`Projects.rows_${lanes.laneBy.value}`) })));
+
+const unused = computed(() => lanes.isColumns(lanes.laneBy.value));
 
 const run = (action) => {
     action();

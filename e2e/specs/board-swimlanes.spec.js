@@ -115,6 +115,33 @@ test.describe('work in the rows', () => {
         await expect(cardIn(cellOf(page, doing, member.userId), tasks.Shared)).toBeVisible();
     });
 
+    test('rows work with columns by priority, whichever is chosen first, and a drop saves both', async ({ page, state, loginAs }) => {
+        const { owner, member } = await newMember({ state, loginAs, firstName: 'Neha' });
+        const { tasks, url } = await boardOf({ state, owner, people: [member.userId], tasks: { Mine: [owner.uid] } });
+        const groupBy = async (name) => {
+            await page.getByRole('button', { name: 'Group by', exact: true }).click();
+            await page.getByRole('option', { name, exact: true }).click();
+        };
+        await page.goto(url);
+        await expect(page.getByText(tasks.Mine.TaskName)).toBeVisible();
+
+        await chooseRows(page, 'assignee');
+        await groupBy('Priority');
+        await expect(cardIn(cellOf(page, 'MEDIUM', owner.uid), tasks.Mine)).toBeVisible();
+        await groupBy('Status');
+        await chooseRows(page, 'none');
+        await groupBy('Priority');
+        await chooseRows(page, 'assignee');
+        await expect(cardIn(cellOf(page, 'MEDIUM', owner.uid), tasks.Mine)).toBeVisible();
+
+        await dragTo(page, cardIn(cellOf(page, 'MEDIUM', owner.uid), tasks.Mine), cellOf(page, 'HIGH', member.userId));
+        await expect(cardIn(cellOf(page, 'HIGH', member.userId), tasks.Mine)).toBeVisible();
+        await expect.poll(async () => {
+            const now = await readTask(owner.api, tasks.Mine._id);
+            return [now.Task_Priority, ...now.AssigneeUserId.map(String)];
+        }).toEqual(['HIGH', String(member.userId)]);
+    });
+
     test('a task added in a cell has its person and its status', async ({ page, state, loginAs }) => {
         const { owner, member } = await newMember({ state, loginAs, firstName: 'Neha' });
         const { project, tasks, url } = await boardOf({ state, owner, people: [member.userId], tasks: { First: [owner.uid] } });
