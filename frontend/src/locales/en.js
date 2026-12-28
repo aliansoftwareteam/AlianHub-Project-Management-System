@@ -13739,6 +13739,17 @@ export default {
         err_required: "Required.",
         err_invalid: "That does not look right.",
         update_check_notice: "This instance periodically checks for updates by contacting the AlianHub Registry or GitHub with its unique id, app version, Node version and OS type. No personal data is included. You can turn this off any time under Settings › Instance.",
+        community_star_text: "If AlianHub is useful to you, consider starring us on GitHub — it helps others discover the project.",
+        community_star_btn: "Star on GitHub",
+    },
+    Community: {
+        title: "Community",
+        star_on_github: "Star on GitHub",
+        request_feature: "Request a feature",
+        report_bug: "Report a bug",
+        discussions: "Discussions",
+        nudge_text: "Have an idea or found a bug? Let us know on GitHub.",
+        dismiss: "Dismiss",
     },
     Providers: {
         nav: "AI providers",

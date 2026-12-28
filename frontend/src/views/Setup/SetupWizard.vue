@@ -137,6 +137,17 @@
             <div class="auth__glyph auth__glyph--brand">✓</div>
             <h2 class="auth__h">{{ $t('Setup.done_title') }}</h2>
             <p class="auth__p">{{ $t('Setup.done_lead') }}</p>
+            <div class="setup__community">
+                <div class="setup__community-card">
+                    <ShellIcon name="github" :size="22" />
+                    <p class="setup__community-text">{{ $t('Setup.community_star_text') }}</p>
+                    <div class="setup__community-actions">
+                        <a :href="communityLinks.star" target="_blank" rel="noopener" class="ah-btn ah-btn--secondary setup__star-btn" @click="onStarClick">
+                            <ShellIcon name="star" :size="14" /><span>{{ $t('Setup.community_star_btn') }}</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
         </div>
     </AuthShell>
 </template>
@@ -152,6 +163,7 @@ import * as env from "@/config/env";
 import { connectAiWelcomePath } from "@/router/ai/connect";
 import { readSetupStatus, markInstalled } from "@/router/setupStatus";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, meetsPasswordRule } from "@passwordRule";
+import { COMMUNITY_LINKS, dismissStarPrompt } from "@/composable/useCommunity";
 
 defineOptions({ name: "SetupWizard" });
 
@@ -173,6 +185,8 @@ let events = null;
 let preparingTimer = null;
 
 const guide = (anchor) => `${env.ADMIN_GUIDE_URL}#${anchor}`;
+const communityLinks = COMMUNITY_LINKS;
+const onStarClick = () => dismissStarPrompt();
 
 const progressItems = computed(() => {
     const index = PROGRESS_KEYS.indexOf(reached.value);
@@ -298,5 +312,10 @@ onUnmounted(() => {
 .setup__checking { display: inline-flex; align-items: center; gap: 8px; }
 .setup__update-check-notice { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--surface-hover); color: var(--ink-2); }
 .setup__update-check-notice p { margin: 0; }
+.setup__community { width: 100%; max-width: 380px; margin-top: 8px; }
+.setup__community-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-hover); text-align: center; }
+.setup__community-text { margin: 0; color: var(--ink-2); font: var(--text-body); }
+.setup__community-actions { display: flex; gap: 8px; }
+.setup__star-btn { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 520px) { .setup__row { grid-template-columns: 1fr; } }
 </style>
