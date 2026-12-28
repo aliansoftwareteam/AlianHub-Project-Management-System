@@ -26,6 +26,6 @@ const { nudgeVisible, dismissNudge } = useCommunityNudge();
 .ah-community-nudge__actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .ah-community-nudge__link { color: var(--brand); text-decoration: none; white-space: nowrap; font-weight: 500; }
 .ah-community-nudge__link:hover { text-decoration: underline; }
-.ah-community-nudge__close { all: unset; cursor: pointer; display: flex; color: var(--ink-3); padding: 2px; border-radius: 4px; }
-.ah-community-nudge__close:hover { color: var(--ink); background: var(--surface-active); }
+.ah-community-nudge__close { all: unset; cursor: pointer; display: flex; color: var(--ink-2); opacity: .55; padding: 2px; border-radius: 4px; }
+.ah-community-nudge__close:hover { color: var(--ink); opacity: 1; background: var(--surface-active); }
 </style>
