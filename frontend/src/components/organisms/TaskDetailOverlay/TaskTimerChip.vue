@@ -70,7 +70,6 @@ async function start() {
             userName: user.Employee_Name || "",
             dateFormat: getters["settings/companyDateFormat"]?.dateFormat || "DD/MM/YYYY",
             companyOwnerId: getters["settings/companyOwnerDetail"]?._id || "",
-            timeZone: user.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
             timeFormat: user.timeFormat || "24",
             description: t("TaskPanel.timer_log_description")
         });
