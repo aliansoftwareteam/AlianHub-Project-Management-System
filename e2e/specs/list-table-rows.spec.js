@@ -24,6 +24,7 @@ const cell = (page, statusKey, id) => page.locator(`[data-cell="${statusKey}|ass
 const chooseRows = async (page, choice) => {
     await page.locator('[data-test="board-rows"]').click();
     await page.locator(`[data-rows-choice="${choice}"]`).click();
+    await expect(page.locator('[data-rows-choice]')).toHaveCount(0);
 };
 const held = async (api, task) => {
     const now = await readTask(api, task._id);
@@ -99,8 +100,7 @@ test.describe('rows in the List and the Table', () => {
         await expect(count(member.userId)).toHaveText('2');
         await expect(cell(page, todo, member.userId).getByText(TaskName)).toBeVisible();
 
-        await page.locator('[data-test="board-rows"]').click();
-        await page.locator('[data-rows-choice="none"]').click();
+        await chooseRows(page, 'none');
         await expect(page.locator('[data-lane]')).toHaveCount(0);
         await expect(page.getByText(tasks.Shared.TaskName)).toHaveCount(1);
     });

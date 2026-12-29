@@ -42,6 +42,7 @@ import { computed, nextTick, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
 import { useEscapeLayer } from "@/composable/useEscapeLayer";
+import { placeMenu } from "@/views/Projects/composables/menuPlacement";
 
 defineOptions({ name: "ListRowActions" });
 
@@ -56,7 +57,8 @@ const { t } = useI18n();
 const open = ref(false);
 const menu = ref(null);
 const menuButton = ref(null);
-const menuStyle = ref({});
+const HIDDEN_UNTIL_PLACED = { top: "0px", left: "0px", visibility: "hidden" };
+const menuStyle = ref(HIDDEN_UNTIL_PLACED);
 
 const name = computed(() => props.task.TaskName || "");
 const has = (id) => props.items.some((item) => item.id === id);
@@ -72,22 +74,22 @@ function toggle() {
         close(true);
         return;
     }
-    menuStyle.value = placeMenu(menuButton.value.getBoundingClientRect());
+    menuStyle.value = HIDDEN_UNTIL_PLACED;
     open.value = true;
     document.addEventListener("click", onOutside, true);
     window.addEventListener("scroll", onScroll, true);
-    nextTick(() => menuItems()[0]?.focus());
+    nextTick(place);
 }
 
-const MENU_ROOM = 400;
-
-/* Fixed to the viewport: the group card clips its rows, so an anchored menu on the last
- * row would be cut off. It opens upwards when there is no room below. */
-function placeMenu(rect) {
-    const right = `${Math.max(8, window.innerWidth - rect.right)}px`;
-    return rect.bottom + MENU_ROOM > window.innerHeight
-        ? { right, bottom: `${window.innerHeight - rect.top + 4}px` }
-        : { right, top: `${rect.bottom + 4}px` };
+/* Fixed to the viewport: the group card clips its rows, so an anchored menu on the last row would be cut off. */
+function place() {
+    if (!menu.value || !menuButton.value) return;
+    menuStyle.value = placeMenu(
+        menuButton.value.getBoundingClientRect(),
+        { width: menu.value.offsetWidth, height: menu.value.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight }
+    );
+    nextTick(() => menuItems()[0]?.focus());
 }
 
 function onScroll(event) {

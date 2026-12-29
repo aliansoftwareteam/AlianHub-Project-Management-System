@@ -24,6 +24,7 @@ const count = (row) => row.locator('.kanban-lane__count');
 const chooseRows = async (page, choice) => {
     await page.locator('[data-test="board-rows"]').click();
     await page.locator(`[data-rows-choice="${choice}"]`).click();
+    await expect(page.locator('[data-rows-choice]')).toHaveCount(0);
 };
 
 test.describe('the Board in rows', () => {

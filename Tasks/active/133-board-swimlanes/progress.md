@@ -31,3 +31,6 @@
   - A refused custom field value stayed on the card with no message, in the rows, the plain Board and the List. It now goes back and says so (`useUpdateTasks`).
   - A card let go on a row's name was moved to the last cell it had passed. It now goes back.
   - The "+" of a column heading pushed the whole page up while rows were on.
+- 2026-12-29: The pull request's browser tests failed on two points, both fixed:
+  - The "Rows" button wraps the toolbar on a 1280px screen, so tasks sit lower, and the List's task menu, which assumed a height of 400px, ran off the screen with Delete in it. It now opens where its measured height fits, as the Board's does.
+  - The rows specs reopened the Rows menu while it was still closing. They now wait until it has closed.
