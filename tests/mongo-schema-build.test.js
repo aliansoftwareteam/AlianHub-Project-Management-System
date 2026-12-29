@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { BUILDS_AT_ONCE, buildInLine } = require('../utils/mongo-handler/schemaBuild');
 
 const settled = () => new Promise((resolve) => { setImmediate(resolve); });
@@ -49,6 +50,18 @@ describe('making the collections and indexes of a company', () => {
     it('keeps a separate line for each company', () => {
         ['a', 'b', 'c', 'd'].forEach((name) => buildInLine(database(), model(name)));
         expect(order).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it.each(['autoIndex', 'autoCreate'])('makes nothing in a process that turned %s off, as a migration check does', (option) => {
+        const before = mongoose.get(option);
+        mongoose.set(option, false);
+        try {
+            const checked = model('checked');
+            expect(buildInLine(database(), checked)).toBe(checked);
+            expect(checked.createCollection).not.toHaveBeenCalled();
+        } finally {
+            mongoose.set(option, before);
+        }
     });
 
     it('leaves a connection alone that makes its own', () => {
