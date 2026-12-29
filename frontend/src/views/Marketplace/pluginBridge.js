@@ -1,5 +1,6 @@
 export const PREFIX = 'alianhub:v1:';
 export const DEFAULT_MAX_HEIGHT = 4000;
+export const MAX_ERROR_REPORTS = 20;
 
 /* Each method the iframe may call and the manifest permission it needs; the server checks both again. */
 export const BRIDGE_METHODS = Object.freeze({
@@ -47,7 +48,7 @@ function errorOf(error) {
  * The host side of the app protocol. `target()` is the iframe's window, `context()` what init carries,
  * `callApi(method, args)` the server call, `navigate(path)` returns whether the host went there.
  */
-export function createPluginBridge({ plugin, target, context, callApi, navigate, resize, onError, maxHeight = DEFAULT_MAX_HEIGHT }) {
+export function createPluginBridge({ plugin, target, context, callApi, navigate, resize, onError, reportError, maxHeight = DEFAULT_MAX_HEIGHT }) {
     const origin = originOf(plugin?.appUrl);
     const permissions = new Set(plugin?.permissions || []);
 
@@ -79,6 +80,15 @@ export function createPluginBridge({ plugin, target, context, callApi, navigate,
         }
     }
 
+    let reports = 0;
+
+    /* An app in a loop reports without end; past a number of reports this page passes no more on. */
+    function report({ message, source }) {
+        if (typeof message !== 'string' || !message.trim() || reports >= MAX_ERROR_REPORTS) return;
+        reports += 1;
+        reportError?.({ message, source: typeof source === 'string' ? source : undefined });
+    }
+
     function handleMessage(event) {
         if (!origin || event.origin !== origin || event.source !== target()) return false;
         const message = parseMessage(event.data);
@@ -87,7 +97,10 @@ export function createPluginBridge({ plugin, target, context, callApi, navigate,
         if (action === 'api') answerApi(payload);
         else if (action === 'navigate' && isAppPath(payload.path)) navigate(payload.path);
         else if (action === 'resize' && Number.isFinite(payload.height) && payload.height >= 0) resize(Math.min(Math.ceil(payload.height), maxHeight));
-        else if (action === 'error') onError?.(payload);
+        else if (action === 'error') {
+            report(payload);
+            if (payload.fatal !== false) onError?.(payload);
+        }
         else return false;
         return true;
     }

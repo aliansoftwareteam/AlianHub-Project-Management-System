@@ -37,6 +37,7 @@ import { useChartTokens } from '@/utils/chartTokens';
 import { useAppVersion } from '@/composable/useAppVersion';
 import { parseWidgetCardKey } from '@/plugins/dashboard/pluginWidgets';
 import { createPluginBridge } from '@/views/Marketplace/pluginBridge';
+import { reportAppError } from '@/views/Marketplace/reportAppError';
 
 defineOptions({ name: 'PluginWidgetCard' });
 
@@ -97,6 +98,7 @@ const bridge = computed(() => (widget.value && widget.value.type === 'iframe' ? 
     },
     resize: () => {},
     onError: () => { meta.state = 'error'; },
+    reportError: (error) => reportAppError(plugin.value.pluginId, error),
 }) : null));
 
 function onFrameLoad() {

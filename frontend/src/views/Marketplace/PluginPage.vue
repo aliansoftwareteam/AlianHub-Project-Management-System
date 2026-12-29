@@ -6,7 +6,7 @@
             </button>
             <h1 class="pp-title">{{ plugin?.name || $t('Marketplace.loading') }}</h1>
             <span v-if="plugin" class="pp-status-badge" :class="plugin.status">{{ $t('Marketplace.status_' + plugin.status) }}</span>
-            <div v-if="plugin" class="pp-topbar-actions">
+            <div v-if="plugin && plugin.status !== 'blocked'" class="pp-topbar-actions">
                 <button v-if="isApp && activeTab !== 'app'" class="mp-btn mp-btn--sm" @click="activeTab = 'app'">
                     {{ $t('Marketplace.open_app') }}
                 </button>
@@ -39,6 +39,15 @@
             :title="$t('Marketplace.plugin_not_found')"
             :action-label="$t('Marketplace.back')"
             @action="goBack"
+        />
+
+        <EmptyState
+            v-else-if="plugin.status === 'blocked'"
+            data-test="pp-blocked"
+            :title="$t('Marketplace.blocked_title', { name: plugin.name })"
+            :message="$t('Marketplace.blocked_body', { reason: plugin.blockedReason || $t('Marketplace.blocked_no_reason') })"
+            :action-label="canManage ? $t('Marketplace.uninstall') : ''"
+            @action="confirming = plugin"
         />
 
         <EmptyState
@@ -198,6 +207,7 @@ import { useCanManagePlugins } from './pluginAccess';
 import { usePluginActions } from './pluginActions';
 import UninstallConfirm from './UninstallConfirm.vue';
 import { createPluginBridge } from './pluginBridge';
+import { reportAppError } from './reportAppError';
 import PluginSettingsForm from './PluginSettingsForm.vue';
 import PluginWebhooks from './PluginWebhooks.vue';
 import { settingsFieldsOf } from '@pluginSettings';
@@ -306,6 +316,7 @@ const bridge = computed(() => (plugin.value?.appUrl ? createPluginBridge({
     navigate: navigateFromApp,
     resize: (height) => { frameHeight.value = height; },
     onError: () => { crashed.value = true; },
+    reportError: (error) => reportAppError(plugin.value.pluginId, error),
 }) : null));
 
 function onIframeLoad() {
@@ -362,6 +373,7 @@ onBeforeUnmount(() => {
 .pp-status-badge { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; text-transform: capitalize; }
 .pp-status-badge.active { background: var(--ok-bg); color: var(--ok); }
 .pp-status-badge.inactive { background: var(--surface); color: var(--ink-2); }
+.pp-status-badge.blocked { background: var(--danger-bg); color: var(--danger-ink); text-transform: none; }
 .pp-topbar-actions { margin-left: auto; display: flex; gap: 8px; }
 
 

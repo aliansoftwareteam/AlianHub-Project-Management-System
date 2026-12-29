@@ -27,6 +27,7 @@ import { useI18n } from 'vue-i18n';
 import { apiRequest } from '@/services';
 import { useAppVersion } from '@/composable/useAppVersion';
 import { createPluginBridge } from './pluginBridge';
+import { reportAppError } from './reportAppError';
 import { firstPartyTaskPanelOf } from './firstPartyApps';
 
 const MIN_HEIGHT = 320;
@@ -83,6 +84,7 @@ const bridge = computed(() => (panelUrl.value ? createPluginBridge({
     navigate,
     resize: (h) => { height.value = Math.max(MIN_HEIGHT, h); },
     onError: () => { crashed.value = true; },
+    reportError: (error) => reportAppError(props.plugin.pluginId, error),
     maxHeight: MAX_HEIGHT,
 }) : null));
 

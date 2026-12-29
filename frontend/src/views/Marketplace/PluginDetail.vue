@@ -35,52 +35,68 @@
                     <PluginIcon :icon="plugin.icon || 'extension'" size="xl" colored />
                     <div class="pd-hero-info">
                         <h2 class="pd-name">{{ plugin.name }}</h2>
-                        <span class="pd-author">{{ $t('Marketplace.by') }} {{ plugin.author }}</span>
+                        <span class="pd-author" data-test="pd-author">{{ $t('Marketplace.by') }} <a v-if="developerSite" :href="developerSite" target="_blank" rel="noopener noreferrer" class="pd-link">{{ plugin.author }}</a><template v-else>{{ plugin.author }}</template></span>
                         <span class="pd-version" data-test="pd-version">v{{ installedData?.version || plugin.latestVersion || plugin.version }}</span>
+                        <button v-if="rating?.count" type="button" class="pd-rating" data-test="pd-rating" @click="tab = 'reviews'">
+                            <RatingStars :average="rating.average" :count="rating.count" :size="16" />
+                        </button>
                     </div>
                     <div v-if="canManage" class="pd-hero-actions">
                         <button v-if="update?.compatible" class="mp-btn" data-test="pd-update" @click="updating = true">{{ $t('Marketplace.update_to', { version: update.latestVersion }) }}</button>
                         <button v-if="installed" class="mp-btn mp-btn--outline" @click="confirming = plugin">{{ $t('Marketplace.uninstall') }}</button>
-                        <button v-else class="mp-btn" @click="handleInstall">{{ $t('Marketplace.install') }}</button>
+                        <button v-else-if="plugin.offered !== false" class="mp-btn" @click="handleInstall">{{ $t('Marketplace.install') }}</button>
                     </div>
                 </div>
 
                 <p v-if="!canManage" class="pd-notice" data-test="pd-admin-only">{{ $t('Marketplace.admin_only') }}</p>
 
-                <PluginScreenshots v-if="plugin.screenshots?.length" :shots="plugin.screenshots" :name="plugin.name" />
+                <p v-if="blocked" class="pd-notice pd-notice--danger" role="status" data-test="pd-blocked">{{ $t('Marketplace.blocked_body', { reason: installedData.blockedReason || $t('Marketplace.blocked_no_reason') }) }}</p>
+                <p v-else-if="plugin.offered === false" class="pd-notice" data-test="pd-not-offered">{{ installed ? $t('Marketplace.not_offered_installed') : $t('Marketplace.not_offered') }}</p>
 
-                <p class="pd-desc">{{ plugin.description }}</p>
-
-                <div v-if="update" class="pd-section pd-update" data-test="pd-update-section">
-                    <h3>{{ $t('Marketplace.update_whats_new', { version: update.latestVersion }) }}</h3>
-                    <PluginChangelog v-if="update.changelog?.length" :entries="update.changelog" />
-                    <p v-if="!update.compatible" class="pd-notice">{{ $t('Marketplace.update_needs_app', { version: update.minAppVersion }) }}</p>
-                </div>
-
-                <div v-if="history.length" class="pd-section" data-test="pd-whats-new">
-                    <h3>{{ $t('Marketplace.whats_new') }}</h3>
-                    <PluginChangelog :entries="shownHistory" />
-                    <button v-if="history.length > HISTORY_PREVIEW" type="button" class="pd-more" data-test="pd-whats-new-toggle" @click="showAllHistory = !showAllHistory">
-                        {{ showAllHistory ? $t('Marketplace.show_fewer') : $t('Marketplace.show_all_changes', { n: history.length }) }}
+                <div class="ah-tabs pd-tabs" role="tablist" :aria-label="plugin.name">
+                    <button v-for="key in TABS" :id="`pd-tab-${key}`" :key="key" type="button" role="tab" class="ah-tab" :class="{ 'is-active': tab === key }" :aria-selected="tab === key" aria-controls="pd-panel" :data-test="`pd-tab-${key}`" @click="tab = key">
+                        {{ $t('Marketplace.tab_' + key) }}
                     </button>
                 </div>
 
-                <div v-if="plugin.permissions?.length" class="pd-section">
-                    <h3>{{ $t('Marketplace.permissions') }}</h3>
-                    <ul class="pd-perms">
-                        <li v-for="perm in plugin.permissions" :key="perm">{{ perm }}</li>
-                    </ul>
-                </div>
+                <PluginReviews v-if="tab === 'reviews'" id="pd-panel" role="tabpanel" aria-labelledby="pd-tab-reviews" :plugin-id="pluginId" :developer="plugin.author" :installed="installed" @rated="rated = $event" />
 
-                <div v-if="installed && installedData" class="pd-section">
-                    <h3>{{ $t('Marketplace.status') }}</h3>
-                    <div class="pd-status-row">
-                        <span class="pd-status-dot" :class="installedData.status"></span>
-                        <span>{{ $t('Marketplace.status_' + installedData.status) }}</span>
-                        <template v-if="canManage">
-                            <button v-if="installedData.status === 'active'" class="mp-btn mp-btn--outline mp-btn--sm" @click="handleDeactivate">{{ $t('Marketplace.deactivate') }}</button>
-                            <button v-else class="mp-btn mp-btn--sm" @click="handleActivate">{{ $t('Marketplace.activate') }}</button>
-                        </template>
+                <div v-else id="pd-panel" role="tabpanel" aria-labelledby="pd-tab-overview">
+                    <PluginScreenshots v-if="plugin.screenshots?.length" :shots="plugin.screenshots" :name="plugin.name" />
+
+                    <p class="pd-desc">{{ plugin.description }}</p>
+
+                    <div v-if="update" class="pd-section pd-update" data-test="pd-update-section">
+                        <h3>{{ $t('Marketplace.update_whats_new', { version: update.latestVersion }) }}</h3>
+                        <PluginChangelog v-if="update.changelog?.length" :entries="update.changelog" />
+                        <p v-if="!update.compatible" class="pd-notice">{{ $t('Marketplace.update_needs_app', { version: update.minAppVersion }) }}</p>
+                    </div>
+
+                    <div v-if="history.length" class="pd-section" data-test="pd-whats-new">
+                        <h3>{{ $t('Marketplace.whats_new') }}</h3>
+                        <PluginChangelog :entries="shownHistory" />
+                        <button v-if="history.length > HISTORY_PREVIEW" type="button" class="pd-more" data-test="pd-whats-new-toggle" @click="showAllHistory = !showAllHistory">
+                            {{ showAllHistory ? $t('Marketplace.show_fewer') : $t('Marketplace.show_all_changes', { n: history.length }) }}
+                        </button>
+                    </div>
+
+                    <div v-if="plugin.permissions?.length" class="pd-section">
+                        <h3>{{ $t('Marketplace.permissions') }}</h3>
+                        <ul class="pd-perms">
+                            <li v-for="perm in plugin.permissions" :key="perm">{{ perm }}</li>
+                        </ul>
+                    </div>
+
+                    <div v-if="installed && installedData" class="pd-section">
+                        <h3>{{ $t('Marketplace.status') }}</h3>
+                        <div class="pd-status-row">
+                            <span class="pd-status-dot" :class="installedData.status"></span>
+                            <span>{{ $t('Marketplace.status_' + installedData.status) }}</span>
+                            <template v-if="canManage">
+                                <button v-if="installedData.status === 'active'" class="mp-btn mp-btn--outline mp-btn--sm" @click="handleDeactivate">{{ $t('Marketplace.deactivate') }}</button>
+                                <button v-else-if="!blocked" class="mp-btn mp-btn--sm" @click="handleActivate">{{ $t('Marketplace.activate') }}</button>
+                            </template>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -101,7 +117,7 @@
                     </div>
                     <div class="pd-meta-row">
                         <span class="pd-meta-label">{{ $t('Marketplace.installs') }}</span>
-                        <span class="pd-meta-value" data-test="pd-install-count">{{ plugin.installCount || 0 }}</span>
+                        <span class="pd-meta-value" data-test="pd-install-count">{{ installsOf(plugin) }}</span>
                     </div>
                     <div v-if="plugin.minAppVersion" class="pd-meta-row">
                         <span class="pd-meta-label">{{ $t('Marketplace.min_version') }}</span>
@@ -141,6 +157,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import { maskOf } from '@/utils/iconMask';
+import { installsOf } from '@pluginCatalog';
 import PluginIcon from './PluginIcon.vue';
 import CardSkeleton from '@/components/atom/CardSkeleton/CardSkeleton.vue';
 import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
@@ -150,8 +167,11 @@ import UninstallConfirm from './UninstallConfirm.vue';
 import UpdateConfirm from './UpdateConfirm.vue';
 import PluginChangelog from './PluginChangelog.vue';
 import PluginScreenshots from './PluginScreenshots.vue';
+import PluginReviews from './PluginReviews.vue';
+import RatingStars from './RatingStars.vue';
 
 const HISTORY_PREVIEW = 5;
+const TABS = ['overview', 'reviews'];
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
@@ -171,6 +191,15 @@ const installedData = computed(() => store.getters['plugins/pluginById'](pluginI
 const installed = computed(() => Boolean(installedData.value));
 const update = computed(() => installedData.value?.update || null);
 const updating = ref(false);
+const blocked = computed(() => installedData.value?.status === 'blocked');
+const developerSite = computed(() => (/^https:\/\//.test(plugin.value?.developer?.website || '') ? plugin.value.developer.website : ''));
+const tab = computed({
+    get: () => (TABS.includes(route.query.tab) ? route.query.tab : TABS[0]),
+    set: (key) => router.replace({ query: { ...route.query, tab: key === TABS[0] ? undefined : key } }),
+});
+/* What the Reviews tab last read is newer than the catalog's copy, which is refreshed every few hours. */
+const rated = ref(null);
+const rating = computed(() => rated.value || plugin.value?.rating || null);
 const showAllHistory = ref(false);
 const history = computed(() => plugin.value?.changelog || []);
 const shownHistory = computed(() => (showAllHistory.value ? history.value : history.value.slice(0, HISTORY_PREVIEW)));
@@ -245,6 +274,11 @@ onMounted(fetchData);
 .pd-section h3 { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 8px; }
 .pd-update { padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; }
 .pd-update .pd-notice { margin: 8px 0 0; }
+.pd-notice--danger { color: var(--danger-ink); background: var(--danger-bg); border-color: var(--danger); }
+.pd-tabs { margin-bottom: 20px; }
+.pd-rating { display: flex; margin-top: 8px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pd-link { color: var(--brand); text-decoration: none; }
+.pd-link:hover { text-decoration: underline; }
 .pd-perms { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .pd-perms li { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--border); }
 .pd-more { margin-top: 10px; padding: 0; border: none; background: none; color: var(--brand); font-size: 12.5px; cursor: pointer; }
@@ -258,7 +292,7 @@ onMounted(fetchData);
 .pd-status-dot { width: 8px; height: 8px; border-radius: 50%; }
 .pd-status-dot.active { background: var(--ok); }
 .pd-status-dot.inactive { background: var(--ink-2); }
-.pd-status-dot.error { background: var(--danger); }
+.pd-status-dot.error, .pd-status-dot.blocked { background: var(--danger); }
 
 .pd-sidebar { width: 260px; min-width: 260px; }
 .pd-meta { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }

@@ -15,6 +15,7 @@
             <div class="mp-card-info">
                 <h3 class="mp-card-name">{{ plugin.name }}</h3>
                 <span class="mp-card-author">{{ plugin.author }}</span>
+                <RatingStars v-if="plugin.rating?.count" :average="plugin.rating.average" :count="plugin.rating.count" class="mp-card-rating" />
             </div>
         </div>
         <div class="mp-card-badges">
@@ -28,7 +29,7 @@
         <p class="mp-card-desc">{{ plugin.description }}</p>
         <div class="mp-card-footer">
             <span class="mp-card-cat">{{ $t('Marketplace.cat_' + (plugin.category || 'other')) }}</span>
-            <span class="mp-card-installs" data-test="mp-install-count">{{ $t('Marketplace.install_count', { n: plugin.installCount || 0 }, plugin.installCount || 0) }}</span>
+            <span class="mp-card-installs" data-test="mp-install-count">{{ $t('Marketplace.install_count', { n: installs }, installs) }}</span>
             <template v-if="canManage">
                 <button v-if="installed" class="mp-btn mp-btn--outline" @click.stop="$emit('uninstall', plugin)">
                     {{ $t('Marketplace.uninstall') }}
@@ -43,7 +44,9 @@
 
 <script setup>
 import { computed } from 'vue';
+import { installsOf } from '@pluginCatalog';
 import PluginIcon from './PluginIcon.vue';
+import RatingStars from './RatingStars.vue';
 
 const props = defineProps({
     plugin: { type: Object, required: true },
@@ -55,6 +58,7 @@ const props = defineProps({
 });
 defineEmits(['open', 'install', 'uninstall']);
 
+const installs = computed(() => installsOf(props.plugin));
 const shot = computed(() => props.plugin.screenshots?.[0] || null);
 </script>
 
@@ -72,6 +76,8 @@ const shot = computed(() => props.plugin.screenshots?.[0] || null);
 .mp-card-info { flex: 1; min-width: 0; }
 .mp-card-name { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mp-card-author { display: block; font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.mp-card-rating { margin-top: 3px; }
 
 .mp-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--surface); color: var(--ink-2); white-space: nowrap; }
 .mp-badge.installed { background: var(--ok-bg); color: var(--ok); }

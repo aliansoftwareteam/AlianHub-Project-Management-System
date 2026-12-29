@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createPluginBridge, parseMessage, isAppPath, originOf, PREFIX, DEFAULT_MAX_HEIGHT } from '@/views/Marketplace/pluginBridge';
+import { createPluginBridge, parseMessage, isAppPath, originOf, PREFIX, DEFAULT_MAX_HEIGHT, MAX_ERROR_REPORTS } from '@/views/Marketplace/pluginBridge';
 
 const APP = 'https://apps.example.test';
 
@@ -128,5 +128,26 @@ describe('createPluginBridge', () => {
         const { send, deps } = setup();
         send('error', { message: 'boom' });
         expect(deps.onError).toHaveBeenCalledWith({ message: 'boom' });
+    });
+});
+
+describe('errors an app reports', () => {
+    it('are passed on, and stop the app unless it says it can go on', () => {
+        const reportError = vi.fn();
+        const { send, deps } = setup({ reportError });
+        send('error', { message: 'Chart failed', source: 'chart.js:4', fatal: false });
+        expect(reportError).toHaveBeenCalledWith({ message: 'Chart failed', source: 'chart.js:4' });
+        expect(deps.onError).not.toHaveBeenCalled();
+        send('error', { message: 'Broken' });
+        send('error', {});
+        expect(reportError).toHaveBeenCalledTimes(2);
+        expect(deps.onError).toHaveBeenCalledTimes(2);
+    });
+
+    it('stop being passed on when an app reports in a loop', () => {
+        const reportError = vi.fn();
+        const { send } = setup({ reportError });
+        for (let i = 0; i < MAX_ERROR_REPORTS + 10; i += 1) send('error', { message: 'Again', fatal: false });
+        expect(reportError).toHaveBeenCalledTimes(MAX_ERROR_REPORTS);
     });
 });

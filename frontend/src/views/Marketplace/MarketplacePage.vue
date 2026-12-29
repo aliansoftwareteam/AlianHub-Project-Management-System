@@ -8,6 +8,7 @@
                 <h1 class="mp-title">{{ $t('Marketplace.title') }}</h1>
                 <p class="mp-lead">{{ $t('Marketplace.lead') }}</p>
             </div>
+            <a v-if="developerUrl" :href="developerUrl" target="_blank" rel="noopener noreferrer" class="ah-btn ah-btn--outline ah-btn--sm" data-test="mp-build">{{ $t('Marketplace.build_app') }}</a>
         </div>
 
         <div class="mp-body">
@@ -133,6 +134,7 @@ const registryFailed = ref(false);
 const loadFailed = computed(() => registryFailed.value || store.getters['plugins/loadFailed']);
 const isFiltered = computed(() => Boolean(search.value.trim()) || Boolean(category.value));
 const registryPlugins = ref([]);
+const developerUrl = ref('');
 const installedPlugins = computed(() => store.getters['plugins/allPlugins']);
 
 const counts = computed(() => categoryCounts(registryPlugins.value));
@@ -216,6 +218,13 @@ async function fetchData() {
     loading.value = false;
 }
 
+/* Empty when this server's owner turned the store off; the rest of the page does not wait for it. */
+async function fetchStore() {
+    const res = await apiRequest('get', '/api/v2/registry/store').catch(() => null);
+    const url = res?.data?.data?.developerUrl;
+    developerUrl.value = /^https?:\/\//.test(url || '') ? url : '';
+}
+
 const handleInstall = (plugin) => actions.install(plugin);
 async function confirmUninstall() {
     if (await actions.uninstall(confirming.value.pluginId)) confirming.value = null;
@@ -227,7 +236,10 @@ function openDetail(plugin) {
 
 watch(() => installedPlugins.value.map((p) => p.pluginId).join(), () => { if (!loading.value) refreshCounts(); });
 
-onMounted(fetchData);
+onMounted(() => {
+    fetchData();
+    fetchStore();
+});
 </script>
 
 <style scoped>

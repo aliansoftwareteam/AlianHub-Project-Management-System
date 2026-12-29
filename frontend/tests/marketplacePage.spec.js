@@ -8,6 +8,7 @@ const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() };
 const installed = { list: [] };
 
 vi.mock('@/services', () => ({ apiRequest: (...args) => apiRequest(...args) }));
+vi.mock('@/composable', () => ({ useGetterFunctions: () => ({ getUser: () => ({}) }) }));
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => router }));
 vi.mock('vuex', () => ({
     useStore: () => ({
@@ -128,6 +129,26 @@ describe('Marketplace search and sort', () => {
     });
 });
 
+describe('ratings and the store on the Marketplace', () => {
+    it('shows a rated app\'s stars, sorts by rating, and counts installs everywhere', async () => {
+        apiRequest.mockResolvedValue({ data: { data: catalog.map((p) => (p.pluginId === 'git' ? { ...p, rating: { average: 4.8, count: 30 }, storeInstalls: 55 } : p)) } });
+        const wrapper = await mountPage();
+        const all = wrapper.find('[data-test="mp-section-all"]');
+        expect(all.findAll('[data-test="rating-stars"]')).toHaveLength(1);
+        await wrapper.find('[data-test="mp-sort"]').setValue('rating');
+        expect(cardNames(wrapper.find('[data-test="mp-section-all"]'))[0]).toBe('Git Sync');
+    });
+
+    it('links to the developer portal only when the store gives an address', async () => {
+        expect((await mountPage()).find('[data-test="mp-build"]').exists()).toBe(false);
+        const withStore = (developerUrl) => apiRequest.mockImplementation(async (_m, url) => ({ data: { data: url.endsWith('/registry/store') ? { enabled: true, developerUrl } : catalog } }));
+        withStore('https://account.alianhub.com/developer');
+        expect((await mountPage()).find('[data-test="mp-build"]').attributes()).toMatchObject({ href: 'https://account.alianhub.com/developer', rel: 'noopener noreferrer' });
+        withStore('javascript:alert(1)');
+        expect((await mountPage()).find('[data-test="mp-build"]').exists()).toBe(false);
+    });
+});
+
 describe('the app page', () => {
     const changelog = Array.from({ length: 7 }, (_, i) => ({ version: `1.${6 - i}.0`, date: '', changes: `Change ${6 - i}` }));
     const detail = { ...catalog[0], tags: ['pdf', 'merge'], changelog, screenshots: [{ url: '/s/1.jpg', caption: 'One' }, { url: '/s/2.jpg', caption: 'Two' }, { url: '/s/3.jpg' }] };
@@ -171,6 +192,30 @@ describe('the app page', () => {
         expect(versions()).toEqual(['v1.6.0', 'v1.5.0', 'v1.4.0', 'v1.3.0', 'v1.2.0']);
         await wrapper.find('[data-test="pd-whats-new-toggle"]').trigger('click');
         expect(versions()).toHaveLength(7);
+    });
+
+    it('links the developer\'s https site and shows the rating', async () => {
+        const wrapper = await mountDetail({ ...detail, developer: { name: 'Alian', website: 'https://alian.example' }, rating: { average: 4, count: 3 } });
+        expect(wrapper.find('[data-test="pd-author"] a').attributes('href')).toBe('https://alian.example');
+        await wrapper.find('[data-test="pd-rating"]').trigger('click');
+        expect(router.replace).toHaveBeenCalledWith({ query: { tab: 'reviews' } });
+        const plain = await mountDetail({ ...detail, developer: { name: 'Alian', website: 'javascript:alert(1)' } });
+        expect(plain.find('[data-test="pd-author"] a').exists()).toBe(false);
+    });
+
+    it('cannot be installed once the Marketplace no longer offers it', async () => {
+        const wrapper = await mountDetail({ ...detail, offered: false });
+        expect(wrapper.find('[data-test="pd-not-offered"]').text()).toBe('Marketplace.not_offered');
+        expect(wrapper.find('.pd-hero-actions').text()).not.toContain('Marketplace.install');
+    });
+
+    it('says why a blocked app stopped, and offers to remove it but not to start it', async () => {
+        installed.list = [{ pluginId: 'pdf', name: 'PDF Tools', status: 'blocked', blockedReason: 'It leaks data', version: '1.0.0' }];
+        const wrapper = await mountDetail();
+        expect(wrapper.find('[data-test="pd-blocked"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('Marketplace.status_blocked');
+        expect(wrapper.text()).not.toContain('Marketplace.activate');
+        expect(wrapper.find('.pd-hero-actions').text()).toContain('Marketplace.uninstall');
     });
 
     it('links each tag to a Marketplace search for it', async () => {
