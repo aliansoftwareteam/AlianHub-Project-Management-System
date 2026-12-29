@@ -37,6 +37,7 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { languageTagOf } from '@/views/Settings/Language/localePrefs';
 import { explainCron, nextRuns, errorText } from '../lib/shared';
 import { localTimeZone, timeZoneList } from '../lib/options';
 
@@ -54,8 +55,8 @@ const timeZone = ref(localTimeZone());
 const expression = ref('*/15 9-17 * * 1-5');
 const count = ref(5);
 
-const monthName = (n) => new Intl.DateTimeFormat(locale.value, { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, n - 1, 1));
-const weekdayName = (n) => new Intl.DateTimeFormat(locale.value, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 2 + (n % 7)));
+const monthName = (n) => new Intl.DateTimeFormat(languageTagOf(locale.value), { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, n - 1, 1));
+const weekdayName = (n) => new Intl.DateTimeFormat(languageTagOf(locale.value), { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 2 + (n % 7)));
 const phrase = (key, params) => t(`DevTools.cron_${key}`, params || {});
 
 const state = computed(() => {

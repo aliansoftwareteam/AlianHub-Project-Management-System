@@ -75,6 +75,7 @@ import { apiRequest } from '@/services';
 import { useGetterFunctions } from '@/composable';
 import CardSkeleton from '@/components/atom/CardSkeleton/CardSkeleton.vue';
 import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
+import { languageTagOf } from '@/views/Settings/Language/localePrefs';
 import RatingStars from './RatingStars.vue';
 import RatingInput from './RatingInput.vue';
 import PluginReviewItem from './PluginReviewItem.vue';
@@ -103,7 +104,7 @@ const text = ref('');
 const url = computed(() => `/api/v2/plugins/${encodeURIComponent(props.pluginId)}/reviews`);
 const mine = computed(() => data.value?.company.find((review) => review.mine) || null);
 const company = computed(() => (data.value?.company || []).filter((review) => !(review.mine && editing.value)));
-const number = (value, options) => new Intl.NumberFormat(locale.value, options).format(value);
+const number = (value, options) => new Intl.NumberFormat(languageTagOf(locale.value), options).format(value);
 const average = computed(() => number(data.value.average, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 const shareOf = (star) => (data.value.count ? ((data.value.distribution[star] || 0) / data.value.count) * 100 : 0);
 

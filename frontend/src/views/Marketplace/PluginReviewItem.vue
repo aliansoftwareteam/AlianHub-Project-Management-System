@@ -21,6 +21,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import UserProfile from '@/components/atom/UserProfile/UserProfile.vue';
+import { languageTagOf } from '@/views/Settings/Language/localePrefs';
 import RatingStars from './RatingStars.vue';
 
 const props = defineProps({
@@ -33,7 +34,7 @@ const props = defineProps({
 const { locale } = useI18n();
 const meta = computed(() => {
     const time = Date.parse(props.review.updatedAt || props.review.createdAt || '');
-    const date = Number.isNaN(time) ? '' : new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(time);
+    const date = Number.isNaN(time) ? '' : new Intl.DateTimeFormat(languageTagOf(locale.value), { dateStyle: 'medium' }).format(time);
     return [date, props.review.version && `v${props.review.version}`].filter(Boolean).join(' · ');
 });
 </script>

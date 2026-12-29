@@ -38,6 +38,7 @@ import { useAppVersion } from '@/composable/useAppVersion';
 import { parseWidgetCardKey } from '@/plugins/dashboard/pluginWidgets';
 import { createPluginBridge } from '@/views/Marketplace/pluginBridge';
 import { reportAppError } from '@/views/Marketplace/reportAppError';
+import { languageTagOf } from '@/views/Settings/Language/localePrefs';
 
 defineOptions({ name: 'PluginWidgetCard' });
 
@@ -70,7 +71,7 @@ const widget = computed(() => {
     return list.find((w) => w && w.key === parsed.value?.widgetKey) || null;
 });
 
-const numberFormat = computed(() => new Intl.NumberFormat(locale.value));
+const numberFormat = computed(() => new Intl.NumberFormat(languageTagOf(locale.value)));
 const formatted = (value) => numberFormat.value.format(value);
 
 const currentTheme = () => document.documentElement.getAttribute('data-theme') || 'light';

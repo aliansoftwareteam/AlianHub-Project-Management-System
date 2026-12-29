@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { createI18n } from 'vue-i18n';
 
 const apiRequest = vi.fn();
 const toast = { success: vi.fn(), error: vi.fn() };
@@ -10,6 +11,8 @@ vi.mock('@/composable', () => ({ useGetterFunctions: () => ({ getUser: (id) => (
 
 import PluginReviews from '@/views/Marketplace/PluginReviews.vue';
 import RatingStars from '@/views/Marketplace/RatingStars.vue';
+import PluginReviewItem from '@/views/Marketplace/PluginReviewItem.vue';
+import { LOCALES } from '@/views/Settings/Language/localePrefs';
 
 const URL = '/api/v2/plugins/board/reviews';
 const stubs = { UserProfile: true, CardSkeleton: true, EmptyState: { props: ['title', 'actionLabel'], template: '<div class="empty" @click="$emit(\'action\')">{{ title }}</div>' } };
@@ -117,6 +120,22 @@ describe('PluginReviews', () => {
         await wrapper.find('.empty').trigger('click');
         await flushPromises();
         expect(find(wrapper, 'prv-summary').exists()).toBe(true);
+    });
+});
+
+const inLanguage = (code) => createI18n({ legacy: false, locale: code, messages: { [code]: {} }, missingWarn: false, fallbackWarn: false });
+
+describe('numbers and dates in the languages whose code is not a language tag', () => {
+    it.each(LOCALES.map(({ code }) => code))('%s draws a rating and a review', (code) => {
+        const plugins = [inLanguage(code)];
+        expect(mount(RatingStars, { props: { average: 4.5, count: 12 }, global: { plugins } }).find('.rst__text').text()).toContain('(');
+        const item = mount(PluginReviewItem, { props: { review: other('s1') }, global: { plugins, stubs } });
+        expect(item.find('.rvi__meta').text()).toContain('v1.0.0');
+    });
+
+    it('writes a Brazilian average with a comma', () => {
+        const wrapper = mount(RatingStars, { props: { average: 4.5, count: 1200 }, global: { plugins: [inLanguage('ptBr')] } });
+        expect(wrapper.text()).toBe('4,5 (1.200)');
     });
 });
 

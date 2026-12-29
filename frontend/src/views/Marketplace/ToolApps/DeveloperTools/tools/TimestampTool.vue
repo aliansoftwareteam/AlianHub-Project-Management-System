@@ -32,6 +32,7 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { languageTagOf } from '@/views/Settings/Language/localePrefs';
 import { copyText } from '../../shared';
 import { parseTimestamp, describeTimestamp, errorText } from '../lib/shared';
 import { localTimeZone, timeZoneList } from '../lib/options';
@@ -58,7 +59,7 @@ function relative(ms) {
     const seconds = Math.round((ms - Date.now()) / 1000);
     const steps = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]];
     const [unit, size] = steps.find(([, s]) => Math.abs(seconds) >= s) || steps[steps.length - 1];
-    return new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' }).format(Math.round(seconds / size), unit);
+    return new Intl.RelativeTimeFormat(languageTagOf(locale.value), { numeric: 'auto' }).format(Math.round(seconds / size), unit);
 }
 
 const rows = computed(() => {

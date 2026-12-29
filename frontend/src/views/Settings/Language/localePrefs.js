@@ -75,11 +75,16 @@ export const localeOf = (code) => LOCALES.find((locale) => locale.code === code)
 
 export const directionOf = (code) => localeOf(code).dir;
 
+const LANGUAGE_TAGS = { ptBr: "pt-BR", spa: "es", ge: "de", gr: "el", ch: "zh" };
+
+/* The app's own codes are not all language tags: Intl throws on "ptBr" and reads "ch" as another language. */
+export const languageTagOf = (code) => LANGUAGE_TAGS[code] || code;
+
 export function applyDirection(code) {
     const dir = directionOf(code);
     if (typeof document === "undefined") return dir;
     document.documentElement.setAttribute("dir", dir);
-    document.documentElement.setAttribute("lang", code === "ptBr" ? "pt-BR" : code === "spa" ? "es" : code === "ge" ? "de" : code === "gr" ? "el" : code === "ch" ? "zh" : code);
+    document.documentElement.setAttribute("lang", languageTagOf(code));
     return dir;
 }
 

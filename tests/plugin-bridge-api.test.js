@@ -40,6 +40,8 @@ describe('cleanFilter', () => {
 
     it('refuses a field the method does not name', () => {
         expect(() => cleanFilter({ companyId: 'x' }, { ProjectID: 'id' })).toThrow(/not supported/);
+        expect(() => cleanFilter({ constructor: 'x' }, { ProjectID: 'id' })).toThrow(/not supported/);
+        expect(() => cleanFilter(JSON.parse('{"__proto__":"x"}'), { ProjectID: 'id' })).toThrow(/not supported/);
     });
 
     it('refuses operators and objects as values', () => {

@@ -13,6 +13,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { languageTagOf } from '@/views/Settings/Language/localePrefs';
 import { STAR_PATH } from './rating';
 
 const props = defineProps({
@@ -23,7 +24,7 @@ const props = defineProps({
 });
 
 const { t, locale } = useI18n();
-const number = (value, options) => new Intl.NumberFormat(locale.value, options).format(value);
+const number = (value, options) => new Intl.NumberFormat(languageTagOf(locale.value), options).format(value);
 const filled = computed(() => Math.min(Math.max(props.average / 5, 0), 1) * 100);
 const shown = computed(() => number(props.average, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 const formattedCount = computed(() => number(props.count || 0));

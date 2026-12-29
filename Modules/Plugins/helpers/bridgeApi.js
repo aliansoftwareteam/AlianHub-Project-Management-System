@@ -44,7 +44,7 @@ function cleanFilter(filter, allowed) {
     if (!isPlainObject(filter)) throw invalid('filter must be an object.');
     const query = {};
     for (const [key, value] of Object.entries(filter)) {
-        const kind = allowed[key];
+        const kind = Object.hasOwn(allowed, key) && allowed[key];
         if (!kind) throw invalid(`Filtering on "${key}" is not supported.`);
         if (Array.isArray(value)) {
             if (value.length > MAX_VALUES) throw invalid(`A filter takes at most ${MAX_VALUES} values.`);
