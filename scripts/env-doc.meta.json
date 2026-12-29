@@ -692,7 +692,7 @@
   },
   "DEMO_MODE": {
     "group": "general",
-    "description": "Set to true to show the demo banner and credentials, fill them into the login form, and offer a one-click \"Try the demo\" button when DEMO_EMAIL and DEMO_PASSWORD are both set.",
+    "description": "Set to true to show the demo banner and credentials, fill them into the login form, offer a one-click \"Try the demo\" button when DEMO_EMAIL and DEMO_PASSWORD are both set, and install every shipped Marketplace app in each company.",
     "default": "false",
     "managed": "dev"
   },

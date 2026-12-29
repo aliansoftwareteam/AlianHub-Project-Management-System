@@ -127,4 +127,7 @@ function manifestOf(entry) {
     };
 }
 
-module.exports = { searchPlugins, getPluginById, entriesFor, publishPlugin, adjustInstallCount, manifestOf, ensureSeeded };
+/* From the code, not the registry collection: anyone who can publish there must not get an app installed for every company. */
+const shippedManifests = () => SEED_PLUGINS.map((seed) => manifestOf(entryOf(seed)));
+
+module.exports = { shippedManifests, searchPlugins, getPluginById, entriesFor, publishPlugin, adjustInstallCount, manifestOf, ensureSeeded };

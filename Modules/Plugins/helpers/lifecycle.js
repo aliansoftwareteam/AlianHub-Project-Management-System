@@ -289,18 +289,26 @@ function bundledManifests() {
     return bundledCache;
 }
 
+/* A public demo installs the whole shipped catalogue, so a visitor finds every app without an admin step. */
+function manifestsToSeed() {
+    const bundled = bundledManifests();
+    if (process.env.DEMO_MODE !== 'true') return bundled;
+    const bundledIds = new Set(bundled.map((manifest) => manifest.id));
+    return [...bundled, ...catalog.shippedManifests().filter((manifest) => !bundledIds.has(manifest.id))];
+}
+
 const seeding = new Map();
 
 async function seedCompany(companyId) {
     let failed = false;
-    for (const manifest of bundledManifests()) {
+    for (const manifest of manifestsToSeed()) {
         try {
             const existing = await getPlugin(companyId, manifest.id);
             if (existing) continue;
             await installPlugin(companyId, manifest, 'system');
         } catch (err) {
             if (err.statusCode !== 409) failed = true;
-            logger.warn(`Failed to seed bundled plugin ${manifest.id}: ${err.message}`);
+            logger.warn(`Failed to seed plugin ${manifest.id}: ${err.message}`);
         }
     }
     if (failed) seeding.delete(companyId);
