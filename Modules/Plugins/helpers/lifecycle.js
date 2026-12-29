@@ -40,7 +40,6 @@ const manifestFields = (manifest) => ({
     webhookUrl: hookSpecOf(manifest).webhookUrl,
     appUrl: manifest.appUrl || '',
 });
->>>>>>> upstream/staging
 
 function emitPluginEvent(companyId, data) {
     socketEmitter.emit('update', {
@@ -247,7 +246,7 @@ async function updatePlugin(companyId, pluginId, { acceptedPermissions = [] } = 
         data: [{ pluginId }, { $set: changes }],
     }, 'updateOne');
 
-    clearPluginCache(companyId);
+    await clearPluginCache(companyId);
     const result = { ...plugin, ...changes };
     emitPluginEvent(companyId, { action: 'updated', plugin: result });
     return { plugin: result, changelog: update.changelog };
