@@ -59,7 +59,7 @@ Building the web app from source (`npm run build` in `frontend/`) is the heavies
 | 80 and 443/tcp | in, from users | Your reverse proxy. |
 | 27017/tcp | app → MongoDB only | Never expose MongoDB to the internet. The compose file keeps it on the private network. |
 | 3478 and 49160–49200 (udp/tcp) | in, optional | The coturn relay for audio and video calls, when you enable the `calling` profile. |
-| Outbound 443 | app → providers | Mail APIs (SES, Resend), S3 storage, AI providers, OAuth providers, GitHub (the Upgrade page reads the latest release). |
+| Outbound 443 | app → providers | Mail APIs (SES, Resend), S3 storage, AI providers, OAuth providers, GitHub (the Upgrade page reads the latest release), and the AlianHub Marketplace at `account.alianhub.com` ([what is sent](./security#the-marketplace)). |
 | Outbound 587 or 465 | app → SMTP | Only when you send mail over SMTP. Some cloud hosts block these ports. |
 
 ## Browsers

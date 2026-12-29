@@ -114,6 +114,22 @@ A range must also be `/8` or narrower for IPv4 and `/32` or narrower for IPv6, a
 
 **Agents** fetch public hosts and refuse private, metadata and link-local ones. With `AGENT_EGRESS_ALLOWLIST=true` (restart), the **Egress** tab lets you give each workspace a list of hosts its agents may fetch (`docs.example.com`, `*.example.com`, with an optional port); a workspace with a list then fetches only those, checked on every redirect, and each refusal is audited.
 
+### The Marketplace
+
+The server contacts the AlianHub Marketplace (`https://account.alianhub.com`) every 6 hours to read the list of approved apps, and to learn which apps were stopped. A stopped app no longer opens, receives no webhooks and cannot call AlianHub; its page says why. It stops at the server's next check, so up to 6 hours after the Marketplace stopped it.
+
+What the server sends, and how to stop it (**Settings › Instance › Settings**, **Updates**):
+
+| Sent | Contents | Turn off |
+|---|---|---|
+| This server | A random instance id and the AlianHub version, once | **Offer apps from the AlianHub Marketplace** (`MARKETPLACE_STORE=false`) |
+| Ratings | The stars and text a person writes about an app, under a code that only your server can match to a person. No name, company or email | The same switch |
+| Daily counts per app | Active installs, installs, removals, webhook deliveries, API calls, and the text of the errors the app reported. Emails, long ids and URL queries are removed from that text first | **Send app usage counts** (`MARKETPLACE_USAGE_REPORTS=false`) |
+
+Apps you publish on your own server are never named to the Marketplace. With the first switch off the server never contacts it: people see the apps that ship with AlianHub and your own, and ratings stay on your server.
+
+A Marketplace app runs from its developer's own website, inside a sandboxed frame. The Marketplace reviews what the app may read and change, and every change to that needs a new review; the page itself can change without one.
+
 ## AI safeguards
 
 - **Hold risky AI writes for approval** (`AGENT_TAINT_ROUTING`, **off** by default): turn it on so a risky change by an agent that read outside content (a web page, an email, a form, an uploaded file), or by an outside AI app, waits for a person in the AI Inbox. Set it here or with `AGENT_TAINT_ROUTING` in `.env`; a value in `.env` wins. An install that already had a workspace keeps the value it ran with before this default changed.
