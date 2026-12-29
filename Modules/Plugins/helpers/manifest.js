@@ -1,6 +1,6 @@
 const semver = require('semver');
 const { validateFields } = require('./settingsFields');
-const { validateWidgets } = require('./widgets');
+const { validateWidgets } = require('./widgetRules');
 const { CATEGORY_KEYS } = require('./catalogQuery');
 
 const VALID_PERMISSIONS = [
