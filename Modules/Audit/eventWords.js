@@ -286,6 +286,7 @@ const ACTIONS = Object.freeze({
     'page.version.rename': 'Rename a version of a doc',
     'page.review': 'Mark a doc as reviewed',
     'page.approve': 'Approve a doc',
+    'plugin.review': 'Rate a Marketplace app',
     'page.restore': 'Restore a doc',
     'page.image': 'Add an image to a doc',
     'timelog.capture': 'Add a screenshot to a timer',

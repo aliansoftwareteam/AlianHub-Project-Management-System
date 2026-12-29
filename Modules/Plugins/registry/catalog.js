@@ -5,6 +5,8 @@ const semver = require('semver');
 const { validateManifest, hookSpecOf } = require('../helpers/manifest');
 const { queryCatalog, SORTS } = require('../helpers/catalogQuery');
 const { SEED_PLUGINS } = require('./seed');
+const storeClient = require('../store/client');
+const usage = require('../store/usage');
 
 // The catalog belongs to the instance, not to a company, so it lives in the global database.
 const REGISTRY_DB = SCHEMA_TYPE.GOLBAL;
@@ -52,7 +54,7 @@ let seeding = null;
 
 function ensureSeeded() {
     if (!seeding) {
-        seeding = Promise.all(SEED_PLUGINS.map((seed) => upsertEntry(entryOf(seed)))).catch((error) => {
+        seeding = Promise.all(SEED_PLUGINS.map((seed) => upsertEntry({ ...entryOf(seed), source: 'seed' }))).catch((error) => {
             seeding = null;
             throw error;
         });
@@ -60,9 +62,14 @@ function ensureSeeded() {
     return seeding;
 }
 
+/* An app the store withdrew or blocked, or any store app once the owner turned the store off, stays for those who
+ * have it but is not offered to anyone new. */
+const isOffered = (entry) => Boolean(entry) && entry.available !== false && !entry.blocked
+    && (entry.source !== 'store' || storeClient.isEnabled());
+
 async function searchPlugins(query = {}) {
     await ensureSeeded();
-    const rows = (await registry([{}], 'find') || []).map(plain);
+    const rows = (await registry([{}], 'find') || []).map(plain).filter(isOffered);
     return queryCatalog(rows, {
         search: typeof query.search === 'string' ? query.search.slice(0, 200) : '',
         category: typeof query.category === 'string' ? query.category : '',
@@ -88,13 +95,14 @@ async function publishPlugin(manifest) {
         throw Object.assign(new Error(`Invalid manifest: ${errors.join('; ')}`), { statusCode: 400 });
     }
     await ensureSeeded();
-    const entry = entryOf(manifest);
+    const entry = { ...entryOf(manifest), source: 'owner', available: true, blocked: null, developer: null, rating: null, storeInstalls: 0 };
     await upsertEntry(entry);
     return getPluginById(entry.pluginId);
 }
 
 /* A count that cannot be written must not fail the install or uninstall that moved it. */
 async function adjustInstallCount(pluginId, delta) {
+    usage.count(pluginId, delta < 0 ? 'uninstalls' : 'installs');
     try {
         await ensureSeeded();
         const filter = delta < 0 ? { pluginId, installCount: { $gt: 0 } } : { pluginId };
@@ -127,4 +135,4 @@ function manifestOf(entry) {
     };
 }
 
-module.exports = { searchPlugins, getPluginById, entriesFor, publishPlugin, adjustInstallCount, manifestOf, ensureSeeded };
+module.exports = { searchPlugins, getPluginById, entriesFor, publishPlugin, adjustInstallCount, manifestOf, entryOf, isOffered, ensureSeeded };

@@ -207,7 +207,7 @@ describe('listPlugins', () => {
         const cached = [{ pluginId: 'a' }];
         myCache.get.mockReturnValueOnce(cached);
         const result = await lifecycle.listPlugins(C);
-        expect(result).toBe(cached);
+        expect(result).toEqual(cached);
         expect(MongoDbCrudOpration).not.toHaveBeenCalled();
     });
 

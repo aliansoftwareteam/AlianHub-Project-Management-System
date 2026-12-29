@@ -1,5 +1,6 @@
 const lifecycle = require('../helpers/lifecycle');
 const { createPluginApi } = require('../helpers/pluginApi');
+const usage = require('../store/usage');
 const logger = require('../../../Config/loggerConfig');
 
 const notActive = () => Object.assign(new Error('This plugin is not active.'), { code: 'not_active', statusCode: 404 });
@@ -8,13 +9,17 @@ const notActive = () => Object.assign(new Error('This plugin is not active.'), {
 const handle = (call, statusText) => async (req, res) => {
     const companyId = req.headers['companyid'];
     const { pluginId } = req.params;
+    let counted = false;
     try {
         const plugin = await lifecycle.getPlugin(companyId, pluginId);
         if (!plugin || plugin.status !== 'active') throw notActive();
+        counted = true;
+        usage.count(pluginId, 'apiCalls');
         const api = createPluginApi(companyId, plugin, { uid: req.uid });
         const data = await call(api, req);
         return res.json({ status: true, statusText, data });
     } catch (error) {
+        if (counted) usage.count(pluginId, 'apiErrors');
         if (!error.statusCode) logger.error(`[plugin-data] ${pluginId} ${req.method} failed: ${error.message}`);
         const statusCode = error.statusCode || 500;
         return res.status(statusCode).json({

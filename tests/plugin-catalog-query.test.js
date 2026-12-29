@@ -1,4 +1,4 @@
-const { PLUGIN_CATEGORIES, CATEGORY_KEYS, SORTS, matchScore, isNew, queryCatalog, categoryCounts } = require('../Modules/Plugins/helpers/catalogQuery');
+const { PLUGIN_CATEGORIES, CATEGORY_KEYS, SORTS, matchScore, isNew, queryCatalog, categoryCounts, installsOf } = require('../Modules/Plugins/helpers/catalogQuery');
 const fs = require('fs');
 const path = require('path');
 const { VALID_CATEGORIES, validateManifest } = require('../Modules/Plugins/helpers/manifest');
@@ -66,7 +66,23 @@ describe('queryCatalog', () => {
         expect(ids(queryCatalog(entries, { sort: 'newest' }))).toEqual(['img', 'git', 'pdf', 'old']);
         expect(ids(queryCatalog(entries, { sort: 'installs' }))).toEqual(['img', 'pdf', 'git', 'old']);
         expect(ids(queryCatalog(entries, { sort: 'name' }))).toEqual(['old', 'git', 'img', 'pdf']);
-        expect(SORTS).toEqual(['relevance', 'newest', 'installs', 'name']);
+        expect(SORTS).toEqual(['relevance', 'newest', 'installs', 'rating', 'name']);
+    });
+
+    it('sorts by rating, a few top votes behind many good ones and unrated apps last', () => {
+        const rated = [
+            { pluginId: 'one-five', name: 'A', rating: { average: 5, count: 1 } },
+            { pluginId: 'many-good', name: 'B', rating: { average: 4.8, count: 100 } },
+            { pluginId: 'unrated', name: 'C' },
+            { pluginId: 'poor', name: 'D', rating: { average: 1, count: 3 } },
+        ];
+        expect(ids(queryCatalog(rated, { sort: 'rating' }))).toEqual(['many-good', 'one-five', 'poor', 'unrated']);
+    });
+
+    it('counts installs here or everywhere, whichever is more', () => {
+        expect(installsOf({ installCount: 3, storeInstalls: 40 })).toBe(40);
+        expect(installsOf({ installCount: 3 })).toBe(3);
+        expect(installsOf({})).toBe(0);
     });
 
     it('filters by category and featured before sorting', () => {

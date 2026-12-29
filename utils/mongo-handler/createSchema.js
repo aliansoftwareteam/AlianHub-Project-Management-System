@@ -601,6 +601,13 @@ pluginDataSchema.index({ pluginId: 1, scope: 1, userId: 1, key: 1 }, { unique: t
 const pluginRegistrySchema = new Schema(schema.pluginRegistry, { strict: true, timestamps: true });
 pluginRegistrySchema.index({ pluginId: 1 }, { unique: true });
 
+const pluginReviewsSchema = new Schema(schema.pluginReviews, { strict: true, timestamps: true });
+pluginReviewsSchema.index({ pluginId: 1, userId: 1 }, { unique: true });
+
+const pluginUsageSchema = new Schema(schema.pluginUsage, { strict: true, timestamps: true });
+pluginUsageSchema.index({ day: 1, pluginId: 1, message: 1 }, { unique: true });
+pluginUsageSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
+
 module.exports = {
     timeSheetSchema,
     webhooksSchema,
@@ -717,6 +724,8 @@ module.exports = {
     pluginHookLogsSchema,
     pluginDataSchema,
     pluginRegistrySchema,
+    pluginReviewsSchema,
+    pluginUsageSchema,
     historySchema,
     userIdSchema, 
     usersSchema,

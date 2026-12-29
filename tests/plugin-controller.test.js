@@ -3,7 +3,7 @@ jest.mock('../Config/config', () => ({ myCache: { get: jest.fn(), set: jest.fn()
 jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn() }));
 jest.mock('../Config/loggerConfig', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 jest.mock('../Modules/Plugins/helpers/version', () => ({ getAppVersion: () => '14.36.0' }));
-jest.mock('../Modules/Plugins/registry/catalog', () => ({ adjustInstallCount: jest.fn(), getPluginById: jest.fn(), manifestOf: jest.requireActual('../Modules/Plugins/registry/catalog').manifestOf }));
+jest.mock('../Modules/Plugins/registry/catalog', () => ({ adjustInstallCount: jest.fn(), getPluginById: jest.fn(), manifestOf: jest.requireActual('../Modules/Plugins/registry/catalog').manifestOf, isOffered: jest.requireActual('../Modules/Plugins/registry/catalog').isOffered }));
 
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const { myCache } = require('../Config/config');

@@ -7,6 +7,7 @@ async function manifestToInstall(body) {
     if (body.manifest || !body.pluginId) return body.manifest || body;
     const entry = await catalog.getPluginById(body.pluginId);
     if (!entry) throw Object.assign(new Error('Plugin not found in registry.'), { statusCode: 404 });
+    if (!catalog.isOffered(entry)) throw Object.assign(new Error('This app is no longer offered in the Marketplace.'), { statusCode: 409 });
     return catalog.manifestOf(entry);
 }
 

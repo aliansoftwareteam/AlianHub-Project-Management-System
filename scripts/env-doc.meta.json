@@ -1177,6 +1177,24 @@
     "default": "true",
     "managed": "customer"
   },
+  "MARKETPLACE_STORE": {
+    "group": "updates",
+    "description": "Set to false to stop the instance from contacting the AlianHub Marketplace. When enabled the instance fetches the list of approved apps every 6 hours, and sends the ratings people write, without a name, company or email. Also settable under Instance > Settings > Updates.",
+    "default": "true",
+    "managed": "customer"
+  },
+  "MARKETPLACE_STORE_URL": {
+    "group": "updates",
+    "description": "Address of the Marketplace API. Must be https, except on localhost.",
+    "default": "https://account.alianhub.com/api/marketplace/v1",
+    "managed": "fixed"
+  },
+  "MARKETPLACE_USAGE_REPORTS": {
+    "group": "updates",
+    "description": "Set to false to stop sending daily usage counts for Marketplace apps: installs, removals, webhook deliveries, API calls, and the text of app errors with emails, ids and URL queries removed. No names, companies or content are included. Also settable under Instance > Settings > Updates.",
+    "default": "true",
+    "managed": "customer"
+  },
   "MAX_IMAGE_FILE_BYTES": {
     "group": "limits",
     "description": "Largest image accepted for processing.",

@@ -46,6 +46,8 @@ function serverEnv({ port, mongoUrl, workDir, embeddingsUrl, gitlabApiUrl }) {
         BACKUP_DIR: path.join(workDir, 'backups'),
         MIGRATIONS_AUTO: 'true',
         CRON_ENABLED: 'false',
+        // The suite never calls the real Marketplace store.
+        MARKETPLACE_STORE: 'false',
         AUTOMATION_ENGINE: 'true',
         AUTOMATION_QUEUE_DRIVER: 'inline',
         // Retrieval and the page indexer turn on only for a company whose own switch is "on" or "hybrid".

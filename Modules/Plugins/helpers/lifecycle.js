@@ -12,6 +12,7 @@ const { adjustInstallCount } = catalog;
 const { mergeConfig, updateOf } = require('./updates');
 const { checkConfig, settingsFieldsOf } = require('./settingsFields');
 const pluginData = require('./pluginData');
+const blocks = require('../store/blocks');
 
 const BUNDLED_DIR = path.join(__dirname, '..', 'bundled');
 const CACHE_PREFIX = 'plugins';
@@ -19,6 +20,9 @@ const cacheKey = (companyId) => `${CACHE_PREFIX}:${companyId}`;
 const clearPluginCache = (companyId) => myCache.del(cacheKey(companyId));
 const plain = (row) => (row && typeof row.toObject === 'function' ? row.toObject() : row);
 const failure = (message, statusCode, extra = {}) => Object.assign(new Error(message), { statusCode, ...extra });
+const refuseBlocked = (pluginId) => {
+    if (blocks.isBlocked(pluginId)) throw failure('The marketplace stopped this app.', 409, { code: 'blocked' });
+};
 
 /* The parts of a plugin row that come from its manifest, so an update replaces exactly what an install wrote. */
 const manifestFields = (manifest) => ({
@@ -52,7 +56,7 @@ function emitPluginEvent(companyId, data) {
 
 async function listPlugins(companyId) {
     const cached = myCache.get(cacheKey(companyId));
-    if (cached) return cached;
+    if (cached) return cached.map(blocks.withBlock);
 
     const plugins = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.PLUGINS,
@@ -60,14 +64,14 @@ async function listPlugins(companyId) {
     }, 'find');
 
     myCache.set(cacheKey(companyId), plugins || [], 300);
-    return plugins || [];
+    return (plugins || []).map(blocks.withBlock);
 }
 
 async function getPlugin(companyId, pluginId) {
-    return MongoDbCrudOpration(companyId, {
+    return blocks.withBlock(await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.PLUGINS,
         data: [{ pluginId }, { webhookSecret: 0 }],
-    }, 'findOne');
+    }, 'findOne'));
 }
 
 const HOOK_LOG_PROJECT = '_hook_log';
@@ -85,6 +89,7 @@ async function installPlugin(companyId, manifest, userId) {
     if (!valid) {
         throw Object.assign(new Error(`Invalid manifest: ${errors.join('; ')}`), { statusCode: 400 });
     }
+    refuseBlocked(manifest.id);
 
     const appVersion = getAppVersion();
     if (!isCompatible(manifest.minAppVersion, appVersion)) {
@@ -136,6 +141,7 @@ async function activatePlugin(companyId, pluginId) {
     const plugin = await getPlugin(companyId, pluginId);
     if (!plugin) throw Object.assign(new Error('Plugin not found'), { statusCode: 404 });
     if (plugin.status === 'active') return plugin;
+    refuseBlocked(pluginId);
 
     await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.PLUGINS,
@@ -158,7 +164,7 @@ async function deactivatePlugin(companyId, pluginId) {
     }, 'updateOne');
 
     clearPluginCache(companyId);
-    const result = { ...plugin.toObject ? plugin.toObject() : plugin, status: 'inactive' };
+    const result = blocks.withBlock({ ...plain(plugin), status: 'inactive' });
     emitPluginEvent(companyId, { action: 'deactivated', plugin: result });
     return result;
 }
@@ -220,6 +226,7 @@ async function updatePlugin(companyId, pluginId, { acceptedPermissions = [] } = 
     if (!plugin || plugin.status === 'uninstalled') throw failure('Plugin not found', 404);
     const entry = await catalog.getPluginById(pluginId);
     if (!entry) throw failure('Plugin not found in registry.', 404);
+    if (!catalog.isOffered(entry)) throw failure('This app is no longer offered in the Marketplace.', 409, { code: 'not_offered' });
 
     const manifest = catalog.manifestOf(entry);
     const { valid, errors } = validateManifest(manifest);
@@ -266,7 +273,8 @@ async function withUpdates(plugins) {
     const appVersion = getAppVersion();
     return plugins.map((plugin) => {
         const row = plain(plugin);
-        return { ...row, update: updateOf(row, byId.get(row.pluginId), appVersion) };
+        const entry = byId.get(row.pluginId);
+        return { ...row, update: catalog.isOffered(entry) ? updateOf(row, entry, appVersion) : null };
     });
 }
 
@@ -313,6 +321,7 @@ function seedBundled(companyId) {
 }
 
 module.exports = {
+    emitPluginEvent,
     listPlugins,
     getPlugin,
     countProjectSettings,

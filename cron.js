@@ -22,6 +22,7 @@ const platformEntitlements = require("./Modules/Platform/entitlements");
 const platformSupport = require("./Modules/Platform/supportSession");
 const { whenWritable } = require("./Modules/Entitlements/lifecycleGuard");
 const updateChecker = require("./Modules/Instance/updateChecker");
+const marketplaceStore = require("./Modules/Plugins/store");
 
 // UTC unless the operator pins another zone: the only choice that survives a DST
 // switch, a container reboot or a base-image swap without shifting schedules.
@@ -72,5 +73,6 @@ if (require("./Config/hostingMode").isManaged()) {
 }
 
 job('updateCheck', `${Math.floor(Math.random() * 60)} 4 * * *`, () => updateChecker.checkForUpdate());
+job('marketplaceStore', marketplaceStore.cronRule(), () => marketplaceStore.run());
 
 module.exports = { job, writer, CRON_TZ };

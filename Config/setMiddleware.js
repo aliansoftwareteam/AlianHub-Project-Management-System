@@ -365,6 +365,7 @@ const verifyJWTTokenWithCRoute = [
     '/api/v2/webhooks',
     '/api/v2/plugins',
     '/api/v2/registry/plugins',
+    '/api/v2/registry/store',
     '/api/v2/secrets',
     // Workspace provider keys by handle (Modules/ProviderKeys): owner or admin only, never an API token; metadata only.
     '/api/v2/provider-keys',

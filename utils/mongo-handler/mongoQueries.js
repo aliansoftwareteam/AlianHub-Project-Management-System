@@ -174,6 +174,8 @@ const {
     pluginHookLogsSchema,
     pluginDataSchema,
     pluginRegistrySchema,
+    pluginReviewsSchema,
+    pluginUsageSchema,
     systemSchema,
     updateHistorySchema
 } = require('./createSchema');
@@ -519,6 +521,10 @@ exports.checkType = (type) => {
             return pluginDataSchema
         case SCHEMA_TYPE.PLUGIN_REGISTRY:
             return pluginRegistrySchema
+        case SCHEMA_TYPE.PLUGIN_REVIEWS:
+            return pluginReviewsSchema
+        case SCHEMA_TYPE.PLUGIN_USAGE:
+            return pluginUsageSchema
         case SCHEMA_TYPE.SYSTEM:
             return systemSchema
         case SCHEMA_TYPE.UPDATE_HISTORY:
@@ -869,6 +875,10 @@ exports.tableType = (type) => {
                 return `${dbCollections.PLUGIN_DATA}`
         case SCHEMA_TYPE.PLUGIN_REGISTRY:
                 return `${dbCollections.PLUGIN_REGISTRY}`
+        case SCHEMA_TYPE.PLUGIN_REVIEWS:
+                return `${dbCollections.PLUGIN_REVIEWS}`
+        case SCHEMA_TYPE.PLUGIN_USAGE:
+                return `${dbCollections.PLUGIN_USAGE}`
         case SCHEMA_TYPE.SYSTEM:
                 return `${dbCollections.SYSTEM}`
         case SCHEMA_TYPE.UPDATE_HISTORY:

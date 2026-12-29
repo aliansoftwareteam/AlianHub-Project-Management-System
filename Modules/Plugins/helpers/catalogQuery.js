@@ -15,7 +15,7 @@ const PLUGIN_CATEGORIES = Object.freeze([
 ]);
 
 const CATEGORY_KEYS = Object.freeze(PLUGIN_CATEGORIES.map((c) => c.key));
-const SORTS = Object.freeze(['relevance', 'newest', 'installs', 'name']);
+const SORTS = Object.freeze(['relevance', 'newest', 'installs', 'rating', 'name']);
 const NEW_FOR_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -59,11 +59,24 @@ function isNew(entry, now = Date.now()) {
     return time > 0 && time <= now && now - time <= NEW_FOR_DAYS * DAY_MS;
 }
 
+/* Installs on this server, or everywhere the store counted, whichever is more. */
+const installsOf = (entry) => Math.max(entry.installCount || 0, entry.storeInstalls || 0);
+
+const TYPICAL_RATING = 3.5;
+const TYPICAL_WEIGHT = 5;
+
+/* Pulled towards a typical rating while there are few, so one 5 does not beat a hundred that average 4.8. */
+function ratingScore(entry) {
+    const { average = 0, count = 0 } = entry.rating || {};
+    return count ? ((average * count) + (TYPICAL_RATING * TYPICAL_WEIGHT)) / (count + TYPICAL_WEIGHT) : 0;
+}
+
 const featuredFirst = (a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured));
 
 const COMPARE = {
     newest: (a, b) => releasedAt(b) - releasedAt(a) || byName(a, b),
-    installs: (a, b) => (b.installCount || 0) - (a.installCount || 0) || byName(a, b),
+    installs: (a, b) => installsOf(b) - installsOf(a) || byName(a, b),
+    rating: (a, b) => ratingScore(b) - ratingScore(a) || byName(a, b),
     name: byName,
 };
 
@@ -89,4 +102,4 @@ function categoryCounts(entries) {
     return counts;
 }
 
-module.exports = { PLUGIN_CATEGORIES, CATEGORY_KEYS, SORTS, NEW_FOR_DAYS, matchScore, releasedAt, isNew, queryCatalog, categoryCounts };
+module.exports = { PLUGIN_CATEGORIES, CATEGORY_KEYS, SORTS, NEW_FOR_DAYS, matchScore, releasedAt, isNew, installsOf, queryCatalog, categoryCounts };

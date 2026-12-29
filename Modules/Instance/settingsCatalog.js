@@ -187,6 +187,8 @@ const CATALOG = [
     field('UPDATE_AUTO_CHECK', 'updates', 'boolean', { default: 'true', label: 'Check for updates automatically', help: 'Periodically contact the AlianHub Registry or GitHub to see whether a newer version is available. The check sends the instance id, app version, Node version and OS. No personal data is included.' }),
     field('UPDATE_CHECK_INTERVAL_HOURS', 'updates', 'number', { default: '12', label: 'Hours between checks', help: 'How often the server checks for a new version (minimum 1).' }),
     field('UPDATE_CHANNEL', 'updates', 'select', { default: 'stable', options: ['stable', 'beta'], label: 'Update channel', help: 'Stable receives only final releases. Beta also receives pre-release builds.' }),
+    field('MARKETPLACE_STORE', 'updates', 'boolean', { default: 'true', label: 'Offer apps from the AlianHub Marketplace', help: 'Every 6 hours the server fetches the list of approved apps, and people can rate them. A rating is sent with its text but without a name, company or email. Off: only the apps that come with AlianHub and the ones you publish here are offered.' }),
+    field('MARKETPLACE_USAGE_REPORTS', 'updates', 'boolean', { default: 'true', label: 'Send app usage counts', help: 'Once a day the server sends, for each Marketplace app, how often it was installed, removed and called, and the text of its errors, so its developer can fix it. No names, companies or content are included.' }),
 ];
 
 const byKey = new Map(CATALOG.map((f) => [f.key, f]));

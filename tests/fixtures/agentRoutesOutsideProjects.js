@@ -57,7 +57,7 @@ const OUTSIDE_EVERY_PROJECT = {
         'POST /api/v2/instance/maintenance', 'POST /api/v2/instance/migrations/run', 'POST /api/v2/instance/orphan-databases/:name/drop', 'POST /api/v2/instance/restart', 'POST /api/v2/instance/settings/test',
         'POST /api/v2/instance/update/execute', 'POST /api/v2/instance/update/preflight',
         'PUT /api/v2/instance/egress/:companyId', 'PUT /api/v2/instance/enforcement/:companyId/mode', 'PUT /api/v2/instance/enforcement/default', 'PUT /api/v2/instance/settings',
-        'POST /api/v1/projectSetting/migrateSprintsFun', 'POST /api/v1/setPresetCompany', 'POST /api/v1/settings/oauth', 'POST /api/v1/tracker/create', 'PUT /api/v1/tracker/update',
+        'POST /api/v2/registry/plugins', 'POST /api/v1/projectSetting/migrateSprintsFun', 'POST /api/v1/setPresetCompany', 'POST /api/v1/settings/oauth', 'POST /api/v1/tracker/create', 'PUT /api/v1/tracker/update',
         'POST /api/v1/updateAiModel', 'POST /api/v1/updateEmailTemplate', 'POST /api/v1/versionUpdateNotify',
     ],
     'is answered by the platform key of a hosted instance, and does not exist self-hosted': [
@@ -75,10 +75,10 @@ const OUTSIDE_EVERY_PROJECT = {
         'POST /mcp', 'POST /api/v2/agents/proposals', 'POST /api/v2/agents/runs', 'POST /api/v2/agents/draft', 'POST /api/v2/agents/chat/direct',
         'POST /api/v2/agents/alerts/evaluate', 'POST /api/v2/agents/skills/:key/dry-run',
     ],
-    'installs, configures or publishes a plugin for the company, guarded by requireCompanyAdmin': [
+    'installs or configures a plugin for the company, guarded by requireCompanyAdmin': [
         'POST /api/v2/plugins/:pluginId/activate', 'POST /api/v2/plugins/:pluginId/deactivate',
         'POST /api/v2/plugins/:pluginId/uninstall', 'POST /api/v2/plugins/install', 'POST /api/v2/plugins/:pluginId/update',
-        'POST /api/v2/plugins/:pluginId/hooks/test', 'POST /api/v2/registry/plugins',
+        'POST /api/v2/plugins/:pluginId/hooks/test',
         'PUT /api/v2/plugins/:pluginId/config', 'PUT /api/v2/plugins/:pluginId/projects/:projectId',
     ],
     'manages a connector app, quota or file import for the company, guarded by admin checks': [
@@ -86,6 +86,9 @@ const OUTSIDE_EVERY_PROJECT = {
     ],
     'saves what an installed app keeps for the company or the person, behind the app\'s data:write permission': [
         'PUT /api/v2/plugins/:pluginId/data/:key',
+    ],
+    'counts an error an installed app reported, and keeps nothing of the workspace': [
+        'POST /api/v2/plugins/:pluginId/errors',
     ],
     'stores or reads a file under the bucket\'s own rule; a task route attaches it': [
         'PATCH /api/v1/updateBucket/:bucketId', 'POST /api/v1/createBucket', 'POST /api/v1/getTaskTypeImage', 'POST /api/v1/getUserProfile',

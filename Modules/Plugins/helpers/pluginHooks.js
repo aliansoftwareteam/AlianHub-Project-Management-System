@@ -9,6 +9,7 @@ const { safeFetch } = require('../../Agents/engine/safeFetch');
 const { webhookAllowlist } = require('../../Webhooks/helpers/privateHostAllowlist');
 const { signPayload, generateSecret } = require('../../Webhooks/helpers/webhookRules');
 const lifecycle = require('./lifecycle');
+const usage = require('../store/usage');
 
 const LOG_PREFIX = '[plugin-hooks]';
 const RETRY_DELAYS_MS = [1000, 5000, 30000];
@@ -151,7 +152,9 @@ async function deliver(companyId, plugin, body, { attempt = 1, retry = true } = 
         outcome = { success: false, error: String((error && error.message) || error).slice(0, 300) };
     }
     await logAttempt(companyId, { ...base, ...outcome, durationMs: Date.now() - startedAt });
-    if (!outcome.success && retry && attempt < MAX_ATTEMPTS && retriable(outcome)) {
+    const again = !outcome.success && retry && attempt < MAX_ATTEMPTS && retriable(outcome);
+    if (!again && body.event !== TEST_EVENT) usage.count(plugin.pluginId, outcome.success ? 'hookDelivered' : 'hookFailed');
+    if (again) {
         const timer = setTimeout(() => {
             deliver(companyId, plugin, body, { attempt: attempt + 1 })
                 .catch((error) => logger.warn(`${LOG_PREFIX} retry for ${plugin.pluginId} failed: ${error.message}`));
@@ -195,6 +198,7 @@ async function history(companyId, pluginId) {
 async function sendTest(companyId, pluginId, uid) {
     const plugin = await hookedPlugin(companyId, pluginId);
     if (!plugin.webhookUrl) throw failure('This plugin has no webhook URL', 400, 'no_webhook');
+    if (plugin.status === 'blocked') throw failure('The marketplace stopped this app.', 409, 'blocked');
     const body = bodyOf(companyId, pluginId, {
         type: TEST_EVENT,
         actor: { userId: uid ? String(uid) : null, kind: 'user' },

@@ -5944,6 +5944,37 @@ const schema = {
         settingsPanel: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
         widgets: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
         changelog: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
+        // Who put the entry here: 'seed' ships with the server, 'owner' published it here, 'store' came from the central store.
+        source: { type: String, required: false, enum: ['seed', 'owner', 'store'] },
+        available: { type: Boolean, required: false, default: true },
+        blocked: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
+        developer: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
+        rating: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
+        storeInstalls: { type: Number, required: false, default: 0 },
+    },
+    pluginReviews: {
+        pluginId: { type: String, required: true },
+        userId: { type: String, required: true },
+        rating: { type: Number, required: true, min: 1, max: 5 },
+        text: { type: String, required: false, default: '' },
+        version: { type: String, required: false, default: '' },
+        // The id the store gave this review, so its anonymous copy is not shown beside the named one.
+        storeId: { type: String, required: false, default: '' },
+        synced: { type: Boolean, required: false, default: false },
+        removed: { type: Boolean, required: false, default: false },
+    },
+    pluginUsage: {
+        pluginId: { type: String, required: true },
+        day: { type: String, required: true },
+        // Empty on the row that holds the day's counts; an app error's cleaned text on the rows that count errors.
+        message: { type: String, required: false, default: '' },
+        count: { type: Number, required: false, default: 0 },
+        installs: { type: Number, required: false, default: 0 },
+        uninstalls: { type: Number, required: false, default: 0 },
+        hookDelivered: { type: Number, required: false, default: 0 },
+        hookFailed: { type: Number, required: false, default: 0 },
+        apiCalls: { type: Number, required: false, default: 0 },
+        apiErrors: { type: Number, required: false, default: 0 },
     },
     system: {
         _id: { type: String, required: true },

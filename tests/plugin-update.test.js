@@ -8,6 +8,7 @@ jest.mock('../Modules/Plugins/registry/catalog', () => ({
     getPluginById: jest.fn(),
     entriesFor: jest.fn(),
     manifestOf: jest.requireActual('../Modules/Plugins/registry/catalog').manifestOf,
+    isOffered: jest.requireActual('../Modules/Plugins/registry/catalog').isOffered,
 }));
 
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
