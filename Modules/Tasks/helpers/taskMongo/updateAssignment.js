@@ -156,7 +156,7 @@ module.exports = {
                                 socketEmitter.emit('update', assigneeEvent(projectData.CompanyId, result, mongoUpdateObj, eventActor, eventDepth, eventNarrowing));
                                 resolve({status: true, statusText: "Assignee updated successfully"});
                                 try {
-                                    this.updateWatcher({companyId : projectData.CompanyId, projectId: projectData._id, sprintId: taskData.sprintId, taskId: taskData._id, userId: uid, add: type === "assigneeAdd", type: type,userData:userData,employeeName:sentName})
+                                    if (type !== "replace") this.updateWatcher({companyId : projectData.CompanyId, projectId: projectData._id, sprintId: taskData.sprintId, taskId: taskData._id, userId: uid, add: type === "assigneeAdd", type: type,userData:userData,employeeName:sentName})
                                     .catch((error) => {
                                         logger.error("ERROR in update watcher:", error);
                                     })

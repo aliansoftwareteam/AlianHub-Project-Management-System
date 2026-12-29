@@ -79,12 +79,16 @@
 .pft .pft__pill svg { color: var(--ink-2); flex: none; }
 .pft .pft__pill.is-active { background: var(--brand-tint); color: var(--brand); }
 .pft .pft__pill.is-active svg { color: var(--brand); }
+.pft .pft__pill[aria-disabled="true"] { color: var(--ink-2); background: var(--surface-2); cursor: not-allowed; }
+.pft__rows-reason { font: var(--text-small); color: var(--ink-2); }
 .pft .pft__flagged .pft__flag-icon { color: var(--danger); }
 .pft .pft__flagged.is-active { background: var(--danger-bg); color: var(--danger-ink); }
 .pft .pft__flagged.is-active svg { color: var(--danger); }
 .pft__group-label { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 /* The options are teleported out of .pft, so these take no .pft prefix. */
 .pft__group-option { display: flex; align-items: center; gap: var(--sp-4); }
+[aria-disabled="true"] > .pft__group-option { color: var(--ink-2); cursor: default; }
+.pft__rows-used { margin-left: auto; font: var(--text-small); }
 .ah-mask-icon.pft__group-icon { width: 12px; height: 12px; }
 .pft .pft__icon-btn {
     display: inline-flex; align-items: center; justify-content: center; flex: none;

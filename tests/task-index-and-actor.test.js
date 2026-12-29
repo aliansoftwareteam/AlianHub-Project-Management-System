@@ -927,6 +927,15 @@ describe('a history-only update records what the stored task already holds', () 
         expect(historyRows().map((row) => [row.TaskId, row.Key])).toEqual([[OPEN_TASK, key]]);
     });
 
+    test('replacing the assignees records that change alone and leaves the watchers', async () => {
+        const watchers = storedTask().watchers;
+        const result = await call(PATCH, { ...bodyFor(PATCH, 'updateAssignee'), firebaseObj: { AssigneeUserId: [MEMBER] }, type: 'replace' });
+        expect(result).toMatchObject({ code: 200, body: { status: true } });
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(historyRows().map((row) => row.Key)).toEqual(['Assignee_Changed']);
+        expect(storedTask().watchers).toEqual(watchers);
+    });
+
     test('a cleared due date is recorded for a task that has none', async () => {
         hold({ DueDate: null });
         const result = await call(PATCH, { ...bodyFor(PATCH, 'updateDueDate'), firebaseObj: { DueDate: null, dueDateDeadLine: [] }, isUpdateTask: false });

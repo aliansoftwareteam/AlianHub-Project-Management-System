@@ -30,9 +30,12 @@
                 item-key="_id"
                 tag="div"
                 role="presentation"
-                :group="{ name: 'lv2-task', put: putFrom('lv2-task', item) }"
+                :group="{ name: 'lv2-task', put: cell ? cell.put : putFrom('lv2-task', item) }"
+                :sort="cell ? cell.keepsOrder : true"
                 :sortable="canDrag"
                 :disabled="!canDrag"
+                @start="cell?.start()"
+                @end="cell?.end()"
                 @change="onDragChange"
             >
                 <template #item="{ element: task }">
@@ -95,6 +98,7 @@
                     :groupBy="groupType"
                     :groupType="groupType"
                     :considerWidth="false"
+                    :start="startValues"
                     @cancel="creating = false"
                     @submit="onCreated"
                 />
@@ -135,6 +139,7 @@ import { groupTotalsOf, totalCellText, totalColumnsOf } from "@/views/Projects/c
 import { listColumnClass } from "@/views/Projects/composables/viewColumns";
 import { MANUAL, sortTasks } from "@/views/Projects/composables/viewSort";
 import { groupTakesTask, putFrom } from "@/views/Projects/composables/customFieldQuery";
+import { EPIC_GROUP } from "@viewSettings";
 import { epicOfDrop } from "@/views/Projects/composables/epicGroups";
 import { namesAgent } from "@/views/Projects/composables/agentWorkQuery";
 
@@ -144,7 +149,9 @@ const props = defineProps({
     item: { type: Object, required: true },
     sprint: { type: Object, required: true },
     project: { type: Object, required: true },
-    groupType: { type: [Number, String], default: 0 }
+    groupType: { type: [Number, String], default: 0 },
+    /** Inside a row (ListLanes): that row's part of the group, with its tasks, true count and drops. */
+    cell: { type: Object, default: null }
 });
 const emit = defineEmits(["toggle", "open", "review-agent"]);
 
@@ -170,6 +177,9 @@ const templateId = ref("");
 const { expandedIds, autoExpandedIds } = useSubtaskExpansion();
 const subtaskFor = ref("");
 
+/* What the store keeps pages, counts and totals of: the whole group, or its part in a row. */
+const paged = computed(() => props.cell?.item || props.item);
+const pagedKey = computed(() => `${paged.value.searchKey}_${paged.value.searchValue}`);
 const sprintId = computed(() => props.sprint?.id || props.sprint?._id);
 provide("viewedList", computed(() => ({ sprintId: sprintId.value, projectId: props.project?._id })));
 /* A task made under an agent's name, or in an archived epic, would land in the group of the tasks with neither. */
@@ -178,12 +188,13 @@ const canCreate = computed(() => !showArchived.value
     && !searchedTask.value
     && !namesAgent(props.item)
     && !(props.item.epicGroup && props.item.dropDisabled)
+    && !(props.cell && (props.cell.lane.extra || props.item.dropDisabled))
     && checkPermission("task.task_create", props.project?.isGlobalPermission) === true
     && checkPermission("task.task_list", props.project?.isGlobalPermission) === true);
 const canSelect = computed(() => !showArchived.value && checkPermission("task.task_status", props.project?.isGlobalPermission) === true);
 /* A drop on an epic is asked for the right the epic routes ask for, not the one a status change needs. */
 const mayDrop = computed(() => !showArchived.value && checkPermission(props.item.epicGroup ? "task.task_create" : "task.task_status", props.project?.isGlobalPermission) === true);
-const canDrag = computed(() => mayDrop.value && !searchedTask.value && listSort.value.key === "manual" && !props.item.dropDisabled && props.item.value !== "NO_DUE_DATE" && props.item.value !== "NEXT");
+const canDrag = computed(() => (props.cell ? props.cell.mayDrag : mayDrop.value && !searchedTask.value && listSort.value.key === "manual" && !props.item.dropDisabled && props.item.value !== "NO_DUE_DATE" && props.item.value !== "NEXT"));
 
 const storeTasks = computed(() => getters["projectData/tasks"]?.[props.project._id]?.[sprintId.value]?.tasks || []);
 const sourceTasks = computed(() => listSourceTasks({
@@ -192,11 +203,13 @@ const sourceTasks = computed(() => listSourceTasks({
     storeTasks: storeTasks.value,
     sprintId: sprintId.value
 }));
-const found = computed(() => (searchedTask.value
-    ? null
-    : getters["projectData/tasks"]?.[props.project._id]?.[sprintId.value]?.found?.[`${props.item.searchKey}_${props.item.searchValue}`] ?? null));
+const found = computed(() => {
+    if (searchedTask.value) return null;
+    if (props.cell) return props.cell.count;
+    return getters["projectData/tasks"]?.[props.project._id]?.[sprintId.value]?.found?.[pagedKey.value] ?? null;
+});
 
-const groupTasks = computed(() => sortTasks(groupRows(sourceTasks.value, props.item, showArchived.value), listSort.value, {
+const groupTasks = computed(() => sortTasks(props.cell ? props.cell.tasks : groupRows(sourceTasks.value, props.item, showArchived.value), listSort.value, {
     priorities: getters["settings/companyPriority"] || [],
     statuses: props.project?.taskStatusData || [],
     ...listSortContext.value
@@ -231,7 +244,7 @@ const left = computed(() => Math.max(0, total.value - rows.value.length));
 
 /* With every task of the group loaded the rows are added up here, so a total follows an edit at once. A group
  * that holds only part of its tasks shows the server's totals for all of them, and nothing until they arrive. */
-const serverTotals = computed(() => getters["projectData/tasks"]?.[props.project._id]?.[sprintId.value]?.totals?.[`${props.item.searchKey}_${props.item.searchValue}`] || null);
+const serverTotals = computed(() => getters["projectData/tasks"]?.[props.project._id]?.[sprintId.value]?.totals?.[pagedKey.value] || null);
 const groupTotals = computed(() => groupTotalsOf({
     rows: rows.value,
     count: found.value,
@@ -249,7 +262,7 @@ watch(() => [left.value > 0, totalColumns.value.map((column) => column.id).join(
 const rowIds = computed(() => rows.value.map((task) => String(task._id)));
 const groupSelection = computed(() => selection.groupState(rowIds.value));
 
-const frontier = computed(() => getters["projectData/tasks"]?.[props.project._id]?.[sprintId.value]?.frontier?.[`${props.item.searchKey}_${props.item.searchValue}`] || null);
+const frontier = computed(() => getters["projectData/tasks"]?.[props.project._id]?.[sprintId.value]?.frontier?.[pagedKey.value] || null);
 const loadingMore = ref(false);
 const stalledAt = ref("");
 const loadState = computed(() => `${total.value}:${rows.value.length}`);
@@ -260,7 +273,8 @@ async function loadMore() {
     loadingMore.value = true;
     const before = loadState.value;
     try {
-        await getSprintTasks({
+        if (props.cell) await props.cell.load();
+        else await getSprintTasks({
             projectId: props.project._id,
             sprintId: sprintId.value,
             item: props.item,
@@ -298,7 +312,7 @@ onBeforeUnmount(() => endObserver?.disconnect());
 /* WIP limits are per status and optional: the chip only exists once a status
  * carries a limit, never as a guessed number. */
 const wip = computed(() => {
-    if (props.item.searchKey !== "statusKey") return null;
+    if (props.cell || props.item.searchKey !== "statusKey") return null;
     const limit = Number(props.item.wipLimit ?? props.project?.wipLimits?.[props.item.key]) || 0;
     if (!limit) return null;
     const used = found.value === null ? rows.value.length : found.value;
@@ -417,11 +431,29 @@ provide("listGroupTree", {
 
 /* A reorder the List does not keep leaves the rows where they were dragged; they are put back as the store has them. */
 function onDragChange(event) {
+    if (props.cell) {
+        props.cell.change(event, rows.value);
+        return;
+    }
     const kept = applyDrag({ event, item: props.item, groupType: props.groupType, rows: rows.value, project: props.project, listId: sprintId.value, onRefused: () => { refusedDrops.value += 1; } });
     if (kept !== false) return;
     rows.value = [...groupTasks.value];
     $toast.info(t("TaskLists.order_kept_at_home"), { position: "top-right" });
 }
+
+/* A task added in a row starts with the row's person or priority, and with the group's own value. */
+const startValues = computed(() => {
+    if (!props.cell) return null;
+    const { lane } = props.cell;
+    const { item } = props;
+    const person = lane.person ? lane.value : item.searchKey === "AssigneeUserId" && item.value;
+    const priority = [lane, item].find((from) => from.searchKey === "Task_Priority")?.value;
+    return {
+        ...(person ? { people: [person] } : {}),
+        ...(priority ? { priority } : {}),
+        ...(item.searchKey === "DueDate" && item.operation === "range" ? { dueDate: new Date(item.searchValue * 1000) } : {})
+    };
+});
 
 watch(creating, (on) => {
     if (!on) return;
@@ -451,6 +483,9 @@ function onCreated(payload) {
     }
     if (props.item.customFieldId && !props.item.dropDisabled && props.item.searchValue !== "" && props.item.searchValue !== false && groupTakesTask(props.item, created.TaskTypeKey)) {
         updateTaskByGroup({ ...created }, props.item, props.groupType).catch((error) => console.error("ERROR in list inline add: ", error));
+    }
+    if (epicOfDrop(props.cell?.lane)) {
+        updateTaskByGroup({ ...created }, props.cell.lane, EPIC_GROUP).catch((error) => console.error("ERROR in list inline add: ", error));
     }
     if (epicOfDrop(props.item)) {
         updateTaskByGroup({ ...created }, props.item, props.groupType).catch((error) => console.error("ERROR in list inline add: ", error));

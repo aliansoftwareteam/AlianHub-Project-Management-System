@@ -88,7 +88,16 @@
                         </div></div>
 
                         <template v-if="sprint.isExpanded">
-                            <template v-for="item in drawnGroups(sprint)" :key="item.key">
+                            <ListLanes
+                                v-if="boardLanes?.active.value && !sprint.isFolder"
+                                :laneBy="boardLanes.shown.value"
+                                :sprint="sprint"
+                                :project="project"
+                                :groupType="grouped"
+                                @open="openRow"
+                                @review-agent="reviewAgent"
+                            />
+                            <template v-else v-for="item in drawnGroups(sprint)" :key="item.key">
                                 <ListGroup
                                     v-if="isGroupOpen(sprint, item)"
                                     :item="item"
@@ -171,6 +180,8 @@ import SprintListing from "@/components/organisms/SprinstList/SprintsList.vue"
 import Skelaton from "@/components/atom/Skelaton/Skelaton.vue"
 import UpgradePlan from '@/components/atom/UpgradYourPlanComponent/UpgradYourPlanComponent.vue';
 import ListGroup from './ListGroup.vue';
+import ListLanes from './ListLanes.vue';
+import { useBoardLanes } from '@/views/Projects/composables/boardLaneState';
 import ListMenu from '@/components/molecules/ListMenu/ListMenu.vue';
 import ListBulkBar from './ListBulkBar.vue';
 import CreateTask from '@/components/atom/CreateTask/CreateTask.vue';
@@ -224,6 +235,7 @@ const {
 const { checkApps, checkPermission } = useCustomComposable();
 const tagsOn = computed(() => Boolean(checkApps("tags")) && checkPermission("task.task_tag", project.value?.isGlobalPermission) !== null);
 const agents = useProjectAgentActivity();
+const boardLanes = useBoardLanes();
 const { emptyTitleKey, emptyTitleParams, emptyMessageKey, emptySentenceKey } = useTaskEmptyState(project, () => props.sprints);
 const rowEdit = useListRowEdit(project, showArchived);
 provide('listRowEdit', rowEdit);

@@ -181,6 +181,11 @@
         },
         sprintId: {
             type: String
+        },
+        /** The Board row the task is added in (composables/boardLanes.js): it starts with that row's person or priority, and joins its epic. */
+        lane: {
+            type: Object,
+            default: null
         }
     })
     const projectData = inject("selectedProject");
@@ -200,8 +205,10 @@
     const status = ref({});
     const save = ref(false);
     const dueDate = ref("");
-    const priority = ref("MEDIUM");
-    const assignee = ref([]);
+    const lanePriority = () => (props.lane?.searchKey === "Task_Priority" ? props.lane.value : "MEDIUM");
+    const lanePeople = () => (props.lane?.person ? [props.lane.value] : []);
+    const priority = ref(lanePriority());
+    const assignee = ref(lanePeople());
     const companyOwner = computed(() => {
         return getters["settings/companyOwnerDetail"];
     })
@@ -276,8 +283,8 @@
         dueDate.value = "";
         taskName.value.value = "";
         taskName.value.error = "";
-        priority.value = "MEDIUM";
-        assignee.value = [];
+        priority.value = lanePriority();
+        assignee.value = lanePeople();
     }
 
     function saveTask() {
@@ -344,8 +351,9 @@
                         if (props.taskId === "") {
                             obj[props.data.indexName] = -999999999999999
                             // An epic is set by its own route, which checks the epic, keeps its counts and tells the project.
-                            if (!(props.data.searchKey === "AssigneeUserId" && props.data.searchValue === "[]") && !props.data.epicGroup) {
-                                if (props.data.searchKey === "DueDate" && props.data.searchValue !== 0) {
+                            const noValue = (props.data.searchKey === "AssigneeUserId" && props.data.searchValue === "[]") || (props.data.searchKey === "DueDate" && props.data.searchValue === 0);
+                            if (!noValue && !props.data.epicGroup) {
+                                if (props.data.searchKey === "DueDate") {
                                     obj[props.data.searchKey] = new Date(props.data.searchValue * 1000)
                                 } else {
                                     obj[props.data.searchKey] = props.data.searchValue
@@ -371,7 +379,7 @@
                         taskClass.create({ data: obj, user: userData, projectData, indexObj, groupBy: props.groupValue })
                             .then((res) => {
                                 if (res.status) {
-                                    const epicId = props.taskId === "" && epicOfDrop(props.data);
+                                    const epicId = props.taskId === "" && (epicOfDrop(props.data) || epicOfDrop(props.lane));
                                     if (epicId && res.id) {
                                         assignTaskToEpic(res.id, epicId).catch((error) => $toast.error(assignRefusal(error) || t("Toast.something_went_wrong"), { position: "top-right" }));
                                     }

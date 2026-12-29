@@ -115,7 +115,18 @@
                         </span>
                     </div>
 
-                    <template v-if="isSprintOpen(sprint)">
+                    <TableLanes
+                        v-if="isSprintOpen(sprint) && boardLanes?.active.value"
+                        :laneBy="boardLanes.shown.value"
+                        :items="sprint.items || []"
+                        :sprintId="sprintKey(sprint)"
+                        :group="grouped"
+                        :globalSortKey="globalSortKey"
+                        :showPoints="columnState.isVisible('points')"
+                        :columnCount="columnCount"
+                        @open="openRow"
+                    />
+                    <template v-else-if="isSprintOpen(sprint)">
                         <TableViewTable
                             v-for="item in (sprint.items || [])"
                             :key="`${sprintKey(sprint)}_${item.key}`"
@@ -151,6 +162,7 @@
 import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import CreateTask from "@/components/atom/CreateTask/CreateTask.vue";
 import TableViewTable from './TableViewTable.vue';
+import TableLanes from './TableLanes.vue';
 import UpgradePlan from '@/components/atom/UpgradYourPlanComponent/UpgradYourPlanComponent.vue';
 import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
 import ListBulkBar from '@/views/Projects/ListView/ListBulkBar.vue';
@@ -176,6 +188,7 @@ import { handleGridKey } from './gridKeyboard';
 import { totalColumnsOf } from '@/views/Projects/composables/groupTotals';
 import { isSortableField, valuePath } from '@/views/Projects/composables/customFieldQuery';
 import { useGroupSource } from '@/views/Projects/composables/groupSource';
+import { useBoardLanes } from '@/views/Projects/composables/boardLaneState';
 
 // PACKAGES
 import { useStore } from 'vuex';
@@ -185,6 +198,7 @@ defineOptions({ name: "ProjectTableView" });
 
 const { groupBy, getGroupCounts } = taskListHelper();
 const { getters } = useStore();
+const boardLanes = useBoardLanes();
 const { checkApps, checkPermission } = useCustomComposable();
 
 const props = defineProps({
