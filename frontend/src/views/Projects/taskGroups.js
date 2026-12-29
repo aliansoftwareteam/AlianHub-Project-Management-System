@@ -1,3 +1,5 @@
+import { isCompletedSprint } from './composables/taskDepth';
+
 const DAY_SECONDS = 24 * 60 * 60;
 
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -89,7 +91,7 @@ export function sprintToLoad(sprints, canExpandFirst) {
     if (expanded) return expanded;
 
     const first = list[0];
-    if (first && canExpandFirst && (first.deletedStatusKey === undefined || first.deletedStatusKey === 0)) {
+    if (first && canExpandFirst && (!first.deletedStatusKey || isCompletedSprint(first))) {
         first.isExpanded = true;
         return first;
     }

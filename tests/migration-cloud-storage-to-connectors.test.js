@@ -71,7 +71,7 @@ describe(ID, () => {
     });
 
     it('holds while CONNECTORS serves neither provider, leaving the credentials in place', async () => {
-        delete process.env.CONNECTORS;
+        process.env.CONNECTORS = 'off';
         const seeded = legacyRow();
         const ctx = contextFor([C1]);
         await migration.up(ctx);

@@ -3,7 +3,7 @@
         <div class="kanban-lanes__heads">
             <div class="kanban-lanes__corner"></div>
             <div v-for="column in columns" :key="column.key" class="kanban-lanes__head">
-                <KanbanColumnHead :column="column" :wip="wip" @add="showAddInput(column.key)" />
+                <KanbanColumnHead :column="column" :wip="wip" :takesTasks="takesTasks" @add="showAddInput(column.key)" />
                 <div v-if="activeColumnId === column.key" :id="column.key" class="add-task-section">
                     <BoardViewTaskCreate :data="column" :groupValue="group" @toggle="showAddInput" :sprintData="{}" :sprintId="sprintId" />
                 </div>
@@ -115,6 +115,7 @@ const props = defineProps({
     group: { type: [Number, String], default: 0 },
     data: { type: Array, default: () => [] },
     sprintId: { type: String, default: "" },
+    takesTasks: { type: Boolean, default: true },
     /** As in KanbanBoard: `placed` by column key, `unplaced` when no column is named for them. */
     otherRows: { type: Object, default: () => ({ placed: {}, unplaced: [] }) },
     otherProjects: { type: Object, default: () => ({}) },
@@ -142,7 +143,7 @@ function startDrag(column, lane) {
     lift(column, lane);
 }
 const showArchived = inject("showArchived", ref(false));
-const mayAdd = computed(() => !showArchived.value && may("task.task_create") && may("task.task_list"));
+const mayAdd = computed(() => props.takesTasks && !showArchived.value && may("task.task_create") && may("task.task_list"));
 const addingIn = ref("");
 
 const folded = (lane) => boardLanes.isFolded(lane.id);

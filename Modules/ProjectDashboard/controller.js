@@ -2,6 +2,7 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { hiddenSprintFilter } = require('../Sprints/helpers/sprintVisibility');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const logger = require('../../Config/loggerConfig');
+const { isCompleted } = require('../Sprints/helpers/completedSprint');
 const { evaluatePermission } = require('../../Config/permissionGuard');
 // Reuse Portfolio's "overdue" rule (past its due date and not finished).
 const { isOverdue } = require('../Portfolio/helpers/portfolioRules');
@@ -9,6 +10,7 @@ const { isOverdue } = require('../Portfolio/helpers/portfolioRules');
 // "Completed" on this dashboard means a CLOSED task specifically — statusType
 // 'close' only. A 'done' status is NOT counted as completed.
 const isClosed = (statusType) => String(statusType || '').toLowerCase() === 'close';
+const ARCHIVED = 2;
 
 const { sessionTenantOf, TenantError } = require('../../Config/tenant');
 
@@ -80,11 +82,13 @@ exports.getProjectDashboard = async (req, res) => {
                 try {
                     const sprints = await MongoDbCrudOpration(companyId, {
                         type: SCHEMA_TYPE.SPRINTS,
-                        data: [{ _id: { $in: sprintOids } }, '_id deletedStatusKey'],
+                        data: [{ _id: { $in: sprintOids } }, '_id deletedStatusKey isScrum state'],
                     }, 'find') || [];
                     // Positive filter: a task counts only if its sprint EXISTS and is
                     // active. This also drops orphans whose sprint was hard-deleted.
-                    sprints.forEach((s) => { if (s && !isInactive(s.deletedStatusKey)) activeSprints.add(String(s._id)); });
+                    // Completing a sprint archives it, and its finished work still counts.
+                    const counts = (s) => !isInactive(s.deletedStatusKey) || (s.deletedStatusKey === ARCHIVED && isCompleted(s));
+                    sprints.forEach((s) => { if (s && counts(s)) activeSprints.add(String(s._id)); });
                     sprintFilterReady = true;
                 } catch (e) { sprintFilterReady = false; } // lookup failed → don't zero everything
             }

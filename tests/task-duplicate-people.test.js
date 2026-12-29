@@ -127,6 +127,13 @@ const duplicateInBulk = (projectId, people, duplicateData = EVERYTHING) => call(
 const copies = () => mockDb.store.tasks.filter((task) => String(task._id) !== TASK);
 const peopleOn = (task) => ({ assignee: [...(task.AssigneeUserId || [])].map(String), watcher: [...(task.watchers || [])].map(String) });
 
+it('leaves the place in the plan of the list it came from behind', async () => {
+    mockDb.store.tasks[0].planIndex = 7;
+    expect((await duplicate(OPEN_PROJECT, {})).code).toBe(200);
+    expect(copies()).toHaveLength(1);
+    expect(copies()[0].planIndex).toBeUndefined();
+});
+
 describe('the people on a duplicated task', () => {
     it('are the assignees and watchers the request names, not everyone on the original', async () => {
         const chosen = { assignee: [ON_PROJECT, ALSO_ON_PROJECT], watcher: [ON_PROJECT] };

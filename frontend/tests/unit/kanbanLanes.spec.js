@@ -137,12 +137,12 @@ let wrapper;
 const laneBy = ref('none');
 const grouped = ref(0);
 
-async function open() {
+async function open(sprint = {}) {
     const Page = defineComponent({
         setup() {
             provideBoardLanes({ laneBy, groupBy: () => grouped.value, userId: () => 'u1', projectId: () => PID });
             provide('$userId', ref('u1'));
-            return () => [h(BoardRowsMenu), h(BoardView, { grouped: grouped.value, sprints: [{ id: SPRINT, name: 'Backlog', projectId: PID, tasks: 3, deletedStatusKey: 0 }] })];
+            return () => [h(BoardRowsMenu), h(BoardView, { grouped: grouped.value, sprints: [{ id: SPRINT, name: 'Backlog', projectId: PID, tasks: 3, deletedStatusKey: 0, ...sprint }] })];
         }
     });
     wrapper = mount(Page, {
@@ -203,6 +203,16 @@ describe('the Board in rows', () => {
         laneBy.value = 'priority';
         await open();
         expect(rows()).toEqual([['High', [['Task 1', 'Task 3'], []]], ['Low', [[], ['Task 2']]]]);
+    });
+
+    it('offers no new task in a completed sprint', async () => {
+        laneBy.value = 'assignee';
+        await open();
+        expect(wrapper.find('.kanban-lane__add').exists() && wrapper.find('.add-task-btn').exists()).toBe(true);
+        wrapper.unmount();
+        await open({ state: 'closed' });
+        expect(rows().length).toBeGreaterThan(0);
+        expect(wrapper.find('.kanban-lane__add').exists() || wrapper.find('.add-task-btn').exists()).toBe(false);
     });
 
     it('names each cell by its row and its column', async () => {

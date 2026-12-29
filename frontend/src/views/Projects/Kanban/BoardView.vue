@@ -45,8 +45,8 @@
                     />
                     <ViewDensityControl :model-value="density" @update:model-value="setDensity" />
                 </div>
-                <KanbanLanes v-if="boardLanes?.active.value" :laneBy="boardLanes.shown.value" :group="grouped" :data="processedBoardData" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
-                <KanbanBoard v-else @refused="refusedDrops += 1" :data="processedBoardData" :group="grouped" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
+                <KanbanLanes v-if="boardLanes?.active.value" :takesTasks="!isCompletedSprint(sprints?.[0])" :laneBy="boardLanes.shown.value" :group="grouped" :data="processedBoardData" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
+                <KanbanBoard v-else :takesTasks="!isCompletedSprint(sprints?.[0])" @refused="refusedDrops += 1" :data="processedBoardData" :group="grouped" :sprintId="sprintId" :otherRows="otherOnBoard" :otherProjects="otherRows.projects.value" :otherTruncated="otherRowsShown && otherRows.truncated.value" />
             </template>
             <template v-else>
                 <div class="board-view__empty">
@@ -76,6 +76,7 @@
 </template>
 
 <script setup>
+import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import { ref, computed, onMounted, onBeforeUnmount, watch, inject, provide, defineProps, defineEmits } from 'vue';
 import { useStore } from 'vuex';
 import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
@@ -134,6 +135,7 @@ const { emptyTitleKey, emptyMessageKey, emptySentenceKey } = useTaskEmptyState(p
 const { checkPermission } = useCustomComposable();
 const creatingFirstTask = ref(false);
 const canCreateFirstTask = computed(() => Boolean(props.sprints?.length)
+    && !isCompletedSprint(props.sprints[0])
     && !showArchiveVar.value
     && !searchedTask.value
     && checkPermission('task.task_create', project.value?.isGlobalPermission) === true

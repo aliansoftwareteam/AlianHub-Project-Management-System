@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { createStore } from 'vuex';
@@ -11,6 +11,7 @@ vi.mock('@/utils/storageQueryBuild', () => ({ storageQueryBuilder: vi.fn() }));
 vi.mock('@/composable/commonFunction', () => ({ isBundledPriorityImage: vi.fn() }));
 
 import * as env from '@/config/env';
+import { calendarDaysLeft } from '@/components/molecules/SprintScrum/sprintDates';
 import ProjectHeader from '@/views/Projects/components/ProjectHeader.vue';
 import { resetFavourites, isFavourite } from '@/composable/favourites';
 import { projectTreePanelState } from '@/views/Projects/components/projectTreePanelState';
@@ -101,5 +102,24 @@ describe('the project header location', () => {
         expect(toggle.attributes('aria-expanded')).not.toBe(before);
         projectTreePanelState.collapsed = false;
         projectTreePanelState.open = false;
+    });
+});
+
+describe('the days of a sprint in the header', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 24, 11, 0)); });
+    afterEach(() => { vi.useRealTimers(); });
+    const range = async (state, end) => (await open({ id: 's1', name: 'Sprint 1', isScrum: true, state, startDate: new Date(2026, 11, 18), endDate: end })).wrapper.find('.ph2__range').text();
+    const upTo = (day) => new Date(2026, 11, day, 23, 59, 59, 999);
+
+    it('counts calendar days, as the sprint chip does', () => {
+        expect([upTo(30), upTo(24), upTo(22)].map((end) => calendarDaysLeft(end))).toEqual([6, 0, -2]);
+    });
+
+    it.each([['active', 30, 'Projects.days_left_short'], ['active', 24, 'SCRUM.LAST_DAY'], ['active', 22, 'SCRUM.DAYS_OVER']])('names them for a sprint that is %s and ends on the %i', async (state, day, words) => {
+        expect(await range(state, upTo(day))).toBe(`DEC 18 – ${day} · ${words}`);
+    });
+
+    it.each(['closed', 'planned'])('leaves them out for a %s sprint', async (state) => {
+        expect(await range(state, upTo(30))).toBe('DEC 18 – 30');
     });
 });

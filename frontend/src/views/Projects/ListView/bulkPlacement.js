@@ -63,7 +63,8 @@ const REASONS = {
     "already-a-subtask-of-this-parent": "reason_already_a_subtask_of_this_parent",
     "carried-with-its-parent": "reason_carried_with_its_parent",
     "already-a-top-level-task": "reason_already_a_top_level_task",
-    "subtask-moves-with-its-parent": "reason_subtask_moves_with_its_parent"
+    "subtask-moves-with-its-parent": "reason_subtask_moves_with_its_parent",
+    "sprint-completed": "reason_sprint_completed"
 };
 
 /* The server reports a failed conversion with the sentence of the rule it broke. */

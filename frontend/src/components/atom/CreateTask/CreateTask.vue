@@ -97,7 +97,7 @@ import { useCustomComposable, useGetterFunctions } from "@/composable";
 import { taskPlanPermission } from "@/composable/commonFunction";
 import taskClass from "@/utils/TaskOperations"
 import { closeTopEscapeLayer, escapeLayerMark } from "@/composable/useEscapeLayer";
-import { treeRefusalReason } from "@/views/Projects/composables/taskDepth";
+import { placeRefusalReason } from "@/views/Projects/composables/taskDepth";
 const projectRef = inject("selectedProject");
 import { useValidation } from "@/composable/Validation";
 import { useToast } from "vue-toast-notification";
@@ -398,7 +398,7 @@ function saveTask() {
                     })
                     .catch((error) => {
                         console.error("ERROR in create task: ", error);
-                        const reason = treeRefusalReason(error);
+                        const reason = placeRefusalReason(error);
                         if (!reason) return;
                         if (!taskName.value.value) taskName.value.value = name;
                         $toast.error(reason, {position: "top-right"});

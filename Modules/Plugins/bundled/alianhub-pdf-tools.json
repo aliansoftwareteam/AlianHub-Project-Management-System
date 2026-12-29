@@ -1,0 +1,24 @@
+{
+    "id": "alianhub-pdf-tools",
+    "name": "PDF Tools",
+    "version": "1.1.0",
+    "minAppVersion": "14.36.0",
+    "description": "A complete PDF toolkit built into AlianHub. Merge, split, rotate, compress, watermark, sign, encrypt, convert and reorganise PDFs — all processing happens in your browser with zero file uploads, keeping your documents private.",
+    "author": "Alian Software",
+    "icon": "pdf_tools",
+    "category": "tools",
+    "pluginType": "app",
+    "permissions": ["tasks:read"],
+    "entryPoints": { "frontend": true, "backend": true },
+    "projectToggle": false,
+    "sidebar": { "icon": "pdf_tools", "label": "Marketplace.plugin_pdf_tools" },
+    "settingsPanel": {
+        "label": "Marketplace.plugin_pdf_tools",
+        "fields": [
+            { "key": "MCP_TOOLS_PDF", "type": "boolean", "label": "Marketplace.pdf_agent_access", "help": "Marketplace.pdf_agent_access_help", "default": true }
+        ]
+    },
+    "widgets": [],
+    "hooks": [],
+    "appUrl": ""
+}

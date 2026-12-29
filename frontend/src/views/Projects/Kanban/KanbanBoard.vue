@@ -12,7 +12,7 @@
             @drop="hoveredColumnIndex = null"
         >
             <div class="kanban-card-wrapper">
-                <KanbanColumnHead :column="column" :wip="wip" @add="showAddInput(column.key)" />
+                <KanbanColumnHead :column="column" :wip="wip" :takesTasks="takesTasks" @add="showAddInput(column.key)" />
                 <div class="add-task-section" v-if="activeColumnId === column.key" :id="column.key">
                     <BoardViewTaskCreateVue :data="column" :groupValue="groupValue" @toggle="(val) => showAddInput(val)" :sprintData="{}" :sprintId="sprintId" />
                 </div>
@@ -99,6 +99,10 @@ const props = defineProps({
     },
     sprintId: {
         type: String
+    },
+    takesTasks: {
+        type: Boolean,
+        default: true
     },
     /** Cards of tasks added to this list from other projects: `placed` by column key, `unplaced` when no column is named for them. */
     otherRows: {

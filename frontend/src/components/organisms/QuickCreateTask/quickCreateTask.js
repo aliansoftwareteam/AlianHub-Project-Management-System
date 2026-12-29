@@ -1,3 +1,4 @@
+import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import { reactive } from "vue";
 import { folderPathLabel, isLiveFolder } from "@/utils/folderTree";
 import { peopleOptions } from "@/plugins/customFieldView/fieldTypes/people";
@@ -179,7 +180,7 @@ export function assigneeIdsFor(project, { me, seat, teams, rules, mayAssignOther
     return opens ? [me, ...held] : held;
 }
 
-/* A project's lists as the create dialog offers them: live lists only, and none from a folder that
+/* A project's lists as the create dialog offers them: live lists only, no completed sprint, and none from a folder that
  * is not live or sits under one that is not. `folderName` is what the task stores of its folder;
  * `folderPath` is the path the dialog shows. Accepts the documents the sprintFolder API returns. */
 export function listsOf(sprintDocs, folderDocs = []) {
@@ -187,6 +188,7 @@ export function listsOf(sprintDocs, folderDocs = []) {
     const liveFolders = new Map(folderDocs.filter((f) => isLiveFolder(folderDocs, f)).map((f) => [String(f._id || f.id), f]));
     return (sprintDocs || [])
         .filter(live)
+        .filter((s) => !isCompletedSprint(s))
         .filter((s) => !s.folderId || !folderDocs.length || liveFolders.has(String(s.folderId)))
         .map((s) => {
             const folder = s.folderId ? liveFolders.get(String(s.folderId)) : null;

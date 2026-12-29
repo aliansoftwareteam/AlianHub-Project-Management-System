@@ -292,7 +292,7 @@ exports.convertToSubTaskFunction = (companyId, projectData, sprintId, convertTas
                         },
                         {
                             $set: {...obj},
-                            $unset: {...unsetObj, cascadedBy: '', extraLists: '', ...(leavesEpic ? epicLinks.UNLINK : {})}
+                            $unset: {...unsetObj, cascadedBy: '', extraLists: '', planIndex: '', ...(leavesEpic ? epicLinks.UNLINK : {})}
                         },
                         {
                             returnDocument: 'after'
@@ -489,7 +489,7 @@ exports.moveTaskFunction = (companyId, projectData, sprintObj, moveTask, oldSpri
                         },
                         {
                             $set: {...obj},
-                            $unset: {...unsetObj, ...(leavesEpic ? epicLinks.UNLINK : {})},
+                            $unset: {...unsetObj, planIndex: '', ...(leavesEpic ? epicLinks.UNLINK : {})},
                             $pull: extras.pull
                         },
                         {

@@ -159,6 +159,7 @@
 
 <script setup>
 // COMPONENTS
+import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import CreateTask from "@/components/atom/CreateTask/CreateTask.vue";
 import TableViewTable from './TableViewTable.vue';
 import TableLanes from './TableLanes.vue';
@@ -284,7 +285,8 @@ const expandedSprints = ref([]);
 
 const taskData = computed(() => getters["projectData/tableTasks"]);
 const currentCompany = computed(() => getters["settings/selectedCompany"]);
-const canCreate = computed(() => checkPermission('task.task_create', project.value?.isGlobalPermission) === true
+const canCreate = computed(() => !isCompletedSprint(createSprint.value)
+    && checkPermission('task.task_create', project.value?.isGlobalPermission) === true
     && checkPermission('task.task_list', project.value?.isGlobalPermission) === true);
 
 const sprintKey = (sprint) => String(sprint?.id || sprint?._id || "");

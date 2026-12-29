@@ -20,7 +20,7 @@ const { SCHEMA_TYPE } = require('../Config/schemaType');
 const world = require('./fixtures/accessWorld');
 const { addSprintFun } = require('../Modules/Sprints/controller');
 
-const { CID, OWNER, INSIDER, P_OPEN, settle } = world;
+const { CID, OWNER, INSIDER, GUEST, P_OPEN, settle } = world;
 const { seed, rows } = world.create(mockDb);
 
 const BACKLOG = 'POST /api/v2/sprints/backlog';
@@ -49,9 +49,15 @@ const agentRun = (uid) => ({ uid, agentRun: { _id: '6f0000000000000000000103', a
 const backlogs = () => rows(SCHEMA_TYPE.SPRINTS).filter((row) => row.isBacklog && String(row.projectId) === P_OPEN);
 const refusals = () => rows(SCHEMA_TYPE.AUDIT_LOGS).filter((row) => row.action === 'agent.action_refused');
 
+const allowMembersToMakeLists = () => {
+    const parent = mockDb.seed(SCHEMA_TYPE.RULES, { key: 'project', name: 'Project', isParent: true, roles: [] });
+    mockDb.seed(SCHEMA_TYPE.RULES, { key: 'project_sprint_create', name: 'project_sprint_create', isParent: false, parentId: String(parent._id), roles: [{ key: 3, permission: true }, { key: 0, permission: false }] });
+};
+
 beforeEach(() => {
     jest.clearAllMocks();
     seed();
+    allowMembersToMakeLists();
 });
 afterEach(settle);
 
@@ -59,6 +65,15 @@ describe('the backlog of a project that has none yet', () => {
     it.each([['a signed-in person', session(OWNER)], ['a member', session(INSIDER)], ['a person\'s own token', personalToken(INSIDER)]])('is made for %s', async (_who, caller) => {
         expect(await read(caller)).toMatchObject({ code: 200, body: { status: true, data: { name: 'Backlog' } } });
         expect(backlogs()).toHaveLength(1);
+        expect(refusals()).toHaveLength(0);
+    });
+
+    it('is not made for someone who may not create lists', async () => {
+        const answer = await read(session(GUEST));
+
+        expect(answer).toMatchObject({ code: 403, body: { status: false, permission: 'project.project_sprint_create' } });
+        expect(addSprintFun).not.toHaveBeenCalled();
+        expect(backlogs()).toHaveLength(0);
         expect(refusals()).toHaveLength(0);
     });
 
@@ -87,7 +102,7 @@ describe('the backlog of a project that has none yet', () => {
 describe('the backlog a project keeps', () => {
     beforeEach(() => { mockDb.seed(SCHEMA_TYPE.SPRINTS, { name: 'Backlog', projectId: P_OPEN, isBacklog: true, deletedStatusKey: 0 }); });
 
-    it.each([['a token created for an agent', agentToken(OWNER)], ['an agent run', agentRun(OWNER)], ['a signed-in person', session(OWNER)]])('is read by %s, and that leaves no record', async (_who, caller) => {
+    it.each([['a token created for an agent', agentToken(OWNER)], ['an agent run', agentRun(OWNER)], ['a signed-in person', session(OWNER)], ['someone who may not create lists', session(GUEST)]])('is read by %s, and that leaves no record', async (_who, caller) => {
         expect(await read(caller)).toMatchObject({ code: 200, body: { status: true, data: { name: 'Backlog' } } });
         expect(addSprintFun).not.toHaveBeenCalled();
         expect(backlogs()).toHaveLength(1);

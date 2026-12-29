@@ -49,11 +49,11 @@
   - [x] Panel timed at 200 epics (12.1): first paint 6.4 ms against 16 ms, no request on open
 - [x] Last open items: dry run and backtest read `epicStatus`; the rule sentence says "the status was <status>"; Quick Create epic mode in the dark and 390 px audit; panel first paint under budget
 - [x] Second QA pass (API, browser, screens): 12 bugs, a finger drag onto the panel, and the 11 older frontend tests the epics commits had broken
-- [ ] Docs PR into `staging` after merges
+- [x] Docs PR into `staging` after merges
 
 ## Last step
 
-All six PRs, the PRD gap fixes and the fixes of both QA passes committed locally on `feat/epics`, not pushed. Left: the docs PR after merges. Nothing else open in the PRD.
+Merged with task 081 as #1911 `ea212292` (15.2.0-beta.8), docs PR done. Left: the hand test on the staging server listed in #1911.
 
 ## Blockers
 

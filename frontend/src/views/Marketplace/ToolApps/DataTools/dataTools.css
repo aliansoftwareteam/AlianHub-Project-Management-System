@@ -1,0 +1,20 @@
+.dtk-tool { padding: 24px; display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1100px; box-sizing: border-box; }
+.dtk-input { display: flex; flex-direction: column; gap: 10px; }
+.dtk-input .tfd { min-height: 96px; }
+.ah-input.dtk-input-text { width: 100%; height: auto; font-family: var(--font-mono); font-size: 12px; box-sizing: border-box; }
+.dtk-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.dtk-row > .ah-field { min-width: 140px; }
+.dtk-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); cursor: pointer; min-height: 32px; }
+.dtk-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dtk-note { margin: 0; font-size: 12px; color: var(--ink-2); }
+.dtk-warn { margin: 0; padding: 8px 12px; border-radius: var(--r-card); font-size: 12px; color: var(--warn-ink); background: var(--warn-bg); }
+.dtk-error { margin: 0; padding: 8px 12px; border-radius: var(--r-card); font-size: 12px; color: var(--danger-ink); background: var(--danger-bg); }
+.dtk-ok { margin: 0; padding: 8px 12px; border-radius: var(--r-card); font-size: 12px; color: var(--ok-ink); background: var(--ok-bg); }
+.dtk-section-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+.dtk-rule { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dtk-rule .ah-input { width: auto; min-width: 120px; }
+.dtk-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-input); overflow: hidden; }
+.dtk-toggle button { border: none; background: var(--surface); padding: 6px 12px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.dtk-toggle button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); }
+.dtk-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); }
+.dtk-add { align-self: flex-start; }

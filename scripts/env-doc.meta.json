@@ -558,12 +558,6 @@
     "default": "500",
     "managed": "fixed"
   },
-  "CONNECTOR_REVIEW_TOKEN": {
-    "group": "integrations",
-    "description": "Only for scripts/connector-tool-shapes.js, run by whoever maintains the connector catalog: an access token of a test account at the MCP app being reviewed. Never set it on a running server.",
-    "secret": true,
-    "managed": "dev"
-  },
   "CONNECTOR_SIGNIN_PROVIDERS": {
     "group": "integrations",
     "description": "With CONNECTOR_SIGNIN_URL, the providers the shared sign-in service has an app for, as a list separated by commas (for example github,slack,hubspot,canva). A workspace's own app for a provider still wins.",
@@ -1505,6 +1499,18 @@
     "group": "general",
     "description": "With HOSTING_MODE=managed, the https:// address of the AlianHub Cloud platform; also the account portal the app links to until entitlements name one.",
     "managed": "bootstrap"
+  },
+  "PLUGIN_DATA_MAX_KEYS": {
+    "group": "limits",
+    "description": "Most keys one installed app may keep in one data area (the company area, or one person's area).",
+    "default": "1000",
+    "managed": "fixed"
+  },
+  "PLUGIN_DATA_MAX_VALUE_BYTES": {
+    "group": "limits",
+    "description": "Largest value, in bytes of JSON, an installed app may store under one key.",
+    "default": "1048576",
+    "managed": "fixed"
   },
   "PM2_HOME": {
     "group": "updates",

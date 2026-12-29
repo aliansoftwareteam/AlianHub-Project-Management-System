@@ -17,7 +17,7 @@
             <p class="ah-small wip-pop__note">{{ wip.error.value || $t('Gaps.wip_note') }}</p>
         </div>
         <button
-            v-if="!column.agentWork && !(column.epicGroup && column.dropDisabled)"
+            v-if="takesTasks && !column.agentWork && !(column.epicGroup && column.dropDisabled)"
             type="button"
             class="add-task-btn"
             :title="$t('Projects.add_task_to_column', { name: column.name })"
@@ -38,7 +38,8 @@ const plusIcon = require("@/assets/images/svg/pluss.svg");
 const props = defineProps({
     column: { type: Object, required: true },
     /** What useWipLimits returns. */
-    wip: { type: Object, required: true }
+    wip: { type: Object, required: true },
+    takesTasks: { type: Boolean, default: true }
 });
 defineEmits(["add"]);
 

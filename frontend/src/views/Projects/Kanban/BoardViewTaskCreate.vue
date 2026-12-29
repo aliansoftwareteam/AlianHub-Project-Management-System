@@ -134,6 +134,8 @@
     import taskClass from "@/utils/TaskOperations"
     import { useValidation } from "@/composable/Validation";
     import { useToast } from "vue-toast-notification";
+    import { useTextToast } from "@/composable/useTextToast";
+    import { placeRefusalReason } from "@/views/Projects/composables/taskDepth";
     import { useI18n } from "vue-i18n";
     import { folderPathLabel } from "@/utils/folderTree";
     import { maskOf } from "@/utils/iconMask";
@@ -145,6 +147,7 @@
     const closeIcon = require("@/assets/images/crossBoardTaskIcon.png");
     const companyId = inject("$companyId");
     const $toast = useToast()
+    const $textToast = useTextToast();
     const {getUser} = useGetterFunctions()
     const userId = inject("$userId")
     const {getters,commit} = useStore();
@@ -397,6 +400,7 @@
                             })
                             .catch((error) => {
                                 console.error("ERROR in create task: ", error);
+                                $textToast.error(placeRefusalReason(error) || t("Toast.something_went_wrong"), { position: "top-right" });
                             })
                     } else {
                         $toast.error(t('Toast.create_task_plan_limit_message').replace('TASK_SPRINT', selectedSprint.value.name), { position: "top-right" });

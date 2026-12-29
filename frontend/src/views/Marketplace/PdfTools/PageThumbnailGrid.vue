@@ -186,27 +186,27 @@ onBeforeUnmount(() => { pdfDoc = null; });
 .ptg-loading { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px; }
 .ptg-progress-bar { width: 100%; max-width: 300px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
 .ptg-progress-fill { height: 100%; background: var(--brand); transition: width 0.2s; }
-.ptg-progress-text { font-size: 12px; color: var(--ink-muted); }
+.ptg-progress-text { font-size: 12px; color: var(--ink-2); }
 
 .ptg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
 
 .ptg-page {
     position: relative; display: flex; flex-direction: column; align-items: center;
     padding: 8px; border-radius: 8px; border: 2px solid transparent;
-    background: var(--surface-raised); cursor: pointer;
+    background: var(--surface); cursor: pointer;
     transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
 }
-.ptg-page:hover { border-color: var(--brand); box-shadow: 0 2px 8px var(--shadow-sm); }
-.ptg-page.selected { border-color: var(--brand); background: var(--brand-faint); }
+.ptg-page:hover { border-color: var(--brand); box-shadow: 0 2px 8px var(--shadow-ink); }
+.ptg-page.selected { border-color: var(--brand); background: var(--brand-tint); }
 .ptg-page.dragging { opacity: 0.4; }
 .ptg-page.drop-before { border-left: 3px solid var(--brand); }
 .ptg-page.drop-after { border-right: 3px solid var(--brand); }
 
 .ptg-thumb-wrap { display: flex; align-items: center; justify-content: center; transition: transform 0.2s; }
-.ptg-canvas { max-width: 100%; height: auto; border-radius: 4px; box-shadow: 0 1px 3px var(--shadow-sm); }
+.ptg-canvas { max-width: 100%; height: auto; border-radius: 4px; box-shadow: 0 1px 3px var(--shadow-ink); }
 
 .ptg-page-footer { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; width: 100%; }
-.ptg-num { font-size: 11px; font-weight: 600; color: var(--ink-muted); }
+.ptg-num { font-size: 11px; font-weight: 600; color: var(--ink-2); }
 
 .ptg-check {
     position: absolute; top: 6px; right: 6px;

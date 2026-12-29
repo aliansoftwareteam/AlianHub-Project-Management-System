@@ -111,7 +111,6 @@ function withUserContext(entry) {
         userName: entry.userName || user.Employee_Name || "",
         dateFormat: entry.dateFormat || getters["settings/companyDateFormat"]?.dateFormat || "DD/MM/YYYY",
         companyOwnerId: entry.companyOwnerId || getters["settings/companyOwnerDetail"]?._id || "",
-        timeZone: entry.timeZone || user.timeZone || user.Time_Zone || Intl.DateTimeFormat().resolvedOptions().timeZone,
         timeFormat: entry.timeFormat || user.timeFormat || user.Time_Format || "24"
     };
 }
@@ -216,7 +215,8 @@ function toLogPayload(entry, endedAt) {
         companyOwnerId: entry.companyOwnerId,
         projectName: entry.projectName,
         previousLoggedTime: "",
-        timeZone: entry.timeZone,
+        // The clock times above are read in this browser, so the profile's zone would move them, even to another day.
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         timeFormat: entry.timeFormat,
         billable: true
     };
