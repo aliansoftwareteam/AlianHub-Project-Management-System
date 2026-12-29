@@ -134,6 +134,8 @@ const schema = {
             type: Number,
             required: false,
         },
+        // The task's place in its list on the planning screen (Modules/Sprints/planning.js); one without it comes last.
+        planIndex: { type: Number, required: false },
         'queueListArray': {
             type: Array,
             required: false,

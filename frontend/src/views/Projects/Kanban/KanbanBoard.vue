@@ -30,7 +30,7 @@
                         <p class="ah-small wip-pop__note">{{ wipError || $t('Gaps.wip_note') }}</p>
                     </div>
                     <button
-                        v-if="!column.agentWork && !(column.epicGroup && column.dropDisabled)"
+                        v-if="takesTasks && !column.agentWork && !(column.epicGroup && column.dropDisabled)"
                         type="button"
                         class="add-task-btn"
                         :title="$t('Projects.add_task_to_column', { name: column.name })"
@@ -136,6 +136,10 @@ const props = defineProps({
     },
     sprintId: {
         type: String
+    },
+    takesTasks: {
+        type: Boolean,
+        default: true
     },
     /** Cards of tasks added to this list from other projects: `placed` by column key, `unplaced` when no column is named for them. */
     otherRows: {

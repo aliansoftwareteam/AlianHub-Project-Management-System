@@ -154,6 +154,11 @@ describe('the default project', () => {
         expect(pickDefaultSprint([], 's1')).toBe('');
     });
 
+    it('leaves out a completed sprint, which takes no new task', () => {
+        const names = listsOf([{ _id: 's1', name: 'Sprint 1', state: 'closed' }, { _id: 's2', name: 'Sprint 2', state: 'active' }, { _id: 's3', name: 'Backlog' }]).map((list) => list.name);
+        expect(names).toEqual(['Sprint 2', 'Backlog']);
+    });
+
     it('drops deleted lists and lists in deleted folders', () => {
         const lists = listsOf(
             [{ _id: 'a', name: 'A' }, { _id: 'b', name: 'B', deletedStatusKey: 1 }, { _id: 'c', name: 'C', folderId: 'f1' }, { _id: 'd', name: 'D', folderId: 'f2' }],

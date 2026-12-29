@@ -127,8 +127,10 @@ const props = defineProps({
     projectData: { type: Object, required: true },
     chosen: { type: String, default: '' },
     phone: { type: Boolean, default: false },
+    /** The ticked tasks, for a view that keeps its own selection; the List's and Board's otherwise. */
+    tickedIds: { type: Array, default: null },
 });
-const emit = defineEmits(['choose', 'close']);
+const emit = defineEmits(['choose', 'close', 'assigned']);
 
 const TOAST = { position: 'top-right' };
 const { t } = useI18n();
@@ -159,7 +161,7 @@ const creating = ref(false);
 const overId = ref('');
 let draggedTaskId = '';
 let draggedHome = null;
-let byFinger = false;
+let byLibrary = false;
 
 const projectId = computed(() => String(props.projectData?._id || ''));
 const canCreate = computed(() => checkPermission('task.task_create', props.projectData?.isGlobalPermission) === true);
@@ -230,7 +232,7 @@ function onDragStart(event) {
 const forgetDrag = () => {
     draggedTaskId = '';
     draggedHome = null;
-    byFinger = false;
+    byLibrary = false;
     overId.value = '';
 };
 // On window, after the library's own document listener, which may put the item in an empty group that reaches behind the panel.
@@ -239,7 +241,7 @@ function keepHome(event) {
 }
 
 async function dropOn(target) {
-    const ids = droppedTaskIds(draggedTaskId, selection.selectedTaskIds.value);
+    const ids = droppedTaskIds(draggedTaskId, props.tickedIds || selection.selectedTaskIds.value);
     forgetDrag();
     if (!ids.length) return;
     const epicId = target === NO_EPIC ? null : target;
@@ -247,10 +249,11 @@ async function dropOn(target) {
         if (ids.length > 1) {
             const { changed = 0 } = await assignTasksToEpic(ids, epicId) || {};
             toast.success(t('Epics.bulk_set_done', { n: changed }, changed), TOAST);
-            selection.clear();
+            if (!props.tickedIds) selection.clear();
         } else {
             await assignTaskToEpic(ids[0], epicId);
         }
+        emit('assigned', { ids, epicId });
     } catch (error) {
         toast.error(assignRefusal(error) || t('Epics.save_failed'), TOAST);
     }
@@ -282,20 +285,22 @@ const listDrop = computed(() => (canCreate.value ? {
     },
 } : {}));
 
-/* A finger sends no drag events: the library moves the card itself, and says only when it starts and ends. */
+/* A finger sends no drag events, nor does a mouse on the planning screen: the library moves the card itself, and says
+ * only when it starts and ends. */
 function onLibraryStart(event) {
     if (draggedTaskId || !event.item) return;
     onDragStart({ target: event.item });
-    byFinger = Boolean(draggedTaskId);
+    byLibrary = Boolean(draggedTaskId);
 }
-function onFingerMove({ touches: [finger] }) {
-    if (!byFinger) return;
-    const target = document.elementFromPoint(finger.clientX, finger.clientY);
+function onPointerMove(event) {
+    if (!byLibrary) return;
+    const { clientX, clientY } = event.touches ? event.touches[0] : event;
+    const target = document.elementFromPoint(clientX, clientY);
     keepHome({ target });
     overId.value = canCreate.value ? rowTarget({ target }) : '';
 }
 function onLibraryEnd() {
-    if (!byFinger) return;
+    if (!byLibrary) return;
     if (overId.value) dropOn(overId.value);
     else forgetDrag();
 }
@@ -331,7 +336,8 @@ onMounted(() => {
     window.addEventListener('dragover', keepHome);
     document.addEventListener('start', onLibraryStart);
     document.addEventListener('end', onLibraryEnd);
-    window.addEventListener('touchmove', onFingerMove, { passive: true });
+    window.addEventListener('touchmove', onPointerMove, { passive: true });
+    window.addEventListener('mousemove', onPointerMove);
     window.addEventListener('touchcancel', forgetDrag, true);
     followLayout();
 });
@@ -342,7 +348,8 @@ onBeforeUnmount(() => {
     window.removeEventListener('dragover', keepHome);
     document.removeEventListener('start', onLibraryStart);
     document.removeEventListener('end', onLibraryEnd);
-    window.removeEventListener('touchmove', onFingerMove);
+    window.removeEventListener('touchmove', onPointerMove);
+    window.removeEventListener('mousemove', onPointerMove);
     window.removeEventListener('touchcancel', forgetDrag, true);
     sizes?.disconnect();
     siblings?.disconnect();

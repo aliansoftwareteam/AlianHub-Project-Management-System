@@ -527,6 +527,8 @@ taskSchema.index({ ProjectID: 1, deletedStatusKey: 1, DueDate: 1, _id: 1 });
 taskSchema.index({ 'extraLists.sprintId': 1, deletedStatusKey: 1 });
 // An epic's counts, summary and task page read only the project's tasks that are in an epic (Modules/Epics).
 taskSchema.index({ ProjectID: 1, epicId: 1 }, { partialFilterExpression: { epicId: { $exists: true } } });
+// A list's tasks in plan order (Modules/Sprints/planning.js).
+taskSchema.index({ sprintId: 1, planIndex: 1 });
 
 // comments: every comment is fetched by task/sprint/project triplet.
 commentSchema.index({ 'objId.taskId': 1, deletedStatusKey: 1 });

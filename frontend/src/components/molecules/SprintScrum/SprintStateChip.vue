@@ -15,6 +15,7 @@ export default { name: 'SprintStateChip' };
 <script setup>
 import { computed, defineProps } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { calendarDaysLeft } from './sprintDates';
 
 const props = defineProps({
     sprint: { type: Object, default: () => ({}) },
@@ -55,11 +56,7 @@ const range = computed(() => {
 const daysLabel = computed(() => {
     const end = asDate(props.sprint?.endDate);
     if (!end) return '';
-    const endOfToday = new Date();
-    endOfToday.setHours(23, 59, 59, 999);
-    // Whole calendar days, so "1 day left" means today is not the last day.
-    const left = Math.round((new Date(end.getFullYear(), end.getMonth(), end.getDate())
-        - new Date(endOfToday.getFullYear(), endOfToday.getMonth(), endOfToday.getDate())) / 86400000);
+    const left = calendarDaysLeft(end);
     if (left < 0) return t('Scrum.days_over', { count: Math.abs(left) }, Math.abs(left));
     if (left === 0) return t('Scrum.last_day');
     return t('Scrum.days_left', { count: left }, left);

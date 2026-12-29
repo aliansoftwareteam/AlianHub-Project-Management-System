@@ -51,6 +51,16 @@ afterEach(() => {
 describe('a list that holds no task', () => {
     const kind = (lists, over = {}) => taskEmptyStateKind({ showArchived: false, lastTaskId: 9, searched: false, lists, ...over });
 
+    it('is named as a completed sprint, which takes no new task', () => {
+        const done = { id: 's1', name: 'Sprint 1', state: 'closed' };
+        expect(kind([done])).toBe('completed_sprint');
+        expect(kind([done], { lastTaskId: 0 })).toBe('completed_sprint');
+        expect(kind([done], { searched: true })).toBe('no_match');
+        expect(kind([done, { ...done, id: 's2' }])).toBe('completed_sprints');
+        expect(kind([done, { id: 's3', name: 'Backlog' }])).toBe('empty_lists');
+        expect(taskEmptySentenceKey('completed_sprint')).toBe('');
+    });
+
     it('is named as an empty list, not as a view that failed to explain itself', () => {
         expect(kind([{ id: 's1', name: 'Backlog' }])).toBe('empty_list');
         expect(kind([{ id: 's1', name: 'Backlog', tasks: 0, archiveTaskCount: 0 }])).toBe('empty_list');

@@ -134,7 +134,7 @@ const inverses = {
         let unset;
         if (u.previous.folderObjId) set.folderObjId = u.previous.folderObjId;
         else if ('folderObjId' in u.previous) unset = { folderObjId: '' };
-        await setTask(companyId, u.taskId, set, unset, pullOfLists([u.previous.sprintId]));
+        await setTask(companyId, u.taskId, set, { ...unset, planIndex: '' }, pullOfLists([u.previous.sprintId]));
         if (before) await followSprintMove(companyId, { taskId: before._id, projectId: before.ProjectID, fromSprintId: before.sprintId, toSprintId: u.previous.sprintId });
         await moveDescendants(companyId, u.taskId, { set, unset }, u.previous.sprintId);
         return { taskId: u.taskId, restored: String(u.previous.sprintId) };

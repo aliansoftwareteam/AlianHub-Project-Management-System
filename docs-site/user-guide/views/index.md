@@ -21,6 +21,8 @@ The tabs sit at the top of the project. A new blank project has **List** and **B
 
 Other views, such as **Embed**, **Docs**, **Forms**, **Activity**, **Dashboard**, **Timeline**, **Mind Map** and **Whiteboard**, are on [Embed and other views](./embed).
 
+To fill a sprint, use the **Backlog** view: see [Plan a sprint](../lists-and-sprints#plan-a-sprint).
+
 ![List view with the toolbar: filters, search, Me, sort and group](/screenshots/project-list.webp)
 ## Which controls each view has
 

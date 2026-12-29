@@ -9,7 +9,7 @@
 
                 <template v-else-if="preview">
                     <p class="css__lead">
-                        {{ $t('Members.close_lead', { done: donePoints, total: committedPoints }) }}
+                        {{ $t('Members.close_lead', { done: donePoints, total: totalPoints }) }}
                         <template v-if="unfinished.length">
                             <strong>{{ $t('Members.close_unfinished', { count: unfinished.length }, unfinished.length) }}</strong>
                             {{ $t('Members.close_decide') }}
@@ -68,7 +68,7 @@
                         {{ busy ? $t('Members.close_working') : $t('Members.close_confirm') }}
                     </button>
                     <button type="button" class="ah-btn ah-btn--secondary" @click="$emit('close')">{{ $t('Members.cancel') }}</button>
-                    <span class="ah-small css__final">{{ $t('Members.close_reversible') }}</span>
+                    <span class="ah-small css__final">{{ $t('Members.close_reversible') }} {{ $t('Backlog.completing_archives') }}</span>
                 </div>
             </div>
         </div>
@@ -105,11 +105,7 @@ const title = computed(() => t("Members.close_title", { name: props.sprint?.name
 const unfinished = computed(() => preview.value?.notDone?.list || []);
 const stranded = computed(() => preview.value?.strandedSubtasks?.list || []);
 const donePoints = computed(() => preview.value?.done?.points || 0);
-const committedPoints = computed(() => {
-    const committed = Number(preview.value?.commitment?.points);
-    if (Number.isFinite(committed) && committed > 0) return committed;
-    return (preview.value?.done?.points || 0) + (preview.value?.notDone?.points || 0);
-});
+const totalPoints = computed(() => donePoints.value + (preview.value?.notDone?.points || 0));
 
 const openSprints = computed(() => (props.siblings || [])
     .filter((s) => String(s.id || s._id) !== String(sprintId.value))

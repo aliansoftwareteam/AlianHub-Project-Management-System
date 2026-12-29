@@ -7,6 +7,7 @@ const socketEmitter = require('../../../event/socketEventEmitter');
 const { canPostToThread, threadOf } = require('../../Comments/helpers/threadWriteAccess');
 const { sprintPlacementOf } = require('../../Tasks/helpers/sprintPlacement');
 const { slotUnder } = require('../../Tasks/helpers/taskTree');
+const { backlogInstead } = require('../../Tasks/helpers/openSprint');
 const { cleanDescription, cleanHtml } = require('../../Tasks/helpers/cleanRichText');
 
 // The only way an action is allowed to touch data.
@@ -379,6 +380,7 @@ const createTask = async (companyId, projectId, { title, description = '', sprin
         sprintDoc = _sid ? await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.SPRINTS, data: [{ _id: _sid }] }, 'findOne').catch(() => null) : null;
         const owner = sprintDoc && (sprintDoc.projectId || sprintDoc.ProjectID || sprintDoc.ProjectId);
         if (!sprintDoc || (owner && String(owner) !== String(project._id))) throw new DeterministicError(`list ${sprintId} is not in this project`);
+        sprintDoc = await backlogInstead(companyId, project._id, sprintId, { id: leader }) || sprintDoc;
     } else {
         // The schema requires a list; without a choice the task goes into the project's oldest live one.
         const lists = await Promise.resolve(MongoDbCrudOpration(companyId, {

@@ -3,7 +3,10 @@ import { useStore } from 'vuex';
 import { apiRequest } from '@/services';
 import * as env from '@/config/env';
 import { useGetterFunctions } from '@/composable';
+import { isCompletedSprint } from '@/views/Projects/composables/taskDepth';
 import { projectsForPeople, basisProjects, keepAllowed, pickedFirst } from './reportFacets';
+
+const ARCHIVED = 2;
 
 /* Shared by every Time tab in this session, so switching tabs does not reload the projects. */
 const state = reactive({ companyId: '', projects: [], loading: null, sprintsByProject: {} });
@@ -32,7 +35,7 @@ const loadSprints = (projectId) => {
     return apiRequest('get', `/api/v1/${env.GET_SPRINT_OR_PROJECT}/${projectId}?collection=sprints`)
         .then((response) => {
             const body = (response && response.data) || [];
-            state.sprintsByProject[projectId] = (Array.isArray(body) ? body : body.data || []).filter((sprint) => sprint && !sprint.deletedStatusKey);
+            state.sprintsByProject[projectId] = (Array.isArray(body) ? body : body.data || []).filter((sprint) => sprint && (!sprint.deletedStatusKey || (Number(sprint.deletedStatusKey) === ARCHIVED && isCompletedSprint(sprint))));
         })
         .catch(() => { state.sprintsByProject[projectId] = []; });
 };

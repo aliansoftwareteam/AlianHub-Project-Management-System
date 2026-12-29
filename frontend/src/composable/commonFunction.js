@@ -201,6 +201,11 @@ export const projectComponentsIcons = (key) => {
             icon: require("@/assets/images/svg/component-inactive-icons/comp_epics_inactive.svg"),
             activeIcon: require("@/assets/images/svg/component-active-icons/comp_epics_active.svg"),
             keyName: "EpicsView"
+        },
+        {
+            icon: require("@/assets/images/svg/component-inactive-icons/comp_backlog_inactive.svg"),
+            activeIcon: require("@/assets/images/svg/component-active-icons/comp_backlog_active.svg"),
+            keyName: "BacklogView"
         }
     ];
 

@@ -402,6 +402,7 @@ exports.updateSprintFun = (req, { sharedBefore } = {}) => {
                 ? Number(updateObject.$set.deletedStatusKey)
                 : undefined;
 
+            let keepsItsTasks = false;
             const lifecycleCheck = (writtenStatus === 2 || writtenStatus === 5)
                 ? MongoQ.MongoDbCrudOpration(companyId, {
                     type: schema,
@@ -413,6 +414,8 @@ exports.updateSprintFun = (req, { sharedBefore } = {}) => {
                         running.sprintRunning = (current && current.name) || '';
                         throw running;
                     }
+                    // The reports of a completed sprint are read from its tasks, and leave out those archived with a list.
+                    keepsItsTasks = writtenStatus === 2 && state === scrumRules.STATE_CLOSED;
                 }, () => { /* a failed pre-check must not block an ordinary archive */ })
                 : Promise.resolve();
 
@@ -478,7 +481,7 @@ exports.updateSprintFun = (req, { sharedBefore } = {}) => {
                     }
                 }
 
-                if (writtenStatus !== undefined) {
+                if (writtenStatus !== undefined && !keepsItsTasks) {
                     try {
                         let dsk = writtenStatus || 0;
 
