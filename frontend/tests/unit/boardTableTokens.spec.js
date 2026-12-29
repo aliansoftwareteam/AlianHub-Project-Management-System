@@ -22,13 +22,14 @@ const CARD = 'views/Projects/Kanban/BoardViewDisplayCardComponent.vue';
 const CARD_SUBTASKS = 'views/Projects/Kanban/BoardCardSubtasks.vue';
 const CREATE = 'views/Projects/Kanban/BoardViewTaskCreate.vue';
 const COLUMNS = 'views/Projects/Kanban/KanbanBoard.vue';
+const COLUMN_HEAD = 'views/Projects/Kanban/KanbanColumnHead.vue';
 const BOARD_VIEW = 'views/Projects/Kanban/BoardView.vue';
 const TABLE_VIEW = 'views/Projects/TableView/TableView.vue';
 const TABLE_ROW = 'views/Projects/TableView/TableRow.vue';
 const TABLE_GROUP = 'views/Projects/TableView/TableViewTable.vue';
 const TABLE_SUBTASKS = 'views/Projects/TableView/TableSubtaskRows.vue';
 const SHEETS = [BOARD, TABLE];
-const COMPONENTS = [CARD, CARD_SUBTASKS, CREATE, COLUMNS, BOARD_VIEW, TABLE_VIEW, TABLE_ROW, TABLE_GROUP, TABLE_SUBTASKS];
+const COMPONENTS = [CARD, CARD_SUBTASKS, CREATE, COLUMNS, COLUMN_HEAD, BOARD_VIEW, TABLE_VIEW, TABLE_ROW, TABLE_GROUP, TABLE_SUBTASKS];
 
 function mediaBlocks(source, query) {
     const blocks = [];
@@ -222,7 +223,7 @@ describe('the converted files', () => {
     });
 
     it('the card, the column and the create form size nothing from an inline style', () => {
-        [CARD, COLUMNS, CREATE, BOARD_VIEW].forEach((rel) => {
+        [CARD, COLUMNS, COLUMN_HEAD, CREATE, BOARD_VIEW].forEach((rel) => {
             expect(templateOf(rel).match(/style="[^"]*\d+px[^"]*"/g) || [], rel).toEqual([]);
         });
         expect(templateOf(CARD)).not.toMatch(/:style="`/);
@@ -235,7 +236,7 @@ describe('the converted files', () => {
         ['option-list__dots', 'card-icon--calendar', 'card-icon--subtasks', 'card-icon--comments'].forEach((icon) => {
             expect(card, icon).toMatch(new RegExp(`class="ah-mask-icon[^"]*\\b${icon}"[^>]*:style="maskOf\\(`));
         });
-        expect(templateOf(COLUMNS)).toMatch(/class="ah-mask-icon add-task-icon" :style="maskOf\(plusIcon\)"/);
+        expect(templateOf(COLUMN_HEAD)).toMatch(/class="ah-mask-icon add-task-icon" :style="maskOf\(plusIcon\)"/);
         expect(declared(BOARD, '.kanban-board', 'color-scheme')).toBe('var(--scheme)');
     });
 });

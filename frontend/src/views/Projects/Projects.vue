@@ -559,6 +559,7 @@ import { PANEL_TABS, chosenEpic, panelKey, readPanelOpen, withEpicFilter, writeP
 import { EPIC_FILTER_OPTION } from './composables/epicFilter';
 import { epicFilterRow } from './EpicsView/epicDetail';
 import { useGroupByOptions } from './composables/groupByOptions';
+import { provideBoardLanes } from './composables/boardLaneState';
 
 import { useProjectsHelper } from './helper';
 import { isOwnerOrAdmin } from "@/utils/roles";
@@ -743,7 +744,7 @@ const { changeAssignee } = useProjectAssignee(projectData);
 const { archive, showSidebar, showSpinner, updateProject } = useProjectLifecycle(projectData);
 const { showColorAvatar, savingAvatar, formData, resetFormData, assignAvatarData, updateImageValue, saveProjectAvatar } = useProjectAvatar(projectData);
 const projectSearch = useProjectSearch(projectData, showArchived, { buildFilterQuery });
-const { taskSearch, taskNameSearch, taskKeySearch, taskDescriptionSearch, filterUsers, filterRows, searchTask, searchFailed, collapsed, groupBy, userSidebar, clearAllFilters, toggleSearch, searchMongoDB, manageFilterUsers, applyFilter, clearFilter, doneBy, setDoneBy, agentWorking, setAgentWorking, flaggedOnly, setFlaggedOnly } = projectSearch;
+const { taskSearch, taskNameSearch, taskKeySearch, taskDescriptionSearch, filterUsers, filterRows, searchTask, searchFailed, collapsed, groupBy, laneBy, userSidebar, clearAllFilters, toggleSearch, searchMongoDB, manageFilterUsers, applyFilter, clearFilter, doneBy, setDoneBy, agentWorking, setAgentWorking, flaggedOnly, setFlaggedOnly } = projectSearch;
 const { sprintLoading, loadSprintFolderData, selectProject } = useProjectTree(projectData);
 useStoredProjectViews(projectData);
 
@@ -882,6 +883,7 @@ const groupChoices = useGroupByOptions(projectData);
 const EPIC_GROUP_ICON = require('@/assets/images/svg/component-inactive-icons/comp_epics_inactive.svg');
 const groupByOptions = computed(() => groupChoices.options.value.map((option) => ({ ...option, image: option.epic ? EPIC_GROUP_ICON : BUILT_IN_GROUP_ICONS[option.label] || CUSTOM_GROUP_ICONS[option.fieldType] })));
 const shownGroupBy = computed(() => groupChoices.shown(groupBy.value));
+provideBoardLanes({ laneBy, groupBy: () => shownGroupBy.value, userId: () => userId?.value, projectId: () => projectData.value?._id });
 
 const projectDetailPermission = computed(() => checkPermission('project.project_details', projectData.value.isGlobalPermission, { gettersVal: getters }));
 

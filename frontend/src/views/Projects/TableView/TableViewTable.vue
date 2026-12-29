@@ -14,7 +14,7 @@
                     />
                 </label>
                 <span class="ah-chip ah-status-ink" :style="chipStyle">{{ groupLabel }}</span>
-                <span v-if="hasFetched || tasks.length" class="tv2__group-count">{{ tasks.length }}</span>
+                <span v-if="hasFetched || tasks.length" class="tv2__group-count">{{ cell ? found ?? tasks.length : tasks.length }}</span>
                 <span v-if="showPoints && groupPoints" class="tv2__points-total">{{ $t('ViewColumns.points_total', { n: groupPoints }) }}</span>
             </span>
         </div>
@@ -52,12 +52,12 @@
             >{{ totalOf(column) }}</span>
         </div>
 
-        <div :id="`table_list_item_${sprintId}_${data.key}`" class="tv2__sentinel"></div>
+        <div ref="endRef" :id="`table_list_item_${sprintId}_${paged.key}`" class="tv2__sentinel"></div>
     </div>
 </template>
 
 <script setup>
-import { computed, inject, onMounted, onUnmounted, provide, ref, watch } from "vue";
+import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { useStore } from "vuex";
 import TableRow from "./TableRow.vue";
 import TableSubtaskRows from "./TableSubtaskRows.vue";
@@ -83,11 +83,16 @@ const props = defineProps({
     sprintId: { type: String, default: "" },
     globalSortKey: { type: String, default: "" },
     keys: { type: String, default: "" },
-    showPoints: { type: Boolean, default: false }
+    showPoints: { type: Boolean, default: false },
+    /** Inside a row (TableLanes): what loads that row's part of the group, its tasks and its true count. */
+    cell: { type: Object, default: null }
 });
 const emit = defineEmits(["open"]);
 
 const { getters, dispatch } = useStore();
+const paged = computed(() => props.cell?.item || props.data);
+const pagedKey = computed(() => `${paged.value.searchKey}_${paged.value.searchValue}`);
+const endRef = ref(null);
 const { checkPermission } = useCustomComposable();
 const { getUser } = useGetterFunctions();
 const selection = useTaskSelection();
@@ -123,9 +128,24 @@ const storeTasks = computed(() => {
 
 /* The rows of the group are its tasks. A subtask is shown under its parent, whatever group it
    would fall in itself, and an event can put one in the Table's store. */
-const tasks = computed(() => storeTasks.value
+const groupTasks = computed(() => storeTasks.value
     .filter((task) => !task?.deletedStatusKey && !parentIdOf(task) && taskInGroup(task, props.data))
     .sort((a, b) => (props.globalSortKey ? 0 : a[props.data.indexName] - b[props.data.indexName])));
+
+/* A sorted page comes in the server's order. A task another row loaded first stands elsewhere in the store, so a row keeps the order of its own pages. */
+const pageOrder = ref(new Map());
+const placeOf = (task) => pageOrder.value.get(String(task._id)) ?? Infinity;
+const tasks = computed(() => {
+    if (!props.cell) return groupTasks.value;
+    if (!props.globalSortKey || searchedTask?.value) return props.cell.tasks;
+    return [...props.cell.tasks].sort((a, b) => (placeOf(a) === placeOf(b) ? 0 : placeOf(a) - placeOf(b)));
+});
+function keepPageOrder(answer, sortKey) {
+    if (!props.cell || sortKey !== props.globalSortKey) return;
+    const next = new Map(pageOrder.value);
+    (answer?.result || []).forEach((task) => { if (!next.has(String(task._id))) next.set(String(task._id), next.size); });
+    pageOrder.value = next;
+}
 
 /* The group stays mounted while it is not drawn: it is this component that reads the group's rows. */
 const drawn = computed(() => drawsGroup(props.data, tasks.value.length));
@@ -151,12 +171,15 @@ const tableTotals = inject("tableTotals", null);
 const rowEdit = inject("listRowEdit", null);
 const totalColumns = computed(() => tableTotals?.columns.value || totalColumnsOf(tableColumns.value));
 const counts = computed(() => getters["projectData/tableGroupCounts"]?.[project.value?._id]?.[props.sprintId] || null);
-const found = computed(() => (searchedTask?.value ? null : counts.value?.found?.[`${props.data.searchKey}_${props.data.searchValue}`] ?? null));
+const found = computed(() => {
+    if (searchedTask?.value) return null;
+    return props.cell ? props.cell.count : counts.value?.found?.[pagedKey.value] ?? null;
+});
 const awaitingCounts = computed(() => !searchedTask?.value && found.value === null);
 const groupTotals = computed(() => (awaitingCounts.value ? null : groupTotalsOf({
     rows: tasks.value,
     count: found.value,
-    server: counts.value?.totals?.[`${props.data.searchKey}_${props.data.searchValue}`] || null,
+    server: counts.value?.totals?.[pagedKey.value] || null,
     totals: totalColumns.value,
     allTasks: rowEdit?.fields?.allTasks.value || [],
     defs: rowEdit?.fields?.defs.value || []
@@ -198,46 +221,59 @@ provide("tableGroupTree", {
     open: (task) => emit("open", task)
 });
 
+let unmounted = false;
 function addIntersections() {
     setTimeout(() => {
         const options = { root: document.getElementById("tableview_scroll"), rootMargin: "0px", threshold: 0 };
         const obs = new IntersectionObserver((entries) => {
             if (!entries[0].isIntersecting) return;
+            const sortKey = props.globalSortKey;
             dispatch("projectData/setTableTasksFromTypesense", {
                 cid: companyId.value,
                 pid: project.value._id,
                 sprintId: props.sprintId,
-                item: JSON.parse(JSON.stringify(props.data)),
+                item: JSON.parse(JSON.stringify(paged.value)),
                 userId: userId.value,
                 fetchNew: true,
                 resetTable: null,
-                sortKey: props.globalSortKey,
+                sortKey,
                 isFirst: false,
                 showAllTasks: project.value.isGlobalPermission === false ? permit : true
+            }).then((answer) => {
+                keepPageOrder(answer, sortKey);
+                /* A row's first page can bring only tasks its group had loaded already, which moves nothing out of sight. */
+                if (props.cell && answer?.result?.length && tasks.value.length < props.cell.count) nextTick(() => watchEnd(obs));
             }).catch(() => {}).finally(() => {
                 hasFetched.value = true;
             });
         }, options);
-        const target = document.getElementById(`table_list_item_${props.sprintId}_${props.data.key}`);
-        if (target) obs.observe(target);
+        if (unmounted) return;
+        watchEnd(obs);
         observerRef.value = obs;
     });
+}
+function watchEnd(obs) {
+    if (!endRef.value) return;
+    obs.unobserve(endRef.value);
+    obs.observe(endRef.value);
 }
 
 watch(() => props.globalSortKey, () => {
     if (observerRef.value) observerRef.value.disconnect();
+    pageOrder.value = new Map();
+    const sortKey = props.globalSortKey;
     dispatch("projectData/setTableTasksFromTypesense", {
         cid: companyId.value,
         pid: project.value._id,
         sprintId: props.sprintId,
-        item: props.data,
+        item: paged.value,
         fetchNew: true,
         resetTable: null,
         userId: userId.value,
-        sortKey: props.globalSortKey,
+        sortKey,
         isFirst: true,
         showAllTasks: project.value.isGlobalPermission === false ? permit : true
-    }).catch(() => {}).finally(() => {
+    }).then((answer) => keepPageOrder(answer, sortKey)).catch(() => {}).finally(() => {
         hasFetched.value = true;
         addIntersections();
     });
@@ -274,6 +310,7 @@ onMounted(() => {
     repairIndexes({ hideRows: true });
 });
 onUnmounted(() => {
+    unmounted = true;
     if (observerRef.value) observerRef.value.disconnect();
 });
 </script>

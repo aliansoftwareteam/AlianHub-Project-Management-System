@@ -1,34 +1,33 @@
 <template>
     <div>
         <slot name="trigger" :open="openSidebar">
-        <component
-            :is="rowIsButton ? 'button' : 'div'"
-            :type="rowIsButton ? 'button' : null"
+        <div
             class="d-flex align-items-center"
-            :class="{ 'assignee__row-btn': rowIsButton }"
             :role="rowOpensPicker && !rowIsButton ? 'button' : null"
             :tabindex="rowOpensPicker && !rowIsButton ? 0 : null"
-            :aria-label="rowOpensPicker ? (buttonLabel || $t('ProjectDetails.assignee')) : null"
-            :aria-haspopup="rowOpensPicker ? 'dialog' : null"
+            :aria-label="rowOpensPicker && !rowIsButton ? $t('ProjectDetails.assignee') : null"
+            :aria-haspopup="rowOpensPicker && !rowIsButton ? 'dialog' : null"
             @click.stop.prevent="!showAddUser ? addUser ? openSidebar() : '' : ''"
             @keydown.enter.self.prevent="rowOpensPicker && openSidebar()"
             @keydown.space.self.prevent="rowOpensPicker && openSidebar()"
             :id="tourId"
         >
-            <UserProfile
-                v-for="user in detailedUsers.filter((x, index) => index < numOfUsers)"
-                :key="user._id"
-                :showDot="showDot"
-                class="cursor-pointer ml--5px"
-                :data="user"
-                :width="imageWidth"
-                :thumbnail="'30x30'"
-            />
-            <span v-if="showName && detailedUsers.length === 1" class="assignee__name" data-test="assignee-name">{{ detailedUsers[0].title }}</span>
+            <component :is="rowIsButton ? 'button' : PlainPeople" v-bind="rowIsButton ? pickerButton : null">
+                <UserProfile
+                    v-for="user in detailedUsers.filter((x, index) => index < numOfUsers)"
+                    :key="user._id"
+                    :showDot="showDot"
+                    class="cursor-pointer ml--5px"
+                    :data="user"
+                    :width="imageWidth"
+                    :thumbnail="'30x30'"
+                />
+                <span v-if="showName && detailedUsers.length === 1" class="assignee__name" data-test="assignee-name">{{ detailedUsers[0].title }}</span>
+            </component>
 
             <DropDown :id="'Assignee_'+makeUniqueId(6)" mode="listbox" v-if="detailedUsers.length > numOfUsers">
                 <template #button>
-                    <div class="d-flex align-items-center justify-content-center profile-image black text-nowrap font-weight-400 ml--5px border-2px-blue font-size-12 bg-colorlightgray position-re" :style="{width: imageWidth, height: imageWidth}">
+                    <div class="d-flex align-items-center justify-content-center profile-image assignee__more text-nowrap font-weight-400 ml--5px position-re" :style="{width: imageWidth, height: imageWidth}">
                         <span aria-hidden="true">+{{detailedUsers.length - numOfUsers}}</span>
                         <span class="ah-sr-only">{{ $t('Common.more_assignees', { count: detailedUsers.length - numOfUsers }, detailedUsers.length - numOfUsers) }}</span>
                     </div>
@@ -73,7 +72,7 @@
                 <img :src="addUserIcon" alt="" class="cursor-pointer add__user" :style="{marginLeft: (detailedUsers.length ? '5px' : '0px'), width: imageWidth, height: imageWidth}" />
             </button>
             <span v-if="!addUser && !detailedUsers.length" class="font-size-13">N/A</span>
-        </component>
+        </div>
         </slot>
 
         <Sidebar
@@ -325,6 +324,15 @@ const detailedOptions = computed(() => {
 
 const rowOpensPicker = computed(() => props.addUser && !props.showAddUser && detailedUsers.value.length > 0);
 const rowIsButton = computed(() => rowOpensPicker.value && Boolean(props.buttonLabel));
+const PlainPeople = (_, { slots }) => slots.default();
+/* Holds the people only: "+N" opens a menu of its own, and a button may not contain another. */
+const pickerButton = computed(() => ({
+    type: 'button',
+    class: 'd-flex align-items-center assignee__row-btn',
+    'aria-label': props.buttonLabel,
+    'aria-haspopup': 'dialog',
+    onClick: (event) => { event.stopPropagation(); openSidebar(); }
+}));
 
 function openSidebar () {
     visible.value = true;
@@ -371,5 +379,6 @@ function openSidebar () {
     min-width: 25px;
 }
 .assignee__add-btn { display: inline-flex; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+.profile-image.assignee__more { border: 2px solid var(--brand); background: var(--surface); color: var(--ink); font-size: 12px; }
 .assignee__row-btn { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
 </style>

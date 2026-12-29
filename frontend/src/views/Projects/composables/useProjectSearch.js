@@ -6,6 +6,7 @@ import { ALL, cleanDoneBy, doneByMatch } from '@/components/molecules/Provenance
 import { agentTaskIds } from './agentWork';
 import { agentWorkMatch } from './agentWorkQuery';
 import { typedSearchText } from '@/utils/searchText';
+import { DEFAULT_VIEW_SETTINGS } from '@viewSettings';
 
 const withComparisons = (rows) => rows.map((row) => ({ ...row, comparisonsData: [row.comparison] }));
 
@@ -28,6 +29,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
     const searchFailed = ref(false);
     const collapsed = ref(true);
     const groupBy = ref(0);
+    const laneBy = ref(DEFAULT_VIEW_SETTINGS.laneBy);
     const userSidebar = ref(false);
 
     const showTasks = computed(() => checkPermission('task.show_tasks', projectData.value.isGlobalPermission, { gettersVal: getters }));
@@ -55,6 +57,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
 
     function resetFilters() {
         groupBy.value = 0;
+        laneBy.value = DEFAULT_VIEW_SETTINGS.laneBy;
         filterUsers.value = [];
         taskSearch.value = '';
         doneBy.value = ALL;
@@ -72,6 +75,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
     function viewState() {
         return {
             groupBy: groupBy.value,
+            laneBy: laneBy.value,
             me: Boolean(me()) && filterUsers.value.includes(me()),
             assignees: filterUsers.value.filter((id) => id !== me()),
             search: taskSearch.value,
@@ -85,6 +89,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
 
     function applyViewState(state) {
         groupBy.value = state.groupBy;
+        laneBy.value = state.laneBy;
         filterUsers.value = [...(state.me && me() ? [me()] : []), ...state.assignees.filter((id) => id !== me())];
         taskSearch.value = state.search;
         taskNameSearch.value = state.searchIn.name;
@@ -264,6 +269,7 @@ export function useProjectSearch(projectData, showArchived, { buildFilterQuery =
         searchFailed,
         collapsed,
         groupBy,
+        laneBy,
         userSidebar,
         showTasks,
         resetFilters,

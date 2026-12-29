@@ -129,6 +129,24 @@ describe('ListRowActions', () => {
         expect(menu.find('[data-item="duplicate-subtasks"]').exists()).toBe(true);
     });
 
+    it('opens where its measured height fits, so the last item stays on screen', async () => {
+        const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(468);
+        const wrapper = mountActions({ delete: true });
+        const at = async (top) => {
+            wrapper.find('[data-action="menu"]').element.getBoundingClientRect = () => ({ top, bottom: top + 24, right: 600 });
+            const { style } = (await openMenu(wrapper)).element;
+            await flushPromises();
+            const placed = { top: style.top, bottom: style.bottom, visibility: style.visibility };
+            await wrapper.find('[data-action="menu"]').trigger('click');
+            return placed;
+        };
+        const lowest = window.innerHeight - 8 - 468;
+        expect(await at(100)).toEqual({ top: '128px', bottom: '', visibility: '' });
+        expect(await at(lowest - 20)).toEqual({ top: `${lowest}px`, bottom: '', visibility: '' });
+        height.mockRestore();
+        wrapper.unmount();
+    });
+
     it('emits the chosen action and closes', async () => {
         const wrapper = mountActions({ archive: true, delete: true, move: true, duplicate: true, task: task({ subTasks: 1 }) });
         const items = ['archive', 'delete', 'move', 'duplicate', 'duplicate-subtasks'];
