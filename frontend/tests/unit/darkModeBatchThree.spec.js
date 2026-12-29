@@ -319,7 +319,8 @@ describe('a picture beside a written name is not read out as well', () => {
         'components/organisms/UsersByCategoryCard/UsersByCategoryCard.vue': [true],
         'components/templates/Dashboard/DropDownListComponent.vue': [false, false, true],
         'plugins/customFieldView/component/atom/settingCustomField/customFieldList.vue': [true],
-        'views/Inbox/Inbox.vue': [false]
+        'views/Inbox/Inbox.vue': [false],
+        'views/Marketplace/PluginReviewItem.vue': [true]
     };
 
     test('the table covers every place a picture is drawn', () => {
