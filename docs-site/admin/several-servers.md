@@ -33,6 +33,25 @@ If Redis is on another machine, use a password and `rediss://` (TLS).
 | One server | The others keep working. A browser on the stopped server connects to another one through the load balancer. |
 | Redis | Every server keeps working from MongoDB. Until Redis is back, a live update reaches only the people on the server where the change was made, a scheduled job may run on more than one server, rate limits count per server, and login links and single sign-on ask people to try again. |
 
+## Running without Redis
+
+A single server works fine without Redis. Leave `REDIS_URL` empty and AlianHub keeps its cache in the server's own memory (node-cache). Everything still works, with these differences:
+
+| What changes | Detail |
+|---|---|
+| Cache lives in memory | Each server keeps its own copy. A restart empties it and the next read comes from MongoDB. With Redis the copy survives a restart. |
+| Login links and single sign-on | They are stored in the cache. Without Redis they are lost on a restart, and the person is asked to try again. |
+| AI plans and running calls | Same as login links: lost on a restart. |
+| Rate limits | Counted per server. One person behind two servers gets twice the limit. |
+| Scheduled jobs | Without Redis every server runs every job. Run a single process (no pm2 cluster mode) to avoid duplicate runs. |
+| Live updates | A change reaches only the people connected to the same server. With one server this makes no difference. |
+| Calls | Two people must be on the same server to call each other. With one server this makes no difference. |
+| Clear saved copies | Clears the server's own memory. No restart needed, nobody is signed out. |
+
+**When Redis is not needed:** a small team on a single server with low traffic. The app reads from MongoDB on the first request after a restart and keeps the answer in memory for the next one; for most installs the difference is not noticeable.
+
+**When to add Redis:** before you start a second server, when you want login links and rate limits to survive a restart, or when you want live updates to reach people on every server. See [Install with Docker: Shared cache on Redis](./install-docker#shared-cache-on-redis-optional).
+
 ## Limits
 
 - Settings marked "restart" in the Instance console need a restart of every server.
