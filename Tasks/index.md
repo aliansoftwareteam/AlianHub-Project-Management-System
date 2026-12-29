@@ -127,6 +127,6 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 128 | Move to MongoDB driver 7.8+ and Mongoose 9 (CVE-2026-126837) | active | high | — | active/128-mongodb-driver-7-mongoose-9 |
 | 129 | Task Planning — Saturday is missing from the planning calendar | active | medium | — | active/129-task-planning-saturday-hours |
 | 130 | Previous-page cursor for Everything and the AI-app list tools | active | low | — | active/130-previous-page-cursor |
-| 131 | Shared cache on Redis, and several servers together | active | high | — | active/131-redis-shared-cache |
 | 131 | Backlog planning screen — plan sprints by dragging tasks from the backlog | active | high | 081 | active/131-backlog-planning-screen |
 | 136 | Epics, Jira parity — create from the timeline, Quick Create and an Epics panel; epic on cards; epic report; epic automation | active | medium | 081 | active/136-epics-jira-parity |
+| 138 | Shared cache on Redis, and several servers together | active | high | — | active/138-redis-shared-cache |

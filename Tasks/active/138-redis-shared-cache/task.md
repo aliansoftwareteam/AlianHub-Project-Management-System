@@ -1,5 +1,5 @@
 ---
-id: 131
+id: 138
 title: Shared cache on Redis, and several servers together
 status: active
 priority: high
@@ -7,7 +7,7 @@ depends_on: []
 created: 2026-12-23
 ---
 
-# 131 — Shared cache on Redis, and several servers together
+# 138 — Shared cache on Redis, and several servers together
 
 This file records the decisions and what was built.
 

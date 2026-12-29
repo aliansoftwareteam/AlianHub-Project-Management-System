@@ -8,11 +8,11 @@
 - [x] Tests on both drivers, against the Redis test double and `redis:8-alpine`
 - [x] Guides: Docker, manual install, several servers, troubleshooting, environment reference, architecture
 - [x] Check against a real Redis, and start the Compose profile once
-- [ ] Commit and open a PR into `staging`
+- [x] Commit and open a PR into `staging`
 
 ## Last step
 
-Built on `feat/redis-shared-cache`. Nothing is committed.
+Built on `feat/redis-shared-cache`. The PR into `staging` is #1922, waiting for review.
 
 ## Blockers
 
@@ -86,3 +86,7 @@ Found by hand with two servers: a role changed on one stayed old on the other. T
 A copy kept in Redis was shown again when the app was started without `REDIS_URL`, data was changed, and Redis was turned on within a day. A start without Redis now leaves a new mark in the database (`Config/cache/mark.js`), and a server that finds a mark it does not know drops the saved copies first. A normal restart keeps them.
 - Unit: 88 of 88 in the shared-cache tests. On a real Redis: `cache-drivers` 48 of 48, `saved-copies.int` with `two-servers.int` 45 of 45. The new test fails without the fix.
 - Not covered: Redis goes away, data is changed, and the app is stopped before it reconnects and started after Redis is back. "Clear saved copies" removes what is left; otherwise it goes within a day.
+
+### 2026-12-29
+- Merged `staging` (77332b58e) into `feat/redis-shared-cache`. The task is renumbered from 131 to 138: `staging` took 131 (backlog planning screen), 132 to 135 are set aside for planned tasks, and 136 and 137 are taken.
+- After that merge the plugin widgets and the epic bulk change use the shared cache too, and `migrate verify` and `--dry-run` make no collections.
