@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mock AlianHub</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/host.css">
+    <script type="module" src="/host.js"></script>
+</head>
+<body>
+    <header class="bar">
+        <div>
+            <h1 id="app-name">Mock AlianHub</h1>
+            <p class="quiet">A stand-in for AlianHub. The people and the work in it are made up.</p>
+        </div>
+        <div class="fields">
+            <div class="fields">
+                <label for="theme">Theme</label>
+                <select id="theme">
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                </select>
+            </div>
+            <div class="fields">
+                <label for="locale">Language</label>
+                <select id="locale"></select>
+            </div>
+        </div>
+    </header>
+
+    <div id="problems" role="alert"></div>
+    <nav id="places" aria-label="Where the app shows"></nav>
+    <p id="status" role="status"></p>
+    <main id="stage" aria-label="Preview"></main>
+
+    <section class="log" aria-labelledby="log-title">
+        <div class="log-head">
+            <h2 id="log-title">Messages</h2>
+            <button type="button" id="clear">Clear</button>
+        </div>
+        <ol id="log"></ol>
+    </section>
+</body>
+</html>

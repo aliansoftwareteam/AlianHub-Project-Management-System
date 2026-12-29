@@ -1,0 +1,37 @@
+{
+  "name": "create-alianhub-plugin",
+  "version": "0.1.0",
+  "description": "Make a new app for the AlianHub marketplace.",
+  "keywords": [
+    "alianhub",
+    "create",
+    "marketplace",
+    "plugin"
+  ],
+  "homepage": "https://docs.alianhub.com/developer/apps/quick-start",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aliansoftwareteam/AlianHub-Project-Management-System.git",
+    "directory": "packages/create-alianhub-plugin"
+  },
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "bin": {
+    "create-alianhub-plugin": "bin/create-alianhub-plugin.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "templates"
+  ],
+  "scripts": {
+    "build": "node scripts/copySdk.mjs",
+    "build:check": "node scripts/copySdk.mjs --check",
+    "prepack": "npm run build",
+    "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser/*.test.js"
+  }
+}

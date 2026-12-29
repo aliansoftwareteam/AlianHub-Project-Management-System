@@ -1,0 +1,56 @@
+/* The colours of AlianHub, light and dark. app.js sets data-theme to the theme the person uses. */
+:root {
+    color-scheme: light;
+    --canvas: #f7f6f3;
+    --surface: #ffffff;
+    --ink: #17161c;
+    --quiet: #5d5b66;
+    --line: #dcdad4;
+    --brand: #2f3990;
+    --on-brand: #ffffff;
+    --danger: #c1121f;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #111114;
+    --surface: #18181c;
+    --ink: #f2f1f6;
+    --quiet: #b3b0bf;
+    --line: #35343d;
+    --brand: #a892ff;
+    --on-brand: #111114;
+    --danger: #ff7b85;
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+body {
+    margin: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font: 14px/1.5 "Inter Tight", "Inter", system-ui, sans-serif;
+}
+
+h1, h2, p { margin: 0; }
+h1 { font-size: 20px; }
+h2 { font-size: 16px; }
+
+button, textarea {
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+}
+
+button { min-height: 32px; cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.6; }
+button.main { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.quiet { color: var(--quiet); }
+.danger { color: var(--danger); }

@@ -1,0 +1,14 @@
+main { display: flex; flex-direction: column; gap: 20px; padding: 4px 4px 16px; }
+
+h1 { font-size: 16px; }
+h2 { font-size: 14px; }
+
+form { display: flex; flex-direction: column; gap: 8px; }
+label { font-weight: 500; }
+textarea { width: 100%; resize: vertical; }
+
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+ul { margin: 8px 0 0; padding: 0; list-style: none; }
+li { padding: 8px 0; border-top: 1px solid var(--line); }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,0 +1,106 @@
+:root {
+    color-scheme: light;
+    --canvas: #f7f6f3;
+    --surface: #ffffff;
+    --ink: #17161c;
+    --quiet: #5d5b66;
+    --line: #dcdad4;
+    --brand: #2f3990;
+    --on-brand: #ffffff;
+    --danger: #c1121f;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #111114;
+    --surface: #18181c;
+    --ink: #f2f1f6;
+    --quiet: #b3b0bf;
+    --line: #35343d;
+    --brand: #a892ff;
+    --on-brand: #111114;
+    --danger: #ff7b85;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 100vh;
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: 14px/1.5 "Inter Tight", "Inter", system-ui, sans-serif;
+}
+
+h1, h2, p, ol, dl, dd { margin: 0; padding: 0; }
+h1 { font-size: 18px; }
+h2 { font-size: 15px; }
+.quiet { color: var(--quiet); }
+
+button, select {
+    min-height: 32px;
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+}
+select { max-width: 100%; }
+button { cursor: pointer; }
+button.main { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.bar, .fields, .log-head, #places { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bar, .log-head { justify-content: space-between; }
+
+#places a { padding: 4px 12px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+#places a:hover { text-decoration: underline; }
+#places a[aria-current] { background: var(--brand); color: var(--on-brand); }
+
+#problems:empty, #status:empty, #places:empty { display: none; }
+#problems { padding: 12px; border: 1px solid var(--danger); border-radius: 8px; background: var(--surface); }
+#problems strong { color: var(--danger); }
+#problems ul { margin: 4px 0 0; padding-inline-start: 20px; }
+
+#stage { display: flex; flex: 1 0 auto; flex-direction: column; gap: 12px; }
+.card { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.stack { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+
+.page { flex: 1 0 auto; height: 60vh; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.page.sized { flex: none; height: auto; }
+/* AlianHub keeps frames on the light scheme, so an app that sets no colours has black text on a dark page there too. */
+.frame { display: block; width: 100%; height: 100%; border: 0; background: var(--surface); color-scheme: light; }
+
+.task { max-width: 560px; }
+.task .frame { height: 320px; }
+
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 30px; gap: 10px; }
+.widget { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.widget .frame { flex: 1 1 auto; min-height: 0; }
+.value { font-size: 36px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+table { border-collapse: collapse; }
+caption { color: var(--quiet); text-align: start; }
+th, td { padding: 4px 12px 4px 0; border-bottom: 1px solid var(--line); text-align: start; font-variant-numeric: tabular-nums; }
+
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; }
+dt { color: var(--quiet); }
+code, pre { font: 12px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+pre { margin: 4px 0 0; padding: 8px; border-radius: 6px; background: var(--canvas); white-space: pre-wrap; }
+.failed { color: var(--danger); }
+
+.log { padding-top: 12px; border-top: 1px solid var(--line); }
+#log { max-height: 260px; margin-top: 8px; overflow: auto; list-style: none; }
+#log li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+#log summary { cursor: pointer; }
+#log .from { display: inline-block; min-width: 130px; color: var(--quiet); }
+
+@media (max-width: 700px) {
+    .grid { display: flex; flex-direction: column; }
+    .widget { min-height: 240px; }
+}

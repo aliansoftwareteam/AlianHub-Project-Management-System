@@ -110,6 +110,7 @@
     "test:unit": "jest --selectProjects unit",
     "test:conventions": "jest --selectProjects conventions",
     "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js --selectProjects integration --runInBand",
+    "test:packages": "node --test \"packages/plugin-sdk/test/*.test.js\" \"packages/create-alianhub-plugin/test/*.test.js\"",
     "e2e": "playwright test --config e2e/playwright.config.js",
     "e2e:db": "node e2e/support/start-db.js",
     "e2e:db:stop": "docker stop alianhub-e2e-mongo",

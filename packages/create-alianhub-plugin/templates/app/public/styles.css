@@ -1,0 +1,9 @@
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+
+table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+th { color: var(--quiet); font-weight: 500; }
+
+.task { min-height: 0; padding: 0; border: 0; background: none; color: var(--brand); text-align: start; text-decoration: underline; }

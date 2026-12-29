@@ -1,0 +1,66 @@
+{
+  "name": "@alianhub/plugin-sdk",
+  "version": "0.1.0",
+  "description": "Build apps for the AlianHub marketplace: a browser client, a webhook check, the manifest rules and the alianhub-plugin command.",
+  "keywords": [
+    "alianhub",
+    "marketplace",
+    "plugin",
+    "sdk"
+  ],
+  "homepage": "https://docs.alianhub.com/developer/apps/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aliansoftwareteam/AlianHub-Project-Management-System.git",
+    "directory": "packages/plugin-sdk"
+  },
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "bin": {
+    "alianhub-plugin": "bin/alianhub-plugin.js"
+  },
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/client.js"
+    },
+    "./server": {
+      "types": "./types/server.d.ts",
+      "default": "./src/server.js"
+    },
+    "./manifest": {
+      "types": "./types/manifest.d.ts",
+      "default": "./src/manifest.js"
+    },
+    "./global": {
+      "types": "./types/global.d.ts",
+      "default": "./dist/alianhub.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "cli",
+    "dist",
+    "rules",
+    "src",
+    "types"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check",
+    "prepack": "npm run build",
+    "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser/*.test.js"
+  },
+  "dependencies": {
+    "semver": "^7.6.0"
+  },
+  "devDependencies": {
+    "typescript": ">=5.4"
+  }
+}

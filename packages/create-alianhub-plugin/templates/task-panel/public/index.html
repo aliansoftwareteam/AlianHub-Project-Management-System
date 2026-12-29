@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+    <title>Notes on this task</title>
+    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+</head>
+<body>
+    <main>
+        <h1>Notes on this task</h1>
+        <form id="mine">
+            <label for="text">My note</label>
+            <textarea id="text" rows="4" maxlength="5000" aria-describedby="who" disabled></textarea>
+            <p id="who" class="quiet">Everyone in your company who has this app can read it.</p>
+            <div class="row">
+                <button type="submit" class="main" id="save" disabled>Save</button>
+                <p id="message" role="status">Loading…</p>
+            </div>
+        </form>
+        <section aria-labelledby="others-title">
+            <h2 id="others-title">Notes of others</h2>
+            <p id="none" class="quiet" hidden>Nobody else has written one.</p>
+            <ul id="others"></ul>
+        </section>
+    </main>
+</body>
+</html>
