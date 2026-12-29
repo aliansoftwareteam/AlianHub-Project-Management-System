@@ -7,6 +7,7 @@
 - [x] Part 2: Table (R8-R10)
 - [x] Checked in the app on a throwaway database
 - [x] AC-5: status and assignee edits were checked in the Table; priority and epic edits take the same path and were not tried
+- [x] Merged to staging in PR 1923 (build 15.3.0-beta.7, 2026-12-29)
 
 ## Log
 

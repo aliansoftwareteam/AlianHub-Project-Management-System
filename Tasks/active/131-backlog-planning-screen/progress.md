@@ -5,9 +5,10 @@
 - [x] PR 1: view, planning read, totals (R1–R5)
 - [x] PR 2: drag, order, undo, live updates (R6–R11)
 - [x] PR 3: sprint actions, add task, points, velocity hint (R12–R16)
+- [x] Merged to staging as PR 1921 (build 15.3.0-beta.6, 2026-12-29)
 
 ## Last step
-All three parts built on `feat/backlog-planning-screen`, then tested as a whole; the seven faults found are fixed.
+Merged to staging as PR 1921 on 2026-12-29. Next: the owner checks it on the staging server before 15.3.0.
 
 ## Blockers
 None.
