@@ -211,7 +211,7 @@ const subscribesTo = (webhook, event) => {
 const INTERNAL_FIELDS = Object.freeze([
     'TaskKey',
     'groupByStatusIndex', 'groupByAssigneeIndex', 'groupByPriorityIndex', 'groupByDueDateIndex',
-    'subTasks', 'updateToken', 'islocalSnapStop', 'lastMessage', 'message', 'queueListArray',
+    'subTasks', 'updateToken', 'islocalSnapStop', 'lastMessage', 'message', 'queueListArray', 'planIndex',
 ]);
 
 /* Classify a task socket payload into a webhook event name.

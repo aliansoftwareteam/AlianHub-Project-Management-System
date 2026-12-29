@@ -199,7 +199,7 @@ function returnItemCountDetails(tasks, groupBy, updatedFields = null, taskId) {
     return obj;
 }
 
-const GROUP_FIELDS = { 0: ["statusKey"], 1: ["AssigneeUserId"], 2: ["Task_Priority"], 3: ["DueDate"] };
+const GROUP_FIELDS = { 0: ["statusKey"], 1: ["AssigneeUserId"], 2: ["Task_Priority"], 3: ["DueDate"], epic: ["epicId"] };
 const MEMBERSHIP_FIELDS = ["deletedStatusKey", "sprintId", "isParentTask", "extraLists"];
 
 /* Whether an event from the server can have changed how many tasks a group holds. The

@@ -148,6 +148,7 @@
 
 <script setup>
 // COMPONENTS
+import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import CreateTask from "@/components/atom/CreateTask/CreateTask.vue";
 import TableViewTable from './TableViewTable.vue';
 import UpgradePlan from '@/components/atom/UpgradYourPlanComponent/UpgradYourPlanComponent.vue';
@@ -170,6 +171,7 @@ import { useViewSettings } from '@/views/Projects/composables/viewSettingsContex
 import { useListRowEdit } from '@/views/Projects/ListView/useListInlineEdit.js';
 import { useProjectAgents } from '@/views/Projects/Kanban/useProjectAgents';
 import { columnCatalogue, gridMinWidth, gridTracks, useViewColumns } from '@/views/Projects/composables/viewColumns';
+import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import { handleGridKey } from './gridKeyboard';
 import { totalColumnsOf } from '@/views/Projects/composables/groupTotals';
 import { isSortableField, valuePath } from '@/views/Projects/composables/customFieldQuery';
@@ -227,6 +229,7 @@ const catalogue = computed(() => columnCatalogue('table', {
     fields: rowEdit.fields.defs.value
 }));
 const columnState = useViewColumns(computed(() => project.value?._id), 'table', catalogue);
+useProjectEpics(() => columnState.isVisible('epic'));
 provide('tableColumns', columnState.visibleColumns);
 const columnCount = computed(() => columnState.visibleColumns.value.length + 2);
 
@@ -268,7 +271,8 @@ const expandedSprints = ref([]);
 
 const taskData = computed(() => getters["projectData/tableTasks"]);
 const currentCompany = computed(() => getters["settings/selectedCompany"]);
-const canCreate = computed(() => checkPermission('task.task_create', project.value?.isGlobalPermission) === true
+const canCreate = computed(() => !isCompletedSprint(createSprint.value)
+    && checkPermission('task.task_create', project.value?.isGlobalPermission) === true
     && checkPermission('task.task_list', project.value?.isGlobalPermission) === true);
 
 const sprintKey = (sprint) => String(sprint?.id || sprint?._id || "");

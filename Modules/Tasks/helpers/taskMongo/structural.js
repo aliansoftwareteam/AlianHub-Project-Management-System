@@ -27,6 +27,10 @@ const { cascadeStatus, sprintCountChange, loadSubtree, storedTask, slotUnder, LE
 const { removeLinksOfTasks } = require('../../../CustomField/helpers/fieldLinkStore');
 const { listLeftBy } = require('../taskWritePlacement');
 const { folderForList } = require('../../../Sprints/helpers/folderTree');
+const epicLinks = require('../../../Epics/helpers/epicTaskLink');
+const { sprintState, isCompleted } = require('../../../Sprints/helpers/completedSprint');
+const { CLOSED_SPRINT } = require('../../../Sprints/helpers/planningRules');
+const { refuseCompletedSprint } = require('../openSprint');
 
 const NOT_ITS_PROJECT = 'A task becomes a list of the project it is in.';
 module.exports = {
@@ -212,6 +216,10 @@ module.exports = {
                     }
                     if (!rowOnly && move.ParentTaskId) {
                         reject(new TaskWriteRefusal(400, 'A subtask moves with its parent.', 'SUBTASK_MOVES_WITH_PARENT'));
+                        return;
+                    }
+                    if (!rowOnly && String(move.sprintId) !== String(sprintObj.id) && isCompleted(await sprintState(companyId, sprintObj.id))) {
+                        reject(new TaskWriteRefusal(409, CLOSED_SPRINT));
                         return;
                     }
                     moveTaskArray.push(move);
@@ -410,7 +418,8 @@ module.exports = {
     },
 
     /* The parent and the list that lose the row are read from the stored task. */
-    convertToTask({companyId,projectData,taskId,sprintObj,oldProject}) {
+    async convertToTask({companyId,projectData,taskId,sprintObj,oldProject,userData}) {
+        await refuseCompletedSprint(companyId, sprintObj && sprintObj.id);
         return new Promise((resolve, reject) => {
             try {
                 let deleteObj = {
@@ -500,6 +509,7 @@ module.exports = {
                                 }
                             }
                         }
+                        const leavesEpic = Boolean(obj.ProjectID) && epicLinks.leavesEpic(task, obj.ProjectID);
                         let queryObj = {
                             type: SCHEMA_TYPE.TASKS,
                             data: [
@@ -508,7 +518,7 @@ module.exports = {
                                 },
                                 {
                                     $set: {...obj},
-                                    $unset: {...unsetObj, cascadedBy: '', extraLists: ''}
+                                    $unset: {...unsetObj, cascadedBy: '', extraLists: '', ...(leavesEpic ? epicLinks.UNLINK : {})}
                                 },
                                 {
                                     returnDocument: 'after'
@@ -516,7 +526,8 @@ module.exports = {
                             ]
                         }
                         MongoDbCrudOpration(companyId, queryObj, "findOneAndUpdate").then((result) => {
-                            socketEmitter.emit('update', { type: "update", data: result , updatedFields: {...obj,folderId: ''}, module: 'task', companyId });
+                            socketEmitter.emit('update', { type: "update", data: result , updatedFields: {...obj,folderId: '', ...(leavesEpic ? epicLinks.UNLINKED : {})}, module: 'task', companyId });
+                            if (leavesEpic) epicLinks.epicLeft(companyId, task, { projectId: projectData.id, userData }).catch((error) => logger.error(`convert to task, the epic it left: ${error && error.message}`));
                             const parentLosesOne = leaves.parentId ? MongoDbCrudOpration(companyId, {
                                 type:SCHEMA_TYPE.TASKS,
                                 data: [
@@ -527,7 +538,7 @@ module.exports = {
                             }, "findOneAndUpdate") : Promise.resolve(null);
                             parentLosesOne.then(async (response) => {
                                 if (response) socketEmitter.emit('update', { type: "update", data: response , updatedFields: {subTasks: response.subTasks}, module: 'task', companyId });
-                                await carrySubtree(companyId, taskId, [], { projectData, sprintObj, oldProject }).catch((error) => {
+                                await carrySubtree(companyId, taskId, [], { projectData, sprintObj, oldProject, userData }).catch((error) => {
                                     logger.error(`ERROR IN CONVERT TO TASK SUBTREE ${error}`)
                                 });
                                 resolve({status: true, statusText: "Convert TO Task"});

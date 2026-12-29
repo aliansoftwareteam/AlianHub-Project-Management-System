@@ -525,6 +525,10 @@ taskSchema.index({ ProjectID: 1, deletedStatusKey: 1, updatedAt: -1, _id: 1 });
 taskSchema.index({ ProjectID: 1, deletedStatusKey: 1, DueDate: 1, _id: 1 });
 // The tasks a list also shows that live elsewhere (Modules/Tasks/helpers/taskExtraLists.js).
 taskSchema.index({ 'extraLists.sprintId': 1, deletedStatusKey: 1 });
+// An epic's counts, summary and task page read only the project's tasks that are in an epic (Modules/Epics).
+taskSchema.index({ ProjectID: 1, epicId: 1 }, { partialFilterExpression: { epicId: { $exists: true } } });
+// A list's tasks in plan order (Modules/Sprints/planning.js).
+taskSchema.index({ sprintId: 1, planIndex: 1 });
 
 // comments: every comment is fetched by task/sprint/project triplet.
 commentSchema.index({ 'objId.taskId': 1, deletedStatusKey: 1 });
@@ -586,6 +590,13 @@ pluginsSchema.index({ pluginId: 1 }, { unique: true });
 
 const pluginSettingsSchema = new Schema(schema.pluginSettings, { strict: true, timestamps: true });
 pluginSettingsSchema.index({ pluginId: 1, projectId: 1 }, { unique: true });
+
+const pluginHookLogsSchema = new Schema(schema.pluginHookLogs, { strict: true, timestamps: true });
+pluginHookLogsSchema.index({ pluginId: 1, createdAt: -1 });
+pluginHookLogsSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
+
+const pluginDataSchema = new Schema(schema.pluginData, { strict: true, timestamps: true });
+pluginDataSchema.index({ pluginId: 1, scope: 1, userId: 1, key: 1 }, { unique: true });
 
 const pluginRegistrySchema = new Schema(schema.pluginRegistry, { strict: true, timestamps: true });
 pluginRegistrySchema.index({ pluginId: 1 }, { unique: true });
@@ -703,6 +714,8 @@ module.exports = {
     mailQueueSchema,
     pluginsSchema,
     pluginSettingsSchema,
+    pluginHookLogsSchema,
+    pluginDataSchema,
     pluginRegistrySchema,
     historySchema,
     userIdSchema, 

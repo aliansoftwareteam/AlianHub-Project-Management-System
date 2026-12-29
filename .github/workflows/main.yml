@@ -151,7 +151,18 @@ jobs:
             export NVM_DIR="$HOME/.nvm"
             [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 
-            nvm use 22
+            # PM2 ids are reused when processes are recreated, so the app is found by name.
+            APP_NAME="AlianHub_STAGING:4003"
+            APP_URL="http://127.0.0.1:4003"
+
+            # pm2 is installed under Node 22 on this server; the app itself runs on 24.
+            nvm use 22 > /dev/null 2>&1 || true
+            PM2="$(command -v pm2 || true)"
+
+            nvm use 24 || { echo "❌ Node 24 is not installed on this server: run 'nvm install 24'"; exit 1; }
+
+            [ -n "$PM2" ] || { echo "❌ pm2 was not found"; exit 1; }
+            "$PM2" describe "$APP_NAME" > /dev/null 2>&1 || { echo "❌ PM2 has no process named $APP_NAME"; exit 1; }
 
             echo "🚀 Starting deployment..."
 
@@ -172,14 +183,14 @@ jobs:
             # and avoid the RAM spike:
             #   1. node_modules is missing      (first deploy / wiped)
             #   2. package-lock.json changed    (dependencies changed)
-            #   3. Node major changed since the last install (e.g. 22 <-> 20.x)
+            #   3. Node major changed since the last install (e.g. 22 <-> 24)
             #      — native addons like bcrypt/sharp are built per Node ABI, so
             #      a version switch must rebuild them or the app crashes on boot.
             #
             # The lockfile check runs BEFORE `git reset --hard`, while HEAD
             # still points at the currently-deployed commit.
 
-            NODE_MAJOR="$(node -v | cut -d. -f1 | tr -d 'v')"   # e.g. 22 or 20
+            NODE_MAJOR="$(node -v | cut -d. -f1 | tr -d 'v')"   # e.g. 24
             NODE_MARKER="node_modules/.node-major"
             BUILT_MAJOR="$(cat "$NODE_MARKER" 2>/dev/null || echo '')"
 
@@ -266,31 +277,43 @@ jobs:
 
             echo "♻️ Restarting PM2"
 
-            pm2 restart 18
+            "$PM2" restart "$APP_NAME" --update-env
 
             # ---------------------------------
-            # Post-restart health check + diagnostics
+            # Post-restart check
             # ---------------------------------
-            # Give the app a moment to boot, then probe it directly. A deploy
-            # that leaves the process crash-looping previously reported
-            # success (staging 502, 2026-06-10) — surface the truth in the
-            # run log instead. Never fail the deploy step itself: the log
-            # tail is the diagnostic.
+            # Migrations run before the server listens, so a boot can take a while.
+            # A response alone proves nothing: a process that was never restarted
+            # answers too. The deploy passes only when the app reports this commit.
 
-            sleep 8
+            EXPECTED="$(git rev-parse HEAD | cut -c1-8)"
+            RUNNING=""
+
+            for _ in $(seq 1 60); do
+              RUNNING="$(curl -s --max-time 5 "$APP_URL/version" | grep -o '"commit":"[^"]*"' | cut -d'"' -f4 || true)"
+              [ "$RUNNING" = "$EXPECTED" ] && break
+              sleep 2
+            done
 
             echo "📊 PM2 Status"
 
-            pm2 status
-
-            if curl -sf -o /dev/null --max-time 5 http://127.0.0.1:4003/; then
-              echo "✅ App is responding on 4003"
-            else
-              echo "❌ App NOT responding on 4003 — recent logs follow"
-            fi
+            "$PM2" status
 
             echo "🩺 Recent app logs (stdout + stderr)"
 
-            pm2 logs 18 --lines 60 --nostream || true
+            "$PM2" logs "$APP_NAME" --lines 60 --nostream || true
 
-            echo "✅ Deployment completed"
+            if [ "$RUNNING" != "$EXPECTED" ]; then
+              echo "❌ Expected commit $EXPECTED on $APP_URL, found ${RUNNING:-no answer}"
+              exit 1
+            fi
+
+            APP_PID="$("$PM2" pid "$APP_NAME" | tail -n 1)"
+            APP_NODE="$("/proc/$APP_PID/exe" --version 2>/dev/null || true)"
+
+            case "$APP_NODE" in
+              v24.*) ;;
+              *) echo "⚠️ The app runs on ${APP_NODE:-an unknown Node version}, not Node 24: recreate its PM2 process under Node 24" ;;
+            esac
+
+            echo "✅ Deployment completed: $EXPECTED is running"

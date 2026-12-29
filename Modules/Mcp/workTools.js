@@ -207,10 +207,10 @@ const TOOLS = [
             const all = await work.pageCommentsOf(ctx.companyId, ctx.userId, page._id);
             if (!all) return { ...NO_PAGE };
             const slice = ({ skip, limit }) => all.slice(skip, skip + limit).map(pageCommentRow);
-            const { rows, nextCursor } = v2.enabled()
+            const paged = v2.enabled()
                 ? await cursor.page(ctx, 'page.comments.list', args, slice)
                 : { rows: slice({ skip: 0, limit: cursor.pageSize(args.limit) }) };
-            return { pageId: String(page._id), comments: rows, ...(nextCursor ? { nextCursor } : {}) };
+            return { pageId: String(page._id), comments: paged.rows, ...cursor.links(paged) };
         },
     },
     {

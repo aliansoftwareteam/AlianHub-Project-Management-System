@@ -1,8 +1,14 @@
 <template>
     <div class="epic-picker d-flex align-items-center">
         <span class="epic-picker__label">{{ $t('Projects.epics') }}</span>
-        <span class="position-re">
-            <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm epic-picker__current" :class="{ 'is-set': currentEpic }" :aria-expanded="isOpen ? 'true' : 'false'" @click.stop="toggleOpen">
+        <span v-if="!canEdit" class="epic-picker__fixed">
+            <template v-if="currentEpic">
+                <span class="epic-picker__dot" :style="dotStyle(currentEpic)"></span>{{ currentEpic.name }}
+            </template>
+            <span v-else class="ah-muted">{{ $t('Epics.no_epic') }}</span>
+        </span>
+        <span v-else class="position-re">
+            <button ref="trigger" type="button" class="ah-btn ah-btn--ghost ah-btn--sm epic-picker__current" :class="{ 'is-set': currentEpic }" :aria-expanded="isOpen ? 'true' : 'false'" @click.stop="toggleOpen">
                 <template v-if="currentEpic">
                     <span class="epic-picker__dot" :style="dotStyle(currentEpic)"></span>{{ currentEpic.name }}
                 </template>
@@ -10,52 +16,91 @@
             </button>
             <span v-if="isOpen" class="epic-picker__overlay" @click.stop="isOpen = false"></span>
             <div v-if="isOpen" class="epic-picker__panel">
-                <div
+                <button
                     v-for="epic in epics"
                     :key="'pick-epic-'+epic._id"
-                    class="d-flex align-items-center cursor-pointer epic-picker__row font-size-13"
-                    :class="{'epic-picker__row--active': String(task.epicId) === String(epic._id)}"
+                    type="button"
+                    class="epic-picker__row"
+                    :class="{'epic-picker__row--active': currentId === String(epic._id)}"
+                    :aria-pressed="currentId === String(epic._id) ? 'true' : 'false'"
                     @click="assign(epic._id)"
                 >
                     <span class="epic-picker__dot" :style="dotStyle(epic)"></span>
                     <span class="epic-picker__name">{{ epic.name }}</span>
-                </div>
-                <div v-if="task.epicId" class="cursor-pointer epic-picker__row epic-picker__row--danger font-size-13" @click="assign(null)">
+                </button>
+                <button v-if="currentId" type="button" class="epic-picker__row epic-picker__row--danger" @click="assign(null)">
                     {{ $t('Projects.remove_from_epic') }}
-                </div>
-                <div v-if="!epics.length" class="ah-muted font-size-12 epic-picker__row">{{ $t('Projects.no_epics') }}</div>
+                </button>
+                <div v-if="!epics.length" class="ah-muted epic-picker__row epic-picker__row--empty">{{ $t('Projects.no_epics') }}</div>
             </div>
         </span>
     </div>
 </template>
 
 <script setup>
-// PACKAGES
-import { computed, defineProps, inject, ref } from "vue";
-
-// UTILS
+import { computed, defineProps, inject, ref, watch } from "vue";
+import { useToast } from "vue-toast-notification";
+import { useI18n } from "vue-i18n";
 import { apiRequest } from '@/services';
 import { useGetterFunctions } from "@/composable";
+import { useEscapeLayer } from "@/composable/useEscapeLayer";
+import { useEpicsChanged } from './epicsChanged';
 
 const { getUser } = useGetterFunctions();
 const userId = inject('$userId');
+const $toast = useToast();
+const { t } = useI18n();
+const assignFailed = (response) => $toast.error(response?.data?.statusText || t('Epics.assign_failed'), { position: 'top-right' });
 
 const props = defineProps({
     task: {
         type: Object,
         required: true
-    }
+    },
+    canEdit: { type: Boolean, default: false }
 });
 
 const isOpen = ref(false);
+const trigger = ref(null);
 const epics = ref([]);
 const localEpicId = ref(null);
 const loadedFor = ref('');
+const archivedEpic = ref(null);
 
-const currentEpic = computed(() => {
+const currentId = computed(() => {
     const id = localEpicId.value !== null ? localEpicId.value : props.task.epicId;
-    if (!id) return null;
-    return epics.value.find((epic) => String(epic._id) === String(id)) || null;
+    return id ? String(id) : '';
+});
+
+/* The list holds live epics only, so a task in an archived epic shows that epic's name from a read of its own. */
+const currentEpic = computed(() => {
+    if (!currentId.value) return null;
+    return epics.value.find((epic) => String(epic._id) === currentId.value)
+        || (archivedEpic.value && String(archivedEpic.value._id) === currentId.value ? archivedEpic.value : null);
+});
+
+// A deleted epic answers 404 for good; without this every reload of the list would ask for it again.
+const goneIds = new Set();
+
+function fetchOutsideEpic() {
+    const id = currentId.value;
+    if (!id || !loadedFor.value || goneIds.has(id) || epics.value.some((epic) => String(epic._id) === id)) return;
+    if (archivedEpic.value && String(archivedEpic.value._id) === id) return;
+    apiRequest('get', `/api/v2/epics/${id}`)
+    .then((response) => {
+        if (response.data?.status && id === currentId.value) archivedEpic.value = response.data.data;
+    })
+    .catch((error) => {
+        if (error?.response?.status === 404) goneIds.add(id);
+        else console.error('ERROR in fetch epic: ', error);
+    });
+}
+
+watch([currentId, epics], fetchOutsideEpic);
+
+useEscapeLayer(isOpen, () => {
+    isOpen.value = false;
+    trigger.value?.focus();
 });
 
 const dotStyle = (epic) => (epic.color ? { '--epic-dot': epic.color } : null);
@@ -80,6 +125,7 @@ function fetchEpics() {
 
 function assign(epicId) {
     isOpen.value = false;
+    trigger.value?.focus();
     const user = getUser(userId.value);
     apiRequest('post', '/api/v2/epics/assign', {
         taskId: props.task._id,
@@ -88,14 +134,21 @@ function assign(epicId) {
     }).then((response) => {
         if (response.data?.status) {
             localEpicId.value = epicId || '';
+        } else {
+            assignFailed(response);
         }
-    }).catch((error) => console.error('ERROR in assign epic: ', error));
+    }).catch((error) => assignFailed(error?.response));
 }
 
 // Seed the epic list early so the current epic name renders without opening.
 if (props.task?.ProjectID) {
     fetchEpics();
 }
+
+useEpicsChanged(() => loadedFor.value, fetchEpics);
+
+// Someone else may move the task to another epic after this tab's own pick.
+watch(() => props.task?.epicId, () => { localEpicId.value = null; });
 </script>
 
 <style scoped>
@@ -131,7 +184,23 @@ if (props.task?.ProjectID) {
     box-shadow: var(--shadow-pop);
     padding: 4px 0;
 }
-.epic-picker__row { padding: 7px 12px; min-width: 0; }
+.epic-picker__fixed { display: inline-flex; align-items: center; min-width: 0; color: var(--ink); font-size: var(--fs-md); }
+.epic-picker__row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    padding: 7px 12px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    font-size: var(--fs-md);
+    text-align: left;
+    cursor: pointer;
+}
+.epic-picker__row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.epic-picker__row--empty { font-size: var(--fs-sm); cursor: default; }
 .epic-picker__row:hover { background: var(--surface-hover); }
 .epic-picker__row--active { background: var(--brand-tint); }
 .epic-picker__row--danger { color: var(--danger); }

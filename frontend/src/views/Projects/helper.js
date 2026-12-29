@@ -14,9 +14,12 @@ import { assigneeCondition, assigneeGroups, dueDateBuckets, dueDateCondition, re
 import { customFieldGroups, customFieldIdOf, customGroupUpdate, needsProjectRange, numberRangeStages, rangeFromRows } from "./composables/customFieldQuery";
 import { activeMemberIds } from "@/plugins/customFieldView/fieldTypes/people";
 import { flatTasks } from "./composables/projectCustomFields";
-import { AGENT_WORK_GROUP } from "@viewSettings";
+import { AGENT_WORK_GROUP, EPIC_GROUP } from "@viewSettings";
 import { agentWorkIn } from "./composables/agentWork";
 import { agentWorkGroups } from "./composables/agentWorkQuery";
+import { epicGroups, epicOfDrop } from "./composables/epicGroups";
+import { projectEpics } from "@/components/molecules/Epics/projectEpics";
+import { assignRefusal, assignTaskToEpic } from "@/components/molecules/Epics/epicAssign";
 
 /* The bands of a number group are cut from the project's own values; if the range cannot be read, the loaded tasks stand in. */
 const projectNumberRange = (def, projectId) => apiRequest("post", `${env.TASK}/find`, { findQuery: numberRangeStages(def, projectId) })
@@ -492,8 +495,18 @@ export function useUpdateTasks(project) {
         return taskClass.updateTaskCustomField({ companyId: companyId.value, taskId: task._id, customFieldId: updateDetail._id, updateDetail, taskObj: task });
     }
 
+    function updateEpicGroup(task, group) {
+        const epicId = epicOfDrop(group);
+        if (epicId === undefined) return Promise.reject(new Error("This group cannot take a dropped task"));
+        return assignTaskToEpic(task._id, epicId).catch((error) => {
+            $toast.error(assignRefusal(error) || t("Toast.something_went_wrong"), { position: "top-right" });
+            throw error;
+        });
+    }
+
     function updateTaskByGroup(task, updateTo, groupType, assigneeType = null ,isUpdateTask = true) {
         if (customFieldIdOf(groupType)) return updateCustomFieldGroup(task, updateTo).then(() => true);
+        if (groupType === EPIC_GROUP) return updateEpicGroup(task, updateTo).then(() => true);
         return new Promise((resolve, reject) => {
             try {
                 if(groupType === undefined || groupType === null) return reject(new Error(`No group type found`));
@@ -785,6 +798,7 @@ export function taskListHelper() {
     const expandedSprint = ref("");
     const priorities = computed(() => getters["settings/companyPriority"])
     const project = inject('selectedProject');
+    const epics = projectEpics();
     const permit = checkPermission("task.show_tasks",project?.value?.isGlobalPermission);
     function getSprintTasks({projectId, sprintId, item, fetchNew = false, projectData ,indexName,parentId = '',groupType,resetTable,skip,firstPageOnly = false}) {
         return new Promise((resolve, reject) => {
@@ -983,6 +997,14 @@ export function taskListHelper() {
             } else if(type === AGENT_WORK_GROUP) {
                 indexKey.value = "groupByStatusIndex";
                 arr = agentWorkGroups(agentWorkIn(project._id), t("AgentWork.group_none"));
+
+                sprints.forEach((sprint, index) => {
+                    sprint.isExpanded = false;
+                    sprint.items = arr.map((x) => ({ ...x, key: `${index}_${x.searchKey}_${x.searchValue}`, tasksArray: tasks }));
+                })
+            } else if(type === EPIC_GROUP) {
+                indexKey.value = "groupByStatusIndex";
+                arr = epicGroups({ live: epics.live.value, archived: epics.archived.value }, t);
 
                 sprints.forEach((sprint, index) => {
                     sprint.isExpanded = false;

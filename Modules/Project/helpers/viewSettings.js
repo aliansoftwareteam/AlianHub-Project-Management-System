@@ -4,13 +4,15 @@
 
 /* "Who is working": the groups come from the agents at work when the view is open, so only the choice is stored. */
 const AGENT_WORK_GROUP = 'agentWork';
-const GROUP_BY = [0, 1, 2, 3, AGENT_WORK_GROUP];
+const EPIC_GROUP = 'epic';
+const GROUP_BY = [0, 1, 2, 3, AGENT_WORK_GROUP, EPIC_GROUP];
 const CUSTOM_GROUP = /^cf:[a-f0-9]{24}$/i;
 const DONE_BY = ['all', 'human', 'agent', 'mixed', 'unchecked'];
 const SUBTASKS = ['collapsed', 'expanded'];
 const WORKLOAD_UNITS = ['hours', 'points', 'count'];
 const VIEW_DENSITIES = Object.freeze(['comfortable', 'compact']);
-const FILTER_TYPES = ['array', 'string', 'date', 'object', 'arrayOfObject', 'custom'];
+const FILTER_TYPES = ['array', 'string', 'date', 'object', 'arrayOfObject', 'custom', 'epic'];
+const EPIC_FIELD = 'epicId';
 const CUSTOM_FIELD_TYPES = ['dropdown', 'checkbox', 'date', 'number', 'money', 'text', 'textarea', 'email', 'phone', 'people', 'url', 'rating', 'progress', 'files', 'relationship', 'voting'];
 const CUSTOM_VALUE = /^customField\.([a-f0-9]{24})\.fieldValue$/i;
 const COMPARISONS = [':', ':!=', ':>', ':<', ':=', ':~', ':set', ':empty', ':has', ':mine'];
@@ -59,6 +61,7 @@ const cleanFilterRow = (row) => {
     const custom = row.name.type === 'custom';
     const fieldId = CUSTOM_VALUE.exec(String(filterOn))?.[1];
     if (custom && (!fieldId || field !== `customField.${fieldId}` || !CUSTOM_FIELD_TYPES.includes(row.name.fieldType))) return null;
+    if (row.name.type === 'epic' && (field !== EPIC_FIELD || filterOn !== EPIC_FIELD)) return null;
     const values = (Array.isArray(row.values) ? row.values : []).slice(0, LIMITS.values).map(scalar).filter((v) => v !== undefined);
     if (!values.length) return null;
     return {
@@ -120,4 +123,4 @@ const printable = (value) => [...value].filter((char) => char.charCodeAt(0) >= 3
 
 const cleanViewTitle = (raw) => printable(text(raw, LIMITS.title * 4)).trim().slice(0, LIMITS.title);
 
-module.exports = { DEFAULT_VIEW_SETTINGS, VIEW_DENSITIES, AGENT_WORK_GROUP, LIMITS, isPlainObject, cleanViewSettings, cleanViewTitle, cleanFilterRow };
+module.exports = { DEFAULT_VIEW_SETTINGS, VIEW_DENSITIES, AGENT_WORK_GROUP, EPIC_GROUP, LIMITS, isPlainObject, cleanViewSettings, cleanViewTitle, cleanFilterRow };

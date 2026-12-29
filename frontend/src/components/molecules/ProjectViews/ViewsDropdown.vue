@@ -127,7 +127,9 @@ const descriptions = {
     MapView: 'map_view',
     ProjectDashboard: 'dashboard_view',
     DocsView: 'docs_view',
-    FormsView: 'forms_view'
+    FormsView: 'forms_view',
+    EpicsView: 'epics_view',
+    BacklogView: 'backlog_view'
 }
 const companyId = inject('$companyId')
 const userId = inject('$userId')

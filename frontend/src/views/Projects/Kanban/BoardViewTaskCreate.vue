@@ -134,15 +134,20 @@
     import taskClass from "@/utils/TaskOperations"
     import { useValidation } from "@/composable/Validation";
     import { useToast } from "vue-toast-notification";
+    import { useTextToast } from "@/composable/useTextToast";
+    import { placeRefusalReason } from "@/views/Projects/composables/taskDepth";
     import { useI18n } from "vue-i18n";
     import { folderPathLabel } from "@/utils/folderTree";
     import { maskOf } from "@/utils/iconMask";
     import { defaultStatus } from "@/components/organisms/QuickCreateTask/quickCreateTask";
+    import { epicOfDrop } from "@/views/Projects/composables/epicGroups";
+    import { assignRefusal, assignTaskToEpic } from "@/components/molecules/Epics/epicAssign";
     const { t } = useI18n();
     const caretIcon = require("@/assets/images/table_arrow.png");
     const closeIcon = require("@/assets/images/crossBoardTaskIcon.png");
     const companyId = inject("$companyId");
     const $toast = useToast()
+    const $textToast = useTextToast();
     const {getUser} = useGetterFunctions()
     const userId = inject("$userId")
     const {getters,commit} = useStore();
@@ -338,7 +343,8 @@
                         }
                         if (props.taskId === "") {
                             obj[props.data.indexName] = -999999999999999
-                            if (!(props.data.searchKey === "AssigneeUserId" && props.data.searchValue === "[]")) {
+                            // An epic is set by its own route, which checks the epic, keeps its counts and tells the project.
+                            if (!(props.data.searchKey === "AssigneeUserId" && props.data.searchValue === "[]") && !props.data.epicGroup) {
                                 if (props.data.searchKey === "DueDate" && props.data.searchValue !== 0) {
                                     obj[props.data.searchKey] = new Date(props.data.searchValue * 1000)
                                 } else {
@@ -357,14 +363,18 @@
                         if (props.taskId === "") {
                             indexObj = {
                                 indexName: props.data.indexName,
-                                searchKey: props.data.searchKey,
-                                searchValue: props.data.searchValue,
+                                searchKey: props.data.epicGroup ? "statusKey" : props.data.searchKey,
+                                searchValue: props.data.epicGroup ? status.value.key : props.data.searchValue,
                             }
                         }
                         resetTaskFields();
                         taskClass.create({ data: obj, user: userData, projectData, indexObj, groupBy: props.groupValue })
                             .then((res) => {
                                 if (res.status) {
+                                    const epicId = props.taskId === "" && epicOfDrop(props.data);
+                                    if (epicId && res.id) {
+                                        assignTaskToEpic(res.id, epicId).catch((error) => $toast.error(assignRefusal(error) || t("Toast.something_went_wrong"), { position: "top-right" }));
+                                    }
                                     let sprint = {};
                                     if (selectedSprint.value.folderId) {
                                         sprint = project.value?.sprintsfolders?.[selectedSprint.value.folderId]?.sprintsObj?.[selectedSprint.value.id];
@@ -382,6 +392,7 @@
                             })
                             .catch((error) => {
                                 console.error("ERROR in create task: ", error);
+                                $textToast.error(placeRefusalReason(error) || t("Toast.something_went_wrong"), { position: "top-right" });
                             })
                     } else {
                         $toast.error(t('Toast.create_task_plan_limit_message').replace('TASK_SPRINT', selectedSprint.value.name), { position: "top-right" });

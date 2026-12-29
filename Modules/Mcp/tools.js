@@ -36,6 +36,7 @@ const { searchFilters } = require('./searchFilters');
 const { clientMessage } = require('./clientError');
 const dates = require('./dates');
 const pdfTools = require('./pdfTools');
+const toolApps = require('./toolApps');
 
 const str = (v, max = 500) => String(v === undefined || v === null ? '' : v).slice(0, max);
 const clampLimit = (v, def = 10, max = 50) => Math.min(Math.max(parseInt(v, 10) || def, 1), max);
@@ -54,12 +55,11 @@ const shown = async (ctx, rows) => {
 };
 
 const taskPage = async (ctx, tool, args, filter, sort, row = taskRow) => {
-    const { rows, nextCursor } = await cursor.page(ctx, tool, args, ({ skip, limit }) => MongoDbCrudOpration(ctx.companyId, {
+    const paged = await cursor.page(ctx, tool, args, ({ skip, limit }) => MongoDbCrudOpration(ctx.companyId, {
         type: SCHEMA_TYPE.TASKS, data: [filter, null, { sort, skip, limit }],
     }, 'find'));
-    await shown(ctx, rows);
-    const tasks = await names.forTasks(ctx, rows, row);
-    return nextCursor ? { tasks, nextCursor } : { tasks };
+    await shown(ctx, paged.rows);
+    return { tasks: await names.forTasks(ctx, paged.rows, row), ...cursor.links(paged) };
 };
 
 const briefWithNames = async (ctx, brief) => {
@@ -289,9 +289,9 @@ const SEARCH_BY_LIST = 'Finds tasks the person can open, by text, status, projec
 const SEARCH_FOR_PLANNING = 'Finds tasks the person can open, by text, status, project, list, assignee or due date. Each task shows its assignees, dates, estimate, subtask count and the tasks above it. Changes nothing.';
 const SEARCH_FOR_PLANNING_BY_LIST = 'Finds tasks the person can open, by text, status, project, list, assignee, due date, tag, priority or a custom field\'s value. Each task shows its assignees, dates, estimate, subtask count and the tasks above it. Changes nothing.';
 
-const offered = () => [...TOOLS, ...FLAGGED_TOOLS.filter((t) => registry.has(t.action)), ...dataTools.offered(), ...screenTools.offered(), ...intentTools.offered(), ...contextTools.offered(), ...manageTools.offered(), ...workTools.offered(), ...connectorTools.offered(), ...sessionTools.offered(), ...(pdfTools.enabled() ? pdfTools.TOOLS : [])];
+const offered = () => [...TOOLS, ...FLAGGED_TOOLS.filter((t) => registry.has(t.action)), ...dataTools.offered(), ...screenTools.offered(), ...intentTools.offered(), ...contextTools.offered(), ...manageTools.offered(), ...workTools.offered(), ...connectorTools.offered(), ...sessionTools.offered(), ...(pdfTools.enabled() ? pdfTools.TOOLS : []), ...toolApps.offered()];
 
-const registered = () => [...TOOLS, ...FLAGGED_TOOLS, ...dataTools.TOOLS, ...screenTools.TOOLS, ...intentTools.TOOLS, ...contextTools.TOOLS, ...manageTools.TOOLS, ...Object.values(manageTools.VARIANTS), ...workTools.TOOLS, ...connectorTools.TOOLS, ...sessionTools.TOOLS, ...pdfTools.TOOLS];
+const registered = () => [...TOOLS, ...FLAGGED_TOOLS, ...dataTools.TOOLS, ...screenTools.TOOLS, ...intentTools.TOOLS, ...contextTools.TOOLS, ...manageTools.TOOLS, ...Object.values(manageTools.VARIANTS), ...workTools.TOOLS, ...connectorTools.TOOLS, ...sessionTools.TOOLS, ...pdfTools.TOOLS, ...toolApps.TOOLS];
 
 /* A tool that needs a grant, or a scope a person gives only by name, is one only a caller holding it lists or runs. */
 const holdsOptIn = (ctx, tool) => !tool.optIn || scopes.grantedScopes(ctx && ctx.token).includes(tool.optIn);
@@ -315,7 +315,7 @@ const toolsFor = (ctx) => offered().filter((tool) => holdsGrantFor(ctx, tool)).m
 const toolNames = () => offered().map((t) => t.name);
 
 const PAGE_INPUT = Object.freeze({
-    cursor: { type: 'string', description: 'The nextCursor from the previous page, to get the next page' },
+    cursor: { type: 'string', description: 'The nextCursor of a page, to get the page after it, or its prevCursor, to get the page before it' },
     limit: { type: 'integer', description: `How many to return: ${cursor.PAGE_DEFAULT} unless you ask for another number, and at most ${cursor.PAGE_MAX}` },
 });
 

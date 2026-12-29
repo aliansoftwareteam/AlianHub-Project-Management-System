@@ -60,6 +60,7 @@ const sseEmitter = require('./sseEmitter');
 const executeAgents = require('./executeAgents');
 const planViews = require('./planViews');
 const planDashboard = require('./planDashboard');
+const { SORT_STEP } = require('../Epics/helpers/epicRules');
 const { taskCreatedHistoryMessage, projectCreatedHistoryMessage, projectCreatedNoticeMessage } = require('./historyMessages');
 
 // Concurrency cap for fire-and-forget AI estimates after bulk task insert —
@@ -1393,7 +1394,7 @@ async function applyEpics({ companyId, epics, projectId, userData, tasksPlan }) 
     const map = new Map();
     if (!Array.isArray(epics) || !epics.length) return map;
     const counts = countTasksByEpicRef(tasksPlan);
-    for (const e of epics) {
+    for (const [at, e] of epics.entries()) {
         if (!e || !e.name || !e.ref) continue;
         try {
             const created = await MongoDbCrudOpration(companyId, {
@@ -1411,6 +1412,7 @@ async function applyEpics({ companyId, epics, projectId, userData, tasksPlan }) 
                     createdBy: userData && userData.id ? String(userData.id) : '',
                     taskCount: counts[String(e.ref)] || 0,
                     completedCount: 0,
+                    sortIndex: at * SORT_STEP,
                     deletedStatusKey: 0,
                 },
             }, 'save');

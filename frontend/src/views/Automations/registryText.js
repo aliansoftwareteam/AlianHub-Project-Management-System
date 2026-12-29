@@ -3,10 +3,12 @@
 const TRIGGERS = {
     'task.due_date_passed': { label: 'Automations.trigger_due_date_passed', help: 'Automations.trigger_due_date_passed_help' },
     'task.subtasks_all_done': { label: 'Automations.trigger_subtasks_all_done', help: 'Automations.trigger_subtasks_all_done_help' },
+    'task.epic_tasks_all_done': { label: 'Automations.trigger_epic_tasks_all_done', help: 'Automations.trigger_epic_tasks_all_done_help' },
 };
 
 const ACTIONS = {
     notify: { label: 'Automations.action_notify', help: 'Automations.action_notify_help' },
+    set_epic_status: { label: 'Automations.action_set_epic_status', help: 'Automations.action_set_epic_status_help' },
 };
 
 /* A field the builder draws with its own editor is named as that editor names it. */
@@ -17,6 +19,7 @@ const FIELDS = {
     'notify.recipients': 'Automations.notify_recipients',
     'notify.message': 'Automations.notify_message',
     'notify.includeActor': 'Automations.notify_include_actor',
+    'set_epic_status.status': 'Automations.epic_status',
 };
 
 const labelOf = (known, entry, t) => (entry && known[entry.key] ? t(known[entry.key].label) : (entry && entry.label) || '');

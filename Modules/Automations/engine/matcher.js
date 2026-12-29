@@ -5,6 +5,7 @@ const { acrossServers } = require('../../../Config/cache/acrossServers');
 const { evaluate } = require('./expression');
 const statusConditions = require('../helpers/statusConditions');
 const { loadStatuses } = require('../helpers/projectStatuses');
+const { usesField, epicStatusOf } = require('../helpers/epicStatus');
 
 // Which rules care about this event.
 //
@@ -104,12 +105,19 @@ const acceptsActor = (rule, envelope) => {
     return rule.reactToAutomation === true;
 };
 
+const withEpicStatus = async (companyId, ctx, conditions) => (usesField(conditions, 'epicStatus')
+    ? { ...ctx, task: { ...ctx.task, epicStatus: await epicStatusOf(companyId, ctx.task.epicId) } }
+    : ctx);
+
 async function match(companyId, envelope) {
     const byTrigger = await loadRules(companyId);
     const candidates = byTrigger.get(envelope.type) || [];
     if (!candidates.length) return [];
 
     const ctx = contextFor(envelope);
+    if (candidates.some((rule) => usesField(rule.conditions, 'epicStatus'))) {
+        ctx.task = { ...ctx.task, epicStatus: await epicStatusOf(companyId, ctx.task.epicId) };
+    }
     return candidates.filter((rule) => {
         if (!inScope(rule, envelope)) return false;
         if (!acceptsActor(rule, envelope)) return false;
@@ -123,4 +131,4 @@ async function match(companyId, envelope) {
     });
 }
 
-module.exports = { match, rulesFor, invalidate, invalidateAll, contextFor, inScope, acceptsActor, indexRules, CACHE_TTL_MS };
+module.exports = { match, rulesFor, invalidate, invalidateAll, contextFor, withEpicStatus, inScope, acceptsActor, indexRules, CACHE_TTL_MS };

@@ -104,7 +104,8 @@
                         </dd>
                     </div>
                 </dl>
-                <div v-if="isTiming || showSplitBadge || cardPoints !== null" class="card-meta">
+                <div v-if="isTiming || showSplitBadge || cardPoints !== null || cardShowsEpic" class="card-meta">
+                    <TaskColumnCell v-if="cardShowsEpic" class="card-epic" :column="EPIC_CARD_FIELD" :task="element" />
                     <span v-if="cardPoints !== null" class="card-points" :title="$t('ViewColumns.col_points')">{{ $t('ViewColumns.points_total', { n: cardPoints }) }}</span>
                     <span v-if="isTiming" class="card-timer">● {{ timerClock }}</span>
                     <ProvenanceBadge v-if="showSplitBadge" :task="element" />
@@ -222,6 +223,8 @@
     import { useRoute, useRouter } from "vue-router"
     import { openTask } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';
     import ProvenanceBadge from '@/components/molecules/Provenance/ProvenanceBadge.vue';
+    import TaskColumnCell from '@/views/Projects/components/columns/TaskColumnCell.vue';
+    import { projectEpics } from '@/components/molecules/Epics/projectEpics';
     import { taskPoints } from '@/views/Projects/composables/taskPoints';
     import { shownFieldValues } from '@/views/Projects/composables/projectCustomFields';
     import { fieldTypeUi, taskPropFor } from '@/plugins/customFieldView/fieldTypes';
@@ -355,6 +358,9 @@
      * The full badge stays on the list row and in the task detail. */
     const showSplitBadge = computed(() => isAgentWork(element.value));
     const cardFields = inject("boardCardFields", null);
+    const EPIC_CARD_FIELD = { id: "epic" };
+    const boardEpics = projectEpics();
+    const cardShowsEpic = computed(() => Boolean(element.value?.epicId && cardFields?.value?.some((field) => field.id === "epic") && boardEpics.byId.value.has(String(element.value.epicId))));
     const cardPoints = computed(() => (cardFields?.value?.some((field) => field.id === "points") ? taskPoints(element.value) : null));
     const fieldTasks = inject("boardFieldTasks", ref([]));
     const dateFormat = inject("$dateFormat", ref("DD/MM/YYYY"));

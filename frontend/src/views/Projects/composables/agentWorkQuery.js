@@ -40,7 +40,8 @@ const namesAgent = (group) => Boolean(group?.agentWork && !group.noAgent);
 
 /* The groups are built from every task an agent holds in the project, and the rows come through this viewer's own
  * task query (a role may show them only their own tasks, or none). `count` is what that query brought: a group
- * with nothing in it would only tell them which agent is at work on tasks they are not shown. */
-const drawsGroup = (group, count) => !namesAgent(group) || Number(count) > 0;
+ * with nothing in it would only tell them which agent is at work on tasks they are not shown. A group marked
+ * `hideEmpty` (an archived epic) is drawn only for the rows it holds too. */
+const drawsGroup = (group, count) => !(namesAgent(group) || group?.hideEmpty) || Number(count) > 0;
 
 module.exports = { agentWorkMatch, noAgentWorkMatch, agentWorkGroups, inAgentWorkGroup, namesAgent, drawsGroup };

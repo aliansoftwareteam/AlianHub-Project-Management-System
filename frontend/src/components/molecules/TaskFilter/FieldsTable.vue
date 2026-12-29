@@ -76,6 +76,7 @@
                                     <span v-if="item.name.value === 'Task_Leader'"  class="filter-dropdownmobile-title">{{$t('PlaceHolder.Select')}} {{$t('ProjectDetails.reporter')}}</span>
                                     <span v-if="item.name.value === 'tagsArray'"  class="filter-dropdownmobile-title">{{$t('PlaceHolder.Select')}} {{$t('Projects.tags')}}</span>
                                     <span v-if="item.name.value === 'AssigneeUserId'"  class="filter-dropdownmobile-title">{{$t('PlaceHolder.Select')}} {{$t('Projects.Assignee')}}</span>
+                                    <span v-if="item.name.value === EPIC_FIELD" class="filter-dropdownmobile-title">{{$t('PlaceHolder.Select')}} {{$t('Epics.epic')}}</span>
                                 <span class="done" @click="$refs.fieldOptionsRef[index].click()">{{$t('Home.Done')}}</span>
                             </div>
                         </template>
@@ -138,6 +139,15 @@
                                             <span v-else>
                                                 <div class="team-default-color1" :style="{'background-color': option.teamColor.bgColor}"> <span :style="{'color': option.teamColor.color}">{{ option.name.charAt(0) }}</span></div>
                                             </span>
+                                        </span>
+                                    </span>
+                                    <span v-if="item.displayData.length > numberOfItem" class="fields-table-font-size-12 mr-5-px span-count">+{{ item.displayData.length - numberOfItem}}</span>
+                                </div>
+                                <div class="d-flex align-items-center" v-if="item.name.value === EPIC_FIELD">
+                                    <span v-for="(option, i) in item.displayData" :key="i">
+                                        <span v-if="i < numberOfItem" class="d-flex align-items-center ft-epic">
+                                            <span v-if="!option.none" class="ft-epic__dot" :style="epicDot(option)"></span>
+                                            <span class="ft-epic__name" :class="{'ft-epic__name--none': option.none, 'fields-table-font-size-12' : clientWidth > 767 , 'fields-table-font-size-14' : clientWidth <= 767 }" :title="option.name">{{ option.name }}</span>
                                         </span>
                                     </span>
                                     <span v-if="item.displayData.length > numberOfItem" class="fields-table-font-size-12 mr-5-px span-count">+{{ item.displayData.length - numberOfItem}}</span>
@@ -312,6 +322,27 @@
                                     </div>
                                     <div v-else class="fields-table-font-size-13 tf-muted p-10px">{{$t('Filters.no_data_found')}}</div>
                                 </div>
+                                <div v-if="item.name.value === EPIC_FIELD" :class="{'width-250-px': clientWidth > 767, 'w-100' : clientWidth <= 767}">
+                                    <label :for="'selectAll'+index" class="cursor-pointer d-flex align-items-center label-all" v-if="epicsMatching.length">
+                                        <div class="d-flex align-items-center check__component-wrapper">
+                                            <CheckboxComponent :id="'selectAll'+index" v-model="item.isAllChecked" :value="item.isAllChecked" @click="allSelect(item)"/>
+                                            <span class="ml-5-px" :class="{'fields-table-font-size-12 tf-link' : clientWidth > 767 , 'fields-table-font-size-16' : clientWidth <= 767 }">{{$t('Filters.select_all')}}</span>
+                                        </div>
+                                    </label>
+                                    <div class="p-10px pb-0px w-100">
+                                        <InputText v-model="search" :place-holder="$t('PlaceHolder.search')" type="text" :isOutline="false" />
+                                    </div>
+                                    <div class="checkbox-dropdown-wrapper">
+                                        <div v-for="(option, i) in epicsMatching" :key="option.finalValue" class="dropdown-item checkbox-dropdown" :class="{'border-radius-6-px' : clientWidth > 767 , 'border-radius-8-px' : clientWidth <= 767}">
+                                            <label :for="'epic'+i" class="cursor-pointer d-flex align-items-center lebel-items fields-table-font-size-14 ft-epic">
+                                                <CheckboxComponent :id="'epic'+i" :value="option.finalValue" v-model="item.values" @change="handleChecked(item)"/>
+                                                <span class="ft-epic__dot" :class="{'ft-epic__dot--none': option.none}" :style="epicDot(option)"></span>
+                                                <span class="ft-epic__name" :class="{'ft-epic__name--none': option.none, 'fields-table-font-size-14' : clientWidth > 767 , 'fields-table-font-size-16' : clientWidth <= 767 }" :title="option.name">{{ option.name }}</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div v-if="!epicsMatching.length" class="fields-table-font-size-13 tf-muted p-10px">{{$t('Filters.no_data_found')}}</div>
+                                </div>
                                 <div v-if="item.name.value === 'DueDate'" :class="{'width-211-px': clientWidth > 767, 'w-100' : clientWidth <= 767}">
                                     <div v-if="dueDateOptions.length">
                                         <div>
@@ -347,7 +378,7 @@
 </template>
 
 <script setup>
-import { defineProps, defineEmits, ref, inject, onMounted } from 'vue';
+import { computed, defineProps, defineEmits, ref, inject, onMounted } from 'vue';
 
 import CalenderCompo from '@/components/atom/CalenderCompo/CalenderCompo.vue';
 import CustomDropDown from '@/components/molecules/DropDown/CustomDropDown.vue';
@@ -358,6 +389,7 @@ import DropDownOption from '@/components/molecules/DropDownOption/DropDownOption
 import InputText from "@/components/atom/InputText/InputText.vue";
 import CustomFieldFilterValue from "@/components/molecules/TaskFilter/CustomFieldFilterValue.vue";
 import { comparisonsFor, needsValue } from "@/views/Projects/composables/customFieldQuery";
+import { EPIC_COMPARISONS, EPIC_FIELD, EPIC_FILTER_TYPE } from "@/views/Projects/composables/epicFilter";
 import { useI18n } from "vue-i18n";
 import { useGetterFunctions } from "@/composable";
 import { tagChipColors } from "@/utils/statusChipColors";
@@ -414,6 +446,10 @@ const props = defineProps({
         type: Array,
         default: () => []
     },
+    epicsArray: {
+        type: Array,
+        default: () => []
+    },
 });
 
 // Variables
@@ -424,7 +460,12 @@ const search = ref('');
 const { t } = useI18n();
 
 const customFieldOf = (name) => props.customFields.find((field) => `customField.${field._id}` === name?.value) || null;
-const keyLabel = (name) => (name?.type === 'custom' ? (customFieldOf(name)?.fieldTitle || name.name) : t(`Projects.${name?.name}`));
+const keyLabel = (name) => {
+    if (name?.type === 'custom') return customFieldOf(name)?.fieldTitle || name.name;
+    return name?.type === EPIC_FILTER_TYPE ? t('Epics.epic') : t(`Projects.${name?.name}`);
+};
+const epicsMatching = computed(() => props.epicsArray.filter((option) => option.name.toLowerCase().includes(search.value.toLowerCase())));
+const epicDot = (option) => (option.color ? { '--epic-dot': option.color } : null);
 
 onMounted(() => {
     let checkDueDateOption = props.inputs.find((x) => x.name.value === "DueDate");
@@ -437,7 +478,7 @@ onMounted(() => {
 })
 
 const userId = inject('$userId');
-const arrayKeys = ref(["statusKey", "Task_Priority", "Task_Leader", "tagsArray", "TaskTypeKey","AssigneeUserId","DueDate"]);
+const arrayKeys = ref(["statusKey", "Task_Priority", "Task_Leader", "tagsArray", "TaskTypeKey","AssigneeUserId","DueDate", EPIC_FIELD]);
 const numberOfItem = ref(2);
 const userDetails = ref(getUser(userId.value) ?? {});
 
@@ -473,6 +514,8 @@ const manageArray = (type) => {
     }
     else if(type === "DueDate") {
         arrayData = props.dueDateOptions
+    } else if (type === EPIC_FIELD) {
+        arrayData = props.epicsArray;
     }
 
     return arrayData;
@@ -524,6 +567,9 @@ const resetFields = (item) => {
             item.comparison = item.comparisonsData[0] || {};
             if (!needsValue(item.comparison.value)) item.values = [true];
             comparison.value = item.comparison;
+        } else if (item.name.type === EPIC_FILTER_TYPE) {
+            item.comparisonsData = EPIC_COMPARISONS.map((option) => ({ ...option }));
+            item.comparison = { ...EPIC_COMPARISONS[0] };
         } else if (arraykeys.includes(item.name.value)) {
             item.comparisonsData = [
                 { value: ':', name: "Is" },
@@ -636,6 +682,26 @@ function getFilteredOptions (comparison){
     padding: 4px 0 0 6px;
     display: block;
 }
+.ft-epic { min-width: 0; }
+.ft-epic__dot {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin: 0 6px;
+    border-radius: 50%;
+    background: var(--epic-dot, var(--agent));
+}
+.ft-epic__name {
+    min-width: 0;
+    max-width: 165px;
+    margin-right: 5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ft-epic__dot--none { background: none; }
+.ft-epic__name:first-child { margin-left: 6px; }
+.ft-epic__name--none { color: var(--ink-2); }
 </style>
 
 <style scoped>

@@ -50,6 +50,7 @@
                             :mainOptions="keysArray"
                             :dueDateOptions="dueDateOptions"
                             :customFields="customFieldDefs"
+                            :epicsArray="epicsArray"
                             @delete="deleteRow"
                         />
                     </div>
@@ -112,6 +113,8 @@ import { buildFilterQuery } from "@/composable/commonFunction";
 import { clearFilterSignal, VIEW_FILTER_ROWS } from "@/views/Projects/composables/taskFilterSignal";
 import { useProjectCustomFields } from "@/views/Projects/composables/projectCustomFields";
 import { comparisonsFor, customFilterOptions, needsValue } from "@/views/Projects/composables/customFieldQuery";
+import { EPIC_COMPARISONS, EPIC_FIELD, EPIC_FILTER_OPTION, epicFilterValues } from "@/views/Projects/composables/epicFilter";
+import { useProjectEpics } from "@/components/molecules/Epics/projectEpics";
 
 // Utils
 const { getUser } = useGetterFunctions();
@@ -171,7 +174,8 @@ const mainOptions = ref([
     { value: 'Task_Priority', name: "priority",type:'array',filterOn:'Task_Priority' },
     { value: 'Task_Leader', name: "created_by",type:'array',filterOn:'Task_Leader' },
     { value: 'TaskTypeKey', name: "task_type",type:'array',filterOn:'TaskTypeKey' },
-    { value: 'tagsArray', name: "tags",type:'array',filterOn:'tagsArray' }
+    { value: 'tagsArray', name: "tags",type:'array',filterOn:'tagsArray' },
+    { ...EPIC_FILTER_OPTION }
 ]);
 const dueDateOptions = ref(
     [
@@ -225,6 +229,15 @@ const tagsArray = computed(() => {
     return props.projectData?.tagsArray?.map((x) => {
         return { ...x, finalValue: x.uid, name: x.tagName }
     })?.sort((a, b) => a?.name.localeCompare(b?.name));
+});
+const onEpic = (row) => row?.name?.value === EPIC_FIELD;
+const projectEpics = useProjectEpics(() => inputs.value.some(onEpic));
+const epicsArray = computed(() => epicFilterValues({ live: projectEpics.live.value, archived: projectEpics.archived.value }, t));
+// A row of a saved view is loaded before the epics are read, so what it shows as picked is filled in when they arrive.
+watch(epicsArray, (options) => {
+    inputs.value.filter(onEpic).forEach((row) => {
+        row.displayData = options.filter((option) => row.values.includes(option.finalValue));
+    });
 });
 const prioritiesArray = computed(() => {
     return priorities?.value.map((x) => {
@@ -299,6 +312,8 @@ const handleUpdate = async (obj) => {
     }
     else if (type === "DueDate") {
         arrayData = dueDateOptions;
+    } else if (type === EPIC_FIELD) {
+        arrayData = epicsArray;
     }
     return arrayData;
 }
@@ -309,6 +324,7 @@ const handleUpdate = async (obj) => {
  */
 const manageComparisonArray = (key, name = {}) => {
     if (name.type === "custom") return comparisonsFor(name.fieldType);
+    if (key === EPIC_FIELD) return EPIC_COMPARISONS.map((option) => ({ ...option }));
     const arraykeys = ["statusKey", "Task_Priority", "Task_Leader", "TaskTypeKey", "tagsArray"];
     const dateKeys = ["DueDate"];
     let arrayData = [];
@@ -419,8 +435,10 @@ const applyFilter = (data) => {
         isEdit.value = true;
         selectedRow.value = data.item;
         queries = JSON.parse(JSON.stringify(data.item.filters));
-        queries.map(x => x.comparisonsData = manageComparisonArray(x.name.value, x.name));
-        queries.map(x => manageArray(x.name.value).value.filter(v => x.values.includes(v.finalValue)));
+        queries.forEach((x) => {
+            x.comparisonsData = manageComparisonArray(x.name.value, x.name);
+            x.displayData = (manageArray(x.name.value).value || []).filter(v => x.values.includes(v.finalValue));
+        });
         nextTick(() => {
             inputs.value = queries
         });

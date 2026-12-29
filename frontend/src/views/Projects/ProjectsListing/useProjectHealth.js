@@ -2,10 +2,9 @@ import { reactive } from "vue";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 import { i18n } from "@/locales/main";
+import { calendarDaysLeft } from "@/components/molecules/SprintScrum/sprintDates";
 
 const t = i18n.global.t;
-
-const DAY = 86400000;
 
 // projectId -> { loading, loaded, total, done, overdue, progressPct, sprint }
 const snapshots = reactive({});
@@ -36,7 +35,7 @@ export function sprintWindow(sprint) {
     const end = new Date(sprint.endDate).getTime();
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
     const now = Date.now();
-    const daysLeft = Math.max(0, Math.ceil((end - now) / DAY));
+    const daysLeft = Math.max(0, calendarDaysLeft(end, now));
     const elapsedPct = Math.min(100, Math.max(0, Math.round(((now - start) / (end - start)) * 100)));
     return { start, end, daysLeft, elapsedPct, over: now > end };
 }

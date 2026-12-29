@@ -23,7 +23,7 @@ vi.mock('vue-router', () => ({ useRoute: () => ({ name: 'Project', params: {} })
 
 import { useGroupByOptions } from '@/views/Projects/composables/groupByOptions';
 import ProjectFiltersToolbar from '@/views/Projects/components/ProjectFiltersToolbar.vue';
-import { AGENT_WORK_GROUP } from '@viewSettings';
+import { AGENT_WORK_GROUP, EPIC_GROUP } from '@viewSettings';
 
 const STAGE = '6f00000000000000000000a1';
 const DEFS = [{ _id: STAGE, fieldTitle: 'Stage', fieldType: 'dropdown', type: 'task', isDelete: true, global: true }];
@@ -55,13 +55,13 @@ const optionsFor = (project) => {
 describe('the Group by options of the project page', () => {
     it('offer "who is working" for a project that is handed in, whatever apps it has switched on', () => {
         const plain = optionsFor({ _id: 'p1', apps: [] });
-        expect(plain.options.value.map((option) => option.id)).toEqual([0, 1, 2, 3, AGENT_WORK_GROUP]);
+        expect(plain.options.value.map((option) => option.id)).toEqual([0, 1, 2, 3, AGENT_WORK_GROUP, EPIC_GROUP]);
         expect(plain.options.value.find((option) => option.id === AGENT_WORK_GROUP)).toMatchObject({ title: 'AgentWork.group', icon: 'ai' });
     });
 
     it('keep the custom fields of a project with that app beside it', () => {
         const { options } = optionsFor({ _id: 'p1', apps: [{ key: 'CustomFields' }] });
-        expect(options.value.map((option) => option.id)).toEqual([0, 1, 2, 3, AGENT_WORK_GROUP, `cf:${STAGE}`]);
+        expect(options.value.map((option) => option.id)).toEqual([0, 1, 2, 3, AGENT_WORK_GROUP, EPIC_GROUP, `cf:${STAGE}`]);
     });
 
     it('show the grouping a view was saved with, and status for one that is no longer offered', () => {
@@ -85,7 +85,7 @@ describe('the Group by menu', () => {
             global: {
                 stubs: {
                     DropDown: OpenDropDown, DropDownOption: Option, ShellIcon, Assignee: true, TaskFilter: true, ProvenanceFilter: true, MonthlyCalendarMilestone: true, BurndownModal: true,
-                    RecentVisitsDropdown: true, EpicsPanel: true, ExportTasksDropdown: true, PagesPanel: true, PublicShareModal: true, ImportDialog: true, AutoArchiveModal: true,
+                    RecentVisitsDropdown: true, ExportTasksDropdown: true, PagesPanel: true, PublicShareModal: true, ImportDialog: true, AutoArchiveModal: true,
                     EstimationScaleModal: true, Toggle: true
                 }
             },

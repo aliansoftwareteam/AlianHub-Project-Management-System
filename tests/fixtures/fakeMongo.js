@@ -67,6 +67,7 @@ const matches = (doc, filter = {}, textFields) => Object.entries(filter).every((
             if (op === '$in') return (Array.isArray(value) ? value.map(hex) : [value]).some((v) => arg.map(String).includes(String(v)));
             if (op === '$nin') return !(Array.isArray(value) ? value.map(hex) : [value]).some((v) => arg.map(String).includes(String(v)));
             if (op === '$eq') return Array.isArray(value) ? value.map(hex).includes(want) : value === want;
+            if (op === '$ne' && want === null) return value !== undefined && value !== null;
             if (op === '$ne') return Array.isArray(value) ? !value.map(hex).includes(want) : value !== want;
             if (op === '$gte') return value >= want;
             if (op === '$gt') return value > want;

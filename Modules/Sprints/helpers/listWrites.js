@@ -6,6 +6,7 @@ const { canSeeSprint, sprintIdentities } = require('./sprintVisibility');
 const { ListWriteError } = require('./listWriteError');
 const { namedInUpdate, heldIn } = require('../../../Config/companyMembers');
 const { namedOnProjectRefusal } = require('../../../Config/projectPeople');
+const { STATE_CLOSED } = require('../scrumRules');
 const { folderCascade, folderForList, refuseRestoreUnderHiddenParent, subfoldersFollowing } = require('./folderTree');
 
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
@@ -14,6 +15,8 @@ const FOLDER_STATUSES = [0, 1, 2];
 const PEOPLE = ['AssigneeUserId', 'watchers'];
 const ONE_PERSON_OPERATORS = ['$addToSet', '$pull'];
 const FOLDER_CASCADE_SKIPS = [1, 2, 5];
+const DELETED = 1;
+const COMPLETED_AND_ARCHIVED = { deletedStatusKey: 2, isScrum: true, state: STATE_CLOSED };
 
 const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const isPerson = (value) => typeof value === 'string' && value.trim() !== '' && !value.startsWith('$');
@@ -128,9 +131,11 @@ const prepareFolderUpdate = async (companyId, folderId, updateObject, { fromTras
     if (status === 0) await refuseRestoreUnderHiddenParent(companyId, folder);
     const cascade = folderCascade(status, fromTrash);
     const subfolders = await subfoldersFollowing(companyId, folder, cascade);
+    // Completing a sprint archives the list but not its tasks, so those follow the folder into the trash and back.
+    const followed = [{ deletedStatusKey: { $nin: FOLDER_CASCADE_SKIPS } }, ...(status === DELETED || fromTrash ? [COMPLETED_AND_ARCHIVED] : [])];
     const sprints = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.SPRINTS,
-        data: [{ folderId: { $in: [folderId, ...subfolders].map(oid) }, projectId: folder.projectId, deletedStatusKey: { $nin: FOLDER_CASCADE_SKIPS } }, { _id: 1 }],
+        data: [{ folderId: { $in: [folderId, ...subfolders].map(oid) }, projectId: folder.projectId, $or: followed }, { _id: 1 }],
     }, 'find');
     return { update, status, cascade, projectId: String(folder.projectId), sprints: (sprints || []).map((sprint) => String(sprint._id)), subfolders };
 };

@@ -95,6 +95,26 @@ A sprint is a list run for a fixed time. It has a goal, a start date and an end 
 
 A sprint needs both a start date and an end date, and the end must be after the start. **Sprint settings** in the same menu changes them later. While a sprint has not started, **Make it a plain list** clears its sprint dates. Its tasks stay where they are.
 
+### Plan a sprint
+
+The **Backlog** view shows the work still to be planned on the left and the project's open sprints on the right. To open it, select **Add View** at the end of the project tabs and add **Backlog**.
+
+1. Select **New sprint**. The name and dates are filled in for you. Change them if you want, then select **Create sprint**.
+2. Drag tasks from the backlog into the sprint. Tick several tasks to drag them together.
+3. Watch the totals at the top of the sprint: tasks, points and time. Once the project has completed sprints, the points your team usually finishes are shown beside them.
+4. Open the sprint's menu and choose **Start sprint**.
+
+Good to know:
+
+- To plan without dragging, use the arrows button on a task and choose where it goes, or **Top** and **Bottom** to change its order.
+- **Undo** puts moved tasks back for a few seconds after a move.
+- Type in **Add a task** at the bottom of a section and press Enter to add a task there.
+- Select a task's points to change them.
+- Search and filters act on the backlog only. Clear them to change its order.
+- If your project keeps its work in another list, choose that list beside the word **Backlog**.
+- A task dropped into a sprint that has already started counts as "Added after start". A completed sprint takes no more tasks.
+- Finished tasks are not shown in the backlog.
+
 ### What state a sprint is in
 
 | State | Meaning |

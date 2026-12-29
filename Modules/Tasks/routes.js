@@ -10,6 +10,7 @@ const logger = require('../../Config/loggerConfig');
 const { requireTaskActionPermission, requireTaskWritePermission } = require('../../Config/permissionGuard');
 const { TASK_ACTIONS, PRE_V2_TASK_ACTIONS, RELATION_ACTIONS, TASK_WRITE_ROUTES, actionEntry } = require('../../Config/taskWritePermissions');
 const { TASK_ACTION_FIELDS, PRE_V2_ACTION_FIELDS, specFor, writtenTaskId, prepareOrRefuse, sendFailure, failureText } = require('./helpers/taskWriteFields');
+const { refuseCompletedSprint } = require('./helpers/openSprint');
 const { importTargetAccess, refuseImport } = require('../Importers/helpers/importAccess');
 const { taskPatchGuard, taskCreateGuard, relationGuard, agentsRefused } = require('../Agents/guard');
 
@@ -43,6 +44,7 @@ exports.init = (app) => {
         try {
             const payload = await prepareOrRefuse(req, res, TASK_ACTION_FIELDS.create, 'create');
             if (!payload) return;
+            if (!payload.data.ParentTaskId && !payload.data.mainChat) await refuseCompletedSprint(payload.projectData.CompanyId, payload.data.sprintId);
             taskMongo.create(payload)
             .then((resData) => {
                 if(resData.status){
@@ -57,7 +59,7 @@ exports.init = (app) => {
             });
         } catch (error) {
             logger.error(`ERROR: ${error.message}`);
-            res.send({status: false, statusText: failureText(error)});
+            sendFailure(res, error);
         }
     });
 

@@ -51,7 +51,7 @@
         <div class="view-list__menu" v-if="hasViewMenu && !renaming">
            <DropDown :id="`view_menu_${viewKey}`" mode="menu" themed :zIndex="6">
                 <template #button="{ triggerAttrs }">
-                    <button type="button" class="dots ml-5px" v-bind="triggerAttrs" :aria-label="$t('Projects.view_options', {view: viewName})">
+                    <button type="button" class="dots" v-bind="triggerAttrs" :aria-label="$t('Projects.view_options', {view: viewName})">
                         <ShellIcon name="dots" :size="14" />
                     </button>
                 </template>
@@ -372,10 +372,10 @@ const removeView = () => (props.item?.isPrivate ? removeMine() : removeShared())
 .view-list__menuitem--danger svg{
     color: var(--danger);
 }
-/* ⋯ menu: out of flow at the tab's right edge (so its dropdown popup is never
-   clipped), shown only on hover. On hover the tab grows its right padding
-   (.wrapper:hover .view-list) to open clear space here, so the ⋯ never covers
-   the view name. */
+/* The room for ⋯ is kept at all times: it never covers the name, and no tab moves when it appears. */
+.wrapper.has-view-menu .view-list{
+    padding-right: 28px;
+}
 .view-list__menu{
     position: absolute;
     right: 2px;
@@ -388,6 +388,7 @@ const removeView = () => (props.item?.isPrivate ? removeMine() : removeShared())
     height: 24px;
     width: 24px;
     padding: 5px;
+    margin: 0;
     border-radius: 5px;
     box-sizing: border-box;
     cursor: pointer;
@@ -397,16 +398,19 @@ const removeView = () => (props.item?.isPrivate ? removeMine() : removeShared())
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    visibility: hidden;
 }
 .dots:hover{
     background: var(--fill);
     color: var(--ink);
 }
-/* .dots is visibility:hidden until hover (views/Projects/style.css), which also
-   takes it out of the tab order — so reveal it once focus is anywhere in the
-   tab, or the ⋯ menu is unreachable by keyboard. */
+/* A hidden button is out of the tab order, so focus anywhere in the tab shows it. */
+.wrapper:hover .dots,
 .wrapper:focus-within .dots{
     visibility: visible;
+}
+@media (hover: none){
+    .dots{ visibility: visible; }
 }
 /* Focus sits in the teleported menu while it is open, so focus-within no longer
    holds; a hidden ⋯ would refuse the focus the menu hands back on Escape. */

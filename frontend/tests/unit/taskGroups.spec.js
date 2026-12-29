@@ -204,6 +204,12 @@ describe('sprintToLoad', () => {
         expect(sprints[0].isExpanded).toBe(false);
     });
 
+    it('opens a completed sprint, which is archived but keeps its tasks', () => {
+        const sprints = [{ ...sprint('s1', false, []), deletedStatusKey: 2, state: 'closed' }];
+
+        expect(sprintToLoad(sprints, true).isExpanded).toBe(true);
+    });
+
     it('opens nothing when the caller is not fetching tasks', () => {
         const sprints = [sprint('s1', false, [])];
 

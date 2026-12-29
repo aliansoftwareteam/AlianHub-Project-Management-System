@@ -157,6 +157,7 @@
 
 <script setup>
 // PACKAGES
+import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import { ref, defineProps, defineEmits, nextTick, inject, watch,
     onMounted, onBeforeUnmount, computed, provide
 } from 'vue';
@@ -196,6 +197,7 @@ import { eachRow } from '@/store/ProjectData/taskTree';
 import TaskMenuSidebars from '@/views/Projects/components/taskMenu/TaskMenuSidebars.vue';
 import { sortChoices, useListSort } from '@/views/Projects/composables/viewSort';
 import { columnCatalogue, listColumnClass, listColumnsAt, listGridVars, useViewColumns } from '@/views/Projects/composables/viewColumns';
+import { useProjectEpics } from '@/components/molecules/Epics/projectEpics';
 import { totalColumnsOf } from '@/views/Projects/composables/groupTotals';
 import OtherProjectRows from '@/views/Projects/components/OtherProjectRows.vue';
 import { useOtherProjectRows } from '@/views/Projects/composables/otherProjectRows';
@@ -233,6 +235,7 @@ provide(SUBTASK_EXPANSION, subtaskExpansion);
 const sortState = useListSort();
 const { density, setDensity } = useViewSettings();
 provide('listSort', sortState.sort);
+provide('listRefusedDrops', ref(0));
 const sortOptions = computed(() => sortChoices(rowEdit.fields.defs.value));
 const userNames = computed(() => new Map((getters['users/users'] || []).map((user) => [user._id, user.Employee_Name])));
 provide('listSortContext', computed(() => ({ fields: rowEdit.fields.defs.value, userName: (id) => userNames.value.get(id) })));
@@ -245,6 +248,7 @@ const listCatalogue = computed(() => columnCatalogue('list', {
     fields: rowEdit.fields.defs.value
 }));
 const columnState = useViewColumns(computed(() => project.value?._id), 'list', listCatalogue);
+useProjectEpics(() => columnState.isVisible('epic'));
 provide('listColumns', columnState.visibleColumns);
 /* Tags is the one column that shares the free width with the task name. While no row the List
  * holds has a tag it keeps only the room of its header and the add button. */
@@ -364,6 +368,7 @@ const totalTasks = computed(() => groupedTasks.value.reduce((sum, sprint) => sum
 const countsSettled = computed(() => groupedTasks.value.every((sprint) => Boolean(groupCounts(sprint))));
 
 const canCreateFirstTask = computed(() => Boolean(groupedTasks.value.length)
+    && !isCompletedSprint(groupedTasks.value[0])
     && !showArchived.value
     && checkPermission('task.task_create', project.value?.isGlobalPermission) === true
     && checkPermission('task.task_list', project.value?.isGlobalPermission) === true);

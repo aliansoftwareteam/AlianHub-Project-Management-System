@@ -37,9 +37,8 @@ const listOf = async (ctx, tool, args, key, { type, filter, sort, fields }, row,
         const rows = await find(ctx, type, filter, fields, { sort, limit: clampLimit(args.limit) });
         return { [key]: (rows || []).map(row) };
     }
-    const { rows, nextCursor } = await cursor.page(ctx, tool, args, ({ skip, limit }) => find(ctx, type, filter, fields, { sort, skip, limit }));
-    const out = await named(rows);
-    return nextCursor ? { [key]: out, nextCursor } : { [key]: out };
+    const paged = await cursor.page(ctx, tool, args, ({ skip, limit }) => find(ctx, type, filter, fields, { sort, skip, limit }));
+    return { [key]: await named(paged.rows), ...cursor.links(paged) };
 };
 
 const projectParams = (args) => (isId(args.projectId) ? { projectId: String(args.projectId) } : {});
@@ -299,8 +298,8 @@ const TOOLS = [
     {
         name: 'page.versions.list',
         action: 'page.versions.list',
-        description: 'Lists the saved versions of a doc the person can open, newest first: who saved each one, when, why, and its name if it has one. When nextCursor comes back, pass it as cursor for older versions. Read one with page.version.get. Changes nothing. Putting an earlier version back is for the person to do in AlianHub.',
-        input: { type: 'object', properties: { pageId: { type: 'string' }, cursor: { type: 'string', description: 'The nextCursor of the previous page, for older versions' }, ...LIMIT }, required: ['pageId'] },
+        description: 'Lists the saved versions of a doc the person can open, newest first: who saved each one, when, why, and its name if it has one. When nextCursor comes back, pass it as cursor for older versions; when prevCursor comes back, pass it as cursor for the newer ones before this page. Read one with page.version.get. Changes nothing. Putting an earlier version back is for the person to do in AlianHub.',
+        input: { type: 'object', properties: { pageId: { type: 'string' }, cursor: { type: 'string', description: 'The nextCursor of a page, for older versions, or its prevCursor, for newer ones' }, ...LIMIT }, required: ['pageId'] },
         visibility: 'filtered',
         readParams: () => ({}),
         run: async (ctx, args, vis) => {
@@ -308,11 +307,11 @@ const TOOLS = [
             if (!page) return { ...NO_PAGE };
             // A doc keeps far fewer versions than rowsOf reads, so every one the person may see is paged here.
             const visible = (await pageVersions.rowsOf(ctx.companyId, page._id)).filter((v) => versionRules.versionVisibleTo(v, page, ctx.userId));
-            const { rows, nextCursor } = await cursor.page(ctx, 'page.versions.list', args, ({ skip, limit }) => visible.slice(skip, skip + limit));
+            const paged = await cursor.page(ctx, 'page.versions.list', args, ({ skip, limit }) => visible.slice(skip, skip + limit));
             const projectId = idOf(page.ProjectID);
-            const named = await names.resolver(ctx, { projectIds: projectId ? [projectId] : [], userIds: rows.map((v) => String(v.savedBy || '')).filter(isId) });
-            const versions = rows.map((v) => versionRow(versionRules.versionRow(v), named, projectId));
-            return nextCursor ? { pageId: String(page._id), versions, nextCursor } : { pageId: String(page._id), versions };
+            const named = await names.resolver(ctx, { projectIds: projectId ? [projectId] : [], userIds: paged.rows.map((v) => String(v.savedBy || '')).filter(isId) });
+            const versions = paged.rows.map((v) => versionRow(versionRules.versionRow(v), named, projectId));
+            return { pageId: String(page._id), versions, ...cursor.links(paged) };
         },
     },
     {

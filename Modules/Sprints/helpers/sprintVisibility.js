@@ -102,6 +102,13 @@ const canSeeSprintById = async (companyId, uid, sprintId) => {
 /* Owners and admins read past sprint privacy, so every caller-facing entry point starts here. */
 const privileged = async (companyId, uid) => isPrivileged(await getRoleType(String(companyId || ''), String(uid || '')));
 
+/* Those of `sprints`, read with private and AssigneeUserId, the person may see. */
+const visibleAmong = async (companyId, uid, sprints) => {
+    if (!(sprints || []).some((sprint) => sprint.private === true) || await privileged(companyId, uid)) return sprints || [];
+    const mine = identitySet(await sprintIdentities(companyId, uid));
+    return sprints.filter((sprint) => canSeeSprint(sprint, mine));
+};
+
 /* `{ sprintId: { $nin: [...] } }` for a task read already scoped to `projectIds`, or `{}`
  * when the caller may see every sprint in them. Spread into an existing find filter. */
 const hiddenSprintFilter = async (companyId, uid, projectIds) => {
@@ -141,6 +148,7 @@ module.exports = {
     hiddenAmong,
     identitySet,
     sprintIdentities,
+    visibleAmong,
     visibleSprintClause,
     visibleSprintExpr,
 };

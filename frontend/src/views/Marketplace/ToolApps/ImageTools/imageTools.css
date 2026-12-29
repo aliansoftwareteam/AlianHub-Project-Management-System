@@ -1,0 +1,74 @@
+.imt-tool { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; overflow-y: auto; }
+.imt-picker { display: flex; flex-direction: column; gap: 8px; max-width: 760px; width: 100%; margin: 0 auto; }
+
+.imt-split { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.imt-panel { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.imt-panel h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+
+.imt-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.imt-label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.imt-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.imt-row > .imt-field { flex: 1; }
+.ah-input.imt-num { width: 100%; min-width: 0; }
+.ah-input.imt-text { height: auto; padding: 8px 12px; line-height: 1.5; resize: vertical; }
+.imt-range { display: flex; align-items: center; gap: 8px; }
+.imt-range input[type="range"] { flex: 1; min-width: 0; accent-color: var(--brand); }
+.imt-value { font-size: 12px; color: var(--ink-2); min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.imt-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.imt-colour { width: 40px; height: 30px; padding: 2px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; }
+
+.imt-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.imt-seg button { border: none; background: var(--surface); color: var(--ink-2); padding: 6px 12px; font-size: 12.5px; cursor: pointer; }
+.imt-seg button + button { border-left: 1px solid var(--border); }
+.imt-seg button.is-on { background: var(--brand); color: var(--on-brand); }
+
+.imt-grid9 { display: grid; grid-template-columns: repeat(3, 32px); gap: 4px; }
+.imt-grid9 button { height: 28px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; color: var(--ink-2); font-size: 11px; }
+.imt-grid9 button.is-on { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+
+.imt-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.imt-actions .ah-btn--primary { flex: 1; justify-content: center; }
+
+.imt-stage {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    min-height: 260px; padding: 16px; border-radius: 10px; overflow: auto;
+    background-color: var(--fill);
+    background-image: linear-gradient(45deg, var(--border) 25%, transparent 25%), linear-gradient(-45deg, var(--border) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--border) 75%), linear-gradient(-45deg, transparent 75%, var(--border) 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.imt-stage img, .imt-canvas canvas { display: block; max-width: 100%; max-height: 62vh; height: auto; width: auto; box-shadow: var(--shadow-card); }
+.imt-canvas { display: flex; justify-content: center; max-width: 100%; }
+
+.imt-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); }
+.imt-stats strong { color: var(--ink); font-weight: 600; }
+.imt-good { color: var(--ok-ink); }
+.imt-note { margin: 0; font-size: 12px; color: var(--ink-2); line-height: 1.45; }
+.imt-error { margin: 0; font-size: 13px; color: var(--danger); }
+
+.imt-filebar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.imt-filebar__name { font-size: 13px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
+.imt-filebar__meta { font-size: 12px; color: var(--ink-2); margin-right: auto; }
+
+.imt-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.imt-list li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--ink); }
+.imt-list img { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; flex: none; }
+.imt-list .imt-grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imt-icon-btn { border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; flex: none; }
+.imt-icon-btn:disabled { opacity: 0.4; cursor: default; }
+
+.imt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.imt-table th, .imt-table td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.imt-table th { width: 40%; font-weight: 500; color: var(--ink-2); }
+.imt-table td { color: var(--ink); word-break: break-word; }
+
+.imt-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; font-size: 12px; background: var(--fill); color: var(--ink-2); }
+.imt-badge--warn { background: var(--warn-bg); color: var(--warn-ink); }
+.imt-badge--ok { background: var(--ok-bg); color: var(--ok-ink); }
+
+@media (max-width: 860px) {
+    .imt-split { grid-template-columns: 1fr; }
+    .imt-tool { padding: 16px; }
+}
+
+.imt-thumb { display: block; max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; margin: 0 auto; }
