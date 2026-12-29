@@ -51,11 +51,13 @@
 
 ## Phase 4 — Developer Platform
 
+4.1–4.5 are in `Tasks/app-marketplace/developer-platform/`: the store in `alianhub-cloud`, the rest here.
+
 | Date | Step | Status | Notes |
 |------|------|--------|-------|
-| — | 4.1 Developer portal | Pending | Submission form, status tracker |
-| — | 4.2 Review and approval workflow | Pending | Auto checks + manual review |
-| — | 4.3 Plugin SDK + CLI | Pending | `@alianhub/plugin-sdk`, scaffolding |
-| — | 4.4 Ratings and reviews | Pending | 1-5 stars, text, author reply |
-| — | 4.5 Plugin analytics | Pending | Install counts, usage, crash reports |
+| 2026-12-29 | 4.1 Developer portal | Done, in review | `account.alianhub.com/developer`: profile, apps, drafts, status tracker, keys |
+| 2026-12-29 | 4.2 Review and approval workflow | Done, in review | Four automatic checks, staff queue with the difference from the live version, kill switch |
+| 2026-12-29 | 4.3 Plugin SDK + CLI | Done, in review | `packages/plugin-sdk`, `packages/create-alianhub-plugin`, `docs-site/developer/apps/`; not on npm yet |
+| 2026-12-29 | 4.4 Ratings and reviews | Done, in review | Stars, text and developer reply, shared between servers without names |
+| 2026-12-29 | 4.5 Plugin analytics | Done, in review | Daily counts and top errors from every server that takes part |
 | — | 4.6 Paid plugins | Pending | Pricing, licensing, Chargebee integration |
