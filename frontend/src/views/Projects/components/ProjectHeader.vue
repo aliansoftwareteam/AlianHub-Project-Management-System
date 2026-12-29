@@ -105,6 +105,8 @@ import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import FavouriteStar from '@/components/atom/FavouriteStar/FavouriteStar.vue';
 import ProjectGithubChip from './ProjectGithubChip.vue';
 import ListMenu from '@/components/molecules/ListMenu/ListMenu.vue';
+import { calendarDaysLeft } from '@/components/molecules/SprintScrum/sprintDates';
+import { sprintState } from '../composables/listMenu';
 import { treeRoute } from '@/components/molecules/ProjectTree/projectTreeModel';
 import { projectTreeShown, toggleProjectTree } from './projectTreePanelState';
 
@@ -161,8 +163,10 @@ const rangeLabel = computed(() => {
     const head = start.getMonth() === end.getMonth()
         ? `${MONTHS[start.getMonth()]} ${start.getDate()} – ${end.getDate()}`
         : `${MONTHS[start.getMonth()]} ${start.getDate()} – ${MONTHS[end.getMonth()]} ${end.getDate()}`;
-    const daysLeft = Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86400000));
-    return `${head} · ${t('Projects.days_left_short', { n: daysLeft })}`;
+    if (!['active', 'overdue'].includes(sprintState(s))) return head;
+    const left = calendarDaysLeft(end);
+    if (left > 0) return `${head} · ${t('Projects.days_left_short', { n: left })}`;
+    return `${head} · ${(left ? t('Scrum.days_over', { count: -left }, -left) : t('Scrum.last_day')).toUpperCase()}`;
 });
 
 const runMeta = computed(() => {

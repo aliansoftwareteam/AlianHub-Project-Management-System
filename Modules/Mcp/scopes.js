@@ -43,6 +43,8 @@ const scopeForTool = (name) => {
     if (workFlag.enabled() && Object.prototype.hasOwnProperty.call(workTools.SCOPES, name)) return workTools.SCOPES[name];
     const connectorTools = require('./connectorTools');
     if (Object.prototype.hasOwnProperty.call(connectorTools.SCOPES, name)) return connectorTools.SCOPES[name];
+    const toolApps = require('./toolApps');
+    if (Object.prototype.hasOwnProperty.call(toolApps.SCOPES, name)) return toolApps.SCOPES[name];
     const sessionTools = require('./sessionTools');
     return sessionTools.owns(name) ? sessionTools.SCOPES[name] : null;
 };

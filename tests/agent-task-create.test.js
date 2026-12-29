@@ -2,6 +2,7 @@ jest.mock('../utils/mongo-handler/mongoQueries', () => ({ MongoDbCrudOpration: j
 jest.mock('../Modules/Audit/recorder', () => ({ recordAudit: jest.fn() }));
 jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn() }));
 jest.mock('../Modules/Tasks/helpers/taskMongo/internals.js', () => ({ updateTaskKey: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../Modules/Sprints/scrum', () => ({ ensureBacklog: jest.fn() }));
 
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const registry = require('../Modules/Agents/registry');
@@ -106,6 +107,21 @@ describe('task.create — an agent can file what it found', () => {
         expect(saved.sprintArray).toEqual({ id: new ObjectId(SPRINT), name: 'List' });
         const listQuery = MongoDbCrudOpration.mock.calls[1][1];
         expect(listQuery.data[0].deletedStatusKey).toEqual({ $in: [0, null] });
+    });
+
+    it('files into the backlog when the sprint it names is completed', async () => {
+        const saved = {};
+        const completed = { _id: SPRINT, projectId: PID, name: 'Sprint 1', isScrum: true, state: 'closed' };
+        const backlog = '6a9954316dd786246031e559';
+        require('../Modules/Sprints/scrum').ensureBacklog.mockResolvedValue({ backlog: { _id: backlog, name: 'Backlog' } });
+        MongoDbCrudOpration
+            .mockResolvedValueOnce(project)
+            .mockResolvedValueOnce(completed)
+            .mockResolvedValueOnce(completed)
+            .mockImplementationOnce(async (_c, q) => { Object.assign(saved, q.data); return { _id: q.data._id }; })
+            .mockResolvedValueOnce({ _id: 'tid', CompanyId: CID, TaskKey: 'AR-31' });
+        await tools.createTask(CID, PID, { title: 'Late rule', sprintId: SPRINT });
+        expect([String(saved.sprintId), saved.sprintArray.name]).toEqual([backlog, 'Backlog']);
     });
 
     it('refuses a sprint that belongs to a different project', async () => {

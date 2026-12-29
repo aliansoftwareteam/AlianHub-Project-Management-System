@@ -90,7 +90,7 @@ What AlianHub already has that this screen can build on:
 - Planning poker, WSJF / RICE scores, Definition of Ready (features 7, 13, 6).
 - Planning across projects (feature 15).
 - More than one running sprint per project.
-- The Epics side panel on this screen; filtering by epic is included.
+- ~~The Epics side panel on this screen.~~ Built on 24 December 2026 at Prinsa's request, with status and assignee in the row, a Start / Complete button on the sprint and the type of a new task (`progress.md`).
 - Any change to the order of tasks in List and Board.
 
 ## 4. Users and roles
@@ -117,7 +117,7 @@ new task --> BACKLOG --drag--> SPRINT (planned) --start--> SPRINT (active) --com
 ```
 
 - Dropping into a running sprint is allowed and shows "Added after start" (D-5).
-- A closed sprint is not on this screen and accepts no tasks.
+- A closed sprint accepts no tasks. Completing it archives its list; it is found under **Completed sprints** on this screen (changed on 24 December 2026, see `progress.md`).
 - Subtasks always travel with their parent; they are not rows of their own.
 
 **Definitions:**
@@ -288,27 +288,27 @@ PR 1 is useful alone as a read-only plan. The feature is announced when PR 1–3
 
 **PR 1**
 
-- [ ] AC-1.1 "Backlog" can be added from "+ View" in new and existing companies, and shows the backlog and open sprints together.
-- [ ] AC-1.2 Each section's tasks, points and time are right with more than 50 tasks, and equal the commitment stored by **Start sprint**.
-- [ ] AC-1.3 A backlog of 200 tasks loads page by page; search and filters also find tasks that are not loaded yet.
-- [ ] AC-1.4 The source picker shows another plain list in place of the backlog.
-- [ ] AC-1.5 A private sprint is invisible to people it is not shared with; a viewer opening the tab makes no list and sees no editing controls.
-- [ ] AC-1.6 i18n, style checks and tests pass; the tab works in dark mode and at 390 px; it is a separate lazy chunk under 40 KB gzipped.
+- [x] AC-1.1 "Backlog" can be added from "+ View" in new and existing companies, and shows the backlog and open sprints together.
+- [x] AC-1.2 Each section's tasks, points and time are right with more than 50 tasks, and equal the commitment stored by **Start sprint**.
+- [x] AC-1.3 A backlog of 200 tasks loads page by page; search and filters also find tasks that are not loaded yet.
+- [x] AC-1.4 The source picker shows another plain list in place of the backlog.
+- [x] AC-1.5 A private sprint is invisible to people it is not shared with; a viewer opening the tab makes no list and sees no editing controls.
+- [x] AC-1.6 i18n, style checks and tests pass; the tab works in dark mode and at 390 px; it is a separate lazy chunk under 40 KB gzipped.
 
 **PR 2**
 
-- [ ] AC-2.1 Dragging 12 ticked tasks into "Sprint 8" moves all 12 with their subtasks and changes both totals at once.
-- [ ] AC-2.2 A refused or skipped task goes back to its place with the reason; a closed sprint accepts no task, here or from the bulk bar.
-- [ ] AC-2.3 A new order is still there after a reload and for another person; List and Board order does not change.
-- [ ] AC-2.4 A task can be moved and reordered with the keyboard only, and on a phone.
-- [ ] AC-2.5 Undo puts moved tasks back in their list.
-- [ ] AC-2.6 Another person with the tab open sees a move without a reload.
+- [x] AC-2.1 Dragging 12 ticked tasks into "Sprint 8" moves all 12 with their subtasks and changes both totals at once.
+- [x] AC-2.2 A refused or skipped task goes back to its place with the reason; a closed sprint accepts no task, here or from the bulk bar.
+- [x] AC-2.3 A new order is still there after a reload and for another person; List and Board order does not change.
+- [x] AC-2.4 A task can be moved and reordered with the keyboard only, and on a phone.
+- [x] AC-2.5 Undo puts moved tasks back in their list.
+- [x] AC-2.6 Another person with the tab open sees a move without a reload.
 
 **PR 3**
 
-- [ ] AC-3.1 A sprint can be created, set up, started and completed from the screen; starting a second one is refused and names the running one.
-- [ ] AC-3.2 Adding a task, or changing its points, changes the section's total at once.
-- [ ] AC-3.3 The usual pace matches the velocity report for the last 3 closed sprints, and is hidden when there are none.
+- [x] AC-3.1 A sprint can be created, set up, started and completed from the screen; starting a second one is refused and names the running one.
+- [x] AC-3.2 Adding a task, or changing its points, changes the section's total at once.
+- [x] AC-3.3 The usual pace matches the velocity report for the last 3 closed sprints, and is hidden when there are none.
 
 ## 17. Delivery plan
 

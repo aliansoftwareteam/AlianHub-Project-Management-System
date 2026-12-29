@@ -30,8 +30,11 @@ const { escapeText, TaskWriteRefusal, statusInProject, NOT_A_PROJECT_STATUS } = 
 const { projectHoldsTag, TAG_NOT_IN_PROJECT } = require('../taskItemHistory');
 const { ancestorsOf, loadSubtree, canNest } = require('../taskTree');
 const { listLeftBy, conversionRules } = require('../taskWritePlacement');
-const { deriveState, STATE_CLOSED } = require('../../../Sprints/scrumRules');
+const { DONE_STATUS_TYPE } = require('../../../Sprints/scrumRules');
+const { scheduleReconciliation } = require('../reconcileTaskCount');
+const { sprintState, isCompleted } = require('../../../Sprints/helpers/completedSprint');
 const { CLOSED_SPRINT } = require('../../../Sprints/helpers/planningRules');
+const { refuseCompletedSprint } = require('../openSprint');
 const {
     taskAssigneeAdd, taskAssigneeRemove, taskAssigneeReplace,
     taskStatusChange, taskPriorityChange, shownStatus, shownPriority,
@@ -165,6 +168,8 @@ function keepJudged(found, verdictOf, skipped, reason) {
     return found.filter(verdictOf);
 }
 
+const SPRINT_COMPLETED = 'sprint-completed';
+
 // Build the summary response shape returned to the route.
 function summarize({ updated = [], skipped = [], errors = [] }) {
     return {
@@ -221,6 +226,40 @@ function readDateRows(dates) {
 }
 
 // ----------------- Mixin -----------------
+
+/* Puts the open tasks of `moved` (as they were before the move) back in their own lists, with their subtasks. Answers the ids of all
+   that went back. Not a method of taskMongo: a request can name any of those as its action. */
+async function returnFromClosed(bulkMove, { companyId, userData, sprintId, moved }) {
+    const stuck = await MongoDbCrudOpration(companyId, {
+        type: dbCollections.TASKS,
+        data: [{ _id: { $in: moved.map((task) => task._id) }, sprintId: toObjectId(sprintId), isParentTask: true, statusType: { $ne: DONE_STATUS_TYPE } }, '_id'],
+    }, 'find') || [];
+    const ids = new Set(stuck.map((task) => String(task._id)));
+    const byList = new Map();
+    moved.filter((task) => ids.has(String(task._id))).forEach((task) => {
+        const key = String(task.sprintId);
+        byList.set(key, [...(byList.get(key) || []), task]);
+    });
+    const loadProject = makeProjectLoader(companyId);
+    const back = [];
+    for (const [listId, tasks] of byList) {
+        const [first] = tasks;
+        const project = await loadProject(first.ProjectID);
+        try {
+            const { updated } = await bulkMove({
+                companyId,
+                userData,
+                taskIds: tasks.map((task) => String(task._id)),
+                sprintObj: { id: listId, name: first.sprintArray?.name || '', folderId: first.folderObjId ? String(first.folderObjId) : null, folderName: first.sprintArray?.folderName || '' },
+                projectData: { id: String(first.ProjectID), ProjectName: project?.ProjectName || '', ProjectCode: project?.ProjectCode || '' },
+            });
+            back.push(...updated);
+        } catch (error) {
+            logger.error(`bulkMove out of the completed sprint ${sprintId}: ${error.message}`);
+        }
+    }
+    return back;
+}
 
 module.exports = {
 
@@ -899,8 +938,9 @@ module.exports = {
                 if (!companyId) return reject(new Error('companyId required'));
                 if (!sprintObj || !sprintObj.id) return reject(new Error('sprintObj required'));
                 if (!projectData || !projectData.id) return reject(new Error('projectData required'));
-                const destSprint = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.SPRINTS, data: [{ _id: new mongoose.Types.ObjectId(String(sprintObj.id)) }, 'isScrum state endDate'] }, 'findOne');
-                if (destSprint && deriveState(destSprint) === STATE_CLOSED) return reject(new TaskWriteRefusal(409, CLOSED_SPRINT));
+                const destSprint = await sprintState(companyId, sprintObj.id);
+                if (isCompleted(destSprint)) return reject(new TaskWriteRefusal(409, CLOSED_SPRINT));
+                const closedMeanwhile = async () => destSprint?.isScrum === true && isCompleted(await sprintState(companyId, sprintObj.id));
 
                 const { tasks, skipped } = await loadScopedTasks(companyId, taskIds, { includeArchived: false });
                 const updated = [];
@@ -1015,8 +1055,15 @@ module.exports = {
                 }
 
                 // Sequential per single-task behavior to avoid sprint-count races.
+                let closed = false;
                 for (const { task, carried } of queue) {
                     try {
+                        // Asked only at a root: a family moves whole or not at all.
+                        if (!carried) closed = closed || await closedMeanwhile();
+                        if (closed) {
+                            if (!carried) skipped.push({ taskId: String(task._id), reason: SPRINT_COMPLETED });
+                            continue;
+                        }
                         // No-op guard: already in the destination sprint/folder.
                         if (String(task.sprintId) === String(sprintObj.id) &&
                             String(task.folderObjId || '') === String(sprintObj.folderId || '')) {
@@ -1054,6 +1101,16 @@ module.exports = {
                         logger.error(`bulkMove task ${task._id}: ${error.message}`);
                         errors.push({ taskId: String(task._id), reason: error.message });
                     }
+                }
+
+                // completeSprint carries over what it finds after closing; a task that landed later than that goes back.
+                if (updated.length && await closedMeanwhile()) {
+                    const moved = queue.filter(({ task }) => updated.includes(String(task._id)));
+                    const back = await returnFromClosed((move) => this.bulkMove(move), { companyId, userData, sprintId: sprintObj.id, moved: moved.map(({ task }) => task) });
+                    updated.splice(0, updated.length, ...updated.filter((id) => !back.includes(id)));
+                    moved.filter(({ task, carried }) => !carried && back.includes(String(task._id))).forEach(({ task }) => skipped.push({ taskId: String(task._id), reason: SPRINT_COMPLETED }));
+                    // Both this move and the completion may have moved the same task on, and counted it twice.
+                    scheduleReconciliation(companyId, [sprintObj.id, ...queue.map(({ task }) => task.sprintId)]);
                 }
 
                 emitBulkSummary('bulkMove', { taskIds: updated, targetSprintId: sprintObj?.id, targetProjectId: projectData?.id });
@@ -1239,6 +1296,7 @@ module.exports = {
                 if (!companyId) return reject(new Error('companyId required'));
                 if (!sprintObj || !sprintObj.id) return reject(new Error('sprintObj required'));
                 if (!projectData || !projectData.id) return reject(new Error('projectData required'));
+                await refuseCompletedSprint(companyId, sprintObj.id);
 
                 const { tasks, skipped } = await loadScopedTasks(companyId, taskIds, { includeArchived: false });
                 const updated = [];
@@ -1385,6 +1443,7 @@ module.exports = {
                 if (!companyId) return reject(new Error('companyId required'));
                 if (!sprintObj) return reject(new Error('sprintObj required'));
                 if (!projectData) return reject(new Error('projectData required'));
+                await refuseCompletedSprint(companyId, sprintObj.id);
 
                 const { tasks, skipped } = await loadScopedTasks(companyId, taskIds, { includeArchived: false });
                 const updated = [];

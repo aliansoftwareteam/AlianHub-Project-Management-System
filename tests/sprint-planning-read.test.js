@@ -71,6 +71,28 @@ describe('GET /api/v2/sprints/planning', () => {
         expect(read.sources.map((row) => row.name)).toEqual(['Open list', 'Private list']);
     });
 
+    it('tells which completed sprints hold open tasks, to those who may see them', async () => {
+        const old = sprint(20, 'Old', { state: 'closed', deletedStatusKey: 2 });
+        const secret = sprint(21, 'Secret', { state: 'closed', deletedStatusKey: 2, private: true, AssigneeUserId: [OWNER] });
+        const deleted = sprint(22, 'Deleted', { state: 'closed', deletedStatusKey: 1 });
+        const open = task(old);
+        task(old, { statusType: 'close' });
+        task(old, { deletedStatusKey: 1 });
+        task(old, { isParentTask: false });
+        task(secret);
+        task(deleted);
+        task(sprint(23, 'Running', { state: 'active' }));
+
+        expect((await plan(INSIDER)).leftOpen).toEqual([{ sprintId: String(old), tasks: 1, taskIds: [String(open._id)] }]);
+        expect((await plan(OWNER)).leftOpen.map((row) => row.sprintId).sort()).toEqual([String(old), String(secret)]);
+        setRule('task_list', null);
+        expect((await plan(INSIDER)).leftOpen).toEqual([]);
+    });
+
+    it('is 404 for a project that does not exist', async () => {
+        expect((await callRoute(PLAN, { as: OWNER, query: { projectId: id(999) } })).statusCode).toBe(404);
+    });
+
     it('counts a whole sprint as the commitment of its start does', async () => {
         const list = sprint(10, 'Sprint 8', { startDate: new Date(), endDate: new Date(Date.now() + 7 * DAY) });
         for (let i = 0; i < 60; i += 1) task(list, { points: 2, totalEstimatedTime: 30 });
@@ -97,12 +119,12 @@ describe('GET /api/v2/sprints/planning', () => {
         expect((await plan()).backlog.totals).toEqual({ tasks: 1, points: 3, minutes: 0, done: 1, donePoints: 5, withoutPoints: 0 });
     });
 
-    it('reads all totals with one aggregation, and the lists once for the plan and once for the pace, however many sprints there are', async () => {
+    it('reads all totals with one aggregation, and the lists once each for the plan, the pace and the completed sprints, however many sprints there are', async () => {
         for (let n = 10; n < 20; n += 1) task(sprint(n, `Sprint ${n}`));
         mockDb.calls.length = 0;
         await plan();
         expect(mockDb.calls.filter((call) => call.type === TASKS).map((call) => call.method)).toEqual(['aggregate']);
-        expect(mockDb.calls.filter((call) => call.type === SPRINTS)).toHaveLength(2);
+        expect(mockDb.calls.filter((call) => call.type === SPRINTS)).toHaveLength(3);
     });
 
     it('tells nobody of a private list they are not on', async () => {

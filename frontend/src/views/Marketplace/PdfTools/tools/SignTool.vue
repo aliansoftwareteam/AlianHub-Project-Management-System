@@ -274,9 +274,9 @@ async function run() {
 .sign-file-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sign-file-name { font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.sign-tabs { display: flex; gap: 2px; background: var(--surface-sunken); border-radius: 8px; padding: 2px; }
-.sign-tab { flex: 1; padding: 6px 12px; font-size: 13px; font-weight: 500; border: none; border-radius: 6px; background: none; color: var(--ink-muted); cursor: pointer; }
-.sign-tab.active { background: var(--surface-raised); color: var(--ink); box-shadow: 0 1px 2px var(--shadow-sm); }
+.sign-tabs { display: flex; gap: 2px; background: var(--fill); border-radius: 8px; padding: 2px; }
+.sign-tab { flex: 1; padding: 6px 12px; font-size: 13px; font-weight: 500; border: none; border-radius: 6px; background: none; color: var(--ink-2); cursor: pointer; }
+.sign-tab.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px var(--shadow-ink); }
 
 .sign-draw-area { display: flex; flex-direction: column; gap: 6px; }
 .sign-canvas {
@@ -291,22 +291,22 @@ async function run() {
     padding: 8px 12px; font-size: 18px; border: 1px solid var(--border); border-radius: 6px;
     background: var(--surface); cursor: pointer; text-align: left; color: var(--ink);
 }
-.sign-font-btn.active { border-color: var(--brand); background: var(--brand-faint); }
+.sign-font-btn.active { border-color: var(--brand); background: var(--brand-tint); }
 .sign-font-btn:hover { border-color: var(--brand); }
 
 .sign-options { display: flex; flex-direction: column; gap: 8px; }
 .sign-size-row { display: flex; align-items: center; gap: 8px; }
-.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); white-space: nowrap; }
+.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
 .tool-range { flex: 1; }
-.tool-range-val { font-size: 11px; color: var(--ink-muted); min-width: 40px; }
+.tool-range-val { font-size: 11px; color: var(--ink-2); min-width: 40px; }
 .tool-link { border: none; background: none; color: var(--brand); cursor: pointer; font-size: 13px; }
 
 .sign-actions { margin-top: auto; }
 .tool-btn { width: 100%; padding: 10px 20px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
 .tool-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.sign-preview { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 16px; overflow-y: auto; background: var(--surface-sunken); gap: 8px; }
-.sign-hint { font-size: 12px; color: var(--ink-muted); margin: 0; }
+.sign-preview { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 16px; overflow-y: auto; background: var(--fill); gap: 8px; }
+.sign-hint { font-size: 12px; color: var(--ink-2); margin: 0; }
 
 .sign-draggable {
     position: absolute; z-index: 10; cursor: grab;

@@ -68,6 +68,13 @@ describe('sanitizeNavPreferences', () => {
         expect(sanitizeNavPreferences(body).ok).toBe(false);
     });
 
+    it('accepts an installed app on the rail, named app-<pluginId>, and nothing else shaped like one', () => {
+        expect(sanitizeNavPreferences({ pinned: ['chat', 'app-alianhub-pdf-tools'] }).ok).toBe(true);
+        expect(sanitizeNavPreferences({ pinned: ['app-'] }).ok).toBe(false);
+        expect(sanitizeNavPreferences({ pinned: ['app-PDF Tools'] }).ok).toBe(false);
+        expect(sanitizeNavPreferences({ pinned: ['plugin-alianhub-pdf-tools'] }).ok).toBe(false);
+    });
+
     it('caps the list at the number of nav items', () => {
         expect(MAX_PINNED).toBe(NAV_ITEM_IDS.length);
         expect(sanitizeNavPreferences({ pinned: [...NAV_ITEM_IDS] }).ok).toBe(true);

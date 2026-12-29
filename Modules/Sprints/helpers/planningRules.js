@@ -69,7 +69,7 @@ const planOf = (lists, groups) => {
     const backlog = lists.filter((list) => list.isBacklog === true && !isSprint(list)).sort(byId)[0];
     return {
         backlog: backlog ? section(backlog) : null,
-        sources: lists.filter((list) => !isSprint(list) && list.isBacklog !== true).sort(byId).map(section),
+        sources: lists.filter((list) => !isSprint(list) && list !== backlog).sort(byId).map(section),
         sprints: lists.filter((list) => isSprint(list) && deriveState(list) !== STATE_CLOSED).map(section).sort(byPlan),
     };
 };
@@ -108,7 +108,7 @@ const taskFilterFrom = (query = {}, toObjectId = (id) => id) => {
 
 const TASK_FIELDS = Object.freeze({
     TaskKey: 1, TaskName: 1, TaskType: 1, TaskTypeKey: 1, Task_Priority: 1, epicId: 1, AssigneeUserId: 1, points: 1, totalEstimatedTime: 1,
-    status: 1, statusKey: 1, statusType: 1, ProjectID: 1, sprintId: 1, folderObjId: 1, planIndex: 1, deletedStatusKey: 1,
+    status: 1, statusKey: 1, statusType: 1, ProjectID: 1, sprintId: 1, folderObjId: 1, planIndex: 1, deletedStatusKey: 1, relations: 1,
 });
 
 const taskLite = (task) => ({
@@ -130,6 +130,7 @@ const taskLite = (task) => ({
     folderId: task.folderObjId ? String(task.folderObjId) : '',
     planIndex: task.planIndex ?? null,
     archived: task.deletedStatusKey === ARCHIVED,
+    relations: (task.relations || []).filter(({ type }) => type === 'blocked_by').map(({ type }) => ({ type })),
 });
 
 module.exports = { PAGE_SIZE, NONE, ARCHIVED, CLOSED_SPRINT, isSprint, timeOf, planOf, taskFilterFrom, TASK_FIELDS, taskLite };

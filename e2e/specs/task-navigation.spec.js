@@ -1,6 +1,7 @@
 /* eslint-env browser */
 const { test, expect, asRole } = require('../support/test');
 const { createProject, createTask, uniqueSuffix } = require('../support/fixtures');
+const { watchNewTabs } = require('../support/newTabs');
 
 const skipFirstRun = (page) => page.addInitScript(() => {
     for (const screen of ['shell', 'project', 'board', 'list']) localStorage.setItem(`ah.tour.skipped.${screen}`, '1');
@@ -64,7 +65,7 @@ test.describe('task detail navigation', () => {
         await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
     });
 
-    test('middle-click opens a task in a new tab from List, Board and Table', async ({ page, state, loginAs }) => {
+    test('middle-click opens a task in a new tab from List, Board and Table', async ({ page, browser, state, loginAs }) => {
         const owner = await loginAs('owner');
         const project = await createProject(owner.api, { name: `Task links ${uniqueSuffix()}`, assigneeIds: [owner.uid], createdBy: owner.uid });
         const name = 'Review the purchase workflow';
@@ -91,12 +92,16 @@ test.describe('task detail navigation', () => {
             await expect(title).toBeVisible();
             const originalUrl = page.url();
 
-            const [tab] = await Promise.all([
-                page.context().waitForEvent('page', { timeout: 5000 }),
-                title.click({ button: 'middle' }),
+            const newTabs = await watchNewTabs(browser);
+            await title.click({ button: 'middle' });
+            await expect.poll(newTabs.urls).toEqual([
+                expect.stringMatching(new RegExp(`/s/${task.sprintId}/${task._id}(?:[?&#]|$)`)),
             ]);
+            const [taskUrl] = await newTabs.urls();
+            await newTabs.close();
 
-            await expect(tab).toHaveURL(new RegExp(`/s/${task.sprintId}/${task._id}(?:[?&#]|$)`));
+            const tab = await page.context().newPage();
+            await tab.goto(taskUrl);
             await expect(tab.getByRole('heading', { name, exact: true })).toBeVisible();
             await expect(page).toHaveURL(originalUrl);
             await expect(dialog).toBeHidden();

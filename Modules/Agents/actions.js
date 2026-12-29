@@ -30,6 +30,7 @@ const { nonMembersOf, NOT_A_MEMBER } = require('../../Config/companyMembers');
 const { cannotOpen, CANNOT_OPEN_PROJECT } = require('../../Config/projectPeople');
 const { canCreatePageIn } = require('../Pages/helpers/pageAccess');
 const { readableTaskIds, openProject, listOf } = require('../Tasks/helpers/taskWritePlacement');
+const { refuseCompletedSprint } = require('../Tasks/helpers/openSprint');
 const logger = require('../../Config/loggerConfig');
 
 // The single place an agent's action is executed. MCP tools, approved proposals
@@ -366,6 +367,7 @@ const executors = {
     },
 
     async 'task.create'({ companyId, actor, params, depth }) {
+        await refuseCompletedSprint(companyId, params.sprintId);
         const r = await tools.createTask(companyId, params.projectId, {
             title: params.title, description: params.description || '', sprintId: params.sprintId || '', priority: params.priority || 'MEDIUM',
             leaderId: actor.userId || '',

@@ -111,6 +111,21 @@ describe('POST /api/v2/sprints/planning/rank', () => {
         expect((await rank(body)).statusCode).toBe(400);
     });
 
+    it('puts tasks back at the numbers Undo names, only in this list', async () => {
+        await rank({ taskIds: [t(4)] });
+        const { planIndex } = rows(TASKS).find((row) => row._id === t(2));
+        rows(TASKS).find((row) => row._id === t(2)).planIndex = null;
+        expect(await order()).toEqual(['T1', 'T3', 'T4', 'T2']);
+        task(9, { sprintId: OTHER });
+        expect((await rank({ places: [{ _id: t(2), planIndex }, { _id: t(9), planIndex: 5 }] })).body.status).toBe(true);
+        expect(await order()).toEqual(['T1', 'T2', 'T3', 'T4']);
+        expect('planIndex' in rows(TASKS).find((row) => row._id === t(9))).toBe(false);
+    });
+
+    it.each([[[]], ['x'], [null], [[{ _id: 'x', planIndex: 1 }]], [[{ _id: t(1), planIndex: { $gt: 0 } }]], [[null]]])('answers 400 to the places %j', async (places) => {
+        expect((await rank({ places })).statusCode).toBe(400);
+    });
+
     it('refuses a completed sprint', async () => {
         Object.assign(rows(SPRINTS).find((row) => row._id === LIST), { isBacklog: false, isScrum: true, state: 'closed' });
         expect((await rank({ taskIds: [t(1)] })).statusCode).toBe(409);

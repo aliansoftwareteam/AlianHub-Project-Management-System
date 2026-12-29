@@ -90,7 +90,16 @@
                         </div></div>
 
                         <template v-if="sprint.isExpanded">
-                            <template v-for="item in drawnGroups(sprint)" :key="item.key">
+                            <ListLanes
+                                v-if="boardLanes?.active.value && !sprint.isFolder"
+                                :laneBy="boardLanes.shown.value"
+                                :sprint="sprint"
+                                :project="project"
+                                :groupType="grouped"
+                                @open="openRow"
+                                @review-agent="reviewAgent"
+                            />
+                            <template v-else v-for="item in drawnGroups(sprint)" :key="item.key">
                                 <ListGroup
                                     v-if="isGroupOpen(sprint, item)"
                                     :item="item"
@@ -159,6 +168,7 @@
 
 <script setup>
 // PACKAGES
+import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import { ref, defineProps, defineEmits, nextTick, inject, watch,
     onMounted, onBeforeUnmount, computed, provide
 } from 'vue';
@@ -172,6 +182,8 @@ import SprintListing from "@/components/organisms/SprinstList/SprintsList.vue"
 import Skelaton from "@/components/atom/Skelaton/Skelaton.vue"
 import UpgradePlan from '@/components/atom/UpgradYourPlanComponent/UpgradYourPlanComponent.vue';
 import ListGroup from './ListGroup.vue';
+import ListLanes from './ListLanes.vue';
+import { useBoardLanes } from '@/views/Projects/composables/boardLaneState';
 import ListMenu from '@/components/molecules/ListMenu/ListMenu.vue';
 import ListCapacity from '@/components/molecules/SprintScrum/ListCapacity.vue';
 import ListBulkBar from './ListBulkBar.vue';
@@ -226,6 +238,7 @@ const {
 const { checkApps, checkPermission } = useCustomComposable();
 const tagsOn = computed(() => Boolean(checkApps("tags")) && checkPermission("task.task_tag", project.value?.isGlobalPermission) !== null);
 const agents = useProjectAgentActivity();
+const boardLanes = useBoardLanes();
 const { emptyTitleKey, emptyTitleParams, emptyMessageKey, emptySentenceKey } = useTaskEmptyState(project, () => props.sprints);
 const rowEdit = useListRowEdit(project, showArchived);
 provide('listRowEdit', rowEdit);
@@ -371,6 +384,7 @@ const totalTasks = computed(() => groupedTasks.value.reduce((sum, sprint) => sum
 const countsSettled = computed(() => groupedTasks.value.every((sprint) => Boolean(groupCounts(sprint))));
 
 const canCreateFirstTask = computed(() => Boolean(groupedTasks.value.length)
+    && !isCompletedSprint(groupedTasks.value[0])
     && !showArchived.value
     && checkPermission('task.task_create', project.value?.isGlobalPermission) === true
     && checkPermission('task.task_list', project.value?.isGlobalPermission) === true);

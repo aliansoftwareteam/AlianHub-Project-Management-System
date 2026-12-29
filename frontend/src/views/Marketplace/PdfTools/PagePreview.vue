@@ -103,11 +103,11 @@ onBeforeUnmount(() => { pdfDoc = null; });
 .pp-nav-btn {
     display: flex; align-items: center; justify-content: center;
     width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 6px;
-    background: var(--surface-raised); cursor: pointer; color: var(--ink-muted);
+    background: var(--surface); cursor: pointer; color: var(--ink-2);
 }
 .pp-nav-btn:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
 .pp-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.pp-nav-label { font-size: 13px; font-weight: 500; color: var(--ink-muted); min-width: 60px; text-align: center; }
+.pp-nav-label { font-size: 13px; font-weight: 500; color: var(--ink-2); min-width: 60px; text-align: center; }
 
 .pp-canvas-wrap { position: relative; display: inline-block; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--surface); }
 .pp-canvas { display: block; max-width: 100%; height: auto; }

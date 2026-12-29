@@ -25,6 +25,8 @@
                     :fallbackOnBody="true"
                     :fallbackTolerance="4"
                     :emptyInsertThreshold="24"
+                    @start="onStart"
+                    @end="$emit('drag', false)"
                     @change="onDrop"
                 >
                     <template #item="{ element: task }">
@@ -35,8 +37,10 @@
                             :canTick="canMove"
                             :ticked="ticked.has(task._id)"
                             :carried="ticked.has(task._id) ? ticked.list.value.length : 1"
-                            :canSize="canSize && !task.archived"
+                            :can="task.archived ? {} : can"
                             @points="$emit('points', { task, value: $event })"
+                            @status="$emit('status', { task, value: $event })"
+                            @assignee="$emit('assignee', { task, value: $event })"
                             @tick="ticked.toggle(task._id, sectionId, $event)"
                             @open="$emit('open', task)"
                         >
@@ -49,6 +53,10 @@
                     </template>
                 </Draggable>
             </div>
+            <p v-if="page.failed" class="pk__note ah-small" role="alert">
+                {{ $t('Backlog.tasks_failed') }}
+                <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="$emit('retry')">{{ $t('Backlog.try_again') }}</button>
+            </p>
             <button v-if="page.hasMore" type="button" class="ah-btn ah-btn--ghost ah-btn--sm pk__more" :disabled="page.loading" @click="$emit('more')">
                 {{ $t('Backlog.show_more', { shown: page.items.length, total: page.total }) }}
             </button>
@@ -72,12 +80,27 @@ const props = defineProps({
     empty: { type: String, default: '' },
     canMove: { type: Boolean, default: false },
     canOrder: { type: Boolean, default: false },
-    canSize: { type: Boolean, default: false },
+    /** What may be changed in a row; see PlanRow. */
+    can: { type: Object, default: () => ({}) },
     /** The "Move to…" entries for a task of this section. */
     places: { type: Function, default: () => [] },
     ticked: { type: Object, required: true },
 });
-const emit = defineEmits(['open', 'more', 'retry', 'drop', 'choose', 'points']);
+const emit = defineEmits(['open', 'more', 'retry', 'drag', 'drop', 'choose', 'points', 'status', 'assignee']);
+
+const POINTER_FROM_EDGE = 16;
+const CARRIED_HEIGHT = 36;
+/* A drop goes by the pointer. The library carries the whole row, so held by its middle it lay over an epic the pointer had
+ * not reached: the card is made small in PlanRow and brought to the pointer here. */
+function onStart({ item, originalEvent }) {
+    emit('drag', true);
+    const at = originalEvent?.touches?.[0] || originalEvent;
+    const card = document.querySelector('.pr.sortable-fallback');
+    if (!card || !Number.isFinite(at?.clientX)) return;
+    const row = item.getBoundingClientRect();
+    card.style.marginLeft = `${Math.max(0, at.clientX - row.left - POINTER_FROM_EDGE)}px`;
+    card.style.marginTop = `${at.clientY - row.top - CARRIED_HEIGHT / 2}px`;
+}
 
 /* A drag that crosses sections is told to the one it lands in; the one it leaves hears "removed", which needs nothing. */
 function onDrop({ added, moved }) {

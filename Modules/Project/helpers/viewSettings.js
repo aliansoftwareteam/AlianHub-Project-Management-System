@@ -6,6 +6,7 @@
 const AGENT_WORK_GROUP = 'agentWork';
 const EPIC_GROUP = 'epic';
 const GROUP_BY = [0, 1, 2, 3, AGENT_WORK_GROUP, EPIC_GROUP];
+const LANE_BY = Object.freeze(['none', 'assignee', 'epic', 'priority']);
 const CUSTOM_GROUP = /^cf:[a-f0-9]{24}$/i;
 const DONE_BY = ['all', 'human', 'agent', 'mixed', 'unchecked'];
 const SUBTASKS = ['collapsed', 'expanded'];
@@ -25,6 +26,7 @@ const LIMITS = Object.freeze({ search: 200, title: 60, label: 80, value: 200, da
 
 const DEFAULT_VIEW_SETTINGS = Object.freeze({
     groupBy: 0,
+    laneBy: 'none',
     me: false,
     assignees: [],
     search: '',
@@ -104,6 +106,7 @@ const cleanViewSettings = (raw) => {
     const settings = isPlainObject(raw) ? raw : {};
     return {
         groupBy: GROUP_BY.includes(settings.groupBy) || (typeof settings.groupBy === 'string' && CUSTOM_GROUP.test(settings.groupBy)) ? settings.groupBy : DEFAULT_VIEW_SETTINGS.groupBy,
+        laneBy: LANE_BY.includes(settings.laneBy) ? settings.laneBy : DEFAULT_VIEW_SETTINGS.laneBy,
         me: settings.me === true,
         assignees: cleanAssignees(settings.assignees),
         search: text(settings.search, LIMITS.search),
@@ -123,4 +126,4 @@ const printable = (value) => [...value].filter((char) => char.charCodeAt(0) >= 3
 
 const cleanViewTitle = (raw) => printable(text(raw, LIMITS.title * 4)).trim().slice(0, LIMITS.title);
 
-module.exports = { DEFAULT_VIEW_SETTINGS, VIEW_DENSITIES, AGENT_WORK_GROUP, EPIC_GROUP, LIMITS, isPlainObject, cleanViewSettings, cleanViewTitle, cleanFilterRow };
+module.exports = { DEFAULT_VIEW_SETTINGS, VIEW_DENSITIES, AGENT_WORK_GROUP, EPIC_GROUP, LANE_BY, LIMITS, isPlainObject, cleanViewSettings, cleanViewTitle, cleanFilterRow };

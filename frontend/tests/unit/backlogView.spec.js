@@ -4,6 +4,7 @@ import { ref } from 'vue';
 
 const { apiRequest, rights, openTask } = vi.hoisted(() => ({ apiRequest: vi.fn(), rights: { value: () => true }, openTask: vi.fn() }));
 vi.mock('@/services', () => ({ apiRequest }));
+vi.mock('@/components/molecules/Assignee/Assignee.vue', () => ({ default: { template: '<div><slot name="trigger" :open="() => {}" /></div>' } }));
 vi.mock('@/utils/TaskOperations', () => ({ default: {} }));
 vi.mock('@/components/molecules/ListMenu/ListMenu.vue', () => ({ default: { template: '<i></i>' } }));
 vi.mock('vuex', () => ({ useStore: () => ({ getters: { 'settings/companyPriority': [{ value: 'HIGH', name: 'High' }], 'settings/companyUsers': [], 'settings/getSocketInstance': null }, state: {}, commit: vi.fn() }) }));
@@ -75,7 +76,7 @@ describe('the backlog tab', () => {
         expect(wrapper.find('[data-section="s1"]').text()).toContain('Ship it');
         expect(wrapper.find('[data-section="s1"] .ptot').text()).toContain('1h 30m');
         expect(rowsIn('[data-section="s1"]')).toEqual(['Task 1', 'Task 2']);
-        expect(wrapper.find('[data-section="s2"]').text()).toContain('No tasks in this sprint yet');
+        expect(wrapper.find('[data-section="s2"]').text()).toContain('Drop tasks here');
         expect(wrapper.find('.bv__hidden').text()).toBe('2 finished tasks are not shown');
     });
 
@@ -86,6 +87,16 @@ describe('the backlog tab', () => {
         await flushPromises();
         expect(rowsIn('.bv__pane--backlog')).toHaveLength(60);
         expect(asked('sprintId=b1').at(-1)).toContain('skip=50');
+    });
+
+    it('says so when the next page cannot be read, and keeps the rows', async () => {
+        await open();
+        apiRequest.mockImplementation(() => Promise.reject(new Error('offline')));
+        await wrapper.find('.pk__more').trigger('click');
+        await flushPromises();
+        expect(rowsIn('.bv__pane--backlog')).toHaveLength(50);
+        expect(wrapper.find('.bv__pane--backlog [role="alert"]').text()).toContain('These tasks could not be loaded.');
+        expect(wrapper.find('.pk__more').exists()).toBe(true);
     });
 
     it('asks the server for a search, so a task that is not loaded is found, and says when nothing matches', async () => {
@@ -101,6 +112,11 @@ describe('the backlog tab', () => {
         await vi.advanceTimersByTimeAsync(300);
         await flushPromises();
         expect(wrapper.find('.bv__pane--backlog').text()).toContain('Nothing matches');
+        await search.setValue('');
+        expect(wrapper.find('.bv__pane--backlog').text()).not.toContain('The backlog is empty');
+        await vi.advanceTimersByTimeAsync(300);
+        await flushPromises();
+        expect(rowsIn('.bv__pane--backlog')).toHaveLength(50);
         vi.useRealTimers();
     });
 

@@ -32,13 +32,16 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
     const sprints = computed(() => plan.value?.sprints || []);
     const shown = computed(() => [...(source.value ? [source.value] : []), ...sprints.value]);
     const filtered = computed(() => isFiltered(filters));
-    const filtersOf = (sectionId) => (sectionId === source.value?._id ? filters : NO_FILTERS);
+    /* The epic is chosen for the whole screen; the other filters are the backlog's own. */
+    const filtersOf = (sectionId) => (sectionId === source.value?._id ? filters : { ...NO_FILTERS, epic: filters.epic });
+    const filteredIn = (sectionId) => isFiltered(filtersOf(sectionId));
     const pageOf = (sectionId) => {
         if (!pages[sectionId]) pages[sectionId] = emptyPage();
         return pages[sectionId];
     };
 
-    /* `atLeast` reads pages until that many rows are back, so a reload keeps the rows "Show more" had brought. */
+    /* `atLeast` reads pages until that many rows are back, so a reload keeps the rows "Show more" had brought. Answers
+     * whether the rows were read; not when the read failed or another one overtook it. */
     async function loadTasks(sectionId, { more = false, atLeast = 0 } = {}) {
         const ticket = (tickets.get(sectionId) || 0) + 1;
         tickets.set(sectionId, ticket);
@@ -48,16 +51,17 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
         let answer = null;
         do {
             const { ok, data } = await planRequest("get", tasksPath(sectionId, { skip: items.length, filters: filtersOf(sectionId) }));
-            if (tickets.get(sectionId) !== ticket) return;
+            if (tickets.get(sectionId) !== ticket) return false;
             if (!ok) {
                 Object.assign(page, { loading: false, failed: true });
-                return;
+                return false;
             }
             const held = new Set(items.map((task) => task._id));
             items = [...items, ...data.items.filter((task) => !held.has(task._id))];
             answer = data;
         } while (answer.hasMore && answer.items.length && items.length < atLeast);
         Object.assign(page, { items, total: answer.total, hasMore: answer.hasMore, loading: false, loaded: true, failed: false });
+        return true;
     }
 
     async function readPlan() {
@@ -81,13 +85,15 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
         if (ok) await Promise.all(shown.value.map((section) => loadTasks(section._id)));
     }
 
-    /* Reads the totals again, and the rows of the sections named: as many rows as were on the screen. */
+    /* Reads the totals again, and the rows of the sections named: as many rows as were on the screen. Answers whether
+     * all of it was read. */
     async function refresh(sectionIds = shown.value.map((section) => section._id)) {
-        if (!(await readPlan())) return;
+        if (!(await readPlan())) return false;
         const known = new Set(shown.value.map((section) => section._id));
         const fresh = [...known].filter((id) => !pageOf(id).loaded);
         const wanted = [...new Set([...sectionIds.filter((id) => known.has(id)), ...fresh])];
-        await Promise.all(wanted.map((id) => loadTasks(id, { atLeast: Math.max(PAGE_SIZE, pageOf(id).items.length) })));
+        const read = await Promise.all(wanted.map((id) => loadTasks(id, { atLeast: Math.max(PAGE_SIZE, pageOf(id).items.length) })));
+        return read.every(Boolean);
     }
 
     const setTotals = (sectionId, totals) => {
@@ -117,8 +123,9 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
 
     watch(() => ({ ...filters }), (now, before) => {
         clearTimeout(searchTimer);
-        if (!source.value) return;
-        const reload = () => source.value && loadTasks(source.value._id);
+        const affected = now.epic !== before.epic ? shown.value : shown.value.filter((section) => section._id === source.value?._id);
+        affected.map((section) => pageOf(section._id)).filter((page) => !page.items.length).forEach((page) => { page.loaded = false; });
+        const reload = () => affected.forEach((section) => loadTasks(section._id));
         if (now.search !== before.search) searchTimer = setTimeout(reload, SEARCH_WAIT_MS);
         else reload();
     });
@@ -140,5 +147,5 @@ export function useBacklogPlan(projectId, mayMakeBacklog) {
         clearTimeout(searchTimer);
     });
 
-    return { plan, loading, failed, pages, pageOf, filters, filtered, sources, source, sprints, shown, load, loadTasks, refresh, setTotals, interrupt, chooseSource, clearFilters };
+    return { plan, loading, failed, pages, pageOf, filters, filtered, filteredIn, sources, source, sprints, shown, load, loadTasks, refresh, setTotals, interrupt, chooseSource, clearFilters };
 }

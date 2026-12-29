@@ -33,11 +33,11 @@ const IN_PLAN_ORDER = [{ $addFields: { place: { $ifNull: ['$planIndex', LAST] } 
 
 const requireId = (pick, name) => (req, res, next) => (OBJECT_ID.test(String(pick(req) || '')) ? next() : refuse(res, 400, `A valid ${name} is required.`));
 
-const visibleLists = async (companyId, uid, projectId) => {
+const visibleLists = async (companyId, uid, projectId, which = { deletedStatusKey: { $in: LIVE } }) => {
     const [lists, identities, roleType] = await Promise.all([
         MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.SPRINTS,
-            data: [{ projectId: asId(projectId), deletedStatusKey: { $in: LIVE }, mainChat: { $ne: true } }, LIST_FIELDS],
+            data: [{ projectId: asId(projectId), mainChat: { $ne: true }, ...which }, LIST_FIELDS],
         }, 'find'),
         sprintIdentities(companyId, uid),
         getRoleType(companyId, uid),
@@ -59,12 +59,24 @@ const countedByList = (companyId, lists) => MongoDbCrudOpration(companyId, {
     ]],
 }, 'aggregate');
 
+/* Open work in a completed sprint is on no other part of the screen: a task opened again after the close, or put there before that was refused. */
+const leftOpenIn = async (companyId, completed) => {
+    if (!completed.length) return [];
+    const rows = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.TASKS,
+        data: [[
+            { $match: { sprintId: { $in: completed.map((list) => list._id) }, ...TO_PLAN } },
+            { $group: { _id: '$sprintId', taskIds: { $push: '$_id' } } },
+        ]],
+    }, 'aggregate');
+    return (rows || []).map((row) => ({ sprintId: String(row._id), tasks: row.taskIds.length, taskIds: row.taskIds.slice(0, MAX_RANKED).map(String) }));
+};
+
+const COMPLETED = { isScrum: true, state: STATE_CLOSED, deletedStatusKey: { $in: [...LIVE, ARCHIVED] } };
+
 const PACE_SPRINTS = 3;
 
-const cadenceOf = async (companyId, projectId) => {
-    const project = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.PROJECTS, data: [{ _id: asId(projectId) }, 'sprintCadence'] }, 'findOne');
-    return (project && project.sprintCadence) || {};
-};
+const projectOf = (companyId, projectId) => MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.PROJECTS, data: [{ _id: asId(projectId) }, 'sprintCadence'] }, 'findOne');
 
 /* The points usually finished, as the velocity report has it; null when no closed sprint can be measured. */
 const paceOf = async (companyId, uid, projectId) => {
@@ -77,16 +89,18 @@ exports.getPlan = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
         const projectId = String(req.query.projectId);
-        const [lists, canListTasks] = await Promise.all([visibleLists(companyId, req.uid, projectId), mayListTasksIn(companyId, req.uid, projectId)]);
-        const [groups, pace, cadence] = await Promise.all([
+        const project = await projectOf(companyId, projectId);
+        if (!project) return refuse(res, 404, 'Project not found.');
+        const [lists, completed, canListTasks] = await Promise.all([visibleLists(companyId, req.uid, projectId), visibleLists(companyId, req.uid, projectId, COMPLETED), mayListTasksIn(companyId, req.uid, projectId)]);
+        const [groups, pace, leftOpen] = await Promise.all([
             canListTasks && lists.length ? countedByList(companyId, lists) : [],
             canListTasks ? paceOf(companyId, req.uid, projectId) : null,
-            cadenceOf(companyId, projectId),
+            canListTasks ? leftOpenIn(companyId, completed) : [],
         ]);
         return res.send({
             status: true,
             statusText: 'Plan fetched.',
-            data: { canListTasks, pace, suggestedNext: suggestedSprint(lists, cadence), ...planOf(lists, canListTasks ? groups || [] : null) },
+            data: { canListTasks, pace, leftOpen, suggestedNext: suggestedSprint([...lists, ...completed], project.sprintCadence), ...planOf(lists, canListTasks ? groups || [] : null) },
         });
     } catch (error) {
         logger.error(`ERROR in sprint planning: ${error.message}`);
@@ -131,6 +145,17 @@ exports.getPlanTasks = async (req, res) => {
     }
 };
 
+const placed = (places) => {
+    if (!Array.isArray(places) || !places.length || places.length > MAX_RANKED) return { reason: `places must hold 1 to ${MAX_RANKED} tasks.` };
+    const valid = places.every((place) => place && OBJECT_ID.test(String(place._id)) && typeof place.planIndex === 'number' && Number.isFinite(place.planIndex));
+    return valid ? { places: places.map(({ _id, planIndex }) => ({ _id: asId(_id), planIndex })) } : { reason: 'places must be tasks with a number.' };
+};
+
+const writePlaces = (companyId, list, places) => MongoDbCrudOpration(companyId, {
+    type: SCHEMA_TYPE.TASKS,
+    data: [places.map(({ _id, planIndex }) => ({ updateOne: { filter: { _id, sprintId: list._id }, update: { $set: { planIndex } }, timestamps: false } })), { ordered: false }],
+}, 'bulkWrite');
+
 const askedOrder = ({ taskIds, beforeId, afterId } = {}) => {
     if (!Array.isArray(taskIds) || !taskIds.length || taskIds.length > MAX_RANKED) return { reason: `taskIds must hold 1 to ${MAX_RANKED} tasks.` };
     const ids = [...new Set(taskIds.map(String))];
@@ -140,27 +165,31 @@ const askedOrder = ({ taskIds, beforeId, afterId } = {}) => {
     return { ids, anchor: { beforeId: String(beforeId || ''), afterId: String(afterId || '') } };
 };
 
-/* POST /api/v2/sprints/planning/rank { sprintId, taskIds, beforeId?, afterId? } */
+/* POST /api/v2/sprints/planning/rank { sprintId, taskIds, beforeId?, afterId? }, or { sprintId, places: [{ _id, planIndex }] }
+ * to put tasks back where Undo found them. */
 exports.rankTasks = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
-        const { ids, anchor, reason } = askedOrder(req.body);
+        const restoring = req.body.places !== undefined;
+        const { ids, anchor, places: given, reason } = restoring ? placed(req.body.places) : askedOrder(req.body);
         if (reason) return refuse(res, 400, reason);
         const list = await listOfRequest(companyId, req.body.sprintId);
         if (!list) return refuse(res, 404, 'Sprint not found.');
         if (deriveState(list) === STATE_CLOSED) return refuse(res, 409, CLOSED_SPRINT);
+        if (restoring) {
+            await writePlaces(companyId, list, given);
+            announceList('update', companyId, list);
+            return res.send({ status: true, statusText: 'Order saved.', data: given.map(({ _id, planIndex }) => ({ _id: String(_id), planIndex })) });
+        }
 
         const rows = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.TASKS,
             data: [[{ $match: { sprintId: list._id, ...COUNTED } }, { $project: { planIndex: 1 } }, ...IN_PLAN_ORDER]],
         }, 'aggregate') || [];
-        const placed = reorder(rows, ids, anchor);
-        if (!placed) return refuse(res, 400, GONE);
-        const places = placesFor(placed.order, placed.at, ids.length);
-        await MongoDbCrudOpration(companyId, {
-            type: SCHEMA_TYPE.TASKS,
-            data: [places.map(({ _id, planIndex }) => ({ updateOne: { filter: { _id, sprintId: list._id }, update: { $set: { planIndex } }, timestamps: false } })), { ordered: false }],
-        }, 'bulkWrite');
+        const order = reorder(rows, ids, anchor);
+        if (!order) return refuse(res, 400, GONE);
+        const places = placesFor(order.order, order.at, ids.length);
+        await writePlaces(companyId, list, places);
         announceList('update', companyId, list);
         const asked = new Set(ids);
         const moved = places.filter(({ _id }) => asked.has(String(_id)));

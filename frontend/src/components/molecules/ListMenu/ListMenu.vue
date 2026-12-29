@@ -103,7 +103,7 @@ import { computed, defineAsyncComponent, defineEmits, defineExpose, defineProps,
 import { routeLocationKey, routerKey } from "vue-router";
 import { useStore } from "vuex";
 import { useI18n } from "vue-i18n";
-import { useToast } from "vue-toast-notification";
+import { useTextToast } from "@/composable/useTextToast";
 import { useCustomComposable } from "@/composable";
 import { showUndoToast } from "@/composable/useUndoToast";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
@@ -145,7 +145,7 @@ const emit = defineEmits(["reveal", "rename"]);
 
 const { t } = useI18n();
 const store = useStore();
-const $toast = useToast();
+const $toast = useTextToast();
 /* Read without useRoute and useRouter, which warn where a place is drawn outside a router. */
 const router = inject(routerKey, null);
 const route = inject(routeLocationKey, null);
@@ -208,6 +208,7 @@ async function start({ anyway = false } = {}) {
         mode.value = "start-warning";
     } else if (result.ok) $toast.success(t("Scrum.sprint_started"), TOAST);
     else complain(result);
+    return result.ok;
 }
 
 /* A tree row is unmounted, and its emits with it, once the store shows the list under a closed
@@ -289,8 +290,9 @@ const IMMEDIATE = { "copy-link": copyLink, "start-sprint": start, restore: () =>
 
 function run(id) {
     if (id === "rename" && props.inTree) emit("rename", listId.value);
-    else if (IMMEDIATE[id]) IMMEDIATE[id]();
+    else if (IMMEDIATE[id]) return IMMEDIATE[id]();
     else mode.value = id;
+    return undefined;
 }
 
 function pick(id) {

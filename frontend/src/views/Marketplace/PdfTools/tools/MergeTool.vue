@@ -36,7 +36,7 @@
 import { ref, watch, nextTick } from 'vue';
 import FileDropZone from '../FileDropZone.vue';
 import { mergePdfs } from '../pdfOperations';
-import { getDocument } from '../pdfjs';
+import { openPdf, closePdf } from '../pdfjs';
 
 const emit = defineEmits(['done']);
 const files = ref([]);
@@ -48,16 +48,15 @@ let nextId = 0;
 
 async function addFiles(newFiles) {
     for (const f of newFiles) {
-        const entry = { id: nextId++, file: f, pages: 0 };
-        files.value.push(entry);
-        renderThumb(entry);
+        files.value.push({ id: nextId++, file: f, pages: 0 });
+        renderThumb(files.value[files.value.length - 1]);
     }
 }
 
 async function renderThumb(entry) {
     try {
         const buf = await entry.file.arrayBuffer();
-        const pdf = await getDocument({ data: new Uint8Array(buf) }).promise;
+        const pdf = await openPdf({ data: new Uint8Array(buf) });
         entry.pages = pdf.numPages;
         await nextTick();
         const canvas = thumbRefs.value[entry.id];
@@ -67,7 +66,7 @@ async function renderThumb(entry) {
         canvas.width = Math.round(vp.width);
         canvas.height = Math.round(vp.height);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-        pdf.destroy();
+        closePdf(pdf);
     } catch (err) { console.warn('Thumbnail render failed', err); }
 }
 
@@ -121,7 +120,7 @@ async function run() {
 .merge-list { display: flex; flex-direction: column; gap: 6px; }
 .merge-card {
     display: flex; align-items: center; gap: 12px; padding: 8px 12px;
-    background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
     cursor: grab; transition: border-color 0.1s, opacity 0.1s;
 }
 .merge-card:hover { border-color: var(--brand); }
@@ -139,17 +138,17 @@ async function run() {
 
 .merge-info { flex: 1; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
 .merge-name { font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.merge-meta { font-size: 11px; color: var(--ink-muted); }
+.merge-meta { font-size: 11px; color: var(--ink-2); }
 
 .merge-btns { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
-.merge-move { border: none; background: none; color: var(--ink-muted); cursor: pointer; font-size: 10px; padding: 2px 4px; border-radius: 4px; }
-.merge-move:hover:not(:disabled) { color: var(--brand); background: var(--brand-faint); }
+.merge-move { border: none; background: none; color: var(--ink-2); cursor: pointer; font-size: 10px; padding: 2px 4px; border-radius: 4px; }
+.merge-move:hover:not(:disabled) { color: var(--brand); background: var(--brand-tint); }
 .merge-move:disabled { opacity: 0.3; cursor: not-allowed; }
-.merge-remove { border: none; background: none; color: var(--ink-muted); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 4px; }
-.merge-remove:hover { color: var(--danger); background: var(--danger-faint); }
+.merge-remove { border: none; background: none; color: var(--ink-2); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 4px; }
+.merge-remove:hover { color: var(--danger); background: var(--danger-bg); }
 
 .merge-output { display: flex; flex-direction: column; gap: 4px; }
-.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
 .tool-input { font-size: 14px; }
 .tool-actions { display: flex; gap: 8px; }
 .tool-btn { padding: 10px 24px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px; cursor: pointer; background: var(--brand); color: var(--on-brand); }

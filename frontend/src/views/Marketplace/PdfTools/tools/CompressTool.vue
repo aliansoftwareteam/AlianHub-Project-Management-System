@@ -91,26 +91,26 @@ function download() {
 
 <style scoped>
 .tool-body { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; max-width: 500px; }
-.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
+.tool-file-info { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--ink); }
 .tool-link { border: none; background: none; color: var(--brand); cursor: pointer; font-size: 13px; }
 
 .compress-quality { display: flex; flex-direction: column; gap: 6px; }
-.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+.tool-label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
 .compress-presets { display: flex; gap: 6px; }
 .compress-preset {
     flex: 1; padding: 10px; border: 1px solid var(--border); border-radius: 8px;
     background: var(--surface); cursor: pointer; display: flex; flex-direction: column; gap: 2px; text-align: center;
 }
-.compress-preset.active { border-color: var(--brand); background: var(--brand-faint); }
+.compress-preset.active { border-color: var(--brand); background: var(--brand-tint); }
 .compress-preset:hover { border-color: var(--brand); }
 .compress-preset-name { font-size: 13px; font-weight: 500; color: var(--ink); }
-.compress-preset-desc { font-size: 11px; color: var(--ink-muted); }
+.compress-preset-desc { font-size: 11px; color: var(--ink-2); }
 
-.compress-result { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface-raised); border-radius: 8px; border: 1px solid var(--border); }
-.compress-bar { height: 6px; background: var(--surface-sunken); border-radius: 3px; overflow: hidden; }
-.compress-bar-fill { height: 100%; background: var(--success); border-radius: 3px; transition: width 0.3s; }
+.compress-result { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface); border-radius: 8px; border: 1px solid var(--border); }
+.compress-bar { height: 6px; background: var(--fill); border-radius: 3px; overflow: hidden; }
+.compress-bar-fill { height: 100%; background: var(--ok); border-radius: 3px; transition: width 0.3s; }
 .compress-stats { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink); }
-.compress-savings { font-weight: 600; color: var(--success); }
+.compress-savings { font-weight: 600; color: var(--ok); }
 
 .tool-actions { display: flex; gap: 8px; }
 .tool-btn { padding: 10px 24px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px; cursor: pointer; background: var(--brand); color: var(--on-brand); }

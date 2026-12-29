@@ -408,7 +408,7 @@ describe('the Board and the Table', () => {
         const board = source('views/Projects/Kanban/KanbanBoard.vue');
         const edit = board.indexOf('updateTaskByGroup(element, task, groupValue.value, null, true)');
         const guard = board.indexOf('if (isAddedRow(element, columns.value[0]?.sprintId || props.sprintId))');
-        const place = board.indexOf('apiRequest("post", env.UPDATA_TASK_INDEX');
+        const place = board.indexOf('placeCard({ element, index');
 
         expect(edit).toBeGreaterThan(-1);
         expect(guard).toBeGreaterThan(edit);
