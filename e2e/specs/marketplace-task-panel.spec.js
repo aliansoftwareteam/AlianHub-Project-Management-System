@@ -65,6 +65,8 @@ test.describe('an app adds a tab to the task view and keeps data there', () => {
         const app = notesFrame(page);
         await expect(app.locator('#task')).toHaveText(`First ${suffix}`);
         await expect(panel.locator('[data-test="plugin-task-panel"] iframe')).toHaveCSS('height', '360px');
+        const widthOf = (selector) => panel.locator(selector).evaluate((element) => Math.round(element.getBoundingClientRect().width));
+        expect(await widthOf('[data-test="plugin-task-panel"] iframe')).toBe(await widthOf('.ah-detail__pane'));
 
         await app.locator('#note').fill('Check the release notes');
         await app.locator('#save').click();

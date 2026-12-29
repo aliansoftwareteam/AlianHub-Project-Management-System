@@ -1,7 +1,7 @@
 <template>
-    <div class="ptp" data-test="plugin-task-panel" :data-plugin="plugin.pluginId">
+    <div class="plugin-tab" data-test="plugin-task-panel" :data-plugin="plugin.pluginId">
         <component :is="firstParty" v-if="firstParty" :task="task" :project-id="projectId" :plugin="plugin" />
-        <div v-else-if="crashed" class="ptp__failed">
+        <div v-else-if="crashed" class="plugin-tab__failed">
             <p class="ah-small">{{ $t('TaskPanel.plugin_tab_failed', { name: plugin.name }) }}</p>
             <button type="button" class="ah-btn ah-btn--outline ah-btn--sm" data-test="plugin-task-panel-reload" @click="reload">{{ $t('TaskPanel.plugin_tab_reload') }}</button>
         </div>
@@ -10,7 +10,7 @@
             :key="frameKey"
             ref="frame"
             :src="panelUrl"
-            class="ptp__frame"
+            class="plugin-tab__frame"
             :style="{ height: `${height}px` }"
             sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
             :title="$t('TaskPanel.plugin_tab_title', { name: plugin.name })"
@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.ptp { padding: var(--sp-2, 8px) 0; }
-.ptp__frame { display: block; width: 100%; border: 0; background: transparent; }
-.ptp__failed { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2, 8px); padding: var(--sp-4, 16px) 0; color: var(--ink-2); }
+.plugin-tab { padding: var(--sp-2, 8px) 0; }
+.plugin-tab__frame { display: block; width: 100%; border: 0; background: transparent; }
+.plugin-tab__failed { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2, 8px); padding: var(--sp-4, 16px) 0; color: var(--ink-2); }
 </style>

@@ -238,7 +238,7 @@ async function confirmUpdate() {
 const handleActivate = () => actions.activate(pluginId.value);
 const handleDeactivate = () => actions.deactivate(pluginId.value);
 
-watch(installed, async () => {
+watch([installed, blocked], async () => {
     if (loading.value || !plugin.value) return;
     const res = await apiRequest('get', `/api/v2/registry/plugins/${pluginId.value}`).catch(() => null);
     if (res?.data?.data) plugin.value = res.data.data;

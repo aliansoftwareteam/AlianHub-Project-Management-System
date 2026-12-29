@@ -5,7 +5,7 @@ import { reactive } from 'vue';
 const apiRequest = vi.fn();
 const route = reactive({ name: 'Marketplace', params: { cid: 'c1' }, query: {} });
 const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() };
-const installed = { list: [] };
+const installed = reactive({ list: [] });
 
 vi.mock('@/services', () => ({ apiRequest: (...args) => apiRequest(...args) }));
 vi.mock('@/composable', () => ({ useGetterFunctions: () => ({ getUser: () => ({}) }) }));
@@ -216,6 +216,17 @@ describe('the app page', () => {
         expect(wrapper.text()).toContain('Marketplace.status_blocked');
         expect(wrapper.text()).not.toContain('Marketplace.activate');
         expect(wrapper.find('.pd-hero-actions').text()).toContain('Marketplace.uninstall');
+    });
+
+    it('offers the app again on an open page once its block is lifted', async () => {
+        const row = { pluginId: 'pdf', name: 'PDF Tools', version: '1.0.0' };
+        installed.list = [{ ...row, status: 'blocked', blockedReason: 'It leaks data' }];
+        const wrapper = await mountDetail({ ...detail, offered: false });
+        apiRequest.mockResolvedValue({ data: { data: { ...detail, offered: true } } });
+        installed.list = [{ ...row, status: 'active' }];
+        await flushPromises();
+        expect(wrapper.find('[data-test="pd-blocked"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="pd-not-offered"]').exists()).toBe(false);
     });
 
     it('links each tag to a Marketplace search for it', async () => {
