@@ -28,6 +28,9 @@ const { removeLinksOfTasks } = require('../../../CustomField/helpers/fieldLinkSt
 const { listLeftBy } = require('../taskWritePlacement');
 const { folderForList } = require('../../../Sprints/helpers/folderTree');
 const epicLinks = require('../../../Epics/helpers/epicTaskLink');
+const { sprintState, isCompleted } = require('../../../Sprints/helpers/completedSprint');
+const { CLOSED_SPRINT } = require('../../../Sprints/helpers/planningRules');
+const { refuseCompletedSprint } = require('../openSprint');
 
 const NOT_ITS_PROJECT = 'A task becomes a list of the project it is in.';
 module.exports = {
@@ -213,6 +216,10 @@ module.exports = {
                     }
                     if (!rowOnly && move.ParentTaskId) {
                         reject(new TaskWriteRefusal(400, 'A subtask moves with its parent.', 'SUBTASK_MOVES_WITH_PARENT'));
+                        return;
+                    }
+                    if (!rowOnly && String(move.sprintId) !== String(sprintObj.id) && isCompleted(await sprintState(companyId, sprintObj.id))) {
+                        reject(new TaskWriteRefusal(409, CLOSED_SPRINT));
                         return;
                     }
                     moveTaskArray.push(move);
@@ -411,7 +418,8 @@ module.exports = {
     },
 
     /* The parent and the list that lose the row are read from the stored task. */
-    convertToTask({companyId,projectData,taskId,sprintObj,oldProject,userData}) {
+    async convertToTask({companyId,projectData,taskId,sprintObj,oldProject,userData}) {
+        await refuseCompletedSprint(companyId, sprintObj && sprintObj.id);
         return new Promise((resolve, reject) => {
             try {
                 let deleteObj = {

@@ -23,6 +23,7 @@ const { updateRemainingTime } = require('../../../LogTime/controllerV2.js');
 const { TaskWriteRefusal } = require('../taskWriteFields');
 const { REFUSALS, PLACEMENT_FIELDS, slotUnder, levelRows } = require('../taskTree');
 const { importMarkOf } = require('../importMark');
+const { placeOffCompletedSprint } = require('../openSprint');
 const epicLinks = require('../../../Epics/helpers/epicTaskLink');
 
 const treeRefusal = (code) => new TaskWriteRefusal(code === 'PARENT_NOT_FOUND' ? 404 : 400, REFUSALS[code], code);
@@ -61,6 +62,7 @@ module.exports = {
         return new Promise((resolve,reject) => {
             try {
                 placeInTree(projectData.CompanyId, data)
+                .then(() => placeOffCompletedSprint(projectData.CompanyId, data, user))
                 .then(() => keepEpic(projectData.CompanyId, data))
                 .then(() => HandleTask(projectData.CompanyId, data, false, data.id || null, user, { importMark }))
                 .then((taskResult) => {

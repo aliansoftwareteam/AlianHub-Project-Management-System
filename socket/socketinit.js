@@ -18,6 +18,7 @@ require('./controller/listSocket');
 require('./controller/projectSocket');
 require('./controller/customFieldSocket');
 require('./controller/epicSocket');
+require('./controller/pluginSocket');
 const { instrument } = require('@socket.io/admin-ui');
 const jwt = require('jsonwebtoken');
 const { handshakeToken } = require('../Config/cookies');

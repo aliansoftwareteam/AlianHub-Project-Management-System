@@ -100,7 +100,7 @@ export async function logTime({ task, minutes, date, endAt, note, billable = tru
         companyOwnerId: user.companyOwnerId,
         projectName: task.projectName || 'Project',
         previousLoggedTime: '',
-        timeZone: user.timeZone,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         timeFormat: user.timeFormat,
         billable: billable !== false,
     };

@@ -1,7 +1,7 @@
 const LOG = '[connectors]';
 const ENV_KEY = 'CONNECTORS';
 const KNOWN = Object.freeze(['slack']);
-const OFF = ['', 'off', 'false', '0', 'no', 'none'];
+const EXPLICIT_OFF = ['off', 'false', '0', 'no', 'none'];
 
 const PROBLEM = Object.freeze({
     secrets_store_off: 'SECRETS_STORE is off',
@@ -14,8 +14,10 @@ const STARTED = Object.freeze({
 });
 
 const named = () => {
-    const raw = String(process.env.CONNECTORS || '').trim().toLowerCase();
-    if (OFF.includes(raw)) return [];
+    const env = process.env.CONNECTORS;
+    if (env === undefined) return require('../../Connectors/registry').list().map((d) => d.id);
+    const raw = String(env).trim().toLowerCase();
+    if (!raw || EXPLICIT_OFF.includes(raw)) return [];
     return [...new Set(raw.split(/[\s,]+/).filter(Boolean))];
 };
 
@@ -61,17 +63,24 @@ const status = (name) => {
 
 const logBootState = () => {
     const logger = require('../../../Config/loggerConfig');
-    const providers = require('../../Connectors/registry').list().map((definition) => definition.id);
-    const known = [...new Set([...KNOWN, ...providers])];
-    const unknown = named().filter((name) => !known.includes(name));
-    if (unknown.length) logger.error(`${LOG} ${ENV_KEY} names ${unknown.join(', ')}, which this server does not have; known connectors: ${known.join(', ')}`);
-    requested().forEach((name) => {
-        const state = status(name);
-        if (state.on) logger.info(`${LOG} ${name} connector on: ${STARTED[name]}`);
-        else logger.error(`${LOG} ${ENV_KEY} names ${name} but it stays off: ${state.problems.map((p) => p.text).join('; ')}`);
-    });
+    const names = named();
+    if (!names.length) { logger.info(`${LOG} connectors off (${ENV_KEY} is off or empty)`); return; }
+    const isDefault = process.env.CONNECTORS === undefined;
+    if (isDefault) {
+        logger.info(`${LOG} all ${names.length} connectors on by default (${ENV_KEY} not set; set ${ENV_KEY}=off to disable)`);
+    } else {
+        const providers = require('../../Connectors/registry').list().map((definition) => definition.id);
+        const known = [...new Set([...KNOWN, ...providers])];
+        const unknown = names.filter((name) => !known.includes(name));
+        if (unknown.length) logger.error(`${LOG} ${ENV_KEY} names ${unknown.join(', ')}, which this server does not have; known connectors: ${known.join(', ')}`);
+        requested().forEach((name) => {
+            const state = status(name);
+            if (state.on) logger.info(`${LOG} ${name} connector on: ${STARTED[name]}`);
+            else logger.error(`${LOG} ${ENV_KEY} names ${name} but it stays off: ${state.problems.map((p) => p.text).join('; ')}`);
+        });
+    }
     Object.keys(INSTANCE_APP).forEach((name) => {
-        const on = KNOWN.includes(name) ? status(name).on : named().includes(name);
+        const on = KNOWN.includes(name) ? status(name).on : names.includes(name);
         if (!on || !lacksInstanceApp(name) || selfRegisters(name)) return;
         const prefix = `CONNECTOR_${name.toUpperCase()}_CLIENT_`;
         logger.info(`${LOG} ${name} has no instance app (${prefix}ID and ${prefix}SECRET), so only a workspace that set its own ${APP_NAME[name]} can connect it`);

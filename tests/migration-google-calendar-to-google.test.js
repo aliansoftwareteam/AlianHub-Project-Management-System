@@ -82,8 +82,8 @@ describe(ID, () => {
         expect(row.provider).toBeUndefined();
     });
 
-    it('holds on a default boot with CONNECTORS unset, before the serving path has cut over', async () => {
-        delete process.env.CONNECTORS;
+    it('holds when CONNECTORS is off, before the serving path has cut over', async () => {
+        process.env.CONNECTORS = 'off';
         const seeded = legacyRow({ secretHandles: { access_token: 'sec_a', refresh_token: 'sec_r' } });
         const ctx = contextFor([C1]);
         await migration.up(ctx);

@@ -317,6 +317,75 @@ describe('move', () => {
         expect([sprint(SPRINT).tasks, sprint(OTHER_SPRINT).tasks]).toEqual([1, 4]);
     });
 
+    test('a moved task loses its place in the plan of the list it left', async () => {
+        stored(ROOT).planIndex = 65536;
+        await call(BULK, { action: 'bulkMove', companyId: CID, taskIds: [ROOT], sprintObj: { ...TARGET_ELEMENT }, projectData: { id: OPEN_PROJECT, ProjectCode: 'PAR', ProjectName: 'Parity' }, userData: USER });
+        expect(String(stored(ROOT).sprintId)).toBe(OTHER_SPRINT);
+        expect(stored(ROOT)).not.toHaveProperty('planIndex');
+    });
+
+    test('a completed sprint takes no task from the task\'s own Move either', async () => {
+        Object.assign(sprint(OTHER_SPRINT), { isScrum: true, state: 'closed' });
+        const res = await call(PATCH, moveBody(ROOT));
+
+        expect(res).toMatchObject({ code: 409, body: { status: false, statusText: 'That sprint is already completed. Pick one that is still open.' } });
+        expect(placements()).toEqual(FAMILY.map(() => [SPRINT, SPRINT, FOLDER]));
+    });
+
+    test.each([['bulkDuplicate', ROOT, { isSubTask: false, duplicateData: [], assignee: [], watcher: [] }], ['bulkConvertToTask', CHILD, {}]])('a completed sprint takes no task from %s', async (action, taskId, extra) => {
+        Object.assign(sprint(OTHER_SPRINT), { isScrum: true, state: 'closed' });
+        const before = mockDb.store[SCHEMA_TYPE.TASKS] ? mockDb.store[SCHEMA_TYPE.TASKS].length : 0;
+        const res = await call(BULK, { action, companyId: CID, taskIds: [taskId], sprintObj: { ...TARGET_ELEMENT }, projectData: { id: OPEN_PROJECT, ProjectCode: 'PAR', ProjectName: 'Parity' }, userData: USER, ...extra });
+
+        expect(res).toMatchObject({ code: 409, body: { status: false, code: 'SPRINT_IS_COMPLETED' } });
+        expect(mockDb.store[SCHEMA_TYPE.TASKS] ? mockDb.store[SCHEMA_TYPE.TASKS].length : 0).toBe(before);
+        expect(placements()).toEqual(FAMILY.map(() => [SPRINT, SPRINT, FOLDER]));
+    });
+
+    test('a completed sprint takes no task from a bulk move, and says so', async () => {
+        Object.assign(sprint(OTHER_SPRINT), { isScrum: true, state: 'closed' });
+        const res = await call(BULK, { action: 'bulkMove', companyId: CID, taskIds: [ROOT], sprintObj: { ...TARGET_ELEMENT }, projectData: { id: OPEN_PROJECT, ProjectCode: 'PAR', ProjectName: 'Parity' }, userData: USER });
+
+        expect(res).toMatchObject({ code: 409, body: { status: false, statusText: 'That sprint is already completed. Pick one that is still open.' } });
+        expect(placements()).toEqual(FAMILY.map(() => [SPRINT, SPRINT, FOLDER]));
+    });
+
+    describe('a sprint completed while tasks are being moved into it', () => {
+        const real = mockDb.crud;
+        afterEach(() => { mockDb.crud = real; });
+        const completeBeforeCheck = (nth) => {
+            Object.assign(sprint(OTHER_SPRINT), { isScrum: true, state: 'active' });
+            let checks = 0;
+            mockDb.crud = (companyId, q, method) => {
+                if (q.type === SCHEMA_TYPE.SPRINTS && method === 'findOne' && q.data[1] === 'isScrum state endDate' && String(q.data[0]._id) === OTHER_SPRINT) {
+                    checks += 1;
+                    if (checks === nth) sprint(OTHER_SPRINT).state = 'closed';
+                }
+                return real(companyId, q, method);
+            };
+        };
+        const moveBoth = () => call(BULK, { action: 'bulkMove', companyId: CID, taskIds: [ROOT, OTHER_ROOT], sprintObj: { ...TARGET_ELEMENT }, projectData: { id: OPEN_PROJECT, ProjectCode: 'PAR', ProjectName: 'Parity' }, userData: USER });
+
+        test.each([['before the second task', 3], ['after the last one', 4]])('%s, keeps no open task, and every family goes back whole', async (_when, nth) => {
+            completeBeforeCheck(nth);
+            const res = await moveBoth();
+            expect(res.body.data.updated).toEqual([]);
+            expect(res.body.data.skipped).toEqual(expect.arrayContaining([ROOT, OTHER_ROOT].map((taskId) => ({ taskId, reason: 'sprint-completed' }))));
+            expect(res.body.data.skipped).toHaveLength(2);
+            expect(placements([...FAMILY, OTHER_ROOT])).toEqual([...FAMILY, OTHER_ROOT].map(() => [SPRINT, SPRINT, FOLDER]));
+            expect(chains()).toEqual(CHAINS);
+            expect([sprint(SPRINT).tasks, sprint(OTHER_SPRINT).tasks]).toEqual([5, 0]);
+        });
+
+        test('keeps a finished task that landed in it', async () => {
+            stored(OTHER_ROOT).statusType = 'close';
+            completeBeforeCheck(4);
+            const res = await moveBoth();
+            expect(res.body.data.updated).toEqual([OTHER_ROOT]);
+            expect(String(stored(OTHER_ROOT).sprintId)).toBe(OTHER_SPRINT);
+        });
+    });
+
     test('a bulk move skips a subtask selected without its root, and moves it once when the root is selected too', async () => {
         const alone = await call(BULK, { action: 'bulkMove', companyId: CID, taskIds: [GRANDCHILD, CHILD], sprintObj: { ...TARGET_ELEMENT }, projectData: { id: OPEN_PROJECT, ProjectCode: 'PAR', ProjectName: 'Parity' }, userData: USER });
         expect(alone.body.data.skipped.map((entry) => `${entry.taskId} ${entry.reason}`).sort()).toEqual([`${CHILD} subtask-moves-with-its-parent`, `${GRANDCHILD} subtask-moves-with-its-parent`]);

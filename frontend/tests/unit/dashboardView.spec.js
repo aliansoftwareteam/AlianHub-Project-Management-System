@@ -70,6 +70,7 @@ const open = async (dashboardId, { clientWidth = 600 } = {}) => {
     await router.isReady();
     const store = createStore({
         modules: {
+            plugins: { namespaced: true, getters: { loaded: () => true, activePlugins: () => [] }, actions: { fetchPlugins: () => {} } },
             settings: { namespaced: true, getters: { companyUserDetail: () => ({ roleType: 1 }), AllTaskStatus: () => [], teams: () => [], companyUsers: () => [] } },
             projectData: { namespaced: true, getters: { onlyActiveProjects: () => ({ data: [{ _id: 'p1', ProjectName: 'Website' }, { _id: 'p2', ProjectName: 'App' }] }) } },
         },

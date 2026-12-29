@@ -8,6 +8,11 @@ const ALLOWED = [
         url: /\/api\/v2\/instance\/access/,
         reason: 'The settings shell asks whether the viewer may open the instance console. 403 is the answer for everyone but the instance owner, and the shell then leaves the section out.',
     },
+    {
+        text: /status of (403|404)/,
+        url: /\/api\/v2\/connectors/,
+        reason: 'Connectors are on by default; the frontend probes connector endpoints and handles 403 (guest) and 404 (custom-server routes not registered) gracefully.',
+    },
 ];
 
 const SNAPSHOT_LIMIT = 20000;

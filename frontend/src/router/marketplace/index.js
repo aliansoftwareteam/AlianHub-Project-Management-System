@@ -9,6 +9,15 @@ export default [
         component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/MarketplacePage.vue'),
     },
     {
+        path: '/:cid/marketplace/category/:category',
+        name: 'MarketplaceCategory',
+        meta: {
+            titleKey: "Marketplace.title",
+            requiresAuth: true
+        },
+        component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/MarketplacePage.vue'),
+    },
+    {
         path: '/:cid/marketplace/:pluginId',
         name: 'PluginDetail',
         meta: {

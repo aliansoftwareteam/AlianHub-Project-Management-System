@@ -350,6 +350,19 @@ describe('a List row or Board card dragged onto the panel', () => {
             expect(assignOne.mock.calls).toEqual([['t2', 'e1']]);
         });
 
+        it('takes a mouse where the library sends no drag events, with the ticked tasks of the view', async () => {
+            mountPanel({ tickedIds: ['t2', 't4'] });
+            const row = carry('t2');
+            under = entry('e1');
+            document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 1, clientY: 1 }));
+            library('end', row);
+            await flushPromises();
+            expect(ids()).toEqual([['t1', 't2', 't3'], ['t4']]);
+            expect(assignMany.mock.calls).toEqual([[['t2', 't4'], 'e1']]);
+            expect(wrapper.emitted('assigned')).toEqual([[{ ids: ['t2', 't4'], epicId: 'e1' }]]);
+            expect(clear).not.toHaveBeenCalled();
+        });
+
         it('changes nothing when it is let go off the epics, called off, or by a viewer', async () => {
             mountPanel();
             let row = carry('t2');

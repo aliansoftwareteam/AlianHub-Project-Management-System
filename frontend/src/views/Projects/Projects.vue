@@ -255,6 +255,7 @@
                                             activeTab !== 'DocsView' &&
                                             activeTab !== 'FormsView' &&
                                             activeTab !== 'EpicsView' &&
+                                            activeTab !== 'BacklogView' &&
                                             (clientWidth > 767 || activeTab !== 'ProjectDetail')
                                 },
                                 {'board-veiw-main-parent': activeTab === 'ProjectKanban'}
@@ -338,7 +339,7 @@
                             <component
                                 v-else-if="(clientWidth <= 767 && isVisible == true && isRuleData == false) || (clientWidth > 767 && isRuleData == false)"
                                 class="epics-panel-view"
-                                :class="[{'showProjectDetailRight':activeTab !== 'ProjectListView' && activeTab !== 'Calendar' && activeTab != 'EmbedViewItem' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'MapView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView'}]"
+                                :class="[{'showProjectDetailRight':activeTab !== 'ProjectListView' && activeTab !== 'Calendar' && activeTab != 'EmbedViewItem' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'MapView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView' && activeTab !== 'BacklogView'}]"
                                 :is="getView(activeTab)"
                                 :data="selectedEmbedView"
                                 :sprints="sprints"
@@ -368,7 +369,7 @@
                                 @choose="filterByPanelEpic"
                                 @close="toggleEpicsPanel"
                             />
-                            <ProjectDetailRightSide v-if="activeTab !== 'ProjectListView' && clientWidth > 767 && activeTab !== 'Calendar' && activeTab != 'EmbedView' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView'" :projectData="projectData" @rightSideBarEmit="handleEmitProjectRightSide" @description="handleDescription"/>
+                            <ProjectDetailRightSide v-if="activeTab !== 'ProjectListView' && clientWidth > 767 && activeTab !== 'Calendar' && activeTab != 'EmbedView' && activeTab !== 'Workload' && activeTab !== 'ProjectKanban' && activeTab !== 'TableView' && activeTab !== 'Reports' && activeTab !== 'GanttView' && activeTab !== 'RecurringTasks' && activeTab !== 'TimelineView' && activeTab !== 'MindMapView' && activeTab !== 'WhiteboardView' && activeTab !== 'CanvasView' && activeTab !== 'ProjectDashboard' && activeTab !== 'DocsView' && activeTab !== 'FormsView' && activeTab !== 'EpicsView' && activeTab !== 'BacklogView'" :projectData="projectData" @rightSideBarEmit="handleEmitProjectRightSide" @description="handleDescription"/>
                         </div>
                         <div class="position-ab z-index-1 p-5px border-radius-5-px text-center p0x-15px archived_wrapper" v-if="projectData?.deletedStatusKey === 2">
                             <div>
@@ -485,6 +486,7 @@ import DropDown from '@/components/molecules/DropDown/DropDown.vue';
 import DropDownOption from '@/components/molecules/DropDownOption/DropDownOption.vue';
 import { openTask, overlayState } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';
 import ViewsList from '@/components/atom/ViewsList/ViewsList.vue';
+import { isCompletedSprint } from '@/views/Projects/composables/taskDepth';
 import InputText from '@/components/atom/InputText/InputText.vue';
 
 // VIEWS (async-loaded so each tab pulls its own chunk on demand)
@@ -508,9 +510,10 @@ const MapViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "proj
 const DashboardViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-dashboard" */ './DashboardView/DashboardView.vue'));
 const DocsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-docs" */ '@/views/Projects/DocsView/DocsView.vue'));
 /* The tabs whose body is the theme canvas; every other tab keeps the legacy light grey until its view is converted. */
-const TOKEN_BODY_TABS = ['ProjectDetail', 'Comments', 'ActivityLog', 'EpicsView'];
+const TOKEN_BODY_TABS = ['ProjectDetail', 'Comments', 'ActivityLog', 'EpicsView', 'BacklogView'];
 const FormsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-forms" */ '@/views/Projects/FormsView/FormsView.vue'));
 const EpicsViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-epics" */ '@/views/Projects/EpicsView/EpicsView.vue'));
+const BacklogViewComp = defineAsyncComponent(() => import(/* webpackChunkName: "project-backlog" */ '@/views/Projects/BacklogView/BacklogView.vue'));
 import EpicsPanelHost from '@/components/molecules/Epics/EpicsPanelHost.vue';
 import NotFound from '../NotFound.vue';
 
@@ -556,6 +559,7 @@ import { PANEL_TABS, chosenEpic, panelKey, readPanelOpen, withEpicFilter, writeP
 import { EPIC_FILTER_OPTION } from './composables/epicFilter';
 import { epicFilterRow } from './EpicsView/epicDetail';
 import { useGroupByOptions } from './composables/groupByOptions';
+import { provideBoardLanes } from './composables/boardLaneState';
 
 import { useProjectsHelper } from './helper';
 import { isOwnerOrAdmin } from "@/utils/roles";
@@ -740,7 +744,7 @@ const { changeAssignee } = useProjectAssignee(projectData);
 const { archive, showSidebar, showSpinner, updateProject } = useProjectLifecycle(projectData);
 const { showColorAvatar, savingAvatar, formData, resetFormData, assignAvatarData, updateImageValue, saveProjectAvatar } = useProjectAvatar(projectData);
 const projectSearch = useProjectSearch(projectData, showArchived, { buildFilterQuery });
-const { taskSearch, taskNameSearch, taskKeySearch, taskDescriptionSearch, filterUsers, filterRows, searchTask, searchFailed, collapsed, groupBy, userSidebar, clearAllFilters, toggleSearch, searchMongoDB, manageFilterUsers, applyFilter, clearFilter, doneBy, setDoneBy, agentWorking, setAgentWorking, flaggedOnly, setFlaggedOnly } = projectSearch;
+const { taskSearch, taskNameSearch, taskKeySearch, taskDescriptionSearch, filterUsers, filterRows, searchTask, searchFailed, collapsed, groupBy, laneBy, userSidebar, clearAllFilters, toggleSearch, searchMongoDB, manageFilterUsers, applyFilter, clearFilter, doneBy, setDoneBy, agentWorking, setAgentWorking, flaggedOnly, setFlaggedOnly } = projectSearch;
 const { sprintLoading, loadSprintFolderData, selectProject } = useProjectTree(projectData);
 useStoredProjectViews(projectData);
 
@@ -879,6 +883,7 @@ const groupChoices = useGroupByOptions(projectData);
 const EPIC_GROUP_ICON = require('@/assets/images/svg/component-inactive-icons/comp_epics_inactive.svg');
 const groupByOptions = computed(() => groupChoices.options.value.map((option) => ({ ...option, image: option.epic ? EPIC_GROUP_ICON : BUILT_IN_GROUP_ICONS[option.label] || CUSTOM_GROUP_ICONS[option.fieldType] })));
 const shownGroupBy = computed(() => groupChoices.shown(groupBy.value));
+provideBoardLanes({ laneBy, groupBy: () => shownGroupBy.value, userId: () => userId?.value, projectId: () => projectData.value?._id });
 
 const projectDetailPermission = computed(() => checkPermission('project.project_details', projectData.value.isGlobalPermission, { gettersVal: getters }));
 
@@ -1176,7 +1181,7 @@ const canAiAssist = computed(() => canUseAi({ project: projectData.value, permit
 // Only shown where a view actually answers the request (the board injects
 // `addTaskRequest`); other views opt in by injecting it too.
 const ADD_TASK_VIEWS = ['ProjectKanban'];
-const canAddTask = computed(() => ADD_TASK_VIEWS.includes(activeTab.value) && checkPermission('task.task_create', projectData.value?.isGlobalPermission) === true);
+const canAddTask = computed(() => ADD_TASK_VIEWS.includes(activeTab.value) && !isCompletedSprint(headerSprint.value) && checkPermission('task.task_create', projectData.value?.isGlobalPermission) === true);
 const addTaskRequest = ref(0);
 provide('addTaskRequest', addTaskRequest);
 
@@ -1220,7 +1225,7 @@ watch([projectData, route, () => getters['projectData/searchedTasks']], () => {
             });
         } else if (route.name.includes('ProjectSprint')) {
             const sprintsArray = Object.values(project?.sprintsObj || {});
-            const sprintIndex = sprintsArray.findIndex((x) => x.id === route.params.sprintId && (!showArchived.value ? (x?.deletedStatusKey === 0 || x?.deletedStatusKey === undefined) : true));
+            const sprintIndex = sprintsArray.findIndex((x) => x.id === route.params.sprintId && (!showArchived.value ? (!x?.deletedStatusKey || (x.deletedStatusKey === 2 && isCompletedSprint(x))) : true));
             if (isOwnerOrAdmin(companyUserDetail.value.roleType) || (sprintIndex !== -1 && (!sprintsArray[sprintIndex]?.private || sprintsArray[sprintIndex]?.AssigneeUserId?.includes(userId.value)))) {
                 tmp = sprintIndex !== -1 ? [sprintsArray[sprintIndex]] : [];
             } else {
@@ -1250,7 +1255,8 @@ watch([projectData, route, () => getters['projectData/searchedTasks']], () => {
     }
 
     tmp = tmp.filter((x) => x && x?.deletedStatusKey !== 1);
-    tmp = tmp?.filter((x) => (showArchived.value ? (x?.deletedStatusKey === 2 || x.archiveTaskCount) : !x?.deletedStatusKey));
+    const openedCompleted = (x) => isCompletedSprint(x) && x.id === route.params.sprintId;
+    tmp = tmp?.filter((x) => (showArchived.value ? (x?.deletedStatusKey === 2 || x.archiveTaskCount) : !x?.deletedStatusKey || openedCompleted(x)));
 
     if (!tmp.length && !showArchived.value) {
         if (route.params?.cid && route.params?.id === project.id && ['ProjectListView', 'ProjectKanban', 'Calendar', 'TableView'].includes(route.params?.tab || '')) {
@@ -1347,6 +1353,8 @@ function getView(val) {
             return FormsViewComp;
         case 'EpicsView':
             return EpicsViewComp;
+        case 'BacklogView':
+            return BacklogViewComp;
         default:
             return NotFound;
     }

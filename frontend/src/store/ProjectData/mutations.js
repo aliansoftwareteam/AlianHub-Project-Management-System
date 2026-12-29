@@ -217,6 +217,16 @@ function changesGroupCounts(groupBy, op, data, updatedFields) {
     return fields.some((field) => MEMBERSHIP_FIELDS.includes(field) || (grouping ? grouping.includes(field) : field.startsWith("customField")));
 }
 
+const LANE_COUNT_FIELDS = ["statusKey", "AssigneeUserId", "epicId", "Task_Priority", "DueDate", ...MEMBERSHIP_FIELDS];
+
+/* The Board's rows are counted by the column's field and the row's, whatever they are. */
+function changesLaneCounts(op, data, updatedFields) {
+    if(op === "added" || op === "removed") return data?.isParentTask !== false;
+    const fields = Object.keys(updatedFields || {});
+    if(data?.isParentTask === false && !fields.includes("isParentTask")) return false;
+    return op === "modified" && (!fields.length || fields.some((field) => LANE_COUNT_FIELDS.includes(field) || field.startsWith("customField")));
+}
+
 /* A value a group total adds was changed on the server. A group that is only partly loaded cannot add it up itself. */
 function changesGroupTotals(op, data, updatedFields) {
     if(op !== "modified" || data?.isParentTask === false) return false;
@@ -235,6 +245,12 @@ export const mutateGroupCounts = (state, payload) => {
     if(!state.tasks?.[pid]?.sprints?.includes(sprintId)) return;
     state.tasks[pid][sprintId].found = {...state.tasks[pid][sprintId].found, ...found};
     if(totals) state.tasks[pid][sprintId].totals = {...state.tasks[pid][sprintId].totals, ...totals};
+}
+
+export const mutateLanesStale = (state, {pid, sprintId, table = false}) => {
+    const held = (table ? state.tableTasks : state.tasks)?.[pid];
+    const bucket = held?.sprints?.includes(sprintId) ? held[sprintId] : null;
+    if(bucket) bucket.lanesStale = (bucket.lanesStale || 0) + 1;
 }
 
 export const mutateTableGroupCounts = (state, payload) => {
@@ -343,6 +359,9 @@ function applyTaskChange(state, payload, sprintId) {
         const sprintFound = state.tasks[pid].sprints.includes(sprintId);
         if(sprintFound) {
             if(data && data._id && isStranger(state.tasks[pid][sprintId], data, pid, sprintId)) return;
+            if(snap && changesLaneCounts(op, data, payload.updatedFields)) {
+                state.tasks[pid][sprintId].lanesStale = (state.tasks[pid][sprintId].lanesStale || 0) + 1;
+            }
             if(groupBy) {
                 if(snap && changesGroupCounts(groupBy, op, data, payload.updatedFields)) {
                     state.tasks[pid][sprintId].countsStale = (state.tasks[pid][sprintId].countsStale || 0) + 1;
@@ -682,10 +701,20 @@ export const emptyTableTasks = (state, payload) => {
     state.tableTasks = payload
 }
 
+const laneValues = (task) => JSON.stringify([...LANE_COUNT_FIELDS, "customField"].map((field) => task?.[field] ?? null));
+
+/* A change the Table hears of names no fields, so the task it holds is compared with the one it is told. */
+function markTableLanes(bucket, data, op) {
+    const held = bucket.tasks.find((x) => x._id === data._id);
+    if(op === "modified" && held && laneValues(held) === laneValues(data)) return;
+    bucket.lanesStale = (bucket.lanesStale || 0) + 1;
+}
+
 export const mutateTypesenseTableTasks = (state, payload) => {
     const {pid, sprintId, data, nextPage, total = 0, op } = payload;
     const keys = Object.keys(state.tableTasks);
     const projectFound = keys.includes(pid);
+    if(op && data && data.isParentTask !== false && projectFound && state.tableTasks[pid][sprintId]) markTableLanes(state.tableTasks[pid][sprintId], data, op);
     /* An event, unlike a page the Table asked for, can be about a task this list does not show (any more), or a deleted one. */
     if(op && data && (op === "removed" || !shownInList(data, pid, sprintId))) {
         const held = projectFound ? state.tableTasks[pid][sprintId]?.tasks : null;

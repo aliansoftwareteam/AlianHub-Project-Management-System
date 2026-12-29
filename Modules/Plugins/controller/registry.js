@@ -1,9 +1,9 @@
-const registry = require('../../../registry/pluginCatalog');
+const catalog = require('../registry/catalog');
 
 exports.browse = async (req, res) => {
     try {
-        const { search, category, featured } = req.query;
-        const plugins = registry.searchPlugins({ search, category, featured: featured === 'true' });
+        const { search, category, featured, sort } = req.query;
+        const plugins = await catalog.searchPlugins({ search, category, featured: featured === 'true', sort });
         return res.json({ status: true, statusText: 'Registry fetched.', data: plugins });
     } catch (error) {
         return res.status(500).json({ status: false, statusText: error.message });
@@ -12,7 +12,7 @@ exports.browse = async (req, res) => {
 
 exports.detail = async (req, res) => {
     try {
-        const plugin = registry.getPluginById(req.params.id);
+        const plugin = await catalog.getPluginById(req.params.id);
         if (!plugin) return res.status(404).json({ status: false, statusText: 'Plugin not found in registry.' });
         return res.json({ status: true, statusText: 'Plugin detail fetched.', data: plugin });
     } catch (error) {
@@ -22,7 +22,7 @@ exports.detail = async (req, res) => {
 
 exports.publish = async (req, res) => {
     try {
-        const entry = registry.publishPlugin(req.body);
+        const entry = await catalog.publishPlugin(req.body);
         return res.json({ status: true, statusText: 'Plugin published.', data: entry });
     } catch (error) {
         return res.status(error.statusCode || 500).json({ status: false, statusText: error.message });

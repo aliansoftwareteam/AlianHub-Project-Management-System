@@ -164,6 +164,8 @@
     import { useRoute, useRouter } from 'vue-router';
     import taskClass from "@/utils/TaskOperations";
     import { useToast } from "vue-toast-notification"
+    import { useTextToast } from "@/composable/useTextToast"
+    import { refusalReason } from "@/views/Projects/folderActions"
     import ConfirmationsInTask from "@/components/atom/ConfirmationsInTask/ConfirmationsInTask.vue"
     import {useHelperFun} from "./helper"
     import { useParentRule } from "./parentRule";
@@ -293,6 +295,7 @@
     const {debounce} = useCustomComposable();
     const toggleTaskDetail = (props.fromWhich == undefined || props.fromWhich == '') ? inject("toggleTaskDetail") : '';
     const $toast = useToast();
+    const $textToast = useTextToast();
     const projectsGetter = computed(() => getters["projectData/onlyActiveProjects"]);
     const projectSearch = ref("");
     const userId = inject("$userId");
@@ -683,7 +686,7 @@
             }
         }).catch((error) => {
             isSpinner.value = false;
-            console.error("error",error);
+            $textToast.error(refusalReason(error?.error) || t("Toast.Task_not_moved"),{position: 'top-right'});
         })
     }
 
@@ -773,7 +776,7 @@
         }).catch((error) => {
             isSpinner.value = false;
             isRedirect.value = false;
-            console.error("error",error);
+            $textToast.error(refusalReason(error?.error) || t("Toast.Task_not_duplicated"),{position: 'top-right'});
         })
     }
 
@@ -908,7 +911,7 @@
             }
         }).catch((error) => {
             isSpinner.value = false;
-            console.error("error",error);
+            $textToast.error(refusalReason(error?.error) || t("Toast.Task_not_moved"),{position: 'top-right'});
         })
     }
 

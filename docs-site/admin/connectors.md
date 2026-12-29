@@ -8,7 +8,7 @@ Connectors are separate from integrations. An integration, such as the GitHub pu
 
 ## Switch connectors on
 
-Connectors are off until you name them in `CONNECTORS`, a comma-separated list:
+Every connector is offered unless `CONNECTORS` says otherwise. Name the ones you want in a comma-separated list, or set `CONNECTORS=off` to offer none:
 
 ```env
 CONNECTORS=google,slack,dropbox,github,notion
@@ -21,7 +21,7 @@ APIURL="https://pm.example.com/"
 Every connector also needs:
 
 - **`SECRETS_STORE=true` and a usable `SECRETS_KEY`.** Members' tokens are sealed in the per-workspace secrets store and never kept in plain text. See [Security](./security).
-- **`AGENT_TAINT_ROUTING` on** (the default). A run that read from a connected app is marked, and makes no web fetch afterwards.
+- **`AGENT_TAINT_ROUTING` on** (it is off by default). A run that read from a connected app is marked, and makes no web fetch afterwards.
 - **`APIURL`** set to the public address. Every provider's redirect address is `<APIURL>/api/v1/connector-oauth/<provider>/callback`.
 
 Without these the connectors stay off, and the server says why in one startup log line. A connector that needs a registered app and has none is still offered to a workspace that sets its own app; the log names it too.

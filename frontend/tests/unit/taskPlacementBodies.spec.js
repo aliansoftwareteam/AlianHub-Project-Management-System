@@ -21,6 +21,8 @@ vi.mock('@/composable/commonFunction', () => ({
     taskPlanPermission: () => ({ checkTaskPerSprintPermisssion: () => Promise.resolve(true) }),
     sprintPlanPermission: () => ({ checkPerProjectSprintPermission: () => Promise.resolve(true) })
 }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('vue-toast-notification', () => ({ useToast: () => toast }));
 vi.mock('@/composable/Validation', () => ({ useValidation: () => ({ checkErrors: vi.fn() }) }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ name: 'Project', params: { id: 'p1' }, query: {} }), useRouter: () => ({ push: vi.fn() }) }));
 
@@ -171,6 +173,16 @@ describe('the move, duplicate and convert sidebar', () => {
             watcher: ['u2'],
             userData: { id: 'u1', Employee_Name: 'Max Member', companyOwnerId: 'owner' }
         });
+    });
+
+    test('a refused move shows the server\'s reason', async () => {
+        const statusText = 'That sprint is already completed. Pick one that is still open.';
+        sent.moveTask.mockRejectedValueOnce({ status: false, error: { response: { data: { status: false, statusText } } } });
+        const wrapper = await openSidebar({ isMoveTask: true });
+        await press(wrapper, '.pick[data-id="s2"]');
+        await confirm(wrapper);
+        await flushPromises();
+        expect(toast.error).toHaveBeenCalledWith(statusText, expect.anything());
     });
 
     test('a move into a folder list names the folder too', async () => {

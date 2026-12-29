@@ -30,6 +30,7 @@ const { nonMembersOf, NOT_A_MEMBER } = require('../../Config/companyMembers');
 const { cannotOpen, CANNOT_OPEN_PROJECT } = require('../../Config/projectPeople');
 const { canCreatePageIn } = require('../Pages/helpers/pageAccess');
 const { readableTaskIds, openProject, listOf } = require('../Tasks/helpers/taskWritePlacement');
+const { refuseCompletedSprint } = require('../Tasks/helpers/openSprint');
 const logger = require('../../Config/loggerConfig');
 
 // The single place an agent's action is executed. MCP tools, approved proposals
@@ -354,7 +355,7 @@ const executors = {
         if (!sprint) throw new tools.DeterministicError('That list was not found in this project. Check sprints.list or ask the person which list they mean.');
         const previous = { sprintId: task.sprintId, sprintArray: task.sprintArray, folderObjId: task.folderObjId || null };
         const placement = await sprintPlacementOf(companyId, sprint);
-        const r = await tools.updateTask(companyId, task._id, placement.set, context(actor, 'task.sprint.move', depth), placement.unset, pullOfLists([target]));
+        const r = await tools.updateTask(companyId, task._id, placement.set, context(actor, 'task.sprint.move', depth), { ...placement.unset, planIndex: '' }, pullOfLists([target]));
         await followSprintMove(companyId, { taskId: task._id, projectId: task.ProjectID, fromSprintId: task.sprintId, toSprintId: target });
         await moveDescendants(companyId, task._id, placement, target);
         return { result: { sprintId: String(target), name: sprint.name }, undo: { kind: 'sprint', taskId: String(task._id), previous }, entityId: task._id, entityName: task.TaskName, task: r.task };
@@ -366,6 +367,7 @@ const executors = {
     },
 
     async 'task.create'({ companyId, actor, params, depth }) {
+        await refuseCompletedSprint(companyId, params.sprintId);
         const r = await tools.createTask(companyId, params.projectId, {
             title: params.title, description: params.description || '', sprintId: params.sprintId || '', priority: params.priority || 'MEDIUM',
             leaderId: actor.userId || '',

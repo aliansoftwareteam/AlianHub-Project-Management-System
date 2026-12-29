@@ -111,6 +111,7 @@ describe('Remove card on a dashboard', () => {
         await routes.isReady();
         const store = createStore({
             modules: {
+                plugins: { namespaced: true, getters: { loaded: () => true, activePlugins: () => [] }, actions: { fetchPlugins: () => {} } },
                 settings: { namespaced: true, getters: { companyUserDetail: () => ({ roleType: 1 }), AllTaskStatus: () => [], teams: () => [], companyUsers: () => [] } },
                 projectData: { namespaced: true, getters: { onlyActiveProjects: () => ({ data: [] }) } }
             }
