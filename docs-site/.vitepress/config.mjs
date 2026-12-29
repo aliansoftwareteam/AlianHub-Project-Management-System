@@ -195,6 +195,22 @@ const developer = [
       { text: 'Branches, versions and releases', link: '/developer/releases' },
     ],
   },
+  {
+    text: 'Apps for the Marketplace',
+    items: [
+      { text: 'Overview', link: '/developer/apps/' },
+      { text: 'Quick start', link: '/developer/apps/quick-start' },
+      { text: 'The alianhub-plugin command', link: '/developer/apps/command' },
+      { text: 'The manifest', link: '/developer/apps/manifest' },
+      { text: 'The app page and its messages', link: '/developer/apps/app-page' },
+      { text: 'Read and write data', link: '/developer/apps/data' },
+      { text: 'A tab on every task', link: '/developer/apps/task-panel' },
+      { text: 'Dashboard widgets', link: '/developer/apps/widgets' },
+      { text: 'Webhooks', link: '/developer/apps/webhooks' },
+      { text: 'Submitting and review', link: '/developer/apps/submitting' },
+      { text: 'Ratings and analytics', link: '/developer/apps/ratings-and-analytics' },
+    ],
+  },
 ]
 
 export default defineConfig({

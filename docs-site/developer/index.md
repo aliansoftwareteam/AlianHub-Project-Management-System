@@ -2,7 +2,7 @@
 
 This guide is for people who change AlianHub's code: contributors, maintainers, and anyone building a fork. It explains how the server and the web app are put together, the rules the test suite enforces, and how a change gets from your branch to a release.
 
-If you run an instance rather than change it, read the [Admin guide](/admin/). If you call AlianHub from your own code, read the [API reference](/api/) or the [MCP server reference](/ai/mcp-server).
+If you run an instance rather than change it, read the [Admin guide](/admin/). If you want to add something to AlianHub without changing its code, [build an app](./apps/) for the Marketplace. If you call AlianHub from your own code, read the [API reference](/api/) or the [MCP server reference](/ai/mcp-server).
 
 ## The repository at a glance
 
@@ -27,6 +27,7 @@ AlianHub is one repository: a Node 24 / Express / MongoDB / Socket.io backend, a
 | `scripts/` | Repository tooling: i18n, style and API-doc checks, build info, demo seeds, the screenshot atlas |
 | `docs/` | Long-form references (`DEVELOPER-GUIDE.md`, `MCP-AGENT-GUIDE.md`, `API.md`, ADRs) |
 | `docs-site/` | This documentation site |
+| `packages/` | The developer kit for [Marketplace apps](./apps/): `plugin-sdk` and `create-alianhub-plugin` |
 | `Tasks/` | Task PRDs and progress notes (`task.md`, `progress.md`) |
 | `deploy/` | Deployment material for managed hosting |
 
@@ -42,5 +43,6 @@ AlianHub is one repository: a Node 24 / Express / MongoDB / Socket.io backend, a
 
 - [Architecture](./architecture)
 - [Writing a module](./writing-a-module)
+- [Build an app for AlianHub](./apps/)
 - [Contributing](./contributing)
 - [Branches, versions and releases](./releases)
