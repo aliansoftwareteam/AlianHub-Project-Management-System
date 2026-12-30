@@ -30,10 +30,10 @@ Each installed Marketplace app adds its own icon to the left menu, so the menu g
 
 ## Acceptance criteria
 
-- [ ] No app installed: no Apps item. One or more: one Apps item and no icon per app.
-- [ ] The Apps page lists every active standalone app, also one whose manifest has no `sidebar`, and opens it with a click.
-- [ ] A pinned app has its own rail place and lights that place, not Apps. Unpinning moves it back under Apps.
-- [ ] Uninstalling or deactivating an app removes it from the page and the rail at once, in other open tabs too.
-- [ ] Simple mode, the phone tab bar and the More sheet show Apps once.
-- [ ] A member or guest sees the page without the Marketplace link.
-- [ ] i18n, style, unit, build and the Marketplace browser tests pass; the first-download budget is unchanged.
+- [x] No app installed: no Apps item. One or more: one Apps item and no icon per app.
+- [x] The Apps page lists every active standalone app, also one whose manifest has no `sidebar`, and opens it with a click.
+- [x] A pinned app has its own rail place and lights that place, not Apps. Unpinning moves it back under Apps.
+- [x] Uninstalling or deactivating an app removes it from the page and the rail at once, in other open tabs too.
+- [x] Simple mode, the phone tab bar and the More sheet show Apps once.
+- [x] A member or guest sees the page without the Marketplace link.
+- [x] i18n, style, unit, build and the Marketplace browser tests pass; the first-download budget is unchanged.
