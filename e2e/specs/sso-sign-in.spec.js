@@ -150,6 +150,8 @@ test.describe('single sign-on through a company identity provider', () => {
     test('finishes signing in even when the browser still remembers someone else', async ({ page }) => {
         idp.signInAs = person.email;
         await page.goto('/#/login');
+        // The app reads the remembered user as it starts, so the key is written once it has started.
+        await expect(page.locator('#email')).toBeVisible();
         await page.evaluate(`window.localStorage.setItem('userId', ${JSON.stringify(owner.uid)})`);
         const askedAboutOwner = [];
         page.on('request', (request) => { if (request.url().includes(owner.uid)) askedAboutOwner.push(request.url()); });

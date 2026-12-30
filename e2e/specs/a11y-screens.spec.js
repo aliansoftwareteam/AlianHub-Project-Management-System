@@ -15,6 +15,7 @@ const THEMES = ['light', 'dark'];
 const ALLOWED = [
     { screen: 'Settings, Company', rule: 'list', target: /^ul$/, reason: 'the workspace list also holds the create tile and spinner components as direct children' },
     { screen: 'Settings, General', rule: 'target-size', target: /^\.hasValue$/, reason: 'native colour swatch of the milestone status form is smaller than 24px' },
+    { screen: 'task panel open', rule: 'target-size', target: /^\.ah-detail__crumb-link\[type="button"\]/, reason: 'a short list name in the breadcrumb is smaller than 24px in the fallback font, which the suite always gets because Google Fonts is blocked' },
     { screen: 'Calendar', rule: 'color-contrast', target: /^a\[aria-label="(Saturday|Sunday)"\]$|\.cv__daynum$/, reason: 'the project calendar is a legacy screen that keeps light-theme colours (docs/ACCESSIBILITY.md known gaps)' },
 ];
 
