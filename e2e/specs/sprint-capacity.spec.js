@@ -106,12 +106,17 @@ test.describe('sprint capacity', () => {
         const reads = [];
         page.on('request', (request) => { if (request.url().includes('/sprints/capacity?')) reads.push(request.url()); });
 
-        for (const [tab, line, fold] of [['ProjectListView', '.lv2__sprint', '.lv2__sprint-head'], ['Calendar', '.sprint', '.spr__id']]) {
+        for (const [tab, line, fold, opened] of [
+            ['ProjectListView', '.lv2__sprint', '.lv2__sprint-head', '.lv2__sprint-head[aria-expanded="true"]'],
+            ['Calendar', '.sprint', '.spr__id', '.spr__head.is-open'],
+        ]) {
             await page.goto(`/#/${state.companyId}/project/${project._id}/f/${folder._id}?tab=${tab}`);
             const own = page.locator(line).filter({ has: page.locator(fold, { hasText: sprint.name }) });
-            /* The lists are drawn again while the page loads, which can fold the one just opened. */
+            /* The lists are drawn again while the page loads, which can fold the one just opened. An open one shows its
+             * capacity only once that is read, so a missing figure does not mean it is folded. */
             await expect(async () => {
-                if (!await chip(own).count()) await own.locator(fold).click({ timeout: 5000 });
+                await expect(own).toHaveCount(1, { timeout: 5000 });
+                if (!await own.locator(opened).count()) await own.locator(fold).click({ timeout: 5000 });
                 await expect(chip(own)).toHaveCount(1, { timeout: 5000 });
             }).toPass();
             await expect(chip(page)).toHaveCount(1);
