@@ -19,6 +19,10 @@ module.exports = defineConfig({
         serviceWorkers: 'block',
         consoleGuard: true,
         pageTreeOnFailure: true,
+        // index.html loads Google Fonts and Google sign-in, and page.goto waits for both, so a slow outside
+        // network could use up a test's time. The browser finds no host but this machine; a spec that needs an
+        // outside page answers it with context.route, which runs before the lookup.
+        launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'] },
     },
     projects: [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

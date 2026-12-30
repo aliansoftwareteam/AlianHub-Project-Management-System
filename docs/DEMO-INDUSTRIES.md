@@ -44,8 +44,9 @@ Every company is a database of its own with about 44 collections. A shared-tier 
 
 1. Set `DEMO_MODE="true"`, `DEMO_EMAIL` and `DEMO_PASSWORD` (already the case on demo.alianhub.com).
 2. Run `npm run demo:industries` on the server. With `DEMO_MODE="true"` it accepts the instance's database; anywhere else it only runs against `localhost`.
-3. A first-time visitor clicks **Try the demo**, picks an industry in the workspace picker, and lands on Home. The banner then shows the industry, a **Guide** link to the company's Start-here page and **Switch industry** (the profile menu, where each company shows its industry).
-4. Reset on a schedule, for example nightly: `0 3 * * * cd /app && npm run demo:industries -- --reset`, with the same `--only` list the database was seeded with when it cannot hold all eleven (see above). **Not installed on demo.alianhub.com yet** — every build is correct whenever it runs (logged time is always computed relative to the day it runs, see below), but nothing currently triggers it nightly; add the crontab line above to the server.
+3. Every company also has every Marketplace app AlianHub ships (PDF, Image, Developer, Text and Data Tools) installed and switched on the first time it is opened, a company built by a reset or made by a sign-up included. An app a visitor uninstalls comes back when the server restarts or the company is rebuilt; PDF Tools comes back only with a rebuild.
+4. A first-time visitor clicks **Try the demo**, picks an industry in the workspace picker, and lands on Home. The banner then shows the industry, a **Guide** link to the company's Start-here page and **Switch industry** (the profile menu, where each company shows its industry).
+5. Reset on a schedule, for example nightly: `0 3 * * * cd /app && npm run demo:industries -- --reset`, with the same `--only` list the database was seeded with when it cannot hold all eleven (see above). **Not installed on demo.alianhub.com yet** — every build is correct whenever it runs (logged time is always computed relative to the day it runs, see below), but nothing currently triggers it nightly; add the crontab line above to the server.
 
 The instance's own placeholder workspace stays as it is; remove it from Settings if visitors should only see the industries.
 
