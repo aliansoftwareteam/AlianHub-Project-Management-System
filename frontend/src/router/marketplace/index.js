@@ -37,6 +37,15 @@ export default [
         props: true,
     },
     {
+        path: '/:cid/apps',
+        name: 'Apps',
+        meta: {
+            titleKey: "Marketplace.apps",
+            requiresAuth: true
+        },
+        component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/AppsPage.vue'),
+    },
+    {
         path: '/:cid/app/:pluginId',
         name: 'PluginPage',
         meta: {
