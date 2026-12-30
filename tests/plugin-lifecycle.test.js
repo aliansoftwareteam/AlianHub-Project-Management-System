@@ -3,7 +3,10 @@ jest.mock('../Config/config', () => ({ myCache: { get: jest.fn(), set: jest.fn()
 jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn() }));
 jest.mock('../Config/loggerConfig', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
 jest.mock('../Modules/Plugins/helpers/version', () => ({ getAppVersion: () => '14.36.0' }));
-jest.mock('../Modules/Plugins/registry/catalog', () => ({ adjustInstallCount: jest.fn() }));
+jest.mock('../Modules/Plugins/registry/catalog', () => ({
+    adjustInstallCount: jest.fn(),
+    shippedManifests: jest.requireActual('../Modules/Plugins/registry/catalog').shippedManifests,
+}));
 
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const { myCache } = require('../Config/config');
@@ -199,6 +202,44 @@ describe('bundled plugins', () => {
         expect(saves()).toHaveLength(0);
         await lifecycle.seedBundled(THIRD);
         expect(saves()).toHaveLength(1);
+    });
+});
+
+describe('a public demo instance', () => {
+    const { SEED_PLUGINS } = require('../Modules/Plugins/registry/seed');
+    const savedIds = () => MongoDbCrudOpration.mock.calls.filter(([, , method]) => method === 'save').map(([, query]) => query.data.pluginId);
+    const before = process.env.DEMO_MODE;
+
+    afterEach(() => {
+        if (before === undefined) delete process.env.DEMO_MODE;
+        else process.env.DEMO_MODE = before;
+    });
+
+    it('installs every shipped app for each company, once, switched on', async () => {
+        process.env.DEMO_MODE = 'true';
+        for (const companyId of ['6f0000000000000000000d01', '6f0000000000000000000d02']) {
+            MongoDbCrudOpration.mockClear();
+            await lifecycle.seedBundled(companyId);
+            await lifecycle.seedBundled(companyId);
+            expect(savedIds().sort()).toEqual(SEED_PLUGINS.map((seed) => seed.pluginId).sort());
+            const rows = MongoDbCrudOpration.mock.calls.filter(([, , method]) => method === 'save');
+            expect(rows.every(([db, query]) => db === companyId && query.data.status === 'active')).toBe(true);
+        }
+    });
+
+    it('keeps the apps a company already has', async () => {
+        process.env.DEMO_MODE = 'true';
+        MongoDbCrudOpration.mockImplementation(async (_, query, method) => (method === 'findOne' && query.data[0].pluginId === 'alianhub-image-tools'
+            ? { pluginId: 'alianhub-image-tools', status: 'inactive' } : null));
+        await lifecycle.seedBundled('6f0000000000000000000d03');
+        expect(savedIds()).not.toContain('alianhub-image-tools');
+        expect(savedIds()).toHaveLength(SEED_PLUGINS.length - 1);
+    });
+
+    it.each([['false'], ['']])('leaves the catalogue apps for an admin to install when DEMO_MODE is "%s"', async (mode) => {
+        process.env.DEMO_MODE = mode;
+        await lifecycle.seedBundled(`6f0000000000000000000d1${mode.length}`);
+        expect(savedIds()).toEqual(lifecycle.bundledManifests().map((manifest) => manifest.id));
     });
 });
 

@@ -15,7 +15,7 @@
   - [x] R13 a cell that would be refused is not offered as a target
   - [x] R14 "+" in a cell
 - [x] `feat(board): rows with every grouping` (D-1 changed), committed locally
-- [ ] Pushed, reviewed and merged (Prinsa)
+- [x] Merged to staging as PR 1923 (build 15.3.0-beta.7, 2026-12-29)
 
 ## Log
 
