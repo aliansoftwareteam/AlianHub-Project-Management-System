@@ -16,6 +16,19 @@ from [Conventional Commits](https://www.conventionalcommits.org/) on `main`.
 
 ---
 
+## [15.4.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.3.0...v15.4.0) (2026-12-30)
+
+
+### 🚀 Features
+
+* **plugins:** install every marketplace app on a demo instance ([b2030c6](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/b2030c6f8a2992e8c70d1e00ad7112a5edf68a66))
+
+
+### 📘 Documentation
+
+* beta log before 15.4.0 ([b10d666](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/b10d666a0e6eddc291f8cfd9a233e692df2a49ef))
+* beta log before 15.4.0 ([b63380c](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/b63380c0b4dfb6aa5edbd1d204e6d8d22740acd5))
+
 ## [15.3.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.2.0...v15.3.0) (2026-12-29)
 
 
