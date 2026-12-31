@@ -194,7 +194,7 @@
                             <span class="hub__row-title">{{ page.title || $t('Docs.untitled') }}</span>
                             <span class="hub__row-project">{{ projectNameOf(page.ProjectID) }}</span>
                             <span class="hub__row-time">{{ shortDate(page.updatedAt) }}</span>
-                            <button v-if="writesDocs" type="button" class="ah-btn ah-btn--sm ah-btn--secondary" @click="restore(page)">
+                            <button v-if="writesDocOf(page)" type="button" class="ah-btn ah-btn--sm ah-btn--secondary" data-test="doc-restore" @click="restore(page)">
                                 <ShellIcon name="restore" :size="13" />{{ $t('Docs.restore') }}
                             </button>
                         </div>
@@ -287,8 +287,12 @@ const staleCount = computed(() => pages.value.filter((p) => p.isWiki && p.review
 const wikiRows = computed(() => (onlyDue.value ? needsReview.value : wikiPages.value));
 const agentDrafts = computed(() => recent.value.filter((p) => p.createdByAgent && p.agentStatus !== 'approved'));
 const viewProjectId = computed(() => (view.value.startsWith('project:') ? view.value.slice('project:'.length) : ''));
-const { writesDocs: writesWorkspaceDocs } = useDocRights();
-const { writesDocs } = useDocRights(() => projects.value.find((p) => String(p._id) === viewProjectId.value));
+const projectOf = (id) => projects.value.find((p) => String(p._id) === String(id || ''));
+const { writesDocs: writesWorkspaceDocs, writesDocsIn, loadRules } = useDocRights();
+const { writesDocs } = useDocRights(() => projectOf(viewProjectId.value));
+const writesDocOf = (page) => writesDocsIn(projectOf(page.ProjectID));
+const listedProjects = computed(() => [...new Set([...pages.value, ...trash.value].map((p) => String(p.ProjectID || '')))].filter((id) => projectOf(id)));
+watch(() => listedProjects.value.join(), () => loadRules(listedProjects.value.map(projectOf)), { immediate: true });
 
 const byProject = computed(() => {
     const groups = new Map();
@@ -497,7 +501,7 @@ const AgentList = defineComponent({
                 relativeTime(page.updatedAt, t),
             ]),
             h('button', { type: 'button', class: 'ah-btn ah-btn--sm ah-btn--secondary', onClick: () => emit('open', page) }, t('Docs.review')),
-            writesDocs.value ? h('button', { type: 'button', class: 'ah-btn ah-btn--sm ah-btn--primary', onClick: () => emit('approve', page) }, t('Docs.approve')) : null,
+            writesDocOf(page) ? h('button', { type: 'button', class: 'ah-btn ah-btn--sm ah-btn--primary', onClick: () => emit('approve', page) }, t('Docs.approve')) : null,
         ])));
     },
 });
@@ -530,7 +534,7 @@ const WikiTable = defineComponent({
                         : [h('span', { class: 'ah-avatar ah-avatar--sm hub__avatar-none' }, '?'), t('Docs.no_owner')]),
                     h('span', { class: ['hub__when', { 'hub__when--danger': page.reviewState === 'stale' }] }, page.reviewedAt ? shortDate(page.reviewedAt) : '—'),
                     h('span', { class: ['hub__wiki-state', `hub__wiki-state--${page.reviewState}`] }, [dot(page.reviewState), t(reviewLabelKey(page.reviewState))]),
-                    writesDocs.value ? h('button', { type: 'button', class: 'ah-btn ah-btn--sm ah-btn--ghost', onClick: () => emit('review', page) }, t('Docs.mark_reviewed')) : h('span'),
+                    writesDocOf(page) ? h('button', { type: 'button', class: 'ah-btn ah-btn--sm ah-btn--ghost', onClick: () => emit('review', page) }, t('Docs.mark_reviewed')) : h('span'),
                 ]);
             }),
         ]);

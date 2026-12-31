@@ -82,7 +82,7 @@ describe('PermissionDesc matches the seeded permission catalogue', () => {
 
 describe('the Docs row', () => {
     const cellFor = (wrapper, role) => wrapper.findAll('select').find((select) => select.attributes('aria-label') === `Docs · ${role}`);
-    const bodyWith = (roles) => seededBody().map((rule) => (rule.key === 'project_docs' ? { ...rule, dependency: '', roles } : rule));
+    const bodyWith = (roles) => seededBody().map((rule) => (rule.key === 'project_docs' ? { ...rule, roles } : rule));
 
     it('offers Read and Read & Write and no None, since it does not say who sees a doc', () => {
         const wrapper = mountMatrix({ advancedPermissionBody: bodyWith([{ key: 3, permission: true }, { key: 0, permission: false }]) });

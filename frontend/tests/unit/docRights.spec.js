@@ -20,11 +20,12 @@ const rows = (roles, projectId) => [
 ];
 const arranged = (roles) => { const [section, row] = rows(roles); return { project: { ...section, project_docs: row } }; };
 
-const rightsIn = (project) => {
+const helperFor = (project) => {
     let rights;
     mount({ setup() { rights = useDocRights(project); return () => null; } });
-    return rights.writesDocs;
+    return rights;
 };
+const rightsIn = (project) => helperFor(project).writesDocs;
 const as = (roleType) => { getters['settings/companyUserDetail'] = { roleType }; };
 
 beforeEach(() => {
@@ -89,5 +90,13 @@ describe('whether a person\'s role writes docs', () => {
         await nextTick();
         await flushPromises();
         expect(writes.value).toBe(false);
+    });
+
+    it('knows which of some projects have rules of their own', () => {
+        getters['projectData/projects'] = { data: [LAUNCH, POLICIES] };
+        const { anyWithOwnRules } = helperFor();
+        expect(anyWithOwnRules(['p1', 'p2'])).toBe(true);
+        expect(anyWithOwnRules(['p1', 'elsewhere'])).toBe(false);
+        expect(anyWithOwnRules([])).toBe(false);
     });
 });

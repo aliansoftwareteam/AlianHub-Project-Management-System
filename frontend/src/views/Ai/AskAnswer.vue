@@ -38,7 +38,7 @@
                     >
                         <ShellIcon name="check" :size="13" /><span class="ask__action-label">{{ $t('Ask.build_tasks_open', { n: workItems.length }) }}</span>
                     </button>
-                    <button v-if="writesDocs" ref="docOpener" type="button" class="ah-btn ah-btn--secondary ah-btn--sm" aria-haspopup="dialog" data-test="ask-build-doc" @click="building = 'doc'">
+                    <button v-if="mayBuildDoc" ref="docOpener" type="button" class="ah-btn ah-btn--secondary ah-btn--sm" aria-haspopup="dialog" data-test="ask-build-doc" @click="building = 'doc'">
                         <ShellIcon name="docs" :size="13" /><span class="ask__action-label">{{ $t('Ask.build_doc_open') }}</span>
                     </button>
                     <button
@@ -123,7 +123,9 @@ const props = defineProps({
 
 const { t } = useI18n();
 const $toast = useToast();
-const { writesDocs } = useDocRights();
+const { writesDocs, anyWithOwnRules } = useDocRights();
+/* A project with rules of its own may take a doc where the workspace does not; the dialog reads those rules. */
+const mayBuildDoc = computed(() => writesDocs.value || anyWithOwnRules(props.projects.map((project) => project.id)));
 const companyId = inject("$companyId", "");
 const router = getCurrentInstance()?.proxy?.$router || null;
 const linkOf = (source) => sourceLink(source, unref(companyId));

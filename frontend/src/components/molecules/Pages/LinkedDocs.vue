@@ -4,7 +4,7 @@
             <span class="linked-docs__title">{{$t('Projects.linked_docs')}}</span>
             <div v-if="!mode" class="d-flex align-items-center linked-docs__actions">
                 <button v-if="writesDocs" type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="startCreating">+ {{$t('Projects.add_page')}}</button>
-                <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="startAdding">+ {{$t('Projects.task_link_doc')}}</button>
+                <button v-if="writesDocs" type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="startAdding">+ {{$t('Projects.task_link_doc')}}</button>
             </div>
         </div>
 
@@ -21,6 +21,7 @@
                     <span v-if="doc.visibility === 'private'" class="linked-docs-font-size-11 linked-docs-font-weight-500 linked-docs__chip">{{$t('Projects.doc_private')}}</span>
                 </div>
                 <span
+                    v-if="writesDocs || doc.sharedWithMe === 'editor'"
                     class="linked-docs-font-size-14 cursor-pointer linked-docs__remove"
                     :class="{'pointer-event-none': busyId === String(doc._id)}"
                     :title="$t('Projects.doc_unlink')"
