@@ -93,7 +93,10 @@ const killTree = (pid, { platform = process.platform, execFileImpl = execFile, w
     });
     return undefined;
   }
-  try { process.kill(pid, 'SIGKILL'); } catch {}
+  // startJob made the job its own process group; the minus sign ends the whole group.
+  for (const target of [-pid, pid]) {
+    try { process.kill(target, 'SIGKILL'); } catch {}
+  }
   return resolve();
 });
 
@@ -114,7 +117,7 @@ const startJob = ({
   let child;
   try {
     child = spawnImpl(bin, buildArgs({ root, mcpUrl, resume, model, agentsFile: promptFiles.agentsFile, instructionsFile: promptFiles.instructionsFile, helperServers, tools, runtime, hookFile }), {
-      cwd, env: jobEnv({ baseEnv, pass, helperPasses, root, copiesRoot, files }), shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+      cwd, env: jobEnv({ baseEnv, pass, helperPasses, root, copiesRoot, files }), shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'],
     });
   } catch (error) {
     promptFiles.remove();

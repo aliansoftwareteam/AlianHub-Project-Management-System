@@ -1,7 +1,7 @@
 /* AlianHub Agents: how the app starts Claude Code for a job, with the pass only in the child's environment. */
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
-const { startJob, buildArgs, jobEnv, LEAD_PASS_ENV } = require('../agents-app/main/claude/runner');
+const { startJob, buildArgs, jobEnv, killTree, LEAD_PASS_ENV } = require('../agents-app/main/claude/runner');
 const { fenceSettings, toRule, unpacked, hookCommand } = require('../agents-app/main/claude/fence/settings');
 const { OUTCOME } = require('../agents-app/main/claude/parser');
 
@@ -77,12 +77,19 @@ describe('a job', () => {
         const { spawnImpl, child } = start();
         const [file, args, options] = spawnImpl.mock.calls[0];
         expect(file).toBe('C:\\claude.exe');
-        expect(options).toEqual(expect.objectContaining({ cwd: ROOT, shell: false, windowsHide: true }));
+        expect(options).toEqual(expect.objectContaining({ cwd: ROOT, shell: false, windowsHide: true, detached: process.platform !== 'win32' }));
         expect(JSON.stringify(args)).not.toContain(PASS);
         expect(options.env.AH_PASS_LEAD).toBe(PASS);
         const first = JSON.parse(child.written.join('').split('\n')[0]);
         expect(first).toEqual(expect.objectContaining({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Do the task.' }] } }));
         expect(child.inputEnded).toBe(false);
+    });
+
+    it('away from Windows, stopping a job also ends the programs it started', async () => {
+        const kill = jest.spyOn(process, 'kill').mockImplementation(() => true);
+        await killTree(4321, { platform: 'linux' });
+        expect(kill.mock.calls).toContainEqual([-4321, 'SIGKILL']);
+        kill.mockRestore();
     });
 
     it('streams events, keeps input open, then closes it at the end and settles once the program exits', async () => {
