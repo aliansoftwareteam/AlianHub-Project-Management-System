@@ -27,7 +27,14 @@ const { stub, perms, payload, progress, toast } = vi.hoisted(() => ({
 vi.mock('@/config/publicConfig', () => ({ publicConfig: { agentSessions: false } }));
 vi.mock('@/services', () => ({
     apiRequest: vi.fn((method, url, body) => {
-        if (String(url).includes('/taskData')) return Promise.resolve({ status: 200, data: [{ ...payload, sprintsObj: [], sprintsfolders: [] }] });
+        if (String(url).includes('/taskData')) {
+            const limit = Number(new URLSearchParams(String(url).split('?')[1]).get('subTaskLimit'));
+            return Promise.resolve({ status: 200, data: [{ ...payload, subtasks: payload.subtasks.slice(0, limit), sprintsObj: [], sprintsfolders: [] }] });
+        }
+        if (method === 'post' && url === '/api/v1/task/find' && body?.findQuery?.[1]?.$group && body.findQuery[1].$group._id === null) {
+            const done = payload.subtasks.filter((sub) => sub.statusType === 'close').length;
+            return Promise.resolve({ status: 200, data: [{ _id: null, total: payload.subtasks.length, completed: done }] });
+        }
         if (method === 'post' && url === '/api/v1/task/find' && body?.findQuery?.[1]?.$group?._id === '$ParentTaskId') return Promise.resolve({ status: 200, data: progress.rows });
         if (method === 'post' && url === '/api/v1/task/find') return Promise.resolve({ status: 200, data: [] });
         return Promise.resolve({ status: 200, data: { status: false, data: [] } });
@@ -144,6 +151,34 @@ describe('the subtasks of a task in the panel', () => {
     it('asks for no counts when no child has subtasks', async () => {
         await openSubtasksTab(levelOne, [child('sub-a'), child('sub-b', { subTasks: 0 })]);
         expect(progressReads()).toHaveLength(0);
+    });
+
+    it('counts every subtask of a task with more than a page of them, and loads the rest on request', async () => {
+        const many = Array.from({ length: 112 }, (_unused, i) => child(`sub-${i}`, { totalEstimatedTime: 60, ...(i > 100 ? { statusKey: 'st-done', statusType: 'close' } : {}) }));
+        const { wrapper, tab } = await openSubtasksTab({ ...levelOne, subTasks: 112 }, many);
+        expect(tab.text()).toContain('11/112');
+        expect(wrapper.findAll('.ah-subtasks__row')).toHaveLength(35);
+        expect(wrapper.get('.ah-subtasks__rollup').text()).toBe(t('TaskPanel.subtasks_rollup', { done: 11, total: 112 }));
+
+        const more = wrapper.get('.ah-subtasks__more');
+        expect(more.text()).toBe(t('List.load_more', { n: 77 }));
+        await more.trigger('click');
+        await flushPromises();
+        expect(wrapper.findAll('.ah-subtasks__row')).toHaveLength(112);
+        expect(wrapper.find('.ah-subtasks__more').exists()).toBe(false);
+        expect(wrapper.get('.ah-subtasks__rollup').text()).toContain(t('TaskPanel.subtasks_rollup', { done: 11, total: 112 }));
+    });
+
+    it('offers more even when the stored subtask counter is behind', async () => {
+        const many = Array.from({ length: 40 }, (_unused, i) => child(`sub-${i}`));
+        const { wrapper } = await openSubtasksTab({ ...levelOne, subTasks: 12 }, many);
+        expect(wrapper.get('.ah-subtasks__more').text()).toBe(t('List.load_more', { n: 5 }));
+    });
+
+    it('offers no more when a task has exactly one page of subtasks', async () => {
+        const { wrapper } = await openSubtasksTab({ ...levelOne, subTasks: 35 }, Array.from({ length: 35 }, (_unused, i) => child(`sub-${i}`)));
+        expect(wrapper.findAll('.ah-subtasks__row')).toHaveLength(35);
+        expect(wrapper.find('.ah-subtasks__more').exists()).toBe(false);
     });
 
     it('opens a child in the panel', async () => {

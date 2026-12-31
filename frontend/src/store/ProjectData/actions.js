@@ -153,12 +153,15 @@ export const getTasksFromMongoDB =({  state,commit,rootState,dispatch  }, payloa
     })
 }
 
+const GROUP_PAGE = 35;
+const SUBTASK_PAGE = 100;
+
 export const getPaginatedTasks = ({state, commit}, payload) => {
     return new Promise((resolve, reject) => {
         try {
             const {pid, sprintId, item, fetchNew, parentId = "", indexName = "", showAllTasks} = payload;
             // Stored requests are sent again when the tab comes back. A Board cell is covered by the request of its column.
-            if(!item.cell) commit("setGetPaginatedTasksPayload",{data:payload,op: 'add'});
+            if(!item.cell && !payload.continued) commit("setGetPaginatedTasksPayload",{data:payload,op: 'add'});
             const indName = indexName || item.indexName
 
             const projectFound = Object.keys(state.tasks).includes(pid);
@@ -211,7 +214,7 @@ export const getPaginatedTasks = ({state, commit}, payload) => {
                     $facet: {
                         result:[
                             { $skip: cursor || 0},
-                            { $limit: 35}
+                            { $limit: inParent ? SUBTASK_PAGE : GROUP_PAGE}
                         ],
                         count:[
                             {$count: "count" }
@@ -270,6 +273,12 @@ export const getPaginatedTasks = ({state, commit}, payload) => {
                         commit('mutatePageFrontier', {pid, sprintId, key: indexKey, row: {index: last[indName] ?? null, createdAt: last.createdAt ?? null, _id: last._id}});
                     } else {
                         commit('mutateTypesenseTasks', {found: resCount, nextPage: {[indexKey]: (cursor || 0) + responseData?.length || 0}, pid: pid, sprintId: sprintId, data: null})
+                    }
+
+                    // No view pages the subtasks of a task, so they are read to the last one here.
+                    const read = (cursor || 0) + responseData.length;
+                    if(inParent && responseData.length && read < (response.count?.[0]?.count || 0)) {
+                        return getPaginatedTasks({state, commit}, {...payload, fetchNew: true, firstPageOnly: false, continued: true, skip: read});
                     }
 
                     return {responseData};

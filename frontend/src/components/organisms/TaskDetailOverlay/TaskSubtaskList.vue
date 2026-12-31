@@ -36,6 +36,9 @@
                 </span>
                 <span class="ah-subtasks__hours ah-mono">{{ hours(sub.totalEstimatedTime) }}</span>
             </div>
+            <button v-if="notLoaded" type="button" class="ah-subtasks__more" :disabled="loadingMore" @click="$emit('load-more')">
+                {{ loadingMore ? $t('List.loading_more') : $t('List.load_more', { n: notLoaded }) }}
+            </button>
             <div v-if="!subtasks.length && !creating" class="ah-empty ah-subtasks__empty">
                 {{ canCreate ? $t('TaskPanel.no_subtasks_hint') : $t('Projects.no_sub_tasks_found') }}
             </div>
@@ -83,9 +86,12 @@ const props = defineProps({
     task: { type: Object, required: true },
     project: { type: Object, required: true },
     subtasks: { type: Array, default: () => [] },
+    /* { total, completed } on the server, when `subtasks` may be only the first of them. */
+    counts: { type: Object, default: null },
+    loadingMore: { type: Boolean, default: false },
     isMainSpinner: { type: Boolean, default: false }
 });
-const emit = defineEmits(["open", "rollup", "created"]);
+const emit = defineEmits(["open", "rollup", "created", "load-more"]);
 
 const { t } = useI18n();
 const $toast = useToast();
@@ -126,8 +132,17 @@ function cancelCreate() {
 }
 defineExpose({ startCreate });
 
+const live = computed(() => props.subtasks.filter((s) => s && (s.deletedStatusKey === 0 || s.deletedStatusKey === undefined)));
+const notLoaded = computed(() => Math.max(0, (props.counts?.total || 0) - live.value.length));
+
 const rollup = computed(() => {
-    const list = props.subtasks.filter((s) => s && (s.deletedStatusKey === 0 || s.deletedStatusKey === undefined));
+    const list = live.value;
+    if (notLoaded.value) {
+        const total = props.counts.total;
+        const tickedHere = list.filter(isDone).length - list.filter((s) => (s.status?.type || s.statusType) === "close").length;
+        const done = props.counts.completed + tickedHere;
+        return { total, done, minutes: 0, doneMinutes: 0, percent: Math.round((done / total) * 100) };
+    }
     const total = list.length;
     const done = list.filter(isDone).length;
     const minutes = list.reduce((acc, s) => acc + (Number(s.totalEstimatedTime) || 0), 0);

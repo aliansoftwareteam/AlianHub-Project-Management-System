@@ -3,12 +3,13 @@
    Rows come back in group-index order. Any other request is recorded in `posts`. */
 import { vi } from 'vitest';
 
-export const server = { tasks: [], calls: [], posts: [] };
+export const server = { tasks: [], calls: [], posts: [], overcount: 0 };
 
 export function resetServer(tasks = []) {
     server.tasks = tasks;
     server.calls = [];
     server.posts = [];
+    server.overcount = 0;
 }
 
 const holds = (value, want) => {
@@ -46,7 +47,8 @@ function answer(stages) {
     const facet = stage(stages, '$facet');
     if (facet?.result) {
         const skip = stage(facet.result, '$skip') || 0;
-        return [{ result: rows.slice(skip, skip + 35).map(copy), count: rows.length ? [{ count: rows.length }] : [] }];
+        const limit = stage(facet.result, '$limit');
+        return [{ result: rows.slice(skip, skip + limit).map(copy), count: rows.length ? [{ count: rows.length + server.overcount }] : [] }];
     }
     if (facet) {
         return [Object.fromEntries(Object.entries(facet).map(([key, pipeline]) => {

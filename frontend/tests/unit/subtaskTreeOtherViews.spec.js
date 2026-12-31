@@ -83,6 +83,27 @@ describe('the Board reads a card\'s subtasks from the List\'s tree', () => {
         expect(childReads('t1')).toHaveLength(1);
     });
 
+    it('reads every subtask of a card that has more than a page of them, and asks again for none', async () => {
+        const many = Array.from({ length: 112 }, (_unused, i) => under(stored('t2'), `m${String(i).padStart(3, '0')}`, `Many ${i}`));
+        server.tasks.push(...many);
+        await open(card('t2'));
+        expect(ids(tree.childrenOf(card('t2')))).toEqual(ids(many));
+
+        const reads = childReads('t2').length;
+        await open(card('t2'));
+        await open(card('t2'));
+        expect(childReads('t2')).toHaveLength(reads);
+    });
+
+    it('stops when the server counts more subtasks than it hands over', async () => {
+        const many = Array.from({ length: 40 }, (_unused, i) => under(stored('t2'), `m${i}`, `Many ${i}`));
+        server.tasks.push(...many);
+        server.overcount = 500;
+        await open(card('t2'));
+        expect(tree.childrenOf(card('t2'))).toHaveLength(40);
+        expect(childReads('t2').length).toBeLessThan(5);
+    });
+
     it('counts direct children on every level', async () => {
         await flushPromises();
         expect(tree.progressFor(card('t1'))).toEqual({ done: 0, total: 2 });
