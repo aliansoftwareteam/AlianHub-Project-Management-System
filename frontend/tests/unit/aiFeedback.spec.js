@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createStore } from 'vuex';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 
 const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 
@@ -9,6 +9,7 @@ vi.mock('@/services', () => ({ apiRequest }));
 vi.mock('@/locales/main', () => ({ i18n: { global: { t: (key) => `t:${key}` } } }));
 vi.mock('@/components/organisms/Shell/shellState', () => ({ shellState: { agentsRunning: 0 } }));
 vi.mock('@/components/organisms/Shell/ShellIcon.vue', () => ({ default: { name: 'ShellIcon', render: () => null } }));
+vi.mock('@/components/molecules/Pages/useDocRights', () => ({ useDocRights: () => ({ writesDocs: ref(true) }) }));
 vi.mock('@/views/Ai/AiSidebar.vue', () => ({ default: { name: 'AiSidebar', render: () => null } }));
 
 import AiFeedback from '@/components/molecules/AiFeedback/AiFeedback.vue';

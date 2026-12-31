@@ -524,6 +524,17 @@ describe('the "New doc" command', () => {
         expect(router.push).toHaveBeenCalledWith({ name: 'PageEditor', params: { cid: 'company-1', pageId: 'd9' } });
     });
 
+    it('is not offered to a role that only reads docs there', async () => {
+        perms['project.project_docs'] = false;
+        try {
+            showProject('p1');
+            const wrapper = await offered();
+            expect(options(wrapper).some((option) => option.text().includes('Docs.new_doc'))).toBe(false);
+        } finally {
+            delete perms['project.project_docs'];
+        }
+    });
+
     it('is not offered in a private project the person is not on', async () => {
         showProject('p2');
         const wrapper = await offered();

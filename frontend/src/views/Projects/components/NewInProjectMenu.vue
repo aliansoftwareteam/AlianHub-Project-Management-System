@@ -77,8 +77,8 @@ const canList = computed(() => checkPermission('project.project_sprint_create', 
 const canTask = computed(() => checkPermission('task.task_create', props.projectData?.isGlobalPermission) === true
     && checkPermission('task.task_list', props.projectData?.isGlobalPermission) === true);
 const canFolder = computed(() => checkPermission('project.project_folder_create', props.projectData?.isGlobalPermission) === true);
-const { canCreateIn, createIn } = useNewDoc();
-const canDoc = computed(() => Boolean(props.projectData?._id) && canCreateIn(props.projectData));
+const { canCreate, createIn } = useNewDoc(() => props.projectData);
+const canDoc = computed(() => Boolean(props.projectData?._id) && canCreate.value);
 
 /* Folders nest one level, so only a live top-level folder in view takes a subfolder. */
 const folderInView = computed(() => {

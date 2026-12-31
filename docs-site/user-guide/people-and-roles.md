@@ -43,7 +43,8 @@ Things to know:
 
 - Owner and Admin skip every permission row. Nothing in **Security & permissions** can take something away from them.
 - Member and Guest follow the rows in **Security & permissions**. An owner or admin can change those rows. A new workspace gives Member the day to day task rows and Guest "Read" on almost every row. The Guest column above comes from those starting rows. If your owner changed them, yours may differ.
-- Some Guest limits are fixed and no row changes them. A guest cannot open the billing pages that show hours and costs (only a project's client view), cannot create goals, and cannot connect a Google account. A guest only reads docs, unless a doc is shared with them by name as an editor.
+- Some Guest limits are fixed and no row changes them. A guest cannot open the billing pages that show hours and costs (only a project's client view), cannot create goals, and cannot connect a Google account.
+- The **Docs** row, under **Advanced**, says who writes docs. **Read** opens the docs a person can already see. **Write** also lets them create, change, delete and publish docs in the projects they can edit. Member starts on **Write** and Guest on **Read**. There is no **None**: the project, and the doc's own **Visibility**, say who sees a doc. A doc shared with someone by name follows what you gave them there. A project with its own permissions has its own **Docs** row, and docs in no project follow the workspace row.
 - A guest does not appear in the people directory.
 - Only an owner can make someone an Admin or an Owner. An admin can pick **Admin** in the list, but the server refuses it.
 - Nobody can change their own role.

@@ -5,13 +5,13 @@ import { createStore } from 'vuex';
 const { api, push, perms, toast } = vi.hoisted(() => ({
     api: { apiRequest: vi.fn() },
     push: vi.fn(),
-    perms: { allowed: true },
+    perms: { allowed: true, docs: true },
     toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 vi.mock('@/services', () => api);
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { cid: 'c1', id: 'p1' } }), useRouter: () => ({ push }) }));
 vi.mock('vue-toast-notification', () => ({ useToast: () => toast }));
-vi.mock('@/composable', () => ({ useCustomComposable: () => ({ checkPermission: () => perms.allowed }) }));
+vi.mock('@/composable', () => ({ useCustomComposable: () => ({ checkPermission: (path) => (path === 'project.project_docs' ? perms.docs : perms.allowed) }) }));
 
 import NewInProjectMenu from '@/views/Projects/components/NewInProjectMenu.vue';
 import { canCreateDocIn } from '@/components/molecules/Pages/useNewDoc';
@@ -22,26 +22,28 @@ const PRIVATE_PROJECT = { _id: 'p2', ProjectName: 'Board only', isPrivateSpace: 
 const MY_TEAM = { _id: 'team-1', assigneeUsersArray: [ME] };
 
 describe('who may create a doc', () => {
+    const writesDocs = true;
+
     it('is any member when the doc has no project', () => {
-        expect(canCreateDocIn(null, { userId: ME, roleType: 3 })).toBe(true);
+        expect(canCreateDocIn(null, { writesDocs, userId: ME, roleType: 3 })).toBe(true);
     });
 
     it('is any member who sees a project that is not private', () => {
-        expect(canCreateDocIn(OPEN_PROJECT, { userId: ME, roleType: 3 })).toBe(true);
+        expect(canCreateDocIn(OPEN_PROJECT, { writesDocs, userId: ME, roleType: 3 })).toBe(true);
     });
 
-    it('is never a guest, in a project or outside one', () => {
-        expect(canCreateDocIn(OPEN_PROJECT, { userId: ME, roleType: 0 })).toBe(false);
-        expect(canCreateDocIn(PRIVATE_PROJECT, { userId: 'user-9', roleType: 0 })).toBe(false);
-        expect(canCreateDocIn(null, { userId: ME, roleType: 0 })).toBe(false);
+    it('is nobody whose role only reads docs there, in a project or outside one', () => {
+        expect(canCreateDocIn(OPEN_PROJECT, { writesDocs: false, userId: ME, roleType: 3 })).toBe(false);
+        expect(canCreateDocIn(PRIVATE_PROJECT, { writesDocs: false, userId: 'user-9', roleType: 3 })).toBe(false);
+        expect(canCreateDocIn(null, { writesDocs: false, userId: ME, roleType: 3 })).toBe(false);
     });
 
     it('is only the people and teams on a private project, and owners and admins', () => {
-        expect(canCreateDocIn(PRIVATE_PROJECT, { userId: ME, roleType: 3 })).toBe(false);
-        expect(canCreateDocIn(PRIVATE_PROJECT, { userId: 'user-9', roleType: 3 })).toBe(true);
-        expect(canCreateDocIn(PRIVATE_PROJECT, { userId: ME, roleType: 3, teams: [MY_TEAM] })).toBe(true);
-        expect(canCreateDocIn(PRIVATE_PROJECT, { userId: ME, roleType: 1 })).toBe(true);
-        expect(canCreateDocIn(PRIVATE_PROJECT, { userId: ME, roleType: 2 })).toBe(true);
+        expect(canCreateDocIn(PRIVATE_PROJECT, { writesDocs, userId: ME, roleType: 3 })).toBe(false);
+        expect(canCreateDocIn(PRIVATE_PROJECT, { writesDocs, userId: 'user-9', roleType: 3 })).toBe(true);
+        expect(canCreateDocIn(PRIVATE_PROJECT, { writesDocs, userId: ME, roleType: 3, teams: [MY_TEAM] })).toBe(true);
+        expect(canCreateDocIn(PRIVATE_PROJECT, { writesDocs, userId: ME, roleType: 1 })).toBe(true);
+        expect(canCreateDocIn(PRIVATE_PROJECT, { writesDocs, userId: ME, roleType: 2 })).toBe(true);
     });
 });
 
@@ -65,6 +67,7 @@ describe('New doc in the project "+ New" menu', () => {
 
     beforeEach(() => {
         perms.allowed = true;
+        perms.docs = true;
         api.apiRequest.mockResolvedValue({ data: { status: true, data: { _id: 'd9' } } });
     });
     afterEach(() => wrapper?.unmount());
@@ -80,6 +83,13 @@ describe('New doc in the project "+ New" menu', () => {
 
     it('is hidden in a private project the person is not on', async () => {
         await openMenu(PRIVATE_PROJECT);
+        expect(wrapper.findAll('[role="menuitem"]').length).toBeGreaterThan(0);
+        expect(docItem()).toBeUndefined();
+    });
+
+    it('is hidden from a role that only reads docs', async () => {
+        perms.docs = false;
+        await openMenu(OPEN_PROJECT);
         expect(wrapper.findAll('[role="menuitem"]').length).toBeGreaterThan(0);
         expect(docItem()).toBeUndefined();
     });

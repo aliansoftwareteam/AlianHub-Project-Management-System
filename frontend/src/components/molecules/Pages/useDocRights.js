@@ -1,15 +1,23 @@
-import { computed } from 'vue';
+import { computed, toValue, watch } from 'vue';
 import { useStore } from 'vuex';
-import { ROLE_GUEST } from '@/utils/roles';
+import { useOtherProjectRules } from '@/composable/otherProjectRules';
+import { isOwnerOrAdmin } from '@/utils/roles';
 
-/* Mirrors DOC_READ_ONLY_ROLES in Modules/Pages/helpers/pageAccess.js: these roles read docs, and start,
-   delete, restore or sign off none. The server decides; this only keeps what it would refuse off the screen. */
-const READ_ONLY_ROLES = [ROLE_GUEST];
+const DOCS_PERMISSION = 'project.project_docs';
 
-export const roleWritesDocs = (roleType) => !READ_ONLY_ROLES.includes(roleType);
+/* Mirrors readsDocsOnly in Modules/Pages/helpers/pageAccess.js for the project given, or for docs outside every
+   project when none is. The server decides; this only keeps what it would refuse off the screen. */
+export function useDocRights(project) {
+    const { getters } = useStore();
+    const { check, load } = useOtherProjectRules();
+    const place = computed(() => toValue(project) || {});
 
-export function useDocRights() {
-    const store = useStore();
-    const writesDocs = computed(() => roleWritesDocs(store?.getters?.['settings/companyUserDetail']?.roleType));
+    watch(() => (place.value.isGlobalPermission === false ? String(place.value._id) : ''), (withOwnRules) => {
+        if (withOwnRules) load(place.value);
+    }, { immediate: true });
+
+    const writesDocs = computed(() => isOwnerOrAdmin(getters['settings/companyUserDetail']?.roleType)
+        || check(DOCS_PERMISSION, place.value) === true);
+
     return { writesDocs };
 }

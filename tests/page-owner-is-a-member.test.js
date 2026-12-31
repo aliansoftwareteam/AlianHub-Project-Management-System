@@ -20,6 +20,7 @@ jest.mock('../Modules/notification/prepare-notification-data/controllerV2', () =
 const mongoose = require('mongoose');
 const { myCache } = require('../Config/config');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { seedDocsRule } = require('./fixtures/docsRules');
 const { NOT_A_MEMBER } = require('../Config/companyMembers');
 const { CANNOT_OPEN_PROJECT } = require('../Config/projectPeople');
 const ctrl = require('../Modules/Pages/controller');
@@ -52,6 +53,7 @@ beforeEach(() => {
     myCache.flushAll();
     mockDb = fakeMongo.create();
     [[AUTHOR, false], [ON_PROJECT, false], [NOT_ON_PROJECT, false], [LEFT, true]].forEach(([userId, isDelete]) => mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId, roleType: 3, status: 2, isDelete }));
+    seedDocsRule(mockDb);
     project = String(mockDb.seed(SCHEMA_TYPE.PROJECTS, { _id: oid(), ProjectName: 'Board', isPrivateSpace: true, AssigneeUserId: [AUTHOR, ON_PROJECT, LEFT] })._id);
 });
 

@@ -3,7 +3,7 @@
         <div class="w-100 d-flex align-items-center justify-content-between">
             <span class="linked-docs__title">{{$t('Projects.linked_docs')}}</span>
             <div v-if="!mode" class="d-flex align-items-center linked-docs__actions">
-                <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="startCreating">+ {{$t('Projects.add_page')}}</button>
+                <button v-if="writesDocs" type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="startCreating">+ {{$t('Projects.add_page')}}</button>
                 <button type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="startAdding">+ {{$t('Projects.task_link_doc')}}</button>
             </div>
         </div>
@@ -92,6 +92,7 @@ import { computed, defineProps, nextTick, ref, watch } from 'vue';
 import { useToast } from 'vue-toast-notification';
 import { useI18n } from 'vue-i18n';
 import { apiRequest } from '@/services';
+import { useDocRights } from './useDocRights';
 
 // Docs attached to this task.
 //
@@ -100,10 +101,13 @@ import { apiRequest } from '@/services';
 // sides disagreeing about whether a link exists.
 const props = defineProps({
     task: { type: Object, required: true },
+    projectData: { type: Object, default: () => ({}) },
     // Changes when the docs panel closes — a doc may have been renamed or deleted in it.
     refreshKey: { type: Number, default: 0 },
 });
 const emit = defineEmits(['open']);
+
+const { writesDocs } = useDocRights(() => props.projectData);
 
 const { t } = useI18n();
 const $toast = useToast();

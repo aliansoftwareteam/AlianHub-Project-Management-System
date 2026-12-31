@@ -274,13 +274,10 @@ const NAV = computed(() => [
     { key: 'changelog', label: t('Changelog.whats_new'), icon: 'changelog', route: 'Changelog' },
 ].filter((n) => n.route && router.hasRoute(n.route) && n.show !== false));
 
-const { canCreateIn, createIn } = useNewDoc();
 const docProjectId = computed(() => routeProjectId(route));
-const canNewDoc = computed(() => {
-    if (!docProjectId.value) return canCreateIn(null);
-    const project = (getters['projectData/allProjects']?.data || []).find((p) => String(p._id) === docProjectId.value);
-    return Boolean(project) && canCreateIn(project);
-});
+const docProject = computed(() => (getters['projectData/allProjects']?.data || []).find((p) => String(p._id) === docProjectId.value));
+const { canCreate, createIn } = useNewDoc(() => (props.open ? docProject.value : null));
+const canNewDoc = computed(() => (!docProjectId.value || Boolean(docProject.value)) && canCreate.value);
 
 const COMMANDS = computed(() => [
     { key: 'new-task', label: t('Inbox.cmd_new_task'), icon: 'plus', shortcut: 'create-task', takesName: true },

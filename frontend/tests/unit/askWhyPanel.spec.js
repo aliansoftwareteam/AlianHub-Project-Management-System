@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { defineComponent, h, nextTick } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 
 const { echo } = vi.hoisted(() => ({ echo: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key) }));
 
 vi.mock('vue-i18n', async (importOriginal) => ({ ...(await importOriginal()), useI18n: () => ({ t: echo }) }));
+vi.mock('@/components/molecules/Pages/useDocRights', () => ({ useDocRights: () => ({ writesDocs: ref(true) }) }));
 
 import AskWhyPanel from '@/views/Ai/AskWhyPanel.vue';
 import AskAnswer from '@/views/Ai/AskAnswer.vue';

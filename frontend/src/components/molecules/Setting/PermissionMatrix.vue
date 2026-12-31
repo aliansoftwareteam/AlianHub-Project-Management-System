@@ -87,8 +87,8 @@
                                 />
                             </template>
                             <template v-else>
-                                <select class="pm__select" :value="String(value(rule, role))" :disabled="cellDisabled(rule, role)" :aria-label="`${ruleName(rule)} · ${role.name}`" @change="setValue(rule, role, parseOption($event.target.value))">
-                                    <option value="null">{{ $t('Permissions.None') }}</option>
+                                <select class="pm__select" :value="String(value(rule, role) ?? emptyValue(rule))" :disabled="cellDisabled(rule, role)" :aria-label="`${ruleName(rule)} · ${role.name}`" @change="setValue(rule, role, parseOption($event.target.value))">
+                                    <option v-if="emptyValue(rule) === null" value="null">{{ $t('Permissions.None') }}</option>
                                     <option value="false">{{ $t('Permissions.Read') }}</option>
                                     <option value="true">{{ $t('Permissions.Write') }}</option>
                                 </select>
@@ -135,7 +135,7 @@ const companyId = inject("$companyId");
 const router = useRouter();
 
 const DESTRUCTIVE_RE = /delete|archive/;
-const PROPOSES_RE = /create|edit|status|assignee|priority|due_date|start_date|tag|move|duplicate|merge|convert|comment|sprint|folder|milestone|custom_field|checklist|attachments|description|estimate|type/;
+const PROPOSES_RE = /create|edit|status|assignee|priority|due_date|start_date|tag|move|duplicate|merge|convert|comment|sprint|folder|milestone|custom_field|checklist|attachments|description|estimate|type|docs/;
 const READ_RE = /list|details|view|timesheet|report|activity_log|search|column|show_|projects$/;
 const ROLE_ORDER = { 3: 0, 0: 1 };
 
@@ -169,6 +169,8 @@ const agentMode = (rule) => (PROPOSES_RE.test(rule.key || "") ? "proposes" : REA
 const entry = (rule, role) => (rule.roles || []).find((r) => r.key === role.key);
 const value = (rule, role) => { const e = entry(rule, role); return e ? e.permission : null; };
 const numberValue = (rule, role) => { const v = value(rule, role); return typeof v === "number" ? v : 0; };
+/* Who sees a doc is its project's and its author's to say, so this row has no None and an unset role reads. */
+const emptyValue = (rule) => (rule.key === "project_docs" ? false : null);
 const parseOption = (raw) => (raw === "null" ? null : raw === "false" ? false : raw === "true" ? true : Number(raw));
 
 const byKey = computed(() => Object.fromEntries(props.advancedPermissionBody.map((r) => [r.key, r])));

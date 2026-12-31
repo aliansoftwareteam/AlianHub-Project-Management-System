@@ -164,6 +164,7 @@ const MEMBER_RULES = {
     'task.task_custom_field': true,
     'project.project_attachments': true,
     'project.project_create': true,
+    'project.project_docs': true,
     'project.project_details': false,
     'project.project_sprint_create': true,
     'project.private_projects': 1,

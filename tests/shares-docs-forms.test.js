@@ -3,7 +3,7 @@ const mockDb = require('./fixtures/fakeMongo').create();
 
 jest.mock('../utils/mongo-handler/mongoQueries', () => ({ MongoDbCrudOpration: (...a) => mockDb.crud(...a) }));
 jest.mock('../Config/loggerConfig', () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }));
-jest.mock('../Config/permissionGuard', () => ({ getRoleType: jest.fn(), isPrivileged: (roleType) => roleType === 1 || roleType === 2 }));
+jest.mock('../Config/permissionGuard', () => ({ getRoleType: jest.fn(), isPrivileged: (roleType) => roleType === 1 || roleType === 2, evaluatePermission: jest.fn() }));
 jest.mock('../Modules/Agents/scope', () => ({ visibleProjectIds: jest.fn(), visibleProjects: jest.fn() }));
 jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn() }));
 jest.mock('../Modules/Pages/helpers/pageAi', () => ({ composePage: jest.fn(), isAiConfigured: () => false }));
@@ -20,7 +20,7 @@ jest.mock('../Modules/Forms/helpers/submissionRules', () => ({
 }));
 
 const { SCHEMA_TYPE } = require('../Config/schemaType');
-const { getRoleType } = require('../Config/permissionGuard');
+const { getRoleType, evaluatePermission } = require('../Config/permissionGuard');
 const { visibleProjectIds } = require('../Modules/Agents/scope');
 const { taskMongo } = require('../Modules/Tasks/helpers/task_class_Mongo');
 const shares = require('../Modules/PublicShares/controller');
@@ -75,6 +75,7 @@ beforeEach(() => {
     Object.keys(mockDb.store).forEach((k) => { mockDb.store[k].length = 0; });
     jest.clearAllMocks();
     getRoleType.mockImplementation(async (companyId, uid) => (companyId === COMPANY && uid in ROLES ? ROLES[uid] : null));
+    evaluatePermission.mockImplementation(async (companyId, uid) => uid !== GUEST);
     visibleProjectIds.mockImplementation(async (companyId, uid) => (companyId === COMPANY ? VISIBLE[uid] || [] : []));
     seedProjects();
 });

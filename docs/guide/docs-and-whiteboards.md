@@ -58,11 +58,11 @@ Tick **Wiki page** on a doc to make it a wiki page. It gets an owner and a revie
 | The doc is | Who can read it | Who can edit it |
 |---|---|---|
 | **Shared**, in a project | Everyone who can see that project | People who can edit that project |
-| **Shared**, in no project | Every member of the workspace | Every member except guests |
+| **Shared**, in no project | Every member of the workspace | Everyone whose role writes docs |
 | **Private** | Its author only | Its author only |
 | Shared with a person by name | That person | That person, if you gave **Can edit** |
 
-Guests can read docs they can reach. They cannot start, delete or restore a doc. A guest can edit only a doc that was shared with them by name as **Can edit**.
+The **Docs** row in **Security & permissions** says which roles write docs. A new workspace lets members write and guests read. Someone whose role only reads docs cannot start, edit, delete or restore one, not even a doc they wrote before. They can still edit a doc that was shared with them by name as **Can edit**. See [People and roles](people-and-roles.md).
 
 **Visibility** is the chip under the title. It reads **Shared** or **Private**. Select it to switch.
 
@@ -110,7 +110,7 @@ This is a public link. Anyone with the link can read the doc without signing in.
 To stop sharing, turn the switch off. The link then stops working.
 
 - The link is read only. It shows the doc and the sub-pages under it. A sub-page that is **Private** is left out.
-- You need to be allowed to edit the doc's project to make or remove a link. Guests cannot.
+- You need to be allowed to edit the doc's project to make or remove a link, and your role needs to write docs. A link made by someone who can no longer do both stops working.
 - If someone later makes the doc **Private**, the link stops working.
 - The screen has no password and no expiry date for a doc link.
 
@@ -203,7 +203,7 @@ Older boards that were kept only in your browser still work. The board then says
 Select the bin icon (**Delete**). You are asked **Delete this doc?** and told: "The doc and every sub-page under it go to the Trash in Docs. You can restore them from there."
 
 - Nothing is erased. The doc goes to the Trash.
-- You can delete a doc if you can edit its project. A private doc can be deleted by its author. Guests cannot delete.
+- You can delete a doc if you can edit its project. A private doc can be deleted by its author. Your role needs to write docs.
 - Sub-pages that you can see go with it. Sub-pages you cannot see stay.
 - To bring a doc back, open **Trash** in **Docs**, or open **Trash** from the main menu and pick the **Docs** tab. Select **Restore**. Restoring a doc brings back that doc only, not its sub-pages (see the last section).
 - The **Trash** page says: "Deleted work stays here until you restore it. Nothing is removed for good." It lists up to 200 items for each kind.

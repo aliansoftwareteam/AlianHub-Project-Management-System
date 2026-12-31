@@ -576,7 +576,7 @@ exports.deletePage = async (req, res) => {
         if (!page) {
             return fail(res, 'Page not found.', 404);
         }
-        if (await readsDocsOnly(companyId, userId)) {
+        if (await readsDocsOnly(companyId, userId, page.ProjectID)) {
             return (await canUsePage(companyId, page, userId))
                 ? fail(res, 'You do not have permission to delete this page.', 403)
                 : fail(res, 'Page not found.', 404);

@@ -20,6 +20,7 @@ const express = require('express');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
 const { projectAccess } = require('../Config/contentAccess');
 const { putLocalFile } = require('../common-storage/putLocalFile');
+const { seedDocsRule } = require('./fixtures/docsRules');
 
 const C = '6f00000000000000000000c1';
 const PROJECT = '6f0000000000000000000a01';
@@ -50,6 +51,8 @@ beforeEach(() => {
     mockDb = fakeMongo.create();
     putLocalFile.mockClear();
     projectAccess.mockImplementation(async (companyId, uid) => ({ visible: true, canEdit: uid === EDITOR }));
+    mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId: EDITOR, roleType: 3, status: 2, isDelete: false });
+    seedDocsRule(mockDb);
     page = mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Plan', ProjectID: PROJECT, visibility: 'project', createdBy: EDITOR, deletedStatusKey: 0 });
 });
 

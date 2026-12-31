@@ -20,6 +20,7 @@ const SENTINEL_KEYS = [
     'ai_custom_apps',
     'time_tracking',
     'desktop_tracker',
+    'project_docs',
 ];
 
 function findMissingSentinels(rules) {

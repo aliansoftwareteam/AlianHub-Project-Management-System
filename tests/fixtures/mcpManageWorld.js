@@ -76,7 +76,7 @@ const create = (mockDb) => {
     };
     const listedThrough = (server) => async (caller) => (await server.handleRpc(caller, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.map((tool) => tool.name);
 
-    /* The shared rules cover the task write keys; the reads and the doc tools here need two more. */
+    /* The shared rules cover the task write keys; the reads and the doc tools here need three more. */
     const grantToMembers = (section, key) => {
         const parents = rows(SCHEMA_TYPE.RULES);
         const parent = parents.find((rule) => rule.isParent && rule.key === section) || mockDb.seed(SCHEMA_TYPE.RULES, { key: section, name: section, isParent: true, roles: [] });
@@ -88,6 +88,7 @@ const create = (mockDb) => {
         require('./aiRules').seedAiRules(mockDb);
         grantToMembers('task', 'task_activity_log');
         grantToMembers('project', 'project_details');
+        grantToMembers('project', 'project_docs');
         delete process.env.MCP_TOOLS_V2;
         process.env.MCP_TOOLS_MANAGE = 'on';
         [[ADMIN, 2], [OTHER, 3]].forEach(([userId, roleType]) => mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId, roleType, status: 2, isDelete: false, userEmail: `${userId}@example.com` }));

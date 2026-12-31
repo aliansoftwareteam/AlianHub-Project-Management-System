@@ -14,6 +14,7 @@ jest.mock('../Modules/Pages/helpers/pageAi', () => ({ composePage: jest.fn(), is
 const mongoose = require('mongoose');
 const { myCache } = require('../Config/config');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { seedDocsRule } = require('./fixtures/docsRules');
 const socketEmitter = require('../event/socketEventEmitter');
 const pages = require('../Modules/Pages/controller');
 
@@ -65,6 +66,7 @@ beforeEach(() => {
     mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId: AUTHOR, roleType: MEMBER_ROLE, status: 2, isDelete: false });
     mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId: EDITOR, roleType: MEMBER_ROLE, status: 2, isDelete: false });
     seedRuleWithoutMemberRow();
+    seedDocsRule(mockDb);
 });
 
 describe('a doc in a private project, for a member whose role has no row in the private project rule', () => {

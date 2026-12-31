@@ -37,7 +37,7 @@ const canManageShare = async ({ companyId, uid, entityType, entityId }) => {
         const decision = page.ProjectID
             ? await fromProject(companyId, user, page.ProjectID)
             : ((await isCompanyMember(companyId, user)) ? ALLOWED : NOT_FOUND);
-        if (decision.ok && (await readsDocsOnly(companyId, user))) return { ok: false, statusCode: 403 };
+        if (decision.ok && (await readsDocsOnly(companyId, user, page.ProjectID))) return { ok: false, statusCode: 403 };
         return String(page.visibility || '') === 'private' && decision.ok ? { ...decision, privateDoc: true } : decision;
     }
     if (entityType === 'sprint') {

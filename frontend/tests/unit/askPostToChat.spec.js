@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 
 const { apiRequest, toast } = vi.hoisted(() => ({ apiRequest: vi.fn(), toast: { success: vi.fn(), error: vi.fn() } }));
 const echo = (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key);
@@ -9,6 +9,7 @@ vi.mock('@/services', () => ({ apiRequest }));
 vi.mock('vue-toast-notification', () => ({ useToast: () => toast }));
 vi.mock('vue-i18n', async (importOriginal) => ({ ...(await importOriginal()), useI18n: () => ({ t: echo }) }));
 vi.mock('@/components/organisms/Shell/ShellIcon.vue', () => ({ default: { name: 'ShellIcon', render: () => null } }));
+vi.mock('@/components/molecules/Pages/useDocRights', () => ({ useDocRights: () => ({ writesDocs: ref(true) }) }));
 
 import AskPostToChat from '@/views/Ai/AskPostToChat.vue';
 import AskAnswer from '@/views/Ai/AskAnswer.vue';

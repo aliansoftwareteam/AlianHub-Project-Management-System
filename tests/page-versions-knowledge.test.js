@@ -21,6 +21,7 @@ jest.mock('../utils/commonFunctions', () => ({ removeCache: jest.fn() }));
 const mongoose = require('mongoose');
 const { myCache } = require('../Config/config');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { seedDocsRule } = require('./fixtures/docsRules');
 const socketEmitter = require('../event/socketEventEmitter');
 const controls = require('../Modules/Knowledge/controls');
 const indexer = require('../Modules/Knowledge/ingest/indexer');
@@ -75,6 +76,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     seat(ALICE);
     seat(BOB);
+    seedDocsRule(mockDbFor(C));
 });
 
 describe('a doc version and the knowledge index', () => {

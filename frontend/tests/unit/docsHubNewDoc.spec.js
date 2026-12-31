@@ -10,7 +10,7 @@ vi.mock('vuex', () => ({
         dispatch: vi.fn(() => Promise.resolve()),
     }),
 }));
-vi.mock('@/composable', () => ({ useGetterFunctions: () => ({ getUser: () => ({ ghostUser: true }) }) }));
+vi.mock('@/composable', () => ({ useGetterFunctions: () => ({ getUser: () => ({ ghostUser: true }) }), useCustomComposable: () => ({ checkPermission: () => true }) }));
 
 import PagesSpace from '@/views/Pages/PagesSpace.vue';
 

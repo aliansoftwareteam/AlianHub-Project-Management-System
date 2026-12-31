@@ -95,13 +95,13 @@ const create = async () => {
         });
         const page = res?.data?.status ? res.data.data : null;
         if (!page || !page._id) {
-            error.value = t("Ask.build_doc_failed");
+            error.value = res?.data?.statusText || t("Ask.build_doc_failed");
             return;
         }
         emit("created", { id: String(page._id), title: page.title || title.value.trim(), projectId: projectId.value });
         emit("close");
-    } catch {
-        error.value = t("Ask.build_doc_failed");
+    } catch (refusal) {
+        error.value = refusal?.response?.data?.statusText || t("Ask.build_doc_failed");
     } finally {
         busy.value = false;
     }
