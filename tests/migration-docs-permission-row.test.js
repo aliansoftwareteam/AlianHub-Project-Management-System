@@ -59,7 +59,7 @@ describe(ID, () => {
 
     test('gives the workspace the row with what each role could do before it', async () => {
         await up();
-        expect(companyRow()).toMatchObject({ dependency: 'project_list', isParent: false, parentId: companyRow('project')._id });
+        expect(companyRow()).toMatchObject({ dependency: '', isParent: false, parentId: companyRow('project')._id });
         expect(rolesOf(companyRow())).toEqual({ 0: false, 3: true, 4: true });
         expect(await holds('member', WORKSPACE_RULES)).toBe(true);
         expect(await holds('lead')).toBe(true);
@@ -91,6 +91,14 @@ describe(ID, () => {
         await up();
         expect(rolesOf(companyRow())).toEqual({ 0: false, 3: false, 4: false });
         expect(projectRows().map(rolesOf)).toEqual([{ 3: false }]);
+    });
+
+    test('leaves a role stored with nothing on the row reading docs', async () => {
+        await up();
+        companyRow().roles = [{ key: 0, permission: false }, { key: 3, permission: true }, { key: 4, permission: null }];
+        await up();
+        expect(rolesOf(companyRow())).toEqual({ 0: false, 3: true, 4: null });
+        expect(await holds('lead')).toBeNull();
     });
 
     test('gives a project that lacks the row what the workspace row holds', async () => {

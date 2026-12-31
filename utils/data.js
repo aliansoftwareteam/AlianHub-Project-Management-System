@@ -697,7 +697,7 @@ exports.importCompanyRules = async(companyName,type,projectId) => {
         {
             name: "Docs",
             key: "project_docs",
-            dependency: "project_list",
+            dependency: "",
             desc: ""
         }
     ];

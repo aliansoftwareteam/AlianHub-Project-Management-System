@@ -112,6 +112,15 @@ describe('the Docs row of the workspace', () => {
         expect(await writes('outside', PAGES.shared)).toBe(false);
     });
 
+    it('is Read when the rules cannot be read, and the doc still opens', async () => {
+        const crud = mockDb.crud;
+        mockDb.crud = (companyId, query, method) => (query.type === SCHEMA_TYPE.RULES ? Promise.reject(new Error('unreadable')) : crud(companyId, query, method));
+        myCache.flushAll();
+        const opened = await call(pages.getPage, 'outside', { params: { id: PAGES.shared } });
+        expect(opened).toMatchObject({ status: true, data: { canEdit: false } });
+        expect(await starts('outside', PROJECTS.open)).toEqual({ allowed: false, statusCode: 403 });
+    });
+
     it('does not change a doc shared with someone by name as an editor', async () => {
         companyDocs(MEMBER_READS);
         expect(await writes('editor', PAGES.namedEdit)).toBe(true);

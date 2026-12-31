@@ -11,7 +11,7 @@ const DOCS = 'project_docs';
 const SECTION = 'project';
 const LEAN = { lean: true };
 
-const isSet = (role) => Boolean(role) && role.permission !== null && role.permission !== undefined;
+const isSet = (role) => Boolean(role) && role.permission !== undefined;
 
 async function customRoles(ctx, companyId) {
     const doc = await ctx.company(companyId, { type: ctx.SCHEMA_TYPE.SETTINGS, data: [{ name: ctx.settingsCollectionDocs.ROLES }] }, 'findOne');

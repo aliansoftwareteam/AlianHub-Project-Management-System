@@ -2,15 +2,22 @@ const { pageVisibleTo, shareFor } = require('./pageRules');
 const { projectAccess, isCompanyMember, isCompanyAdmin } = require('../../../Config/contentAccess');
 const { evaluatePermission } = require('../../../Config/permissionGuard');
 const { isWritable } = require('../../../Config/rulePermissions');
+const logger = require('../../../Config/loggerConfig');
 
 const DOCS_PERMISSION = 'project.project_docs';
 
 /* Whether the person's role only reads docs in this project, or outside every project when none is given: they
  * change a doc only when it is shared with them by name as an editor, and create, delete or publish none. It is
- * asked whatever PERMISSION_ENFORCEMENT_MODE says, because the fixed guest rule it replaced always was. */
-const readsDocsOnly = async (companyId, uid, projectId) => !isWritable(
-    await evaluatePermission(String(companyId || ''), String(uid || ''), DOCS_PERMISSION, { projectId }),
-);
+ * asked whatever PERMISSION_ENFORCEMENT_MODE says, because the fixed guest rule it replaced always was. Rules that
+ * cannot be read count as Read. */
+const readsDocsOnly = async (companyId, uid, projectId) => {
+    try {
+        return !isWritable(await evaluatePermission(String(companyId || ''), String(uid || ''), DOCS_PERMISSION, { projectId }));
+    } catch (error) {
+        logger.error(`readsDocsOnly ${companyId}: ${error.message || error}`);
+        return true;
+    }
+};
 
 const throughProject = async (companyId, page, uid, edit) => {
     if (!pageVisibleTo(page, uid)) return false;
