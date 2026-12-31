@@ -129,6 +129,11 @@ export function useProjectTree(projectData) {
     watch(() => route.params?.id, (id) => { if (id) resolveRouteProject(); });
     watch(() => getters['projectData/sprints'], () => { if (projectData.value?._id) loadSprintFolderData(projectData.value._id, true); });
     watch(() => getters['projectData/folders'], () => { if (projectData.value?._id) loadSprintFolderData(projectData.value._id, true); });
+    /* The project list read again brings back each project's legacy lists, without those folded in here. */
+    watch(() => getters['projectData/allProjects'], (all) => {
+        const id = projectData.value?._id;
+        if (all?.data && id && cached('sprints', id)) loadSprintFolderData(id, true);
+    });
     onMounted(resolveRouteProject);
 
     return { sprintLoading, loadSprintFolderData, selectProject, resolveRouteProject };
