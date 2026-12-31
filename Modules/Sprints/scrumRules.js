@@ -30,6 +30,7 @@ const LIFECYCLE_FIELDS = [
     'startDate',
     'endDate',
     'commitment',
+    'capacity',
     'closeReport',
     'rolledFrom',
 ];

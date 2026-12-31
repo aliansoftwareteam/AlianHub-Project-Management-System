@@ -82,6 +82,7 @@
                                     <button v-if="canPlan" type="button" class="ah-btn ah-btn--sm bv__run" :class="isRunning(sprint) ? 'ah-btn--primary' : 'ah-btn--secondary'" :disabled="starting === sprint._id" @click="runSprint(sprint)">{{ $t(isRunning(sprint) ? 'Scrum.complete_sprint' : 'Scrum.start_sprint') }}</button>
                                     <ListMenu v-if="open" :ref="(menu) => menus.set(sprint._id, menu)" :project="projectData" :sprint="listOf(sprint)" />
                                 </div>
+                                <CardCapacity :project="projectData" :sprint="sprint" :page="pageOf(sprint._id)" :can-set-dates="canPlan" @set-dates="settingUp = listOf(sprint)" @reviewed="live.markStale([sprint._id])" />
                                 <p v-if="sprint.goal" class="ah-small bv__goal">{{ sprint.goal }}</p>
                                 <PlanTotals :totals="sprint.totals" :pace="plan.pace ?? null" sprint />
                             </header>
@@ -125,6 +126,7 @@ import NewSprintForm from './NewSprintForm.vue';
 import PlanAdd from './PlanAdd.vue';
 import PlanTasks from './PlanTasks.vue';
 import PlanTotals from './PlanTotals.vue';
+import CardCapacity from './CardCapacity.vue';
 import { useBacklogPlan } from './useBacklogPlan';
 import { usePlanEdits } from './usePlanEdits';
 import { usePlanLive } from './usePlanLive';

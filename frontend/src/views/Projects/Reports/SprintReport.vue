@@ -20,6 +20,8 @@
            no commitment, and "committed 0" would read as a failed sprint. -->
       <p v-if="!report.hasCommitment" class="sr__notice">{{ $t('Scrum.report_no_commitment') }}</p>
 
+      <p v-if="report.capacity" class="sr__goal" data-test="report-capacity">{{ startedWithLabel($t, report.capacity) }}</p>
+
       <div class="sr__cards">
         <div v-for="card in cards" :key="card.key" class="sr__card" :class="`is-${card.key}`">
           <span class="sr__card-n">{{ card.group.tasks }}</span>
@@ -58,6 +60,7 @@ export default { name: 'SprintReport' };
 import { ref, computed, watch, onMounted, defineProps } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { apiRequest } from '@/services';
+import { startedWithLabel } from '@/views/Projects/composables/sprintCapacity';
 
 const props = defineProps({
     projectData: { type: Object, default: () => ({}) },

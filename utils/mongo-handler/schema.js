@@ -5383,6 +5383,12 @@ const schema = {
             default: '',
             required: false
         },
+        // { people: [{ userId, hoursPerDay }] }; hoursPerDay null means the person's own hours.
+        capacity: {
+            type: Object,
+            default: {},
+            required: false
+        },
         // Snapshot taken once, when the sprint starts: { points, tasks, minutes, at }.
         // Without it "committed vs completed" is a tautology and scope added
         // mid-sprint is invisible.
