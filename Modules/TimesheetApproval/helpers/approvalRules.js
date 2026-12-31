@@ -5,6 +5,8 @@
 // owners/admins approve, reject (with a reason) or reopen it. Raw time entries
 // in the `timesheets` collection are never mutated by this workflow.
 
+const { DateTime } = require('luxon');
+
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const MAX_NOTE_LENGTH = 500;
 const MAX_REASON_LENGTH = 500;
@@ -22,23 +24,24 @@ const isApprovalStatus = (s) => APPROVAL_STATUSES.includes(String(s || ''));
 /* Only owner/admin may review (approve/reject/reopen) timesheets. */
 const canReview = ({ roleType } = {}) => isPrivileged(roleType);
 
-const BARE_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const BARE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /* Normalise a value to local start-of-day Date (null if invalid). TIME-03.
  * A bare YYYY-MM-DD is read as that calendar day: `new Date` reads it as UTC midnight,
  * which west of UTC is still the evening before. */
 const startOfDay = (d) => {
     if (d === null || d === undefined || d === '') return null;
-    const bare = typeof d === 'string' ? BARE_DAY.exec(d) : null;
-    if (bare) {
-        const [year, month, day] = bare.slice(1).map(Number);
-        const x = new Date(year, month - 1, day);
-        return x.getFullYear() === year && x.getMonth() === month - 1 && x.getDate() === day ? x : null;
-    }
-    const x = new Date(d);
+    const x = typeof d === 'string' && BARE_DAY.test(d) ? DateTime.fromISO(d).toJSDate() : new Date(d);
     if (Number.isNaN(x.getTime())) return null;
     x.setHours(0, 0, 0, 0);
     return x;
+};
+
+/* The days a stored period runs over, as YYYY-MM-DD. Its bounds are midnights of this server, which a browser elsewhere
+ * and time off, kept at UTC midnight, would read as other days. */
+const periodDays = ({ periodStart, periodEnd }) => {
+    const [firstDay, lastDay] = [periodStart, periodEnd].map((bound) => DateTime.fromJSDate(new Date(bound)).toISODate());
+    return { firstDay, lastDay };
 };
 
 /* Parse + validate a submission period. Both bounds required; start <= end.
@@ -128,5 +131,6 @@ module.exports = {
     resolveTransition,
     validateReason,
     startOfDay,
+    periodDays,
     coversDate,
 };

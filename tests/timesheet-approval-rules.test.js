@@ -5,9 +5,7 @@
  * Unit tests for Modules/TimesheetApproval/helpers/approvalRules.js. Pure — no DB.
  */
 
-const path = require('path');
-const { execFileSync } = require('child_process');
-
+const inZone = require('./fixtures/inZone');
 const {
     APPROVAL_STATUSES,
     REVIEW_ACTIONS,
@@ -23,23 +21,19 @@ const {
 
 const USER = '64b7f0c2a1b2c3d4e5f60700';
 
-// Node fixes its zone before this file loads, so a server in another zone is a child process.
-const inZone = (zone) => {
-    const rules = path.join(__dirname, '..', 'Modules', 'TimesheetApproval', 'helpers', 'approvalRules.js');
-    const script = `
-        const { parsePeriod, coversDate } = require(${JSON.stringify(rules)});
-        const week = { periodStart: '2026-09-28', periodEnd: '2026-10-04' };
-        const parts = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()];
-        const r = parsePeriod(week);
-        process.stdout.write(JSON.stringify({
-            start: parts(r.periodStart),
-            end: parts(r.periodEnd),
-            sundayBefore: coversDate({ ...week, date: '2026-09-27' }),
-            lastSunday: coversDate({ ...week, date: '2026-10-04' }),
-        }));
-    `;
-    return JSON.parse(execFileSync(process.execPath, ['-e', script], { env: { ...process.env, TZ: zone }, encoding: 'utf8' }));
-};
+const weekIn = (zone) => inZone(zone, async () => {
+    const { parsePeriod, periodDays, coversDate } = require('./Modules/TimesheetApproval/helpers/approvalRules');
+    const week = { periodStart: '2026-09-28', periodEnd: '2026-10-04' };
+    const parts = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()];
+    const stored = parsePeriod(week);
+    return {
+        start: parts(stored.periodStart),
+        end: parts(stored.periodEnd),
+        days: periodDays(stored),
+        sundayBefore: coversDate({ ...week, date: '2026-09-27' }),
+        lastSunday: coversDate({ ...week, date: '2026-10-04' }),
+    };
+});
 
 describe('⏱️ TIMESHEET APPROVAL - Rules', () => {
 
@@ -54,7 +48,9 @@ describe('⏱️ TIMESHEET APPROVAL - Rules', () => {
             expect(r.periodEnd.getHours()).toBe(0);
         });
         test.each(['America/New_York', 'America/Los_Angeles', 'UTC', 'Asia/Kolkata'])('a week keeps its own days on a server in %s', (zone) => {
-            expect(inZone(zone)).toEqual({ start: [2026, 9, 28, 0, 0], end: [2026, 10, 4, 0, 0], sundayBefore: false, lastSunday: true });
+            expect(weekIn(zone)).toEqual({
+                start: [2026, 9, 28, 0, 0], end: [2026, 10, 4, 0, 0], days: { firstDay: '2026-09-28', lastDay: '2026-10-04' }, sundayBefore: false, lastSunday: true,
+            });
         });
         test('a timestamp or a Date still falls on its local day', () => {
             const noon = new Date(2026, 5, 15, 12, 30);

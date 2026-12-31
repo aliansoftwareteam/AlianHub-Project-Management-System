@@ -1,4 +1,5 @@
 const fakeMongo = require('./fixtures/fakeMongo');
+const inZone = require('./fixtures/inZone');
 
 let mockDb;
 jest.mock('../utils/mongo-handler/mongoQueries', () => ({
@@ -144,6 +145,29 @@ describe('GET /api/v2/timesheet-approval/queue measures the week against the com
     it('counts the weekdays for a company that never chose a week', async () => {
         seedCompany();
         seedSubmitted();
-        expect(await queue()).toBeGreaterThanOrEqual(5 * 480);
+        expect(await queue()).toBe(5 * 480);
+    });
+
+    it.each(['America/New_York', 'UTC', 'Asia/Tokyo'])('takes the week\'s own five days, less leave on its Monday, on a server in %s', (zone) => {
+        const card = inZone(zone, async () => {
+            global.jest = { fn: (run) => run };
+            const db = require('./tests/fixtures/fakeMongo').create();
+            const queries = require.resolve('./utils/mongo-handler/mongoQueries');
+            require.cache[queries] = { id: queries, filename: queries, loaded: true, exports: { MongoDbCrudOpration: db.crud } };
+            const { SCHEMA_TYPE } = require('./Config/schemaType');
+            const { submitTimesheet, listQueue } = require('./Modules/TimesheetApproval/controller');
+            const [companyid, uid] = ['c00000000000000000000001', 'a00000000000000000000001'];
+            db.seed(SCHEMA_TYPE.COMPANIES, { _id: companyid });
+            db.seed(SCHEMA_TYPE.COMPANY_USERS, { userId: uid, roleType: 1, status: 2, isDelete: false });
+            db.seed(SCHEMA_TYPE.PTO_ENTRIES, { userId: uid, status: 'approved', startDate: new Date('2026-09-28'), endDate: new Date('2026-09-28'), hoursPerDay: 8 });
+            const call = (handler, body = {}) => new Promise((resolve) => {
+                const res = { status: () => res, send: resolve, json: resolve };
+                handler({ uid, aud: companyid, headers: { companyid }, params: {}, query: {}, body }, res);
+            });
+            await call(submitTimesheet, { periodStart: '2026-09-28', periodEnd: '2026-10-04' });
+            const [{ firstDay, lastDay, capacityMinutes }] = (await call(listQueue)).data;
+            return { firstDay, lastDay, capacityMinutes };
+        });
+        expect(card).toEqual({ firstDay: '2026-09-28', lastDay: '2026-10-04', capacityMinutes: 4 * 480 });
     });
 });
