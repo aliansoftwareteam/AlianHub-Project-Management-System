@@ -111,7 +111,7 @@ const statusType = (name) => {
     return 'active';
 };
 
-const titleCase = (name) => trimmed(name).replace(/\b\w/g, (letter) => letter.toUpperCase());
+const titleCase = (name) => trimmed(name).replace(/(?<![\w'\u2019])\w/g, (letter) => letter.toUpperCase());
 
 const clickUpStatuses = (rows) => {
     const index = columnIndex(headersOf(rows));
@@ -123,7 +123,7 @@ const clickUpStatuses = (rows) => {
     return Array.from(seen.values());
 };
 
-/* Each ClickUp status resolves to a project status: the same name, else the project's
+/* Each ClickUp status resolves to a project status: the same name, or another name for cancelled, else the project's
  * first status of the same kind for the usual done/open names, else a status to create. */
 const resolveStatuses = ({ wanted = [], existing = [] }) => {
     const mapping = {};
@@ -133,7 +133,8 @@ const resolveStatuses = ({ wanted = [], existing = [] }) => {
     wanted.forEach((status) => {
         const key = lower(status.name);
         const aliased = status.type === 'close' || OPEN_NAMES.includes(key) ? firstOfType(status.type) : '';
-        const name = byName.get(key) || aliased;
+        const alike = CANCELLED_NAMES.includes(key) ? CANCELLED_NAMES : [];
+        const name = [key, ...alike].map((known) => byName.get(known)).find(Boolean) || aliased;
         if (name) mapping[key] = name;
         else {
             missing.push(status);
@@ -144,8 +145,8 @@ const resolveStatuses = ({ wanted = [], existing = [] }) => {
     return { mapping, missing };
 };
 
-/* A cancelled task lands on the project's done status, since a project's status form keeps one closed status only. The tag
- * tells it from finished work, and comes first so the limit on tags never drops it. */
+/* A cancelled task usually lands on the project's done status, since a project's status form keeps one closed status only.
+ * The tag tells it from finished work, and comes first so the limit on tags never drops it. */
 const tagNamesOf = (row, index) => {
     const named = parseList(cell(row, index, 'tags'));
     const cancelled = CANCELLED_NAMES.includes(lower(cell(row, index, 'status')));

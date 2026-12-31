@@ -173,6 +173,17 @@ describe('statuses, priorities and estimates', () => {
         expect(missing).toEqual([{ name: 'Cancelled', type: 'close' }]);
     });
 
+    it('puts a cancelled task on the status the project has for it, however either is spelled', () => {
+        const wanted = clickUpStatuses(['cancelled', "won't do"].map((Status) => ({ 'Task Name': 'a', Status })));
+        const existing = [{ name: 'Done', key: 1, type: 'close' }, { name: 'Canceled', key: 2, type: 'active' }];
+        expect(resolveStatuses({ wanted, existing })).toEqual({ mapping: { cancelled: 'Canceled', "won't do": 'Canceled' }, missing: [] });
+    });
+
+    it('capitalises a status after a space, not after an apostrophe', () => {
+        const names = ["won't do", 'won\u2019t do', 'in review', 'on-hold'];
+        expect(clickUpStatuses(names.map((Status) => ({ 'Task Name': 'a', Status }))).map((status) => status.name)).toEqual(["Won't Do", 'Won\u2019t Do', 'In Review', 'On-Hold']);
+    });
+
     it('maps priorities onto the company defaults', () => {
         expect(['urgent', 'high', 'normal', 'low', '', 'odd'].map(mapClickUpPriority)).toEqual(['HIGH', 'HIGH', 'MEDIUM', 'LOW', 'MEDIUM', 'MEDIUM']);
     });

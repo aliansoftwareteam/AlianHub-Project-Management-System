@@ -60,7 +60,7 @@ Started from inside a project, the import goes into that project and step 4 only
 | From ClickUp | What you get |
 |---|---|
 | Spaces and folders | Not created. The preview shows them beside each list name, and that is all |
-| A cancelled task (`cancelled`, `canceled`, `won't do`) | On the project's first done status, with the tag `cancelled` so it can be told from finished work. Update a task that is open again in the file and its status follows, but the tag stays until someone removes it |
+| A cancelled task (`cancelled`, `canceled`, `won't do`) | On the project's own status of one of those names if it has one, otherwise on its first done status. Either way it gets the tag `cancelled`, so it can be told from finished work. When a later file has the task open again its status follows; the tag goes only if that file's Tags cell names others |
 | Lists | One project per list, or all lists poured into one list of an existing project |
 | A subtask on the fourth level or deeper | Moved up to the third level, under the subtask on the second. The summary names each one |
 | A subtask whose parent is in another list, or not in the file | Becomes a task. The summary names each one |
@@ -84,7 +84,7 @@ Started from inside a project, the import goes into that project and step 4 only
 | A date the importer cannot read ("next sprint", or a day-first date in a column that also holds month-first ones) | The task arrives without that date. The preview and the summary name the row, the column and the value |
 | A field value that does not fit its field ("lots" in a currency field) | Left empty, and counted as "did not fit their field" |
 | Assignees who are not members, or who cannot open the project | Left off the task, and listed |
-| New statuses and tags, when **Add missing statuses and tags** is off | Unknown statuses fall onto the project's first status; new tags are left out and listed |
+| New statuses and tags, when **Add missing statuses and tags** is off | Unknown statuses fall onto the project's first status; new tags are left out and listed. That includes `cancelled`, so add it to the project first or cancelled tasks look like finished ones |
 | Time tracked, dependencies and linked tasks, task type, watchers, points, custom ID | Not imported. Every task arrives as a plain task. The preview lists these columns under "Columns that are not imported" |
 | Any other column | Ignored. The preview lists it under "Columns that are not recognised" |
 | A second row with a Task ID that a row above already has | Left out, and listed with its row number. Subtasks that name that id go under the first row |
