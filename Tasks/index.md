@@ -133,3 +133,4 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 136 | Epics, Jira parity — create from the timeline, Quick Create and an Epics panel; epic on cards; epic report; epic automation | active | medium | 081 | active/136-epics-jira-parity |
 | 137 | Rows in the List and the Table — by person, epic or priority, as on the Board | active | high | 133 | active/137-rows-in-list-and-table |
 | 144 | Apps menu — one left-menu item that opens every installed app | active | high | — | active/144-apps-menu |
+| 145 | Moving in from another tracker keeps more of each task | active | medium | — | active/145-moving-in-keeps-more |

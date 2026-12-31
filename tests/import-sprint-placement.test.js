@@ -196,9 +196,9 @@ describe('the web app\'s spreadsheet import (PATCH /api/v1/importTasks)', () => 
     const register = (method) => (routePath, ...handlers) => { routes[`${method} ${routePath}`] = handlers[handlers.length - 1]; };
     require('../Modules/Tasks/routes').init({ get: register('GET'), post: register('POST'), put: register('PUT'), patch: register('PATCH'), delete: register('DELETE'), use: register('USE') });
 
-    const importSheet = (sprint) => call(routes['PATCH /api/v1/importTasks'], {
+    const importSheet = (sprint, fields = {}) => call(routes['PATCH /api/v1/importTasks'], {
         action: 'createMultipleTasks',
-        tasks: [{ TaskName: 'Write the brief', status: 'To Do', Task_Leader: MEMBER }],
+        tasks: [{ TaskName: 'Write the brief', status: 'To Do', Task_Leader: MEMBER, ...fields }],
         userData: { id: MEMBER, Employee_Name: 'Member' },
         projectData: { _id: PROJECT, CompanyId: COMPANY, ProjectName: 'Web', ProjectCode: 'WEB', lastTaskId: 0 },
         indexObj: {},
@@ -213,6 +213,13 @@ describe('the web app\'s spreadsheet import (PATCH /api/v1/importTasks)', () => 
         expect(res.body.status).toBe(true);
         expect(created).toHaveLength(1);
         expect({ sprintId: created[0].sprintId, sprintArray: created[0].sprintArray, folderObjId: created[0].folderObjId }).toEqual(await placementOf(SPRINT));
+    });
+
+    it('does not let the body say when a task was made', async () => {
+        await importSheet({ id: SPRINT }, { createdAt: '2020-01-01', importCreatedAt: '2020-01-01' });
+
+        expect(created).toHaveLength(1);
+        expect([created[0].createdAt, created[0].importCreatedAt]).toEqual([undefined, undefined]);
     });
 
     test.each([

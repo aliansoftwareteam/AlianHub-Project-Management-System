@@ -18,9 +18,10 @@ const MAX_CELL = 200;
 
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
 const plain = (doc) => (doc && typeof doc.toObject === 'function' ? doc.toObject() : doc);
-const timeOf = (task) => new Date(task.createdAt || 0).getTime();
+// By _id, since createdAt is the day the task was made in ClickUp.
+const cameInFirst = (a, b) => (String(a._id) < String(b._id) ? -1 : 1);
 
-/* The live tasks of the project by the ClickUp id an import gave them. Where two hold the same id, the older one. */
+/* The live tasks of the project by the ClickUp id an import gave them. Where two hold the same id, the one that came in first. */
 const storedTasksOf = async (companyId, projectId, sourceIds) => {
     const ids = [...new Set(sourceIds.filter(Boolean).map(String))];
     const stored = new Map();
@@ -29,10 +30,10 @@ const storedTasksOf = async (companyId, projectId, sourceIds) => {
         type: SCHEMA_TYPE.TASKS,
         data: [
             { ProjectID: oid(projectId), importSourceId: { $in: ids }, deletedStatusKey: { $ne: TRASHED } },
-            { importSourceId: 1, ancestors: 1, sprintId: 1, folderObjId: 1, createdAt: 1 },
+            { importSourceId: 1, ancestors: 1, sprintId: 1, folderObjId: 1 },
         ],
     }, 'find');
-    (found || []).map(plain).sort((a, b) => timeOf(a) - timeOf(b)).forEach((task) => {
+    (found || []).map(plain).sort(cameInFirst).forEach((task) => {
         if (stored.has(task.importSourceId)) return;
         stored.set(task.importSourceId, {
             id: String(task._id),
