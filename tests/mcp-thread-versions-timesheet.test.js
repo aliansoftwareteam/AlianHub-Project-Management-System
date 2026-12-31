@@ -217,6 +217,11 @@ describe('reading a doc\'s versions', () => {
 
     it('reads one version\'s text as it was then', async () => {
         expect(await rpc(as(OUTSIDER), 'page.version.get', { pageId: PAGE, versionId: V_OLD })).toMatchObject({ pageId: PAGE, versionId: V_OLD, text: 'First draft' });
+        const long = `<b>Long</b> ${'x'.repeat(6000)}`;
+        version('6f0000000000000000000e29', PAGE, INSIDER, '2026-08-01T10:00:00Z', long);
+        expect((await rpc(as(OUTSIDER), 'page.version.get', { pageId: PAGE, versionId: '6f0000000000000000000e29' })).text).toBe(`**Long** ${'x'.repeat(6000)}`);
+        version('6f0000000000000000000e30', PAGE, INSIDER, '2026-08-01T11:00:00Z', 'x'.repeat(40001));
+        expect((await rpc(as(OUTSIDER), 'page.version.get', { pageId: PAGE, versionId: '6f0000000000000000000e30' })).cut).toBe(true);
     });
 
     it('answers a doc the person cannot open as one that is not there', async () => {
