@@ -39,6 +39,15 @@ Read and write the same settings from a script with `GET` and `PUT /api/v2/insta
 | Public API URL | `APIURL` | Usually the web URL with a trailing slash. |
 | Scheduler time zone | `CRON_TZ` | IANA zone for reminders and digests, default `UTC`. Restart. |
 
+**Logo and icon** replace AlianHub's own pictures. Each takes a PNG, JPG or WebP of up to 5 MB, and **Back to default** brings the original back.
+
+- The **logo** is the wide picture at the top of emails, and in link previews.
+- The **icon** is the square one in the sidebar, on the sign-in page and browser tab, in the desktop tracker, and for the installed app.
+
+They are for self-hosted instances and are kept in `storage/BRANDING`, on the same volume as uploaded files, so an upgrade leaves them in place. A backup holds them only when it includes files, which needs the **This server** storage driver. An app that is already installed keeps its old name and icon until it is installed again.
+
+Your own name and logo change what people see, not the licence. AlianHub is under the AGPL-3.0: keep its licence and copyright notices, and if you change the code, offer the changed source to the people who use it over a network.
+
 ## Mail
 
 SMTP (`NODEMAILER_HOST`, `NODEMAILER_PORT`, `NODEMAILER_USER`, `NODEMAILER_EMAIL`, `NODEMAILER_EMAIL_PASSWORD`), Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`) and Amazon SES (`AWS_SES_REGION`, `AWS_SES_KEY`, `AWS_SES_SECRET`, `AWS_SES_FROM_DEFAULT`). When several are filled, SES wins, then Resend, then SMTP. See [Mail](./mail).

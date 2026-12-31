@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { chosenName } = require('./brand');
 const { escapeHtml } = require('../utils/escapeHtml');
+const brandImages = require('./brandImages');
 
 /* Link previews (WhatsApp, Slack, LinkedIn, X) need absolute og:url and og:image, and one build
  * serves every domain, so index.html carries a token the server swaps for the address asked for. */
@@ -64,6 +65,13 @@ const sendManifest = (res, manifestFile, next) => {
     }
 };
 
+/* What the manifest, the page and its link preview name, each replaced by the uploaded picture's own size of it. */
+const PICTURE_PATH = /^\/(?:icons\/)?([a-z0-9-]+\.png)$/;
+const uploadedPicture = (route) => {
+    const [, name] = route.match(PICTURE_PATH) || [];
+    return name ? brandImages.find(name) : '';
+};
+
 const SHELL_PATHS = new Set(['/', '/index.html']);
 const MANIFEST_PATH = '/manifest.webmanifest';
 
@@ -73,7 +81,9 @@ const shellPage = (indexFile) => {
     return (req, res, next) => {
         if (req.method !== 'GET' && req.method !== 'HEAD') return next();
         if (req.path === MANIFEST_PATH) return sendManifest(res, manifestFile, next);
-        return SHELL_PATHS.has(req.path) ? sendShell(req, res, indexFile, next) : next();
+        if (SHELL_PATHS.has(req.path)) return sendShell(req, res, indexFile, next);
+        const picture = uploadedPicture(req.path);
+        return picture ? res.sendFile(picture) : next();
     };
 };
 

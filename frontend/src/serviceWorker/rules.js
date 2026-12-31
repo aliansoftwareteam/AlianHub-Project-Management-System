@@ -32,8 +32,8 @@ const ALWAYS_PRECACHED = /^(?:fonts|icons)\//;
 const PRECACHED_FILES = ['index.html', 'manifest.webmanifest'];
 const KEPT_ON_FIRST_USE = /^(?:js|css|img)\//;
 const NEVER_HELD = /\.(?:map|txt)$/i;
-// Config/shellPage.js puts this instance's own name in it, which can change without a new build.
-const SET_BY_INSTANCE = /^\/manifest\.webmanifest$/;
+// Config/shellPage.js puts this instance's own name and icon in them, which can change without a new build.
+const SET_BY_INSTANCE = /^\/(?:manifest\.webmanifest$|icons\/)/;
 
 const hasHeader = (headers, name) => {
     if (!headers) return false;
