@@ -36,13 +36,6 @@ const blocksOf = (text) => {
     return require('../Pages/helpers/pageContent').markdownToBlocks(text);
 };
 
-/* The editor sends a body both ways; with the blocks alone the save would keep the html it already had. */
-const bodyOf = (text) => {
-    const { contentToEditorData, blocksToHtml } = require('../Pages/helpers/pageContent');
-    const contentBlocks = blocksOf(text);
-    return { contentBlocks, contentHtml: blocksToHtml(contentToEditorData({ blocks: contentBlocks })) };
-};
-
 const titleOf = (title) => {
     const clean = typeof title === 'string' ? title.trim() : '';
     if (!clean || clean.length > TITLE_MAX) throw refuse(`The title must be between 1 and ${TITLE_MAX} characters. Shorten it and try again.`);
@@ -72,7 +65,7 @@ const executors = {
         if (!OBJECT_ID.test(pageId)) throw refuse('That doc was not found. Check the id, or ask the person which doc they mean.');
         const body = {
             ...(params.title !== undefined ? { title: titleOf(params.title) } : {}),
-            ...(params.text !== undefined ? bodyOf(params.text) : {}),
+            ...(params.text !== undefined ? { contentBlocks: blocksOf(params.text) } : {}),
         };
         if (!Object.keys(body).length) throw refuse('Give a new title, a new text, or both.');
         // The state about to be replaced is kept as a version first, so this change can always be put back.
