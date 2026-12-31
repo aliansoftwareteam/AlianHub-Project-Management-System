@@ -46,6 +46,9 @@
 .auth__or::before, .auth__or::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
 .auth__fields { display: flex; flex-direction: column; gap: 14px; }
 .auth__field-link { font: 500 12px/1 var(--font-ui); color: var(--brand); text-decoration: none; }
+/* The link comes after the input, so Tab goes from one field to the next, and is drawn beside the label. */
+.auth__field-with-link { position: relative; }
+.auth__field-with-link > .auth__field-link { position: absolute; top: 2px; right: 0; }
 .auth__pw { position: relative; }
 .auth__pw .ah-input { padding-right: 38px; }
 .auth__pw-eye {
