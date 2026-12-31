@@ -147,6 +147,32 @@ describe('statuses, priorities and estimates', () => {
         expect(missing).toEqual([{ name: 'In Review', type: 'active' }]);
     });
 
+    it('closes a cancelled task on the done status the project has, tagged so it is told from finished work', () => {
+        const names = ['Cancelled', 'canceled', "Won't do", 'won\u2019t do'];
+        const cancelled = names.map((status, i) => ({ 'Task ID': `c${i}`, 'Task Name': `Dropped ${i}`, Status: status, Tags: i ? '' : '[Billing, cancelled]' }));
+        const existing = [{ name: 'To Do', key: 1, type: 'default_active' }, { name: 'Done', key: 6, type: 'close' }];
+        const { mapping, missing } = resolveStatuses({ wanted: clickUpStatuses(cancelled), existing });
+        expect(missing).toEqual([]);
+        expect(names.map((name) => mapping[name.toLowerCase()])).toEqual(['Done', 'Done', 'Done', 'Done']);
+
+        const { tasks } = transformClickUpRows({ rows: cancelled, statusFor: asIs, leaderId: 'leader-1' });
+        expect(tasks.map((t) => t.tagNames)).toEqual([['cancelled', 'Billing'], ['cancelled'], ['cancelled'], ['cancelled']]);
+        expect(previewClickUpRows(cancelled).tags).toEqual(['cancelled', 'Billing']);
+    });
+
+    it('keeps the cancelled tag on a task that already has as many tags as fit', () => {
+        const tags = Array.from({ length: 25 }, (_unused, i) => `tag ${i}`).join(', ');
+        const rows = [`[${tags}]`, `[${tags}, Cancelled]`].map((Tags) => ({ 'Task Name': 'Full', Status: 'cancelled', Tags }));
+        const { tasks } = transformClickUpRows({ rows, statusFor: asIs, leaderId: 'leader-1' });
+        expect(tasks.map((t) => t.tagNames.length)).toEqual([20, 20]);
+        expect(tasks.map((t) => t.tagNames[0])).toEqual(['cancelled', 'Cancelled']);
+    });
+
+    it('makes a closed status for cancelled tasks in a project that has none', () => {
+        const { missing } = resolveStatuses({ wanted: clickUpStatuses([{ 'Task Name': 'a', Status: 'cancelled' }]), existing: [{ name: 'To Do', key: 1, type: 'default_active' }] });
+        expect(missing).toEqual([{ name: 'Cancelled', type: 'close' }]);
+    });
+
     it('maps priorities onto the company defaults', () => {
         expect(['urgent', 'high', 'normal', 'low', '', 'odd'].map(mapClickUpPriority)).toEqual(['HIGH', 'HIGH', 'MEDIUM', 'LOW', 'MEDIUM', 'MEDIUM']);
     });

@@ -60,6 +60,7 @@ Started from inside a project, the import goes into that project and step 4 only
 | From ClickUp | What you get |
 |---|---|
 | Spaces and folders | Not created. The preview shows them beside each list name, and that is all |
+| A cancelled task (`cancelled`, `canceled`, `won't do`) | On the project's first done status, with the tag `cancelled` so it can be told from finished work. Update a task that is open again in the file and its status follows, but the tag stays until someone removes it |
 | Lists | One project per list, or all lists poured into one list of an existing project |
 | A subtask on the fourth level or deeper | Moved up to the third level, under the subtask on the second. The summary names each one |
 | A subtask whose parent is in another list, or not in the file | Becomes a task. The summary names each one |

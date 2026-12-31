@@ -99,7 +99,9 @@ const parseEstimateMinutes = (millis, text) => {
 // Stored priority values are the company defaults HIGH / MEDIUM / LOW; ClickUp's "urgent" has no default of its own.
 const mapClickUpPriority = (raw) => ({ urgent: 'HIGH', high: 'HIGH', normal: 'MEDIUM', medium: 'MEDIUM', low: 'LOW' }[lower(raw)] || 'MEDIUM');
 
-const DONE_NAMES = ['complete', 'completed', 'closed', 'done', 'resolved'];
+const CANCELLED_NAMES = ['cancelled', 'canceled', "won't do", 'won\u2019t do'];
+const CANCELLED_TAG = 'cancelled';
+const DONE_NAMES = ['complete', 'completed', 'closed', 'done', 'resolved', ...CANCELLED_NAMES];
 const OPEN_NAMES = ['to do', 'todo', 'open', 'backlog', 'new'];
 
 const statusType = (name) => {
@@ -140,6 +142,18 @@ const resolveStatuses = ({ wanted = [], existing = [] }) => {
         }
     });
     return { mapping, missing };
+};
+
+/* A cancelled task lands on the project's done status, since a project's status form keeps one closed status only. The tag
+ * tells it from finished work, and comes first so the limit on tags never drops it. */
+const tagNamesOf = (row, index) => {
+    const named = parseList(cell(row, index, 'tags'));
+    const cancelled = CANCELLED_NAMES.includes(lower(cell(row, index, 'status')));
+    const names = [];
+    named.forEach((tag) => { if (!names.some((have) => lower(have) === lower(tag))) names.push(tag.slice(0, 50)); });
+    if (!cancelled) return names;
+    const own = names.find((name) => lower(name) === CANCELLED_TAG) || CANCELLED_TAG;
+    return [own, ...names.filter((name) => name !== own)];
 };
 
 const listKey = (row, index) => [cell(row, index, 'space'), cell(row, index, 'folder'), cell(row, index, 'list')].join('\u0000');
@@ -243,10 +257,7 @@ const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst }) => {
         const { dates: { due, start }, unread } = datesOf(row, index, dayFirstKeys);
         unread.forEach((entry) => unreadDates.push({ row: place, name: cell(row, index, 'name').slice(0, 200), ...entry }));
         const estimate = parseEstimateMinutes(cell(row, index, 'estimate'), cell(row, index, 'estimateText'));
-        const tagNames = [];
-        parseList(cell(row, index, 'tags')).forEach((tag) => {
-            if (!tagNames.some((have) => lower(have) === lower(tag))) tagNames.push(tag.slice(0, 50));
-        });
+        const tagNames = tagNamesOf(row, index);
 
         const task = {
             _id: id,
@@ -320,7 +331,7 @@ const previewClickUpRows = (rows) => {
         list.rowIndexes.push(i);
         if (listOfId.get(cell(row, index, 'parent')) === key) list.subtasks += 1;
         else list.tasks += 1;
-        parseList(cell(row, index, 'tags')).forEach((tag) => { if (!tags.has(lower(tag))) tags.set(lower(tag), tag); });
+        tagNamesOf(row, index).forEach((tag) => { if (!tags.has(lower(tag))) tags.set(lower(tag), tag); });
         parseList(cell(row, index, 'assignees')).forEach((person) => (person.includes('@') ? emails.add(person.toLowerCase()) : names.add(person)));
     });
 
