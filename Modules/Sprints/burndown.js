@@ -108,6 +108,9 @@ exports.getSprintBurndown = async (req, res) => {
             rangeStart = sprint.startDate ? new Date(sprint.startDate) : (sprint.createdAt ? new Date(sprint.createdAt) : earliestTask);
             if (earliestTask < rangeStart) rangeStart = earliestTask;
             rangeEnd = now;
+            // A list with work older than the chart can show loses its first days, not its last.
+            const oldest = addDays(now, 1 - MAX_DAYS);
+            if (rangeStart < oldest) rangeStart = oldest;
         }
         const totalDays = Math.min(MAX_DAYS, Math.max(1, calendarDaysBetween(rangeStart, rangeEnd) + 1));
 
