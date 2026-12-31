@@ -31,7 +31,7 @@ const proposal = (over = {}) => ({
     ...over
 });
 
-const timesheet = { _id: 't1', userId: 'u2', userName: 'Dana Reed', submittedAt: '2026-09-21T10:00:00.000Z', periodStart: '2026-09-14', totalMinutes: 2400, billableMinutes: 2000, nonBillableMinutes: 400, overMinutes: 0 };
+const timesheet = { _id: 't1', userId: 'u2', userName: 'Dana Reed', submittedAt: '2026-09-21T10:00:00.000Z', firstDay: '2026-09-14', lastDay: '2026-09-20', totalMinutes: 2400, billableMinutes: 2000, nonBillableMinutes: 400, overMinutes: 0 };
 const leaveRow = { _id: 'l1', userId: 'u3', userName: 'Sam Ali', type: 'vacation', startDate: '2026-10-01', endDate: '2026-10-02', totalDays: 2, createdAt: '2026-09-20T10:00:00.000Z' };
 
 const respond = ({ proposals = [proposal()], proposalsFail = false } = {}) => (type, url) => {

@@ -20,7 +20,7 @@ const OWNER = 1;
 const BULK = '/api/v2/timesheet-approval/bulk-review';
 
 const timesheet = (n, name) => ({
-    _id: `t${n}`, userId: `u${n}`, userName: name, submittedAt: `2026-09-2${n}T10:00:00.000Z`, periodStart: '2026-09-14',
+    _id: `t${n}`, userId: `u${n}`, userName: name, submittedAt: `2026-09-2${n}T10:00:00.000Z`, firstDay: '2026-09-14', lastDay: '2026-09-20',
     totalMinutes: 2400, billableMinutes: 2000, nonBillableMinutes: 400, overMinutes: 0
 });
 const SHEETS = [timesheet(1, 'Dana Reed'), timesheet(2, 'Sam Ali'), timesheet(3, 'Kim Park')];
