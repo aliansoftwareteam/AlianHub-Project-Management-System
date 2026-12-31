@@ -47,7 +47,7 @@ A client email, a set time and the end of a meeting show **Later**. They come in
 
 When an agent wants to change something in AlianHub, it asks you first.
 
-- The question shows in **Needs you**, in AlianHub's Inbox, and as a Windows message.
+- The question shows in the app's **Inbox**, in AlianHub's Inbox, and as a Windows message.
 - Answer with **Yes**, **Change it** or **No**. Answer in one place and the question closes everywhere.
 - In **Quiet hours** (20:00 to 09:00 unless you change them) there is no sound and no pop-up. They still work, and the questions wait for you.
 - When your computer is locked, the Windows message shows no client text.
@@ -89,7 +89,7 @@ On the computer itself:
 
 From AlianHub, for example for a computer you no longer have:
 
-1. Open the settings of one of your agents and go to **Runs & limits**.
+1. Open the settings of one of your agents and go to **Limits & schedule**.
 2. Under **Runs on my computer**, **Your computers** lists each of your computers, when it was last seen and its app version.
 3. Press **Remove** next to the computer, and confirm. It is signed out and gets no more jobs. Jobs waiting for it stay for your other computers, except a **Change it** job waiting for that computer, which is ended.
 
@@ -98,7 +98,7 @@ If your access is removed in AlianHub, for example when you leave the company, e
 ## Good to know
 
 - The app runs on Windows. ChatGPT comes after Claude.
-- Agents have no command line and no web access. They work only inside their folder and in AlianHub.
+- Agents have no command line and no web access. They work only inside their folder, in AlianHub, and with the apps you connected in AlianHub and allowed for them under **Connectors**.
 - When your Claude plan is used up, they rest and carry on by themselves when it is back.
 
 ## Related
