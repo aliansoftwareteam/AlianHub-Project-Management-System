@@ -251,6 +251,16 @@ describe('F11.5 — a comment where a guest can read always asks', () => {
         expect(decide(true, 'task.update').decision).toBe('act');
     });
 
+    it('leaves an agent on AlianHub\'s server that nobody made choices for to the rules it had', () => {
+        const onServer = (extra) => policy.decide({
+            agent: { name: 'Writer', autonomy: 2, projectIds: [PROJECT], allowedActions: [], ...extra },
+            action: 'task.comment', params: { taskId: TASK_ID, projectId: PROJECT, body: 'hi' }, rating: { write: true, reversible: true, scope: 'task', money: false }, guestReadable: true,
+        });
+        expect(onServer({}).decision).toBe('act');
+        expect(onServer({ runsOn: 'server' }).decision).toBe('act');
+        expect(onServer({ runsOn: 'server', actionChoices: { comment: 'self' } })).toMatchObject({ decision: 'propose', reason: guestReach.REASON });
+    });
+
     it('knows when a guest can open the task\'s project', async () => {
         expect(await guestReach.guestCanReadTask(CID, TASK_ID)).toBe(false);
         seedGuest();

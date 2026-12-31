@@ -177,7 +177,7 @@ async function review(state, config) {
         if (direct) decided = policy.mentionReply(change.rating);
         else if (reviewing) {
             // eslint-disable-next-line no-await-in-loop
-            const guestReadable = guestReach.isComment(change.action) && await guestReach.guestCanReadTask(companyId, namedTaskOf(change) || String(task._id));
+            const guestReadable = guestReach.asksFirst(agent, change.action) && await guestReach.guestCanReadTask(companyId, namedTaskOf(change) || String(task._id));
             decided = policy.decide({ agent, action: change.action, params: change.params, rating: change.rating, run, task, targetProjectId: targets.has(namedTaskOf(change)) ? targets.get(namedTaskOf(change)) : null, guestReadable, limits });
         }
         // eslint-disable-next-line no-await-in-loop

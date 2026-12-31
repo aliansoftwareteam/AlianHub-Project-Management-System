@@ -36,4 +36,8 @@ const guestCanReadTask = async (companyId, taskId) => {
 const COMMENT_KIND = 'comment';
 const isComment = (action) => require('./actionChoices').kindOf(action) === COMMENT_KIND;
 
-module.exports = { REASON, guestCanReadTask, isComment };
+/* The rule narrows a person's choice of "By itself" for comments (PRD 11.5), so an agent on AlianHub's server that
+ * nobody made choices for keeps posting as it did. */
+const asksFirst = (agent, action) => isComment(action) && require('./actionChoices').heldToChoices(agent);
+
+module.exports = { REASON, guestCanReadTask, isComment, asksFirst };

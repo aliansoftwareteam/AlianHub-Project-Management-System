@@ -211,7 +211,7 @@ const settleChanges = async (companyId, { agent, run, askerId, changes }) => {
         const reviewing = Number(agent.autonomy) >= lazy.policy.REVIEW_LEVEL;
         const guestReach = require('./guestReach');
         // eslint-disable-next-line no-await-in-loop
-        const guestReadable = reviewing && guestReach.isComment(rated.action) && await guestReach.guestCanReadTask(companyId, rated.params && rated.params.taskId);
+        const guestReadable = reviewing && guestReach.asksFirst(agent, rated.action) && await guestReach.guestCanReadTask(companyId, rated.params && rated.params.taskId);
         const decided = reviewing
             ? lazy.policy.decide({ agent, action: rated.action, params: rated.params, rating: rated.rating, run, task: target.task ? { ...target.task, ProjectID: target.projectId } : null, guestReadable, limits })
             : { decision: lazy.policy.DECISION.PROPOSE, reason: '', rating: rated.rating };

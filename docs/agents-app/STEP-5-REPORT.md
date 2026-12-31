@@ -51,7 +51,7 @@ The real-job check passed all eight cases with 14 real Claude jobs (haiku, Claud
   - **Change it (11.2):** `POST /proposals/:id/change { words }` closes the old question as `superseded`, after which approve, decline and change answer 409. It sends `proposal.change` with the words to the PC.
   - **Inbox and app the same (11.3):** `proposal.changed { proposalId, status, runId }` goes to the owner's sockets on every create or status change, whether from the Inbox, the app, chat or a standing approval.
   - **Silence is never a yes (11.4):** no sweep approves anything. A test keeps a question open through a simulated week.
-  - **Guests (11.5):** `policy.decide` asks first for any comment on a task a guest can read, even when comments are By itself. A job's result and a pass's comment calls follow the same rule. If the guest check fails, it asks.
+  - **Guests (11.5):** `policy.decide` asks first for any comment on a task a guest can read, even when comments are By itself. It holds an agent on a PC, and an agent on the server once its owner has made choices for it; other agents on the server comment as before. A job's result and a pass's comment calls follow the same rule. If the guest check fails, it asks.
   - **Undo (11.6):** each new question stores `undoable`. It is false for anything sent to a connected app or rated as not reversible.
   - **Questions from a job's pass:** they now carry the job and the PC, and a plain title ("Writer wants to comment on a task: …"). The step 3 check found both missing.
 - **Apps (F18):** `GET /api/v2/agents/apps` lists the apps connected in AlianHub and which agents may use each.

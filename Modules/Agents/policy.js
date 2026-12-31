@@ -29,10 +29,10 @@ const escalations = (rating) => [
     rating.money ? 'touches money' : '',
 ].filter(Boolean);
 
-/* `guestReadable`: a guest can read the task the change is on (./guestReach.js); a comment there always waits for a yes. */
+/* `guestReadable`: a guest can read the task the change is on, where a comment can wait for a yes (./guestReach.js asksFirst). */
 const decide = (args) => {
     const decided = decideByRules(args);
-    if (decided.decision !== DECISION.ACT || !args.guestReadable || !require('./guestReach').isComment(args.action)) return decided;
+    if (decided.decision !== DECISION.ACT || !args.guestReadable || !require('./guestReach').asksFirst(args.agent, args.action)) return decided;
     return { ...decided, decision: DECISION.PROPOSE, reason: require('./guestReach').REASON };
 };
 

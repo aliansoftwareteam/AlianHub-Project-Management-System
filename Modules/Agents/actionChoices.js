@@ -64,6 +64,8 @@ const choicesOf = (agent) => {
     return agent && agent.runsOn === ON_A_PC ? startingChoices() : null;
 };
 
+const heldToChoices = (agent) => Boolean(choicesOf(agent));
+
 const ownChoice = (agent, kind) => {
     if (ALWAYS_OFF[kind]) return CHOICE.NEVER;
     const choices = choicesOf(agent);
@@ -103,7 +105,7 @@ const rulesReasonFor = (agent, kind, choice, write) => {
  * A tool of an app that lists its tools per connection has its kind only there, so its caller names the kind. */
 const choiceOfKind = (agent, kind, limits = null) => {
     const write = !READ_KINDS.includes(kind);
-    const own = choicesOf(agent) ? ownChoice(agent, kind) : CHOICE.SELF;
+    const own = heldToChoices(agent) ? ownChoice(agent, kind) : CHOICE.SELF;
     const limit = limits && CHOICES.includes(limits[kind]) ? limits[kind] : CHOICE.SELF;
     const byRules = STRICTNESS[limit] > STRICTNESS[own];
     const choice = byRules ? limit : own;
@@ -179,5 +181,5 @@ const nextChoices = (agent, rows, body = {}) => {
 
 module.exports = {
     KIND, KINDS, CHOICE, CHOICES, CHANGEABLE, READ_KINDS, LOCK, LOCK_WORDS, ALWAYS_OFF, REFUSAL,
-    kindOf, hasChoices, startingChoices, ownChoice, choiceFor, choiceOfKind, stricterOf, rowsFor, nextChoices,
+    kindOf, hasChoices, heldToChoices, startingChoices, ownChoice, choiceFor, choiceOfKind, stricterOf, rowsFor, nextChoices,
 };
