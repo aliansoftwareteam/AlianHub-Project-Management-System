@@ -111,7 +111,6 @@ const ai = [
       { text: 'Things to say', link: '/ai/things-to-say' },
       { text: 'Team packs and role agents', link: '/ai/team-packs' },
       { text: 'Let Claude Code build your tasks', link: '/ai/claude-code-developer' },
-      { text: 'AlianHub Agents on your computer', link: '/ai/alianhub-agents' },
     ],
   },
   {
@@ -203,7 +202,8 @@ export default defineConfig({
   description: 'Documentation for AlianHub, the open-source, self-hosted project management system.',
   lang: 'en-US',
   cleanUrls: true,
-  srcExclude: ['STYLE.md', 'README.md'],
+  // The AlianHub Agents page waits until people can download the desktop app.
+  srcExclude: ['STYLE.md', 'README.md', 'ai/alianhub-agents.md'],
   vite: { build: { chunkSizeWarningLimit: 2000 } },
   lastUpdated: true,
   sitemap: { hostname: SITE_URL },
