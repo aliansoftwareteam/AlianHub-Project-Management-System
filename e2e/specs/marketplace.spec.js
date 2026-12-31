@@ -29,6 +29,8 @@ const PLUGIN = {
 const marketplace = (state) => `/#/${state.companyId}/marketplace`;
 const detail = (state) => `/#/${state.companyId}/marketplace/${PLUGIN.id}`;
 const rail = (page) => page.getByRole('navigation', { name: 'Primary' });
+const appsLink = (page) => rail(page).getByRole('link', { name: 'Apps', exact: true });
+const inApps = (page) => page.locator(`[data-test="ap-app-${PLUGIN.id}"]`);
 /* The Featured and New rows can show the same card again; All apps lists each one once. */
 const card = (page) => page.locator('[data-test="mp-section-all"] .mp-card', { has: page.getByRole('heading', { name: PLUGIN.name, exact: true }) });
 const registryEntry = async (api) => assertOk(await api.get(`/api/v2/registry/plugins/${PLUGIN.id}`), 'registry entry').data;
@@ -52,8 +54,9 @@ test.describe('an admin manages a plugin from the marketplace', () => {
 
     test('browses the marketplace, installs the plugin, and another open tab sees it without a reload', async ({ page, context, state, loginAs }) => {
         const otherTab = await context.newPage();
-        await otherTab.goto(`/#/${state.companyId}`);
-        await expect(rail(otherTab).getByRole('link', { name: 'Home' })).toBeVisible();
+        await otherTab.goto(`/#/${state.companyId}/apps`);
+        await expect(otherTab.getByRole('heading', { level: 1, name: 'Apps' })).toBeVisible();
+        await expect(inApps(otherTab)).toHaveCount(0);
 
         await page.goto(marketplace(state));
         await expect(page.getByRole('heading', { level: 1, name: 'App Marketplace' })).toBeVisible();
@@ -64,8 +67,9 @@ test.describe('an admin manages a plugin from the marketplace', () => {
         await card(page).getByRole('button', { name: 'Install', exact: true }).click();
         await expect(card(page).getByText('Installed', { exact: true })).toBeVisible();
         await expect(card(page).getByText('1 install', { exact: true })).toBeVisible();
-        await expect(rail(page).getByRole('link', { name: PLUGIN.name })).toBeVisible();
-        await expect(rail(otherTab).getByRole('link', { name: PLUGIN.name })).toBeVisible();
+        await expect(appsLink(page)).toBeVisible();
+        await expect(rail(page).getByRole('link', { name: PLUGIN.name })).toHaveCount(0);
+        await expect(inApps(otherTab)).toBeVisible();
 
         const admin = await loginAs('admin');
         const installed = assertOk(await admin.api.get('/api/v2/plugins'), 'installed plugins').data;
@@ -73,9 +77,10 @@ test.describe('an admin manages a plugin from the marketplace', () => {
         expect((await registryEntry(admin.api)).installCount).toBe(1);
     });
 
-    test('opens the plugin page from the rail', async ({ page, state }) => {
+    test('opens the plugin page from Apps', async ({ page, state }) => {
         await page.goto(`/#/${state.companyId}`);
-        await rail(page).getByRole('link', { name: PLUGIN.name }).click();
+        await appsLink(page).click();
+        await inApps(page).click();
         await expect(page).toHaveURL(new RegExp(`/app/${PLUGIN.id}$`));
         await expect(page.getByRole('heading', { level: 1, name: PLUGIN.name })).toBeVisible();
         await expect(page.getByText('This app is not yet available.')).toBeVisible();
@@ -88,11 +93,15 @@ test.describe('an admin manages a plugin from the marketplace', () => {
         await page.getByRole('button', { name: 'Deactivate', exact: true }).click();
         await expect(page.getByRole('button', { name: 'Activate', exact: true })).toBeVisible();
         await expect(page.getByText('Inactive', { exact: true })).toBeVisible();
-        await expect(rail(page).getByRole('link', { name: PLUGIN.name })).toHaveCount(0);
+        await appsLink(page).click();
+        await expect(page.locator('[data-test="ap-list"]')).toBeVisible();
+        await expect(inApps(page)).toHaveCount(0);
 
+        await page.goto(detail(state));
         await page.getByRole('button', { name: 'Activate', exact: true }).click();
         await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toBeVisible();
-        await expect(rail(page).getByRole('link', { name: PLUGIN.name })).toBeVisible();
+        await appsLink(page).click();
+        await expect(inApps(page)).toBeVisible();
     });
 
     test('turns the plugin off for one project', async ({ page, state, loginAs }) => {
@@ -119,13 +128,15 @@ test.describe('an admin manages a plugin from the marketplace', () => {
 
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         await expect(dialog).toHaveCount(0);
-        await expect(rail(page).getByRole('link', { name: PLUGIN.name })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toBeVisible();
 
         await page.getByRole('button', { name: 'Uninstall', exact: true }).click();
         await dialog.getByRole('button', { name: 'Uninstall', exact: true }).click();
         await expect(dialog).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Install', exact: true })).toBeVisible();
-        await expect(rail(page).getByRole('link', { name: PLUGIN.name })).toHaveCount(0);
+        await appsLink(page).click();
+        await expect(page.locator('[data-test="ap-list"]')).toBeVisible();
+        await expect(inApps(page)).toHaveCount(0);
 
         const admin = await loginAs('admin');
         const installed = assertOk(await admin.api.get('/api/v2/plugins'), 'installed plugins').data;

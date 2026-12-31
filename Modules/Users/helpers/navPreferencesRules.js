@@ -5,7 +5,7 @@ const NAV_ITEM_IDS = [
     'milestone', 'variance', 'custom', 'capacity', 'audit',
     'notepad', 'clips', 'reminders', 'talk', 'tour',
     'members', 'settings', 'trash', 'help', 'changelog',
-    'marketplace', 'pdfTools',
+    'marketplace', 'pdfTools', 'apps',
 ];
 const MAX_PINNED = NAV_ITEM_IDS.length;
 // An installed app joins the rail as app-<pluginId>, and a plugin id follows the manifest's id rule.

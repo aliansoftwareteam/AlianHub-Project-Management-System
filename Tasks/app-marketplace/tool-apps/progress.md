@@ -5,7 +5,7 @@
 - [x] Developer Tools (19 tools, 9 agent tools)
 - [x] Text Tools (12 tools, 6 agent tools)
 - [x] Data Tools (11 tools, 4 agent tools)
-- [ ] Owner review, then a PR into staging (the owner decides when)
+- [x] Merged to staging as PR 1919 (build 15.3.0-beta.3, 2026-12-26)
 
 ## Log
 - 2026-12-17: PRD written. Decided: one app per group, all four groups in wave 1,
@@ -27,4 +27,4 @@
   app with no page errors. `docker build` itself was not run.
 
 ## Last step
-All four apps are on `feat/marketplace-tool-apps`, pushed, no PR. Waiting for the owner's review.
+Merged to staging as PR 1919 on 2026-12-26. `docker build` runs in the image scan before 15.3.0.

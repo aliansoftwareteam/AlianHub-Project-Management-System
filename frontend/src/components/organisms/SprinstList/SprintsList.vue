@@ -74,6 +74,10 @@
                     </span>
                 </span>
 
+                <span v-if="oneOfSeveral && sprint.isExpanded && !sprint.isFolder" @click.stop>
+                    <ListCapacity :project="project" :sprint="sprint" :archived-view="Boolean(showArchiveVar)" @run="runListEntry" />
+                </span>
+
                 <button
                     v-if="canRunScrum && (scrumState === 'active' || scrumState === 'overdue')"
                     type="button"
@@ -84,7 +88,7 @@
                     v-else-if="canRunScrum && scrumState === 'planned'"
                     type="button"
                     class="ah-btn ah-btn--outline ah-btn--sm"
-                    @click.stop="startSprint()"
+                    @click.stop="runListEntry('start-sprint')"
                 >{{ $t('Members.start_sprint') }}</button>
 
                 <template v-if="!showArchiveVar">
@@ -326,6 +330,7 @@ import { listMenuEntries } from "@/views/Projects/composables/listMenu"
 import { useGoalLinking } from "@/views/Goals/goalLinking"
 import SprintStateChip from "@/components/molecules/SprintScrum/SprintStateChip.vue"
 import SprintSetupModal from "@/components/molecules/SprintScrum/SprintSetupModal.vue"
+import ListCapacity from "@/components/molecules/SprintScrum/ListCapacity.vue"
 import CloseSprintStep from "./CloseSprintStep.vue"
 import CalendarViewComponent from '@/views/Projects/ProjectCalendarView/CalendarViewComponent.vue';
 import Skelaton from "@/components/atom/Skelaton/AiSkelaton.vue"
@@ -392,7 +397,9 @@ const props = defineProps({
     sprint: Object,
     groupType: Number,
     commonDateFormatForDate: String,
-    calendarDate: Number
+    calendarDate: Number,
+    /* The page header speaks for a list shown alone, so only one of several gives its capacity here. */
+    oneOfSeveral: Boolean
 })
 
 // ─── Sprint hours: Planned, Logged, Overdue ─────────────────────────────────────
@@ -574,20 +581,6 @@ const onSprintCompleted = async (updated) => {
     await refreshSprintCounts();
 };
 
-const startSprint = async () => {
-    try {
-        const res = await apiRequest('post', '/api/v2/sprints/start', { sprintId: props.sprint?.id });
-        if (!res?.data?.status) {
-            $toast.error(res?.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' });
-            return;
-        }
-        $toast.success(t('Scrum.sprint_started'), { position: 'top-right' });
-        applySprintChange(res.data.data);
-    } catch (error) {
-        $toast.error(error?.message || t('Toast.something_went_wrong'), { position: 'top-right' });
-    }
-};
-
 /* The entries are the ones every place shows a list with; this header keeps its own handlers for the
    ones it had, and the shared menu runs the rest. */
 const sharedListMenu = ref(null);
@@ -602,7 +595,6 @@ const listEntries = computed(() => listMenuEntries({
 }));
 const OWN_LIST_ENTRIES = {
     restore: () => updateItem(0),
-    'start-sprint': () => startSprint(),
     'complete-sprint': () => { showCompleteSprint.value = true; },
     'sprint-settings': () => { showSprintSetup.value = true; },
     move: () => { showMoveToFolder.value = true; },

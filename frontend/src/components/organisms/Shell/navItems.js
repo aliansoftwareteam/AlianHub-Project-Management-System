@@ -49,7 +49,8 @@ export function useNavItems(companyId) {
         { key: "docs", label: "Shell.docs", icon: "docs", to: to("Pages"), match: (r) => r.name === "Pages", show: ready.value },
         { key: "dash", label: "Shell.dash", icon: "dash", to: to("Dashboards"), match: (r) => r.name === "Dashboards", show: exists("Dashboards") && allowed("project.project_list") },
         { key: "time", label: "Shell.time", icon: "time", to: timesheetRoute.value ? to(timesheetRoute.value) : null, match: (r) => String(r.name || "").includes("Timesheet"), show: !!timesheetRoute.value },
-        ...appPluginNavItems.value.filter((item) => isPluginPinned(item.pluginId))
+        { key: "apps", label: "Marketplace.apps", icon: "apps", to: to("Apps"), match: (r) => r.name === "Apps" || installedApps.value.some((app) => !isPluginPinned(app.pluginId) && app.match(r)), show: exists("Apps") && installedApps.value.length > 0 },
+        ...installedApps.value.filter((app) => isPluginPinned(app.pluginId))
     ].filter((i) => i.show));
 
     const PLUGIN_ICON_MAP = {
@@ -65,7 +66,6 @@ export function useNavItems(companyId) {
     const mapIcon = (name) => PLUGIN_ICON_MAP[name] || "extension";
 
     const featurePluginSidebar = computed(() => getters["plugins/featureSidebarItems"] || []);
-    const appPluginSidebar = computed(() => getters["plugins/appSidebarItems"] || []);
     const featurePluginNavItems = computed(() =>
         featurePluginSidebar.value.map((p) => ({
             key: `plugin-${p.pluginId}`,
@@ -76,8 +76,8 @@ export function useNavItems(companyId) {
             show: true,
         }))
     );
-    const appPluginNavItems = computed(() =>
-        appPluginSidebar.value.map((p) => ({
+    const installedApps = computed(() =>
+        (getters["plugins/installedApps"] || []).map((p) => ({
             key: `app-${p.pluginId}`,
             pluginId: p.pluginId,
             label: p.label,
@@ -133,11 +133,8 @@ export function useNavItems(companyId) {
                 ]
             }
         ];
-        if (appPluginNavItems.value.length) {
-            groups.splice(1, 0, { label: "Marketplace.standalone_apps", items: appPluginNavItems.value });
-        }
         if (featurePluginNavItems.value.length) {
-            groups.splice(1, 0, { label: "Marketplace.apps", items: featurePluginNavItems.value });
+            groups.splice(1, 0, { label: "Marketplace.feature_plugins", items: featurePluginNavItems.value });
         }
         return groups.map((g) => ({ ...g, items: g.items.filter((i) => i.show) })).filter((g) => g.items.length);
     });
@@ -155,13 +152,16 @@ export function useNavItems(companyId) {
         if (!simple.value) return places.value;
         const kept = shellState.nav.pinned || [];
         const chosen = SIMPLE_PLACES.map((key) => places.value.find((item) => item.key === key)).filter(Boolean).map(inSimple);
-        return [...chosen, ...places.value.filter((item) => !SIMPLE_PLACES.includes(item.key) && kept.includes(item.key))];
+        // Before Apps existed, opening an app kept the app itself on this rail; Apps stands in for it.
+        const keptAnApp = kept.some((key) => key.startsWith("app-"));
+        const stays = (item) => kept.includes(item.key) || Boolean(item.pluginId) || (item.key === "apps" && keptAnApp);
+        return [...chosen, ...places.value.filter((item) => !SIMPLE_PLACES.includes(item.key) && stays(item))];
     });
     const more = computed(() => {
         const tucked = simple.value ? places.value.filter((item) => !rail.value.some((shown) => shown.key === item.key)) : [];
         return tucked.length ? [{ label: "Shell.more_places", items: tucked }, ...menu.value] : menu.value;
     });
-    watch(() => (simple.value ? places.value.find(isActive)?.key : ""), (key) => { if (key) keepOnRail(key); }, { immediate: true });
+    watch(() => (simple.value ? places.value.find((item) => !item.pluginId && isActive(item))?.key : ""), (key) => { if (key) keepOnRail(key); }, { immediate: true });
     // Connections sits in both the AI section and the More menu; a rail tile that already
     // claims the route wins, so the two never light up together.
     const moreActive = computed(() => !rail.value.some(isActive) && more.value.some((g) => g.items.some(isActive)));

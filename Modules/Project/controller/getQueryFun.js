@@ -1,6 +1,7 @@
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
 const mongoose = require("mongoose");
+const { WITHOUT_TEAM_HOURS } = require("../../Sprints/helpers/teamHours");
 const { canReadTask } = require("../../Tasks/helpers/taskReadAccess");
 
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
@@ -58,6 +59,7 @@ exports.getQueryFun = async (req, res) => {
                                 from: "sprints",
                                 localField: "sprintId",
                                 foreignField: "_id",
+                                pipeline: [{ $project: WITHOUT_TEAM_HOURS }],
                                 as: "sprintDetails"
                             }
                         },
