@@ -56,6 +56,7 @@ vi.mock('@/views/Projects/Comments/helper', () => ({
 }));
 vi.mock('@/views/Ai/useRunnableAgents', () => ({
     fetchChatAgents: vi.fn(() => Promise.resolve([])), fetchOwnAiInChat: vi.fn(() => Promise.resolve({ agents: [], why: '' })), fetchConnectedAgents: vi.fn(() => Promise.resolve([])),
+    fetchAgentJobs: vi.fn(() => Promise.resolve([])),
 }));
 
 import { useMainChatConversation } from '@/components/organisms/MainChat/useMainChatConversation';
