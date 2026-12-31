@@ -468,6 +468,22 @@ describe('subtasks.list, members.list and tasks.search', () => {
         expect((await rpc(ctx(MEMBER), 'subtasks.list', { taskId: fx.child._id })).subtasks.map((task) => task.key)).toEqual(['OPN-3']);
     });
 
+    it.each([[undefined], ['on']])('says how many subtasks there are when it returns fewer, leaving out those the person cannot open (MCP_TOOLS_V2=%s)', async (flag) => {
+        if (flag) process.env.MCP_TOOLS_V2 = flag;
+        const under = (TaskKey, extra = {}) => mockDb.seed(SCHEMA_TYPE.TASKS, {
+            CompanyId: CID, TaskKey, TaskName: TaskKey, ProjectID: P_OPEN, sprintId: S_OPEN, ParentTaskId: fx.top._id, isParentTask: false, deletedStatusKey: 0, ...extra,
+        });
+        for (let n = 0; n < 30; n += 1) under(`SUB-${n}`);
+        under('SUB-HIDDEN', { sprintId: S_SECRET });
+        under('SUB-DELETED', { deletedStatusKey: 1 });
+
+        const out = await rpc(ctx(MEMBER), 'subtasks.list', { taskId: fx.top._id });
+        expect(out.subtasks).toHaveLength(25);
+        expect(out.total).toBe(31);
+        expect((await rpc(ctx(MEMBER), 'subtasks.list', { taskId: fx.top._id, limit: 100 })).subtasks).toHaveLength(31);
+        expect(Boolean(out.nextCursor)).toBe(flag === 'on');
+    });
+
     it('lists active members by name with their role and no email, and says who can open a project', async () => {
         const out = await rpc(ctx(MEMBER), 'members.list', {});
         expect(out.members).toEqual([
