@@ -24,7 +24,12 @@ export default {
                 label: p.sidebar.label || p.name,
                 name: p.name,
             })),
-        appSidebarItems: (_state, getters) => getters.sidebarItems.filter((p) => p.pluginType === 'app'),
+        installedApps: (_state, getters) => getters.appPlugins.map((p) => ({
+            pluginId: p.pluginId,
+            icon: p.sidebar?.icon || p.icon || 'extension',
+            label: p.sidebar?.label || p.name,
+            description: p.description || '',
+        })),
         featureSidebarItems: (_state, getters) => getters.sidebarItems.filter((p) => p.pluginType !== 'app'),
         widgetPlugins: (state) => state.list
             .filter((p) => p.status === 'active' && p.widgets?.length)

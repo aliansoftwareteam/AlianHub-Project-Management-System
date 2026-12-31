@@ -1,7 +1,7 @@
 <template>
     <div class="ah-page pp-wrap">
         <div class="pp-topbar">
-            <button class="pp-back" @click="goBack" :title="$t('Marketplace.back')" :aria-label="$t('Marketplace.back')">
+            <button class="pp-back" @click="goBack" :title="backLabel" :aria-label="backLabel">
                 <span class="ah-mask-icon" :style="maskOf(backIcon)" aria-hidden="true"></span>
             </button>
             <h1 class="pp-title">{{ plugin?.name || $t('Marketplace.loading') }}</h1>
@@ -37,7 +37,7 @@
             v-else-if="!plugin"
             illustration="search"
             :title="$t('Marketplace.plugin_not_found')"
-            :action-label="$t('Marketplace.back')"
+            :action-label="backLabel"
             @action="goBack"
         />
 
@@ -225,7 +225,7 @@ const appFrame = ref(null);
 const activeTab = ref('about');
 const pendingConfig = ref({});
 const frameHeight = ref(0);
-const { locale } = useI18n();
+const { locale, t } = useI18n();
 const { version: appVersion } = useAppVersion();
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const projectId = computed(() => (OBJECT_ID.test(String(route.query.projectId || '')) ? String(route.query.projectId) : null));
@@ -268,8 +268,13 @@ async function deactivateCrashed() {
 
 const retryLoad = () => store.dispatch('plugins/fetchPlugins');
 
+// The router writes history.state before it moves the route, so reading the route keeps this current.
+const openedFromApps = computed(() => Boolean(route.fullPath) && window.history.state?.back === `/${cid.value}/apps`);
+const backLabel = computed(() => t(openedFromApps.value ? 'Marketplace.back_to_apps' : 'Marketplace.back'));
+
 function goBack() {
-    router.push({ name: 'Marketplace', params: { cid: cid.value } });
+    if (openedFromApps.value) router.back();
+    else router.push({ name: 'Marketplace', params: { cid: cid.value } });
 }
 
 function fetchData() {
