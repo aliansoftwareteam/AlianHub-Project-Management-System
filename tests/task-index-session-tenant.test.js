@@ -37,6 +37,17 @@ const onload = (over = {}) => ({ taskUpdate: { data: TASK, item: { indexName: 'g
 
 const companiesUsed = () => [...new Set(mockCrud.mock.calls.map(([companyId]) => String(companyId)))];
 
+/* An imported task keeps the day it was made in the tool it came from, so the hourly job goes by when the row came in. */
+it('gives a place to the tasks that came in during the last hour, whatever day they were created', async () => {
+    let asked;
+    mockCrud.mockImplementation(async (_companyId, q) => { [asked] = q.data; return []; });
+    ctrl.updateUnIndexTaskForCompanyWise(C);
+    await settle();
+    expect(Object.keys(asked)).toEqual(['_id']);
+    const age = Date.now() - asked._id.$gt.getTimestamp().getTime();
+    expect(Math.round(age / 60000)).toBe(60);
+});
+
 beforeEach(() => {
     jest.clearAllMocks();
     mockPrepared.companyId = undefined;
