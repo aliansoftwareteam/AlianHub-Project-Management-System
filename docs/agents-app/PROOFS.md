@@ -18,7 +18,7 @@ Reports: [step 1](STEP-1-REPORT.md), [2](STEP-2-REPORT.md), [3](STEP-3-REPORT.md
 | 2.1 Register this PC | Real jobs: every check registers a PC. | `agent-computers` |
 | 2.2 Off within 2 minutes | Tests. Pulling the cable needs a person. | `agent-computers` |
 | 2.3 A removed PC loses access | Sign-in check; a bug was fixed. | `spikes/sign-in-check/`; `7c309fe4e` |
-| 2.4 Workspace setting for personal accounts | Tests, server side only. | `agent-runs-on-computer` |
+| 2.4 Workspace setting for personal accounts | Tests. Checked on a real server and in the open app too: switched off, a waiting job was not taken and a new one was refused, and the app said who can change it; switched on, the job was taken. Built on 2026-12-31; until then this row named a test that did not check it. | `agent-runs-on-computer`, `agent-computer-runs`, `agents-app-workspace-off` |
 | 3.1 Install Claude Code | Needs a person (a PC without it). | Step 2 |
 | 3.2 Claude's sign-in never read | Real jobs: secret scans. A network check needs a person. | Every `run.js` |
 | 3.3 All sign-in ways, an API key too | Tests. Trying both ways needs a person. | `agents-app-claude-account` |

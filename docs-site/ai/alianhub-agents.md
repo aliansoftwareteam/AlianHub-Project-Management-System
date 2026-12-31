@@ -100,6 +100,7 @@ If your access is removed in AlianHub, for example when you leave the company, e
 - The app runs on Windows. ChatGPT comes after Claude.
 - Agents have no command line and no web access. They work only inside their folder, in AlianHub, and with the apps you connected in AlianHub and allowed for them under **Connectors**.
 - When your Claude plan is used up, they rest and carry on by themselves when it is back.
+- An owner or admin can stop this for the whole workspace: open **AI**, **Setup**, **Accounts**, and under **Modes this workspace permits** untick **Personal CLI account**. No new job then starts on anyone's computer until it is ticked again. The app says so, and jobs that wait stay in the list.
 
 ## Related
 
