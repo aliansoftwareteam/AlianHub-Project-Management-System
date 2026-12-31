@@ -28,9 +28,9 @@ const reply = () => {
     return res;
 };
 
-const search = async (query = 'budget') => {
+const search = async (query = 'budget', options = {}) => {
     const res = reply();
-    await globalSearch({ headers: { companyid: C }, uid: ME, body: { query } }, res);
+    await globalSearch({ headers: { companyid: C }, uid: ME, body: { query, ...options } }, res);
     return res;
 };
 
@@ -88,6 +88,20 @@ describe('TSK-05 global search is limited to the projects the caller can see', (
         mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Budget handbook', visibility: 'project', deletedStatusKey: 0 });
         const res = await search();
         expect(names(res.body.data.pages, 'title')).toEqual(['Budget handbook', 'Budget mine', 'Budget wiki']);
+    });
+
+    it('finds a doc by its text, after the docs named by the query, and shows the words around it', async () => {
+        const body = (html) => ({ content: { html }, visibility: 'project', deletedStatusKey: 0 });
+        mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Minutes', ProjectID: MINE, updatedAt: new Date('2027-01-01'), ...body('<p>We agreed the <b>budget</b> for May.</p>') });
+        mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Budget again', ProjectID: MINE, ...body('<p>The budget</p>') });
+        mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Board minutes', ProjectID: THEIRS, ...body('<p>The budget leak</p>') });
+        mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'My diary', ProjectID: MINE, ...body('<p>The budget</p>'), visibility: 'private', createdBy: OTHER });
+        const { pages } = (await search('budget', { docText: true })).body.data;
+        expect(names(pages.slice(0, 2), 'title')).toEqual(['Budget again', 'Budget wiki']);
+        expect(pages.slice(2)).toEqual([expect.objectContaining({ title: 'Minutes', excerpt: 'We agreed the budget for May.' })]);
+        expect(pages[0]).toMatchObject({ excerpt: '' });
+        expect(pages[2]).not.toHaveProperty('content');
+        expect(names((await search()).body.data.pages, 'title')).not.toContain('Minutes');
     });
 
     it('hides tasks and comments of a private sprint the member is not on, but not from an admin', async () => {

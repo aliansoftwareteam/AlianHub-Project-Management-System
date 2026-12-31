@@ -275,6 +275,12 @@ describe.each(Object.keys(people))('the data tools answer a %s token exactly as 
         expect((await call('pages.search', { query: 'spec' })).pages.map((p) => p.title).sort()).toEqual(want.pages.filter((t) => t.startsWith('spec')));
     });
 
+    it('pages.search finds a page by its text, under the same rules', async () => {
+        expect((await call('pages.search', { query: 'a body' })).pages.map((p) => p.title)).toEqual(['spec a']);
+        expect((await call('pages.search', { query: 'spec b body' })).pages.map((p) => p.title)).toEqual(want.openB ? ['spec b'] : []);
+        expect((await call('pages.search', { query: 'their private note body' })).pages).toEqual([]);
+    });
+
     it('a projectId argument narrows pages.search and never widens it', async () => {
         expect((await call('pages.search', { projectId: P_B })).pages.map((p) => p.title)).toEqual(want.openB ? ['spec b'] : []);
         expect((await call('pages.search', { projectId: P_A })).pages.map((p) => p.title).sort()).toEqual(['my private note', 'spec a']);

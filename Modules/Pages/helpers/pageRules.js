@@ -1,3 +1,6 @@
+const { escapeRegex } = require('../../../utils/escapeRegex');
+const { stripTags, TASK_TOKEN_PATTERN } = require('./pageContent');
+
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const MAX_TITLE_LENGTH = 200;
 const MAX_CONTENT_BYTES = 512 * 1024; // generous guard for one page body
@@ -34,6 +37,56 @@ const htmlToRawText = (html, max = 5000) => String(html || '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max);
+
+// A list item is stored with its html escaped once more: `&lt;b&gt;` for a tag, `&amp;amp;` for `&`.
+const ESCAPED_TAG = '&lt;\\/?(?:a|b|i|u|s|em|strong|mark|code|span|br|sub|sup)(?:\\s(?:[^<>&]|&(?!lt;|gt;))*)?\\/?&gt;';
+const MARKUP = `<[^>]*>|${ESCAPED_TAG}|\\{\\{task:[a-f\\d]{24}\\||\\}\\}`;
+const HTML_CODES = '(?:amp|lt|gt|nbsp|quot|#39);';
+// A phrase may run over markup, as from bold words to plain ones or from one table cell to the next.
+const BETWEEN_WORDS = `(?:\\s|&(?:amp;)?nbsp;|${MARKUP})+`;
+const INSIDE_WORD = `(?:${MARKUP})*`;
+
+const asStored = (text) => escapeRegex(text)
+    .replace(/&/g, '&(?:amp;){1,2}')
+    .replace(/</g, '&(?:amp;)?lt;')
+    .replace(/>/g, '&(?:amp;)?gt;')
+    .replace(/"/g, '(?:"|&(?:amp;)?quot;)')
+    .replace(/'/g, "(?:'|&(?:amp;)?#39;)");
+
+/* The words of a query as one pattern; a word is also split where letters meet punctuation, as formatting often ends there. */
+const phraseOf = (query, asWritten, insideWord, betweenWords) => String(query || '').trim().split(/\s+/)
+    .map((word) => word.split(/\b/).map(asWritten).join(insideWord))
+    .join(betweenWords);
+
+const pageTitleMatch = (query) => ({ title: { $regex: escapeRegex(String(query || '').trim()), $options: 'i' } });
+
+/* Reads the whole body, which `rawText` does not hold: that is cut at 5,000 characters. `(*SKIP)(*F)` makes MongoDB pass
+ * over markup and html codes, so `strong`, `amp` or a letter pair in a pasted picture is not found inside them. */
+const pageTextMatch = (query) => ({
+    'content.html': {
+        $regex: `${phraseOf(query, asStored, INSIDE_WORD, BETWEEN_WORDS)}|(?:${MARKUP}|&(?:amp;)?${HTML_CODES})(*SKIP)(*F)`,
+        $options: 'i',
+    },
+});
+
+const EXCERPT_AROUND = 60;
+
+const readable = (html) => stripTags(String(html || '')
+    .replace(TASK_TOKEN_PATTERN, '$2')
+    .replace(new RegExp(ESCAPED_TAG, 'gi'), ' ')
+    .replace(new RegExp(`&amp;(?=${HTML_CODES})`, 'g'), '&'))
+    .replace(/&#39;/g, "'");
+
+/* The words around the first match in a body, for a result whose title does not say why it was found. */
+const excerptOf = (html, query) => {
+    const text = readable(html);
+    const found = new RegExp(phraseOf(query, escapeRegex, ' ?', ' '), 'i').exec(text);
+    if (!found) return '';
+    const from = Math.max(0, found.index - EXCERPT_AROUND);
+    const to = found.index + found[0].length + EXCERPT_AROUND;
+    const around = text.slice(from, to).replace(/^[\udc00-\udfff]|[\ud800-\udbff]$/g, '').trim();
+    return `${from > 0 ? '…' : ''}${around}${to < text.length ? '…' : ''}`;
+};
 
 /* The privacy half of the rule alone: a private page is its author's. Whoever it is shared with by name
  * reaches it through pageReachFilter, pageReachedBy or canUsePage, never through this. */
@@ -136,6 +189,9 @@ module.exports = {
     validatePageInput,
     contentTooLarge,
     htmlToRawText,
+    pageTitleMatch,
+    pageTextMatch,
+    excerptOf,
     pageVisibleTo,
     pageVisibilityFilter,
     MAX_PAGE_SHARES,

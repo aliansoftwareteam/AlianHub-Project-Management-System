@@ -215,9 +215,9 @@ Select the bin icon (**Delete**). You are asked **Delete this doc?** and told: "
 |---|---|
 | **Search docs** in **Docs** | The title and the first 160 characters of the text, of the docs already loaded |
 | **Find a page…** in a project's **Docs** tab | The same, within that project |
-| The command palette (**Search or run a command**), **Docs** chip | The title only |
+| The command palette (**Search or run a command**), **Docs** chip | The title and the whole text, of every doc you can open |
 
-There is no search through the whole text of a doc.
+The command palette looks for your words side by side, as you typed them. A word that is bold or coloured in part only is not found. Docs with them in the title come first, then docs with them in the text, each with a few words around the match.
 
 ## Limits
 
@@ -247,7 +247,7 @@ There is no search through the whole text of a doc.
 - **Protect a public link.** No password, no expiry date for a doc link on this screen.
 - **Delete a doc for good.** There is no empty-the-trash button for docs.
 - **Restore sub-pages with the parent.** The Trash brings back one doc at a time.
-- **Find a word deep in a doc.** Search reads the title and the start of the text only.
+- **Find a word deep in a doc from the Docs page.** **Search docs** and **Find a page…** read the title and the start of the text only. Use the command palette for the whole text.
 - **Resolve single replies.** Only whole threads are resolved.
 - **Keep every version for ever.** Old unnamed versions are thinned, and you cannot turn that off.
 - **Draw on a whiteboard.** There are cards, notes and text only. No shapes, arrows, lines or pictures.

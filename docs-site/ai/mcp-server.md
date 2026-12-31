@@ -134,7 +134,7 @@ Taking it back works at each level and takes effect on the app's next call: an o
 | `statuses.list` | `projects:read` | Reads. A project's statuses in board order | Needs `projectId` |
 | `views.list` | `projects:read` | Reads. A project's saved views: the shared ones and your own private ones, with kind, grouping, sorting, filters and a link | Needs `projectId` |
 | `comments.list` | `tasks:read` | Reads. A task's comments, newest first | Needs `taskId` |
-| `pages.search` | `docs:read` | Reads. Docs you can open, by title | `query`, `projectId`, `limit` |
+| `pages.search` | `docs:read` | Reads. Docs you can open, by words in the title or the text | `query`, `projectId`, `limit` |
 | `page.get` | `docs:read` | Reads. One doc with its full text as Markdown | Text up to 40000 characters; `cut` says there is more |
 | `page.versions.list` | `docs:read` | Reads. A doc's saved versions, newest first, with who saved each and when. A version kept while the doc was private is listed for its author alone | Needs `pageId`; `limit` |
 | `page.version.get` | `docs:read` | Reads. One saved version of a doc with its full text as Markdown. Putting a version back is the person's to do in AlianHub | Needs `pageId`, `versionId`; text up to 40000 characters, `cut` says there is more |

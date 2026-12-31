@@ -13,6 +13,7 @@ const names = require('./names');
 const dates = require('./dates');
 const { shownText } = require('./pageText');
 const { MENTIONS, REPLY_TO, replyParams } = require('./commentReply');
+const { pageTitleMatch, pageTextMatch } = require('../Pages/helpers/pageRules');
 const pageVersions = require('../Pages/helpers/pageVersions');
 const versionRules = require('../Pages/helpers/pageVersionRules');
 const { taskIdMatch } = require('../Comments/helpers/taskIdMatch');
@@ -262,8 +263,8 @@ const TOOLS = [
     {
         name: 'pages.search',
         action: 'pages.search',
-        description: 'Finds docs the person can open, by title, most recently updated first. Read one with page.get. Changes nothing.',
-        input: { type: 'object', properties: { query: { type: 'string', description: 'Part of the doc title' }, ...PROJECT_ARG, ...LIMIT } },
+        description: 'Finds docs the person can open, by words in the title or the text, most recently updated first. Read one with page.get. Changes nothing.',
+        input: { type: 'object', properties: { query: { type: 'string', description: 'Words as they stand together in the title or the text' }, ...PROJECT_ARG, ...LIMIT } },
         visibility: 'filtered',
         paginated: true,
         readParams: projectParams,
@@ -273,7 +274,8 @@ const TOOLS = [
                 if (!isId(args.projectId) || !vis.allowsProject(args.projectId)) return { pages: [] };
                 filter.ProjectID = oid(String(args.projectId));
             }
-            if (args.query) filter.title = { $regex: escapeRegex(str(args.query, 120)), $options: 'i' };
+            const query = str(args.query, 120).trim();
+            if (query) filter.$and = [...(filter.$and || []), { $or: [pageTitleMatch(query), pageTextMatch(query)] }];
             const fields = { title: 1, ProjectID: 1, visibility: 1, createdBy: 1, updatedAt: 1 };
             return listOf(ctx, 'pages.search', args, 'pages', { type: SCHEMA_TYPE.PAGES, filter, sort: { updatedAt: -1, _id: -1 }, fields }, pageRow, async (rows) => {
                 const named = await names.resolver(ctx, { projectIds: rows.map((p) => idOf(p.ProjectID)).filter(Boolean) });

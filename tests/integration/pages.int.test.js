@@ -56,6 +56,24 @@ describe('pages module', () => {
         expect((list.body.data || []).some((p) => p._id === pageId)).toBe(false);
     });
 
+    it('finds a doc by its text as it is stored, and not by the markup around it', async () => {
+        const owner = await loginAs('owner');
+        const word = `zq${uniqueSuffix()}`.toLowerCase();
+        const taskId = '6f0000000000000000000a01';
+        const made = await owner.api.post('/api/v2/pages', { title: '[QA pages] text search', contentBlocks: [
+            { type: 'paragraph', data: { text: `The <b>${word}</b> valve &amp; &quot;seal&quot; {{task:${taskId}|WEB-4}} pump` } },
+            { type: 'list', data: { style: 'unordered', items: [{ content: `<strong>${word}</strong> <a href="https://example.test/${word}link">manual</a> R&amp;D`, items: [] }] } },
+        ] });
+        const id = made.body.data._id;
+        const finds = async (query, options = { docText: true }) => {
+            const res = await owner.api.post('/api/v2/search', { query, ...options });
+            return res.body.data.pages.some((page) => page._id === id);
+        };
+        for (const query of [`the ${word} VALVE & "seal" web-4 pump`, `${word} manual r&d`]) expect([query, await finds(query)]).toEqual([query, true]);
+        for (const query of [`${word}link`, `strong> ${word}`, `${word} strong`, taskId]) expect([query, await finds(query)]).toEqual([query, false]);
+        expect(await finds(word, {})).toBe(false);
+    });
+
     it('records the author from the JWT, not the request body', async () => {
         const owner = await loginAs('owner');
         const admin = await loginAs('admin');
