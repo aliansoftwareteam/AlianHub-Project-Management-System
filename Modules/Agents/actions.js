@@ -175,11 +175,6 @@ const commentOn = async ({ companyId, actor, params, depth, approvedBy }, action
     const body = marked ? marked.message : written;
     const reply = params.replyTo ? await commentReplies.repliedTo(companyId, params.taskId, params.replyTo) : null;
     const r = await tools.addComment(companyId, params.taskId, body, context(actor, action, depth), { replyTo: reply ? String(reply.comment._id) : '', resolveMentions: Boolean(params.notifyMentions) });
-    const a = attribution(actor);
-    await MongoDbCrudOpration(companyId, {
-        type: SCHEMA_TYPE.COMMENTS,
-        data: [{ _id: oid(r.commentId) }, { $set: { userId: String(actor.userId || a.actorId), actorType: a.actorType, agentId: a.agentId || null, viaAccount: a.viaAccount || null } }],
-    }, 'updateOne').catch(() => {});
     if (!actor.runId) await startsNamedAgents(companyId, actor, { taskId: params.taskId, body, depth, approvedBy });
     const mentioned = params.notifyMentions ? await announceMentions(companyId, r.commentId, r.mentionIds || []) : null;
     if (reply) await commentReplies.announceReply(companyId, r.commentId, reply.comment, mentioned);

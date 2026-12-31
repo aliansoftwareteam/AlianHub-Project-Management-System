@@ -122,6 +122,30 @@ describe('Comment thread row for an automation comment', () => {
     });
 });
 
+describe('the edited mark on a comment', () => {
+    const MADE = '2026-12-31T10:25:58.610Z';
+    const marked = async (message) => {
+        const wrapper = shallowMount(Comment, {
+            props: { message: { _id: 'm1', type: 'text', message: 'Hello', userId: PERSON, createdAt: MADE, reactions: [], ...message }, showUser: true, showOptions: false },
+        });
+        await flushPromises();
+        return wrapper.text().includes('Comments.edited');
+    };
+
+    it.each([[true], [false]])('shows on a comment changed after it was posted (own comment: %s)', async (sent) => {
+        expect(await marked({ sent, updatedAt: '2026-12-31T10:26:40.000Z' })).toBe(true);
+    });
+
+    it.each([[true], [false]])('does not show on a comment nobody changed (own comment: %s)', async (sent) => {
+        expect(await marked({ sent, updatedAt: MADE })).toBe(false);
+        expect(await marked({ sent, updatedAt: undefined })).toBe(false);
+    });
+
+    it('does not show on an agent comment that was saved twice while it was posted', async () => {
+        expect(await marked({ sent: false, actorType: 'agent', isAgent: true, agentName: 'Maya', updatedAt: '2026-12-31T10:25:58.617Z' })).toBe(false);
+    });
+});
+
 describe('Comment thread row for an assistant reply', () => {
     beforeEach(() => {
         apiRequest.mockReset();

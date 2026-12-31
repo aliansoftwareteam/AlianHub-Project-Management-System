@@ -148,6 +148,7 @@ import MainChatAvatar from './MainChatAvatar.vue';
 import MainChatIcon from './MainChatIcon.vue';
 import MainChatMessageBody from './MainChatMessageBody.vue';
 import MainChatThreadFooter from './MainChatThreadFooter.vue';
+import { wasEdited } from '@/utils/commentEdited';
 import { isAgentComment } from '@/utils/commentSide';
 import { AI_MENTION_NAME, aiAuthorOf } from '@/utils/aiMention';
 import { connectedAiNameOf, loadConnectedAiNames } from '@/views/Ai/connectedAiNames';
@@ -243,11 +244,7 @@ const hasReactions = computed(() => Array.isArray(props.message.reactions) && pr
 const canEdit = computed(() => onMySide.value &&['text', 'link'].includes(props.message.type));
 const plainText = computed(() => String(props.message.message || '').replace(/<[^>]*>/g, ''));
 
-const isEdited = computed(() => {
-    const { createdAt, updatedAt } = props.message;
-    if (!createdAt || !updatedAt) return false;
-    return new Date(createdAt).getTime() !== new Date(updatedAt).getTime();
-});
+const isEdited = computed(() => wasEdited(props.message));
 
 const shortTime = computed(() => clockText(props.message.createdAt));
 </script>
