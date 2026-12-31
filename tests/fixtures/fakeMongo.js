@@ -52,9 +52,14 @@ const exprHolds = (doc, expr) => {
     throw new Error(`fakeMongo: unsupported $expr operator ${op}`);
 };
 
-/* MongoDB reads `words|markup(*SKIP)(*F)` as the words, but not inside the markup. JavaScript has no such verb, so the markup
- * is matched as well, marked by an empty last group, and passed over. */
-const regexMatches = (source, flags, value) => {
+/* As MongoDB reads a pattern: `\s` holds no Unicode space, one over 16 KB is refused, and `words|markup(*SKIP)(*F)` is the
+ * words, but not inside the markup. JavaScript has no such verb, so the markup is matched as well, marked by an empty last
+ * group, and passed over. */
+const REGEX_MAX_BYTES = 16384;
+const ASCII_SPACE = ' \\t\\n\\v\\f\\r';
+const regexMatches = (written, flags, value) => {
+    if (Buffer.byteLength(written) > REGEX_MAX_BYTES) throw new Error('fakeMongo: Regular expression is too large');
+    const source = written.replace(/(\[[^\]]*)?\\s/g, (_, inClass) => (inClass ? `${inClass}${ASCII_SPACE}` : `[${ASCII_SPACE}]`));
     if (!source.endsWith('(*SKIP)(*F)')) return new RegExp(source, flags).test(value);
     return [...value.matchAll(new RegExp(source.replace('(*SKIP)(*F)', '()'), `${flags}g`))].some((match) => match[match.length - 1] === undefined);
 };

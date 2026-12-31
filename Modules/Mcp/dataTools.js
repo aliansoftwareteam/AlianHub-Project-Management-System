@@ -14,6 +14,7 @@ const dates = require('./dates');
 const { shownText } = require('./pageText');
 const { MENTIONS, REPLY_TO, replyParams } = require('./commentReply');
 const { pageTitleMatch, pageTextMatch } = require('../Pages/helpers/pageRules');
+const { MAX_QUERY_LENGTH } = require('../GlobalSearch/helpers/searchRules');
 const pageVersions = require('../Pages/helpers/pageVersions');
 const versionRules = require('../Pages/helpers/pageVersionRules');
 const { taskIdMatch } = require('../Comments/helpers/taskIdMatch');
@@ -274,7 +275,7 @@ const TOOLS = [
                 if (!isId(args.projectId) || !vis.allowsProject(args.projectId)) return { pages: [] };
                 filter.ProjectID = oid(String(args.projectId));
             }
-            const query = str(args.query, 120).trim();
+            const query = str(args.query, MAX_QUERY_LENGTH).trim();
             if (query) filter.$and = [...(filter.$and || []), { $or: [pageTitleMatch(query), pageTextMatch(query)] }];
             const fields = { title: 1, ProjectID: 1, visibility: 1, createdBy: 1, updatedAt: 1 };
             return listOf(ctx, 'pages.search', args, 'pages', { type: SCHEMA_TYPE.PAGES, filter, sort: { updatedAt: -1, _id: -1 }, fields }, pageRow, async (rows) => {

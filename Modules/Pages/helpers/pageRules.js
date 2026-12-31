@@ -39,11 +39,14 @@ const htmlToRawText = (html, max = 5000) => String(html || '')
     .slice(0, max);
 
 // A list item is stored with its html escaped once more: `&lt;b&gt;` for a tag, `&amp;amp;` for `&`.
-const ESCAPED_TAG = '&lt;\\/?(?:a|b|i|u|s|em|strong|mark|code|span|br|sub|sup)(?:\\s(?:[^<>&]|&(?!lt;|gt;))*)?\\/?&gt;';
-const MARKUP = `<[^>]*>|${ESCAPED_TAG}|\\{\\{task:[a-f\\d]{24}\\||\\}\\}`;
+const ESCAPED_TAG = '&lt;\\/?(?:a|b|i|u|s|em|strong|mark|code|span|br|sub|sup|del|strike)(?:\\s[^<>&]*(?:&(?!lt;|gt;)[^<>&]*)*)?\\/?&gt;';
+// `}}` ends a linked task only right after its key. Read as markup in a long run of braces, it would hold MongoDB for minutes.
+const MARKUP = `<[^<>]*>|${ESCAPED_TAG}|\\{\\{task:[a-f\\d]{24}\\||(?<=[^\\s}])\\}\\}`;
 const HTML_CODES = '(?:amp|lt|gt|nbsp|quot|#39);';
+// MongoDB's `\s` holds none of these, though the query is split on them.
+const UNICODE_SPACE = '[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]';
 // A phrase may run over markup, as from bold words to plain ones or from one table cell to the next.
-const BETWEEN_WORDS = `(?:\\s|&(?:amp;)?nbsp;|${MARKUP})+`;
+const BETWEEN_WORDS = `(?:\\s|${UNICODE_SPACE}|&(?:amp;)?nbsp;|${MARKUP})+`;
 const INSIDE_WORD = `(?:${MARKUP})*`;
 
 const asStored = (text) => escapeRegex(text)
@@ -53,6 +56,9 @@ const asStored = (text) => escapeRegex(text)
     .replace(/"/g, '(?:"|&(?:amp;)?quot;)')
     .replace(/'/g, "(?:'|&(?:amp;)?#39;)");
 
+// MongoDB 6.1 to 8.2 refuse a longer pattern; only their latest patch releases take twice as much.
+const MONGO_REGEX_MAX_BYTES = 16384;
+
 /* The words of a query as one pattern; a word is also split where letters meet punctuation, as formatting often ends there. */
 const phraseOf = (query, asWritten, insideWord, betweenWords) => String(query || '').trim().split(/\s+/)
     .map((word) => word.split(/\b/).map(asWritten).join(insideWord))
@@ -61,18 +67,18 @@ const phraseOf = (query, asWritten, insideWord, betweenWords) => String(query ||
 const pageTitleMatch = (query) => ({ title: { $regex: escapeRegex(String(query || '').trim()), $options: 'i' } });
 
 /* Reads the whole body, which `rawText` does not hold: that is cut at 5,000 characters. `(*SKIP)(*F)` makes MongoDB pass
- * over markup and html codes, so `strong`, `amp` or a letter pair in a pasted picture is not found inside them. */
-const pageTextMatch = (query) => ({
-    'content.html': {
-        $regex: `${phraseOf(query, asStored, INSIDE_WORD, BETWEEN_WORDS)}|(?:${MARKUP}|&(?:amp;)?${HTML_CODES})(*SKIP)(*F)`,
-        $options: 'i',
-    },
-});
+ * over markup and html codes, so `strong`, `amp` or a letter pair in a pasted picture is not found inside them.
+ * A long query of letters and signs in turn is read without looking for formatting inside its words, to stay in the limit. */
+const pageTextMatch = (query) => {
+    const reading = (insideWord) => `(?!${ESCAPED_TAG})${phraseOf(query, asStored, insideWord, BETWEEN_WORDS)}|(?:${MARKUP}|&(?:amp;)?${HTML_CODES})(*SKIP)(*F)`;
+    const whole = reading(INSIDE_WORD);
+    return { 'content.html': { $regex: Buffer.byteLength(whole) > MONGO_REGEX_MAX_BYTES ? reading('') : whole, $options: 'i' } };
+};
 
 const EXCERPT_AROUND = 60;
 
 const readable = (html) => stripTags(String(html || '')
-    .replace(TASK_TOKEN_PATTERN, '$2')
+    .replace(TASK_TOKEN_PATTERN, ' $2 ')
     .replace(new RegExp(ESCAPED_TAG, 'gi'), ' ')
     .replace(new RegExp(`&amp;(?=${HTML_CODES})`, 'g'), '&'))
     .replace(/&#39;/g, "'");
