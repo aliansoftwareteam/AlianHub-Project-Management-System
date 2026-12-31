@@ -134,7 +134,7 @@ Taking it back works at each level and takes effect on the app's next call: an o
 
 ### Manage tools, `MCP_TOOLS_MANAGE` (16 tools)
 
-These need the `tasks:manage` permission, except `page.create` and `page.update`, which need `docs:manage`. `task.from_message` also needs `MCP_TOOLS_DATA`.
+These need the `tasks:manage` permission, except `page.create` and `page.update`, which need `docs:manage` and a person who writes docs in that project: their role holds **Write** on the **Docs** row of Security & permissions, or, for `page.update`, the doc is shared with them by name as **Can edit**. `task.from_message` also needs `MCP_TOOLS_DATA`.
 
 | Tool | Permission | What it does | Limits |
 |---|---|---|---|

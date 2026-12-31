@@ -342,6 +342,8 @@ app.post('/api/v1/ai/ask', askedByPeople, aiRights.requireAiRight(aiRights.AI_RI
 if (!(await aiRights.mayUse(companyId, req.uid, aiRights.AI_RIGHT.CONNECTORS))) return refuse(res, 403, aiRights.REFUSAL[aiRights.AI_RIGHT.CONNECTORS]);
 ```
 
+The **Docs** row (`project.project_docs`, `Modules/Pages/helpers/pageAccess.js`) is always enforced in the same way, but a project's own rules do change it. Ask `canUsePage(companyId, page, uid, { edit: true })` before a doc changes and `canCreatePageIn(companyId, uid, projectId)` before one is made, never the row itself: both also check the project and who the doc is shared with. A role that holds nothing on the row, and rules that cannot be read, count as Read.
+
 A new AI row goes in three places, or existing workspaces never get it: `utils/data.js` (`aiRules`), `memberDefaults.js` (and `GUEST_DEFAULT_PERMISSIONS`), and `SENTINEL_KEYS` in `reconcileRules.js`, with a migration like `078-ai-access-rules.js` for what existing roles keep.
 
 ---
