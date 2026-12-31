@@ -2,7 +2,7 @@
 const AxeBuilder = require('@axe-core/playwright').default;
 const { test, expect, asRole } = require('../support/test');
 const { createProject, createTask, uniqueSuffix } = require('../support/fixtures');
-const { skipFirstRun } = require('../support/pages');
+const { listRow, skipFirstRun } = require('../support/pages');
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const VIEWPORTS = [
@@ -126,9 +126,10 @@ test.describe('accessibility: everyday screens in light and dark, desktop and 39
     for (const view of ['Table', 'Calendar', 'Gantt']) {
         test(view, async ({ page, state, loginAs }) => {
             const owner = await loginAs('owner');
-            const { url } = await projectWithTasks({ owner, state, label: `A11Y ${view.toUpperCase()}` });
+            const { url, name } = await projectWithTasks({ owner, state, label: `A11Y ${view.toUpperCase()}` });
             await page.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
             await page.goto(url);
+            await expect(listRow(page, name)).toBeVisible();
             await page.getByRole('button', { name: 'Add View', exact: true }).click({ timeout: 10000 });
             await page.getByRole('button', { name: new RegExp(`^${view}`) }).click({ timeout: 10000 });
             await expect(page.locator('.v-toast__text')).toBeVisible();
