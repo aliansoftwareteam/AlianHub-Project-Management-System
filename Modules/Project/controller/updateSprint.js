@@ -1,6 +1,7 @@
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration,validateObjectId } = require("../../../utils/mongo-handler/mongoQueries");
 const { recordSprintFavourite } = require("../../Sprints/helpers/sprintHistory");
+const { withoutTeamHours } = require("../../Sprints/helpers/teamHours");
 const logger = require("../../../Config/loggerConfig");
 
 const FAVOURITE_OPERATORS = ['$addToSet', '$pull'];
@@ -50,7 +51,7 @@ exports.updateSprint = async(req,res) => {
 
         recordSprintFavourite({ companyId, previous, updateObject, key, actorId: req.uid })
             .catch((error) => logger.error(`sprint favourite history failed: ${(error && error.message) || error}`));
-        return res.status(200).json(sprint);
+        return res.status(200).json(withoutTeamHours(sprint));
     } catch (error) {
         return res.status(500).json({ message: "An error occurred while updating the list",error:error });
     }

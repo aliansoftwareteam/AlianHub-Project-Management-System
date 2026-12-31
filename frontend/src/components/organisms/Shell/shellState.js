@@ -237,12 +237,11 @@ export function openPanel(name) {
 }
 
 export function isPluginPinned(pluginId) {
-    return shellState.pluginPins[pluginId] !== false;
+    return shellState.pluginPins[pluginId] === true;
 }
 
 export function togglePluginPin(pluginId) {
-    const pinned = shellState.pluginPins[pluginId] !== false;
-    shellState.pluginPins = { ...shellState.pluginPins, [pluginId]: !pinned };
+    shellState.pluginPins = { ...shellState.pluginPins, [pluginId]: !isPluginPinned(pluginId) };
     localStorage.setItem(PLUGIN_PINS_KEY, JSON.stringify(shellState.pluginPins));
 }
 

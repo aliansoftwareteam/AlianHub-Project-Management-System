@@ -135,6 +135,7 @@ const filtersOfType = (selectedFilter, type) => asList(selectedFilter).filter((f
 
 module.exports = {
     resolveTimeScope,
+    grantsEveryone,
     visibleProjectsFor,
     resolveSheetScope,
     hiddenListsOf,

@@ -128,6 +128,8 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 129 | Task Planning — Saturday is missing from the planning calendar | active | medium | — | active/129-task-planning-saturday-hours |
 | 130 | Previous-page cursor for Everything and the AI-app list tools | active | low | — | active/130-previous-page-cursor |
 | 131 | Backlog planning screen — plan sprints by dragging tasks from the backlog | active | high | 081 | active/131-backlog-planning-screen |
+| 132 | Sprint capacity — see whether the planned work fits the team's time | active | high | — | active/132-sprint-capacity |
 | 133 | Board swimlanes — rows by person, epic or priority across the status columns | active | high | 081 | active/133-board-swimlanes |
 | 136 | Epics, Jira parity — create from the timeline, Quick Create and an Epics panel; epic on cards; epic report; epic automation | active | medium | 081 | active/136-epics-jira-parity |
 | 137 | Rows in the List and the Table — by person, epic or priority, as on the Board | active | high | 133 | active/137-rows-in-list-and-table |
+| 144 | Apps menu — one left-menu item that opens every installed app | active | high | — | active/144-apps-menu |

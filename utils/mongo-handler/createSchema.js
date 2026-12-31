@@ -53,6 +53,7 @@ const temsManagment = new Schema(schema.temsManagment, {strict: true, timestamps
 const companyUserSchema= new Schema(schema.companyUsers, {strict: true, timestamps: true})
 const rulesSchema= new Schema(schema.rules, {strict: true, timestamps: true})
 const estimatedTimeSchema= new Schema(schema.estimatedTime, {strict: true, timestamps: true})
+estimatedTimeSchema.index({ TaskId: 1 });
 const currencyListSchema= new Schema(schema.currency_list, {strict: true, timestamps: true})
 const projectsSchema = new Schema(schema.projects, {strict: true, timestamps: true})
 const mainChatSchema = new Schema(schema.mainChats, {strict: true, timestamps: true})

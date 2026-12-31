@@ -2,6 +2,9 @@ import { apiRequest } from '@/services';
 import * as env from '@/config/env';
 import { treeCache } from '@/components/molecules/ProjectTree/projectTreeData';
 import { refusalReason } from './folderActions';
+import { browserZone, readCapacity } from './composables/sprintCapacity';
+
+const CHECK_LIMIT_MS = 2000;
 
 function storeSprint(store, sprint) {
     store.commit('projectData/mutateSprints', { op: 'modified', data: sprint });
@@ -50,9 +53,9 @@ export const renameSprint = (store, { companyId, projectId, sprintId, sprintName
 
 export const sprintChanged = (store, sprint) => storeSprint(store, { ...sprint, id: sprint._id });
 
-async function postScrum(store, action, body) {
+async function postScrum(store, action, body, method = 'post') {
     try {
-        const { data: answer } = await apiRequest('post', `/api/v2/sprints/${action}`, body);
+        const { data: answer } = await apiRequest(method, `/api/v2/sprints/${action}`, body);
         if (!answer?.status || !answer.data) return { ok: false, message: answer?.statusText || '' };
         sprintChanged(store, answer.data);
         return { ok: true, data: answer.data };
@@ -61,7 +64,29 @@ async function postScrum(store, action, body) {
     }
 }
 
-export const startSprint = (store, sprintId) => postScrum(store, 'start', { sprintId });
+/* The capacity of a sprint somebody has too much work in, or null: when everyone fits, and when it cannot be told in time. */
+async function overfullCapacity(store, sprintId) {
+    if (!store.getters['settings/selectedCompany']?.planFeature?.timeEstimateProjectApp) return null;
+    let timer;
+    const tooLate = new Promise((resolve) => { timer = setTimeout(() => resolve(null), CHECK_LIMIT_MS); });
+    try {
+        const capacity = await Promise.race([readCapacity(sprintId), tooLate]);
+        return capacity?.team?.peopleOver > 0 ? capacity : null;
+    } catch (error) {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/* Answers { overfull } and starts nothing when somebody has too much work, unless `anyway` is set. */
+export async function startSprint(store, sprintId, { anyway = false } = {}) {
+    const overfull = anyway ? null : await overfullCapacity(store, sprintId);
+    return overfull ? { ok: false, overfull } : postScrum(store, 'start', { sprintId, timeZone: browserZone() });
+}
+
+/* `people` is the whole team set by hand: [{ userId, hoursPerDay }], null for a person's own hours. */
+export const setSprintPeople = (store, sprintId, people) => postScrum(store, 'capacity', { sprintId, people }, 'put');
 
 export const makePlainList = (store, sprintId) => postScrum(store, 'scrum', { sprintId, isScrum: false });
 
