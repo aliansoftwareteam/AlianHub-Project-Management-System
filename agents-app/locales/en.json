@@ -91,7 +91,7 @@
     "insecure": "This address must start with https://. Only an AlianHub on this computer may use http://.",
     "unreachable": "Couldn’t reach that address. Check it and your internet connection.",
     "notAlianHub": "That address isn’t an AlianHub workspace.",
-    "serverTooOld": "This AlianHub is too old for AlianHub Agents. It needs AlianHub {version} or newer.",
+    "serverTooOld": "This AlianHub runs version {version}, which is too old for AlianHub Agents. It has to be updated to the newest version first.",
     "appTooOld": "This AlianHub needs AlianHub Agents {version} or newer. Update this app.",
     "signInFailed": "The sign-in didn’t work. Try again.",
     "notSaved": "You’re signed in, but Windows can’t protect the sign-in on this computer, so you’ll sign in again next time.",

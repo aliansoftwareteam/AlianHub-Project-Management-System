@@ -167,7 +167,7 @@ Every attempt ran twice. The first time is against the hook's `decide()` directl
 - **Sign-in:** through the browser with PKCE, the same calls as the tracker. The refresh token is kept only encrypted by `safeStorage` (`session.bin`); without encryption it is not written at all. The access token lives in memory only.
 - **Desktop behaviour:** tray menu (Show, Start with Windows ✓, Quit). One running copy; a second launch focuses the window. Start with Windows through the login item, on by default.
 - **Updates:** checked at start and every few hours. Installing waits while a job is busy; the flag stays false in step 1, but the rule is tested.
-- **Server handshake:** `GET /api/v2/tracker/handshake` now has `agentsApp: { minAppVersion: '0.1.0' }`. A server without it is refused with "needs AlianHub 15.2.0 or newer".
+- **Server handshake:** `GET /api/v2/tracker/handshake` now has `agentsApp: { minAppVersion: '0.1.0' }`. A server without it is refused, and the message names the version that server runs: the first release with the agents code isn't known in advance, so no number is promised.
 - **This PC on the server:** after sign-in the app registers the PC (F2) and sends a sign of life every 30 s. On 410 it makes a new install id. On 401 after one refresh, it signs out.
 - **Installer:** NSIS, one click, per user, no admin. `npm run dist -- --publish never` built `AlianHub-Agents-Setup-0.1.0.exe` (121.8 MB, unsigned).
 - **Release workflow:** `.github/workflows/agents-release.yml`, Windows only, starts only on an `agents-v*` tag. It was added and never run.

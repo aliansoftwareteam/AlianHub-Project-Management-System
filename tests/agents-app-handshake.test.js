@@ -1,4 +1,5 @@
-const { interpretHandshake, runHandshake, compareVersions, MIN_SERVER_VERSION, HANDSHAKE_PATH } = require('../agents-app/main/helpers/handshake');
+const { interpretHandshake, runHandshake, compareVersions, refusalOf, HANDSHAKE_PATH } = require('../agents-app/main/helpers/handshake');
+const { errors } = require('../agents-app/locales/en.json');
 
 const handshake = (extra = {}) => ({
     status: true,
@@ -14,14 +15,34 @@ describe('the server handshake', () => {
         });
     });
 
-    it('calls a server without agentsApp too old, with the AlianHub version it needs', () => {
-        const result = interpretHandshake({ body: handshake() }, '0.1.0');
-        expect(result).toMatchObject({ outcome: 'serverTooOld', needsServer: MIN_SERVER_VERSION });
+    it('calls a server without agentsApp too old', () => {
+        expect(interpretHandshake({ body: handshake() }, '0.1.0')).toEqual({ outcome: 'serverTooOld', workspace: { name: 'Acme', version: '15.2.0' } });
     });
 
     it('says the app is too old when the server needs a newer one', () => {
         const result = interpretHandshake({ body: handshake({ agentsApp: { minAppVersion: '0.3.0' } }) }, '0.2.9');
         expect(result).toMatchObject({ outcome: 'appTooOld', minAppVersion: '0.3.0' });
+    });
+
+    describe('what the window says when the app cannot go on', () => {
+        const shown = (body, appVersion) => {
+            const { key, params } = refusalOf(interpretHandshake({ body }, appVersion));
+            return errors[key.replace('errors.', '')].replace(/\{(\w+)\}/g, (match, name) => params[name]);
+        };
+
+        it('names the version an old server runs, and guesses no other number', () => {
+            const words = shown(handshake({ version: '15.4.0' }), '0.1.0');
+            expect(words).toContain('15.4.0');
+            expect(words.match(/\d+\.\d+(\.\d+)?/g)).toEqual(['15.4.0']);
+        });
+
+        it('names the app version the server asks for', () => {
+            expect(shown(handshake({ agentsApp: { minAppVersion: '0.3.0' } }), '0.2.9')).toContain('AlianHub Agents 0.3.0 or newer');
+        });
+
+        it('needs no version for an address that is not AlianHub', () => {
+            expect(refusalOf({ outcome: 'notAlianHub' })).toEqual({ key: 'errors.notAlianHub', params: { version: '' } });
+        });
     });
 
     it('compares a pre-release by its release number', () => {

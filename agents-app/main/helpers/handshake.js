@@ -1,7 +1,5 @@
 const HANDSHAKE_PATH = '/api/v2/tracker/handshake';
 const HANDSHAKE_TIMEOUT_MS = 10000;
-/* The first AlianHub release whose handshake carries the agentsApp block. */
-const MIN_SERVER_VERSION = '15.2.0';
 
 const versionParts = (version) => String(version || '').split('-')[0].split('.').map((n) => Number(n) || 0);
 
@@ -21,12 +19,18 @@ const interpretHandshake = ({ body, error } = {}, appVersion) => {
   const workspace = { name: String(data.name || ''), version: String(data.version || '') };
   const agentsApp = data.agentsApp;
   if (!agentsApp || typeof agentsApp !== 'object' || !agentsApp.minAppVersion) {
-    return { outcome: 'serverTooOld', needsServer: MIN_SERVER_VERSION, workspace };
+    return { outcome: 'serverTooOld', workspace };
   }
   const minAppVersion = String(agentsApp.minAppVersion);
   if (compareVersions(appVersion, minAppVersion) < 0) return { outcome: 'appTooOld', minAppVersion, workspace };
   return { outcome: 'ok', minAppVersion, workspace };
 };
+
+/* The app can't know which release will be the first with agentsApp, so an old server is told by the version it runs. */
+const refusalOf = ({ outcome, minAppVersion, workspace }) => ({
+  key: `errors.${outcome}`,
+  params: { version: minAppVersion || (workspace && workspace.version) || '' },
+});
 
 const runHandshake = async (workspaceUrl, appVersion, fetchImpl = fetch) => {
   let response;
@@ -47,4 +51,4 @@ const runHandshake = async (workspaceUrl, appVersion, fetchImpl = fetch) => {
   return interpretHandshake({ body }, appVersion);
 };
 
-module.exports = { HANDSHAKE_PATH, MIN_SERVER_VERSION, compareVersions, interpretHandshake, runHandshake };
+module.exports = { HANDSHAKE_PATH, compareVersions, interpretHandshake, refusalOf, runHandshake };

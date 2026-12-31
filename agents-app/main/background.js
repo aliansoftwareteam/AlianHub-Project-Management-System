@@ -8,7 +8,7 @@ const deepLinks = require('./helpers/deepLink');
 const updates = require('./helpers/updates');
 const { createSignInStore } = require('./helpers/signInStore');
 const { normaliseWorkspaceAddress } = require('./helpers/workspaceAddress');
-const { runHandshake } = require('./helpers/handshake');
+const { refusalOf, runHandshake } = require('./helpers/handshake');
 const { createSettings } = require('./helpers/settings');
 const { createSecretStore } = require('./helpers/secretStore');
 const { createHeartbeat } = require('./helpers/heartbeat');
@@ -596,10 +596,7 @@ const connect = async (address) => {
   setState({ phase: 'checking', error: null, notice: null });
   const result = await runHandshake(normalised.url, app.getVersion());
   log.info(`handshake ${normalised.url}: ${result.outcome}`);
-  if (result.outcome !== 'ok') {
-    const params = { version: result.needsServer || result.minAppVersion || '' };
-    return setState({ phase: 'signedOut', error: { key: `errors.${result.outcome}`, params } });
-  }
+  if (result.outcome !== 'ok') return setState({ phase: 'signedOut', error: refusalOf(result) });
   settings.set({ workspace: normalised.url, computerId: null });
   const { url } = signIns.begin(normalised.url);
   setState({ phase: 'waiting', workspace: normalised.url, workspaceName: result.workspace.name });
