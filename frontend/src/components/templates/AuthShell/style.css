@@ -46,9 +46,13 @@
 .auth__or::before, .auth__or::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
 .auth__fields { display: flex; flex-direction: column; gap: 14px; }
 .auth__field-link { font: 500 12px/1 var(--font-ui); color: var(--brand); text-decoration: none; }
-/* The link comes after the input, so Tab goes from one field to the next, and is drawn beside the label. */
-.auth__field-with-link { position: relative; }
-.auth__field-with-link > .auth__field-link { position: absolute; top: 2px; right: 0; }
+/* The link comes after the input, so Tab goes from one field to the next, and is drawn beside the label. The input
+   stays above the link's tap area. Two classes: tokens.css makes every .ah-field a column and may load after this file. */
+.ah-field.auth__field-with-link { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; }
+.auth__field-with-link > * { grid-column: 1 / -1; }
+.auth__field-with-link > .ah-field__label { grid-area: 1 / 1; }
+.auth__field-with-link > .auth__field-link { grid-area: 1 / 2; }
+.auth__field-with-link > .auth__pw { z-index: 1; }
 .auth__pw { position: relative; }
 .auth__pw .ah-input { padding-right: 38px; }
 .auth__pw-eye {
