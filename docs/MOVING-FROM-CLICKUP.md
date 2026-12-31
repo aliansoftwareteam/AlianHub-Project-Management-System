@@ -63,7 +63,7 @@ Started from inside a project, the import goes into that project and step 4 only
 | Lists | One project per list, or all lists poured into one list of an existing project |
 | A subtask on the fourth level or deeper | Moved up to the third level, under the subtask on the second. The summary names each one |
 | A subtask whose parent is in another list, or not in the file | Becomes a task. The summary names each one |
-| Priority `urgent` | High. A task with no priority becomes Medium |
+| Priority `urgent` | Urgent when the workspace has a priority of that name (**Settings**, **General**, **Task Priority**; a new priority needs a picture there), otherwise High. Add it before the import, or add it later and import again with **Update them from the file**. A task with no priority becomes Medium |
 | Attachments | A link on the task, in its Links list, to the file where ClickUp holds it. No file is copied, so the link stops working when ClickUp stops serving it |
 | A comment by someone who is not a member | Stored under the person importing, as "Their Name: the comment" |
 | A comment with no time in the file | Dated at the moment of the import |

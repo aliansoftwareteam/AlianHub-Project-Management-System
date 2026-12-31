@@ -97,7 +97,7 @@ const parseEstimateMinutes = (millis, text) => {
 };
 
 // Stored priority values are the company defaults HIGH / MEDIUM / LOW; ClickUp's "urgent" has no default of its own.
-const mapClickUpPriority = (raw) => ({ urgent: 'HIGH', high: 'HIGH', normal: 'MEDIUM', medium: 'MEDIUM', low: 'LOW' }[lower(raw)] || 'MEDIUM');
+const mapClickUpPriority = (raw, urgent = 'HIGH') => ({ urgent, high: 'HIGH', normal: 'MEDIUM', medium: 'MEDIUM', low: 'LOW' }[lower(raw)] || 'MEDIUM');
 
 const DONE_NAMES = ['complete', 'completed', 'closed', 'done', 'resolved'];
 const OPEN_NAMES = ['to do', 'todo', 'open', 'backlog', 'new'];
@@ -220,7 +220,7 @@ const fieldCellsOf = (row, custom) => Object.fromEntries(custom
  * `fields` lists the file's field columns for the importer to plan. A row with a task id carries it as
  * `importSourceId`. `dayFirst` names the date columns to read day first; left out, the rows decide.
  * `unreadDates` lists each date cell that could not be read, by the row's place in `rows`. */
-const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst }) => {
+const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst, urgent }) => {
     const headers = headersOf(rows);
     const index = columnIndex(headers);
     const custom = customColumns(headers);
@@ -253,7 +253,7 @@ const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst }) => {
             TaskName: cell(row, index, 'name').slice(0, 500),
             status: statusFor(cell(row, index, 'status')),
             statusCell: cell(row, index, 'status'),
-            Task_Priority: mapClickUpPriority(cell(row, index, 'priority')),
+            Task_Priority: mapClickUpPriority(cell(row, index, 'priority'), urgent),
             TaskType: 'task',
             TaskTypeKey: 1,
             Task_Leader: leaderId,
