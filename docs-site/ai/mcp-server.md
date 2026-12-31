@@ -171,8 +171,8 @@ These need the `tasks:manage` permission, except `page.create` and `page.update`
 | `comment.update` | `tasks:manage` | At once. Changes a comment an agent wrote for you | A person's comment is refused |
 | `tasks.batch` | `tasks:manage` | At once when every operation names the same task. Waits, as one request, when the operations name more than one task | Up to 50 operations when it names more than one task, 25 on one task; a waiting batch stays inside one project |
 | `task.from_message` | `tasks:manage` | At once. A task made from a chat message or a task comment you can read | Needs `messageId`; a direct message needs `projectId` |
-| `page.create` | `docs:manage` | At once. A doc, marked as an agent's draft until a person approves it | Plain text or simple Markdown |
-| `page.update` | `docs:manage` | At once. A doc's title or text. The old text is kept in the version history | Plain text or simple Markdown |
+| `page.create` | `docs:manage` | At once. A doc, marked as an agent's draft until a person approves it | Plain text or Markdown |
+| `page.update` | `docs:manage` | At once. A doc's title or text. The old text is kept in the version history | Plain text or Markdown |
 
 The grant also gives fuller forms of tools in the first group, which are the same names with more arguments: `tasks.search`, `task.get`, `task.create`, `subtask.create`, `task.comment`, `comment.create` and `task.status.set`.
 
@@ -670,7 +670,7 @@ Undo, by the dashboard's owner: the card is removed. A dashboard the change made
 
 These need `docs:manage`.
 
-`page.create`: a doc in a project, or one for the whole workspace when no project is named. The text is plain text or simple Markdown (headings, lists, paragraphs). The doc is marked as an agent's draft until a person approves it. `taskId` links it to a task, and `parentPageId` makes it a sub-page.
+`page.create`: a doc in a project, or one for the whole workspace when no project is named. The text is plain text or Markdown: headings, lists, checklists, tables, quotes, code, links, bold and italic. The doc is marked as an agent's draft until a person approves it. `taskId` links it to a task, and `parentPageId` makes it a sub-page.
 
 ```json
 { "name": "page.create", "arguments": { "title": "Release notes 14.36", "text": "# What changed\n\n- Faster lists\n- A new importer", "projectId": "<project id>" } }

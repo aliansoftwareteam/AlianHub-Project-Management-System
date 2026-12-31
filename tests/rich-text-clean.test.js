@@ -4,7 +4,7 @@ const path = require('path');
 const { cleanBlocks, cleanHtml, cleanDescription, cleanPageContent, plainTextOf, LIMITS, RichTextLimitError } = require('../Modules/Tasks/helpers/cleanRichText');
 const allowlist = require('../Modules/Tasks/helpers/richTextAllowlist');
 const { descriptionBlockFrom } = require('../Modules/Tasks/helpers/descriptionBlock');
-const { markdownToBlocks } = require('../Modules/Pages/helpers/pageContent');
+const { markdownToBlocks } = require('../Modules/Pages/helpers/markdownBlocks');
 
 const RAN = 'window.__ran = 1';
 const REMOTE = 'https://remote.example.test';

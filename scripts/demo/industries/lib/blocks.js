@@ -1,6 +1,6 @@
 /* The scenario files' text, written as markdown, as the editor blocks a doc or a description stores. The app's own
- * markdownToBlocks escapes everything and knows no tables, so the guide's tables and bold need this. Supported:
- * headings, paragraphs, - and 1. lists, **bold**, | tables | with a header row, and "> " lines as an info callout. */
+ * converter makes a quote of "> " lines; here they are an info callout. Supported besides them: headings, paragraphs,
+ * - and 1. lists, **bold**, and | tables | with a header row. */
 
 const escapeHtml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const inline = (text) => escapeHtml(text.trim()).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');

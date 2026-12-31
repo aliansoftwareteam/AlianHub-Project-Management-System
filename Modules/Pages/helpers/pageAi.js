@@ -4,10 +4,10 @@ const logger = require('../../../Config/loggerConfig');
 const {
     AI_ACTIONS,
     isAiAction,
-    markdownToEditorData,
     blocksToHtml,
     blocksToRawText,
 } = require('./pageContent');
+const { markdownToEditorData } = require('./markdownBlocks');
 
 const { FEATURES } = require('../../AICore/features');
 

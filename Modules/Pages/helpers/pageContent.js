@@ -52,7 +52,7 @@ function listItemsToHtml(items, ordered) {
     const inner = (items || []).map((item) => {
         const children = listItemChildren(item);
         const nested = children.length ? listItemsToHtml(children, ordered) : '';
-        return `<li>${escapeHtml(listItemContent(item))}${nested}</li>`;
+        return `<li>${listItemContent(item)}${nested}</li>`;
     }).join('');
     return `<${tag}>${inner}</${tag}>`;
 }
@@ -72,7 +72,7 @@ function blockToHtml(block) {
         case 'checklist': {
             const items = (data.items || []).map((item) => {
                 const mark = item && item.checked ? 'x' : ' ';
-                return `<li>[${mark}] ${escapeHtml(item && item.text)}</li>`;
+                return `<li>[${mark}] ${(item && item.text) || ''}</li>`;
             }).join('');
             return `<ul>${items}</ul>`;
         }
@@ -216,101 +216,6 @@ function htmlToBlocks(html) {
     return blocks;
 }
 
-function markdownToBlocks(markdown) {
-    const text = String(markdown || '').replace(/\r\n/g, '\n');
-    if (!text.trim()) return [];
-    const lines = text.split('\n');
-    const blocks = [];
-    let paragraph = [];
-    let list = null;
-    let code = null;
-
-    const flushParagraph = () => {
-        const body = paragraph.join('\n').trim();
-        paragraph = [];
-        if (body) blocks.push({ type: 'paragraph', data: { text: escapeHtml(body).replace(/\n/g, '<br>') } });
-    };
-    const flushList = () => {
-        if (!list) return;
-        blocks.push({
-            type: 'list',
-            data: {
-                style: list.ordered ? 'ordered' : 'unordered',
-                items: list.items.map((item) => ({ content: escapeHtml(item), items: [] })),
-            },
-        });
-        list = null;
-    };
-
-    for (let i = 0; i < lines.length; i += 1) {
-        const line = lines[i];
-        if (code) {
-            if (/^```/.test(line.trim())) {
-                blocks.push({ type: 'code', data: { code: code.join('\n') } });
-                code = null;
-            } else {
-                code.push(line);
-            }
-            continue;
-        }
-        if (/^```/.test(line.trim())) {
-            flushParagraph();
-            flushList();
-            code = [];
-            continue;
-        }
-        const heading = line.match(/^(#{1,6})\s+(.*)$/);
-        if (heading) {
-            flushParagraph();
-            flushList();
-            blocks.push({
-                type: 'header',
-                data: { text: escapeHtml(heading[2].trim()), level: heading[1].length },
-            });
-            continue;
-        }
-        const unordered = line.match(/^\s*[-*+]\s+(.*)$/);
-        if (unordered) {
-            flushParagraph();
-            if (!list || list.ordered) {
-                flushList();
-                list = { ordered: false, items: [] };
-            }
-            list.items.push(unordered[1]);
-            continue;
-        }
-        const ordered = line.match(/^\s*\d+\.\s+(.*)$/);
-        if (ordered) {
-            flushParagraph();
-            if (!list || !list.ordered) {
-                flushList();
-                list = { ordered: true, items: [] };
-            }
-            list.items.push(ordered[1]);
-            continue;
-        }
-        if (!line.trim()) {
-            flushParagraph();
-            flushList();
-            continue;
-        }
-        flushList();
-        paragraph.push(line);
-    }
-    if (code) blocks.push({ type: 'code', data: { code: code.join('\n') } });
-    flushParagraph();
-    flushList();
-    return blocks;
-}
-
-function markdownToEditorData(markdown) {
-    return {
-        time: Date.now(),
-        blocks: markdownToBlocks(markdown),
-        version: EDITOR_VERSION,
-    };
-}
-
 function contentToEditorData(content) {
     if (!content) return emptyEditorData();
     if (Array.isArray(content.blocks)) {
@@ -373,7 +278,5 @@ module.exports = {
     blocksToHtml,
     blocksToRawText,
     htmlToBlocks,
-    markdownToBlocks,
-    markdownToEditorData,
     contentToEditorData,
 };

@@ -1,4 +1,5 @@
-import pageContent from "@pageContent";
+import markdownit from "markdown-it";
+import markdownConverter from "@markdownConverter";
 
 export const STARTERS = Object.freeze([
     { key: "status", icon: "reports" },
@@ -235,11 +236,18 @@ export function matchMember(who, members) {
     return partial.length === 1 ? partial[0].id : "";
 }
 
-/* The answer as editor blocks for a page: citations keep their key as plain text and inline marks go. */
-export function answerBlocks(markdown) {
-    const text = String(markdown == null ? "" : markdown).replace(LINK, "$1").replace(CITE, "$1").replace(MARKS, "");
-    return pageContent.markdownToBlocks(text);
-}
+// `[ ]` and `[x]` are boxes to tick, and `[!NOTE]` opens a callout.
+const NOT_CITED = /^(?:[ xX]|!\w+)$/;
+
+/* Read from the parsed text, where code and links are already apart from it. */
+const plainCitations = (md) => md.core.ruler.push("plain_citations", (state) => {
+    state.tokens.flatMap(({ children }) => children || []).filter(({ type }) => type === "text").forEach((token) => {
+        token.content = token.content.replace(CITE, (whole, key) => (NOT_CITED.test(key) ? whole : key));
+    });
+});
+
+/* The answer as editor blocks for a page: citations keep their key as plain text. */
+export const answerBlocks = markdownConverter((options) => markdownit(options).use(plainCitations)).markdownToBlocks;
 
 export function docTitleOf(markdown, question = "") {
     const heading = String(markdown || "").split("\n").map((line) => /^#{1,6}\s+(.+)$/.exec(line.trim())).find(Boolean);
