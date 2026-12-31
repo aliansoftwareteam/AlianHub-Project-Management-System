@@ -55,7 +55,8 @@ const held = (page) => page.evaluate(async () => {
     }
     return out;
 });
-const cacheNames = async (page) => Object.keys(await held(page)).sort();
+/* Names alone: opening a cache the worker has just deleted, as `held` could, makes it again. */
+const cacheNames = (page) => page.evaluate(async () => (await caches.keys()).sort());
 const buildCaches = async (page) => (await cacheNames(page)).filter((name) => name.startsWith('ah-shell-'));
 const shown = (page) => page.locator('#app').textContent();
 const ping = (page) => page.evaluate(() => fetch('/api/v2/ping').then((res) => res.json()).then((body) => body.n));
