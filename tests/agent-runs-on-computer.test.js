@@ -26,6 +26,7 @@ jest.mock('../Modules/Entitlements/lifecycleGuard', () => ({ writable: () => !mo
 jest.mock('../Modules/Agents/engine/graph', () => ({ runGraph: jest.fn(async () => ({ status: 'done' })) }));
 
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { dbCollections } = require('../Config/collections');
 const { runGraph } = require('../Modules/Agents/engine/graph');
 const runs = require('../Modules/Agents/runs');
 
@@ -33,6 +34,8 @@ const C = 'c1';
 const AGENT_ID = '6f0000000000000000000a01';
 const TASK_ID = '6f0000000000000000000701';
 const P1 = '6f0000000000000000000b01';
+const WORKSPACE = '6f00000000000000000000c1';
+const allowModes = (allowedModes) => mockDb.seed(dbCollections.COMPANIES, { _id: WORKSPACE, agentPolicy: { allowedModes } });
 const agent = (over = {}) => ({ _id: AGENT_ID, name: 'Writer', autonomy: 1, allowedActions: [], account: 'workspace', spendCapUsd: 10, runsOn: 'computer', ...over });
 const serverAgent = (over = {}) => agent({ runsOn: 'server', ...over });
 const runRows = () => mockDb.store[SCHEMA_TYPE.AGENT_RUNS] || [];
@@ -93,6 +96,21 @@ describe('starting a run for an agent that runs on its owner\'s computer: kept c
     it('refuses while AI is off in the workspace', async () => {
         mockAi.off = true;
         expect((await runs.canStart(agent(), { companyId: C })).code).toBe('ai_off');
+    });
+
+    it('refuses while an admin has personal accounts switched off, and says who can change it', async () => {
+        allowModes(['workspace', 'local']);
+        const out = await runs.canStart(agent(), { companyId: WORKSPACE });
+        expect(out).toMatchObject({ ok: false, code: 'personal_off' });
+        expect(out.reason).toMatch(/An owner or admin can allow them again/);
+    });
+
+    it('starts where personal accounts are the only ones allowed, and leaves agents on the server to the workspace\'s own rules', async () => {
+        allowModes(['personal']);
+        expect(await runs.canStart(agent(), { companyId: WORKSPACE })).toEqual({ ok: true, reason: '' });
+        mockDb.store[dbCollections.COMPANIES].length = 0;
+        allowModes(['workspace']);
+        expect(await runs.canStart(serverAgent(), { companyId: WORKSPACE })).toEqual({ ok: true, reason: '' });
     });
 
     it('refuses past the loop depth', async () => {

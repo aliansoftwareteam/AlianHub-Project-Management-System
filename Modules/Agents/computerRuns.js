@@ -166,6 +166,8 @@ const conditional = async (companyId, filter, set) => {
     return updated;
 };
 
+const refusedBy = (held) => ({ error: held.reason, status: 409, code: held.code });
+
 const forThis = (computerId) => [{ forComputerId: null }, { forComputerId: String(computerId) }];
 
 const takenByThis = (run, computerId) => run.status === STATUS.RUNNING && String(run.computerId || '') === String(computerId);
@@ -180,6 +182,8 @@ const take = async (companyId, { ownerId, runId, computerId, now = new Date() })
     if (!require('./computerAgents').isOn(pc.computer, await agentOf(companyId, run.agentId), ownerId)) return { error: REFUSAL.AGENT_OFF, status: 403 };
     if (run.forComputerId && String(run.forComputerId) !== id) return { error: REFUSAL.OTHER_COMPUTER, status: 409, code: 'other_computer', takenBy: await nameOfComputer(companyId, run.forComputerId) };
     if (run.status === STATUS.QUEUED && !run.computerId) {
+        const held = await runs.workspaceHold(companyId, run);
+        if (held) return refusedBy(held);
         const busy = await busyWith(companyId, run);
         if (busy) return { error: busy === BUSY.TEAM ? REFUSAL.TEAM_BUSY : REFUSAL.AGENT_BUSY, status: 409, code: `${busy}_busy`, takenBy: null };
     }
@@ -193,7 +197,8 @@ const take = async (companyId, { ownerId, runId, computerId, now = new Date() })
     return { error: `Run is already ${current ? current.status : 'gone'}.`, status: 409, takenBy: null };
 };
 
-/* What this PC may take, oldest first, and what it already took and has not finished. */
+/* What this PC may take, oldest first, and what it already took and has not finished. `held` is why none of it may
+ * start or go on right now. */
 const waiting = async (companyId, { ownerId, computerId }) => {
     const pc = await ownComputer(companyId, ownerId, computerId);
     if (pc.error) return pc;
@@ -209,7 +214,8 @@ const waiting = async (companyId, { ownerId, computerId }) => {
     }, {}, { sort: { startedAt: 1 }, limit: 200 }], 'find');
     const waitsFor = async (row) => (row.status === STATUS.QUEUED ? busyWith(companyId, row) : null);
     const lessonsRead = new Map();
-    return { runs: await Promise.all((rows || []).map(async (row) => jobViewOf(companyId, row, { waitsFor: await waitsFor(row) }, lessonsRead))) };
+    const held = await runs.workspaceHold(companyId, { runsOn: runs.RUNS_ON.COMPUTER });
+    return { held: held ? held.code : null, runs: await Promise.all((rows || []).map(async (row) => jobViewOf(companyId, row, { waitsFor: await waitsFor(row) }, lessonsRead))) };
 };
 
 const runOfThisComputer = async (companyId, { ownerId, runId, computerId, sessionId }) => {
@@ -261,6 +267,8 @@ const passes = async (companyId, { ownerId, runId, computerId, sessionId, now = 
     const mine = await runOfThisComputer(companyId, { ownerId, runId, computerId, sessionId });
     if (mine.error) return mine;
     if (mine.run.status !== STATUS.RUNNING) return { error: `Run is already ${mine.run.status}.`, status: 409 };
+    const held = await runs.workspaceHold(companyId, mine.run);
+    if (held) return refusedBy(held);
     const agent = await runs.getAgent(companyId, mine.run.agentId);
     if (!agent) return { error: 'The run\'s agent was deleted.', status: 409 };
     const helpers = await helpersOf(companyId, mine.run, mine.computerId, ownerId);

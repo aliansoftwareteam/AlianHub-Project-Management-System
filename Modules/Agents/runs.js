@@ -73,6 +73,23 @@ const priceCheckFor = (agent, skill) => {
     return usage.checkConfiguredModelPriced();
 };
 
+const PERSONAL_OFF = 'personal_off';
+const PERSONAL_ACCOUNTS_OFF = 'This workspace does not allow personal AI accounts, so an agent cannot work on a computer. An owner or admin can allow them again under AI, Accounts, Modes.';
+
+/* What the workspace itself forbids right now, for an agent or a run: AI as a whole, and for work on a person's
+ * computer their own account. A computer asks again before it takes a job, since that job may have waited. */
+const workspaceHold = async (companyId, agentOrRun) => {
+    try {
+        await aiSwitch.assertAllowed(companyId);
+    } catch (error) {
+        if (!aiSwitch.isAiOff(error)) throw error;
+        return { reason: error.message, code: aiSwitch.AI_OFF };
+    }
+    if (!companyId || !onComputer(agentOrRun)) return null;
+    const { allowedModes } = await accounts.getPolicy(companyId);
+    return allowedModes.includes('personal') ? null : { reason: PERSONAL_ACCOUNTS_OFF, code: PERSONAL_OFF };
+};
+
 const canStart = async (agent, { trigger, viaAccount, companyId, depth, projectId, projectIds, skill } = {}) => {
     if (!agent) return { ok: false, reason: 'Agent not found.' };
     if (clampDepth(depth) >= MAX_DEPTH) return { ok: false, reason: LOOP_DEPTH_EXCEEDED, code: LOOP_DEPTH_EXCEEDED, depth: clampDepth(depth), maxDepth: MAX_DEPTH };
@@ -80,12 +97,8 @@ const canStart = async (agent, { trigger, viaAccount, companyId, depth, projectI
     if (!require('../Entitlements/lifecycleGuard').writable()) return { ok: false, reason: INSTANCE_LOCKED, code: 'instance_locked' };
     if (!agentApproval.isApproved(agent)) return { ok: false, reason: agentApproval.refusalFor(agent), code: agentApproval.AWAITING_APPROVAL };
     if (companyId && await pausedIn(companyId, [projectId, ...(projectIds || [])].filter(Boolean))) return { ok: false, reason: PROJECT_PAUSED, code: 'project_paused' };
-    try {
-        await aiSwitch.assertAllowed(companyId);
-    } catch (error) {
-        if (!aiSwitch.isAiOff(error)) throw error;
-        return { ok: false, reason: error.message, code: aiSwitch.AI_OFF };
-    }
+    const held = await workspaceHold(companyId, agent);
+    if (held) return { ok: false, ...held };
     const personalPlan = onComputer(agent);
     const via = personalPlan ? 'personal' : (viaAccount || agent.account || 'workspace');
     if (!personalPlan) {
@@ -456,4 +469,4 @@ const skillSlugOf = (agent, explicit) => {
     return first.key || first.slug || first.name || 'qa-review';
 };
 
-module.exports = { STATUS, OPEN, TERMINAL, RUNS_ON, WAITS_FOR_COMPUTER, onComputer, RETENTION_SECONDS, LOOP_DEPTH_EXCEEDED, originDepth, terminalUpdate, canStart, runsToday, skillSlugOf, idempotencyKeyFor, start, create, get, patch, appendAction, settleConnectorRead, recordStep, finish, isRunning, reapStale, stop, recordSpend, list, listMatch, summary, countsByStatus, pauseAll, stopIn, pausedIn, getAgent, emitAgent, emitRun, changesFor, executeSkill, monthKey };
+module.exports = { STATUS, OPEN, TERMINAL, RUNS_ON, WAITS_FOR_COMPUTER, onComputer, RETENTION_SECONDS, LOOP_DEPTH_EXCEEDED, originDepth, terminalUpdate, workspaceHold, canStart, runsToday, skillSlugOf, idempotencyKeyFor, start, create, get, patch, appendAction, settleConnectorRead, recordStep, finish, isRunning, reapStale, stop, recordSpend, list, listMatch, summary, countsByStatus, pauseAll, stopIn, pausedIn, getAgent, emitAgent, emitRun, changesFor, executeSkill, monthKey };

@@ -222,6 +222,54 @@ describe('POST /runs/:id/passes', () => {
     });
 });
 
+describe('a workspace that switched personal accounts or AI off (PRD 2.4)', () => {
+    const { dbCollections } = require('../Config/collections');
+    const aiSwitch = require('../Modules/AICore/aiSwitch');
+    const setWorkspace = (row) => {
+        aiSwitch.forget();
+        if (mockDb.store[dbCollections.COMPANIES]) mockDb.store[dbCollections.COMPANIES].length = 0;
+        mockDb.seed(dbCollections.COMPANIES, { _id: CID, ...row });
+    };
+    const waiting = async () => (await call(ctrl.waitingRuns, req(ANNA, { query: { computerId: pcA } }))).body.data;
+    afterEach(() => aiSwitch.forget());
+
+    const OFF = [
+        ['personal_off', { agentPolicy: { allowedModes: ['workspace', 'local'] } }, /An owner or admin can allow them again/],
+        ['ai_off', { aiSwitch: { enabled: false } }, /AI is turned off/],
+    ];
+
+    it.each(OFF)('holds a job that already waits (%s), and lets the PC take it once that is allowed again', async (code, row, words) => {
+        const run = await queueRun();
+        setWorkspace(row);
+        const refused = await take(run._id, pcA);
+        expect(refused.code).toBe(409);
+        expect(refused.body).toMatchObject({ status: false, code });
+        expect(refused.body.statusText).toMatch(words);
+        expect(runRows()[0]).toMatchObject({ status: 'queued', computerId: null });
+        setWorkspace({});
+        expect((await take(run._id, pcA)).code).toBe(200);
+    });
+
+    it.each(OFF)('tells the PC why its jobs wait (%s), and keeps them in the list', async (code, row) => {
+        const run = await queueRun();
+        expect(await waiting()).toMatchObject({ held: null, runs: [{ _id: String(run._id) }] });
+        setWorkspace(row);
+        expect(await waiting()).toMatchObject({ held: code, runs: [{ _id: String(run._id) }] });
+    });
+
+    it.each(OFF)('makes no new pass (%s), and leaves the job at work its own', async (code, row) => {
+        const run = await queueRun();
+        await take(run._id, pcA);
+        const { token } = (await passes(run._id)).body.data.passes[0];
+        setWorkspace(row);
+        const refused = await passes(run._id);
+        expect([refused.code, refused.body.code]).toEqual([409, code]);
+        expect(tokenRows()).toHaveLength(1);
+        expect(await apiTokens.verifyToken(CID, token)).toMatchObject({ runId: String(run._id) });
+        expect((await state(run._id, { state: 'done', result: 'Ready.' })).code).toBe(200);
+    });
+});
+
 describe('what the agent brings to a job on the PC (task 139)', () => {
     const houseStyle = (over = {}) => ({
         key: 'house-style', name: 'House style', description: 'Writes the way we write.', enabled: true, emits: [], inputs: [], gather: [],
