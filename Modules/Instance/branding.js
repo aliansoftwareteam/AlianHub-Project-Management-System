@@ -50,13 +50,14 @@ exports.replace = withSlot(async (req, res, slot) => {
     if (!source) return fail(res, 400, NOT_A_PICTURE);
     const refusal = await refusalFor(source);
     if (refusal) return fail(res, ...refusal);
-    let files;
+    let picture;
     try {
-        files = await brandImages.draw(slot, source);
-    } catch {
+        picture = await brandImages.read(source);
+    } catch (error) {
+        logger.warn(`instance ${slot} could not be read: ${error.message}`);
         return fail(res, 400, NOT_A_PICTURE);
     }
-    await brandImages.save(files);
+    await brandImages.save(await brandImages.draw(slot, picture));
     return ok(res, 'Saved.');
 });
 

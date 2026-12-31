@@ -18,7 +18,7 @@ const onWhite = async (source, width, height, share) => {
 };
 
 /* Larger than any size below. A big picture is unpacked once, not once for each of them. */
-const shrunk = (source) => sharp(source).rotate().resize(1500, 1500, { fit: 'inside', withoutEnlargement: true }).png().toBuffer();
+const read = (source) => sharp(source).rotate().resize(1500, 1500, { fit: 'inside', withoutEnlargement: true }).png().toBuffer();
 
 /* The files each picture stands in for. A phone cuts a maskable icon to its own shape and only promises to keep the
  * middle 80%, and iOS paints a see-through touch icon black. */
@@ -39,10 +39,7 @@ const SLOTS = Object.keys(RENDITIONS);
 const MAIN_FILE = { logo: LOGO, icon: ICON };
 
 /* Every size is made before one is written, so a picture that cannot be drawn leaves the old set whole. */
-const draw = async (slot, source) => {
-    const picture = await shrunk(source);
-    return Promise.all(Object.entries(RENDITIONS[slot]).map(async ([name, make]) => [name, await make(picture)]));
-};
+const draw = (slot, picture) => Promise.all(Object.entries(RENDITIONS[slot]).map(async ([name, make]) => [name, await make(picture)]));
 
 const inFolder = (root) => {
     let last = Promise.resolve();
@@ -77,4 +74,4 @@ const inFolder = (root) => {
     return { find, save, remove, describe: () => Object.fromEntries(SLOTS.map((slot) => [slot, { uploadedAt: uploadedAt(slot) }])) };
 };
 
-module.exports = { ...inFolder(BRAND_DIR), inFolder, draw, SLOTS, LOGO, ICON };
+module.exports = { ...inFolder(BRAND_DIR), inFolder, read, draw, SLOTS, LOGO, ICON };

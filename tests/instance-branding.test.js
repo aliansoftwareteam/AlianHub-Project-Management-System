@@ -17,6 +17,7 @@ jest.mock('../Modules/Instance/guard', () => ({
 
 const express = require('express');
 const sharp = require('sharp');
+const logger = require('../Config/loggerConfig');
 const brandImages = require('../Config/brandImages');
 const { getlogo } = require('../Modules/Admin/common/controller');
 const { shellPage } = require('../Config/shellPage');
@@ -171,6 +172,16 @@ describe('what is refused', () => {
         const cut = (await picture(900, 300)).subarray(0, 120);
         expect((await send('logo', cut)).status).toBe(400);
         expect((await served(EMAIL_LOGO)).bytes).toEqual(before);
+        expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('could not be read'));
+    });
+
+    it('a good picture the server fails to draw, said as its own fault and logged', async () => {
+        const resize = jest.spyOn(sharp.prototype, 'resize').mockImplementationOnce(function first() { return this; }).mockImplementationOnce(() => { throw new Error('out of memory'); });
+        const res = await send('logo', await picture(600, 120));
+        resize.mockRestore();
+        expect(res).toMatchObject({ status: 500, body: { statusText: 'The picture could not be changed.' } });
+        expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('out of memory'));
+        expect(fs.readdirSync(mockDir)).toEqual([]);
     });
 });
 
