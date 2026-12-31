@@ -78,6 +78,8 @@ describe('F3 — docs.read returns the stored page body', () => {
         expect(out.cut).toBe(true);
         const whole = mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Just fits', content: { html: `<p>${long.slice(0, 40000)}</p>` } });
         expect(await read(whole._id)).not.toHaveProperty('cut');
+        const emoji = mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Ends in an emoji', content: { html: `<p>${'x'.repeat(39999)}😀 more</p>` } });
+        expect((await read(emoji._id)).text).toBe('x'.repeat(39999));
     });
 
     it('reads html with text outside any tag without showing the tags in it', async () => {

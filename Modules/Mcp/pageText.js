@@ -15,7 +15,8 @@ const pageText = ({ content, rawText }) => {
 /* `cut` tells an agent that the doc goes on, so it does not write the part it was shown back as the whole. */
 const shownText = (page) => {
     const text = pageText(page);
-    return { text: text.slice(0, PAGE_TEXT_MAX), ...(text.length > PAGE_TEXT_MAX ? { cut: true } : {}) };
+    // The cut can fall inside a character of two units, such as an emoji.
+    return { text: text.slice(0, PAGE_TEXT_MAX).replace(/[\ud800-\udbff]$/, ''), ...(text.length > PAGE_TEXT_MAX ? { cut: true } : {}) };
 };
 
 module.exports = { shownText };
