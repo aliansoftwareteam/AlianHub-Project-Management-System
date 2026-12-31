@@ -31,4 +31,4 @@ None.
 - Full backend run: 1,342 of 1,357 suites pass. The 8 suites that fail on the base commit on this PC fail the same 17 tests. Seven more timed out while the machine was busy and pass when run alone (132 tests).
 - Frame probe: 120 frames a second over 15 s, the screen's refresh rate, with six agents playing a recorded job (481 steps); slowest frame 33 ms.
 - Pictures: 46 pictures of every window with no console errors, two clips (the team at work and the tray during a made-up job) and a still sheet of every shape and state. They are saved outside the repo and were sent to Harmit.
-- Commits: `87a91a937` the face, `5b85f46f9` the main window, `de1f7640c` the tray and the pop-up, `bfa0be84f` the tests, then the docs. Each was tested on its own.
+- Commits: `536483eee` the face, `4a7b5c662` the main window, `75d20a1b5` the tray and the pop-up, `2653b96fc` the tests, then the docs. Each was tested on its own.

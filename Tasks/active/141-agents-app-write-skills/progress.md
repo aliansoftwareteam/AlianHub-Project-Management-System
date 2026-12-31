@@ -25,11 +25,11 @@ None.
 
 ### 2026-12-25
 - Harmit: "Build it". Moved the task to active.
-- Server: words skills, with their limits, key, secret check, approval, audit and the PC-only rule (9f52d3290). A skill change reaches the web and the app at once (46a456e74).
-- App: the Skills page, with New skill on the page and in Edit, Change and Retire (c7448f42a).
-- Web: the "Words · runs on the PC" tag, the short editor, the choice on New skill, the PC-only line on an agent's Skills tab, and an Inbox approval that opens the skill (5a0e2b5b5).
-- Picturing the real app found four small faults, fixed with tests (23ad6f6e3): Save showed the old words for a moment; Retire showed the next skill while the retired one was still listed; a skill's panel kept the form's scroll; faces of agents without the skill were dimmed.
-- The full test run found the agent manifest test still expecting the shape from before `form`. Updated, with a new test for a words skill (fc3c9aa51).
+- Server: words skills, with their limits, key, secret check, approval, audit and the PC-only rule (44696c516). A skill change reaches the web and the app at once (e520e3966).
+- App: the Skills page, with New skill on the page and in Edit, Change and Retire (40c2e5d8e).
+- Web: the "Words · runs on the PC" tag, the short editor, the choice on New skill, the PC-only line on an agent's Skills tab, and an Inbox approval that opens the skill (874fc9e4c).
+- Picturing the real app found four small faults, fixed with tests (c3d242c6a): Save showed the old words for a moment; Retire showed the next skill while the retired one was still listed; a skill's panel kept the form's scroll; faces of agents without the skill were dimmed.
+- The full test run found the agent manifest test still expecting the shape from before `form`. Updated, with a new test for a words skill (6ea43e0a6).
 - Two-way check on the demo: the skill written in the app shows in AlianHub's library; approving a waiting skill in AlianHub moves it in the app at once.
 - Checks:
   - App: 43 suites, 596 tests pass. App lint is clean.

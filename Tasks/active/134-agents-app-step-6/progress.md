@@ -18,7 +18,7 @@
 - 2026-12-21: Server half committed (`4daa19b96`).
 - 2026-12-21: App half committed (`8dc20c88a`), help page (`6fd22df50`).
 - 2026-12-21: Real-job check passed all seven cases with 8 haiku jobs; no bug found. Job file checks moved next to the recordings (`394365226`). PROOFS.md committed (`501403154`).
-- 2026-12-21: The five open proofs (5.6, 7.2, 8.3, 8.5, 18.3) checked with tests and 3 haiku jobs; no bug found (`3acd72829` to `92fc0a5f6`).
+- 2026-12-21: The five open proofs (5.6, 7.2, 8.3, 8.5, 18.3) checked with tests and 3 haiku jobs; no bug found (`3acd72829` to `e2544565e`).
 - 2026-12-21: Full suite on `6fd22df50`: only base-commit failures and two native crashes.
 
 Last step: report written and committed.

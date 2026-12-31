@@ -8,8 +8,7 @@ What has to go live before people can use the desktop app with your AlianHub ser
 
 ## 1. Decide before the pull request
 
-- **Two commit messages.** The pull request check refuses `16ce6e41f` and `c1ff91700`, because their subject starts with a capital letter. The check stays red until they are reworded.
-- **The public help page.** `docs-site/ai/alianhub-agents.md` goes live by itself when the code reaches `main`, and it describes an installer that nobody can download yet. To hold it back, remove the page and its links in `docs-site/ai/index.md` and `docs-site/.vitepress/config.mjs`.
+**The public help page.** `docs-site/ai/alianhub-agents.md` goes live by itself when the code reaches `main`, and it describes an installer that nobody can download yet. To hold it back, remove the page and its links in `docs-site/ai/index.md` and `docs-site/.vitepress/config.mjs`.
 
 ## 2. Pull request into `staging`
 

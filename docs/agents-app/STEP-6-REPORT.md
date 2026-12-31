@@ -84,7 +84,7 @@ The real-job check passed all seven cases with 8 real Claude jobs, and 3 more cl
 
 `docs/agents-app/PROOFS.md`: every proof in the PRD, from steps 1 to 6, with how it was checked (a real job, a test or a simulation) and where.
 
-**The five proofs that were still open are now checked** (`3acd72829` to `92fc0a5f6`). They used 3 more real haiku jobs and found no bug:
+**The five proofs that were still open are now checked** (`3acd72829` to `e2544565e`). They used 3 more real haiku jobs and found no bug:
 
 | Proof | How it was checked | Result |
 | --- | --- | --- |
