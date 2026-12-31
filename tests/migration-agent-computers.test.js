@@ -9,7 +9,7 @@ const createSchema = require('../utils/mongo-handler/createSchema');
 const { schema } = require('../utils/mongo-handler/schema');
 const { checkType, tableType } = require('../utils/mongo-handler/mongoQueries');
 
-const ID = '092-agent-computers';
+const ID = '095-agent-computers';
 const migration = require(`../migrations/${ID}`);
 
 const INSTALL_INDEX = { name: 'ownerId_1_installId_1', key: { ownerId: 1, installId: 1 }, unique: true };
@@ -46,15 +46,15 @@ describe('the agent computers collection', () => {
 });
 
 describe(`migration ${ID}`, () => {
-    test('is listed after 091', () => {
+    test('is listed after 094', () => {
         const ids = listMigrations().map((m) => m.id);
-        expect(ids.indexOf(ID)).toBeGreaterThan(ids.indexOf('091-retire-outlook-connector'));
+        expect(ids.indexOf(ID)).toBeGreaterThan(ids.indexOf('094-archive-completed-sprints'));
     });
 
     test('builds the index in every workspace', async () => {
         await migration.up(contextFor(tenants(), ['c1', 'c2']));
-        expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('092 c1'));
-        expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('092 c2'));
+        expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('095 c1'));
+        expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('095 c2'));
     });
 
     test('fails loudly when the index is missing after createIndexes', async () => {

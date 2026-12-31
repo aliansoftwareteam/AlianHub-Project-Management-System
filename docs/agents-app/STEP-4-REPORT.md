@@ -65,7 +65,7 @@ What it shows:
 
 ### Server (F7, F14) — `e7717435b`, `befd81310`
 
-- **`agent_teams` collection**, registered in every place and with migration `093-agent-teams.js`: name, owner, lead, 1–5 helpers in order, folder name, visibility, soft delete.
+- **`agent_teams` collection**, registered in every place and with migration `096-agent-teams.js`: name, owner, lead, 1–5 helpers in order, folder name, visibility, soft delete.
 - **Routes under `/api/v2/agents`:** `GET/POST/PUT/DELETE /teams`, for the owner only.
   - The lead and helpers must be computer agents the person may use.
   - An agent may be in several teams.

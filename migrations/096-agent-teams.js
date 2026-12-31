@@ -2,7 +2,7 @@
  * were made, and the teams an agent leads or helps in, which every job for a computer agent asks. createIndexes, not
  * syncIndexes, which would drop any index the schema does not declare. */
 
-const ID = '093-agent-teams';
+const ID = '096-agent-teams';
 
 const hasIndex = (indexes, key) => indexes.some((index) => index && index.key && Object.keys(key).every((field) => index.key[field] === key[field]));
 
@@ -22,7 +22,7 @@ module.exports = {
     async up(ctx) {
         await ctx.forEachCompany(async (companyId) => {
             const names = await indexCompany(ctx, companyId);
-            ctx.logger.info(`[migrations] 093 ${companyId}: ${JSON.stringify(names)}`);
+            ctx.logger.info(`[migrations] 096 ${companyId}: ${JSON.stringify(names)}`);
             return names;
         });
     },

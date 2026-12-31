@@ -188,7 +188,7 @@ Every attempt ran twice. The first time is against the hook's `decide()` directl
 
 ### F2 — PCs on the server
 
-- **Data:** collection `agent_computers` (`SCHEMA_TYPE.AGENT_COMPUTERS`, in all five places). Unique index on owner + install id; migration `092-agent-computers.js`.
+- **Data:** collection `agent_computers` (`SCHEMA_TYPE.AGENT_COMPUTERS`, in all five places). Unique index on owner + install id; migration `095-agent-computers.js`.
 - **Routes under `/api/v2/agents/computers`:**
   - `POST`: register or find again;
   - `GET`: own PCs, `online` within 90 s by the server's clock;

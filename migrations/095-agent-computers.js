@@ -2,7 +2,7 @@
  * that keeps one record per installed app, which a racing second registration relies on. createIndexes, not
  * syncIndexes, which would drop any index the schema does not declare. */
 
-const ID = '092-agent-computers';
+const ID = '095-agent-computers';
 
 async function indexCompany(ctx, companyId) {
     const type = ctx.SCHEMA_TYPE.AGENT_COMPUTERS;
@@ -20,7 +20,7 @@ module.exports = {
     async up(ctx) {
         await ctx.forEachCompany(async (companyId) => {
             const names = await indexCompany(ctx, companyId);
-            ctx.logger.info(`[migrations] 092 ${companyId}: ${JSON.stringify(names)}`);
+            ctx.logger.info(`[migrations] 095 ${companyId}: ${JSON.stringify(names)}`);
             return names;
         });
     },

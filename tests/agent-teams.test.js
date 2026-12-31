@@ -116,10 +116,10 @@ describe('the agent teams collection', () => {
         expect(createSchema.agentTeamsSchema.indexes().map(([key]) => key)).toEqual(expect.arrayContaining([{ ownerId: 1, deletedAt: 1, createdAt: 1 }, { leadId: 1, deletedAt: 1 }, { helperIds: 1, deletedAt: 1 }]));
     });
 
-    test('migration 093 is listed after 092, builds the indexes in every workspace and fails loudly without them', async () => {
-        const migration = require('../migrations/093-agent-teams');
+    test('migration 096 is listed after 095, builds the indexes in every workspace and fails loudly without them', async () => {
+        const migration = require('../migrations/096-agent-teams');
         const ids = listMigrations().map((m) => m.id);
-        expect(ids.indexOf('093-agent-teams')).toBeGreaterThan(ids.indexOf('092-agent-computers'));
+        expect(ids.indexOf('096-agent-teams')).toBeGreaterThan(ids.indexOf('095-agent-computers'));
         const tenants = (built) => ({
             crud: async (companyId, q, method) => (method === 'listIndexes' ? built : undefined),
         });
@@ -127,7 +127,7 @@ describe('the agent teams collection', () => {
         const built = createSchema.agentTeamsSchema.indexes().map(([key], n) => ({ name: `i${n}`, key }));
         const ctx = (db) => buildContext({ MongoDbCrudOpration: db.crud, SCHEMA_TYPE, logger, listCompanies: async () => [{ _id: 'c1' }, { _id: 'c2' }] });
         await migration.up(ctx(tenants(built)));
-        expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('093 c2'));
+        expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('096 c2'));
         await expect(migration.indexCompany(ctx(tenants([])), 'c1')).rejects.toThrow(/agent_teams indexes missing/);
     });
 });
