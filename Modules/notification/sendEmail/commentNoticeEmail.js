@@ -1,4 +1,5 @@
 const config = require('../../../Config/config');
+const { productName } = require('../../../Config/brand');
 const {
     Notification_key: { COMMENT_REPLY, COMMENT_ASSIGNED, DOC_COMMENT_MENTION, DOC_COMMENT_REPLY, DOC_COMMENT_ASSIGNED },
     TemplateType,
@@ -83,7 +84,7 @@ const commentNoticeEmail = ({ notification = {}, projects = [], tasks = [] }) =>
         action_url: place.link,
         action_label: OPEN_COMMENT,
     });
-    return { subject: subjectText(`${config.APP_NAME} - ${headline}`), html };
+    return { subject: subjectText(`${productName()} - ${headline}`), html };
 };
 
 module.exports = { COMMENT_NOTICE_TEXT, isCommentNotice, commentLink, docCommentLink, commentNoticeEmail };

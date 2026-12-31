@@ -32,6 +32,8 @@ const ALWAYS_PRECACHED = /^(?:fonts|icons)\//;
 const PRECACHED_FILES = ['index.html', 'manifest.webmanifest'];
 const KEPT_ON_FIRST_USE = /^(?:js|css|img)\//;
 const NEVER_HELD = /\.(?:map|txt)$/i;
+// Config/shellPage.js puts this instance's own name in it, which can change without a new build.
+const SET_BY_INSTANCE = /^\/manifest\.webmanifest$/;
 
 const hasHeader = (headers, name) => {
     if (!headers) return false;
@@ -113,7 +115,7 @@ const isStorable = (path, response) => {
 
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
-        SHELL_CACHE_PREFIX, RUNTIME_CACHE, SHELL_DOCUMENT, SHELL_PATHS, WORKER_PATH, WITHDRAWN_HEADER, WITHDRAWN_VALUE, MESSAGE, ROUTE, RESERVED_SEGMENTS, CREDENTIAL_HEADERS,
+        SHELL_CACHE_PREFIX, RUNTIME_CACHE, SHELL_DOCUMENT, SHELL_PATHS, WORKER_PATH, WITHDRAWN_HEADER, WITHDRAWN_VALUE, MESSAGE, ROUTE, RESERVED_SEGMENTS, CREDENTIAL_HEADERS, SET_BY_INSTANCE,
         reasonToStayOut, routeFor, shellAssetsOf, isShellCache, isStorable,
     };
 }

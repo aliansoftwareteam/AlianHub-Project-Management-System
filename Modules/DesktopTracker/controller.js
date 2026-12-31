@@ -10,7 +10,8 @@ const { trackerAccess, trackerOnInstance } = require('./access');
 const { seatHolderIds } = require('./trackerSeats');
 const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
 const { latestRelease } = require('./feed');
-const { buildHandshake, readProductName, minTrackerVersion, isManaged, canonicalUrl } = require('./handshake');
+const { productName } = require('../../Config/brand');
+const { buildHandshake, minTrackerVersion, isManaged, canonicalUrl } = require('./handshake');
 const { portalUrl } = require('../../Config/hostingMode');
 
 const HANDSHAKE_KEY = 'tracker:handshake';
@@ -21,11 +22,10 @@ exports.handshake = async (req, res) => {
     try {
         let payload = myCache.get(HANDSHAKE_KEY);
         if (!payload) {
-            const [name, enabled] = await Promise.all([readProductName(), trackerOnInstance()]);
             payload = buildHandshake({
                 version: buildInfo.get().version,
-                name: name || process.env.APP_NAME,
-                enabled,
+                name: productName(),
+                enabled: await trackerOnInstance(),
                 minVersion: minTrackerVersion(),
                 managed: isManaged(),
             });

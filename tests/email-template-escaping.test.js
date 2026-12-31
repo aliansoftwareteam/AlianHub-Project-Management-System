@@ -226,7 +226,7 @@ describe('comment notice subjects', () => {
             notificationOf('comment_reply', { User_Employee_Name: `Priya\n${MENTION}` }),
             { task: { TaskName: 'Fix &lt;i&gt;totals&lt;/i&gt;\r\n &amp; tax' } },
         ));
-        expect(subject).toBe('AlianHub - Priya @Sam Lee replied to a comment on BIL-42 Fix <i>totals</i> & tax');
+        expect(subject).toBe('Alian Hub - Priya @Sam Lee replied to a comment on BIL-42 Fix <i>totals</i> & tax');
         expect(subject).not.toMatch(/&(lt|gt|amp|quot);|<b class|[\r\n]/);
     });
 });

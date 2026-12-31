@@ -1,24 +1,17 @@
-const fs = require('fs');
-const path = require('path');
-var brandSettings = null; 
 const { APIURL } = require('../../Config/config');
+const { productName } = require('../../Config/brand');
 const { escapeHtml, textHtml, subjectText } = require('./emailText');
-const filePath = path.join(__dirname, '../../brandSettings.json');
 
 /* `lead` replaces the opening sentence; without it the mail says the password expired. */
 const sendEmailPasswordExpiredMail = function(email, link, brandName='', { lead = 'Your password has expired, and your account requires a new password to continue.' } = {}){
-    if (fs.existsSync(filePath)) {
-        const fileContent = fs.readFileSync(filePath, 'utf-8');
-        brandSettings = fileContent ? JSON.parse(fileContent) : null;
-    }
-    brandName = brandName == '' ? (`${brandSettings && brandSettings.productName ? brandSettings.productName : (`${process.env.APP_NAME ? process.env.APP_NAME : 'Alian Hub'}`)}`): brandName
+    brandName = brandName || productName();
     const imageUrl = APIURL + "api/v1/getlogo?key=logo&type=emailTemplateLogo" || 'https://firebasestorage.googleapis.com/v0/b/alianerphubdev.appspot.com/o/beta_logo.png?alt=media&token=7f601008-28eb-4fd9-a62a-3ef577fa4bd0';
     return {
   subject: subjectText(`Set New Password | ${brandName}`),
   mail: `<head>
         <meta charset="utf-8">
         <meta http-equiv="x-ua-compatible" content="ie=edge">
-        <title>Aftom</title>
+        <title>${textHtml(brandName)}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style type="text/css">
             @media screen {

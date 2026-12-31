@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { CATALOG, OWNERS, byKey, describeSettings, platformOwnedKeys, validateSettings } = require('../Modules/Instance/settingsCatalog');
 const { applyEnvMap, isSet } = require('./applyEnv');
 const hostingMode = require('./hostingMode');
+const { productName } = require('./brand');
 
 const DOC_ID = 'instance';
 const ENC_PREFIX = 'enc:v1:';
@@ -218,7 +219,7 @@ function publicConfig() {
     const { version } = require('./buildInfo').get();
     return {
         version,
-        appName: env('APP_NAME') || 'AlianHub',
+        appName: productName(),
         webUrl: env('WEBURL'),
         storageType: env('STORAGE_TYPE') || 'server',
         agentSessions: require('../Modules/AgentSessions/config').isOn(process.env),

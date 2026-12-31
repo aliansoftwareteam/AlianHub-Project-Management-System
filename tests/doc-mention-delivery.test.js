@@ -61,7 +61,7 @@ describe('the doc mention email', () => {
     it('names who mentioned the reader and the doc', async () => {
         await sendEmailHandlerSingle({ notification: noticeOf(), companies: [], projects: [], tasks: [], comments: [] });
         const { subject, html, to } = sentMail();
-        expect(subject).toBe('AlianHub - Priya Shah mentioned you in Launch plan');
+        expect(subject).toBe('Alian Hub - Priya Shah mentioned you in Launch plan');
         expect(to).toEqual(['receiver@example.test']);
         expect(html).toContain('Can @Ann check the totals?');
         expect(html).toContain(`href="https://hub.example.test/#/${ids.company}/pages/${ids.page}"`);
