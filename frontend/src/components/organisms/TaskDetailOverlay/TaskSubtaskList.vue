@@ -36,9 +36,7 @@
                 </span>
                 <span class="ah-subtasks__hours ah-mono">{{ hours(sub.totalEstimatedTime) }}</span>
             </div>
-            <button v-if="notLoaded" type="button" class="ah-subtasks__more" :disabled="loadingMore" @click="$emit('load-more')">
-                {{ loadingMore ? $t('List.loading_more') : $t('List.load_more', { n: notLoaded }) }}
-            </button>
+            <LoadMoreSubtasks v-if="notLoaded" class="ah-subtasks__more" :left="notLoaded" :load="loadMore" />
             <div v-if="!subtasks.length && !creating" class="ah-empty ah-subtasks__empty">
                 {{ canCreate ? $t('TaskPanel.no_subtasks_hint') : $t('Projects.no_sub_tasks_found') }}
             </div>
@@ -71,6 +69,7 @@ import { useToast } from "vue-toast-notification";
 import { useI18n } from "vue-i18n";
 import Skelaton from "@/components/atom/Skelaton/Skelaton.vue";
 import CreateTask from "@/components/atom/CreateTask/CreateTask.vue";
+import LoadMoreSubtasks from "@/components/atom/LoadMoreSubtasks/LoadMoreSubtasks.vue";
 import AvatarImage from "@/components/atom/AvatarImage/AvatarImage.vue";
 import taskClass from "@/utils/TaskOperations";
 import { useCustomComposable, useGetterFunctions } from "@/composable";
@@ -88,10 +87,10 @@ const props = defineProps({
     subtasks: { type: Array, default: () => [] },
     /* { total, completed } on the server, when `subtasks` may be only the first of them. */
     counts: { type: Object, default: null },
-    loadingMore: { type: Boolean, default: false },
+    loadMore: { type: Function, default: () => {} },
     isMainSpinner: { type: Boolean, default: false }
 });
-const emit = defineEmits(["open", "rollup", "created", "load-more"]);
+const emit = defineEmits(["open", "rollup", "created"]);
 
 const { t } = useI18n();
 const $toast = useToast();

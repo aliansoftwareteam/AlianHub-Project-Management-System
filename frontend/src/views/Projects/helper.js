@@ -806,7 +806,7 @@ export function taskListHelper() {
     const project = inject('selectedProject');
     const epics = projectEpics();
     const permit = checkPermission("task.show_tasks",project?.value?.isGlobalPermission);
-    function getSprintTasks({projectId, sprintId, item, fetchNew = false, projectData ,indexName,parentId = '',groupType,resetTable,skip,firstPageOnly = false}) {
+    function getSprintTasks({projectId, sprintId, item, fetchNew = false, projectData ,indexName,parentId = '',groupType,resetTable,skip,firstPageOnly = false,moreSubtasks = false}) {
         return new Promise((resolve, reject) => {
             try {
                 if(permit === null && projectData.isGlobalPermission === false) {
@@ -844,7 +844,8 @@ export function taskListHelper() {
                         indexName: indexName,
                         parentId : parentId,
                         skip,
-                        firstPageOnly
+                        firstPageOnly,
+                        moreSubtasks
                     })
                     .then(() => {
                         resolve();

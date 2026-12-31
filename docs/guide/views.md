@@ -26,7 +26,7 @@ Tasks sit in rows. If the project has several lists, each list has a heading. Op
 - Change status, assignee, due date and priority right in the row.
 - Drag a row by its handle to put it in another place or another group. Dragging is off while a sort is on.
 - Tick the box beside tasks to change many at once. A bar shows how many are selected.
-- A group that has more tasks than fit shows **Load more**.
+- A group that has more tasks than fit shows **Load more**. A task with more than 35 subtasks shows it too, with the number left, in the List, Board, Table and the task panel.
 
 Good to know:
 

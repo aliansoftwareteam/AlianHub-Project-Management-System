@@ -26,7 +26,7 @@ import '@/services';
 import Store from '@/store/index';
 import BoardView from '@/views/Projects/Kanban/BoardView.vue';
 import { apiRequest, childReads, resetServer, server } from '../fakeTaskServer';
-import { PID, PROJECT, SPRINT, TODO_GROUP, fromSocket, readTable, seedStore, threeLevels, under } from '../threeLevelTasks';
+import { PID, PROJECT, SPRINT, TODO_GROUP, fromSocket, readTable, seedStore, threeLevels, under, withManySubtasks } from '../threeLevelTasks';
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en }, missingWarn: false, fallbackWarn: false });
 config.global.plugins = [i18n];
@@ -169,6 +169,25 @@ describe('a card and the subtasks under it', () => {
         await subRow('Child two').find('button.card-subtask__disclose').trigger('click');
         await settle();
         expect(subNames('Parent')).toEqual(['Child one', 'Child two', 'Early grandchild']);
+    });
+});
+
+describe('a card with more subtasks than it opens with', () => {
+    it('lists the first page and the number left, and reads the rest from the button', async () => {
+        resetServer(withManySubtasks(112));
+        await openBoard();
+        await toggleOf('Loner').trigger('click');
+        await settle();
+        const listed = () => cardOf('Loner').findAll('.card-subtask__name').length;
+        const more = () => cardOf('Loner').find('.card-subtask--more button');
+        expect(listed()).toBe(35);
+        expect(more().text()).toBe('Load more (77 left)');
+
+        await more().trigger('click');
+        await settle();
+        expect(listed()).toBe(112);
+        expect(more().exists()).toBe(false);
+        expect(openedTasks).not.toHaveBeenCalled();
     });
 });
 

@@ -492,6 +492,7 @@
     min-height: var(--hit-min);
     padding-left: calc(var(--row-indent) * var(--card-depth));
 }
+.kanban-board .card-subtask--more { padding-left: calc(var(--row-indent) * var(--card-depth) + var(--hit-min)); }
 .kanban-board .card-subtask__disclose {
     width: var(--hit-min);
     height: var(--hit-min);

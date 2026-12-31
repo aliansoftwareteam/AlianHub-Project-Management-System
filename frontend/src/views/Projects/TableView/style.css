@@ -212,6 +212,10 @@
     gap: var(--sp-2);
     padding-left: calc(var(--row-indent) * var(--tv2-depth));
 }
+.tv2__more {
+    padding: var(--cell-pad-y) calc(var(--tv2-pad-x) + var(--tv2-select-w) + var(--tv2-gap) + var(--row-indent) * var(--tv2-depth));
+    border-bottom: 1px solid var(--hairline);
+}
 /* Every row keeps the disclosure's room, so the names of a group line up. */
 .tv2__disclose {
     width: var(--hit-min);

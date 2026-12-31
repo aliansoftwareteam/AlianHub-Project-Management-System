@@ -17,6 +17,11 @@
             />
             <ListSubtaskRows v-if="depth < MAX_DEPTH" :parent="sub" :depth="depth + 1" />
         </template>
+        <div v-if="tree.leftOf(parent)" role="row" class="lv2__aria-row">
+            <div role="cell" class="lv2__more lv2__more--sub" :style="{ '--lv2-depth': depth }">
+                <LoadMoreSubtasks :left="tree.leftOf(parent)" :load="() => tree.loadMore(parent)" />
+            </div>
+        </div>
     </template>
     <div v-if="tree.subtaskFor.value === String(parent._id)" role="row" class="lv2__aria-row">
         <div role="cell" class="lv2__create lv2__create--sub" :style="{ '--lv2-depth': depth }">
@@ -36,6 +41,7 @@ import { inject } from "vue";
 import { MAX_DEPTH } from "@taskTreeRules";
 import ListRow from "./ListRow.vue";
 import CreateTask from "@/components/atom/CreateTask/CreateTask.vue";
+import LoadMoreSubtasks from "@/components/atom/LoadMoreSubtasks/LoadMoreSubtasks.vue";
 
 defineOptions({ name: "ListSubtaskRows" });
 

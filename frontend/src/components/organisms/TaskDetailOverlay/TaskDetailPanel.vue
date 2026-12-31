@@ -202,11 +202,10 @@
                         :project="projectData"
                         :subtasks="subTasks"
                         :counts="fetchedSubtaskCount"
-                        :loadingMore="loadingMoreSubtasks"
+                        :loadMore="loadMoreSubtasks"
                         :isMainSpinner="isSpinner"
                         @open="(sub) => openSubtask(sub)"
                         @created="loadTask"
-                        @load-more="loadMoreSubtasks"
                     />
                     <TaskDetailTab
                         v-else-if="activeTab === 'files' && task._id && projectData._id"
@@ -483,7 +482,6 @@ const { updateTaskByGroup } = useUpdateTasks(computed(() => ({ ...projectSlice()
 const subTasks = ref([]);
 const SUBTASK_STEP = 100;
 const subTaskLimit = ref(35);
-const loadingMoreSubtasks = ref(false);
 const fetchedSubtaskCount = ref(null);
 const isSpinner = ref(true);
 const relations = ref([]);
@@ -932,8 +930,7 @@ function indexSprintsAndFolders(id, sprintsResult, foldersResult) {
 
 function loadMoreSubtasks() {
     subTaskLimit.value += SUBTASK_STEP;
-    loadingMoreSubtasks.value = true;
-    loadTask().finally(() => { loadingMoreSubtasks.value = false; });
+    return loadTask();
 }
 
 function loadTask() {

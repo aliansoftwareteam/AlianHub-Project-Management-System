@@ -218,6 +218,8 @@ provide("tableGroupTree", {
     canSelect: canGroupSelect,
     select: selectRow,
     toggle: (task) => subtasks.toggle(task, props.data),
+    leftOf: (task) => subtasks.leftOf(task, props.data),
+    loadMore: (task) => subtasks.loadMore(task, props.data),
     open: (task) => emit("open", task)
 });
 

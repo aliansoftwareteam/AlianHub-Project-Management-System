@@ -16,12 +16,18 @@
             />
             <TableSubtaskRows v-if="depth < MAX_DEPTH" :parent="sub" :depth="depth + 1" />
         </template>
+        <div v-if="tree.leftOf(parent)" role="row" class="tv2__more" :style="{ '--tv2-depth': depth }">
+            <div role="cell">
+                <LoadMoreSubtasks :left="tree.leftOf(parent)" :load="() => tree.loadMore(parent)" />
+            </div>
+        </div>
     </template>
 </template>
 
 <script setup>
 import { inject } from "vue";
 import { MAX_DEPTH } from "@taskTreeRules";
+import LoadMoreSubtasks from "@/components/atom/LoadMoreSubtasks/LoadMoreSubtasks.vue";
 import TableRow from "./TableRow.vue";
 
 defineOptions({ name: "TableSubtaskRows" });
