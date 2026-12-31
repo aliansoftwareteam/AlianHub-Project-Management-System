@@ -22,22 +22,34 @@ const isApprovalStatus = (s) => APPROVAL_STATUSES.includes(String(s || ''));
 /* Only owner/admin may review (approve/reject/reopen) timesheets. */
 const canReview = ({ roleType } = {}) => isPrivileged(roleType);
 
+const BARE_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/* Normalise a value to local start-of-day Date (null if invalid). TIME-03.
+ * A bare YYYY-MM-DD is read as that calendar day: `new Date` reads it as UTC midnight,
+ * which west of UTC is still the evening before. */
+const startOfDay = (d) => {
+    if (d === null || d === undefined || d === '') return null;
+    const bare = typeof d === 'string' ? BARE_DAY.exec(d) : null;
+    if (bare) {
+        const [year, month, day] = bare.slice(1).map(Number);
+        const x = new Date(year, month - 1, day);
+        return x.getFullYear() === year && x.getMonth() === month - 1 && x.getDate() === day ? x : null;
+    }
+    const x = new Date(d);
+    if (Number.isNaN(x.getTime())) return null;
+    x.setHours(0, 0, 0, 0);
+    return x;
+};
+
 /* Parse + validate a submission period. Both bounds required; start <= end.
  * Both bounds are normalised to the START of their day so a given calendar
  * period always maps to the same stored value (stable identity for upsert /
  * status lookup). Returns { valid, reason, periodStart: Date, periodEnd: Date }. */
 const parsePeriod = ({ periodStart, periodEnd } = {}) => {
-    const toDay = (v) => {
-        if (v === null || v === undefined || v === '') return false;
-        const d = new Date(v);
-        if (Number.isNaN(d.getTime())) return false;
-        d.setHours(0, 0, 0, 0);
-        return d;
-    };
-    const start = toDay(periodStart);
-    if (start === false) return { valid: false, reason: 'A valid periodStart is required.' };
-    const end = toDay(periodEnd);
-    if (end === false) return { valid: false, reason: 'A valid periodEnd is required.' };
+    const start = startOfDay(periodStart);
+    if (!start) return { valid: false, reason: 'A valid periodStart is required.' };
+    const end = startOfDay(periodEnd);
+    if (!end) return { valid: false, reason: 'A valid periodEnd is required.' };
     if (start.getTime() > end.getTime()) {
         return { valid: false, reason: 'periodStart must be on or before periodEnd.' };
     }
@@ -89,15 +101,6 @@ const validateReason = (reason) => {
     if (!reason || !String(reason).trim()) return { valid: false, reason: 'A rejection reason is required.' };
     if (String(reason).length > MAX_REASON_LENGTH) return { valid: false, reason: `reason must be ${MAX_REASON_LENGTH} characters or fewer.` };
     return { valid: true, reason: '' };
-};
-
-/* Normalise a value to local start-of-day Date (null if invalid). TIME-03. */
-const startOfDay = (d) => {
-    if (d === null || d === undefined || d === '') return null;
-    const x = new Date(d);
-    if (Number.isNaN(x.getTime())) return null;
-    x.setHours(0, 0, 0, 0);
-    return x;
 };
 
 /* TIME-03 — does an approved period [periodStart, periodEnd] cover `date`?
