@@ -8,11 +8,11 @@
 - [x] Texts and translations
 - [x] Unit tests, and a browser test in a workspace of its own
 - [x] Looked at on desktop, on a 390 px phone, in dark mode, in Simple mode and as a member
-- [ ] Reviewed and merged into staging
+- [x] Merged into staging: [PR 1935](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/pull/1935), build 15.5.0-beta.3
 
 ## Last step
 
-Pull request into `staging` opened; waiting for review.
+Merged into `staging` on 2026-12-31.
 
 ## Blockers
 

@@ -16,6 +16,7 @@
   - [x] 3.3 Capacity kept in the commitment at the start, and one line in both sprint reports
   - [x] 3.4 User guide: "Check that a sprint fits"
 - [x] R14 (planning screen): `SprintCapacityChip` on the sprint cards of `BacklogView.vue`, opening the same panel. On branch `feat/sprint-capacity-planning`, which stands on task 131's branch and is merged after it
+- [x] Merged into staging on 2026-12-31: [PR 1924](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/pull/1924), build 15.5.0-beta.4
 
 ## Notes
 
