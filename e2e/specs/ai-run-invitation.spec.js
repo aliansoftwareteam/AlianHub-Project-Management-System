@@ -36,6 +36,17 @@ const signInWithNoWorkspace = async (page, email) => {
     await expect(nameYourWorkspace(page)).toBeVisible();
 };
 
+/* Joining renews the session and reloads the page. A request the screen before it still has open is refused on the old
+ * session, so that screen finishes first, and the screen to check is the one after the reload. */
+const joinWhileSignedIn = async (page, join) => {
+    await firstScreenSettled(page);
+    const answers = watchApiAnswers(page);
+    const reloaded = page.waitForEvent('load');
+    await join();
+    await reloaded;
+    return answers;
+};
+
 const joinedWorkspaceOpens = async (page, state, answers) => {
     await expect(page).toHaveURL(new RegExp(`#/${state.companyId}/welcome/connect-ai`));
     await expect(page.getByRole('heading', { level: 1, name: 'Connect your AI' })).toBeVisible();
@@ -72,14 +83,8 @@ test.describe('joining by invitation', () => {
         await page.goto(invitationPath(state.companyId, invited.invitation));
         await expect(page.getByRole('heading', { name: 'Accept your invitation' })).toBeVisible();
 
-        const answers = watchApiAnswers(page);
-        await page.getByRole('button', { name: 'Accept invitation' }).click();
-        await expect(page).toHaveURL(new RegExp(`#/${state.companyId}/welcome/connect-ai`));
-        await expect(page.getByRole('heading', { level: 1, name: 'Connect your AI' })).toBeVisible();
-        await firstScreenSettled(page);
-
-        expect(answers.answered).toBeGreaterThan(0);
-        expect(answers.refused).toEqual([]);
+        const answers = await joinWhileSignedIn(page, () => page.getByRole('button', { name: 'Accept invitation' }).click());
+        await joinedWorkspaceOpens(page, state, answers);
     });
 
     test('following the mailed link while signed in opens the workspace with no refused request', async ({ page, state, loginAs }) => {
@@ -88,8 +93,7 @@ test.describe('joining by invitation', () => {
         await signInThroughForm(page, { email: invited.email, password: PASSWORD, companyId: invited.ownCompanyId });
         await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
 
-        const answers = watchApiAnswers(page);
-        await page.goto(mailedInvitationPath({ userId: invited.userId, companyId: state.companyId, invitation: invited.invitation }));
+        const answers = await joinWhileSignedIn(page, () => page.goto(mailedInvitationPath({ userId: invited.userId, companyId: state.companyId, invitation: invited.invitation })));
         await page.waitForURL(new RegExp(`#/${state.companyId}(/|\\?|$)`));
         await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
         await firstScreenSettled(page);
@@ -133,8 +137,7 @@ test.describe('joining by invitation with an account and no workspace', () => {
         await expect(nameYourWorkspace(page)).toHaveCount(0);
         await expect(page).toHaveURL(/#\/invitation\?/);
 
-        const answers = watchApiAnswers(page);
-        await page.getByRole('button', { name: 'Accept invitation' }).click();
+        const answers = await joinWhileSignedIn(page, () => page.getByRole('button', { name: 'Accept invitation' }).click());
         await joinedWorkspaceOpens(page, state, answers);
         // The welcome page hides the rail; past it, the person is on the joined workspace's Home.
         await page.getByRole('button', { name: 'Skip for now' }).click();
@@ -160,8 +163,7 @@ test.describe('joining by invitation with an account and no workspace', () => {
 
         await signInWithNoWorkspace(page, invited.email);
 
-        const answers = watchApiAnswers(page);
-        await page.goto(mailedInvitationPath({ userId: invited.userId, companyId: state.companyId, invitation: invited.invitation }));
+        const answers = await joinWhileSignedIn(page, () => page.goto(mailedInvitationPath({ userId: invited.userId, companyId: state.companyId, invitation: invited.invitation })));
         await page.waitForURL(new RegExp(`#/${state.companyId}(/|\\?|$)`));
         await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
         await firstScreenSettled(page);
