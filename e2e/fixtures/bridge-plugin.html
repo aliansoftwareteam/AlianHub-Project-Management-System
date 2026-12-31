@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Bridge test plugin</title>
+</head>
+<body>
+    <h1>Bridge test plugin</h1>
+    <dl>
+        <dt>Context</dt><dd id="context">waiting</dd>
+        <dt>Projects</dt><dd id="projects">waiting</dd>
+        <dt>Users</dt><dd id="users">waiting</dd>
+    </dl>
+    <script>
+        // A minimal app plugin: waits for init, then reads through the host with alianhub:v1:api.
+        // ?projects=<id>,<id> names the projects it asks for.
+        const pending = new Map();
+        let host = null;
+        let nextId = 1;
+
+        const show = (id, text) => { document.getElementById(id).textContent = text; };
+
+        function call(method, args) {
+            const requestId = `r${nextId++}`;
+            return new Promise((resolve, reject) => {
+                pending.set(requestId, { resolve, reject });
+                window.parent.postMessage({ type: 'alianhub:v1:api', payload: { requestId, method, args } }, host);
+            });
+        }
+
+        window.addEventListener('message', (event) => {
+            if (event.source !== window.parent) return;
+            const { type, payload } = event.data || {};
+            if (type === 'alianhub:v1:init' && !host) {
+                host = event.origin;
+                show('context', [payload.pluginId, payload.locale, payload.theme, payload.userId ? 'signed-in' : 'anonymous'].join(' '));
+                const ids = (new URLSearchParams(location.search).get('projects') || '').split(',').filter(Boolean);
+                call('getProjects', { filter: { _id: ids } })
+                    .then((list) => show('projects', list.map((p) => p.ProjectName).sort().join(', ') || 'none'))
+                    .catch((error) => show('projects', `error ${error.code}`));
+                call('getUsers')
+                    .then((list) => show('users', `${list.length} users`))
+                    .catch((error) => show('users', `error ${error.code}`));
+                window.parent.postMessage({ type: 'alianhub:v1:resize', payload: { height: 320 } }, host);
+            } else if (type === 'alianhub:v1:api-response' && event.origin === host) {
+                const waiting = pending.get(payload.requestId);
+                if (!waiting) return;
+                pending.delete(payload.requestId);
+                if (payload.error) waiting.reject(payload.error);
+                else waiting.resolve(payload.result);
+            }
+        });
+    </script>
+</body>
+</html>

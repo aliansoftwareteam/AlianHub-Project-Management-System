@@ -9,6 +9,15 @@ export default [
         component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/MarketplacePage.vue'),
     },
     {
+        path: '/:cid/marketplace/category/:category',
+        name: 'MarketplaceCategory',
+        meta: {
+            titleKey: "Marketplace.title",
+            requiresAuth: true
+        },
+        component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/MarketplacePage.vue'),
+    },
+    {
         path: '/:cid/marketplace/:pluginId',
         name: 'PluginDetail',
         meta: {
@@ -26,6 +35,15 @@ export default [
         },
         component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/ProjectPluginToggle.vue'),
         props: true,
+    },
+    {
+        path: '/:cid/apps',
+        name: 'Apps',
+        meta: {
+            titleKey: "Marketplace.apps",
+            requiresAuth: true
+        },
+        component: () => import(/* webpackChunkName: "Marketplace" */ '@/views/Marketplace/AppsPage.vue'),
     },
     {
         path: '/:cid/app/:pluginId',

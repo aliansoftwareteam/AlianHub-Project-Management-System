@@ -134,6 +134,8 @@ const schema = {
             type: Number,
             required: false,
         },
+        // The task's place in its list on the planning screen (Modules/Sprints/planning.js); one without it comes last.
+        planIndex: { type: Number, required: false },
         'queueListArray': {
             type: Array,
             required: false,
@@ -5451,6 +5453,12 @@ const schema = {
             default: '',
             required: false
         },
+        // { people: [{ userId, hoursPerDay }] }; hoursPerDay null means the person's own hours.
+        capacity: {
+            type: Object,
+            default: {},
+            required: false
+        },
         // Snapshot taken once, when the sprint starts: { points, tasks, minutes, at }.
         // Without it "committed vs completed" is a tautology and scope added
         // mid-sprint is invisible.
@@ -5955,7 +5963,12 @@ const schema = {
         settingsPanel: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
         widgets: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
         hooks: { type: [String], required: false, default: [] },
+        webhookUrl: { type: String, required: false, default: '' },
+        // Sealed with utils/secretField; never leaves the server except through the admin's reveal.
+        webhookSecret: { type: String, required: false },
         appUrl: { type: String, required: false, default: '' },
+        previousVersion: { type: String, required: false },
+        updatedAt: { type: Date, required: false },
     },
     pluginSettings: {
         pluginId: { type: String, required: true },
@@ -5963,11 +5976,30 @@ const schema = {
         enabled: { type: Boolean, required: true, default: true },
         config: { type: mongoose.Schema.Types.Mixed, required: false, default: {} },
     },
+    pluginHookLogs: {
+        pluginId: { type: String, required: true },
+        deliveryId: { type: String, required: true },
+        event: { type: String, required: true },
+        attempt: { type: Number, required: true },
+        success: { type: Boolean, required: true },
+        statusCode: { type: Number, required: false },
+        durationMs: { type: Number, required: false },
+        error: { type: String, required: false },
+    },
+    pluginData: {
+        pluginId: { type: String, required: true },
+        scope: { type: String, required: true, enum: ['company', 'user'] },
+        userId: { type: String, required: false, default: '' },
+        key: { type: String, required: true },
+        json: { type: String, required: true },
+        size: { type: Number, required: true },
+    },
     pluginRegistry: {
         pluginId: { type: String, required: true },
         name: { type: String, required: true },
         description: { type: String, required: false, default: '' },
         author: { type: String, required: false, default: '' },
+        authorUrl: { type: String, required: false, default: '' },
         icon: { type: String, required: false, default: '' },
         category: { type: String, required: false, default: 'other' },
         pluginType: { type: String, required: false, default: 'feature', enum: ['feature', 'app'] },
@@ -5979,8 +6011,15 @@ const schema = {
         projectToggle: { type: Boolean, required: false, default: false },
         featured: { type: Boolean, required: false, default: false },
         tags: { type: [String], required: false, default: [] },
+        screenshots: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
+        releasedAt: { type: String, required: false, default: '' },
         hooks: { type: [String], required: false, default: [] },
+        webhookUrl: { type: String, required: false, default: '' },
         appUrl: { type: String, required: false, default: '' },
+        sidebar: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
+        settingsPanel: { type: mongoose.Schema.Types.Mixed, required: false, default: null },
+        widgets: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
+        changelog: { type: [mongoose.Schema.Types.Mixed], required: false, default: [] },
     },
     system: {
         _id: { type: String, required: true },

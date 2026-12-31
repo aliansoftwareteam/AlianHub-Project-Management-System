@@ -302,6 +302,7 @@ const ACTIONS = Object.freeze({
     'intake.review': 'Review what a form sent in',
     'sprint.scrum': 'Make a list a sprint',
     'sprint.start': 'Start a sprint',
+    'sprint.capacity': 'Set the team and hours of a list',
     'sprint.complete': 'Complete a sprint',
     'sprint.create': 'Create a list',
     'sprint.update': 'Edit a list',

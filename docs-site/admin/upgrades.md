@@ -91,6 +91,11 @@ Releases that turned on "connect your AI app" by default keep it off on installs
 
 Releases with connectors move members' Google Calendar connections onto the Google connector, remove the per-person Google Drive and Dropbox settings, retire the Slack workspace bot, and move **App connections** into the **GitHub** section of **Integrations**. `CONNECTORS=google_calendar` no longer switches anything on: name `google`. After the upgrade, uninstall the old Slack bot app in Slack. See [Connectors setup](./connectors#upgrading-from-the-older-paths).
 
+## Upgrade note: 15.3.0
+
+- **Completed sprints are archived.** Completing a sprint now archives its list, and migration `094-archive-completed-sprints` does the same for the sprints completed before the upgrade. Their tasks are not changed. Find them under **Completed sprints** on a project's Backlog tab, where a sprint can be restored to the project tree. Going back to an older version does not undo it.
+- **Every connector is offered when `CONNECTORS` is not set.** Before, none was. Set `CONNECTORS=off` in `.env` to keep them hidden. See [Connectors setup](./connectors).
+
 ## Version numbers
 
 AlianHub follows semantic versioning. Releases are cut from `main` by release-please and tagged `vMAJOR.MINOR.PATCH`; the changelog lists every change. A new major version (`15.0.0`) can need action from you; minor and patch releases should not.

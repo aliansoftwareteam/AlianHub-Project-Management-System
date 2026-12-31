@@ -7,7 +7,7 @@ import {
     depthOf,
     parentCandidateMatch,
     subtreeHeight,
-    treeRefusalReason
+    placeRefusalReason
 } from '@/views/Projects/composables/taskDepth';
 
 const root = { _id: 'r', isParentTask: true };
@@ -91,20 +91,21 @@ describe('a refusal from the task tree rules', () => {
     const refused = (code, statusText, status = 400) => ({ status: false, error: { response: { status, data: { status: false, statusText, code } } } });
 
     it('hands back the reason the server gave', () => {
-        expect(treeRefusalReason(refused('PARENT_AT_MAX_DEPTH', 'Subtasks nest three levels deep at most, and that parent is already on the third.')))
+        expect(placeRefusalReason(refused('PARENT_AT_MAX_DEPTH', 'Subtasks nest three levels deep at most, and that parent is already on the third.')))
             .toBe('Subtasks nest three levels deep at most, and that parent is already on the third.');
-        expect(treeRefusalReason(refused('PARENT_NOT_FOUND', 'The parent task was not found.', 404))).toBe('The parent task was not found.');
-        expect(treeRefusalReason(refused('SUBTREE_TOO_DEEP', 'Too deep.'))).toBe('Too deep.');
+        expect(placeRefusalReason(refused('PARENT_NOT_FOUND', 'The parent task was not found.', 404))).toBe('The parent task was not found.');
+        expect(placeRefusalReason(refused('SUBTREE_TOO_DEEP', 'Too deep.'))).toBe('Too deep.');
+        expect(placeRefusalReason(refused('SPRINT_IS_COMPLETED', 'That sprint is already completed.', 409))).toBe('That sprint is already completed.');
     });
 
     it('reads a bare request error the same way', () => {
-        expect(treeRefusalReason({ response: { data: { status: false, statusText: 'The parent task was not found.', code: 'PARENT_NOT_FOUND' } } })).toBe('The parent task was not found.');
+        expect(placeRefusalReason({ response: { data: { status: false, statusText: 'The parent task was not found.', code: 'PARENT_NOT_FOUND' } } })).toBe('The parent task was not found.');
     });
 
     it('stays empty for any other failure', () => {
-        expect(treeRefusalReason(refused(undefined, 'data must be an object.'))).toBe('');
-        expect(treeRefusalReason(refused('ATTACHMENT_KEY_NOT_OWN', 'Not yours.'))).toBe('');
-        expect(treeRefusalReason(new Error('Network Error'))).toBe('');
-        expect(treeRefusalReason(undefined)).toBe('');
+        expect(placeRefusalReason(refused(undefined, 'data must be an object.'))).toBe('');
+        expect(placeRefusalReason(refused('ATTACHMENT_KEY_NOT_OWN', 'Not yours.'))).toBe('');
+        expect(placeRefusalReason(new Error('Network Error'))).toBe('');
+        expect(placeRefusalReason(undefined)).toBe('');
     });
 });

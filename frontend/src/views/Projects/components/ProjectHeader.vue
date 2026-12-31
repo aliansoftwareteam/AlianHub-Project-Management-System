@@ -45,10 +45,11 @@
                 <router-link v-if="sprintTo" class="ph2__sprint" :to="sprintTo">{{ sprint.name }}</router-link>
                 <span v-else class="ph2__sprint">{{ sprint.name }}</span>
                 <FavouriteStar v-if="sprintId" type="sprint" :id="sprintId" :name="sprint.name" :projectId="project?._id" :folderId="sprint.folderId ? String(sprint.folderId) : undefined" />
-                <ListMenu v-if="sprintId && project?._id" :project="project" :sprint="sprint" :archived-view="Boolean(showArchived)" />
+                <ListMenu v-if="sprintId && project?._id" ref="listMenu" :project="project" :sprint="sprint" :archived-view="Boolean(showArchived)" />
             </span>
 
             <span v-if="rangeLabel" class="ph2__range">{{ rangeLabel }}</span>
+            <ListCapacity :project="project" :sprint="sprint" :archived-view="Boolean(showArchived)" @run="listMenu?.run($event)" />
 
             <div class="ph2__actions">
                 <span v-if="agentsPaused" class="ph2__agents ph2__agents--paused" data-test="agents-paused">{{ $t('AgentWork.paused') }}</span>
@@ -97,12 +98,15 @@
  * counter it provides as `addTaskRequest`, which the board watches to open its
  * first column's create row.
  */
-import { computed, defineProps, defineEmits, inject } from 'vue';
+import { computed, defineProps, defineEmits, inject, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import ListCapacity from '@/components/molecules/SprintScrum/ListCapacity.vue';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import FavouriteStar from '@/components/atom/FavouriteStar/FavouriteStar.vue';
 import ProjectGithubChip from './ProjectGithubChip.vue';
 import ListMenu from '@/components/molecules/ListMenu/ListMenu.vue';
+import { calendarDaysLeft } from '@/components/molecules/SprintScrum/sprintDates';
+import { sprintState } from '../composables/listMenu';
 import { treeRoute } from '@/components/molecules/ProjectTree/projectTreeModel';
 import { projectTreeShown, toggleProjectTree } from './projectTreePanelState';
 
@@ -133,6 +137,8 @@ const sprintTo = computed(() => (sprintId.value && props.project?._id && company
     ? treeRoute('sprint', { cid: companyId.value, projectId: props.project._id, folderId: props.sprint.folderId ? String(props.sprint.folderId) : '', id: sprintId.value })
     : null));
 
+const listMenu = ref(null);
+
 const folderCrumbs = computed(() => (props.project?._id && companyId?.value ? props.folders : [])
     .filter((folder) => folder?.id && folder?.name)
     .map((folder) => ({ ...folder, to: treeRoute('folder', { cid: companyId.value, projectId: props.project._id, id: folder.id }) })));
@@ -157,8 +163,10 @@ const rangeLabel = computed(() => {
     const head = start.getMonth() === end.getMonth()
         ? `${MONTHS[start.getMonth()]} ${start.getDate()} – ${end.getDate()}`
         : `${MONTHS[start.getMonth()]} ${start.getDate()} – ${MONTHS[end.getMonth()]} ${end.getDate()}`;
-    const daysLeft = Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86400000));
-    return `${head} · ${t('Projects.days_left_short', { n: daysLeft })}`;
+    if (!['active', 'overdue'].includes(sprintState(s))) return head;
+    const left = calendarDaysLeft(end);
+    if (left > 0) return `${head} · ${t('Projects.days_left_short', { n: left })}`;
+    return `${head} · ${(left ? t('Scrum.days_over', { count: -left }, -left) : t('Scrum.last_day')).toUpperCase()}`;
 });
 
 const runMeta = computed(() => {

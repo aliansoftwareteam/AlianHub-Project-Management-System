@@ -1,7 +1,9 @@
 const ctrl = require('./controller');
 const burndown = require('./burndown');
 const hours = require('./hours');
+const capacity = require('./capacity');
 const scrum = require('./scrum');
+const planning = require('./planning');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { READ, WRITE, requireProjectAccess, projectIdsFrom } = require('../../Config/projectAccess');
 const { requireSprintAccess } = require('./helpers/sprintVisibility');
@@ -79,6 +81,8 @@ exports.init = (app) => {
     const burndownSprint = (req) => bodyOf(req).sprintId || (req.query && req.query.sprintId);
     app.post('/api/v2/sprints/burndown', ...guard(READ, sprintProject(burndownSprint)), onSprint(burndownSprint), burndown.getSprintBurndown);
     app.post('/api/v2/sprints/hours', ...guard(READ, sprintProject((req) => bodyOf(req).sprintId)), onSprint((req) => bodyOf(req).sprintId), hours.getSprintHours);
+    const capacitySprint = (req) => req.query && req.query.sprintId;
+    app.get('/api/v2/sprints/capacity', ...guard(READ, sprintProject(capacitySprint)), onSprint(capacitySprint), capacity.getSprintCapacity);
 
     // Scrum lifecycle. Deliberately under /api/v2/sprints: setMiddleware.js
     // registers that as a PREFIX, so these are behind a token by default.
@@ -86,11 +90,19 @@ exports.init = (app) => {
     const managesSprint = guard(WRITE, sprintProject((req) => [bodyOf(req).sprintId, bodyOf(req).incompleteDestination]), () => [SPRINT_CREATE]);
     const writesSprint = onSprint((req) => [bodyOf(req).sprintId, bodyOf(req).incompleteDestination]);
     app.post('/api/v2/sprints/scrum', agentsRefused('sprint.scrum'), ...managesSprint, writesSprint, scrum.setScrum);
+    app.put('/api/v2/sprints/capacity', agentsRefused('sprint.capacity'), ...managesSprint, writesSprint, capacity.setSprintCapacity);
     app.post('/api/v2/sprints/start', agentsRefused('sprint.start'), ...managesSprint, writesSprint, scrum.startSprint);
     app.post('/api/v2/sprints/complete', agentsRefused('sprint.complete'), ...managesSprint, writesSprint, scrum.completeSprint);
     app.get('/api/v2/sprints/complete-preview', ...guard(READ, sprintProject((req) => req.query && req.query.sprintId)), onSprint((req) => req.query && req.query.sprintId), scrum.completePreview);
     app.post('/api/v2/sprints/backlog', backlogMadeByPeople, ...guard(READ, (req) => bodyOf(req).projectId), scrum.getBacklog);
     app.get('/api/v2/sprints/report', ...guard(READ, sprintProject((req) => req.query && req.query.sprintId)), onSprint((req) => req.query && req.query.sprintId), scrum.sprintReport);
+
+    const askedProject = (req) => req.query && req.query.projectId;
+    const askedList = (req) => req.query && req.query.sprintId;
+    app.get('/api/v2/sprints/planning', planning.requireId(askedProject, 'projectId'), ...guard(READ, askedProject), planning.getPlan);
+    app.get('/api/v2/sprints/planning/tasks', planning.requireId(askedList, 'sprintId'), ...guard(READ, sprintProject(askedList)), onSprint(askedList), planning.getPlanTasks);
+    const rankedList = (req) => bodyOf(req).sprintId;
+    app.post('/api/v2/sprints/planning/rank', agentsRefused('sprint.update'), planning.requireId(rankedList, 'sprintId'), ...guard(WRITE, sprintProject(rankedList), () => ['task.task_move']), onSprint(rankedList), planning.rankTasks);
 
     const addsSprint = projectIdsFrom({ records: [[SCHEMA_TYPE.FOLDERS, (req) => bodyOf(req).folder && bodyOf(req).folder.folderId]], direct: (req) => bodyOf(req).projectId });
     app.post('/api/v1/sprint', listsByPeople, ...guard(WRITE, addsSprint, () => [SPRINT_CREATE]), withActingUser, newSprintNamesOnlyMembers, ctrl.addSprint);

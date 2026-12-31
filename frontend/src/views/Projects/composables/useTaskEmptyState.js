@@ -1,4 +1,5 @@
 import { computed, inject, ref, toValue } from 'vue';
+import { isCompletedSprint } from './taskDepth';
 
 /* Which empty state a task view shows when it has nothing to list.
  *
@@ -25,6 +26,7 @@ const holdsNoTask = (list) => !Number(list?.tasks || 0) && !Number(list?.archive
 
 export function taskEmptyStateKind({ showArchived, lastTaskId, searched, lists = [] }) {
     if (showArchived) return 'no_archived';
+    if (!searched && lists.length && lists.every((list) => isCompletedSprint(list) && holdsNoTask(list))) return lists.length === 1 ? 'completed_sprint' : 'completed_sprints';
     if (!lastTaskId) return 'no_tasks';
     if (searched) return 'no_match';
     if (!lists.length || !lists.every(holdsNoTask)) return 'no_visible_tasks';

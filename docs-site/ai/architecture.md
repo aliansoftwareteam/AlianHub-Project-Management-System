@@ -88,7 +88,7 @@ The automation engine is built natively on MongoDB, with `agenda` (MIT) and its 
 ## Good to know
 
 - The review in `docs/AI-PLATFORM-ARCHITECTURE.md` is a measurement against a platform brief at one point in time. Treat its "today" findings as dated, and check the code before relying on one.
-- Several parts are behind flags that are off by default, among them `WORKFLOW_ENGINE`, `AI_MODEL_ROUTER`, `MCP_TOOLS_V2`, `EXTERNAL_AGENT_SESSIONS` and `CONNECTORS`. See [Environment variables](/admin/env-reference).
+- Several parts are behind flags that are off by default, among them `WORKFLOW_ENGINE`, `AI_MODEL_ROUTER`, `MCP_TOOLS_V2` and `EXTERNAL_AGENT_SESSIONS`. See [Environment variables](/admin/env-reference).
 
 ## Related
 

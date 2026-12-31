@@ -1,0 +1,35 @@
+module.exports = {
+    pluginId: 'alianhub-developer-tools',
+    name: 'Developer Tools',
+    description: 'Nineteen everyday developer tools: format JSON, YAML, XML and SQL, encode Base64, URLs and HTML entities, decode JWTs, hash, generate UUIDs and secrets, test regexes, explain cron schedules, convert timestamps and number bases, work out subnets and chmod modes, and look up HTTP status codes. The tools run in your browser; agents get nine of them as tools of their own.',
+    author: 'Alian Software',
+    authorUrl: 'https://alianhub.com',
+    icon: 'dev_tools',
+    category: 'development',
+    pluginType: 'app',
+    latestVersion: '1.0.0',
+    minAppVersion: '14.36.0',
+    permissions: [],
+    entryPoints: { frontend: true, backend: true },
+    projectToggle: false,
+    featured: false,
+    releasedAt: '2026-12-18',
+    screenshots: [
+        { url: '/marketplace/screenshots/alianhub-developer-tools-1.jpg', caption: 'Nineteen tools for code and data' },
+        { url: '/marketplace/screenshots/alianhub-developer-tools-2.jpg', caption: 'Format and validate JSON' },
+    ],
+    tags: ['json', 'yaml', 'xml', 'sql', 'base64', 'url', 'jwt', 'hash', 'uuid', 'regex', 'cron', 'timestamp', 'subnet', 'chmod', 'http', 'developer'],
+    sidebar: { icon: 'dev_tools', label: 'Marketplace.plugin_developer_tools' },
+    settingsPanel: {
+        label: 'Marketplace.plugin_developer_tools',
+        fields: [
+            { key: 'MCP_TOOLS_DEVELOPER', type: 'boolean', label: 'Marketplace.developer_agent_access', help: 'Marketplace.developer_agent_access_help', default: true },
+        ],
+    },
+    changelog: [
+        { version: '1.0.0', date: '2026-12-18', changes: 'First release: 19 browser tools, and agent tools for JSON, YAML, Base64, hashes, IDs, JWTs, timestamps, regex and cron.' },
+    ],
+    widgets: [],
+    hooks: [],
+    appUrl: '',
+};

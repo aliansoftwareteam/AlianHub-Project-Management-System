@@ -2,12 +2,17 @@ const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const logger = require('../../Config/loggerConfig');
+const { scheduleReconciliation } = require('../Tasks/helpers/reconcileTaskCount');
 const HandleHistoryref = require('../Tasks/helpers/helper');
 const { addSprintFun } = require('./controller');
 const { announceList } = require('./helpers/listEvents');
 const rules = require('./scrumRules');
 const { actingUser } = require('./helpers/actingUser');
 const { backlogsIn } = require('./helpers/backlogs');
+const { visibleAmong } = require('./helpers/sprintVisibility');
+const { canEditProject } = require('../../Config/projectAccess');
+const { capacityAtStart, keptCapacity } = require('./capacity');
+const { chosenPeople } = require('./capacityRules');
 
 /**
  * Scrum sprint lifecycle — opt in, start, complete.
@@ -25,16 +30,17 @@ const { backlogsIn } = require('./helpers/backlogs');
  * never live under an unregistered prefix — app.use only guards what it is
  * given, and an unauthenticated "close this sprint" is a very bad day.
  *
- * Completing a sprint deliberately does NOT touch `deletedStatusKey`.
- * That field stays the archive/delete lifecycle; `state` sits beside it and
- * describes the time box only. A completed sprint therefore stays visible in
- * the sprint list wearing a Closed chip, and archiving it remains a separate,
- * existing action.
+ * Completing a sprint also archives its list, and only the list: the tasks keep
+ * their own `deletedStatusKey`, because velocity, burndown and the sprint report
+ * do not count a task that was archived with its list.
  */
 
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const MAX_GOAL_LENGTH = 500;
 const BACKLOG_NAME = 'Backlog';
+const ARCHIVED = 2;
+const LIVE = { $in: [0, null] };
+const SPRINT_CREATE = 'project.project_sprint_create';
 
 // Sprint scope, defined exactly as Modules/Sprints/burndown.js defines it, so
 // the commitment snapshot and the chart can never disagree about what was in.
@@ -96,10 +102,15 @@ async function activeSprintsIn(companyId, projectId, exceptId) {
             isScrum: true,
             state: rules.STATE_ACTIVE,
             deletedStatusKey: { $ne: 1 },
-        }, '_id name'],
+        }, '_id name private AssigneeUserId'],
     }, 'find').catch(() => []);
     return (rows || []).filter((s) => String(s._id) !== String(exceptId));
 }
+
+const nameFor = async (companyId, uid, sprint) => {
+    const [seen] = await visibleAmong(companyId, uid, [sprint]);
+    return seen && seen.name ? `"${seen.name}"` : 'Another sprint';
+};
 
 const totals = (tasks) => {
     const snap = rules.summariseCommitment(tasks);
@@ -164,9 +175,13 @@ exports.getBacklog = async (req, res) => {
         const companyId = req.headers['companyid'] || '';
         if (!companyId) return fail(res, 'companyId is required.');
         const body = req.body || {};
-        const { backlog, error } = await ensureBacklog(companyId, body.projectId, await actingUser(req), { readsAlone: Boolean(req.refuseMaking) });
+        const mayMake = (await canEditProject(companyId, req.uid, body.projectId, [SPRINT_CREATE])).allowed;
+        const { backlog, error } = await ensureBacklog(companyId, body.projectId, await actingUser(req), { readsAlone: Boolean(req.refuseMaking) || !mayMake });
         if (error) return fail(res, error);
-        if (!backlog) return await req.refuseMaking();
+        if (!backlog && req.refuseMaking) return await req.refuseMaking();
+        if (!backlog) {
+            return res.status(403).send({ status: false, statusText: 'You do not have permission to perform this action.', error: 'Forbidden', permission: SPRINT_CREATE });
+        }
         return res.send({ status: true, statusText: 'Backlog ready.', data: backlog });
     } catch (err) {
         logger.error(`getBacklog: ${err.message}`);
@@ -223,7 +238,7 @@ exports.setScrum = async (req, res) => {
     }
 };
 
-/* POST /api/v2/sprints/start   body: { sprintId } */
+/* POST /api/v2/sprints/start   body: { sprintId, timeZone? } */
 exports.startSprint = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
@@ -243,11 +258,14 @@ exports.startSprint = async (req, res) => {
 
         const running = await activeSprintsIn(companyId, sprint.projectId, sprint._id);
         if (running.length) {
-            return fail(res, `"${running[0].name || 'Another sprint'}" is still running. Complete it first — a project runs one sprint at a time.`);
+            return fail(res, `${await nameFor(companyId, req.uid, running[0])} is still running. Complete it first — a project runs one sprint at a time.`);
         }
 
-        const tasks = await scopeTasks(companyId, sprint._id);
-        const commitment = { ...rules.summariseCommitment(tasks), at: new Date() };
+        const [tasks, capacity] = await Promise.all([
+            scopeTasks(companyId, sprint._id),
+            capacityAtStart(companyId, sprint, (req.body || {}).timeZone),
+        ]);
+        const commitment = { ...rules.summariseCommitment(tasks), ...(capacity ? { capacity } : {}), at: new Date() };
 
         // Claim the transition on the state itself, so two tabs cannot both start it.
         const started = await patchSprint(companyId, {
@@ -261,7 +279,7 @@ exports.startSprint = async (req, res) => {
         const raced = await activeSprintsIn(companyId, sprint.projectId, sprint._id);
         if (raced.length) {
             await patchSprint(companyId, { _id: sprint._id }, { state: rules.STATE_PLANNED, commitment: {} });
-            return fail(res, `"${raced[0].name || 'Another sprint'}" started first. Complete it before starting this one.`);
+            return fail(res, `${await nameFor(companyId, req.uid, raced[0])} started first. Complete it before starting this one.`);
         }
 
         const actor = await actingUser(req);
@@ -445,6 +463,7 @@ exports.sprintReport = async (req, res) => {
                 unfinished: totals(notDone),
                 addedAfterStart: totals(addedAfterStart),
                 movedOut: totals(movedOut),
+                capacity: await keptCapacity(companyId, String(req.uid || ''), sprint),
                 closeReport: sprint.closeReport || null,
                 unfinishedList: notDone.map((t) => ({
                     _id: String(t._id), TaskKey: t.TaskKey || '', TaskName: t.TaskName || '',
@@ -479,6 +498,7 @@ async function resolveDestination(companyId, sprint, plan, body) {
         if (String(target.projectId) !== String(sprint.projectId)) {
             return { error: 'That sprint belongs to a different project.' };
         }
+        if (target.deletedStatusKey) return { error: 'That sprint is archived. Restore it first, or pick another.' };
         if (rules.deriveState(target) === rules.STATE_CLOSED) {
             return { error: 'That sprint is already completed. Pick one that is still open.' };
         }
@@ -487,17 +507,17 @@ async function resolveDestination(companyId, sprint, plan, body) {
 
     if (wanted !== 'next') return { error: 'Choose where the unfinished work should go.' };
 
-    // The earliest planned sprint in this project, if the team already made one.
-    const planned = await MongoDbCrudOpration(companyId, {
+    // The earliest planned sprint the person can see, if the team already made one.
+    const planned = await visibleAmong(companyId, body.uid, await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.SPRINTS,
         data: [{
             projectId: new mongoose.Types.ObjectId(String(sprint.projectId)),
             isScrum: true,
             state: rules.STATE_PLANNED,
-            deletedStatusKey: { $ne: 1 },
+            deletedStatusKey: LIVE,
             _id: { $ne: sprint._id },
-        }, '_id name folderId startDate'],
-    }, 'find').catch(() => []);
+        }, '_id name folderId startDate private AssigneeUserId'],
+    }, 'find').catch(() => []));
 
     if (planned && planned.length) {
         const earliest = planned.slice().sort((a, b) => {
@@ -547,8 +567,49 @@ async function resolveDestination(companyId, sprint, plan, body) {
         startDate: plan.suggestedNext.startDate,
         endDate: plan.suggestedNext.endDate,
         rolledFrom: sprint._id,
+        ...(chosenPeople(sprint).length ? { capacity: { people: chosenPeople(sprint) } } : {}),
     });
     return { target: stamped || created.data, created: true };
+}
+
+/* Moves unfinished tasks of a sprint, with their subtasks, into `target`. */
+async function carryOver(companyId, plan, target, tasks, actor) {
+    // Required here rather than at the top: a require cycle runs
+    // Sprints -> Tasks -> Sprints, and pulling the task layer in at
+    // module load would hand back a half-built export.
+    const { taskMongo } = require('../Tasks/helpers/task_class_Mongo');
+    return taskMongo.bulkMove({
+        companyId,
+        userData: actor,
+        taskIds: tasks.map((t) => String(t._id)),
+        sprintObj: {
+            id: String(target._id),
+            name: target.name || '',
+            folderId: target.folderId ? String(target.folderId) : null,
+            folderName: '',
+        },
+        projectData: {
+            id: String(plan.project._id),
+            ProjectName: plan.project.ProjectName || '',
+            ProjectCode: plan.project.ProjectCode || '',
+        },
+    });
+}
+
+/* Tasks someone moved in between the plan of a completion and its close. The sprint is closed already, so a failure
+   here is logged and does not undo it. */
+async function carryLateTasks(companyId, sprint, plan, target, body) {
+    try {
+        const late = rules.splitByDone(await scopeTasks(companyId, sprint._id)).notDone;
+        if (!late.length) return;
+        let to = target || (await resolveDestination(companyId, sprint, plan, body)).target;
+        if (!to) to = (await resolveDestination(companyId, sprint, plan, { ...body, incompleteDestination: 'backlog' })).target;
+        if (!to) throw new Error('there is no list for them');
+        await carryOver(companyId, plan, to, late, body.actor);
+        scheduleReconciliation(companyId, [sprint._id, to._id]);
+    } catch (error) {
+        logger.error(`completeSprint ${sprint._id}, tasks that came in late: ${error.message}`);
+    }
 }
 
 /* POST /api/v2/sprints/complete
@@ -581,38 +642,15 @@ exports.completeSprint = async (req, res) => {
         if (!actor) return fail(res, 'Could not identify who is completing this sprint. Sign in again and retry.');
 
         let movedTo = null;
+        let target = null;
         let moveSummary = { updated: 0, skipped: 0, errors: 0 };
 
         if (plan.notDone.length) {
-            const destination = await resolveDestination(companyId, sprint, plan, { ...body, actor });
+            const destination = await resolveDestination(companyId, sprint, plan, { ...body, actor, uid: req.uid });
             if (destination.error) return fail(res, destination.error);
 
-            const target = destination.target;
-            // Required here rather than at the top: a require cycle runs
-            // Sprints -> Tasks -> Sprints, and pulling the task layer in at
-            // module load would hand back a half-built export.
-            const { taskMongo } = require('../Tasks/helpers/task_class_Mongo');
-
-            // bulkMove carries a parent's subtasks with it, so nothing orphans in
-            // the sprint that just closed. It used to need isSubTask: true here;
-            // bulk move now does it unconditionally, because a subtask in a
-            // different sprint from its parent renders in neither.
-            const result = await taskMongo.bulkMove({
-                companyId,
-                userData: actor,
-                taskIds: plan.notDone.map((t) => String(t._id)),
-                sprintObj: {
-                    id: String(target._id),
-                    name: target.name || '',
-                    folderId: target.folderId ? String(target.folderId) : null,
-                    folderName: '',
-                },
-                projectData: {
-                    id: String(plan.project._id),
-                    ProjectName: plan.project.ProjectName || '',
-                    ProjectCode: plan.project.ProjectCode || '',
-                },
-            });
+            target = destination.target;
+            const result = await carryOver(companyId, plan, target, plan.notDone, actor);
 
             moveSummary = (result && result.totals) || moveSummary;
             movedTo = { sprintId: String(target._id), name: target.name || '', created: destination.created === true };
@@ -639,8 +677,9 @@ exports.completeSprint = async (req, res) => {
         const closed = await patchSprint(companyId, {
             _id: sprint._id,
             state: rules.STATE_ACTIVE,
-        }, { state: rules.STATE_CLOSED, closeReport });
+        }, { state: rules.STATE_CLOSED, closeReport, deletedStatusKey: ARCHIVED });
         if (!closed) return fail(res, 'This sprint was just completed somewhere else.');
+        await carryLateTasks(companyId, sprint, plan, target, { ...body, actor, uid: req.uid });
 
         HandleHistoryref.HandleHistory('project', companyId, String(sprint.projectId), null, {
             key: 'Sprint_Completed',

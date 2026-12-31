@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Task notes test plugin</title>
+    <style>
+        body { font: 14px system-ui, sans-serif; margin: 12px; }
+        textarea { width: 100%; height: 80px; }
+    </style>
+</head>
+<body>
+    <h1>Task notes</h1>
+    <dl>
+        <dt>Task</dt><dd id="task">waiting</dd>
+        <dt>Shared board</dt><dd id="shared">waiting</dd>
+        <dt>Board changes heard</dt><dd id="changes">0</dd>
+        <dt>Status</dt><dd id="status">idle</dd>
+    </dl>
+    <label for="note">My note for this task</label>
+    <textarea id="note"></textarea>
+    <button id="save" type="button">Save my note</button>
+    <button id="share" type="button">Share on the board</button>
+    <script>
+        // A task panel app: reads the open task, keeps a personal note per task and a shared board for the company.
+        const pending = new Map();
+        let host = null;
+        let taskId = null;
+        let nextId = 1;
+        let changes = 0;
+
+        const $ = (id) => document.getElementById(id);
+        const show = (id, text) => { $(id).textContent = text; };
+
+        function call(method, args) {
+            const requestId = `r${nextId++}`;
+            return new Promise((resolve, reject) => {
+                pending.set(requestId, { resolve, reject });
+                window.parent.postMessage({ type: 'alianhub:v1:api', payload: { requestId, method, args } }, host);
+            });
+        }
+
+        async function loadTask() {
+            const [task] = await call('getTasks', { filter: { _id: taskId } });
+            show('task', task ? task.TaskName : 'not found');
+            const note = await call('getData', { key: `note.${taskId}`, scope: 'user' });
+            $('note').value = note ? note.value : '';
+        }
+
+        async function loadBoard() {
+            const board = await call('getData', { key: 'board' });
+            show('shared', board ? board.value : 'empty');
+        }
+
+        $('save').addEventListener('click', () => {
+            call('setData', { key: `note.${taskId}`, value: $('note').value, scope: 'user' })
+                .then(() => show('status', 'saved'))
+                .catch((error) => show('status', `error ${error.code}`));
+        });
+        $('share').addEventListener('click', () => {
+            call('setData', { key: 'board', value: $('note').value })
+                .then(() => show('status', 'shared'))
+                .catch((error) => show('status', `error ${error.code}`));
+        });
+
+        window.addEventListener('message', (event) => {
+            if (event.source !== window.parent) return;
+            const { type, payload } = event.data || {};
+            if (type === 'alianhub:v1:init' && !host) {
+                host = event.origin;
+                taskId = payload.taskId;
+                loadTask().catch((error) => show('task', `error ${error.code}`));
+                loadBoard().catch((error) => show('shared', `error ${error.code}`));
+                window.parent.postMessage({ type: 'alianhub:v1:resize', payload: { height: 360 } }, host);
+            } else if (event.origin !== host) {
+                return;
+            } else if (type === 'alianhub:v1:context-changed' && payload.taskId && payload.taskId !== taskId) {
+                taskId = payload.taskId;
+                loadTask().catch((error) => show('task', `error ${error.code}`));
+            } else if (type === 'alianhub:v1:data-changed' && payload.key === 'board') {
+                changes += 1;
+                show('changes', String(changes));
+                loadBoard();
+            } else if (type === 'alianhub:v1:api-response') {
+                const waiting = pending.get(payload.requestId);
+                if (!waiting) return;
+                pending.delete(payload.requestId);
+                if (payload.error) waiting.reject(payload.error);
+                else waiting.resolve(payload.result);
+            }
+        });
+    </script>
+</body>
+</html>

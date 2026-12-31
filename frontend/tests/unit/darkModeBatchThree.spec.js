@@ -155,7 +155,7 @@ describe('the project tabs that show the details column', () => {
     test('Comments and Activity sit on the canvas of the theme too', () => {
         const vue = read('views/Projects/Projects.vue');
         expect(template('views/Projects/Projects.vue')).toMatch(/bodyOnTokens \? 'list-view-body--detail' : 'bg-light-gray'/);
-        expect(/const TOKEN_BODY_TABS = \[([^\]]+)\]/.exec(vue)[1].replace(/['\s]/g, '').split(',')).toEqual(['ProjectDetail', 'Comments', 'ActivityLog', 'EpicsView']);
+        expect(/const TOKEN_BODY_TABS = \[([^\]]+)\]/.exec(vue)[1].replace(/['\s]/g, '').split(',')).toEqual(['ProjectDetail', 'Comments', 'ActivityLog', 'EpicsView', 'BacklogView']);
     });
 
     test('the activity list paints its names, its text and Load more from tokens', () => {
@@ -303,6 +303,7 @@ describe('a picture beside a written name is not read out as well', () => {
         'components/molecules/FileAndLinks/FileAndLinks.vue': [false, true],
         'components/molecules/HubAiSidebar/HubAiSidebar.vue': [true],
         'components/molecules/SidebarItems/SidebarItems.vue': [true],
+        'components/molecules/SprintScrum/SprintCapacityPanel.vue': [true],
         'components/molecules/TaskAudioFiles/TaskAudioFiles.vue': [false, true],
         'components/molecules/WhoCanSee/WhoCanSeeModal.vue': [true],
         'components/organisms/Comment/Comment.vue': [true, true],

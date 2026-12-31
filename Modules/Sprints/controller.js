@@ -15,6 +15,7 @@ const { storedNames, notifySprintCreated, notifyFolderCreated } = require("./hel
 const { ListWriteError, prepareSprintUpdate, prepareFolderUpdate } = require("./helpers/listWrites");
 const { folderForList, parentForNewFolder, prepareFolderMove } = require("./helpers/folderTree");
 const { announceList, announceListCount, announceFolder } = require("./helpers/listEvents");
+const { withoutTeamHours } = require("./helpers/teamHours");
 
 const namedFolderId = (folder) => (folder && typeof folder === 'object' && folder.folderId ? folder.folderId : '');
 
@@ -239,7 +240,7 @@ exports.editSprintName = (req, res) => {
                 return;
             }
 
-            res.send({status: true, statusText: "Sprint_updated_successfully", data: response});
+            res.send({status: true, statusText: "Sprint_updated_successfully", data: withoutTeamHours(response)});
             announceList('update', companyId, response);
             if (mainChat) return;
 
@@ -402,6 +403,7 @@ exports.updateSprintFun = (req, { sharedBefore } = {}) => {
                 ? Number(updateObject.$set.deletedStatusKey)
                 : undefined;
 
+            let keepsItsTasks = false;
             const lifecycleCheck = (writtenStatus === 2 || writtenStatus === 5)
                 ? MongoQ.MongoDbCrudOpration(companyId, {
                     type: schema,
@@ -413,6 +415,8 @@ exports.updateSprintFun = (req, { sharedBefore } = {}) => {
                         running.sprintRunning = (current && current.name) || '';
                         throw running;
                     }
+                    // The reports of a completed sprint are read from its tasks, and leave out those archived with a list.
+                    keepsItsTasks = writtenStatus === 2 && state === scrumRules.STATE_CLOSED;
                 }, () => { /* a failed pre-check must not block an ordinary archive */ })
                 : Promise.resolve();
 
@@ -426,7 +430,7 @@ exports.updateSprintFun = (req, { sharedBefore } = {}) => {
                     return;
                 }
 
-                resolve({ status: true, statusText: "Sprint_updated_successfully",data:response });
+                resolve({ status: true, statusText: "Sprint_updated_successfully", data: withoutTeamHours(response) });
                 if (changesTheList(updateObject)) announceList('update', companyId, response, sharedBefore);
                 else announceListCount(companyId, response);
                 if(mainChat) return;
@@ -478,7 +482,7 @@ exports.updateSprintFun = (req, { sharedBefore } = {}) => {
                     }
                 }
 
-                if (writtenStatus !== undefined) {
+                if (writtenStatus !== undefined && !keepsItsTasks) {
                     try {
                         let dsk = writtenStatus || 0;
 

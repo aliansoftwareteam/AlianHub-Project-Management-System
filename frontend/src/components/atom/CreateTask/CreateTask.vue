@@ -97,7 +97,7 @@ import { useCustomComposable, useGetterFunctions } from "@/composable";
 import { taskPlanPermission } from "@/composable/commonFunction";
 import taskClass from "@/utils/TaskOperations"
 import { closeTopEscapeLayer, escapeLayerMark } from "@/composable/useEscapeLayer";
-import { treeRefusalReason } from "@/views/Projects/composables/taskDepth";
+import { placeRefusalReason } from "@/views/Projects/composables/taskDepth";
 const projectRef = inject("selectedProject");
 import { useValidation } from "@/composable/Validation";
 import { useToast } from "vue-toast-notification";
@@ -149,6 +149,11 @@ const props = defineProps({
     considerWidth:{
         type: Boolean,
         default: true
+    },
+    /** What the row starts with: people, priority, dueDate. */
+    start: {
+        type: Object,
+        default: null
     }
 })
 // EMITS
@@ -175,9 +180,10 @@ const taskTypes = computed(() => project.value.taskTypeCounts)
 const status = ref({});
 const containerWidth = ref(0);
 const save = ref(false);
-const dueDate = ref("");
-const priority = ref("MEDIUM");
-const assignee = ref([]);
+const startPeople = () => [...(props.start?.people || [])];
+const dueDate = ref(props.start?.dueDate || "");
+const priority = ref(props.start?.priority || "MEDIUM");
+const assignee = ref(startPeople());
 const project = computed(() => {
     if(props.projectProp) {
         return props.projectProp;
@@ -206,7 +212,7 @@ onMounted(() => {
     const opening = defaultStatus(project.value);
     if (opening) status.value = opening;
 
-    assignee.value = [];
+    assignee.value = startPeople();
 })
 
 function changePriority(val) {
@@ -229,11 +235,11 @@ function changeAssignee(type, user) {
 }
 
 function resetTaskFields() {
-    dueDate.value = "";
+    dueDate.value = props.start?.dueDate || "";
     taskName.value.value = "";
     taskName.value.error = "";
-    priority.value = "MEDIUM";
-    assignee.value = [];
+    priority.value = props.start?.priority || "MEDIUM";
+    assignee.value = startPeople();
 }
 
 function saveTask() {
@@ -392,7 +398,7 @@ function saveTask() {
                     })
                     .catch((error) => {
                         console.error("ERROR in create task: ", error);
-                        const reason = treeRefusalReason(error);
+                        const reason = placeRefusalReason(error);
                         if (!reason) return;
                         if (!taskName.value.value) taskName.value.value = name;
                         $toast.error(reason, {position: "top-right"});

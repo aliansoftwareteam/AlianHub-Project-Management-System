@@ -33,6 +33,14 @@ describe('the console guard', () => {
         expect(describeError(pageError('x is undefined'))).toBe('uncaught error: x is undefined');
     });
 
+    test('the outside files index.html loads may be blocked, and any other outside address is reported', () => {
+        const blocked = (url) => consoleError('Failed to load resource: net::ERR_NAME_NOT_RESOLVED', url);
+        const font = blocked('https://fonts.googleapis.com/css2?family=Inter+Tight');
+        const signIn = blocked('https://accounts.google.com/gsi/client');
+        const other = blocked('https://cdn.example.test/widget.js');
+        expect(unexpectedErrors([font, signIn, other])).toEqual([other]);
+    });
+
     test('every entry on the shared allowlist says why it is there', () => {
         for (const entry of ALLOWED) {
             expect(entry.text).toBeInstanceOf(RegExp);

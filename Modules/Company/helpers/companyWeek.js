@@ -33,9 +33,12 @@ const projectOf = async (companyId, projectId) => {
 
 const workingDaysOf = async (companyId, projectId) => workingDaysFor(await companyOf(companyId), projectId ? await projectOf(companyId, projectId) : null);
 
+/* workingDaysOf for a caller that already read the project with its workingDays. */
+const weekOfProject = async (companyId, project) => workingDaysFor(await companyOf(companyId), project);
+
 const weekendOf = (workingDays) => weekendDaysFor({ workingDays });
 
 const companyWorkingDays = (companyId) => workingDaysOf(companyId);
 const companyWeekendDays = async (companyId) => weekendOf(await workingDaysOf(companyId));
 
-module.exports = { workingDaysOf, weekendOf, companyWorkingDays, companyWeekendDays };
+module.exports = { workingDaysOf, weekOfProject, weekendOf, companyWorkingDays, companyWeekendDays };

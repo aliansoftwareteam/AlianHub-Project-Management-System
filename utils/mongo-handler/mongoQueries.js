@@ -173,6 +173,8 @@ const {
     mailQueueSchema,
     pluginsSchema,
     pluginSettingsSchema,
+    pluginHookLogsSchema,
+    pluginDataSchema,
     pluginRegistrySchema,
     systemSchema,
     updateHistorySchema
@@ -517,6 +519,10 @@ exports.checkType = (type) => {
             return pluginsSchema
         case SCHEMA_TYPE.PLUGIN_SETTINGS:
             return pluginSettingsSchema
+        case SCHEMA_TYPE.PLUGIN_HOOK_LOGS:
+            return pluginHookLogsSchema
+        case SCHEMA_TYPE.PLUGIN_DATA:
+            return pluginDataSchema
         case SCHEMA_TYPE.PLUGIN_REGISTRY:
             return pluginRegistrySchema
         case SCHEMA_TYPE.SYSTEM:
@@ -867,6 +873,10 @@ exports.tableType = (type) => {
                 return `${dbCollections.PLUGINS}`
         case SCHEMA_TYPE.PLUGIN_SETTINGS:
                 return `${dbCollections.PLUGIN_SETTINGS}`
+        case SCHEMA_TYPE.PLUGIN_HOOK_LOGS:
+                return `${dbCollections.PLUGIN_HOOK_LOGS}`
+        case SCHEMA_TYPE.PLUGIN_DATA:
+                return `${dbCollections.PLUGIN_DATA}`
         case SCHEMA_TYPE.PLUGIN_REGISTRY:
                 return `${dbCollections.PLUGIN_REGISTRY}`
         case SCHEMA_TYPE.SYSTEM:

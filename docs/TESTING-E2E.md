@@ -94,6 +94,10 @@ A test that cannot pass yet because of a product bug calls `skipConsoleGuard('<w
 
 In CI each failing test also becomes one annotation on the `e2e` check run (`e2e/support/summaryReporter.js`): its first error lines and the page it left behind, so a failure can be read without opening the job log.
 
+### No outside network
+
+The test browser resolves no host but `127.0.0.1` and `localhost` (`launchOptions` in `e2e/playwright.config.js`), in every context a spec opens and in global setup. A request to any other host fails at once, so a slow network cannot hold up `page.goto`. The Google Fonts and Google sign-in files `index.html` loads are on the console guard's allowlist; any other outside address fails the spec. A spec that needs an outside page answers it with `context.route`, as `marketplace-widgets.spec.js` does. The screenshot suite (`e2e/visual.config.js`) still loads the real fonts.
+
 Which flows have a spec is in [E2E-FLOWS.md](E2E-FLOWS.md).
 
 ## Rules for every test

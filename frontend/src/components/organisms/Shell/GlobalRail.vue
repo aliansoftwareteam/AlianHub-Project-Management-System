@@ -147,6 +147,20 @@
                         <button type="button" class="ah-pop__item" role="menuitem" @click="logout()">
                             <ShellIcon name="logout" :size="15" /><span>{{ $t('Shell.logout') }}</span>
                         </button>
+                        <div class="ah-pop__sep"></div>
+                        <div class="ah-label ah-pop__label">{{ $t('Community.title') }}</div>
+                        <a class="ah-pop__item" :href="communityLinks.star" target="_blank" rel="noopener" role="menuitem" data-test="rail-star" @click="closePopovers()">
+                            <ShellIcon name="star" :size="15" /><span>{{ $t('Community.star_on_github') }}</span>
+                        </a>
+                        <a class="ah-pop__item" :href="communityLinks.newFeature" target="_blank" rel="noopener" role="menuitem" data-test="rail-feature" @click="closePopovers()">
+                            <ShellIcon name="ai" :size="15" /><span>{{ $t('Community.request_feature') }}</span>
+                        </a>
+                        <a class="ah-pop__item" :href="communityLinks.newBug" target="_blank" rel="noopener" role="menuitem" data-test="rail-bug" @click="closePopovers()">
+                            <ShellIcon name="alert" :size="15" /><span>{{ $t('Community.report_bug') }}</span>
+                        </a>
+                        <a class="ah-pop__item" :href="communityLinks.discussions" target="_blank" rel="noopener" role="menuitem" data-test="rail-discussions" @click="closePopovers()">
+                            <ShellIcon name="chat" :size="15" /><span>{{ $t('Community.discussions') }}</span>
+                        </a>
                         <a class="ah-pop__item" :href="sourceUrl" target="_blank" rel="noopener" role="menuitem" data-test="rail-source-code" @click="closePopovers()">
                             <ShellIcon name="github" :size="15" /><span>{{ $t('Shell.source_code') }}</span>
                         </a>
@@ -178,6 +192,7 @@ import KeyHint from "@/components/atom/KeyHint/KeyHint.vue";
 import { ariaKeyShortcuts, openShortcutSheet, shortcutHint } from "@/composable/shortcuts";
 import { useNavUnread } from "./navUnread";
 import { useDemoIndustry } from "@/composable/useDemoIndustry";
+import { COMMUNITY_LINKS } from "@/composable/useCommunity";
 
 // Loaded on first open: the rail is on every page, creating a workspace is rare.
 const CreateWorkspaceSidebar = defineAsyncComponent(() => import("@/components/organisms/CreateWorkspaceSidebar/CreateWorkspaceSidebar.vue"));
@@ -196,6 +211,7 @@ const tucked = computed(() => tuckedCount(more.value.flatMap((group) => group.it
 
 const { t } = useI18n();
 const { industryOf } = useDemoIndustry();
+const communityLinks = COMMUNITY_LINKS;
 const newTaskTitle = computed(() => {
     const keys = shortcutHint("create-task", t);
     return keys ? t("Shortcuts.with_keys", { label: t("QuickCreate.rail_title"), keys }) : t("QuickCreate.rail_title");

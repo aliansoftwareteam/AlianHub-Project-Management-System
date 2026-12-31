@@ -143,6 +143,7 @@ const NO_ACTION = {
     'adding a folder': ['POST /api/v1/folder', { projectId: P_OPEN, name: 'New folder' }],
     'changing a folder': ['PATCH /api/v1/folder/:id', { type: 'editFolderName', projectId: P_OPEN, name: 'Renamed' }, { id: FOLDER }],
     'making a list a sprint': ['POST /api/v2/sprints/scrum', { sprintId: L_OPEN }],
+    'setting the team of a sprint': ['PUT /api/v2/sprints/capacity', { sprintId: L_OPEN, people: [] }],
     'starting a sprint': ['POST /api/v2/sprints/start', { sprintId: L_OPEN }],
     'completing a sprint': ['POST /api/v2/sprints/complete', { sprintId: L_OPEN }],
     'commenting on a doc': ['POST /api/v2/pages/:id/comments', { body: 'A comment' }, { id: PAGE }],

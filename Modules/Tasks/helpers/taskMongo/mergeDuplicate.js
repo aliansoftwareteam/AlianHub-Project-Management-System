@@ -27,6 +27,7 @@ const { removeCache } = require('../../../../utils/commonFunctions.js');
 const { updateRemainingTime } = require('../../../LogTime/controllerV2.js');
 const { escapeHtml } = require('../../../../utils/escapeHtml');
 const { taskNotFound } = require('../taskWriteFields');
+const { refuseCompletedSprint } = require('../openSprint');
 const epicLinks = require('../../../Epics/helpers/epicTaskLink');
 
 /* The download check judges a task attachment by the task its folder names, and the merged task is
@@ -239,6 +240,7 @@ module.exports = {
         })
     },
     async duplicateTask({companyId, projectData, sprintObj, selectedTaskId, oldProject,userData,isSubTask,duplicateData,assignee,watcher,taskName,oldSprintObj}){
+        await refuseCompletedSprint(companyId, sprintObj && sprintObj.id);
         return new Promise((resolve, reject) => {
             try {
                 let object = {
@@ -303,6 +305,7 @@ module.exports = {
                     }
                     delete obj._id;
                     delete obj.cascadedBy;
+                    delete obj.planIndex;
                     obj.ancestors = [];
                     let indexObj = {
                         indexName : "groupByStatusIndex",

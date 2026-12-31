@@ -463,6 +463,7 @@ export function useProjectsHelper() {
 }
 
 export function useUpdateTasks(project) {
+    const store = useStore();
     const $toast = useToast();
     const {getTaskStatus, getUser, getPriority, getTaskType} = useGetterFunctions();
     const {changeDateFormate} = useMoment();
@@ -492,7 +493,12 @@ export function useUpdateTasks(project) {
     function updateCustomFieldGroup(task, group) {
         const updateDetail = customGroupUpdate(group);
         if (!updateDetail) return Promise.reject(new Error("This group cannot take a dropped task"));
-        return taskClass.updateTaskCustomField({ companyId: companyId.value, taskId: task._id, customFieldId: updateDetail._id, updateDetail, taskObj: task });
+        return taskClass.updateTaskCustomField({ companyId: companyId.value, taskId: task._id, customFieldId: updateDetail._id, updateDetail, taskObj: { ...task } }).catch((error) => {
+            const fields = { customField: task.customField || {} };
+            store.commit("projectData/mutateUpdateFirebaseTasks", { snap: null, op: "modified", pid: task.ProjectID, sprintId: task.sprintId, data: { ...task, ...fields }, updatedFields: fields });
+            $toast.error(t("Toast.something_went_wrong"), { position: "top-right" });
+            throw error;
+        });
     }
 
     function updateEpicGroup(task, group) {
@@ -504,13 +510,13 @@ export function useUpdateTasks(project) {
         });
     }
 
-    function updateTaskByGroup(task, updateTo, groupType, assigneeType = null ,isUpdateTask = true) {
+    function updateTaskByGroup(task, updateTo, groupType, assigneeType = null ,isUpdateTask = true, announce = true) {
         if (customFieldIdOf(groupType)) return updateCustomFieldGroup(task, updateTo).then(() => true);
         if (groupType === EPIC_GROUP) return updateEpicGroup(task, updateTo).then(() => true);
         return new Promise((resolve, reject) => {
             try {
                 if(groupType === undefined || groupType === null) return reject(new Error(`No group type found`));
-                returnMethodByGroupType(groupType)(task, updateTo, assigneeType,isUpdateTask)
+                returnMethodByGroupType(groupType)(task, updateTo, assigneeType,isUpdateTask, announce)
                 .then(() => {
                     resolve(true);
                 })
@@ -532,7 +538,7 @@ export function useUpdateTasks(project) {
         };
     }
 
-    const updateStatus = (task, newStatusValue,assigneeType,isUpdateTask) => {
+    const updateStatus = (task, newStatusValue,assigneeType,isUpdateTask, announce = true) => {
         return new Promise((resolve, reject) => {
             try {
                 let prevStatus = getTaskStatus(task.statusKey)
@@ -564,9 +570,9 @@ export function useUpdateTasks(project) {
                     ProjectName: projectData.value.ProjectName,
                     ProjectCode: projectData.value.ProjectCode
                 }
-                taskClass.updateStatus({ newStatus, prevStatus: prevStatusObj, projectData: project, task: task, userData , isUpdateTask : isUpdateTask, announce: true})
+                taskClass.updateStatus({ newStatus, prevStatus: prevStatusObj, projectData: project, task: task, userData , isUpdateTask : isUpdateTask, announce})
                 .then(() => {
-                    $toast.success(t(`Toast.Status_changed_successfully`), {position: "top-right"})
+                    if (announce) $toast.success(t(`Toast.Status_changed_successfully`), {position: "top-right"})
                     resolve();
                 })
                 .catch((error) => {
@@ -865,6 +871,17 @@ export function taskListHelper() {
             showAllTasks: projectData.isGlobalPermission === false ? permit : true
         });
     }
+    function getLaneCounts({projectId, sprintId, laneBy, items, projectData}) {
+        if(permit === null && projectData.isGlobalPermission === false) return Promise.resolve([]);
+        return dispatch("projectData/getLaneCounts", {
+            pid: projectId,
+            sprintId,
+            laneBy,
+            items,
+            userId: userId.value,
+            showAllTasks: projectData.isGlobalPermission === false ? permit : true
+        });
+    }
     // FIREBASE
     function getMongoDBUpdate({projectId, sprintId,projectData, groupBy: groupByValue, currentView})
     {
@@ -1141,6 +1158,7 @@ export function taskListHelper() {
         checkCase,
         getSprintTasks,
         getGroupCounts,
+        getLaneCounts,
         getMongoDBUpdate,
         searchMongoDBTasks
     }

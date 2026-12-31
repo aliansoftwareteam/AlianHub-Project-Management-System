@@ -340,7 +340,7 @@ describe('what the entries do, from a place that had none of them before', () =>
     it('start sprint and make it a plain list call the sprint routes the Calendar tab calls', async () => {
         answer({ ...docOf('planned'), state: 'active' });
         await choose(heading('planned'), 'start-sprint');
-        expect(apiRequest).toHaveBeenCalledWith('post', '/api/v2/sprints/start', { sprintId: 'planned' });
+        expect(apiRequest).toHaveBeenCalledWith('post', '/api/v2/sprints/start', { sprintId: 'planned', timeZone: expect.any(String) });
         expect(toast.success).toHaveBeenCalledWith('Sprint started', { position: 'top-right' });
 
         answer({ ...docOf('planned'), isScrum: false, state: '' });

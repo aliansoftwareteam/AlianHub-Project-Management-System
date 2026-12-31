@@ -8,6 +8,16 @@ const ALLOWED = [
         url: /\/api\/v2\/instance\/access/,
         reason: 'The settings shell asks whether the viewer may open the instance console. 403 is the answer for everyone but the instance owner, and the shell then leaves the section out.',
     },
+    {
+        text: /status of (403|404)/,
+        url: /\/api\/v2\/connectors/,
+        reason: 'Connectors are on by default; the frontend probes connector endpoints and handles 403 (guest) and 404 (custom-server routes not registered) gracefully.',
+    },
+    {
+        text: /net::ERR_NAME_NOT_RESOLVED/,
+        url: /^https:\/\/(fonts\.googleapis\.com|accounts\.google\.com\/gsi)\//,
+        reason: 'index.html loads these on every page and playwright.config.js keeps the browser off outside hosts. Any other outside address a page asks for still fails the spec.',
+    },
 ];
 
 const SNAPSHOT_LIMIT = 20000;

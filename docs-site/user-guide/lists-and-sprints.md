@@ -95,6 +95,26 @@ A sprint is a list run for a fixed time. It has a goal, a start date and an end 
 
 A sprint needs both a start date and an end date, and the end must be after the start. **Sprint settings** in the same menu changes them later. While a sprint has not started, **Make it a plain list** clears its sprint dates. Its tasks stay where they are.
 
+### Plan a sprint
+
+The **Backlog** view shows the work still to be planned on the left and the project's open sprints on the right. To open it, select **Add View** at the end of the project tabs and add **Backlog**.
+
+1. Select **New sprint**. The name and dates are filled in for you. Change them if you want, then select **Create sprint**.
+2. Drag tasks from the backlog into the sprint. Tick several tasks to drag them together.
+3. Watch the totals at the top of the sprint: tasks, points and time. Once the project has completed sprints, the points your team usually finishes are shown beside them. A sprint with dates also shows whether its work [fits the team's time](#check-that-a-sprint-fits).
+4. Open the sprint's menu and choose **Start sprint**.
+
+Good to know:
+
+- To plan without dragging, use the arrows button on a task and choose where it goes, or **Top** and **Bottom** to change its order.
+- **Undo** puts moved tasks back for a few seconds after a move.
+- Type in **Add a task** at the bottom of a section and press Enter to add a task there.
+- Select a task's points to change them.
+- Search and filters act on the backlog only. Clear them to change its order.
+- If your project keeps its work in another list, choose that list beside the word **Backlog**.
+- A task dropped into a sprint that has already started counts as "Added after start". A completed sprint takes no more tasks.
+- Finished tasks are not shown in the backlog.
+
 ### What state a sprint is in
 
 | State | Meaning |
@@ -107,6 +127,36 @@ A sprint needs both a start date and an end date, and the end must be after the 
 ### Start a sprint
 
 Open the list's menu and choose **Start sprint**. The tasks in it at that moment are its commitment. Tasks added later count as "Added after start" in the sprint report.
+
+If someone has more work than time, AlianHub tells you who before the sprint starts. Choose **Review capacity** to look at it, or **Start anyway**. It never stops you from starting.
+
+### Check that a sprint fits
+
+A planned or running sprint with dates shows whether its work fits the team's time, beside its dates at the top of the page, on its line when a folder or project shows several lists, and on its card in the **Backlog** view: "139h of 144h" and "1 person over". Select it to open the capacity panel.
+
+| In the panel | What it tells you |
+|---|---|
+| **Team** | The hours of work in the sprint, and the hours the team has |
+| One row per person, the most overloaded first | Their assigned and available hours, the days they are away, and whether they are over, full or free |
+| **Not assigned** | Work nobody has yet. It counts in the team's total |
+| **without an estimate** | Tasks the figures say nothing about |
+
+Open a person's row to see their tasks. Select a task to open it.
+
+How it is counted:
+
+- **Available** is the person's working days in the sprint, times their hours a day, less their approved time off.
+- **Assigned** is their share of the estimates of the tasks in the sprint, finished ones included. A task with several people is split by the hours each has planned on it, or equally.
+- A parent task counts only what is above the sum of its subtasks, so no work is counted twice.
+
+If you run sprints, you can change the team under a sprint that is not completed:
+
+- **Add a person** puts someone on the team who has no work in the sprint yet. **Remove** takes them off again.
+- **Hours a day** sets what a person gives to this sprint, from 0 to 24. Use it when someone works on two projects. It changes this sprint only. The next sprint made when you complete this one keeps it.
+
+You see your own row. People who run sprints, and people whose Workload permission is Everyone, see the whole team. Only owners, admins and the person themselves see that an absence is time off; everyone else sees "unavailable".
+
+The sprint report keeps the capacity as it was when the sprint started, for the people who can see the team in the panel.
 
 ### Complete a sprint
 

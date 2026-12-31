@@ -47,6 +47,8 @@
             />
             <SprintSetupModal v-if="mode === 'sprint-settings'" :sprint="list" @close="mode = ''" @saved="(saved) => sprintChanged(store, saved)" />
             <CloseSprintStep v-if="mode === 'complete-sprint'" :sprint="list" :siblings="siblings" @close="mode = ''" @completed="completed" />
+            <StartSprintWarning v-if="mode === 'start-warning'" :sprint="list" :capacity="overfull" @close="mode = ''" @start="start({ anyway: true })" @review="mode = 'capacity'" />
+            <SprintCapacityPanel v-if="mode === 'capacity'" :project="project" :sprint="list" @close="mode = ''" />
             <GoalLinkPicker v-if="mode === 'count-toward-goal'" :source="{ kind: 'sprintIds', id: list.id, name: list.name }" @close="mode = ''" />
             <div v-if="mode === 'rename'" class="lm__overlay" @click.self="mode = ''">
                 <div class="lm__card" role="dialog" aria-modal="true" :aria-label="t('Projects.rename_list')">
@@ -101,7 +103,7 @@ import { computed, defineAsyncComponent, defineEmits, defineExpose, defineProps,
 import { routeLocationKey, routerKey } from "vue-router";
 import { useStore } from "vuex";
 import { useI18n } from "vue-i18n";
-import { useToast } from "vue-toast-notification";
+import { useTextToast } from "@/composable/useTextToast";
 import { useCustomComposable } from "@/composable";
 import { showUndoToast } from "@/composable/useUndoToast";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
@@ -115,6 +117,8 @@ import { makePlainList, moveSprint, refreshSprints, setSprintStatus, sprintChang
 
 const MoveToFolderModal = defineAsyncComponent(() => import("@/components/molecules/MoveToFolder/MoveToFolderModal.vue"));
 const SprintSetupModal = defineAsyncComponent(() => import("@/components/molecules/SprintScrum/SprintSetupModal.vue"));
+const StartSprintWarning = defineAsyncComponent(() => import("@/components/molecules/SprintScrum/StartSprintWarning.vue"));
+const SprintCapacityPanel = defineAsyncComponent(() => import("@/components/molecules/SprintScrum/SprintCapacityPanel.vue"));
 const CloseSprintStep = defineAsyncComponent(() => import("@/components/organisms/SprinstList/CloseSprintStep.vue"));
 const SprintRenameInput = defineAsyncComponent(() => import("@/components/molecules/ProjectTree/SprintRenameInput.vue"));
 const GoalLinkPicker = defineAsyncComponent(() => import("@/views/Goals/GoalLinkPicker.vue"));
@@ -141,7 +145,7 @@ const emit = defineEmits(["reveal", "rename"]);
 
 const { t } = useI18n();
 const store = useStore();
-const $toast = useToast();
+const $toast = useTextToast();
 /* Read without useRoute and useRouter, which warn where a place is drawn outside a router. */
 const router = inject(routerKey, null);
 const route = inject(routeLocationKey, null);
@@ -191,10 +195,20 @@ async function copyLink() {
     }
 }
 
-async function start() {
-    const result = await startSprint(store, listId.value);
-    if (result.ok) $toast.success(t("Scrum.sprint_started"), TOAST);
+const overfull = ref(null);
+const starting = ref(false);
+async function start({ anyway = false } = {}) {
+    if (starting.value) return;
+    starting.value = true;
+    mode.value = "";
+    const result = await startSprint(store, listId.value, { anyway });
+    starting.value = false;
+    if (result.overfull) {
+        overfull.value = result.overfull;
+        mode.value = "start-warning";
+    } else if (result.ok) $toast.success(t("Scrum.sprint_started"), TOAST);
     else complain(result);
+    return result.ok;
 }
 
 /* A tree row is unmounted, and its emits with it, once the store shows the list under a closed
@@ -276,8 +290,9 @@ const IMMEDIATE = { "copy-link": copyLink, "start-sprint": start, restore: () =>
 
 function run(id) {
     if (id === "rename" && props.inTree) emit("rename", listId.value);
-    else if (IMMEDIATE[id]) IMMEDIATE[id]();
+    else if (IMMEDIATE[id]) return IMMEDIATE[id]();
     else mode.value = id;
+    return undefined;
 }
 
 function pick(id) {

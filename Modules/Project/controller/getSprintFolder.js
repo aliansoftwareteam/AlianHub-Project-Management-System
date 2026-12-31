@@ -6,6 +6,7 @@ const { isPrivileged } = require("../../../Config/roleTypes");
 const { ACTIVE_SEAT } = require("../../../Config/seatStatus");
 const { sprintIdentities, visibleSprintClause } = require("../../Sprints/helpers/sprintVisibility");
 
+const { withoutTeamHours } = require("../../Sprints/helpers/teamHours");
 
 exports.sprintVisibilityMatch = async (uid, companyId, projectId, roleType) => ({
     projectId: new mongoose.Types.ObjectId(projectId),
@@ -30,10 +31,11 @@ exports.getDefaultSprintData = async (uid, query, companyId, projectId, roleType
     if (query.limit) {
         queryArray.push({ $limit: query.limit });
     }
-    return MongoDbCrudOpration(companyId, {
+    const sprints = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.SPRINTS,
         data: [queryArray]
     }, 'aggregate');
+    return (sprints || []).map(withoutTeamHours);
 };
 
 
@@ -137,7 +139,7 @@ exports.getSprintFolder = async (req,res) => {
                         data: [data]
                     }
                     const result = await MongoDbCrudOpration(companyId, mongoObj, 'aggregate');
-                    res.status(200).json(result);
+                    res.status(200).json(req.query.collection === 'sprints' ? (result || []).map(withoutTeamHours) : result);
                 } else {
                     if (req.query.collection === 'sprints') {
                         exports.getDefaultSprintData(uid,req.query,companyId,projectId, roleType).then((ele)=>{

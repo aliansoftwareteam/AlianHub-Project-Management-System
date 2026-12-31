@@ -35,11 +35,11 @@
             </div>
 
             <div class="spr__actions">
-                <span v-if="showSprintProgress" class="ah-mono spr__pts">{{ $t('Members.sprint_points', { done: donePoints, total: committedPoints }) }}</span>
+                <span v-if="showSprintProgress" class="ah-mono spr__pts">{{ $t('Members.sprint_points', { done: donePoints, total: totalPoints }) }}</span>
 
                 <template v-if="$route?.query?.tab !== 'Calendar'">
                     <button
-                        v-if="sprint.isExpanded && !searchedTask && checkPermission('task.task_create',project.isGlobalPermission) === true && checkPermission('task.task_list',project.isGlobalPermission) == true && showArchiveVar === false"
+                        v-if="sprint.isExpanded && !isCompletedSprint(sprint) && !searchedTask && checkPermission('task.task_create',project.isGlobalPermission) === true && checkPermission('task.task_list',project.isGlobalPermission) == true && showArchiveVar === false"
                         type="button"
                         class="ah-btn ah-btn--secondary ah-btn--sm"
                         id="createtask_driver"
@@ -74,6 +74,10 @@
                     </span>
                 </span>
 
+                <span v-if="oneOfSeveral && sprint.isExpanded && !sprint.isFolder" @click.stop>
+                    <ListCapacity :project="project" :sprint="sprint" :archived-view="Boolean(showArchiveVar)" @run="runListEntry" />
+                </span>
+
                 <button
                     v-if="canRunScrum && (scrumState === 'active' || scrumState === 'overdue')"
                     type="button"
@@ -84,7 +88,7 @@
                     v-else-if="canRunScrum && scrumState === 'planned'"
                     type="button"
                     class="ah-btn ah-btn--outline ah-btn--sm"
-                    @click.stop="startSprint()"
+                    @click.stop="runListEntry('start-sprint')"
                 >{{ $t('Members.start_sprint') }}</button>
 
                 <template v-if="!showArchiveVar">
@@ -304,9 +308,10 @@
 
 <script setup>
 // PACKAGES
+import { isCompletedSprint } from "@/views/Projects/composables/taskDepth";
 import { computed, defineComponent, defineEmits, defineProps, inject, onMounted, onUnmounted, ref, watch} from 'vue';
 import { useCustomComposable, useGetterFunctions } from '@/composable';
-import { useToast } from 'vue-toast-notification';
+import { useTextToast } from '@/composable/useTextToast';
 
 // COMPONENTS
 import WasabiIamgeCompp from '@/components/atom/WasabiIamgeCompp/WasabiIamgeCompp.vue';
@@ -325,6 +330,7 @@ import { listMenuEntries } from "@/views/Projects/composables/listMenu"
 import { useGoalLinking } from "@/views/Goals/goalLinking"
 import SprintStateChip from "@/components/molecules/SprintScrum/SprintStateChip.vue"
 import SprintSetupModal from "@/components/molecules/SprintScrum/SprintSetupModal.vue"
+import ListCapacity from "@/components/molecules/SprintScrum/ListCapacity.vue"
 import CloseSprintStep from "./CloseSprintStep.vue"
 import CalendarViewComponent from '@/views/Projects/ProjectCalendarView/CalendarViewComponent.vue';
 import Skelaton from "@/components/atom/Skelaton/AiSkelaton.vue"
@@ -353,7 +359,7 @@ const userId = inject("$userId");
 const modalStartDate = ref(null);
 const modalEndDate = ref(null);
 const initialDate = ref(0);
-const $toast = useToast();
+const $toast = useTextToast();
 const {getters, commit} = useStore();
 const route = useRoute()
 const {getUser} = useGetterFunctions()
@@ -391,7 +397,9 @@ const props = defineProps({
     sprint: Object,
     groupType: Number,
     commonDateFormatForDate: String,
-    calendarDate: Number
+    calendarDate: Number,
+    /* The page header speaks for a list shown alone, so only one of several gives its capacity here. */
+    oneOfSeveral: Boolean
 })
 
 // ─── Sprint hours: Planned, Logged, Overdue ─────────────────────────────────────
@@ -518,17 +526,13 @@ const sprintWindow = computed(() => {
     return from && to ? `${from}–${to}` : '';
 });
 
-// Committed vs done, read from the same preview the close step uses so the header
+// Done out of all the sprint holds, work added after the start included, read from the same preview the close step uses so the header
 // and the close decision can never disagree. Paged task lists on the client would.
 const sprintPlan = ref(null);
 const donePoints = computed(() => sprintPlan.value?.done?.points || 0);
-const committedPoints = computed(() => {
-    const committed = Number(sprintPlan.value?.commitment?.points);
-    if (Number.isFinite(committed) && committed > 0) return committed;
-    return (sprintPlan.value?.done?.points || 0) + (sprintPlan.value?.notDone?.points || 0);
-});
-const showSprintProgress = computed(() => !!sprintPlan.value && committedPoints.value > 0);
-const progressPercent = computed(() => (committedPoints.value ? Math.min(100, Math.round((donePoints.value / committedPoints.value) * 100)) : 0));
+const totalPoints = computed(() => donePoints.value + (sprintPlan.value?.notDone?.points || 0));
+const showSprintProgress = computed(() => !!sprintPlan.value && totalPoints.value > 0);
+const progressPercent = computed(() => (totalPoints.value ? Math.min(100, Math.round((donePoints.value / totalPoints.value) * 100)) : 0));
 
 const loadSprintPlan = () => {
     if (!canRunScrum.value || !['active', 'overdue'].includes(scrumState.value) || !props.sprint?.id) return;
@@ -577,20 +581,6 @@ const onSprintCompleted = async (updated) => {
     await refreshSprintCounts();
 };
 
-const startSprint = async () => {
-    try {
-        const res = await apiRequest('post', '/api/v2/sprints/start', { sprintId: props.sprint?.id });
-        if (!res?.data?.status) {
-            $toast.error(res?.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' });
-            return;
-        }
-        $toast.success(t('Scrum.sprint_started'), { position: 'top-right' });
-        applySprintChange(res.data.data);
-    } catch (error) {
-        $toast.error(error?.message || t('Toast.something_went_wrong'), { position: 'top-right' });
-    }
-};
-
 /* The entries are the ones every place shows a list with; this header keeps its own handlers for the
    ones it had, and the shared menu runs the rest. */
 const sharedListMenu = ref(null);
@@ -605,7 +595,6 @@ const listEntries = computed(() => listMenuEntries({
 }));
 const OWN_LIST_ENTRIES = {
     restore: () => updateItem(0),
-    'start-sprint': () => startSprint(),
     'complete-sprint': () => { showCompleteSprint.value = true; },
     'sprint-settings': () => { showSprintSetup.value = true; },
     move: () => { showMoveToFolder.value = true; },

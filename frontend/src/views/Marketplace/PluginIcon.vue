@@ -48,6 +48,10 @@ const ICON_MAP = {
     file: 'file',
     file_pdf: 'filePdf',
     pdf_tools: 'pdfTools',
+    image_tools: 'imageTools',
+    dev_tools: 'devTools',
+    text_tools: 'textTools',
+    data_tools: 'dataTools',
     calendar: 'calendar',
     monitor: 'monitor',
 };
@@ -73,12 +77,12 @@ const strokeWidth = computed(() => SIZE_CONFIG[props.size].stroke);
     justify-content: center;
     flex: none;
     border-radius: 8px;
-    color: var(--ink-muted);
-    background: var(--surface-raised);
+    color: var(--ink-2);
+    background: var(--surface);
 }
 .pi--colored {
     color: var(--brand);
-    background: var(--brand-faint);
+    background: var(--brand-tint);
 }
 
 .pi--xs { width: 24px; height: 24px; border-radius: 6px; }

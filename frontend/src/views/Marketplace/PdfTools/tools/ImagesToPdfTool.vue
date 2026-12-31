@@ -67,7 +67,7 @@ async function run() {
 .tool-file-list { display: flex; flex-direction: column; gap: 4px; }
 .tool-file-row {
     display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-    background: var(--surface-raised); border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
     cursor: grab; transition: border-color 0.1s, opacity 0.1s;
 }
 .tool-file-row:hover { border-color: var(--brand); }
@@ -79,9 +79,9 @@ async function run() {
     font-size: 11px; font-weight: 700; flex-shrink: 0;
 }
 .tool-file-name { flex: 1; font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tool-file-size { font-size: 11px; color: var(--ink-muted); }
-.tool-file-remove { border: none; background: none; color: var(--ink-muted); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 4px; }
-.tool-file-remove:hover { color: var(--danger); background: var(--danger-faint); }
+.tool-file-size { font-size: 11px; color: var(--ink-2); }
+.tool-file-remove { border: none; background: none; color: var(--ink-2); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 4px; }
+.tool-file-remove:hover { color: var(--danger); background: var(--danger-bg); }
 .tool-actions { display: flex; gap: 8px; }
 .tool-btn { padding: 8px 20px; font-size: 14px; font-weight: 500; border: none; border-radius: 8px; cursor: pointer; background: var(--brand); color: var(--on-brand); }
 .tool-btn:disabled { opacity: 0.6; cursor: not-allowed; }
