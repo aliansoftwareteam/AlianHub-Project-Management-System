@@ -62,6 +62,7 @@ Tasks
 
 # Not part of the server image
 deploy
+agents-app
 e2e
 time-tracker-app
 
