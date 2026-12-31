@@ -70,6 +70,26 @@ describe('agentReplyHtml', () => {
         expect(host.querySelector('img')).toBeNull();
     });
 
+    it('marks the lines of a checklist as boxes, without the brackets', () => {
+        const items = [...render('Before launch:\n\n- [ ] Test the **form**\n- [x] Agree a time\n- [X] Take a backup\n- Plain line').querySelectorAll('li')];
+        expect(items.map((li) => li.getAttribute('data-checked'))).toEqual(['false', 'true', 'true', null]);
+        expect(items.map((li) => li.textContent.trim())).toEqual(['Test the form', 'Agree a time', 'Take a backup', 'Plain line']);
+    });
+
+    it('marks a checklist with empty lines between its steps, and one inside another', () => {
+        const items = [...render('- [ ] First\n\n- [ ] Second\n  - [x] Inner').querySelectorAll('li')];
+        expect(items.map((li) => li.getAttribute('data-checked'))).toEqual(['false', 'false', 'true']);
+    });
+
+    it('leaves brackets alone anywhere else', () => {
+        const host = render('[ ] not a list\n\n- see [ ] here\n- [y] or this\n- [ ]without a space');
+        expect(host.querySelectorAll('[data-checked]')).toHaveLength(0);
+        expect(host.textContent).toContain('[ ] not a list');
+        expect(host.textContent).toContain('see [ ] here');
+        expect(host.textContent).toContain('[y] or this');
+        expect(host.textContent).toContain('[ ]without a space');
+    });
+
     it('lists the distinct page ids a reply cites', () => {
         expect(pageRefIds(`a [page:${VISIBLE}] b [page:${HIDDEN}] c [page:${VISIBLE}]`)).toEqual([VISIBLE, HIDDEN]);
     });

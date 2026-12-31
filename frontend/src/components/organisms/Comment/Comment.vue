@@ -438,6 +438,12 @@ onMounted(async () => {
 .message__agent-body :deep(ol) {
     padding-left: 20px;
 }
+.message__agent-body :deep(li[data-checked="false"]) {
+    list-style-type: "\2610\00a0";
+}
+.message__agent-body :deep(li[data-checked="true"]) {
+    list-style-type: "\2611\00a0";
+}
 .message__agent-body :deep(.comment-cite--hidden) {
     font-style: italic;
     opacity: 0.7;

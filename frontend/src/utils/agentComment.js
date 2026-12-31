@@ -12,7 +12,22 @@ const MENTION = /@\[([\w ]+?)\]\(\w{4,30}\)/g;
 const SLOT_CHARS = /[]/g;
 const SLOT = /(\d+)/g;
 
-const markdown = markdownit({ html: false, linkify: false, breaks: true }).disable("image");
+const CHECK_BOX = /^\[([ xX])\] /;
+
+/* markdown-it has no task lists: "- [ ] step" and "- [x] step" lose the brackets, and the item says which it was. */
+const checklists = (md) => md.core.ruler.after("inline", "checklists", ({ tokens }) => {
+    tokens.forEach((token, at) => {
+        const item = tokens[at - 2];
+        if (token.type !== "inline" || !item || item.type !== "list_item_open") return;
+        const [text] = token.children;
+        const box = text && text.type === "text" ? CHECK_BOX.exec(text.content) : null;
+        if (!box) return;
+        item.attrSet("data-checked", String(box[1] !== " "));
+        text.content = text.content.slice(box[0].length);
+    });
+});
+
+const markdown = markdownit({ html: false, linkify: false, breaks: true }).disable("image").use(checklists);
 
 export const agentAuthorOf = (row) => {
     if (!row) return null;
