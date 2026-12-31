@@ -16,6 +16,22 @@ from [Conventional Commits](https://www.conventionalcommits.org/) on `main`.
 
 ---
 
+## [15.5.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.4.0...v15.5.0) (2026-12-31)
+
+
+### 🚀 Features
+
+* **marketplace:** one apps menu item for every installed app ([5bb3320](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/5bb3320d4b94fb6235ebd5db75677ab95b3ea0dc))
+* **marketplace:** one apps menu item for every installed app ([125ba0a](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/125ba0a4e69a09b594971065f26c5a86d8cd1b49))
+* **sprints:** show sprint capacity and warn when a sprint is overfull ([b1cd376](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/b1cd376b451d1f40c67a9dc51b0713f32ffe362a))
+
+
+### 📘 Documentation
+
+* beta log and API docs before 15.5.0 ([a1b8a4c](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/a1b8a4cdf6aa3a30d2904f8e29c27b4da4c48f3e))
+* beta log and API docs before 15.5.0 ([4fb960d](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/4fb960d8c1ee2370478da514bcf95d1a59f86c4c))
+* **tasks:** tick the apps menu acceptance criteria ([f11bba7](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/f11bba7f8855b827fe21daef398628633c117367))
+
 ## [15.4.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.3.0...v15.4.0) (2026-12-30)
 
 
