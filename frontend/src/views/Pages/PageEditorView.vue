@@ -58,7 +58,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
@@ -98,8 +98,13 @@ const editorName = computed(() => {
 const editorInitials = computed(() => initials(editorName.value));
 
 function onLoaded(value) {
-    page.value = value;
+    if (value && String(value._id) === pageId.value) page.value = value;
 }
+
+watch(pageId, () => {
+    page.value = null;
+    outline.value = [];
+});
 
 function back() {
     router.push({ name: 'Pages', params: { cid: route.params.cid } });

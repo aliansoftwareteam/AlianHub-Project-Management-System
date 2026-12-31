@@ -164,7 +164,11 @@ export function createDocAutosave({ draft, isDirty, send, onSaved }) {
             writeUnsaved(pageId, null);
             return null;
         }
-        if (String(kept.base || '') !== String(base)) saveState.value = 'conflict';
+        if (String(kept.base || '') !== String(base)) {
+            // The kept text stays tied to the state it was written against, so the server refuses it wherever it is sent from.
+            bases.set(pageId, String(kept.base || ''));
+            saveState.value = 'conflict';
+        }
         return kept;
     }
 
