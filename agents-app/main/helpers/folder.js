@@ -2,7 +2,7 @@ const nodeFs = require('fs');
 const path = require('path');
 
 const CLOUD = Object.freeze([
-  { kind: 'onedrive', test: (segments, env) => segments.some((s) => /^onedrive( - .+)?$/i.test(s)) || [env.OneDrive, env.OneDriveConsumer, env.OneDriveCommercial].some((root) => root && within(root, segments.join(path.sep))) },
+  { kind: 'onedrive', test: (segments, env, full) => segments.some((s) => /^onedrive( - .+)?$/i.test(s)) || [env.OneDrive, env.OneDriveConsumer, env.OneDriveCommercial].some((root) => root && within(root, full)) },
   { kind: 'googledrive', test: (segments) => segments.some((s) => /^(google ?drive|my drive|shared drives)$/i.test(s)) },
 ]);
 
@@ -12,8 +12,9 @@ const within = (root, candidate) => {
 };
 
 const cloudOf = (folder, env = process.env) => {
-  const segments = path.resolve(folder).split(/[\\/]+/).filter(Boolean);
-  const found = CLOUD.find((c) => c.test(segments, env));
+  const full = path.resolve(folder);
+  const segments = full.split(/[\\/]+/).filter(Boolean);
+  const found = CLOUD.find((c) => c.test(segments, env, full));
   return found ? found.kind : null;
 };
 

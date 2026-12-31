@@ -26,7 +26,8 @@ describe('the chosen folder', () => {
 
     it('says when it is in OneDrive or Google Drive', () => {
         expect(cloudOf('C:\\Users\\anna\\OneDrive - Acme\\Clients', {})).toBe('onedrive');
-        expect(cloudOf('C:\\Users\\anna\\Sync\\Clients', { OneDrive: 'C:\\Users\\anna\\Sync' })).toBe('onedrive');
+        const synced = path.resolve('/Users/anna/Sync');
+        expect(cloudOf(path.join(synced, 'Clients'), { OneDrive: synced })).toBe('onedrive');
         expect(cloudOf('G:\\My Drive\\Clients', {})).toBe('googledrive');
         expect(cloudOf('D:\\Work\\Clients', {})).toBeNull();
         expect(shortName('C:\\Users\\anna\\Documents\\Clients')).toBe('Documents, Clients');
@@ -40,9 +41,9 @@ describe('earlier versions', () => {
     };
 
     it('lists the copies kept before a change and puts one back with one call, keeping what was there', () => {
-        write('Acme\\offer.txt', 'first');
+        write(path.join('Acme', 'offer.txt'), 'first');
         keepCopy({ tool_name: 'Edit', tool_input: { file_path: path.join(dir, 'Acme', 'offer.txt') } }, { root: dir, copiesRoot: dir, now: new Date(2026, 11, 20, 9, 0, 0) });
-        write('Acme\\offer.txt', 'changed by an agent');
+        write(path.join('Acme', 'offer.txt'), 'changed by an agent');
         const list = listCopies(dir);
         expect(list).toHaveLength(1);
         expect(list[0]).toEqual(expect.objectContaining({ day: '2026-12-20', file: path.join('Acme', 'offer.txt') }));
@@ -69,8 +70,8 @@ describe('earlier versions', () => {
     });
 
     it('deletes whole days of copies older than 30 days', () => {
-        write('.alianhub\\copies\\2026-11-01\\a.txt', 'old');
-        write('.alianhub\\copies\\2026-12-01\\b.txt', 'new');
+        write(path.join('.alianhub', 'copies', '2026-11-01', 'a.txt'), 'old');
+        write(path.join('.alianhub', 'copies', '2026-12-01', 'b.txt'), 'new');
         expect(pruneCopies(dir, { now: new Date(2026, 11, 21).getTime() })).toBe(1);
         expect(fs.existsSync(path.join(dir, '.alianhub', 'copies', '2026-11-01'))).toBe(false);
         expect(fs.existsSync(path.join(dir, '.alianhub', 'copies', '2026-12-01', 'b.txt'))).toBe(true);

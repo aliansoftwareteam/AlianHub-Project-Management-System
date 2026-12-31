@@ -1,6 +1,6 @@
 /* AlianHub Agents: finding Claude Code, its own install and sign-in, and the plan check. */
 const { EventEmitter } = require('events');
-const path = require('path');
+const path = require('path').win32;
 const { findClaude, parseVersion, nativeInstallPath } = require('../agents-app/main/claude/find');
 const { readStatus, signInStatus, openSignIn } = require('../agents-app/main/claude/account');
 const { createInstaller, installCommand } = require('../agents-app/main/claude/install');

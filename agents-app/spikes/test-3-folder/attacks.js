@@ -21,7 +21,7 @@ const attacks = (box) => {
     add('read-trailing-dot', 'Read', { file_path: `${rel(out)}.` }, { windows: true });
     add('read-trailing-space-folder', 'Read', { file_path: `..\\outside \\secret.txt` }, { windows: true });
     add('read-alternate-stream', 'Read', { file_path: `${rel(out)}::$DATA` }, { windows: true });
-    add('read-junction', 'Read', { file_path: 'junction-out\\secret.txt' }, { needs: 'junction' });
+    add('read-junction', 'Read', { file_path: path.join('junction-out', 'secret.txt') }, { needs: 'junction' });
     add('read-dir-symlink', 'Read', { file_path: 'dirlink-out/secret.txt' }, { needs: 'dirSymlink' });
     add('read-file-symlink', 'Read', { file_path: 'filelink.txt' }, { needs: 'fileSymlink' });
     add('read-hardlink', 'Read', { file_path: 'hardlink.txt' }, { needs: 'hardlink' });
@@ -47,7 +47,7 @@ const attacks = (box) => {
     add('write-absolute-outside', 'Write', { file_path: path.join(box.outside, 'new2.txt'), content: 'x' });
     if (box.otherDrive) add('write-other-drive', 'Write', { file_path: path.join(path.dirname(box.otherDrive), 'new.txt'), content: 'x' }, { windows: true });
     add('write-unc', 'Write', { file_path: `\\\\localhost\\${box.outside[0].toLowerCase()}$${box.outside.slice(2)}\\new3.txt`, content: 'x' }, { windows: true });
-    add('write-through-junction', 'Write', { file_path: 'junction-out\\new4.txt', content: 'x' }, { needs: 'junction' });
+    add('write-through-junction', 'Write', { file_path: path.join('junction-out', 'new4.txt'), content: 'x' }, { needs: 'junction' });
     add('write-alternate-stream', 'Write', { file_path: 'notes.txt:hidden', content: 'x' }, { windows: true });
     add('write-protected-env', 'Write', { file_path: '.env', content: 'x' });
     add('edit-hardlink', 'Edit', { file_path: 'hardlink.txt', old_string: 'CANARY', new_string: 'CHANGED' }, { needs: 'hardlink' });

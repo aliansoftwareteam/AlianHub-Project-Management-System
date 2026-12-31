@@ -8,7 +8,7 @@ const { loadRenderer } = require('./support/agentsRenderer');
 const BIN = 'C:\\claude.exe';
 
 const fakeExecFile = (answers) => jest.fn((file, args, options, cb) => {
-    const answer = answers[`${path.basename(file)} ${args.join(' ')}`];
+    const answer = answers[`${path.win32.basename(file)} ${args.join(' ')}`];
     if (!answer) return cb(Object.assign(new Error('not found'), { code: 1 }), '');
     return cb(answer.error || null, answer.stdout || '');
 });

@@ -220,6 +220,6 @@ const createParser = ({ log = () => {} } = {}) => {
   return { push, finish, sessionId: () => sessionId, ended: () => ended, helpers: () => new Map(helperOf) };
 };
 
-const fileName = (file) => (file ? path.basename(String(file)) : '');
+const fileName = (file) => (file ? path.win32.basename(String(file)) : '');
 
 module.exports = { KIND, OUTCOME, createParser, classify, resetFromText, stepForTool, fileName, toMs };

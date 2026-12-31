@@ -1,6 +1,6 @@
 const nodeFs = require('fs');
 const os = require('os');
-const path = require('path');
+const path = require('path').win32;
 const { execFile } = require('child_process');
 
 const VERSION_TIMEOUT_MS = 15000;
