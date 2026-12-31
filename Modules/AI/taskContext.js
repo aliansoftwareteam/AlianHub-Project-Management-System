@@ -23,15 +23,17 @@ const clip = (s, n) => String(s == null ? '' : s).replace(/<[^>]*>/g, ' ').repla
 const statusName = (t) => ((t.status && typeof t.status === 'object') ? t.status.text : t.status) || t.statusType || '';
 const stripMentions = (message) => String(message || '').replace(/\[([^\]]+)\]\([0-9a-f]{24}\)/gi, '@$1');
 
-const loadSubtasks = async (companyId, uid, task) => MongoDbCrudOpration(companyId, {
-    type: SCHEMA_TYPE.TASKS,
-    data: [{
+const loadSubtasks = async (companyId, uid, task) => {
+    const filter = {
         ParentTaskId: { $in: [String(task._id), oid(task._id)] },
         ProjectID: task.ProjectID,
         deletedStatusKey: { $ne: 1 },
         ...(await hiddenSprintFilter(companyId, uid, [task.ProjectID])),
-    }, 'TaskName TaskKey status statusType', { limit: MAX_SUBTASKS }],
-}, 'find');
+    };
+    const subtasks = (await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.TASKS, data: [filter, 'TaskName TaskKey status statusType', { limit: MAX_SUBTASKS }] }, 'find')) || [];
+    if (subtasks.length < MAX_SUBTASKS) return { subtasks, subtaskTotal: subtasks.length };
+    return { subtasks, subtaskTotal: Number(await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.TASKS, data: [filter] }, 'countDocuments')) || subtasks.length };
+};
 
 /* A private doc is its author's alone, and a doc in a project the caller cannot open stays out
  * even when it is linked to a task they can. */
@@ -80,18 +82,19 @@ async function taskContext({ companyId, uid, taskId, tokenProjectIds = [] }) {
     if (!task || !task.ProjectID) return null;
     if (tokenProjectIds.length && !tokenProjectIds.map(String).includes(String(task.ProjectID))) return null;
     if (!(await canReadTask(companyId, String(uid), task))) return null;
-    const [subtasks, docs, comments] = await Promise.all([
+    const [{ subtasks, subtaskTotal }, docs, comments] = await Promise.all([
         loadSubtasks(companyId, uid, task),
         loadDocs(companyId, uid, task),
         loadComments(companyId, task),
     ]);
-    return { task, subtasks: subtasks || [], docs: docs || [], comments };
+    return { task, subtasks, subtaskTotal, docs: docs || [], comments };
 }
 
 const refOf = (task) => task.TaskKey || String(task._id).slice(-6);
 
-/* The context as Ask sources, so the answer cites them the way a workspace answer does. */
-function taskSources({ task, subtasks, docs, comments }, projectName = '') {
+/* The context as Ask sources, so the answer cites them the way a workspace answer does. Subtasks are numbered when
+ * the context holds only the first of them, so the model knows that there are more. */
+function taskSources({ task, subtasks, subtaskTotal = 0, docs, comments }, projectName = '') {
     const projectId = String(task.ProjectID || '');
     const base = { project: projectName, projectId };
     const checklist = (task.checklistArray || []).map((item) => item && item.name).filter(Boolean).slice(0, 20).join('; ');
@@ -111,7 +114,8 @@ function taskSources({ task, subtasks, docs, comments }, projectName = '') {
         title: `${c.who}${c.createdAt ? ` (${new Date(c.createdAt).toISOString().slice(0, 10)})` : ''}`,
         detail: clip(c.message, 600),
     }));
-    subtasks.forEach((s) => sources.push({ ...base, kind: 'task', id: String(s._id), ref: refOf(s), title: clip(s.TaskName, 160), detail: clip(`subtask · ${statusName(s)}`, 120) }));
+    const place = (i) => (subtaskTotal > subtasks.length ? ` ${i + 1} of ${subtaskTotal}` : '');
+    subtasks.forEach((s, i) => sources.push({ ...base, kind: 'task', id: String(s._id), ref: refOf(s), title: clip(s.TaskName, 160), detail: clip(`subtask${place(i)} · ${statusName(s)}`, 120) }));
     docs.forEach((d) => sources.push({ ...base, kind: 'page', id: String(d._id), ref: `page:${String(d._id).slice(-6)}`, title: clip(d.title, 160), detail: clip(d.rawText, 1200) }));
     return sources;
 }
