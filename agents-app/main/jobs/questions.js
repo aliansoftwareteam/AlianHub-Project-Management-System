@@ -1,3 +1,5 @@
+const { heldWords } = require('../../renderer/waitView');
+
 const WORDS_MAX = 2000;
 const CLOSED_HERE = new Set(['ok', 'taken', 'gone']);
 
@@ -62,6 +64,7 @@ const createQuestions = ({ api, computerId, relay = () => 'ended', onChange = ()
     const sent = await api.changeProposal(proposalId, said);
     if (sent.outcome !== 'ok') {
       changedHere.delete(proposalId);
+      if (heldWords(sent.code)) return { outcome: 'held', key: heldWords(sent.code) };
       if (sent.outcome === 'taken' || sent.outcome === 'gone') drop(proposalId);
       return { outcome: sent.outcome, code: sent.code };
     }

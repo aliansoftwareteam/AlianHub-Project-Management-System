@@ -177,7 +177,7 @@
     sentAt = Date.now() - 1;
     node.textContent = '';
     const res = await window.small.ask(text, teamId);
-    const words = outcomeWords(res && res.outcome);
+    const words = (res && res.key) || outcomeWords(res && res.outcome);
     if (words) node.textContent = t(words);
     else field.value = '';
   };

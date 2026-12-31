@@ -1,6 +1,7 @@
 const nodeFs = require('fs');
 const { OUTCOME } = require('../claude/parser');
 const { planTeam, teamJobOptions } = require('../claude/team');
+const { heldWords } = require('../../renderer/waitView');
 
 const KEEP_MS = 5 * 60 * 1000;
 const FAILED_REASON = 'The talk ended without an answer.';
@@ -88,6 +89,7 @@ const createFreeTalk = ({
     if (started.outcome !== 'ok' || !started.run) {
       if (started.code === 'agent_busy') return { outcome: 'helperBusy' };
       if (started.code === 'agent_off') return { outcome: 'off' };
+      if (heldWords(started.code)) return { outcome: 'held', key: heldWords(started.code) };
       return { outcome: 'failed' };
     }
     const runId = String(started.run._id);

@@ -545,6 +545,8 @@ const handleNote = (kind, payload) => {
     sendToWindow('agents:skills-changed');
     agentsSoon();
     teamsSoon();
+  } else if (kind === 'policy') {
+    jobLoop.notice(kind).catch((error) => log.warn(`policy note failed: ${error.message}`));
   } else if (kind === 'run.waiting' || kind === 'run.stop') {
     jobLoop.notice(kind, payload).catch((error) => log.warn(`job note failed: ${error.message}`));
     teamsSoon();

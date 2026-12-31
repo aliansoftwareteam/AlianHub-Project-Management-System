@@ -1,5 +1,6 @@
 const strings = require('../../locales/en.json');
 const TeamView = require('../../renderer/teamView');
+const { heldWords } = require('../../renderer/waitView');
 const { KIND } = require('../claude/parser');
 const { createConversations } = require('./conversations');
 
@@ -201,7 +202,10 @@ const createTalk = ({
         asking = null;
         const who = answer.name || name;
         if (answer.outcome === 'answered') add(key, { from: 'agent', free: true, reply: true, agentId, agentKey: agentId, agentName: who, text: answer.text });
-        else add(key, { from: 'app', free: true, key: FREE_WORDS[answer.outcome] || 'talk.app.freeFailed', params: { name: who }, text: t(FREE_WORDS[answer.outcome] || 'talk.app.freeFailed', { name: who }) });
+        else {
+          const why = answer.key || FREE_WORDS[answer.outcome] || 'talk.app.freeFailed';
+          add(key, { from: 'app', free: true, key: why, params: { name: who }, text: t(why, { name: who }) });
+        }
         changed(key);
         return answer;
       });
@@ -255,9 +259,10 @@ const createTalk = ({
         if (ok) markGiven(key, person, runIdOf(given));
         else delete person.gives;
         conversations.touch();
-        app(key, ok ? 'talk.app.given' : 'talk.app.giveFailed');
+        const held = heldWords(given && given.code);
+        app(key, ok ? 'talk.app.given' : held || 'talk.app.giveFailed');
         changed(key);
-        return { outcome: ok ? 'given' : 'failed' };
+        return { outcome: ok ? 'given' : 'failed', ...(held ? { key: held } : {}) };
       }
       app(key, 'talk.app.noJob');
       changed(key);

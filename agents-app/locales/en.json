@@ -119,6 +119,8 @@
     "restingServer": "Resting. AlianHub can’t be reached.",
     "restingAsleep": "Resting. This computer was asleep.",
     "restingClaude": "Resting until Claude is signed in again.",
+    "restingPersonal": "Resting. Personal Claude accounts are switched off.",
+    "restingAi": "Resting. AI is switched off.",
     "failedTitle": "The last job couldn’t finish: {reason}",
     "doneTitle": "The last job is done.",
     "stoppedTitle": "The last job was stopped."
@@ -687,7 +689,13 @@
     "claudeButton": "Sign in to Claude",
     "folderTitle": "The folder is missing",
     "folderBody": "It may have been moved or renamed. Your team rests until you choose it again.",
-    "folderButton": "Choose it again"
+    "folderButton": "Choose it again",
+    "personalTitle": "Personal Claude accounts are switched off",
+    "personalBody": "Your team works with your own Claude account, and your workspace doesn’t allow that right now. An owner or admin can allow it again in AlianHub, under AI, Accounts.",
+    "personalButton": "Try again",
+    "aiTitle": "AI is switched off",
+    "aiBody": "Your workspace has AI switched off, so your team rests. An owner or admin can switch it on again in AlianHub’s settings.",
+    "aiButton": "Try again"
   },
   "talk": {
     "title": "Talk to your team",

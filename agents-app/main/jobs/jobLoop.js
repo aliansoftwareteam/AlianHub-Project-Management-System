@@ -5,6 +5,7 @@ const { OUTCOME, KIND, toMs } = require('../claude/parser');
 const { fenceRootFor, within } = require('../helpers/folder');
 const { planTeam, teamJobOptions, leadLines, rosterOf, clampAtOnce } = require('../claude/team');
 const { lessonLines } = require('../claude/instructions');
+const { heldWords } = require('../../renderer/waitView');
 
 const POLL_MS = 60 * 1000;
 const REST_RETRY_MS = 30 * 60 * 1000;
@@ -401,13 +402,22 @@ const createJobLoop = ({
         return;
       }
       if (list.outcome !== 'ok') return;
-      if (status.trouble) setStatus({ trouble: null });
+      const held = heldWords(list.held) ? list.held : null;
+      if (status.trouble !== held) setStatus({ trouble: held });
       const own = list.runs.filter((run) => String(run.computerId || '') === cid && run.status === 'running' && run.trigger !== 'talk');
       const queued = list.runs.filter((run) => run.status === 'queued' && !run.computerId);
       const waiting = queued.filter((run) => run.waitsFor).map((run) => ({ runId: idOf(run), teamId: run.teamId ? String(run.teamId) : null, waitsFor: run.waitsFor }));
       if (!sameList(waiting, status.waiting)) setStatus({ waiting });
       const saved = store.get();
       if (saved && !own.some((run) => idOf(run) === saved.runId)) store.clear();
+      if (held) {
+        const [mine] = own;
+        setStatus({
+          phase: mine ? PHASE.RESTING : PHASE.IDLE, runId: mine ? idOf(mine) : null, agentName: (mine && mine.agentName) || null,
+          restingUntil: null, restReason: mine ? held : null, step: null,
+        });
+        return;
+      }
       const resting = own.find((run) => {
         const until = restingUntilOf(run);
         return until && now() < until;
@@ -521,7 +531,7 @@ const createJobLoop = ({
   const steps = () => ({ runId: journal.runId, team: journal.team, steps: journal.steps.slice(), startedAt: journal.startedAt, lastStepAt: journal.lastStepAt });
 
   const notice = async (kind, payload = {}) => {
-    if (kind === 'run.waiting') return check();
+    if (kind === 'run.waiting' || kind === 'policy') return check();
     if (kind !== 'run.stop') return undefined;
     const runId = String(payload.runId || (payload.run && idOf(payload.run)) || '');
     if (!runId) return undefined;

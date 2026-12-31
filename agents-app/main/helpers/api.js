@@ -119,7 +119,7 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
     const res = await authorised('GET', `/api/v2/agents/runs/waiting?computerId=${encodeURIComponent(computerId)}`);
     const data = res.body && res.body.data;
     const runs = Array.isArray(data) ? data : (data && Array.isArray(data.runs) ? data.runs : []);
-    return { outcome: res.outcome, runs };
+    return { outcome: res.outcome, held: (data && data.held) || null, runs };
   };
 
   const takeRun = async (runId, computerId) => {

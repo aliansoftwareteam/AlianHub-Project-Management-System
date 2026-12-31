@@ -114,7 +114,7 @@ describe('job calls', () => {
 
     it('lists the waiting jobs for this PC', async () => {
         const { api, fetchImpl } = apiWith(() => reply(200, { status: true, data: { runs: [{ _id: 'r1', status: 'queued' }] } }));
-        expect(await api.waitingRuns('pc 1')).toEqual({ outcome: 'ok', runs: [{ _id: 'r1', status: 'queued' }] });
+        expect(await api.waitingRuns('pc 1')).toEqual({ outcome: 'ok', held: null, runs: [{ _id: 'r1', status: 'queued' }] });
         expect(fetchImpl.mock.calls[0][0]).toBe(`${LOCAL}/api/v2/agents/runs/waiting?computerId=pc%201`);
     });
 

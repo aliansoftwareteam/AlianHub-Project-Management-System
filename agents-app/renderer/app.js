@@ -139,6 +139,8 @@
     if (jobs.paused) return t('jobs.paused');
     if (jobs.phase === 'working') return t('jobs.working');
     if (jobs.phase === 'notReady') return t('jobs.notReady');
+    if (jobs.trouble === 'personal_off') return t('jobs.restingPersonal');
+    if (jobs.trouble === 'ai_off') return t('jobs.restingAi');
     if (jobs.phase === 'resting' && jobs.restReason === 'folder_missing') return t('jobs.folderMissing');
     if (jobs.phase === 'resting' && jobs.restReason === 'signed_out') return t('jobs.restingSignedOut');
     if (jobs.phase === 'resting' && jobs.restReason === 'offline') return t('jobs.restingOffline');
@@ -831,7 +833,7 @@
     const jobs = current.jobs || {};
     const id = idOf(team);
     if (liveTeamId() === id && jobs.phase === 'working') return live && live.runId === jobTeam().runId ? t(live.team.title.key, live.team.title.params) : t('teams.lineWorking');
-    if (liveTeamId() === id && jobs.phase === 'resting') return t('teams.lineResting');
+    if (WaitView.heldWords(jobs.trouble) || (liveTeamId() === id && jobs.phase === 'resting')) return t('teams.lineResting');
     const waits = (jobs.waiting || []).find((w) => w.teamId === id);
     if (waits) return t(waits.waitsFor === 'agent' ? 'teams.lineWaitsForAgent' : 'teams.lineWaitsForTeam');
     if (team.openJobs > 1) return t('teams.lineJobs', { count: team.openJobs });
@@ -924,7 +926,7 @@
     const teams = current.teams || { phase: 'idle', list: [] };
     byId('agents-title').textContent = teamsTitle();
     const grid = byId('teams-grid');
-    const key = JSON.stringify([teams.list, current.jobs && current.jobs.phase, current.jobs && current.jobs.waiting, liveTeamId(), jobTeam() && jobTeam().runId, live && live.team.title]);
+    const key = JSON.stringify([teams.list, current.jobs && current.jobs.phase, current.jobs && current.jobs.trouble, current.jobs && current.jobs.waiting, liveTeamId(), jobTeam() && jobTeam().runId, live && live.team.title]);
     if (grid.dataset.key !== key) {
       grid.dataset.key = key;
       grid.replaceChildren(...[soloCard(), ...teams.list.map(teamCard)].filter(Boolean));
@@ -965,6 +967,7 @@
     }
     const code = given && given.code;
     if (code === 'awaiting_approval' || code === 'text') return say(message, `teams.give.${code}`);
+    if (WaitView.heldWords(code)) return say(message, WaitView.heldWords(code));
     return say(message, given && (given.outcome === 'taken' || given.outcome === 'refused') ? 'teams.give.refused' : 'teams.give.failed');
   };
 
@@ -1656,7 +1659,7 @@
     }
     const res = await window.agents.changeQuestion(q.proposalId, words);
     const outcome = res && res.outcome;
-    let key = ANSWER_WORDS[outcome] || 'needs.failedAnswer';
+    let key = (res && res.key) || ANSWER_WORDS[outcome] || 'needs.failedAnswer';
     if (outcome === 'ok') key = res.queued ? changeQueuedKey() : 'needs.changed';
     if (outcome === 'refused' && res.code === 'words') key = 'needs.wordsEmpty';
     if (outcome === 'ok' || outcome === 'taken' || outcome === 'gone') questionUi.delete(q.proposalId);
@@ -1905,7 +1908,7 @@
       : await window.agents.talk(select.value || 'lead', field.value, teamId, name);
     const outcome = res && res.outcome;
     if (TALK_WORDS[outcome]) {
-      say(byId('talk-message'), TALK_WORDS[outcome]);
+      say(byId('talk-message'), res.key || TALK_WORDS[outcome]);
       if (outcome === 'empty') field.focus();
       return;
     }
@@ -2952,7 +2955,9 @@
   const render = (state) => {
     const previousPhase = current && current.phase;
     const previousStep = current && current.setupStep;
+    const heldBefore = current && WaitView.heldWords(current.jobs && current.jobs.trouble);
     current = state;
+    if (heldBefore && heldBefore !== WaitView.heldWords(state.jobs && state.jobs.trouble) && byId('give-message').textContent === t(heldBefore)) say(byId('give-message'));
     document.body.classList.toggle('motion-off', state.motion === false);
     const forced = setupView(state);
     if (forced && forced !== view) return show(forced);

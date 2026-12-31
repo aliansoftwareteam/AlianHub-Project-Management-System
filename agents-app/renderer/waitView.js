@@ -13,7 +13,14 @@
     server_down: { title: 'wait.serverTitle', body: 'wait.serverBody', button: 'wait.serverButton', action: 'retry', icon: 'cloud-off' },
     asleep: { title: 'wait.asleepTitle', body: 'wait.asleepBody', button: 'wait.asleepButton', action: 'wake', icon: 'zzz' },
     folder_missing: { title: 'wait.folderTitle', body: 'wait.folderBody', button: 'wait.folderButton', action: 'folder', icon: 'folder' },
+    personal_off: { title: 'wait.personalTitle', body: 'wait.personalBody', button: 'wait.personalButton', action: 'retry', icon: 'lock' },
+    ai_off: { title: 'wait.aiTitle', body: 'wait.aiBody', button: 'wait.aiButton', action: 'retry', icon: 'lock' },
   };
+
+  /* AlianHub's codes for what the workspace itself switched off. Where such a refusal answers the person, its words
+   * are the card's own: they say who can change it. */
+  const HELD = ['personal_off', 'ai_off'];
+  const heldWords = (code) => (HELD.includes(code) ? KINDS[code].body : null);
 
   const pad = (n) => String(n).padStart(2, '0');
   const clock = (ms) => {
@@ -50,5 +57,5 @@
     };
   };
 
-  return { KINDS, reasonOf, waitFor, clock };
+  return { KINDS, heldWords, reasonOf, waitFor, clock };
 });
