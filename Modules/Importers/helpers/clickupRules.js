@@ -273,7 +273,7 @@ const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst }) => {
             DueDate: due ? due.toISOString() : null,
             rawDescription: cell(row, index, 'description').slice(0, 10000),
             ParentTaskId: cell(row, index, 'parent'),
-            emptyCells: ['status', 'priority'].filter((key) => !cell(row, index, key)),
+            emptyCells: ['status', 'priority', 'tags'].filter((key) => !cell(row, index, key)),
         };
         if (sourceId) task.importSourceId = sourceId;
         if (start) task.startDate = start.toISOString();
