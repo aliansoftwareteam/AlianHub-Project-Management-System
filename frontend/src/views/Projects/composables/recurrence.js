@@ -9,6 +9,7 @@ const FREQS = ['daily', 'weekly', 'monthly'];
 const MISSED_POLICIES = ['skip', 'create', 'roll'];
 const DEFAULT_HOUR = 9;
 const MAX_MONTH_DAY = 28;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function atHour(year, month, day, hour) {
     return new Date(year, month, day, hour, 0, 0, 0);
@@ -65,15 +66,24 @@ function computeNextRun(rule, from) {
     return atHour(start.getFullYear(), start.getMonth(), start.getDate() + r.interval, hour);
 }
 
+/* A picked end day is kept as midnight UTC and means that whole day where the rule runs; any other
+ * value is the moment it names. */
+function lastMoment(until) {
+    const end = new Date(until);
+    if (end.getTime() % DAY_MS !== 0) return end;
+    return new Date(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate(), 23, 59, 59, 999);
+}
+
 /* The next `count` runs after `from`, stopping at the rule's end date. */
 function nextOccurrences(rule, from, count) {
     const wanted = Math.max(0, Number(count) || 0);
     const r = normalizeRule(rule);
+    const end = r.until ? lastMoment(r.until) : null;
     const out = [];
     let cursor = toDate(from) || new Date();
     for (let i = 0; i < wanted; i += 1) {
         const next = computeNextRun(r, cursor);
-        if (r.until && next > r.until) break;
+        if (end && next > end) break;
         out.push(next);
         cursor = next;
     }
@@ -107,6 +117,7 @@ module.exports = {
     MISSED_POLICIES,
     normalizeRule,
     computeNextRun,
+    lastMoment,
     nextOccurrences,
     missedPolicyOf,
     missedPolicyFields,
