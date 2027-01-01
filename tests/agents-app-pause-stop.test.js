@@ -13,7 +13,8 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 
 let dir;
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-pause-')); });
-afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+// Windows lets go of an ended program's folder a little later, and only the promised delete tries again.
+afterEach(() => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }));
 
 const fakeServer = (runs) => {
     const states = [];
