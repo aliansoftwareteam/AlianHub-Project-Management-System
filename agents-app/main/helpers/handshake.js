@@ -1,3 +1,5 @@
+const { normaliseWorkspaceAddress } = require('./workspaceAddress');
+
 const HANDSHAKE_PATH = '/api/v2/tracker/handshake';
 const HANDSHAKE_TIMEOUT_MS = 10000;
 
@@ -32,6 +34,13 @@ const refusalOf = ({ outcome, minAppVersion, workspace }) => ({
   params: { version: minAppVersion || (workspace && workspace.version) || '' },
 });
 
+/* Where the answer came from: a typed address may lead on to https, to www or into a folder. */
+const answeredAt = (responseUrl, workspaceUrl) => {
+  const address = String(responseUrl || '').split(/[?#]/)[0].replace(/\/+$/, '');
+  return normaliseWorkspaceAddress(address.endsWith(HANDSHAKE_PATH) ? address.slice(0, -HANDSHAKE_PATH.length) : workspaceUrl);
+};
+
+/* No token goes with this request, so it may follow any redirect. The address it ends at, `url`, is the one to sign in to. */
 const runHandshake = async (workspaceUrl, appVersion, fetchImpl = fetch) => {
   let response;
   try {
@@ -48,7 +57,10 @@ const runHandshake = async (workspaceUrl, appVersion, fetchImpl = fetch) => {
   } catch {
     body = null;
   }
-  return interpretHandshake({ body }, appVersion);
+  const result = interpretHandshake({ body }, appVersion);
+  if (result.outcome !== 'ok') return result;
+  const address = answeredAt(response.url, workspaceUrl);
+  return address.ok ? { ...result, url: address.url } : { outcome: address.reason };
 };
 
 module.exports = { HANDSHAKE_PATH, compareVersions, interpretHandshake, refusalOf, runHandshake };

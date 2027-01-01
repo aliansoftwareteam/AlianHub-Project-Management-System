@@ -1,6 +1,8 @@
 const { catalogueOf } = require('./readyTeams');
 
 const REQUEST_TIMEOUT_MS = 15000;
+const REDIRECTS = new Set([301, 302, 307, 308]);
+const REDIRECTS_MAX = 3;
 
 /* The session JWT's audience lists the workspaces (companies) the person belongs to; the server
  * checks every request's companyid header against it. Read without verifying: the server does that. */
@@ -14,14 +16,16 @@ const companyIdsFromToken = (token) => {
   }
 };
 
-const outcomeOf = (status) => {
+/* AlianHub answers 403 with isLogout to a person who no longer belongs to the workspace. */
+const outcomeOf = ({ status, body }) => {
   if (status >= 200 && status < 300) return 'ok';
   if (status === 410) return 'removed';
-  if (status === 401) return 'signedOut';
+  if (status === 401 || (status === 403 && body && body.isLogout)) return 'signedOut';
   return 'failed';
 };
 
 const runOutcome = (res) => {
+  if (res.outcome === 'signedOut') return 'signedOut';
   if (res.status === 409) return 'taken';
   if (res.status === 403) return 'refused';
   if (res.status === 404) return 'gone';
@@ -30,10 +34,18 @@ const runOutcome = (res) => {
 };
 
 const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
+  /* A request carries the person's tokens, so a redirect is followed only within the same server. */
+  const fetchThere = async (address, request, redirects = REDIRECTS_MAX) => {
+    const response = await fetchImpl(address, { ...request, redirect: 'manual' });
+    const location = redirects > 0 && REDIRECTS.has(response.status) ? response.headers.get('location') : null;
+    const next = location ? new URL(location, address) : null;
+    return next && next.origin === new URL(address).origin ? fetchThere(next.href, request, redirects - 1) : response;
+  };
+
   const send = async (method, path, { headers = {}, body } = {}) => {
     let response;
     try {
-      response = await fetchImpl(`${workspace()}${path}`, {
+      response = await fetchThere(`${workspace()}${path}`, {
         method,
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -60,16 +72,26 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
   };
 
   /* The server rotates the refresh token on every use, so the new one replaces the stored one. */
-  const refresh = async () => {
+  const renew = async () => {
     const refreshToken = secrets.refreshToken();
     if (!refreshToken) return { ok: false, signOut: true };
     const res = await send('POST', '/api/v2/generateToken', { headers: { 'refresh-token': refreshToken }, body: { uid: secrets.userId() } });
+    /* The person signed out meanwhile: new tokens would sign them in again. */
+    if (secrets.refreshToken() !== refreshToken) return { ok: false, signOut: false };
     if (res.status === 200 && res.body && res.body.token) {
       secrets.setSession({ accessToken: res.body.token, refreshToken: res.body.refreshToken || refreshToken, userId: secrets.userId() });
       return { ok: true };
     }
     const signOut = res.status !== 0 && (Boolean(res.body && res.body.isLogout) || res.status === 400 || res.status === 401);
     return { ok: false, signOut };
+  };
+
+  let renewing = null;
+
+  /* Calls at the same time share one renewal: the server turns a second one with the same token away. */
+  const refresh = () => {
+    if (!renewing) renewing = renew().finally(() => { renewing = null; });
+    return renewing;
   };
 
   const authorised = async (method, path, body) => {
@@ -90,7 +112,7 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
       if (!refreshed.ok) return { ...res, outcome: refreshed.signOut ? 'signedOut' : 'failed' };
       res = await attempt();
     }
-    return { ...res, outcome: res.status === 0 ? 'failed' : outcomeOf(res.status) };
+    return { ...res, outcome: outcomeOf(res) };
   };
 
   const registerComputer = async ({ installId, name, appVersion }) => {
@@ -343,4 +365,4 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
   return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listSkills, createSkill, updateSkill, retireSkill, updateAgent, updateTeam, listTeams, draftTeam, readyMadeTeams, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, masterRules, saveMasterRules, identity };
 };
 
-module.exports = { companyIdsFromToken, outcomeOf, runOutcome, createApi };
+module.exports = { companyIdsFromToken, createApi };

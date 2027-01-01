@@ -589,9 +589,9 @@ const connect = async (address) => {
   const result = await runHandshake(normalised.url, app.getVersion());
   log.info(`handshake ${normalised.url}: ${result.outcome}`);
   if (result.outcome !== 'ok') return setState({ phase: 'signedOut', error: refusalOf(result) });
-  settings.set({ workspace: normalised.url, computerId: null });
-  const { url } = signIns.begin(normalised.url);
-  setState({ phase: 'waiting', workspace: normalised.url, workspaceName: result.workspace.name });
+  settings.set({ workspace: result.url, computerId: null });
+  const { url } = signIns.begin(result.url);
+  setState({ phase: 'waiting', workspace: result.url, workspaceName: result.workspace.name });
   await shell.openExternal(url);
 };
 

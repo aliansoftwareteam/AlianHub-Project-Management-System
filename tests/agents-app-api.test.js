@@ -103,6 +103,72 @@ describe('registering this computer', () => {
     });
 });
 
+describe('renewing the session', () => {
+    it('asks once for all requests that wait for it, since AlianHub takes each refresh token once', async () => {
+        const used = [];
+        const fetchImpl = route({
+            'POST /api/v2/agents/computers/pc1/alive': reply(200, {}),
+            'GET /api/v2/agents/runs/waiting?computerId=pc1': reply(200, { data: { runs: [] } }),
+            'POST /api/v2/generateToken': ({ headers }) => {
+                used.push(headers['refresh-token']);
+                return reply(200, { token: ACCESS, refreshToken: `r${used.length + 1}` });
+            },
+        });
+        const api = createApi({ fetchImpl, secrets: memorySecrets({ refreshToken: 'r1', userId: 'u1' }), workspace: () => LOCAL });
+        const answers = await Promise.all([api.sendAlive('pc1', '0.1.0'), api.waitingRuns('pc1'), api.sendAlive('pc1', '0.1.0')]);
+        expect(answers.map(({ outcome }) => outcome)).toEqual(['ok', 'ok', 'ok']);
+        await api.refresh();
+        expect(used).toEqual(['r1', 'r2']);
+    });
+
+    it('does not sign a person in again who signed out meanwhile', async () => {
+        const secrets = memorySecrets({ refreshToken: 'r1', userId: 'u1' });
+        let answer;
+        const api = createApi({ fetchImpl: () => new Promise((resolve) => { answer = resolve; }), secrets, workspace: () => LOCAL });
+        const renewal = api.refresh();
+        secrets.setSession({ accessToken: null, refreshToken: null, userId: null });
+        answer(reply(200, { token: ACCESS, refreshToken: 'r2' }));
+        expect(await renewal).toEqual({ ok: false, signOut: false });
+        expect([secrets.accessToken(), secrets.refreshToken()]).toEqual([null, null]);
+    });
+});
+
+describe('a request that the server sends on', () => {
+    const SIGN_OF_LIFE = 'https://hub.example.com/api/v2/agents/computers/pc1/alive';
+    const sentOn = (location, status = 308) => ({ ...reply(status, null), headers: new Map([['location', location]]) });
+    const aliveWith = async (answers) => {
+        const fetchImpl = jest.fn(async (url) => answers[url] || reply(200, { status: true }));
+        const api = createApi({ fetchImpl, secrets: memorySecrets({ accessToken: ACCESS, refreshToken: 'r1' }), workspace: () => 'https://hub.example.com' });
+        return { outcome: (await api.sendAlive('pc1', '0.1.0')).outcome, calls: fetchImpl.mock.calls };
+    };
+
+    it.each([301, 302, 307, 308])('goes on whole within the same server (%i)', async (status) => {
+        const { outcome, calls } = await aliveWith({ [SIGN_OF_LIFE]: sentOn(`${new URL(SIGN_OF_LIFE).pathname}/`, status) });
+        expect(outcome).toBe('ok');
+        const [[, first], [address, second]] = calls;
+        expect(address).toBe(`${SIGN_OF_LIFE}/`);
+        expect(second).toEqual(first);
+        expect(second).toMatchObject({ method: 'POST', body: JSON.stringify({ appVersion: '0.1.0' }), headers: { Authorization: `Bearer ${ACCESS}` } });
+    });
+
+    it.each([
+        ['another name', 'https://www.example.com/api'],
+        ['another port', 'https://hub.example.com:8443/api'],
+        ['plain http', 'http://hub.example.com/api'],
+        ['an address without a scheme', '//other.example.com/api'],
+    ])('never takes the sign-in to %s', async (what, location) => {
+        const { outcome, calls } = await aliveWith({ [SIGN_OF_LIFE]: sentOn(location) });
+        expect(outcome).toBe('failed');
+        expect(calls.map(([address, { redirect }]) => [address, redirect])).toEqual([[SIGN_OF_LIFE, 'manual']]);
+    });
+
+    it('is given up when the server sends it round and round', async () => {
+        const { outcome, calls } = await aliveWith({ [SIGN_OF_LIFE]: sentOn(SIGN_OF_LIFE) });
+        expect(outcome).toBe('failed');
+        expect(calls).toHaveLength(4);
+    });
+});
+
 describe('the sign of life', () => {
     it.each([
         [200, 'ok'],
@@ -113,6 +179,25 @@ describe('the sign of life', () => {
         const api = createApi({ fetchImpl, secrets: memorySecrets({ accessToken: ACCESS, refreshToken: 'r1' }), workspace: () => LOCAL });
         expect(await api.sendAlive('pc1', '0.1.0')).toEqual({ outcome });
         expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ appVersion: '0.1.0' });
+    });
+});
+
+describe('a person who no longer belongs to the workspace', () => {
+    const calls = [
+        ['the sign of life', 'POST /api/v2/agents/computers/pc1/alive', (api) => api.sendAlive('pc1', '0.1.0')],
+        ['adding this computer', 'POST /api/v2/agents/computers', (api) => api.registerComputer({ installId: 'i1', name: 'DESK-1', appVersion: '0.1.0' })],
+        ['the waiting jobs', 'GET /api/v2/agents/runs/waiting?computerId=pc1', (api) => api.waitingRuns('pc1')],
+        ['taking a job', 'POST /api/v2/agents/runs/r1/take', (api) => api.takeRun('r1', 'pc1')],
+    ];
+    const answered = async (path, call, body) => {
+        const fetchImpl = route({ [path]: reply(403, body) });
+        const api = createApi({ fetchImpl, secrets: memorySecrets({ accessToken: ACCESS, refreshToken: 'r1' }), workspace: () => LOCAL });
+        return (await call(api)).outcome;
+    };
+
+    it.each(calls)('is signed out by %s, and stays signed in when only that one thing is refused', async (what, path, call) => {
+        expect(await answered(path, call, { status: false, isLogout: true })).toBe('signedOut');
+        expect(['failed', 'refused']).toContain(await answered(path, call, { status: false }));
     });
 });
 

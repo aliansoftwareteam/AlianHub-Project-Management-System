@@ -70,4 +70,20 @@ describe('the server handshake', () => {
         const notFound = jest.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({}) });
         expect((await runHandshake('http://localhost:4000', '0.1.0', notFound)).outcome).toBe('notAlianHub');
     });
+
+    const answeredAt = (url) => jest.fn().mockResolvedValue({ ok: true, url, json: async () => handshake({ agentsApp: { minAppVersion: '0.1.0' } }) });
+
+    it.each([
+        ['the typed one', `https://example.com${HANDSHAKE_PATH}`, 'https://example.com'],
+        ['the one with www', `https://www.example.com${HANDSHAKE_PATH}`, 'https://www.example.com'],
+        ['the folder AlianHub is in', `https://example.com/hub${HANDSHAKE_PATH}`, 'https://example.com/hub'],
+        ['the same one when only a slash was added', `https://example.com${HANDSHAKE_PATH}/`, 'https://example.com'],
+        ['the typed one when the answer came from somewhere else on the server', 'https://example.com/hello', 'https://example.com'],
+    ])('names the address that answered: %s', async (what, answered, url) => {
+        expect(await runHandshake('https://example.com', '0.1.0', answeredAt(answered))).toMatchObject({ outcome: 'ok', url });
+    });
+
+    it('refuses an address that leads on to plain http on another computer', async () => {
+        expect(await runHandshake('https://example.com', '0.1.0', answeredAt(`http://example.com${HANDSHAKE_PATH}`))).toEqual({ outcome: 'insecure' });
+    });
 });
