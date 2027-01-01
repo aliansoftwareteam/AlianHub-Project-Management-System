@@ -365,3 +365,38 @@ describe('step names as an MCP client lists them', () => {
         expect(out.items[0]).toMatchObject({ ok: false, error: expect.stringMatching(/task_explode is not a write tool/) });
     });
 });
+
+describe('a batch from an agent\'s job on its owner\'s computer', () => {
+    const AGENT = '6f0000000000000000000a01';
+    const RUN = '6f0000000000000000000a51';
+    const GUEST = '6f0000000000000000000010';
+    const pass = ctx(MEMBER, {
+        actor: { kind: 'agent', userId: MEMBER, agentName: 'Writer', agentId: AGENT, runId: RUN, viaAccount: 'personal', tokenId: TOKEN },
+        token: { _id: TOKEN, userId: MEMBER, scopes: ['read', 'write'], grants: [TASKS_GRANT], active: true, runId: RUN, agentId: AGENT },
+    });
+    const said = () => rows(SCHEMA_TYPE.COMMENTS).filter((row) => /Shorter now/.test(JSON.stringify(row)));
+
+    beforeEach(() => {
+        mockDb.store[SCHEMA_TYPE.AGENTS] = [];
+        mockDb.store[SCHEMA_TYPE.AGENT_RUNS] = [];
+        mockDb.seed(SCHEMA_TYPE.AGENTS, { _id: AGENT, name: 'Writer', ownerId: MEMBER, runsOn: 'computer', actionChoices: { comment: 'self', tasks: 'self' }, allowedActions: [], projectIds: [], deletedStatusKey: 0 });
+        mockDb.seed(SCHEMA_TYPE.AGENT_RUNS, { _id: RUN, agentId: AGENT, startedBy: MEMBER, status: 'running' });
+    });
+
+    it('a comment a guest can read waits for a yes, though the person chose "By itself", and the other change is made', async () => {
+        const [task] = twenty;
+        const steps = [{ tool: 'task.comment', arguments: { taskId: String(task._id), body: 'Shorter now.' } }, setStatus(task, 'To Do')];
+        const noGuest = await batch(pass, steps);
+        expect(noGuest).toMatchObject({ ok: true, applied: 2 });
+        expect(said()).toHaveLength(1);
+
+        mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId: GUEST, roleType: 0, status: 2, isDelete: false });
+        const withGuest = await batch(pass, [steps[0], setStatus(task, 'In Progress')]);
+        expect(withGuest).toMatchObject({ ok: false, applied: 1, notApplied: 1 });
+        expect(withGuest.items[0]).toMatchObject({ tool: 'task.comment', pending: true });
+        expect(said()).toHaveLength(1);
+        expect(statusOf(task)).toBe('In Progress');
+        expect(proposalRows()).toHaveLength(1);
+        expect(proposalRows()[0]).toMatchObject({ status: 'pending', why: expect.stringContaining('a guest can read this task') });
+    });
+});
