@@ -5,7 +5,7 @@ const vm = require('vm');
 const strings = require('../agents-app/locales/en.json');
 const Faces = require('../agents-app/renderer/faces');
 const TeamView = require('../agents-app/renderer/teamView');
-const { createDocument, loadRenderer } = require('./support/agentsRenderer');
+const { createDocument, loadRenderer, openApp, signedIn } = require('./support/agentsRenderer');
 
 const RENDERER = path.join(__dirname, '..', 'agents-app', 'renderer');
 const USUAL_HELPERS = ['Researcher', 'Planner', 'Writer', 'Checker', 'Reviewer', 'Scout', 'Editor'];
@@ -483,5 +483,17 @@ describe('a team\'s lead is blue in every list', () => {
         expect(classesOf(faceIn(cards[0]))).toContain('bot--blue');
         expect(classesOf(faceIn(cards[1]))).not.toContain('bot--blue');
         expect(classesOf(faceIn(cards[1]))).toContain(`bot--${Faces.lookOf('Ravi').colour}`);
+    });
+});
+
+describe('faces in the list of agents', () => {
+    it('turn a lead blue once the teams are known', async () => {
+        const agents = { phase: 'ok', list: [{ _id: 'a1', name: 'Planner', on: true }, { _id: 'a2', name: 'Writer', on: true }] };
+        const team = { _id: 't1', name: 'Blog team', agents: [{ _id: 'a1', name: 'Planner', role: 'lead' }, { _id: 'a2', name: 'Writer', role: 'helper' }] };
+        const app = await openApp({ state: signedIn({ agents, teams: { phase: 'loading', list: [] } }) });
+        const blue = () => app.byId('agents-grid').querySelectorAll('.bot').map((face) => classesOf(face).includes('bot--blue'));
+        expect(blue()).toEqual([false, false]);
+        await app.push(signedIn({ agents, teams: { phase: 'ok', list: [team] } }));
+        expect(blue()).toEqual([true, false]);
     });
 });

@@ -108,6 +108,33 @@ describe.each(PLACES)('words sent %s', (place, open, { sent, failed }) => {
     });
 });
 
+describe('the note that a team has the job', () => {
+    const given = async () => {
+        const app = await teamsPage({ giveTeamJob: () => ({ outcome: 'ok', data: { run: { _id: RUN } } }) });
+        app.byId('give-team').value = TEAM_ID;
+        app.byId('give-text').value = 'Write three ideas';
+        app.submit('give-form');
+        await app.settle();
+        const said = () => app.byId('give-message').textContent;
+        expect(said()).toBe('Blog team has it. It starts on this computer in a few seconds.');
+        return { said, jobs: (jobs) => app.push(signedIn({ teams: { phase: 'ok', list: TEAMS }, jobs })) };
+    };
+
+    it('stays while another job runs, and goes once this one has started', async () => {
+        const { said, jobs } = await given();
+        await jobs({ phase: 'working', runId: '6f00000000000000000000a2' });
+        expect(said()).toMatch(/^Blog team has it/);
+        await jobs({ phase: 'working', runId: RUN });
+        expect(said()).toBe('');
+    });
+
+    it('goes when the page hears of the job only once it has ended', async () => {
+        const { said, jobs } = await given();
+        await jobs({ phase: 'idle', runId: null, lastEnd: { runId: RUN, state: 'done' } });
+        expect(said()).toBe('');
+    });
+});
+
 describe('a job for a team led by someone else\'s agent', () => {
     it('says that only its owner can give it work', async () => {
         const app = await jobByTyping({ talk: () => ({ outcome: 'taken', code: 'only_its_owner' }) });

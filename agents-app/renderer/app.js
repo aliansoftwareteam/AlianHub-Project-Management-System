@@ -302,7 +302,7 @@
   const renderGrid = (gridId, statusId, { withChoices }) => {
     const grid = byId(gridId);
     const agents = current.agents || { phase: 'idle', list: [] };
-    const key = JSON.stringify(agents.list);
+    const key = JSON.stringify([agents.list, agents.list.map((agent) => isLeadAgent(agent) || isLeadName(agent.name))]);
     if (grid.dataset.key !== key) {
       grid.dataset.key = key;
       redrawKeepingFocus(grid, agents.list.map((agent, index) => agentCard(agent, index, { withChoices })));
@@ -1003,7 +1003,17 @@
     select.disabled = !teams.list.length;
   };
 
+  /* The run whose note says "It starts in a few seconds": the note goes once that run has started. */
+  let givenRunId = null;
+
+  const dropGivenNote = ({ runId, lastEnd }) => {
+    if (!givenRunId || ![runId, lastEnd && lastEnd.runId].includes(givenRunId)) return;
+    givenRunId = null;
+    say(byId('give-message'));
+  };
+
   const giveJob = async () => {
+    givenRunId = null;
     const field = byId('give-text');
     const words = field.value;
     const teamId = byId('give-team').value;
@@ -1017,7 +1027,8 @@
     const given = await sendField('give-text', 'give-button', () => window.agents.giveTeamJob(teamId, words.trim()));
     if (!given) return undefined;
     if (given.outcome === 'ok') {
-      const deduplicated = given.data && given.data.deduplicated;
+      const { run, deduplicated } = given.data || {};
+      if (!deduplicated) givenRunId = idOf(run);
       return say(message, deduplicated ? 'teams.give.already' : 'teams.give.given', { name: team.name || '' });
     }
     putBack(field, words);
@@ -3143,6 +3154,7 @@
     current = state;
     followWorkspace(state);
     if (heldBefore && heldBefore !== WaitView.heldWords(state.jobs && state.jobs.trouble) && byId('give-message').textContent === t(heldBefore)) say(byId('give-message'));
+    dropGivenNote(state.jobs || {});
     document.body.classList.toggle('motion-off', state.motion === false);
     const forced = setupView(state);
     if (forced && forced !== view) return show(forced);
