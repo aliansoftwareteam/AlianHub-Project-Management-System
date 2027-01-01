@@ -228,6 +228,7 @@
                         </div>
                     </div>
                     <p v-else-if="selected.status !== 'pending'" class="ah-small" style="margin-top:14px">{{ decidedLine }}</p>
+                    <p v-if="selected.changeWords" class="ah-small" data-test="change-words">{{ $t('Ai.change_asked_for', { words: selected.changeWords }) }}</p>
 
                     <p class="ai-cost">{{ costLine }}</p>
                     <AiFeedback :key="selected._id" class="ai-detail__feedback" feature="agent_run" kind="proposal" :item-id="String(selected._id)" />
@@ -382,7 +383,7 @@ const tabs = computed(() => [
     { key: "approvals", label: "Workflows.approvals_tab", count: approvalCount.value },
     { key: "reports", label: "Ai.reports_tab", count: 0 },
     { key: "done", label: "Ai.done_by_ai", count: counts.value.doneByAi || 0 },
-    { key: "declined", label: "Ai.declined", count: counts.value.declined || 0 }
+    { key: "declined", label: "Ai.declined", count: (counts.value.declined || 0) + (counts.value.superseded || 0) }
 ]);
 
 const decidedLine = computed(() => {

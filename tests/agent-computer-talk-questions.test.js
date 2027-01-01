@@ -226,6 +226,8 @@ describe('questions of the person\'s jobs', () => {
         expect(await proposals.approve(CID, proposalId, { decider: { kind: 'human', userId: ANNA }, isPrivileged: false })).toMatchObject({ status: 409 });
         expect((await changeIt(proposalId, 'Again.')).code).toBe(409);
         expect((await questions()).body.data.questions).toEqual([]);
+        expect((await proposals.list(CID)).counts).toMatchObject({ waiting: 0, superseded: 1, declined: 0, failed: 0 });
+        expect((await proposals.list(CID, { status: 'declined,superseded' })).proposals).toEqual([expect.objectContaining({ status: 'superseded', changeWords: expect.any(String) })]);
     });
 
     it('"Change it" is refused for someone else\'s question, empty words, and a question not from a PC job', async () => {

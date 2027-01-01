@@ -14,7 +14,7 @@ const AUTONOMY = [
 const INBOX_VIEWS = Object.freeze({
     pending: { query: "?status=pending", statuses: ["pending"] },
     done: { query: "?status=all&limit=200", statuses: ["approved", "edited"] },
-    declined: { query: "?status=declined", statuses: ["declined"] }
+    declined: { query: "?status=declined,superseded", statuses: ["declined", "superseded"] }
 });
 
 const agents = ref([]);

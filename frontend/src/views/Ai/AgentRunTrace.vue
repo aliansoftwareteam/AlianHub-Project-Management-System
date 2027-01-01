@@ -45,11 +45,11 @@ const $toast = useToast();
 
 const CHIP = {
     ok: "ah-chip--ok", applied: "ah-chip--ok", act: "ah-chip--ok", approved: "ah-chip--ok",
-    interrupted: "ah-chip--warn", pending: "ah-chip--warn", propose: "ah-chip--warn", edited: "ah-chip--warn",
+    interrupted: "ah-chip--warn", pending: "ah-chip--warn", propose: "ah-chip--warn", edited: "ah-chip--warn", superseded: "ah-chip--warn",
     error: "ah-chip--danger", failed: "ah-chip--danger", refused: "ah-chip--danger", refuse: "ah-chip--danger", declined: "ah-chip--danger", undone: "ah-chip--danger"
 };
 const STATUSES = ["ok", "error", "interrupted", "pending", "applied", "failed", "refused"];
-const DECISIONS = ["act", "propose", "refuse", "approved", "declined", "edited", "undone"];
+const DECISIONS = ["act", "propose", "refuse", "approved", "declined", "edited", "superseded", "undone"];
 
 const traceId = computed(() => props.run?.traceId || "");
 const replayId = computed(() => props.run?.replayId || "");

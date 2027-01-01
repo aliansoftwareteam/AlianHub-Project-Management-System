@@ -63,6 +63,7 @@ const seed = () => {
     proposal('failed', ago(1 * HOUR), { failedReason: 'applying for more than 5 minutes — the decider never finished, so the changes were not re-applied' });
     proposal('failed', ago(1 * HOUR), { failedReason: 'the task was deleted' });
     proposal('pending', ago(1 * HOUR));
+    proposal('superseded', ago(1 * HOUR));
     proposal('declined', ago(40 * HOUR));
 
     const audit = (action, meta, createdAt) => mockDb.seed(SCHEMA_TYPE.AUDIT_LOGS, { action, meta, createdAt });
@@ -113,7 +114,7 @@ describe('companyMetrics over a 24h window', () => {
             agentName: 'Sentinel QA',
             runs: 4, finished: 3, failed: 1,
             p50DurationMs: 60000, p95DurationMs: 120000,
-            proposals: { approved: 2, declined: 1, undone: 1, failed: 1, reaped: 1, pending: 1 },
+            proposals: { approved: 2, declined: 1, undone: 1, failed: 1, reaped: 1, superseded: 1, pending: 1 },
             approvalRate: 0.75, declineRate: 0.25,
             reverted: 2, revertRate: 0.5,
             tokens: 1700,
@@ -292,6 +293,8 @@ describe('Prometheus exposition', () => {
         expect(text).toContain('alianhub_agent_proposals_total{outcome="reaped"} 1');
         expect(text).toContain('alianhub_agent_proposals_total{outcome="failed"} 1');
         expect(text).toContain('alianhub_agent_proposals_total{outcome="approved"} 2');
+        expect(text).toContain('alianhub_agent_proposals_total{outcome="superseded"} 1');
+        expect(text).toContain('alianhub_agent_proposals_total{outcome="pending"} 1');
         expect(text).toContain('alianhub_automation_runs_total{status="success"} 3');
         expect(text).toContain(`alianhub_agent_run_duration_seconds{company="${C}",quantile="0.5"} 30`);
         expect(text).toContain(`alianhub_agent_run_duration_seconds{company="${C}",quantile="0.95"} 120`);
@@ -303,7 +306,7 @@ describe('Prometheus exposition', () => {
     });
 
     it('escapes label values', () => {
-        const out = metrics.prometheusText({ companies: [{ companyId: C, runs: [{ agentId: 'a"b\\c', status: 'done', n: 1 }], usage: [], proposals: { approved: 0, declined: 0, undone: 0, failed: 0, reaped: 0, pending: 0 }, automations: [], durations: { quantiles: { 0.5: null, 0.95: null }, sumMs: 0, count: 0 } }] });
+        const out = metrics.prometheusText({ companies: [{ companyId: C, runs: [{ agentId: 'a"b\\c', status: 'done', n: 1 }], usage: [], proposals: { approved: 0, declined: 0, undone: 0, failed: 0, reaped: 0, superseded: 0, pending: 0 }, automations: [], durations: { quantiles: { 0.5: null, 0.95: null }, sumMs: 0, count: 0 } }] });
         expect(out).toContain('agent="a\\"b\\\\c"');
         out.split('\n').filter(Boolean).forEach((line) => expect(line).toMatch(line.startsWith('#') ? COMMENT : SAMPLE));
     });
@@ -357,8 +360,8 @@ describe('pure helpers', () => {
     });
 
     it('maps proposal statuses to outcomes', () => {
-        expect(['approved', 'edited', 'declined', 'undone', 'applying', 'pending'].map((status) => metrics.outcomeOf({ status })))
-            .toEqual(['approved', 'approved', 'declined', 'undone', 'pending', 'pending']);
+        expect(['approved', 'edited', 'declined', 'undone', 'superseded', 'applying', 'pending'].map((status) => metrics.outcomeOf({ status })))
+            .toEqual(['approved', 'approved', 'declined', 'undone', 'superseded', 'pending', 'pending']);
         expect(metrics.outcomeOf({ status: 'failed', failedReason: 'applying for more than 5 minutes' })).toBe('reaped');
         expect(metrics.outcomeOf({ status: 'failed', failedReason: 'boom' })).toBe('failed');
     });

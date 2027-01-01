@@ -57,6 +57,11 @@ describe('AgentRunTrace', () => {
         expect(wrapper.find('[data-test="trace-empty"]').exists()).toBe(false);
     });
 
+    it('says that a person sent a proposal back for a change', () => {
+        const decided = { kind: 'tool', action: 'agent.proposal_decided', event: 'agent.proposal_decided', decision: 'superseded' };
+        expect(mountTrace({ ...run, trace: [decided] }).find('[data-test="trace-decision"]').text()).toBe('Ai.trace_decision_superseded');
+    });
+
     it('shows the trace id and copies it', async () => {
         const wrapper = mountTrace(run);
         expect(wrapper.find('[data-test="trace-id"]').text()).toBe(TRACE_ID);

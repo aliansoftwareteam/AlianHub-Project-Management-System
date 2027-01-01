@@ -274,7 +274,7 @@ const waitingFor = async (companyId, scoped, projectIds, viewer, locks) => {
 const list = async (companyId, { status, bucket, agentId, limit = 100, projectIds, hiddenTaskIds, privateWork, askedBy, viewer, locks = null } = {}) => {
     const scoped = access.proposalScopeClause({ projectIds, hiddenTaskIds, privateWork, askedBy });
     const match = { ...scoped };
-    if (status) match.status = String(status);
+    if (status) match.status = { $in: String(status).split(',') };
     if (agentId) match.agentId = String(agentId);
     const [rows, byStatus, waiting] = await Promise.all([
         MongoDbCrudOpration(companyId, {
@@ -298,7 +298,7 @@ const list = async (companyId, { status, bucket, agentId, limit = 100, projectId
     const mine = [...waiting.values()].filter((standing) => !standing.locked);
     return {
         proposals: filtered,
-        counts: { waiting: mine.length, doneByAi: (byStatus.approved || 0) + (byStatus.edited || 0), declined: byStatus.declined || 0, undone: byStatus.undone || 0, failed: byStatus.failed || 0,
+        counts: { waiting: mine.length, doneByAi: (byStatus.approved || 0) + (byStatus.edited || 0), declined: byStatus.declined || 0, superseded: byStatus.superseded || 0, undone: byStatus.undone || 0, failed: byStatus.failed || 0,
                   primary: mine.filter((standing) => standing.bucket === 'primary').length, later: mine.filter((standing) => standing.bucket === 'later').length },
     };
 };
