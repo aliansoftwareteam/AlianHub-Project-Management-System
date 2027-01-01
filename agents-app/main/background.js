@@ -192,6 +192,15 @@ const applyStartWithWindows = (enabled) => {
   setState({ startWithWindows: Boolean(enabled) });
 };
 
+/* Writing the entry again would undo a "Disabled" in Windows' own list of startup apps, so at start it is written only when it isn't as wished. */
+const checkStartWithWindows = () => {
+  const wished = settings.get('startWithWindows') !== false;
+  if (!app.isPackaged) return setState({ startWithWindows: wished });
+  const { openAtLogin, executableWillLaunchAtLogin } = app.getLoginItemSettings({ args: [HIDDEN_ARG] });
+  if (openAtLogin !== wished) return applyStartWithWindows(wished);
+  return setState({ startWithWindows: wished && executableWillLaunchAtLogin !== false });
+};
+
 const trayMenu = () => Menu.buildFromTemplate([
   { label: PRODUCT_NAME, enabled: false },
   { type: 'separator' },
@@ -1184,8 +1193,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, answer) => answer(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   settings.ensureInstallId();
-  const startWithWindows = settings.get('startWithWindows') !== false;
-  applyStartWithWindows(startWithWindows);
+  checkStartWithWindows();
   setState({
     workspace: settings.get('workspace'), setupDone: settings.get('setupDone') === true, setupStep: preferences.setupStepOf(settings.all()), folderChosen: settings.get('folderChosen') === true, prefs: prefs(),
     jobs: { ...state.jobs, paused: settings.get('paused') === true }, helpersAtOnce: clampAtOnce(settings.get('helpersAtOnce')), motion: motionAllowed(),
