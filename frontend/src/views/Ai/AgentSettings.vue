@@ -105,7 +105,7 @@
                     </div>
 
                     <div v-if="tabs.includes('connectors')" v-show="activeTab === 'connectors'" id="agent-panel-connectors" role="tabpanel" aria-labelledby="agent-tab-connectors" class="ai-panel">
-                        <AgentConnectors v-model="form.connectors" :offered="offeredConnectors" :used="usedBySkills" :disabled="!editable" :runs-on="form.runsOn" :hint="editable && !canManage ? $t('AgentAccess.widen_waits') : ''" />
+                        <AgentConnectors v-model="form.connectors" :offered="offeredConnectors" :state="connectorsState" :used="usedBySkills" :disabled="!editable" :runs-on="form.runsOn" :hint="editable && !canManage ? $t('AgentAccess.widen_waits') : ''" @retry="loadConnectors" />
                     </div>
 
                     <div v-show="activeTab === 'projects'" id="agent-panel-projects" role="tabpanel" aria-labelledby="agent-tab-projects" class="ai-panel">
@@ -354,6 +354,7 @@ const projects = computed(() => (getters["projectData/projects"]?.data || []).fi
 const pinnableModels = ref([]);
 const roles = ref([]);
 const offeredConnectors = ref([]);
+const connectorsState = ref("loading");
 const openRunCount = computed(() => (activeRuns.value[String(route.params.id)] || []).length);
 const editable = computed(() => mayEdit(agent.value));
 const onlyOnPc = (skill) => isWordsSkill(skill) && form.runsOn !== "computer";
@@ -369,7 +370,7 @@ const highlightRevision = computed(() => { const n = Number(route.query.rev); re
 const TAB_FIELDS = { skills: ["skills"], connectors: ["connectors"], projects: ["projectIds", "role", "visibility", "sharedWith"], autonomy: ["autonomy"], limits: ["rateLimitPerDay", "spendCapUsd", "model", "runsOn"] };
 const SETTINGS_TABS = Object.keys(TAB_FIELDS);
 // Where no app is offered and the agent has nothing ticked there is nothing to choose, so the tab stays away.
-const hasConnectorsTab = computed(() => offeredConnectors.value.length > 0 || tickCount(form.connectors) > 0 || tickCount(saved.value.connectors) > 0);
+const hasConnectorsTab = computed(() => connectorsState.value !== "ready" || offeredConnectors.value.length > 0 || tickCount(form.connectors) > 0 || tickCount(saved.value.connectors) > 0);
 const shownSettingsTabs = computed(() => SETTINGS_TABS.filter((key) => key !== "connectors" || hasConnectorsTab.value));
 const tabs = computed(() => [...shownSettingsTabs.value, "runs", ...(canManage.value ? ["history"] : []), ...(editable.value ? ["delete"] : [])]);
 // A run's detail links here with ?rev=N to show that revision.
@@ -455,9 +456,13 @@ const loadPinnableModels = async () => {
 };
 
 const loadConnectors = async () => {
+    if (connectorsState.value === "failed") connectorsState.value = "loading";
     const res = await apiRequest("get", env.AGENT_CONNECTORS).catch(() => null);
-    const providers = res?.data?.status ? res.data.data?.providers : null;
-    offeredConnectors.value = Array.isArray(providers) ? providers : [];
+    if (res?.data?.status) {
+        const providers = res.data.data?.providers;
+        offeredConnectors.value = Array.isArray(providers) ? providers : [];
+        connectorsState.value = "ready";
+    } else if (connectorsState.value !== "ready") connectorsState.value = "failed";
 };
 
 const loadRoles = async () => {
@@ -473,6 +478,8 @@ const reloadRuns = async () => {
 };
 
 const load = async () => {
+    // Not waited for: an app that lists its tools on its own server can take seconds, and only the Connectors tab needs it.
+    loadConnectors();
     await Promise.all([loadAgents(), loadSpend(), loadRegistry(), loadActiveRuns(), loadSkills().catch(() => [])]);
     const found = agents.value.find((a) => String(a._id) === String(route.params.id));
     if (!found) {
@@ -503,7 +510,7 @@ const load = async () => {
     skillsOnAtLoad.value = new Set(chosen.filter((s) => s.enabled).map((s) => s.key));
     saved.value = currentSettings();
 
-    await Promise.all([reloadRuns(), loadPinnableModels(), loadRoles(), loadConnectors()]);
+    await Promise.all([reloadRuns(), loadPinnableModels(), loadRoles()]);
     loadingAgent.value = false;
 };
 

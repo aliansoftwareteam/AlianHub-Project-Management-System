@@ -19,7 +19,7 @@ vi.mock('vue-toast-notification', () => ({ useToast: () => toast }));
 
 import AgentSettings from '@/views/Ai/AgentSettings.vue';
 import SkillEditor from '@/views/Ai/SkillEditor.vue';
-import { notOffered, tickCount, ticksOf, withProvider, withTool } from '@/views/Ai/agentConnectorTicks';
+import { notOffered, tickCount, ticksOf, ticksOutOfReach, withProvider, withTool, withoutTools } from '@/views/Ai/agentConnectorTicks';
 import { formatValue } from '@/views/Ai/revisionDiff';
 import en from '@/locales/en';
 
@@ -34,22 +34,23 @@ const FAKE = { provider: 'fake', name: 'Fake', tools: [{ key: READ, kind: 'read'
 const agent = { _id: 'a1', name: 'Notes', autonomy: 1, spendCapUsd: 30, projectIds: [], skills: [] };
 
 const ok = (data) => Promise.resolve({ data: { status: true, data } });
-const serve = ({ providers = [FAKE], listed = [agent] } = {}) => apiRequest.mockImplementation((type, url) => {
+const serve = ({ providers = [FAKE], listed = [agent], connectors = () => ok({ providers }) } = {}) => apiRequest.mockImplementation((type, url) => {
     if (type !== 'get') return ok({});
     if (url === '/api/v2/agents') return ok(listed);
-    if (url === '/api/v2/agents/connectors') return ok({ providers });
+    if (url === '/api/v2/agents/connectors') return connectors();
     if (url === '/api/v2/agents/registry') return ok({ actions: [], never: [], autonomy: [{ level: 0 }, { level: 1 }] });
     return ok([]);
 });
 const puts = () => apiRequest.mock.calls.filter(([type]) => type === 'put');
 
 const mounted = [];
-const mountSettings = async ({ roleType = OWNER } = {}) => {
+const mountSettings = async ({ roleType = OWNER, mocks = {} } = {}) => {
     route.query = { tab: 'connectors' };
     const wrapper = mount(AgentSettings, {
         global: {
             plugins: [createStore({ modules: { settings: { namespaced: true, getters: { companyUserDetail: () => ({ roleType }), rules: () => ({}) } }, projectData: { namespaced: true, getters: { projects: () => ({ data: [] }) } } } })],
             provide: { $userId: ref('u1'), $companyId: ref('company-1') },
+            mocks,
             stubs: { RouterLink: RouterLinkStub, ShellIcon: true, AgentRevisionHistory: true, AgentSchedules: true, AiSidebar: true }
         }
     });
@@ -95,6 +96,13 @@ describe('the ticks an agent keeps', () => {
 
     it('keep ticks on an app that is not offered now apart', () => {
         expect(notOffered([{ provider: 'fake', tools: [READ] }, { provider: 'slack', tools: ['slack.channel.read'] }], [FAKE])).toEqual([{ provider: 'slack', tools: ['slack.channel.read'] }]);
+    });
+
+    it('keep ticks on tools the app does not offer now apart, and through ticking the app again', () => {
+        const held = [{ provider: 'fake', tools: ['fake.notes.archive', READ] }];
+        expect(ticksOutOfReach(held, FAKE)).toEqual(['fake.notes.archive']);
+        expect(withProvider([{ provider: 'fake', tools: ['fake.notes.archive'] }], FAKE, true)).toEqual(held);
+        expect(withoutTools(held, 'fake', ['fake.notes.archive'])).toEqual([{ provider: 'fake', tools: [READ] }]);
     });
 
     it('read as words in a revision', () => {
@@ -207,6 +215,85 @@ describe('the Connectors tab of agent settings', () => {
         expect(wrapper.find('[data-test="connector-waiting-github"]').text()).toContain(en.AgentConnectors.status_broken);
         expect(wrapper.find('[data-test="connector-connect-canva"]').attributes('title')).toBe('AgentConnectors.open_app');
         expect(wrapper.find('[data-test="connector-waiting-canva"]').findComponent(RouterLinkStub).props('to')).toMatchObject({ name: 'AiConnector', params: { provider: 'canva' } });
+    });
+
+    const held = (provider, ...tools) => ({ ...agent, runsOn: 'computer', connectors: [{ provider, tools }] });
+    const openTabs = (wrapper) => wrapper.findAll('[role="tab"]').map((tab) => tab.attributes('data-tab'));
+
+    it('does not hold up the page while an app is slow to list its tools, and says nothing about the ticks until then', async () => {
+        let answer;
+        serve({ listed: [held('notion', 'notion.search')], connectors: () => new Promise((resolve) => { answer = resolve; }) });
+        const wrapper = await mountSettings();
+        expect(openTabs(wrapper)).toEqual(expect.arrayContaining(['skills', 'connectors', 'limits']));
+        expect(wrapper.find('[data-tab="connectors"]').attributes('aria-selected')).toBe('true');
+        expect(wrapper.find('[data-test="connectors-loading"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="connectors-none"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="connectors-not-offered"]').exists()).toBe(false);
+
+        answer({ data: { status: true, data: { providers: [NOTION] } } });
+        await flushPromises();
+        expect(wrapper.find('[data-test="connectors-loading"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="connector-tool-notion.search"]').element.checked).toBe(true);
+    });
+
+    it('does not hold up a save either, and keeps the apps it has while it reads them again', async () => {
+        let slow = false;
+        serve({ connectors: () => (slow ? new Promise(() => {}) : ok({ providers: [FAKE] })) });
+        const wrapper = await mountSettings();
+        slow = true;
+        await wrapper.find(`[data-test="connector-tool-${READ}"]`).setValue(true);
+        await wrapper.find('[data-test="save"]').trigger('click');
+        await flushPromises();
+        expect(puts()).toHaveLength(1);
+        expect(wrapper.find('[data-test="save"]').attributes('disabled')).toBeUndefined();
+        expect(wrapper.find('[data-test="connector-fake"]').exists()).toBe(true);
+    });
+
+    it('says when the apps could not be read, and reads them again on Try again', async () => {
+        let fail = true;
+        serve({ connectors: () => (fail ? Promise.reject(new Error('Network Error')) : ok({ providers: [FAKE] })) });
+        const wrapper = await mountSettings();
+        expect(wrapper.find('[data-test="connectors-failed"]').text()).toContain('AgentConnectors.load_failed');
+        expect(wrapper.find('[data-test="connectors-none"]').exists()).toBe(false);
+        fail = false;
+        await wrapper.find('[data-test="connectors-retry"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-test="connectors-failed"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="connector-fake"]').exists()).toBe(true);
+    });
+
+    it('does not call a connected app without a usable tool "not connected"', async () => {
+        const shut = { ...NOTION, tools: [], leftOut: [{ key: 'notion.search', kind: 'read', reason: 'approval' }] };
+        serve({ providers: [FAKE, CANVA, shut] });
+        const wrapper = await mountSettings();
+        expect(wrapper.find('[data-test="connectors-not-connected"]').text()).not.toContain('Notion');
+        const group = wrapper.find('[data-test="connectors-no-tools"]');
+        expect(group.text()).toContain('AgentConnectors.no_tools_lead');
+        expect(group.find('[data-test="connector-waiting-notion"]').text()).toBe('Notion');
+        expect(group.findComponent(RouterLinkStub).props('to')).toMatchObject({ name: 'AiConnector', params: { provider: 'notion' } });
+    });
+
+    it('shows the ticks on an app that cannot be reached now, and clears them', async () => {
+        serve({ providers: [FAKE, { ...NOTION, status: 'unreachable', tools: [] }], listed: [held('notion', 'notion.create_pages', 'notion.search')] });
+        const wrapper = await mountSettings();
+        expect(wrapper.find('[data-test="connector-waiting-notion"]').text()).toContain(en.AgentConnectors.status_unreachable);
+        expect(wrapper.find('[data-test="connector-kept-notion"]').text()).toContain('create_pages, search');
+        await wrapper.find('[data-test="connector-clear-notion"]').trigger('click');
+        expect(wrapper.find('[data-test="connectors-out-of-reach"]').exists()).toBe(false);
+        await wrapper.find('[data-test="save"]').trigger('click');
+        await flushPromises();
+        expect(puts()[0][2]).toEqual({ _id: 'a1', connectors: [] });
+    });
+
+    it('counts only the ticks an app still offers, and clears the others without touching those', async () => {
+        serve({ providers: [NOTION], listed: [held('notion', 'notion.old_tool', 'notion.search')] });
+        const wrapper = await mountSettings({ mocks: { $t: i18n.global.t } });
+        expect(wrapper.find('[data-test="connector-notion"]').text()).toContain('1 of 2 tools ticked');
+        expect(wrapper.find('[data-test="connector-kept-notion"]').text()).toContain('old_tool');
+        await wrapper.find('[data-test="connector-clear-notion"]').trigger('click');
+        await wrapper.find('[data-test="save"]').trigger('click');
+        await flushPromises();
+        expect(puts()[0][2]).toEqual({ _id: 'a1', connectors: [{ provider: 'notion', tools: ['notion.search'] }] });
     });
 
     it('is read-only for a member who may not edit the agent', async () => {
