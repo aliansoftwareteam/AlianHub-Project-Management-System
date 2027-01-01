@@ -179,11 +179,6 @@ const filesFromEnv = () => {
     }
 };
 
-const log = (entry) => {
-    if (!process.env.AH_FENCE_LOG) return;
-    try { fs.appendFileSync(process.env.AH_FENCE_LOG, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`); } catch (e) { /* the log is for the test report only */ }
-};
-
 if (require.main === module) {
     let text = '';
     process.stdin.setEncoding('utf8');
@@ -196,7 +191,6 @@ if (require.main === module) {
         if (verdict.allow) {
             try { keepCopy(call, { root, copiesRoot: realFromEnv('AH_COPIES_ROOT') || root }); } catch (e) { process.stderr.write(`No copy was kept: ${e.message}`); }
         }
-        log({ tool: call && call.tool_name, input: call && call.tool_input, allow: verdict.allow, reason: verdict.reason || '' });
         process.stdout.write(answer(verdict));
         // Exit 2 also blocks the call if the JSON answer is ever ignored.
         process.exitCode = verdict.allow ? 0 : 2;

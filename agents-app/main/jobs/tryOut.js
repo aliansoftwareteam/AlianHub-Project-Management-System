@@ -20,7 +20,7 @@ const promptFor = () => [
  */
 /* `rules` answers the workspace's master rules as an agent reads them, or '' when there are none or the person is not signed in. */
 const createTryOut = ({
-  ready, startJob, dir, model = null, rules = async () => '', words = strings.tryOut, fs = nodeFs,
+  ready, startJob, dir, rules = async () => '', words = strings.tryOut, fs = nodeFs,
   onStep = () => {}, onChange = () => {}, log = () => {},
 }) => {
   let state = { phase: 'idle', steps: [], answer: '', reply: '', reason: null, folder: dir };
@@ -62,7 +62,7 @@ const createTryOut = ({
     try {
       prepare();
       job = startJob({
-        bin: claude.bin, cwd: dir, root: dir, copiesRoot: dir, model, instructions: typeof instructions === 'string' ? instructions : '', prompt: promptFor(), log,
+        bin: claude.bin, cwd: dir, root: dir, copiesRoot: dir, instructions: typeof instructions === 'string' ? instructions : '', prompt: promptFor(), log,
         onEvent: (event) => {
           if (event.type !== 'step') return;
           const step = { ...event, at: Date.now() };

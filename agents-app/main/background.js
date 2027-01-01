@@ -58,7 +58,7 @@ const CHOICES = ['self', 'ask', 'never'];
 
 app.setName(PRODUCT_NAME);
 // Windows reports a covered window as hidden and Chromium then holds back frames and timers;
-// live steps must still paint behind other windows (step 1, test 1).
+// live steps must still paint behind other windows.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -381,7 +381,6 @@ const tryOut = createTryOut({
   ready: () => claude.ready(),
   startJob: (options) => startJob({ ...options, log: (message) => log.info(`try-out: ${message}`) }),
   dir: tryOutFolder,
-  model: process.env.AH_TRY_OUT_MODEL || null,
   rules: async () => {
     if (state.phase !== 'connected') return '';
     const answer = await api.masterRules();

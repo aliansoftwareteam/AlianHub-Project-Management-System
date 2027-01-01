@@ -45,7 +45,6 @@ const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, a
 /* `files` is { <helper key>: 'on' | 'off', '': the lead's } for the fence; a job without it has no agent limits on files. */
 const jobEnv = ({ baseEnv = process.env, pass, helperPasses = {}, root, copiesRoot = root, files = null }) => {
   const env = { ...baseEnv, AH_FENCE_ROOT: root, AH_COPIES_ROOT: copiesRoot, ELECTRON_RUN_AS_NODE: '1' };
-  delete env.AH_FENCE_LOG;
   delete env.AH_FILES;
   if (files && typeof files === 'object') env.AH_FILES = JSON.stringify(files);
   Object.keys(env).filter((key) => key.startsWith('AH_PASS_')).forEach((key) => delete env[key]);

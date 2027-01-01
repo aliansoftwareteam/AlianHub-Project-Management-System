@@ -30,7 +30,7 @@ const start = (overrides = {}) => {
     const events = [];
     const job = startJob({
         bin: 'C:\\claude.exe', cwd: ROOT, mcpUrl: 'http://localhost:4000/mcp?companyId=c1', pass: PASS, prompt: 'Do the task.',
-        baseEnv: { PATH: 'x', AH_PASS_LEAD: 'stale', AH_FENCE_LOG: 'leak.log' }, runtime: 'C:\\app\\electron.exe', hookFile: 'C:\\app\\hook.js',
+        baseEnv: { PATH: 'x', AH_PASS_LEAD: 'stale' }, runtime: 'C:\\app\\electron.exe', hookFile: 'C:\\app\\hook.js',
         spawnImpl, kill, onEvent: (e) => events.push(e), ...overrides,
     });
     return { child, spawnImpl, kill, events, job };
@@ -65,9 +65,8 @@ describe('the command line', () => {
     });
 
     it('puts the pass only in the environment, and drops stale ones', () => {
-        const env = jobEnv({ baseEnv: { AH_PASS_LEAD: 'old', AH_FENCE_LOG: 'x', KEEP: '1' }, pass: PASS, root: ROOT });
+        const env = jobEnv({ baseEnv: { AH_PASS_LEAD: 'old', KEEP: '1' }, pass: PASS, root: ROOT });
         expect(env).toEqual(expect.objectContaining({ AH_PASS_LEAD: PASS, AH_FENCE_ROOT: ROOT, ELECTRON_RUN_AS_NODE: '1', KEEP: '1' }));
-        expect(env.AH_FENCE_LOG).toBeUndefined();
         expect(jobEnv({ baseEnv: { AH_PASS_LEAD: 'old' }, root: ROOT }).AH_PASS_LEAD).toBeUndefined();
     });
 });

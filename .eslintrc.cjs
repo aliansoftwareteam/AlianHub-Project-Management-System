@@ -9,7 +9,6 @@ module.exports = {
         'time-tracker-app/',
         'agents-app/node_modules/',
         'agents-app/dist/',
-        'agents-app/spikes/',
         'log/',
         'logs/',
         'node_modules/',
