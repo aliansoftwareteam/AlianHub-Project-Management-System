@@ -15,7 +15,7 @@ created: 2026-12-21
 
 ## Goal
 
-A Windows app that runs a person's AlianHub agents on their own computer, through Claude Code and on their own Claude plan, as a team: one lead and the helpers below it. AlianHub needs no AI key for it, and nothing reaches a client without the person's yes.
+A Windows app that runs a person's AlianHub agents on their own computer, through Claude Code and on their own Claude plan, as a team: one lead and the helpers below it. AlianHub needs no AI key for it, and nothing is sent to a client without the person's yes.
 
 ## Scope
 

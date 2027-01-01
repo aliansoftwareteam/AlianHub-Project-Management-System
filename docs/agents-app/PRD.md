@@ -1,6 +1,6 @@
 # AlianHub Agents: PRD
 
-AlianHub Agents is a Windows app that runs a person’s AlianHub agents on their own computer, as a team: one lead and the helpers below it. The person watches them work, talks to them, and says yes before anything reaches a client. The work runs on the person’s own Claude plan, so AlianHub needs no AI key for it.
+AlianHub Agents is a Windows app that runs a person’s AlianHub agents on their own computer, as a team: one lead and the helpers below it. The person watches them work, talks to them, and says yes before anything is sent to a client. The work runs on the person’s own Claude plan, so AlianHub needs no AI key for it.
 
 This document says what each part must do and how to check it. Comments in the code point to its numbers, such as F12 or 11.2. [SCREENS.md](SCREENS.md) says how each screen looks and behaves, and [SETUP.md](SETUP.md) what a server needs.
 

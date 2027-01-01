@@ -19,7 +19,7 @@
 - Install on a clean Windows 10 and a clean Windows 11 PC, without administrator rights (1.1).
 - Restart the PC, pull its network cable, and lock it while a question comes in (1.4, 2.2, 16.4).
 - A PC that never had Claude Code, a free Claude account, and an API key in place of a plan (3.1, 3.3, 3.4).
-- Sign in to an AlianHub on the internet. So far every AlianHub was on the same PC.
+- Sign in to an AlianHub on the internet.
 - A network check of what leaves the PC (3.2, 17.4).
 - A screen reader on every screen.
 
@@ -35,7 +35,7 @@ None.
 
 ### 2026-12-21 to 2026-12-22
 
-- Tried the plan first on a real Windows PC: live steps from Claude Code, one pass per agent, and a folder that agents can't leave. Each way out of the folder is now a test (`tests/agents-app-fence.test.js`).
+- Tried the plan first on a real Windows PC: live steps from Claude Code, one pass per agent, and a folder that agents are kept in. Each way out of the folder that was tried is now a test (`tests/agents-app-fence.test.js`).
 - Built F1 to F19.
 
 ### 2026-12-22 to 2026-12-26
