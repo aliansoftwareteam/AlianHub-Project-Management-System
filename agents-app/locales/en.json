@@ -444,7 +444,7 @@
       "noTeam": "Make a team first, with New team.",
       "awaiting_approval": "This team is waiting for an owner or admin to approve its new agents.",
       "text": "Type what you need done, in up to 2,000 characters.",
-      "only_its_owner": "This team’s lead is someone else’s agent, and only its owner can give it work. Choose a lead of your own in AlianHub.",
+      "only_its_owner": "This team’s lead is someone else’s agent, and only its owner can give it work. Make a new team, with New team.",
       "refused": "This team can’t take a job right now. Check its agents in AlianHub.",
       "failed": "Couldn’t give the job. Try again."
     },

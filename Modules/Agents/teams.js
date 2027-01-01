@@ -198,13 +198,16 @@ const newAgentsOf = (given) => {
 
 const refusal = (error, status = 400, extra = {}) => ({ error, status, ...extra });
 
-/* Every existing agent named must be one the person may put in a team. */
-const checkExisting = async (companyId, ownerId, refs) => {
-    const ids = refs.filter((ref) => !isNewRef(ref));
+/* Every existing agent named must be one the person may put in a team. The lead must be their own: it takes the team's
+ * jobs, and an agent on a computer takes work from its owner alone. */
+const checkExisting = async (companyId, ownerId, [lead, ...helpers]) => {
+    const ids = [lead, ...helpers].filter((ref) => !isNewRef(ref));
     if (!ids.length) return null;
-    const usable = new Set((await usableAgents(companyId, ownerId)).map((agent) => String(agent._id)));
+    const usable = new Map((await usableAgents(companyId, ownerId)).map((agent) => [String(agent._id), agent]));
     const bad = ids.find((id) => !usable.has(String(id)));
-    return bad ? refusal(REFUSAL.MEMBER, 400, { code: 'member', agentId: String(bad) }) : null;
+    if (bad) return refusal(REFUSAL.MEMBER, 400, { code: 'member', agentId: String(bad) });
+    const leads = isNewRef(lead) || runs.takesWorkFrom(usable.get(String(lead)), ownerId);
+    return leads ? null : refusal(REFUSAL.LEAD, 400, { code: 'lead', agentId: String(lead) });
 };
 
 /*
@@ -242,22 +245,25 @@ const createAgent = async (companyId, req, entry, giver) => {
     const answer = { code: 200, body: null };
     const res = { status(code) { answer.code = code; return res; }, send(body) { answer.body = body; return res; }, json(body) { answer.body = body; return res; } };
     const body = { name: entry.name, description: entry.description, runsOn: runs.RUNS_ON.COMPUTER, autonomy: MOST_CAREFUL_AUTONOMY, ...(entry.role ? await roleFieldsOf(companyId, entry, giver) : {}) };
-    await require('./controller').createAgent({ ...req, body, params: {}, query: {} }, res);
+    // Built on the request, not copied from it: Express reads the headers and the ip from its prototype.
+    await require('./controller').createAgent(Object.assign(Object.create(req), { body, params: {}, query: {} }), res);
     if (answer.code !== 200 || !answer.body || !answer.body.status) return refusal((answer.body && answer.body.statusText) || 'The new agent could not be made.', answer.code === 200 ? 400 : answer.code, { code: 'new_agent', key: entry.key });
     return { agent: answer.body.data };
 };
 
 const giverOf = async (companyId, req) => {
     const { callerOf, agentRightsOf } = require('./access');
-    return { actorId: String(req.uid), riskCap: (await agentRightsOf(companyId, await callerOf(req, companyId))).skillRisk };
+    const rights = await agentRightsOf(companyId, await callerOf(req, companyId));
+    return { actorId: String(req.uid), riskCap: rights.skillRisk, mayBuild: rights.build };
 };
 
 const createNewAgents = async (companyId, req, refs, entries) => {
     const made = new Map();
-    const giver = [...entries.values()].some((entry) => entry.role) ? await giverOf(companyId, req) : null;
-    for (const ref of refs.filter(isNewRef)) {
-        const key = ref.slice(NEW_REF.length);
-        if (made.has(key)) continue;
+    const keys = [...new Set(refs.filter(isNewRef).map((ref) => ref.slice(NEW_REF.length)))];
+    if (!keys.length) return { made };
+    const giver = await giverOf(companyId, req);
+    if (!giver.mayBuild) return refusal(require('./access').REFUSAL.BUILD, 403, { code: 'new_agent', key: keys[0], made: [] });
+    for (const key of keys) {
         // eslint-disable-next-line no-await-in-loop
         const out = await createAgent(companyId, req, entries.get(key), giver);
         if (out.error) return { ...out, made: [...made.values()].map(String) };
@@ -381,12 +387,13 @@ const draft = async (companyId, { ownerId, words }) => {
     const asked = ROLES.filter((role) => role.words.some((word) => says(lower, word)));
     const roles = asked.length ? asked : DEFAULT_ROLES.map(roleByKey);
     const leadRole = roles.find((role) => role.key === 'planner') || roles[0];
-    const fill = (role) => {
-        const fits = named.find((agent) => !used.has(String(agent._id)) && describes(agent, role)) || agents.find((agent) => !used.has(String(agent._id)) && describes(agent, role));
+    const fill = (role, may = () => true) => {
+        const free = (agent) => !used.has(String(agent._id)) && may(agent) && describes(agent, role);
+        const fits = named.find(free) || agents.find(free);
         return fits ? suggestion(take(fits), role, 'fits') : suggestion(null, role, 'role');
     };
-    const lead = fill(leadRole);
-    const helpers = roles.filter((role) => role !== leadRole).map(fill);
+    const lead = fill(leadRole, (agent) => runs.takesWorkFrom(agent, ownerId));
+    const helpers = roles.filter((role) => role !== leadRole).map((role) => fill(role));
     named.filter((agent) => !used.has(String(agent._id))).forEach((agent) => helpers.push(suggestion(take(agent), null, 'named')));
     if (!helpers.length) helpers.push(fill(roleByKey(leadRole.key === 'checker' ? 'writer' : 'checker')));
     const kept = helpers.slice(0, HELPERS.MAX);
@@ -400,7 +407,7 @@ const draft = async (companyId, { ownerId, words }) => {
 /* AlianHub's ready-made teams for New team, with the roles the person's own agents already play. */
 const readyMade = async (companyId, { ownerId }) => {
     const [edited, agents] = await Promise.all([require('./rolePlaybookOverrides').forCompany(companyId), usableAgents(companyId, ownerId)]);
-    return readyTeams.catalogue({ edited, agents });
+    return readyTeams.catalogue({ edited, agents: agents.filter((agent) => runs.takesWorkFrom(agent, ownerId)) });
 };
 
 /* The team a new run of `agent` works for: the one named, or else the oldest team it leads for its owner. */

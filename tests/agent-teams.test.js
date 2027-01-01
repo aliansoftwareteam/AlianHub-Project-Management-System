@@ -33,6 +33,7 @@ const { checkType, tableType } = jest.requireActual('../utils/mongo-handler/mong
 const { buildContext, listMigrations } = require('../migrations');
 const socketEmitter = require('../event/socketEventEmitter');
 const world = require('./fixtures/accessWorld');
+const expressRequest = require('./fixtures/expressRequest');
 const registry = require('../Modules/Agents/registry');
 const actionChoices = require('../Modules/Agents/actionChoices');
 const runStart = require('../Modules/Agents/runStart');
@@ -65,7 +66,7 @@ const respond = () => {
 };
 const call = async (handler, uid, over = {}) => {
     const r = respond();
-    await handler({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, ip: '', uid, ...over }, r);
+    await handler(expressRequest({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, ...over }), r);
     await settle();
     return r;
 };
@@ -167,6 +168,15 @@ describe('POST /teams', () => {
         expect(r.code).toBe(400);
         expect(r.body).toMatchObject({ status: false, code });
         expect(teamRows()).toHaveLength(0);
+    });
+
+    it('takes an agent someone else shared as a helper, but not as the lead', async () => {
+        agentRows().find((a) => String(a._id) === MIAS).visibility = 'everyone';
+        const r = await makeTeam(INSIDER, { name: 'Blog team', leadId: MIAS, helperIds: [WRITER] });
+        expect(r.code).toBe(400);
+        expect(r.body).toMatchObject({ status: false, code: 'lead', agentId: MIAS });
+        const t = await team({ helperIds: [MIAS] });
+        expect((await call(teamsCtrl.updateTeam, INSIDER, { params: { id: t._id }, body: { leadId: MIAS, helperIds: [WRITER] } })).body).toMatchObject({ status: false, code: 'lead' });
     });
 
     it('refuses a deleted agent', async () => {
@@ -318,6 +328,14 @@ describe('POST /teams/draft', () => {
         expect(agentRows()).toHaveLength(7);
     });
 
+    it('suggests no lead but the person\'s own, and takes an agent someone else shared as a helper', async () => {
+        agentRows().find((a) => String(a._id) === LEAD).deletedStatusKey = 1;
+        Object.assign(agentRows().find((a) => String(a._id) === MIAS), { name: 'Mia\'s planner', visibility: 'everyone' });
+        const r = await call(teamsCtrl.draftTeam, INSIDER, { body: { words: 'Have Mia\'s planner plan and write a post' } });
+        expect(r.body.data.lead).toMatchObject({ existing: false, ref: 'new:planner' });
+        expect(r.body.data.helpers.map((h) => h.agentId)).toEqual([WRITER, MIAS]);
+    });
+
     it('refuses empty words', async () => {
         expect((await call(teamsCtrl.draftTeam, INSIDER, { body: { words: '  ' } })).body).toMatchObject({ status: false, code: 'words' });
     });
@@ -346,6 +364,25 @@ describe('new agents saved with a team', () => {
         expect(refused.code).toBe(409);
         expect(refused.body).toMatchObject({ code: 'awaiting_approval' });
         expect(runRows()).toHaveLength(0);
+    });
+
+    it('are made the same way when a saved team is changed', async () => {
+        const t = await team();
+        const r = await call(teamsCtrl.updateTeam, INSIDER, { params: { id: t._id }, body: { helperIds: [WRITER, 'new:checker'], newAgents: [{ key: 'checker', name: 'My checker' }] } });
+        expect(r.code).toBe(200);
+        const made = agentRows().find((a) => a.name === 'My checker');
+        expect(made).toMatchObject({ ownerId: INSIDER, runsOn: 'computer', approval: { state: 'pending' } });
+        expect(r.body.data.team.helperIds).toEqual([WRITER, String(made._id)]);
+    });
+
+    it('are refused to someone whose role makes no agents, before the role\'s skill is made', async () => {
+        rows(SCHEMA_TYPE.RULES).filter((rule) => rule.key === AI_RIGHT.AGENTS).forEach((rule) => { rule.roles = [{ key: 3, permission: false }]; });
+        rows(SCHEMA_TYPE.RULES).filter((rule) => rule.key === AI_RIGHT.SKILL_RISK).forEach((rule) => { rule.roles = [{ key: 3, permission: 1 }]; });
+        const r = await makeTeam(INSIDER, { name: 'New team', leadId: 'new:tech-lead', helperIds: [WRITER], newAgents: [{ key: 'tech-lead', name: 'Tech Lead', role: 'it-company/tech-lead' }] });
+        expect(r.code).toBe(403);
+        expect(r.body).toMatchObject({ status: false, code: 'new_agent', key: 'tech-lead' });
+        expect(rows(SCHEMA_TYPE.AGENT_SKILLS)).toHaveLength(0);
+        expect(teamRows()).toHaveLength(0);
     });
 
     it('start approved when an owner makes them', async () => {
@@ -398,7 +435,7 @@ describe('ready-made teams', () => {
 
     it('offers a role one of the person\'s own agents already plays as that agent, and nobody else\'s', async () => {
         Object.assign(agentRows().find((a) => String(a._id) === WRITER), { role: 'it-company/tech-lead' });
-        Object.assign(agentRows().find((a) => String(a._id) === MIAS), { role: 'it-company/qa-engineer' });
+        Object.assign(agentRows().find((a) => String(a._id) === MIAS), { role: 'it-company/qa-engineer', visibility: 'everyone' });
         const roles = teamOf(await readyMade(), 'it-company', 'engineering').roles;
         expect(roles.find((r) => r.key === 'it-company/tech-lead').agent).toEqual({ _id: WRITER, name: 'Writer' });
         expect(roles.find((r) => r.key === 'it-company/qa-engineer').agent).toBeNull();
