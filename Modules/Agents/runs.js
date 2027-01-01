@@ -308,19 +308,23 @@ const recordSpend = async (companyId, run, tokens, model) => {
 };
 
 /* projectIds, when given, is the caller's visible set, hiddenTaskIds the tasks in it they cannot read, and
- * privateWork what is someone else's alone (Modules/Agents/privateWork.js). All sit under $and so a projectId
- * or taskId filter the caller sends narrows them, never replaces them. */
-const inProjects = (projectIds, hiddenTaskIds, privateWork) => {
+ * privateWork what is someone else's alone (Modules/Agents/privateWork.js). A job on a computer that names no
+ * project is listed for ownRunsOf, who gave it. All sit under $and so a projectId or taskId filter the caller
+ * sends narrows them, never replaces them. */
+const inProjects = ({ projectIds, hiddenTaskIds, privateWork, ownRunsOf }) => {
     const clauses = [];
-    if (Array.isArray(projectIds)) clauses.push({ projectId: { $in: idForms(projectIds.map(String)) } });
+    if (Array.isArray(projectIds)) {
+        const open = { projectId: { $in: idForms(projectIds.map(String)) } };
+        clauses.push(ownRunsOf ? { $or: [open, { projectId: null, runsOn: RUNS_ON.COMPUTER, startedBy: String(ownRunsOf) }] } : open);
+    }
     if (Array.isArray(hiddenTaskIds) && hiddenTaskIds.length) clauses.push({ taskId: { $nin: hiddenTaskIds.map(String) } });
     const notPrivate = privateWork ? runClause(privateWork) : {};
     if (Object.keys(notPrivate).length) clauses.push(notPrivate);
     return clauses.length ? { $and: clauses } : {};
 };
 
-const listMatch = ({ status, projectId, agentId, taskId, errorType, projectIds, hiddenTaskIds, privateWork } = {}) => {
-    const match = { ...inProjects(projectIds, hiddenTaskIds, privateWork) };
+const listMatch = ({ status, projectId, agentId, taskId, errorType, ...readScope } = {}) => {
+    const match = { ...inProjects(readScope) };
     if (status === 'open') match.status = { $in: OPEN };
     else if (status) match.status = String(status);
     if (projectId) match.projectId = { $in: idForms(String(projectId)) };
@@ -333,15 +337,15 @@ const listMatch = ({ status, projectId, agentId, taskId, errorType, projectIds, 
 const list = async (companyId, { limit = 50, ...filters } = {}) => {
     const match = listMatch(filters);
     return MongoDbCrudOpration(companyId, {
-        type: SCHEMA_TYPE.AGENT_RUNS, data: [match, {}, { sort: { startedAt: -1 }, limit: Math.min(200, Math.max(1, Number(limit) || 50)) }],
+        type: SCHEMA_TYPE.AGENT_RUNS, data: [match, { talk: 0 }, { sort: { startedAt: -1 }, limit: Math.min(200, Math.max(1, Number(limit) || 50)) }],
     }, 'find');
 };
 
 const usd = (amount) => Math.round(Number(amount || 0) * 100) / 100;
 
 /* What the rail footer and the project header chip show. */
-const summary = async (companyId, { projectId, projectIds, hiddenTaskIds, privateWork } = {}) => {
-    const match = { status: { $in: OPEN }, ...inProjects(projectIds, hiddenTaskIds, privateWork) };
+const summary = async (companyId, { projectId, ...readScope } = {}) => {
+    const match = { status: { $in: OPEN }, ...inProjects(readScope) };
     if (projectId) match.projectId = { $in: idForms(String(projectId)) };
     const open = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_RUNS, data: [match, 'agentId agentName status startedAt spend taskId projectId skill'] }, 'find');
     const now = Date.now();
@@ -361,8 +365,8 @@ const summary = async (companyId, { projectId, projectIds, hiddenTaskIds, privat
 };
 
 /* Runs by status, for the counts a page shows next to the live summary. */
-const countsByStatus = async (companyId, { projectId, agentId, projectIds, hiddenTaskIds, privateWork } = {}) => {
-    const match = { ...inProjects(projectIds, hiddenTaskIds, privateWork) };
+const countsByStatus = async (companyId, { projectId, agentId, ...readScope } = {}) => {
+    const match = { ...inProjects(readScope) };
     if (projectId) match.projectId = { $in: idForms(String(projectId)) };
     if (agentId) match.agentId = String(agentId);
     const rows = await MongoDbCrudOpration(companyId, {

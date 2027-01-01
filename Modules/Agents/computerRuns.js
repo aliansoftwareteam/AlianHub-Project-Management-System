@@ -352,7 +352,9 @@ const setState = async (companyId, { ownerId, runId, computerId, sessionId, stat
         if (mine.run.status !== STATUS.RUNNING) return alreadyEnded(companyId, mine.run, STATUS.DONE);
         const text = textOf(result, RESULT_MAX);
         if (!text) return { error: REFUSAL.RESULT, status: 400 };
-        const ended = await finishOnce(companyId, mine, STATUS.DONE, { result: text, outcome: 'done on its owner\'s computer' }, now);
+        const talked = mine.run.trigger === TALK;
+        if (talked) await require('./computerTalk').keepAnswer(companyId, mine.run, text, now);
+        const ended = await finishOnce(companyId, mine, STATUS.DONE, { ...(talked ? {} : { result: text }), outcome: 'done on its owner\'s computer' }, now);
         if (!ended) return alreadyEnded(companyId, await runs.get(companyId, mine.run._id), STATUS.DONE);
         const comment = await postResult(companyId, ended, ownerId);
         return { run: await viewOf(companyId, ended), comment };

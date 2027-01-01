@@ -29,6 +29,22 @@ const agentNameOf = async (companyId, run, agentId) => {
 
 const turnOf = (row) => ({ from: row.from, agentId: row.agentId || null, agentName: row.agentName || '', text: row.text, at: row.at });
 
+/* The words of a talk with one agent reach the server twice, in the call that starts or ends it and as the PC's own
+ * turn: they are kept once. */
+const keep = (companyId, run, turn) => MongoDbCrudOpration(companyId, {
+    type: SCHEMA_TYPE.AGENT_RUNS,
+    data: [
+        { _id: run._id, ...(run.trigger === computerRuns().TALK ? { $nor: [{ talk: { $elemMatch: { from: turn.from, text: turn.text } } }] } : {}) },
+        { $push: { talk: { $each: [turn], $slice: -TURNS_KEPT } } },
+    ],
+}, 'updateOne');
+
+const keepAnswer = (companyId, run, text, now) => keep(companyId, run, {
+    from: FROM.AGENT, agentId: String(run.agentId), agentName: run.agentName || '', text: computerRuns().textOf(text.slice(0, TEXT_MAX), TEXT_MAX), at: now,
+});
+
+const answerOf = (run) => ((run.talk || []).filter((turn) => turn.from === FROM.AGENT).pop() || {}).text || null;
+
 /* A computerId the app leaves out is read from the session its PC registered with. A session no PC registered with
  * (the web app) gets none, so the thread it shows stays read-only. */
 const sentFromComputer = async (companyId, { ownerId, computerId, sessionId }) => {
@@ -53,9 +69,7 @@ const post = async (companyId, { ownerId, runId, from, agentId, text, computerId
     if (from === FROM.AGENT && !agentId) return { error: REFUSAL.AGENT_NEEDED, status: 400, code: 'agent' };
     if (agentId && !runPasses.agentsOfRun(run).includes(String(agentId))) return { error: REFUSAL.AGENT, status: 400, code: 'agent' };
     const turn = { from, agentId: agentId ? String(agentId) : null, agentName: await agentNameOf(companyId, run, agentId), text: words, at: now };
-    await MongoDbCrudOpration(companyId, {
-        type: SCHEMA_TYPE.AGENT_RUNS, data: [{ _id: run._id }, { $push: { talk: { $each: [turn], $slice: -TURNS_KEPT } } }],
-    }, 'updateOne');
+    await keep(companyId, run, turn);
     computerRuns().tellOwner(companyId, ownerId, NOTE, { runId: String(run._id), agentId: turn.agentId });
     return { turn: turnOf(turn) };
 };
@@ -66,4 +80,4 @@ const list = async (companyId, { ownerId, runId }) => {
     return { runId: String(run._id), turns: (run.talk || []).map(turnOf) };
 };
 
-module.exports = { FROM, TEXT_MAX, TURNS_KEPT, NOTE, REFUSAL, post, list };
+module.exports = { FROM, TEXT_MAX, TURNS_KEPT, NOTE, REFUSAL, post, list, keepAnswer, answerOf };

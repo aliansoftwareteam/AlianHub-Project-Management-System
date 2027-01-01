@@ -34,6 +34,8 @@ const ctrl = require('../Modules/Agents/computersController');
 const work = require('../Modules/Agents/computerWorkController');
 const chatCtrl = require('../Modules/Agents/chatController');
 const agentsCtrl = require('../Modules/Agents/controller');
+const { relay } = require('../socket/controller/agentSocket');
+const expressRequest = require('./fixtures/expressRequest');
 
 const CID = '6f00000000000000000000c1';
 const ANNA = '6f0000000000000000000003';
@@ -54,7 +56,7 @@ const res = () => {
     r.set = (k, v) => { r.headers[k] = v; return r; };
     return r;
 };
-const req = (uid, over = {}) => ({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
+const req = (uid, over = {}) => expressRequest({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
 const call = async (handler, request) => { const r = res(); await handler(request, r); return r; };
 const agentRow = (id) => mockDb.store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === id);
 
@@ -106,6 +108,23 @@ describe('a PC job\'s conversation in the agent chat', () => {
         expect(r.body.data.jobs[0].talk).toBeUndefined();
     });
 
+    it('names a job by what it was asked and a talk by the person\'s first words, and reads no other word of them', async () => {
+        const job = await takenRun({ note: 'Write the intro for the new page.' });
+        await talk(job, { from: 'person', text: 'Make it shorter.' });
+        await finish(job);
+        const { run } = (await call(ctrl.startTalk, req(ANNA, { params: { agentId: WRITER }, body: { computerId: pcA, text: 'What can you do for me?' } }))).body.data;
+        await call(ctrl.runState, req(ANNA, { params: { id: run._id }, body: { computerId: pcA, state: 'done', result: 'I write texts.' } }));
+        mockDb.calls.length = 0;
+        const notes = (await jobs(WRITER)).body.data.jobs.map(({ runId, note, turns }) => ({ runId, note, turns }));
+        expect(notes).toHaveLength(2);
+        expect(notes).toEqual(expect.arrayContaining([
+            { runId: String(job._id), note: 'Write the intro for the new page.', turns: 1 },
+            { runId: run._id, note: 'What can you do for me?', turns: 2 },
+        ]));
+        const read = mockDb.calls.find((c) => c.type === SCHEMA_TYPE.AGENT_RUNS);
+        expect(read.data[0].find((stage) => stage.$project).$project).not.toHaveProperty('talk');
+    });
+
     it('lists nothing to another member or a workspace owner, and the turns stay not found for them', async () => {
         const run = await takenRun();
         await talk(run, { from: 'person', text: 'Private words.' });
@@ -144,5 +163,74 @@ describe('a PC job\'s conversation in the agent chat', () => {
         const listed = (r.body.data || []).find((row) => String(row._id) === String(run._id));
         expect(listed).toBeTruthy();
         expect(listed.talk).toBeUndefined();
+    });
+
+    it('leaves the turns out of the answer to a workspace owner who stops the job', async () => {
+        const run = await takenRun();
+        await talk(run, { from: 'person', text: 'Private words.' });
+        const r = await call(agentsCtrl.stopRun, req(BOSS, { params: { id: String(run._id) } }));
+        expect(r.body).toMatchObject({ status: true, data: { _id: String(run._id), status: 'stopped' } });
+        expect(JSON.stringify(r.body)).not.toContain('Private words.');
+    });
+});
+
+describe('a talk with one agent, for a workspace owner who is not its owner', () => {
+    const ASKED = 'Is my raise in this year\'s budget?';
+    const ANSWERED = 'I cannot see salaries.';
+    const ofBoss = (handler, over) => call(handler, req(BOSS, over));
+    const told = [];
+
+    beforeEach(() => {
+        told.length = 0;
+        mockRoom.entries = [BOSS, ANNA].map((uid) => {
+            const entry = { socket: { identity: { uid }, emit: (event, note) => told.push({ uid, note }) }, roomName: uid };
+            return { ...entry, namespace: { to: () => entry.socket } };
+        });
+    });
+
+    const talked = async () => {
+        const { run } = (await call(ctrl.startTalk, req(ANNA, { params: { agentId: HELPER }, body: { computerId: pcA, text: ASKED } }))).body.data;
+        return run._id;
+    };
+    const ended = async () => {
+        const id = await talked();
+        await call(ctrl.runState, req(ANNA, { params: { id }, body: { computerId: pcA, state: 'done', result: ANSWERED } }));
+        return id;
+    };
+    const wordless = (answer) => [ASKED, ANSWERED].forEach((words) => expect(JSON.stringify(answer)).not.toContain(words));
+
+    it('has no word of it in the runs list and in the run itself', async () => {
+        const id = await ended();
+        const listed = await ofBoss(agentsCtrl.listRuns);
+        expect(listed.body.data.map((row) => String(row._id))).toEqual([id]);
+        wordless(listed.body);
+        const opened = await ofBoss(agentsCtrl.getRun, { params: { id } });
+        expect(opened.body.data.run).toMatchObject({ trigger: 'talk', status: 'done' });
+        wordless(opened.body);
+    });
+
+    it('has no word of it in the answer to a stop', async () => {
+        const id = await talked();
+        const stopped = await ofBoss(agentsCtrl.stopRun, { params: { id } });
+        expect(stopped.body).toMatchObject({ status: true, data: { status: 'stopped' } });
+        wordless(stopped.body);
+    });
+
+    it('has no word of it in the live notes, and none in the audit log', async () => {
+        await ended();
+        await Promise.all(socketEmitter.emit.mock.calls.map(([, change]) => relay(change)));
+        expect(told.some((note) => note.uid === BOSS)).toBe(true);
+        wordless(told);
+        const audit = mockDb.store[SCHEMA_TYPE.AUDIT_LOGS] || [];
+        expect(audit.map((row) => row.action)).toContain('agent.talk_started');
+        wordless(audit);
+    });
+
+    it('is read by its owner alone, who finds the answer on the run too', async () => {
+        const id = await ended();
+        const turns = (await call(work.getTalk, req(ANNA, { params: { id } }))).body.data.turns;
+        expect(turns.map((turn) => turn.text)).toEqual([ASKED, ANSWERED]);
+        expect((await call(agentsCtrl.getRun, req(ANNA, { params: { id } }))).body.data.job.result).toBe(ANSWERED);
+        expect((await ofBoss(work.getTalk, { params: { id } })).code).toBe(404);
     });
 });

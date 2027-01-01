@@ -27,6 +27,7 @@ const computerAgents = require('../Modules/Agents/computerAgents');
 const computerRuns = require('../Modules/Agents/computerRuns');
 const ctrl = require('../Modules/Agents/computersController');
 const work = require('../Modules/Agents/computerWorkController');
+const expressRequest = require('./fixtures/expressRequest');
 
 const CID = '6f00000000000000000000c1';
 const ANNA = '6f0000000000000000000003';
@@ -45,7 +46,7 @@ const res = () => {
     r.set = (k, v) => { r.headers[k] = v; return r; };
     return r;
 };
-const req = (uid, over = {}) => ({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
+const req = (uid, over = {}) => expressRequest({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
 const call = async (handler, request) => { const r = res(); await handler(request, r); return r; };
 const rows = (type) => mockDb.store[type] || [];
 const agentRow = (id) => rows(SCHEMA_TYPE.AGENTS).find((a) => String(a._id) === id);
@@ -100,17 +101,34 @@ describe('POST /api/v2/agents/:agentId/talks — a free helper talks as itself',
         expect(rows(SCHEMA_TYPE.API_TOKENS).filter((t) => t.runId === run._id)).toEqual([expect.objectContaining({ agentId: HELPER, allowedActions: ['task.get'], active: true })]);
     });
 
-    it('keeps the turns and the answer on the run, posts nothing on a task, and takes the pass back at the end', async () => {
+    const turnFrom = (runId, body) => call(work.postTalk, req(ANNA, { params: { id: runId }, body: { agentId: HELPER, computerId: pcA, ...body } }));
+    const WORDS = [{ from: 'person', agentId: HELPER, text: 'What can you do for me?' }, { from: 'agent', agentId: HELPER, agentName: 'Checker', text: 'I check texts.' }];
+
+    it('ends with its answer, posts nothing on a task, and takes the pass back', async () => {
         const { run } = (await talk(HELPER)).body.data;
         await passes(run._id);
-        const turn = await call(work.postTalk, req(ANNA, { params: { id: run._id }, body: { from: 'agent', agentId: HELPER, text: 'I check texts.', computerId: pcA } }));
-        expect(turn.code).toBe(200);
         const done = await state(run._id, { state: 'done', result: 'I check texts.' });
         expect(done.code).toBe(200);
         expect(done.body.data.comment).toMatchObject({ posted: false });
         expect(actions.perform).not.toHaveBeenCalled();
-        expect(runRow(run._id)).toMatchObject({ status: 'done', result: 'I check texts.' });
+        expect(runRow(run._id)).toMatchObject({ status: 'done' });
         expect(rows(SCHEMA_TYPE.API_TOKENS).filter((t) => t.runId === run._id && t.active)).toEqual([]);
+    });
+
+    it('keeps the words of both as its turns and nowhere else on the run', async () => {
+        const { run } = (await talk(HELPER)).body.data;
+        await state(run._id, { state: 'done', result: 'I check texts.' });
+        const { talk: turns, ...rest } = runRow(run._id);
+        expect(turns).toEqual(WORDS.map((turn) => expect.objectContaining(turn)));
+        WORDS.forEach(({ text }) => expect(JSON.stringify(rest)).not.toContain(text));
+    });
+
+    it('keeps a turn once when the PC posts it too, whichever comes first', async () => {
+        const { run } = (await talk(HELPER)).body.data;
+        expect((await turnFrom(run._id, { from: 'person', text: 'What can you do for me?' })).code).toBe(200);
+        await state(run._id, { state: 'done', result: 'I check texts.' });
+        expect((await turnFrom(run._id, { from: 'agent', text: 'I check texts.' })).code).toBe(200);
+        expect(runRow(run._id).talk.map((turn) => turn.text)).toEqual(WORDS.map((turn) => turn.text));
     });
 
     it('is not a job the PC picks up from its waiting list', async () => {

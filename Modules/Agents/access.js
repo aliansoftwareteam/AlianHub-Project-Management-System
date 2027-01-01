@@ -111,7 +111,8 @@ const privateWorkFor = async (companyId, caller) => (caller.privileged ? private
 const readScopeOf = async (companyId, caller) => {
     const projectIds = await visibleProjectIdsFor(companyId, caller);
     const [hiddenTaskIds, privateScope] = await Promise.all([hiddenTaskIdsFor(companyId, caller, projectIds), privateWorkFor(companyId, caller)]);
-    return { projectIds, hiddenTaskIds, privateWork: privateScope, askedBy: String(caller.actor.userId || '') };
+    const askedBy = String(caller.actor.userId || '');
+    return { projectIds, hiddenTaskIds, privateWork: privateScope, askedBy, ownRunsOf: caller.human ? askedBy : '' };
 };
 
 /* A change that names no project yet, a new project for one, is listed for the person whose agent asked for it, as canSeeProposal answers for one. */
@@ -153,9 +154,17 @@ const inOpenProject = async (companyId, caller, record) => {
     return visible.includes(String(record.projectId || '')) && staysInside(visible)(record) && canSeeTaskOf(companyId, caller, record);
 };
 
-const canSeeRun = async (companyId, caller, run) => (caller.privileged
-    ? privateWork.readsRun(await privateWork.privateWorkOf(companyId, caller.actor.userId), run)
-    : inOpenProject(companyId, caller, run));
+/* A job or a talk on a computer is its agent's owner's, who alone gives that agent work. */
+const ownsComputerRun = async (companyId, caller, run) => {
+    if (!caller || !caller.human || !run || run.runsOn !== 'computer') return false;
+    return sameId(await require('./computerRuns').ownerOfRun(companyId, run), caller.actor.userId);
+};
+
+/* runs.listMatch answers the same for a list. */
+const canSeeRun = async (companyId, caller, run) => {
+    if (caller.privileged) return privateWork.readsRun(await privateWork.privateWorkOf(companyId, caller.actor.userId), run);
+    return run.projectId ? inOpenProject(companyId, caller, run) : ownsComputerRun(companyId, caller, run);
+};
 
 /* For the routes that take runs from a store of their own. */
 const readableRuns = async (companyId, caller, runs) => {
@@ -220,6 +229,6 @@ const REFUSAL = Object.freeze({
 module.exports = {
     privileged, humanActor, callerOf, personOf, canManageAgents, agentRightsOf, canEditAgent, NO_RIGHTS, ALL_RIGHTS, canControlRun, canUndoDecision, canActAsAgent,
     visibleProjectIdsFor, agentProjectsFor, hiddenTaskIdsFor, canSeeTaskOf, projectScope, REFUSAL,
-    privateWorkFor, readScopeOf, canSeeRun, readableRuns, canSeeProposal,
+    privateWorkFor, readScopeOf, ownsComputerRun, canSeeRun, readableRuns, canSeeProposal,
     GATE_OWNER_ADMIN, proposalScopeClause, decidesProposals, staysInside, reachesOutsideClause, isOwnProposal, askedForOf,
 };

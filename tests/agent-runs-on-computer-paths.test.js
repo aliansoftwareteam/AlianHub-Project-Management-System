@@ -40,7 +40,7 @@ const executeAgents = require('../Modules/AIProjectGenerator/executeAgents');
 const { attachSplit } = require('../Modules/AIProjectGenerator/planSplit');
 const { runReport } = require('../Modules/Agents/schedules/reportRun');
 
-const { CID, OWNER, ADMIN, INSIDER, P_OPEN, T_OPEN, settle } = world;
+const { CID, OWNER, ADMIN, INSIDER, OUTSIDER, P_OPEN, T_OPEN, settle } = world;
 const { seed, rows, task } = world.create(mockDb);
 
 const WRITER = '6f0000000000000000000a21';
@@ -84,6 +84,15 @@ describe('each start path leaves the run queued', () => {
         expect(r.body).toMatchObject({ status: true, statusText: expect.stringMatching(/queued/), data: { status: 'queued' } });
         expectQueuedOnly();
         expect(workflows.enqueueForAgentRun).not.toHaveBeenCalled();
+    });
+
+    it('a repeated request lands on the job it started and carries no word of the job\'s conversation', async () => {
+        const start = () => call(agentsCtrl.startRun, { uid: INSIDER, body: { agentId: WRITER, taskId: T_OPEN, idempotencyKey: 'click-1' } });
+        const first = await start();
+        runRows()[0].talk = [{ from: 'person', text: 'Private words.', at: new Date() }];
+        const second = await start();
+        expect(second.body).toMatchObject({ status: true, data: { _id: first.body.data._id, deduplicated: true } });
+        expect(JSON.stringify(second.body)).not.toContain('Private words.');
     });
 
     it('a person giving it a task (assignment)', async () => {
@@ -213,6 +222,13 @@ describe('only its owner gives work to an agent on a computer', () => {
         const offered = async (uid) => (await call(agentsCtrl.runnableAgents, { uid, query: { taskId: T_OPEN } })).body.data.map((agent) => agent.name);
         expect(await offered(INSIDER)).toEqual(['Server helper', 'Writer']);
         expect(await offered(ADMIN)).toEqual(['Server helper']);
+    });
+
+    it('its owner stops its job, whoever started it', async () => {
+        const { run } = await runs.start(CID, { agent: writer(), taskId: T_OPEN, projectId: P_OPEN, trigger: 'manual', startedBy: OWNER });
+        expect((await call(agentsCtrl.stopRun, { uid: OUTSIDER, params: { id: String(run._id) } })).code).toBe(403);
+        const r = await call(agentsCtrl.stopRun, { uid: INSIDER, params: { id: String(run._id) } });
+        expect(r.body).toMatchObject({ status: true, data: { status: 'stopped' } });
     });
 });
 

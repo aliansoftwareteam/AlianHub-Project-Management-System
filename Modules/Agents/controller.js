@@ -85,7 +85,7 @@ const idempotencyKeyOf = (req) => {
     return raw;
 };
 
-const { humanActor, callerOf, canManageAgents, agentRightsOf, canEditAgent, canControlRun, canActAsAgent, visibleProjectIdsFor, agentProjectsFor, readScopeOf, canSeeRun, canSeeProposal, decidesProposals, REFUSAL } = access;
+const { humanActor, callerOf, canManageAgents, agentRightsOf, canEditAgent, canControlRun, canActAsAgent, visibleProjectIdsFor, agentProjectsFor, readScopeOf, ownsComputerRun, canSeeRun, canSeeProposal, decidesProposals, REFUSAL } = access;
 
 /* A run that is someone else's private work is not there for an owner or admin; a member's standing
  * on a run is decided by the checks each route already makes. */
@@ -642,7 +642,7 @@ exports.spend = async (req, res) => {
     } catch (e) { logger.error(`spend: ${e.message}`); return fail(res, e.message, 500); }
 };
 
-/* A PC job's conversation is its owner's alone (GET /runs/:id/talk); a list or detail others can read leaves it out. */
+/* A PC job's conversation is its owner's alone (GET /runs/:id/talk); every answer that carries a run leaves it out. */
 const withoutTalk = (row) => {
     const plain = row && typeof row.toObject === 'function' ? row.toObject() : { ...row };
     delete plain.talk;
@@ -713,8 +713,7 @@ exports.getRun = async (req, res) => {
         const revision = { n: Number(pinned.n), state: pinned.state, synthetic: Boolean(pinned.synthetic), missing: Boolean(pinned.missing), createdAt: pinned.createdAt || null, createdBy: pinned.createdBy || null, serves: pinned.serves || [], skillRefs: pinned.skillRefs || [] };
         const [firstReplay] = await replaysOf(companyId, run._id, { _id: 1 }, 1).catch(() => []);
         if (firstReplay) plain.replayId = String(firstReplay._id);
-        const ownJob = runs.onComputer(plain) && caller.human && (await require('./computerRuns').ownerOfRun(companyId, plain)) === String(actor.userId || '');
-        const job = ownJob ? await require('./computerResults').finishedJob(companyId, plain, audit) : undefined;
+        const job = (await ownsComputerRun(companyId, caller, run)) ? await require('./computerResults').finishedJob(companyId, run, audit) : undefined;
         return res.send({ status: true, statusText: 'Run fetched.', data: { run: plain, audit, revision, trace: buildTrace(plain, audit), ...(job ? { job } : {}) } });
     } catch (e) { logger.error(`getRun: ${e.message}`); return fail(res, e.message, 500); }
 };
@@ -772,7 +771,7 @@ exports.startRun = async (req, res) => {
         const held = human ? '' : await runStart.heldBy(companyId, actor, task);
         if (held) return refuse(req, res, actor, { action: runStart.START, reason: held, params: { taskId: String(task._id) }, entityId: String(task._id) });
         const { run, deduplicated } = await runs.start(companyId, { agent, taskId, projectId: task && task.ProjectID, skill: runs.skillSlugOf(agent, skill), trigger: TRIGGERS.includes(trigger) ? trigger : 'manual', startedBy: actor.userId, viaAccount: isAgent(actor) ? actor.viaAccount : agent.account, note, spendCapUsd, notifyMe: Boolean(notifyMe), idempotencyKey });
-        const plain = typeof run.toObject === 'function' ? run.toObject() : { ...run };
+        const plain = withoutTalk(run);
         if (deduplicated) return res.send({ status: true, statusText: 'Run already started.', data: { ...plain, deduplicated: true } });
         triggers.dispatch(companyId, run, agent, task, { userId: actor.userId, note });
         const statusText = runs.onComputer(run) ? 'Run queued. It starts on its owner\'s computer.' : 'Run started.';
@@ -780,8 +779,8 @@ exports.startRun = async (req, res) => {
     } catch (e) { logger.error(`startRun: ${e.message}`); return fail(res, e.message, e.status || 500); }
 };
 
-/* POST /api/v2/agents/runs/:id/stop — owner/admin or the run's starter. Permission is
- * checked before the run's state, so a finished run tells a stranger nothing. */
+/* POST /api/v2/agents/runs/:id/stop — owner/admin, the run's starter, or the owner of the computer's agent. Permission
+ * is checked before the run's state, so a finished run tells a stranger nothing. */
 exports.stopRun = async (req, res) => {
     try {
         const companyId = companyOf(req);
@@ -790,10 +789,10 @@ exports.stopRun = async (req, res) => {
         if (!caller.human) return fail(res, 'Agents cannot stop runs.', 403);
         const run = await runs.get(companyId, req.params.id);
         if (!run || await hiddenFromManager(companyId, caller, run)) return fail(res, 'Run not found.', 404);
-        if (!canControlRun(caller, run)) return fail(res, REFUSAL.CONTROL_RUN, 403);
+        if (!canControlRun(caller, run) && !(await ownsComputerRun(companyId, caller, run))) return fail(res, REFUSAL.CONTROL_RUN, 403);
         const out = await runs.stop(companyId, req.params.id, req.uid);
         if (out.error) return fail(res, out.error, out.status || 409);
-        return res.send({ status: true, statusText: 'Run stopped.', data: out.run });
+        return res.send({ status: true, statusText: 'Run stopped.', data: withoutTalk(out.run) });
     } catch (e) { logger.error(`stopRun: ${e.message}`); return fail(res, e.message, 500); }
 };
 

@@ -5,9 +5,11 @@ const { recordAudit } = require('../Audit/recorder');
 const telemetry = require('../../Config/telemetry');
 const runs = require('./runs');
 const computerRuns = require('./computerRuns');
+const { FROM } = require('./computerTalk');
 
 // A free helper's own short conversation with the person on their PC: a run of that agent alone, taken by
-// the PC at once, so the PC gets that agent's own pass and nothing more. Its answer stays on the run, never on a task.
+// the PC at once, so the PC gets that agent's own pass and nothing more. Its words are the turns of its `talk` and
+// nothing else, since those are read by the run's owner alone.
 
 const TRIGGER = computerRuns.TALK;
 const TEXT_MAX = 4000;
@@ -44,7 +46,8 @@ const insertTalk = async (companyId, { agent, ownerId, computerId, words, now })
             status: STATUS.RUNNING, viaAccount: 'personal', triggerDepth: 0, startedBy: String(ownerId), startedAt: now, elapsedMs: 0,
             spend: { tokens: 0, usd: 0, model: null, billedToWorkspace: false }, reservedUsd: 0,
             runsOn: runs.RUNS_ON.COMPUTER, computerId: String(computerId), takenAt: now, lastSeenAt: now, waitReason: null,
-            actions: [{ action: 'mention', note: words.slice(0, 2000), at: now }], proposals: [], refusals: 0, decisions: [], notifyMe: false,
+            talk: [{ from: FROM.PERSON, agentId: String(agent._id), agentName: agent.name || '', text: words, at: now }],
+            actions: [], proposals: [], refusals: 0, decisions: [], notifyMe: false,
             agentRevision: pinned.agentRevision, skillRevision: pinned.skillRevision,
             traceId: telemetry.traceIdNow() || telemetry.newTraceId(),
         },

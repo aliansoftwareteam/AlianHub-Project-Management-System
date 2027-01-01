@@ -63,6 +63,8 @@ const lastDays = async (companyId, { userId, days, readScope, now = new Date() }
 
 const agentNameOf = (agents, id) => (agents.get(String(id)) || {}).name || '';
 
+const resultOf = (run) => (run.trigger === require('./computerRuns').TALK ? require('./computerTalk').answerOf(run) : run.result || null);
+
 /* What the desktop app shows of a finished job, for its owner: the result, the comment it became, the times, and each
  * agent's changes (agent audit rows) and tool calls (MCP activity rows of the job's passes). */
 const finishedJob = async (companyId, run, auditRows) => {
@@ -90,7 +92,7 @@ const finishedJob = async (companyId, run, auditRows) => {
         };
     });
     return {
-        runId: String(run._id), status: run.status, result: run.result || null,
+        runId: String(run._id), status: run.status, result: resultOf(run),
         comment: run.commentId && run.taskId ? { taskId: String(run.taskId), commentId: String(run.commentId) } : null,
         task, projectId: run.projectId ? String(run.projectId) : null,
         team: run.teamId ? { _id: String(run.teamId), name: await require('./teams').nameOfTeam(companyId, run.teamId) } : null,
