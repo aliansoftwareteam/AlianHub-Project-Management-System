@@ -46,7 +46,7 @@ const runReport = async (companyId, { agent, schedule, slot, now = new Date() })
     const ownerId = String(schedule.ownerId);
     const owner = await ownerMayRun(companyId, agent, ownerId);
     if (!owner.ok) return { status: 'skipped', reason: owner.reason, code: 'owner_not_allowed' };
-    const check = await runs.canStart(agent, { trigger: TRIGGER, companyId, depth: 0, projectIds: namedProjects(agent, schedule) });
+    const check = await runs.canStart(agent, { trigger: TRIGGER, companyId, depth: 0, projectIds: namedProjects(agent, schedule), startedBy: ownerId });
     if (!check.ok) return { status: 'skipped', reason: check.reason, ...(check.code ? { code: check.code } : {}) };
 
     const { run, deduplicated } = await runs.start(companyId, {

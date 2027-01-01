@@ -35,8 +35,9 @@ const AGENT_ID = '6f0000000000000000000a01';
 const TASK_ID = '6f0000000000000000000701';
 const P1 = '6f0000000000000000000b01';
 const WORKSPACE = '6f00000000000000000000c1';
+const PERSON = '6f0000000000000000000001';
 const allowModes = (allowedModes) => mockDb.seed(dbCollections.COMPANIES, { _id: WORKSPACE, agentPolicy: { allowedModes } });
-const agent = (over = {}) => ({ _id: AGENT_ID, name: 'Writer', autonomy: 1, allowedActions: [], account: 'workspace', spendCapUsd: 10, runsOn: 'computer', ...over });
+const agent = (over = {}) => ({ _id: AGENT_ID, name: 'Writer', autonomy: 1, allowedActions: [], account: 'workspace', spendCapUsd: 10, runsOn: 'computer', ownerId: PERSON, ...over });
 const serverAgent = (over = {}) => agent({ runsOn: 'server', ...over });
 const runRows = () => mockDb.store[SCHEMA_TYPE.AGENT_RUNS] || [];
 
@@ -56,74 +57,82 @@ beforeEach(() => {
 describe('starting a run for an agent that runs on its owner\'s computer: skipped checks', () => {
     it('needs no priced AI model', async () => {
         mockPriced.ok = false;
-        expect(await runs.canStart(agent(), { companyId: C })).toEqual({ ok: true, reason: '' });
-        expect((await runs.canStart(serverAgent(), { companyId: C })).ok).toBe(false);
+        expect(await runs.canStart(agent(), { companyId: C, startedBy: PERSON })).toEqual({ ok: true, reason: '' });
+        expect((await runs.canStart(serverAgent(), { companyId: C, startedBy: PERSON })).ok).toBe(false);
     });
 
     it('ignores the agent\'s spend cap', async () => {
         const spent = { spendCapUsd: 1, spendMonth: { month: runs.monthKey(), usd: 5 } };
-        expect((await runs.canStart(agent(spent), { companyId: C })).ok).toBe(true);
-        expect((await runs.canStart(serverAgent(spent), { companyId: C })).reason).toMatch(/Spend cap reached/);
+        expect((await runs.canStart(agent(spent), { companyId: C, startedBy: PERSON })).ok).toBe(true);
+        expect((await runs.canStart(serverAgent(spent), { companyId: C, startedBy: PERSON })).reason).toMatch(/Spend cap reached/);
     });
 
     it('leaves the workspace budget alone', async () => {
         mockBudget.ok = false;
-        expect((await runs.canStart(agent(), { companyId: C })).ok).toBe(true);
-        expect((await runs.canStart(serverAgent(), { companyId: C })).ok).toBe(false);
+        expect((await runs.canStart(agent(), { companyId: C, startedBy: PERSON })).ok).toBe(true);
+        expect((await runs.canStart(serverAgent(), { companyId: C, startedBy: PERSON })).ok).toBe(false);
     });
 });
 
 describe('starting a run for an agent that runs on its owner\'s computer: kept checks', () => {
+    it('takes work from its owner alone', async () => {
+        for (const startedBy of ['6f0000000000000000000002', null, undefined]) {
+            const out = await runs.canStart(agent(), { companyId: C, startedBy });
+            expect(out).toEqual({ ok: false, code: 'only_its_owner', reason: "Writer runs on its owner's computer and with their Claude plan, so only its owner can give it work." });
+            expect((await runs.canStart(serverAgent(), { companyId: C, startedBy })).ok).toBe(true);
+        }
+    });
+
     it('refuses a paused agent', async () => {
-        expect((await runs.canStart(agent({ paused: true, pausedReason: 'pause_all' }), { companyId: C })).reason).toBe('Agent is paused (pause_all).');
+        expect((await runs.canStart(agent({ paused: true, pausedReason: 'pause_all' }), { companyId: C, startedBy: PERSON })).reason).toBe('Agent is paused (pause_all).');
     });
 
     it('refuses while the workspace is read-only', async () => {
         mockLocked.on = true;
-        expect((await runs.canStart(agent(), { companyId: C })).code).toBe('instance_locked');
+        expect((await runs.canStart(agent(), { companyId: C, startedBy: PERSON })).code).toBe('instance_locked');
     });
 
     it('refuses an agent waiting for approval', async () => {
-        const out = await runs.canStart(agent({ approval: { state: 'pending' } }), { companyId: C });
+        const out = await runs.canStart(agent({ approval: { state: 'pending' } }), { companyId: C, startedBy: PERSON });
         expect(out).toMatchObject({ ok: false, code: 'awaiting_approval' });
     });
 
     it('refuses where agents are paused in the project', async () => {
         mockPausedProjects.push(P1);
-        expect((await runs.canStart(agent(), { companyId: C, projectId: P1 })).code).toBe('project_paused');
+        expect((await runs.canStart(agent(), { companyId: C, startedBy: PERSON, projectId: P1 })).code).toBe('project_paused');
     });
 
     it('refuses while AI is off in the workspace', async () => {
         mockAi.off = true;
-        expect((await runs.canStart(agent(), { companyId: C })).code).toBe('ai_off');
+        expect((await runs.canStart(agent(), { companyId: C, startedBy: PERSON })).code).toBe('ai_off');
     });
 
     it('refuses while an admin has personal accounts switched off, and says who can change it', async () => {
         allowModes(['workspace', 'local']);
-        const out = await runs.canStart(agent(), { companyId: WORKSPACE });
+        const out = await runs.canStart(agent(), { companyId: WORKSPACE, startedBy: PERSON });
         expect(out).toMatchObject({ ok: false, code: 'personal_off' });
         expect(out.reason).toMatch(/An owner or admin can allow them again/);
     });
 
     it('starts where personal accounts are the only ones allowed, and leaves agents on the server to the workspace\'s own rules', async () => {
         allowModes(['personal']);
-        expect(await runs.canStart(agent(), { companyId: WORKSPACE })).toEqual({ ok: true, reason: '' });
+        expect(await runs.canStart(agent(), { companyId: WORKSPACE, startedBy: PERSON })).toEqual({ ok: true, reason: '' });
         mockDb.store[dbCollections.COMPANIES].length = 0;
         allowModes(['workspace']);
-        expect(await runs.canStart(serverAgent(), { companyId: WORKSPACE })).toEqual({ ok: true, reason: '' });
+        expect(await runs.canStart(serverAgent(), { companyId: WORKSPACE, startedBy: PERSON })).toEqual({ ok: true, reason: '' });
     });
 
     it('refuses past the loop depth', async () => {
-        expect((await runs.canStart(agent(), { companyId: C, depth: 99 })).code).toBe(runs.LOOP_DEPTH_EXCEEDED);
+        expect((await runs.canStart(agent(), { companyId: C, startedBy: PERSON, depth: 99 })).code).toBe(runs.LOOP_DEPTH_EXCEEDED);
     });
 
     it('keeps the daily run limit', async () => {
         mockDb.seed(SCHEMA_TYPE.AGENT_RUNS, { agentId: AGENT_ID, status: 'done', startedAt: new Date() });
-        expect((await runs.canStart(agent({ rateLimitPerDay: 1 }), { companyId: C })).reason).toMatch(/Daily run limit reached/);
+        expect((await runs.canStart(agent({ rateLimitPerDay: 1 }), { companyId: C, startedBy: PERSON })).reason).toMatch(/Daily run limit reached/);
     });
 
     it('still refuses a scheduled start, which needs the person at their PC in version 1', async () => {
-        expect((await runs.canStart(agent({ autonomy: 3 }), { companyId: C, trigger: 'schedule' })).reason).toMatch(/Personal accounts cannot run unattended/);
+        expect((await runs.canStart(agent({ autonomy: 3 }), { companyId: C, startedBy: PERSON, trigger: 'schedule' })).reason).toMatch(/Personal accounts cannot run unattended/);
     });
 });
 

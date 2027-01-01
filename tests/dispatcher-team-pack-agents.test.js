@@ -237,6 +237,15 @@ describe('team packs make one agent per role', () => {
         expect(role.agents.map((a) => a.id)).toEqual([picked.id]);
     });
 
+    it('names no agent on a person\'s computer for a role, since only that person gives it work', async () => {
+        const project = seedProject();
+        const agent = mockDb.seed(SCHEMA_TYPE.AGENTS, { _id: oid(), name: 'Mine', role: TRIAGER, projectIds: [], deletedStatusKey: 0, paused: false, ownerId: OWNER, runsOn: 'computer' });
+        const { leastLoaded } = require('../Modules/AssignmentRules/dispatcher/queue');
+        expect(await leastLoaded(C, TRIAGER, String(project._id))).toBeNull();
+        agent.runsOn = 'server';
+        expect(await leastLoaded(C, TRIAGER, String(project._id))).toMatchObject({ name: 'Mine' });
+    });
+
     it('undoes by removing only the agents it made that did no work, and keeps and names the rest', async () => {
         seedRules(GRANTS);
         const project = seedProject();

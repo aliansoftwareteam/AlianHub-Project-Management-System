@@ -59,7 +59,7 @@ const queue = async (companyId, { userId, personName, proposal, run, words, ip, 
     if (pc.error) return pc;
     const aiRights = require('../../Config/aiRights');
     if (!(await aiRights.mayUse(companyId, userId, aiRights.AI_RIGHT.AGENT_USE))) return { error: aiRights.REFUSAL[aiRights.AI_RIGHT.AGENT_USE], status: 403 };
-    const check = await runs.canStart(agent, { trigger: TRIGGER, companyId, projectId: run.projectId || undefined });
+    const check = await runs.canStart(agent, { trigger: TRIGGER, companyId, projectId: run.projectId || undefined, startedBy: userId });
     if (!check.ok) return { error: check.reason, status: 409, ...(check.code ? { code: check.code } : {}) };
     if (await openOnTask(companyId, agent._id, run.taskId)) return { error: REFUSAL.TASK_BUSY, status: 409, code: 'task_busy' };
 

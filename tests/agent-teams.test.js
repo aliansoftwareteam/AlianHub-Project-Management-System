@@ -479,6 +479,15 @@ describe('a job for a team', () => {
         expect(runRows()).toHaveLength(1);
     });
 
+    it('is refused, in words, when its lead has become someone else\'s agent', async () => {
+        const saved = await team();
+        Object.assign(agentRows().find((row) => String(row._id) === LEAD), { ownerId: OUTSIDER, visibility: 'everyone' });
+        const r = await job(saved._id);
+        expect(r.code).toBe(409);
+        expect(r.body).toMatchObject({ code: 'only_its_owner', statusText: "Lead runs on Mia Member's computer and with Mia Member's Claude plan, so only Mia Member can give it work." });
+        expect(runRows()).toEqual([]);
+    });
+
     it('leaves a run of an agent that leads no team alone', async () => {
         await team();
         await call(agentsCtrl.startRun, INSIDER, { body: { agentId: WRITER, taskId: T_OPEN, trigger: 'assignment' } });

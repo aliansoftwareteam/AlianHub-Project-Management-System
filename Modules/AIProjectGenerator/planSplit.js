@@ -7,6 +7,7 @@ const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries'
 const { splitFor, splitSummary } = require('../Agents/taskSplit');
 const skillRecord = require('../Agents/skillRecord');
 const { APPROVED_CLAUSE } = require('../Agents/agentApproval');
+const { takesWorkFrom } = require('../Agents/runs');
 
 const blockText = (blocks) => (Array.isArray(blocks) ? blocks : []).flatMap((b) => {
     if (!b || !b.data) return [];
@@ -22,15 +23,15 @@ const asRouterTask = (task = {}) => ({
     links: [],
 });
 
-/* Agents that could take work in a project that does not exist yet: live and
+/* Agents that could take work from `uid` in a project that does not exist yet: live and
  * not pinned to other projects. Paused ones are left out of the plan view;
  * execute includes them so a pause shows up as a refusal, not a relabel. */
-const loadLiveAgents = async (companyId, { includePaused = false } = {}) => {
+const loadLiveAgents = async (companyId, { uid, includePaused = false } = {}) => {
     const rows = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.AGENTS,
         data: [{ deletedStatusKey: { $ne: 1 }, ...(includePaused ? {} : { paused: { $ne: true }, ...APPROVED_CLAUSE }) }],
     }, 'find');
-    return (rows || []).filter((a) => !(Array.isArray(a.projectIds) && a.projectIds.length));
+    return (rows || []).filter((a) => !(Array.isArray(a.projectIds) && a.projectIds.length) && takesWorkFrom(a, uid));
 };
 
 const labelPlan = (plan, agents, skills = null) => {
@@ -51,8 +52,8 @@ const labelPlan = (plan, agents, skills = null) => {
     return { ...plan, sprints, splitSummary: splitSummary(splits) };
 };
 
-const attachSplit = async (plan, { companyId, assumptions, agents, skills } = {}) => {
-    const live = agents || await loadLiveAgents(companyId);
+const attachSplit = async (plan, { companyId, uid, assumptions, agents, skills } = {}) => {
+    const live = agents || await loadLiveAgents(companyId, { uid });
     const manifest = skills || (companyId ? await skillRecord.listSkills(companyId) : null);
     const labelled = labelPlan(plan || {}, live, manifest);
     labelled.assumptions = Array.isArray(assumptions) ? assumptions : (Array.isArray(plan && plan.assumptions) ? plan.assumptions : []);

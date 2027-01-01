@@ -1031,7 +1031,7 @@ async function executePlan({ plan, companyId, uid, userData, jobId, approvedBrie
         // zod strips it on re-validation, and the labels must be current.
         try {
             const leads = Array.isArray(plan.project.LeadUserId) ? plan.project.LeadUserId : [];
-            const prepared = await executeAgents.prepare({ plan, companyId, assumptions, fallbackAssignee: leads[0] || uid });
+            const prepared = await executeAgents.prepare({ plan, companyId, uid, assumptions, fallbackAssignee: leads[0] || uid });
             plan = prepared.plan;
             agents = prepared.agents;
         } catch (e) {

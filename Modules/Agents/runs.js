@@ -13,6 +13,7 @@ const { runClause } = require('./privateWork');
 const projectLimits = require('./projectLimits');
 const accounts = require('./accounts');
 const agentApproval = require('./agentApproval');
+const { isCreator } = require('./agentAudience');
 const writerLimits = require('../../event/writerLimits');
 
 // Agent runs and spend. A run is the unit the rail footer counts ("2 running"),
@@ -90,9 +91,22 @@ const workspaceHold = async (companyId, agentOrRun) => {
     return allowedModes.includes('personal') ? null : { reason: PERSONAL_ACCOUNTS_OFF, code: PERSONAL_OFF };
 };
 
-const canStart = async (agent, { trigger, viaAccount, companyId, depth, projectId, projectIds, skill } = {}) => {
+const ONLY_ITS_OWNER = 'only_its_owner';
+
+/* An agent on a computer works on its owner's computer and Claude plan, so it takes work from no one else. */
+const takesWorkFrom = (agent, personId) => !onComputer(agent) || isCreator(agent, personId);
+
+const onlyItsOwner = async (agent) => {
+    const owner = (await require('../Workflows/people').namesOf([agent.ownerId]))[String(agent.ownerId)];
+    return owner
+        ? `${agent.name} runs on ${owner}'s computer and with ${owner}'s Claude plan, so only ${owner} can give it work.`
+        : `${agent.name} runs on its owner's computer and with their Claude plan, so only its owner can give it work.`;
+};
+
+const canStart = async (agent, { trigger, viaAccount, companyId, depth, projectId, projectIds, skill, startedBy } = {}) => {
     if (!agent) return { ok: false, reason: 'Agent not found.' };
     if (clampDepth(depth) >= MAX_DEPTH) return { ok: false, reason: LOOP_DEPTH_EXCEEDED, code: LOOP_DEPTH_EXCEEDED, depth: clampDepth(depth), maxDepth: MAX_DEPTH };
+    if (!takesWorkFrom(agent, startedBy)) return { ok: false, reason: await onlyItsOwner(agent), code: ONLY_ITS_OWNER };
     if (agent.paused) return { ok: false, reason: `Agent is paused${agent.pausedReason ? ` (${agent.pausedReason})` : ''}.` };
     if (!require('../Entitlements/lifecycleGuard').writable()) return { ok: false, reason: INSTANCE_LOCKED, code: 'instance_locked' };
     if (!agentApproval.isApproved(agent)) return { ok: false, reason: agentApproval.refusalFor(agent), code: agentApproval.AWAITING_APPROVAL };
@@ -469,4 +483,4 @@ const skillSlugOf = (agent, explicit) => {
     return first.key || first.slug || first.name || 'qa-review';
 };
 
-module.exports = { STATUS, OPEN, TERMINAL, RUNS_ON, WAITS_FOR_COMPUTER, onComputer, RETENTION_SECONDS, LOOP_DEPTH_EXCEEDED, originDepth, terminalUpdate, workspaceHold, canStart, runsToday, skillSlugOf, idempotencyKeyFor, start, create, get, patch, appendAction, settleConnectorRead, recordStep, finish, isRunning, reapStale, stop, recordSpend, list, listMatch, summary, countsByStatus, pauseAll, stopIn, pausedIn, getAgent, emitAgent, emitRun, changesFor, executeSkill, monthKey };
+module.exports = { STATUS, OPEN, TERMINAL, RUNS_ON, WAITS_FOR_COMPUTER, onComputer, takesWorkFrom, RETENTION_SECONDS, LOOP_DEPTH_EXCEEDED, originDepth, terminalUpdate, workspaceHold, canStart, runsToday, skillSlugOf, idempotencyKeyFor, isDuplicateKey, start, create, get, patch, appendAction, settleConnectorRead, recordStep, finish, isRunning, reapStale, stop, recordSpend, list, listMatch, summary, countsByStatus, pauseAll, stopIn, pausedIn, getAgent, emitAgent, emitRun, changesFor, executeSkill, monthKey };

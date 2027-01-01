@@ -58,7 +58,7 @@ const runnableAgents = async (companyId, uid, task) => {
         MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ deletedStatusKey: { $ne: 1 }, paused: { $ne: true }, ...APPROVED_CLAUSE }, {}, { sort: { name: 1 } }] }, 'find'),
         audience.personOf(companyId, uid),
     ]);
-    return (rows || []).filter((agent) => inScope(agent, task) && audience.mayUse(agent, person));
+    return (rows || []).filter((agent) => inScope(agent, task) && audience.mayUse(agent, person) && runs.takesWorkFrom(agent, uid));
 };
 
 const listed = (agent) => ({ _id: String(agent._id), name: agent.name, description: agent.description || '', autonomy: Number(agent.autonomy || 0), ...(agent.builtIn ? { builtIn: agent.builtIn } : {}) });
@@ -76,7 +76,7 @@ const dispatch = (companyId, run, agent, task, { userId, note } = {}) => {
 };
 
 const launch = async (companyId, { agent, task, trigger, startedBy, note, depth }) => {
-    const check = await runs.canStart(agent, { trigger, companyId, depth, projectId: task.ProjectID });
+    const check = await runs.canStart(agent, { trigger, companyId, depth, projectId: task.ProjectID, startedBy });
     if (!check.ok) return { agentId: String(agent._id), started: false, reason: check.reason };
     const { run, deduplicated } = await runs.start(companyId, {
         agent, taskId: String(task._id), projectId: task.ProjectID, skill: runs.skillSlugOf(agent), trigger,

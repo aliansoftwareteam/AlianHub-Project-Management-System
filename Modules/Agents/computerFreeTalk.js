@@ -62,7 +62,7 @@ const start = async (companyId, { ownerId, agentId, computerId, text, ip = '', n
     if (!isOn(pc.computer, agent, ownerId)) return { error: computerRuns.REFUSAL.AGENT_OFF, status: 403, code: 'agent_off' };
     const aiRights = require('../../Config/aiRights');
     if (!(await aiRights.mayUse(companyId, ownerId, aiRights.AI_RIGHT.AGENT_USE))) return { error: aiRights.REFUSAL[aiRights.AI_RIGHT.AGENT_USE], status: 403 };
-    const check = await runs.canStart(agent, { trigger: TRIGGER, companyId });
+    const check = await runs.canStart(agent, { trigger: TRIGGER, companyId, startedBy: ownerId });
     if (!check.ok) return { error: check.reason, status: 409, ...(check.code ? { code: check.code } : {}) };
     if ((await busyRuns(companyId, agent._id)).length) return { error: REFUSAL.BUSY, status: 409, code: `${computerRuns.BUSY.AGENT}_busy` };
 

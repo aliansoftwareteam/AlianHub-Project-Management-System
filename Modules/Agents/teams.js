@@ -442,7 +442,7 @@ const startJob = async (companyId, { ownerId, teamId, text, taskId }) => {
         if (!task || !(await triggers.mayRunOn(companyId, ownerId, task))) return refusal('Task not found.', 404);
         if ((lead.projectIds || []).length && !lead.projectIds.map(String).includes(String(task.ProjectID))) return refusal('This team\'s lead is not scoped to that project.', 403);
     }
-    const check = await runs.canStart(lead, { trigger: 'manual', companyId, projectId: task ? task.ProjectID : undefined });
+    const check = await runs.canStart(lead, { trigger: 'manual', companyId, projectId: task ? task.ProjectID : undefined, startedBy: ownerId });
     if (!check.ok) return refusal(check.reason, 409, check.code ? { code: check.code } : {});
     const { run, deduplicated } = await runs.start(companyId, {
         agent: lead, taskId: task ? String(task._id) : undefined, projectId: task ? task.ProjectID : undefined, skill: runs.skillSlugOf(lead),

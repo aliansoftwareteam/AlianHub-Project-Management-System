@@ -23,7 +23,10 @@ jest.mock('../Modules/Agents/engine/graph', () => ({ runGraph: jest.fn(async () 
 jest.mock('../Modules/Agents/schedules/ownerAccess', () => ({ ownerMayRun: jest.fn(async () => ({ ok: true })), taskScopeFor: jest.fn(async () => ({})) }));
 
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { agentRunsSchema } = require('../utils/mongo-handler/createSchema');
 const world = require('./fixtures/accessWorld');
+const expressRequest = require('./fixtures/expressRequest');
+const { AI_RIGHT } = require('../Config/aiRights');
 const { runGraph } = require('../Modules/Agents/engine/graph');
 const runs = require('../Modules/Agents/runs');
 const triggers = require('../Modules/Agents/triggers');
@@ -34,6 +37,7 @@ const workflows = require('../Modules/Workflows');
 const workflowAgentRun = require('../Modules/Workflows/agentRun');
 const runAgentAction = require('../Modules/Automations/engine/actions/runAgent');
 const executeAgents = require('../Modules/AIProjectGenerator/executeAgents');
+const { attachSplit } = require('../Modules/AIProjectGenerator/planSplit');
 const { runReport } = require('../Modules/Agents/schedules/reportRun');
 
 const { CID, OWNER, ADMIN, INSIDER, P_OPEN, T_OPEN, settle } = world;
@@ -44,7 +48,7 @@ const SERVER_AGENT = '6f0000000000000000000a22';
 const RULE = '6f0000000000000000000c21';
 
 const respond = () => { const r = { code: 200, body: null }; r.status = (c) => { r.code = c; return r; }; r.send = (b) => { r.body = b; return r; }; r.json = r.send; return r; };
-const call = async (handler, req) => { const r = respond(); await handler({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, ip: '', ...req }, r); await settle(); return r; };
+const call = async (handler, req) => { const r = respond(); await handler(expressRequest({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, ...req }), r); await settle(); return r; };
 const runRows = () => rows(SCHEMA_TYPE.AGENT_RUNS);
 const agentRow = (id) => rows(SCHEMA_TYPE.AGENTS).find((row) => String(row._id) === id);
 const writer = () => agentRow(WRITER);
@@ -54,7 +58,10 @@ const expectQueuedOnly = () => {
     expect(runGraph).not.toHaveBeenCalled();
 };
 
-beforeAll(() => require('../Modules/AICore/persistence').useInMemory());
+beforeAll(() => {
+    require('../Modules/AICore/persistence').useInMemory();
+    mockDb.uniqueFromSchema(SCHEMA_TYPE.AGENT_RUNS, agentRunsSchema);
+});
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -148,6 +155,67 @@ describe('each start path leaves the run queued', () => {
     });
 });
 
+describe('only its owner gives work to an agent on a computer', () => {
+    const ONLY_IAN = "Writer runs on Ian Insider's computer and with Ian Insider's Claude plan, so only Ian Insider can give it work.";
+    const mention = `@[Writer](agent_${WRITER}) please draft it`;
+    const plan = () => ({ project: {}, sprints: [{ tasks: [{ TaskName: 'Audit https://example.com/checkout for contrast', descriptionBlocks: [] }] }] });
+    const splitOf = (labelled) => labelled.sprints[0].tasks[0].split;
+
+    it.each([['manual'], ['assignment']])('someone else who starts it on a task (%s) reads why it does not', async (trigger) => {
+        const r = await call(agentsCtrl.startRun, { uid: ADMIN, body: { agentId: WRITER, taskId: T_OPEN, trigger } });
+        expect(r.code).toBe(409);
+        expect(r.body.statusText).toBe(ONLY_IAN);
+        expect(runRows()).toEqual([]);
+    });
+
+    it('someone else who names it in a comment starts nothing', async () => {
+        expect(await triggers.fromComment(CID, { authorId: ADMIN, taskId: T_OPEN, message: mention })).toEqual([]);
+        await settle();
+        expect(runRows()).toEqual([]);
+    });
+
+    it('a rule works for the person who made it, so one someone else made starts nothing', async () => {
+        rows(SCHEMA_TYPE.AUTOMATION_RULES)[0].createdBy = ADMIN;
+        await expect(runAgentAction.run({
+            companyId: CID, entity: { kind: 'task', id: T_OPEN }, config: { agent: 'Writer' },
+            context: { runId: 'auto1', ruleId: RULE, ruleName: 'Write on create', depth: 0, task: task(T_OPEN) },
+        })).rejects.toMatchObject({ deterministic: true, message: expect.stringContaining(ONLY_IAN) });
+        expect(runRows()).toEqual([]);
+    });
+
+    it('a workflow works for the person who started it, so one someone else started starts nothing', async () => {
+        await expect(workflowAgentRun.runAgent({ companyId: CID, workflowRunId: 'w1', stepId: 's1', agentId: WRITER, taskId: T_OPEN, startedBy: ADMIN })).rejects.toThrow(ONLY_IAN);
+        await expect(workflowAgentRun.runAgent({ companyId: CID, workflowRunId: 'w2', stepId: 's1', agentId: WRITER, taskId: T_OPEN, startedBy: null })).rejects.toThrow(ONLY_IAN);
+        expect(runRows()).toEqual([]);
+    });
+
+    it('an AI plan gives it tasks for its owner alone', async () => {
+        rows(SCHEMA_TYPE.AGENTS).find((row) => String(row._id) === SERVER_AGENT).paused = true;
+        expect(splitOf(await attachSplit(plan(), { companyId: CID, uid: INSIDER }))).toMatchObject({ label: 'agent', agentId: WRITER });
+        expect(splitOf(await attachSplit(plan(), { companyId: CID, uid: ADMIN }))).not.toHaveProperty('agentId', WRITER);
+
+        const own = await executeAgents.prepare({ plan: plan(), companyId: CID, uid: INSIDER });
+        expect(own.agents.map((agent) => String(agent._id))).toContain(WRITER);
+        const others = await executeAgents.prepare({ plan: plan(), companyId: CID, uid: ADMIN });
+        expect(others.agents.map((agent) => String(agent._id))).toEqual([SERVER_AGENT]);
+    });
+
+    it('a plan that names it all the same is refused with the reason', async () => {
+        const out = await executeAgents.queueRuns({
+            companyId: CID, uid: ADMIN, projectId: P_OPEN, agents: [writer()],
+            pairs: [{ planTask: { split: { label: 'agent', agentId: WRITER, skill: 'qa-review', reason: 'drafting' } }, doc: task(T_OPEN) }],
+        });
+        expect(out).toEqual({ runsQueued: 0, runsRefused: [{ taskId: T_OPEN, reason: ONLY_IAN }] });
+        expect(runRows()).toEqual([]);
+    });
+
+    it('is offered for a task to its owner alone', async () => {
+        const offered = async (uid) => (await call(agentsCtrl.runnableAgents, { uid, query: { taskId: T_OPEN } })).body.data.map((agent) => agent.name);
+        expect(await offered(INSIDER)).toEqual(['Server helper', 'Writer']);
+        expect(await offered(ADMIN)).toEqual(['Server helper']);
+    });
+});
+
 describe('choosing where an agent runs', () => {
     it('the agent\'s owner sets "Runs on my computer"', async () => {
         const r = await call(agentsCtrl.updateAgent, { uid: OWNER, params: { id: SERVER_AGENT }, body: { runsOn: 'computer' } });
@@ -159,6 +227,42 @@ describe('choosing where an agent runs', () => {
         const r = await call(agentsCtrl.updateAgent, { uid: ADMIN, params: { id: SERVER_AGENT }, body: { runsOn: 'computer' } });
         expect(r.code).toBe(403);
         expect(agentRow(SERVER_AGENT).runsOn).toBeUndefined();
+    });
+
+    describe('through a saved version', () => {
+        const ON_PC = { runsOn: 'computer' };
+        const save = (uid, body) => call(agentsCtrl.createRevision, { uid, params: { id: SERVER_AGENT }, body });
+        const answer = (handler, uid, n) => call(handler, { uid, params: { id: SERVER_AGENT, n: String(n) } });
+        const moved = () => agentRow(SERVER_AGENT).runsOn === 'computer';
+        const NOT_YOURS = { code: 403, body: { statusText: expect.stringMatching(/only the agent's owner can choose where it runs/i) } };
+
+        it('an admin cannot save one that moves another person\'s agent', async () => {
+            expect(await save(ADMIN, ON_PC)).toMatchObject(NOT_YOURS);
+            expect(await save(ADMIN, { description: 'Shorter.' })).toMatchObject({ code: 200 });
+        });
+
+        it('an admin cannot put one live or go back to one that moves it, and its owner can', async () => {
+            agentRow(SERVER_AGENT).runsOn = 'server';
+            const draft = (await save(OWNER, ON_PC)).body.data;
+            expect(await answer(agentsCtrl.promoteRevision, ADMIN, draft.n)).toMatchObject(NOT_YOURS);
+            expect(moved()).toBe(false);
+            expect(await answer(agentsCtrl.promoteRevision, OWNER, draft.n)).toMatchObject({ code: 200 });
+            expect(moved()).toBe(true);
+            expect(await answer(agentsCtrl.rollbackRevision, ADMIN, 1)).toMatchObject(NOT_YOURS);
+            expect(moved()).toBe(true);
+        });
+
+        it('an admin approves the move the agent\'s owner asked for, and cannot go back to it after the owner moved it again', async () => {
+            agentRow(SERVER_AGENT).ownerId = INSIDER;
+            rows(SCHEMA_TYPE.RULES).find((rule) => rule.key === AI_RIGHT.AGENTS).roles = [{ key: 3, permission: true }];
+            const asks = async (body) => (await call(agentsCtrl.updateAgent, { uid: INSIDER, params: { id: SERVER_AGENT }, body })).body.pendingRevision;
+            const there = await asks(ON_PC);
+            expect(await answer(agentsCtrl.promoteRevision, ADMIN, there)).toMatchObject({ code: 200 });
+            expect(moved()).toBe(true);
+            expect(await answer(agentsCtrl.promoteRevision, ADMIN, await asks({ runsOn: 'server' }))).toMatchObject({ code: 200 });
+            expect(await answer(agentsCtrl.rollbackRevision, ADMIN, there)).toMatchObject(NOT_YOURS);
+            expect(moved()).toBe(false);
+        });
     });
 
     it('refuses a value that is not a place', async () => {

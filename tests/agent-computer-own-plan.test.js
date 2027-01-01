@@ -69,7 +69,7 @@ describe('a PC job is paid by the person\'s own plan', () => {
 
     it('a PC still takes and finishes the job, marked personal, and nothing is booked to the workspace', async () => {
         const agent = agentRow(PC_AGENT);
-        expect(await runs.canStart(agent, { trigger: 'assign', companyId: CID })).toEqual({ ok: true, reason: '' });
+        expect(await runs.canStart(agent, { trigger: 'assign', companyId: CID, startedBy: ANNA })).toEqual({ ok: true, reason: '' });
         expect(budgetCheck).not.toHaveBeenCalled();
 
         const { run } = await runs.start(CID, { agent, taskId: TASK_ID, trigger: 'assign', startedBy: ANNA });

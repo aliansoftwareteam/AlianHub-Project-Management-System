@@ -137,12 +137,16 @@ const refuseSkills = async (res, companyId, set, before = null) => {
 
 const ONLY_OWNER_PLACES = "Only the agent's owner can choose where it runs: on the server, or on their own computer and AI plan.";
 
+const refuseMove = (res, agent, actor, { runsOn } = {}) => {
+    const moves = runsOn !== undefined && agent._id && runsOn !== (agent.runsOn || runs.RUNS_ON.SERVER);
+    return moves && String(agent.ownerId || '') !== String(actor.userId) ? fail(res, ONLY_OWNER_PLACES, 403) : null;
+};
+
 /* What only an owner or admin may give an agent: a skill above the caller's risk cap. A skill already on the agent stays.
  * And a share that names nobody real. */
 const refuseAgentFields = async (res, companyId, caller, rights, set, before = {}) => {
-    if (set.runsOn !== undefined && before._id && String(before.ownerId || '') !== String(caller.actor.userId) && set.runsOn !== (before.runsOn || runs.RUNS_ON.SERVER)) {
-        return fail(res, ONLY_OWNER_PLACES, 403);
-    }
+    const moved = refuseMove(res, before, caller.actor, set);
+    if (moved) return moved;
     const had = new Set((before.skills || []).map((skill) => String((skill && skill.key) || skill)));
     const added = (set.skills || []).filter((skill) => !had.has(String(skill.key)));
     if (!caller.privileged && added.length) {
@@ -494,6 +498,7 @@ exports.createRevision = async (req, res) => {
         const fields = agentPatchFields(body, ctx.agent);
         if (refuseBuiltInEdit(res, ctx.agent, fields)) return undefined;
         if (await refuseSkills(res, ctx.companyId, fields, ctx.agent)) return undefined;
+        if (refuseMove(res, ctx.agent, ctx.actor, fields)) return undefined;
         const row = await revisions.createDraft(ctx.companyId, ctx.agent, { fields, state: body.state, note: body.note, actor: ctx.actor });
         return res.send({ status: true, statusText: `Revision ${row.n} saved as ${row.state}.`, data: revisionRow(row) });
     } catch (e) { logger.error(`createRevision: ${e.message}`); return fail(res, e.message, e.status || 500); }
@@ -506,6 +511,13 @@ const answerEdit = async (ctx, revision, { approved, reason, ip }) => {
     await agentApproval.notifyDecided(companyId, agentApproval.KIND.EDIT, agent, { actor, to: revision.createdBy, approved, reason, n: revision.n });
 };
 
+/* A version keeps where the agent ran when it was saved. An edit that waits is its owner's own wish, whoever approves it. */
+const refuseMoveTo = async (res, ctx, n) => {
+    const revision = await revisions.getRevision(ctx.companyId, ctx.agent._id, n);
+    const asked = revision && revision.requestedApproval && revisions.PROMOTABLE.includes(revision.state) && String(revision.createdBy) === String(ctx.agent.ownerId);
+    return !revision || asked ? null : refuseMove(res, ctx.agent, ctx.actor, revision.snapshot || {});
+};
+
 /* POST /api/v2/agents/:id/revisions/:n/promote */
 exports.promoteRevision = async (req, res) => {
     try {
@@ -513,6 +525,7 @@ exports.promoteRevision = async (req, res) => {
         if (!ctx) return undefined;
         const n = revisionN(req.params.n);
         if (!n) return fail(res, 'Revision not found.', 404);
+        if (await refuseMoveTo(res, ctx, n)) return undefined;
         const out = await revisions.promote(ctx.companyId, ctx.agent, n, { actor: ctx.actor, ip: req.ip || '' });
         if (out.error) return fail(res, out.error, out.status || 400, out.errors ? { data: { errors: out.errors } } : undefined);
         if (!out.unchanged && out.revision.requestedApproval) await answerEdit(ctx, out.revision, { approved: true, ip: req.ip || '' });
@@ -564,6 +577,7 @@ exports.rollbackRevision = async (req, res) => {
         if (!ctx) return undefined;
         const n = revisionN(req.params.n);
         if (!n) return fail(res, 'Revision not found.', 404);
+        if (await refuseMoveTo(res, ctx, n)) return undefined;
         const out = await revisions.rollback(ctx.companyId, ctx.agent, n, { actor: ctx.actor, ip: req.ip || '', note: (req.body || {}).note });
         if (out.error) return fail(res, out.error, out.status || 400, out.errors ? { data: { errors: out.errors } } : undefined);
         if (out.agent) tellChanged(ctx.companyId, ctx.agent, out.agent);
@@ -735,7 +749,7 @@ exports.startRun = async (req, res) => {
         const spendCapUsd = runSpendCapOf((req.body || {}).spendCapUsd);
         const idempotencyKey = idempotencyKeyOf(req);
         const agent = await runs.getAgent(companyId, agentId);
-        const check = await runs.canStart(agent, { trigger: trigger || 'manual', viaAccount: isAgent(actor) ? actor.viaAccount : undefined, companyId });
+        const check = await runs.canStart(agent, { trigger: trigger || 'manual', viaAccount: isAgent(actor) ? actor.viaAccount : undefined, companyId, startedBy: actor.userId });
         if (!check.ok) return fail(res, check.reason, 409);
         if (!human && !isAgent(actor)) return fail(res, 'Unauthorized.', 401);
         let task = null;
