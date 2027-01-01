@@ -190,7 +190,7 @@ describe('an agent run', () => {
     });
 });
 
-describe('an agent\'s call opens with its workspace\'s master rules (task 139)', () => {
+describe('an agent\'s call opens with its workspace\'s master rules', () => {
     const { dbCollections } = require('../Config/collections');
     const masterRules = require('../Modules/Agents/masterRules');
     const sentPrompt = () => [...openai.chat.mock.calls, ...anthropic.chat.mock.calls][0][0].systemPrompt;

@@ -68,7 +68,7 @@ describe('the free helper\'s own conversation', () => {
     expect(api.reportState).toHaveBeenCalledWith('run-1', PC, { state: 'done', result: 'I check texts.' });
   });
 
-  it('gives the helper its own description, role and skills as instructions, and none when AlianHub sends none (task 139)', async () => {
+  it('gives the helper its own description, role and skills as instructions, and none when AlianHub sends none', async () => {
     const about = { description: 'Checks texts.', role: { name: 'Proofreader', playbook: 'Read twice.' }, skills: [{ name: 'Spelling', description: '', instructions: 'Use British spelling.' }], cut: false };
     const api = fakeApi();
     api.getPasses.mockResolvedValueOnce({ outcome: 'ok', lead: { agentId: FREE_ID, role: 'lead', token: 'pass-for-checker', about }, passes: [], mcpUrl: 'https://hub.example/mcp?companyId=c1' });

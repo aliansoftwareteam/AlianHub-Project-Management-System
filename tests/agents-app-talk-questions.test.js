@@ -1,4 +1,4 @@
-/* AlianHub Agents step 5, app side: talking to the team (F10), what needs you (F11), one agent up close (F9) and the apps routes (F18). */
+/* AlianHub Agents: talking to the team (F10), what needs you (F11), one agent up close (F9) and the apps routes (F18). */
 const fs = require('fs');
 const path = require('path');
 const strings = require('../agents-app/locales/en.json');
@@ -296,7 +296,7 @@ describe('F11: what needs you', () => {
     });
 });
 
-describe('step 5 routes from the app', () => {
+describe('the routes for questions, talk and apps', () => {
     const LOCAL = 'http://localhost:4000';
     const jwt = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ aud: '6f00000000000000000000c1' })).toString('base64url')}.sig`;
     const secrets = { accessToken: () => jwt, refreshToken: () => 'r', userId: () => 'u1', setSession: () => ({}) };

@@ -135,7 +135,7 @@ describe('GET /api/v2/agents/on-computer', () => {
     });
 });
 
-describe('what each agent on the PC can do, and who may change it (task 139)', () => {
+describe('what each agent on the PC can do, and who may change it', () => {
     afterEach(() => mockRole.noBuild.clear());
 
     it('names its role and its skills, described from the skill library and each marked on or off, in the list and in the switch answer', async () => {

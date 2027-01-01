@@ -1,4 +1,4 @@
-/* Task 139: the workspace's master rules. Words every agent reads first, and for each kind of action a limit AlianHub
+/* The workspace's master rules. Words every agent reads first, and for each kind of action a limit AlianHub
    holds every agent to, on every path an agent takes: a run's review, a change a person approved, MCP, the web API and
    a PC's result. An agent's own choices may be stricter than the limits, never looser. */
 const mockDb = require('./fixtures/fakeMongo').create();

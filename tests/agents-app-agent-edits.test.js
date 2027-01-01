@@ -1,4 +1,4 @@
-/* AlianHub Agents task 139: change an agent, and see what each agent and team can do. */
+/* AlianHub Agents: change an agent, and see what each agent and team can do. */
 const strings = require('../agents-app/locales/en.json');
 const { agentPatchOf, teamPatchOf } = require('../agents-app/main/helpers/agentEdits');
 const { createApi } = require('../agents-app/main/helpers/api');

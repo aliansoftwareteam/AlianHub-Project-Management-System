@@ -1,4 +1,4 @@
-/* Task 141: a skill in words, written in AlianHub's skill library for agents that work on their owner's computer. */
+/* A skill in words, written in AlianHub's skill library for agents that work on their owner's computer. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';

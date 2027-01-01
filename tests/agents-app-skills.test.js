@@ -1,4 +1,4 @@
-/* AlianHub Agents task 141: the Skills page lists AlianHub's skill library with a switch per agent, and a skill in plain words is written,
+/* AlianHub Agents: the Skills page lists AlianHub's skill library with a switch per agent, and a skill in plain words is written,
  * changed or retired from the app, under AlianHub's own rules. */
 const strings = require('../agents-app/locales/en.json');
 const Skills = require('../agents-app/renderer/skills');

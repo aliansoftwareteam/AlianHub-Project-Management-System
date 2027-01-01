@@ -1,4 +1,4 @@
-/* AlianHub Agents task 137: each agent's moving face, from its name and its mood, and the places where it keeps still. */
+/* AlianHub Agents: each agent's moving face, from its name and its mood, and the places where it keeps still. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

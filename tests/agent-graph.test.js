@@ -178,7 +178,7 @@ describe('a run is a LangGraph thread', () => {
         expect(await checkpointOf(C, run)).toBeUndefined();
     });
 
-    it('at L2 the workspace\'s master rules hold a change the agent would make by itself (task 139)', async () => {
+    it('at L2 the workspace\'s master rules hold a change the agent would make by itself', async () => {
         const { dbCollections } = require('../Config/collections');
         const company = mockDb.seed(dbCollections.COMPANIES, { _id: C, agentPolicy: { masterRules: { words: '', limits: { tasks: 'ask' } } } });
         planned([subtask('One')]);

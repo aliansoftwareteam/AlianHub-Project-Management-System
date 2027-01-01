@@ -1,4 +1,4 @@
-/* AlianHub Agents task 138: the talk panel reads like a chat, with whole, formatted replies. */
+/* AlianHub Agents: the talk panel reads like a chat, with whole, formatted replies. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

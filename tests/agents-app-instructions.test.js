@@ -1,4 +1,4 @@
-/* AlianHub Agents task 139: each agent's description, role and skills reach its own instructions, and helpers get the lessons too. */
+/* AlianHub Agents: each agent's description, role and skills reach its own instructions, and helpers get the lessons too. */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

@@ -1,4 +1,4 @@
-/* AlianHub Agents task 139 part 6: the app and AlianHub stay in step both ways. What the app changes goes
+/* AlianHub Agents: the app and AlianHub stay in step both ways. What the app changes goes
  * through the route AlianHub's own web uses, and what AlianHub changes is a note the app passes on. */
 const mockDb = require('./fixtures/fakeMongo').create();
 

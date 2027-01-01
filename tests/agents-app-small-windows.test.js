@@ -1,4 +1,4 @@
-/* AlianHub Agents, step 6: settings that survive a restart, quiet hours, the ask keys, question messages and first start. */
+/* AlianHub Agents: settings that survive a restart, quiet hours, the ask keys, question messages and first start. */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

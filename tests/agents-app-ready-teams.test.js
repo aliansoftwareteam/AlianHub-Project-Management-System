@@ -1,4 +1,4 @@
-/* AlianHub Agents task 139: start a team from AlianHub's ready-made teams. */
+/* AlianHub Agents: start a team from AlianHub's ready-made teams. */
 const strings = require('../agents-app/locales/en.json');
 const { catalogueOf, ROLE_KEY } = require('../agents-app/main/helpers/readyTeams');
 const { createApi } = require('../agents-app/main/helpers/api');

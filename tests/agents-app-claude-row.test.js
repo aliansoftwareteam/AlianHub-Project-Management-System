@@ -1,4 +1,4 @@
-/* AlianHub Agents task 138: the Claude row in Settings always says where you stand and what to press. */
+/* AlianHub Agents: the Claude row in Settings always says where you stand and what to press. */
 const path = require('path');
 const strings = require('../agents-app/locales/en.json');
 const { planName, signOutClaude } = require('../agents-app/main/claude/account');

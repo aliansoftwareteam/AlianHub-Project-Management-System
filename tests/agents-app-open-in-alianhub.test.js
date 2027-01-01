@@ -1,4 +1,4 @@
-/* AlianHub Agents task 139 part 6: "Open in AlianHub" on an agent's page and on each app. */
+/* AlianHub Agents: "Open in AlianHub" on an agent's page and on each app. */
 const strings = require('../agents-app/locales/en.json');
 const { alianhubLink } = require('../agents-app/main/helpers/alianhubLinks');
 const { loadRenderer } = require('./support/agentsRenderer');

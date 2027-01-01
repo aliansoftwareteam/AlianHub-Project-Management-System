@@ -461,7 +461,7 @@ describe('when Google says slow down', () => {
     });
 });
 
-describe('through a job\'s pass on its owner\'s PC (task 140)', () => {
+describe('through a job\'s pass on its owner\'s PC', () => {
     const mongoose = require('mongoose');
     const server = require('../Modules/Mcp/server');
     const PASS = '6f0000000000000000000f01';

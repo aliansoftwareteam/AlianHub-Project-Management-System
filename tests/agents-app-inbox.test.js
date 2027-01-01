@@ -1,4 +1,4 @@
-/* AlianHub Agents task 138: "Needs you" is AlianHub's Inbox, in AlianHub's own words, with a way to open it there. */
+/* AlianHub Agents: "Needs you" is AlianHub's Inbox, in AlianHub's own words, with a way to open it there. */
 const fs = require('fs');
 const path = require('path');
 const strings = require('../agents-app/locales/en.json');

@@ -1,4 +1,4 @@
-/* AlianHub Agents task 143: a skill comes in from a Claude Code SKILL.md, read the way Claude Code reads it, without running or copying anything. */
+/* AlianHub Agents: a skill comes in from a Claude Code SKILL.md, read the way Claude Code reads it, without running or copying anything. */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

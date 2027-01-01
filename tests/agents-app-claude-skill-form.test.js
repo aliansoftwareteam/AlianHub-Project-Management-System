@@ -1,4 +1,4 @@
-/* AlianHub Agents task 143: the skill form brings in a Claude Code SKILL.md, from Claude Code's folder or Windows' picker, for the person to check and save. */
+/* AlianHub Agents: the skill form brings in a Claude Code SKILL.md, from Claude Code's folder or Windows' picker, for the person to check and save. */
 const strings = require('../agents-app/locales/en.json');
 const { loadRenderer, FakeElement } = require('./support/agentsRenderer');
 

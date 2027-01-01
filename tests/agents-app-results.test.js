@@ -1,4 +1,4 @@
-/* AlianHub Agents, step 6: the finished job, playing it again, lessons, the last 7 days and the try-out. */
+/* AlianHub Agents: the finished job, playing it again, lessons, the last 7 days and the try-out. */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -125,7 +125,7 @@ describe('15.1 and 15.3 a finished job is recorded for its screen', () => {
     });
 });
 
-describe('the step 6 routes', () => {
+describe('the routes for a finished job, lessons and the last 7 days', () => {
     const session = () => {
         const calls = [];
         const fetchImpl = async (url, options) => {

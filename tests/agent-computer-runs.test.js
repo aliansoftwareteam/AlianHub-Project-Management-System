@@ -270,7 +270,7 @@ describe('a workspace that switched personal accounts or AI off (PRD 2.4)', () =
     });
 });
 
-describe('what the agent brings to a job on the PC (task 139)', () => {
+describe('what the agent brings to a job on the PC', () => {
     const houseStyle = (over = {}) => ({
         key: 'house-style', name: 'House style', description: 'Writes the way we write.', enabled: true, emits: [], inputs: [], gather: [],
         prompt: { partials: ['in_tool'], instructions: 'Short sentences. No jargon.', output: '{"text":"..."}', template: 'x' }, ...over,
@@ -307,7 +307,7 @@ describe('what the agent brings to a job on the PC (task 139)', () => {
         expect(about.skills[1].instructions).not.toMatch(/JSON/);
     });
 
-    it('carries a words skill written in the desktop app as it carries any other (task 141)', async () => {
+    it('carries a words skill written in the desktop app as it carries any other', async () => {
         const words = require('../Modules/Agents/skills/wordsSkill');
         mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, words.documentOf('plan-the-week', { name: 'Plan the week', description: 'Use when someone asks what to do this week.', instructions: 'List the tasks due this week.' }));
         writerAs({ description: 'Plans.', skills: [{ key: 'plan-the-week', name: 'Plan the week', enabled: true }] });
@@ -348,7 +348,7 @@ describe('what the agent brings to a job on the PC (task 139)', () => {
     });
 });
 
-describe('the workspace\'s master rules on a job (task 139)', () => {
+describe('the workspace\'s master rules on a job', () => {
     const { dbCollections } = require('../Config/collections');
     const masterRules = require('../Modules/Agents/masterRules');
     const limitsWith = (over) => ({ ...masterRules.limitsOf(null), ...over });

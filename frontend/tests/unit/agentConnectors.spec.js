@@ -175,7 +175,7 @@ describe('the Connectors tab of agent settings', () => {
     const CANVA = { provider: 'canva', name: 'Canva', status: 'not_connected', live: true, tools: [], leftOut: [] };
     const GITHUB = { provider: 'github', name: 'GitHub', status: 'broken', live: true, tools: [], leftOut: [] };
 
-    it('names an MCP app\'s tools by their own names, and lets an agent on its owner\'s computer tick them (task 140)', async () => {
+    it('names an MCP app\'s tools by their own names, and lets an agent on its owner\'s computer tick them', async () => {
         serve({ providers: [FAKE, NOTION], listed: [{ ...agent, runsOn: 'computer' }] });
         const wrapper = await mountSettings();
         expect(wrapper.find('[data-test="connector-notion"]').text()).toContain('search');
@@ -187,7 +187,7 @@ describe('the Connectors tab of agent settings', () => {
         expect(puts()[0][2]).toEqual({ _id: 'a1', connectors: [{ provider: 'notion', tools: ['notion.search'] }] });
     });
 
-    it('says an MCP app is only for an agent on a computer, and keeps its ticks from a server agent (task 140)', async () => {
+    it('says an MCP app is only for an agent on a computer, and keeps its ticks from a server agent', async () => {
         serve({ providers: [FAKE, NOTION], listed: [{ ...agent, runsOn: 'server', connectors: [{ provider: 'notion', tools: ['notion.search'] }] }] });
         const wrapper = await mountSettings();
         expect(wrapper.find('[data-test="connector-pc-only-notion"]').text()).toBe('AgentConnectors.pc_only');
@@ -197,7 +197,7 @@ describe('the Connectors tab of agent settings', () => {
         expect(wrapper.find(`[data-test="connector-tool-${READ}"]`).attributes('disabled')).toBeUndefined();
     });
 
-    it('lists the apps not connected yet apart, each leading to its page on Connectors (task 140)', async () => {
+    it('lists the apps not connected yet apart, each leading to its page on Connectors', async () => {
         serve({ providers: [FAKE, CANVA, GITHUB] });
         const wrapper = await mountSettings();
         expect(wrapper.find('[data-test="connector-canva"]').exists()).toBe(false);

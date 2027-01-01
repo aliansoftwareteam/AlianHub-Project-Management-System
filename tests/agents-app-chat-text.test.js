@@ -1,8 +1,8 @@
 const ChatText = require('../agents-app/renderer/chatText');
 const { createDocument } = require('./support/agentsRenderer');
 
-/* The replies Maya gave Harmit on 23 December, word for word. */
-const HARMIT_REPLIES = {
+/* Three real replies of a team's lead, as Claude wrote them. */
+const REAL_REPLIES = {
     hi: "Hi! I'm Maya, and I lead the website team with Ravi, Lina, Arjun and Sara. What would you like us to work on? Point me to a task, project or list in AlianHub, or tell me what you need, and I'll split the work across the team.",
     introduce: "Hi, I'm Maya, the AlianHub agent for this website team. I lead a small team of helpers: Ravi, Lina, Arjun and Sara.\n\n**What I can do for you in AlianHub:**\n- Read tasks, docs, comments, goals and project numbers, then summarise or explain them\n- Create tasks and subtasks, add comments and links, tag tasks and link related tasks\n- Move tasks to In progress or In review (a person has to close them)\n- Log time, start and stop timers, and check your timesheet\n- Look at workload, time logged, estimates against actual time, and velocity for your projects\n- Work with the files in this team's folder on your computer\n\n**How I work:**\n- I only act for you, and I can only see and change what you're allowed to.\n- I read things before I change them, and I tell you what changed afterwards. You can undo my changes in AlianHub, and some of them wait for your approval first.\n- For bigger jobs I split the work among my helpers, with no more than three working at once.\n- I can't delete tasks or projects, remove people, or change permissions or billing. You'd do those in AlianHub yourself.\n\nTell me what you need, like \"summarise this sprint\", \"make tasks for the new landing page\" or \"log 2 hours on the header redesign\", and I'll get started.",
     teamCan: "The team is me (Maya) and four helpers: Ravi, Lina, Arjun and Sara. I asked each helper what they can do. All four said they have the same tools and rights in AlianHub, and those are the same as mine. Up to three helpers can work at once, so a bigger job can be split up and done side by side.\n\n**What we can look at (this changes nothing):**\n- **Projects:** projects, their lists and folders, statuses, tags, saved views and working days.\n- **Tasks:** searching tasks, reading one in full (its fields, linked tasks, comments), and seeing your next task.\n- **Docs:** reading docs, their earlier versions and their comments.\n- **Time and progress:** timesheets and where your week stands, plus project numbers: time logged, estimated against actual time, velocity and how tasks moved between statuses.\n- **Goals:** goals and their targets.\n- **Other:** web links to any screen, and the queue of work waiting for an agent.\n\n**What we can change right away (you can undo it in AlianHub):**\n- **Tasks:**\n  - Create tasks and subtasks, and comment or reply on tasks.\n  - Move a task to In progress or In review.\n  - Attach links such as pull requests or docs, add or remove tags, link tasks to each other (blocks, duplicates, relates to), and add a task to another list.\n- **Time:** start and stop timers, or log time you already spent.\n- **Docs:** comment on docs, reply to doc comments, and assign a doc comment to someone.\n\n**What needs your approval in AlianHub first:**\n- Adding a card to a dashboard.\n- Sending your timesheet week for approval.\n\n**Files and PDFs:**\n- We can read, create and edit files in this team's folder on your computer. The folder is empty at the moment.\n- We can merge, split and rotate PDFs, and add a watermark or page numbers.\n\n**What we cannot do:**\n- Close a task. A person has to do that.\n- Delete tasks or projects, remove people, or change permissions or billing.\n- Work when nobody has started a job. We only work while one is running.",
@@ -105,7 +105,7 @@ describe('the chat helper: formatting', () => {
 
     it('gives the short line under a face the words alone, on one line', () => {
         expect(ChatText.plain('**Hi!** I am *Maya*.\n\n- one\n- `two`\n\n[Docs](https://x.y) ![logo](https://x.y/l.png)')).toBe('Hi! I am Maya. one two Docs logo');
-        expect(ChatText.plain(HARMIT_REPLIES.introduce)).not.toMatch(/\*\*|^- /m);
+        expect(ChatText.plain(REAL_REPLIES.introduce)).not.toMatch(/\*\*|^- /m);
     });
 });
 
@@ -175,15 +175,15 @@ describe('the chat helper: what it never does', () => {
     });
 });
 
-describe('the chat helper: Harmit\'s replies of 23 December', () => {
+describe('the chat helper: a lead\'s real replies', () => {
     it('shows "Hi" as one plain paragraph', () => {
-        const box = show(HARMIT_REPLIES.hi);
+        const box = show(REAL_REPLIES.hi);
         expect(tags(box, 'p')).toHaveLength(1);
-        expect(box.textContent).toBe(HARMIT_REPLIES.hi);
+        expect(box.textContent).toBe(REAL_REPLIES.hi);
     });
 
     it('shows "introduce your self" with bold headings and real lists, nothing cut', () => {
-        const box = show(HARMIT_REPLIES.introduce);
+        const box = show(REAL_REPLIES.introduce);
         expect(tags(box, 'strong').map((n) => n.textContent)).toEqual(['What I can do for you in AlianHub:', 'How I work:']);
         expect(tags(box, 'ul').map((ul) => ul.children.length)).toEqual([6, 4]);
         expect(box.textContent).not.toMatch(/\*\*|…/);
@@ -191,7 +191,7 @@ describe('the chat helper: Harmit\'s replies of 23 December', () => {
     });
 
     it('shows "what team can do" with every section, the sub-list under Tasks and the last line', () => {
-        const box = show(HARMIT_REPLIES.teamCan);
+        const box = show(REAL_REPLIES.teamCan);
         expect(tags(box, 'ul')).toHaveLength(5);
         expect(all(box).filter((n) => n.className === 'md__item md__item--sub').map((n) => n.textContent.slice(0, 24))).toEqual([
             'Create tasks and subtask', 'Move a task to In progre', 'Attach links such as pul',

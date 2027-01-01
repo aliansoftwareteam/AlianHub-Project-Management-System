@@ -41,7 +41,7 @@ const runPasses = require('../Modules/Agents/runPasses');
 const proposals = require('../Modules/Agents/proposals');
 const fakeMcpServer = require('./fixtures/fakeMcpServer');
 
-/* Task 140: a job on its owner's PC uses the MCP apps its agent was given, through AlianHub's MCP server and on its
+/* A job on its owner's PC uses the MCP apps its agent was given, through AlianHub's MCP server and on its
  * owner's own connection. The app is a fake MCP server run inside the test; no account is real. */
 
 const C = '6f0000000000000000000c91';

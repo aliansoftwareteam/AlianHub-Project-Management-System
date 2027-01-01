@@ -354,7 +354,7 @@ describe('F18 — the apps each agent may use', () => {
         expect(agentRow(WRITER).connectors).toEqual([]);
     });
 
-    it('switches an MCP app on for an agent on the PC through the agent edit, all of it or only its reads (task 140)', async () => {
+    it('switches an MCP app on for an agent on the PC through the agent edit, all of it or only its reads', async () => {
         const notion = [{ key: 'notion.search', kind: 'read', live: true }, { key: 'notion.create_page', kind: 'write', live: true }];
         jest.spyOn(agentConnectors, 'offered').mockResolvedValue([{ provider: 'notion', name: 'Notion', status: 'ok', live: true, tools: notion, leftOut: [] }]);
         mockRole.of[ANNA] = 1;
@@ -368,7 +368,7 @@ describe('F18 — the apps each agent may use', () => {
         expect((await call(work.switchApp, req(ANNA, { params: { agentId: WRITER, appKey: 'notion' }, body: { on: true, reads: 'yes' }, ip: '' }))).body.code).toBe('reads');
     });
 
-    it('refuses an app not connected yet, and reads-only for an app with nothing to read (task 140)', async () => {
+    it('refuses an app not connected yet, and reads-only for an app with nothing to read', async () => {
         jest.spyOn(agentConnectors, 'offered').mockResolvedValue([
             { provider: 'gmail', name: 'Gmail', status: 'not_connected', live: true, tools: [], leftOut: [] },
             { provider: 'canva', name: 'Canva', status: 'ok', live: true, tools: [{ key: 'canva.create_design', kind: 'write', live: true }], leftOut: [] },

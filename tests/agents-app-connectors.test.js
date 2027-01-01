@@ -1,4 +1,4 @@
-/* AlianHub Agents task 140: the Connectors page lists every app AlianHub offers, connected or not, with each app's
+/* AlianHub Agents: the Connectors page lists every app AlianHub offers, connected or not, with each app's
  * tools and a switch per agent. */
 const fs = require('fs');
 const path = require('path');

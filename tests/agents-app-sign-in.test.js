@@ -4,7 +4,7 @@ const { normaliseWorkspaceAddress } = require('../agents-app/main/helpers/worksp
 const deepLinks = require('../agents-app/main/helpers/deepLink');
 
 const LOCAL = 'http://localhost:4000';
-const ABB = 'https://abb.alianhub.com';
+const ACME = 'https://acme.alianhub.com';
 
 const makeStore = () => {
     let clock = 1_000_000;
@@ -17,7 +17,7 @@ describe('the workspace address', () => {
         ['localhost:4000', LOCAL],
         ['http://localhost:4000/', LOCAL],
         ['http://127.0.0.1:4000', 'http://127.0.0.1:4000'],
-        ['abb', ABB],
+        ['acme', ACME],
         ['https://example.com/team/', 'https://example.com/team'],
         ['example.com', 'https://example.com'],
     ])('accepts %s as %s', (input, url) => {
@@ -57,7 +57,7 @@ describe('the browser sign-in', () => {
         ['a wrong state', (state) => ({ code: 'c', state: `${state}x` })],
         ['no state', () => ({ code: 'c' })],
         ['no code', (state) => ({ state })],
-        ['another workspace', (state) => ({ code: 'c', state, workspace: ABB })],
+        ['another workspace', (state) => ({ code: 'c', state, workspace: ACME })],
         ['a non-address workspace', (state) => ({ code: 'c', state, workspace: 'javascript:alert(1)' })],
     ])('ignores a link with %s', (label, link) => {
         const { store } = makeStore();

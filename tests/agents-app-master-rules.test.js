@@ -1,4 +1,4 @@
-/* AlianHub Agents task 139 part 5: the workspace's master rules open every agent's instructions, the folder fence keeps
+/* AlianHub Agents: the workspace's master rules open every agent's instructions, the folder fence keeps
  * each agent's limit on files, jobs leave this PC's own Claude settings out, and Settings shows the rules. */
 const fs = require('fs');
 const os = require('os');
@@ -138,7 +138,7 @@ describe('the folder fence and the limit on files', () => {
     it('refuses as a running hook, from the map in its environment', () => {
         const run = (agentType) => spawnSync(process.execPath, [HOOK_FILE], {
             input: JSON.stringify(call('Read', agentType)),
-            env: { ...process.env, AH_FENCE_ROOT: root, AH_FILES: JSON.stringify(files), AH_FENCE_LOG: '' },
+            env: { ...process.env, AH_FENCE_ROOT: root, AH_FILES: JSON.stringify(files) },
             encoding: 'utf8',
         });
         const lead = run(undefined);

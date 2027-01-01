@@ -1,4 +1,4 @@
-/* AlianHub Agents step 4, server half (PRD F7, F14): teams of a lead and helpers on the owner's PC, the suggestion
+/* AlianHub Agents, server half (PRD F7, F14): teams of a lead and helpers on the owner's PC, the suggestion
  * that saves nothing, a team's job as one run with a pass per agent, and jobs that wait. */
 process.env.STORAGE_TYPE = 'server';
 jest.setTimeout(30000);
@@ -205,7 +205,7 @@ describe('GET, PUT and DELETE /teams', () => {
     });
 });
 
-describe('each team\'s last job, for AlianHub\'s web (task 139)', () => {
+describe('each team\'s last job, for AlianHub\'s web', () => {
     const runRow = (id) => runRows().find((r) => String(r._id) === String(id));
 
     it('gives each team its newest job, with its task, and none to a team that never worked', async () => {
@@ -249,7 +249,7 @@ describe('each team\'s last job, for AlianHub\'s web (task 139)', () => {
     });
 });
 
-describe('what a team can do (task 139)', () => {
+describe('what a team can do', () => {
     const update = (id, body) => call(teamsCtrl.updateTeam, INSIDER, { params: { id }, body });
 
     it('keeps an optional description of up to 500 characters, given when the team is made and changed later', async () => {
@@ -355,7 +355,7 @@ describe('new agents saved with a team', () => {
     });
 });
 
-describe('ready-made teams (task 139)', () => {
+describe('ready-made teams', () => {
     const readyMade = async (uid = INSIDER) => (await call(teamsCtrl.readyMadeTeams, uid)).body.data;
     const teamOf = (data, kind, key) => data.kinds.find((k) => k.key === kind).teams.find((t) => t.key === key);
     const allowSkills = (permission) => rows(SCHEMA_TYPE.RULES).filter((rule) => rule.key === AI_RIGHT.SKILL_RISK).forEach((rule) => { rule.roles = [{ key: 3, permission }]; });
@@ -528,7 +528,7 @@ describe('POST /runs/:id/passes for a team\'s job', () => {
         expect(r.body.data.left).toEqual([{ agentId: WRITER, heldBack: 'paused' }, { agentId: CHECKER, heldBack: 'off' }]);
     });
 
-    it('gives each pass what its own agent brings to the job (task 139)', async () => {
+    it('gives each pass what its own agent brings to the job', async () => {
         const { run } = await takenJob();
         Object.assign(agentRows().find((a) => String(a._id) === WRITER), { description: 'Writes the reply.', role: 'agency/agency-brand-guardian' });
         const abouts = Object.fromEntries((await passes(run._id, pc)).body.data.passes.map((p) => [p.agentId, p.about]));

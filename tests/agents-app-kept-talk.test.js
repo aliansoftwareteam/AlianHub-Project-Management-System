@@ -1,4 +1,4 @@
-/* AlianHub Agents task 138: one conversation per team, kept for 30 days, and given to the next job so the team remembers. */
+/* AlianHub Agents: one conversation per team, kept for 30 days, and given to the next job so the team remembers. */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
