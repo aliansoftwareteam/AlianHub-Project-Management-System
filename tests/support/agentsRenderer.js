@@ -309,7 +309,7 @@ const openApp = async ({ state = signedIn(), answers = {} } = {}) => {
     return { ...ui, handlers, called, press, push, focused: focusIn(ui.document) };
 };
 
-const loadSmall = async ({ kind, proposalId = '', answers = {}, strings = require('../../agents-app/locales/en.json') }) => {
+const loadSmall = async ({ kind, proposalId = '', failed = '', answers = {}, strings = require('../../agents-app/locales/en.json') }) => {
     const document = createDocument(fs.readFileSync(path.join(RENDERER, 'small.html'), 'utf8'));
     const { api, handlers, called } = bridge({ strings: () => strings, ...answers });
     const windowListeners = {};
@@ -321,7 +321,7 @@ const loadSmall = async ({ kind, proposalId = '', answers = {}, strings = requir
         URLSearchParams,
         Intl,
         navigator: { language: 'en' },
-        location: { search: `?kind=${kind}&proposalId=${proposalId}` },
+        location: { search: `?kind=${kind}&proposalId=${proposalId}&failed=${failed}` },
         addEventListener: (type, handler) => { (windowListeners[type] = windowListeners[type] || []).push(handler); },
         small: api,
     };

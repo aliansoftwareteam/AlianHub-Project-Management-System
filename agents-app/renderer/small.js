@@ -3,6 +3,7 @@
   const params = new URLSearchParams(window.location.search);
   const kind = ['tray', 'ask', 'popup'].includes(params.get('kind')) ? params.get('kind') : 'tray';
   const proposalId = params.get('proposalId') || '';
+  const failedBefore = params.get('failed');
   let strings = {};
   let state = null;
   let sentAt = 0;
@@ -135,7 +136,7 @@
     const question = await window.small.question(proposalId);
     if (!question) {
       byId('popup-title').textContent = t('small.gone');
-      ['popup-text', 'popup-undo', 'popup-actions', 'popup-change-form'].forEach((id) => { byId(id).hidden = true; });
+      ['popup-text', 'popup-undo', 'popup-actions', 'popup-change-form', 'popup-message'].forEach((id) => { byId(id).hidden = true; });
       return;
     }
     byId('popup-title').textContent = question.title || '';
@@ -294,6 +295,7 @@
     window.addEventListener('focus', () => {
       if (resting) rest();
     });
+    if (failedBefore) say(failedWords({ outcome: failedBefore }));
     return rest;
   };
 

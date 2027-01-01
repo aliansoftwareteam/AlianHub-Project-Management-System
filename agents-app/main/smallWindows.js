@@ -90,7 +90,7 @@ const createSmallWindows = ({ BrowserWindow, screen, preload, page, icon, log = 
     windows.ask.webContents.send('small:opened');
   };
 
-  const openPopup = (question) => {
+  const openPopup = (question, { failed } = {}) => {
     const id = String(question.proposalId);
     const open = popups.get(id);
     if (alive(open)) {
@@ -98,7 +98,7 @@ const createSmallWindows = ({ BrowserWindow, screen, preload, page, icon, log = 
       open.focus();
       return;
     }
-    const win = make('popup', { proposalId: id });
+    const win = make('popup', { proposalId: id, ...(failed ? { failed } : {}) });
     popups.set(id, win);
     win.on('closed', () => popups.delete(id));
     showWhenReady(win, popupPosition(screen.getPrimaryDisplay().workArea, SIZES.popup, popups.size - 1));

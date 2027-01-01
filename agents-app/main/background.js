@@ -351,7 +351,7 @@ const notify = (options, { action, click } = {}) => {
 
 const alerts = createAlerts({
   notify,
-  openPopup: (q) => small && small.openPopup(q),
+  openPopup: (q, how) => small && small.openPopup(q, how),
   closePopup: (proposalId) => small && small.closePopup(proposalId),
   openNeeds: () => {
     showWindow();

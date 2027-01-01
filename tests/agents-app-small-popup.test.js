@@ -57,6 +57,16 @@ describe('the pop-up by the clock', () => {
         expect(popup.byId('popup-yes').disabled).toBe(true);
     });
 
+    it('says that an answer given in the Windows message did not arrive, as long as the question is open', async () => {
+        const open = (failed, question = EMAIL) => loadSmall({ kind: 'popup', proposalId: PROPOSAL, failed, answers: { question: () => question } });
+        expect((await open('failed')).byId('popup-message').textContent).toBe(strings.needs.failedAnswer);
+        expect((await open('refused')).byId('popup-message').textContent).toBe(strings.needs.notAllowed);
+        expect((await open('')).byId('popup-message').textContent).toBe('');
+        const answered = await open('failed', null);
+        expect(answered.byId('popup-title').textContent).toBe(strings.small.gone);
+        expect(answered.byId('popup-message').hidden).toBe(true);
+    });
+
     it('says why a change can\'t be made now, and keeps the words of it', async () => {
         const results = [{ outcome: 'held', key: heldWords('personal_off') }, { outcome: 'refused', code: 'words' }, { outcome: 'refused' }, { outcome: 'failed' }];
         const popup = await openPopup(EMAIL, { change: () => results.shift() });

@@ -2,6 +2,7 @@ const strings = require('../../locales/en.json');
 const { isQuiet } = require('./preferences');
 
 const BODY_MAX = 180;
+const ANSWERED = ['ok', 'taken', 'gone'];
 
 const fill = (text, params = {}) => String(text || '').replace(/\{(\w+)\}/g, (match, name) => (params[name] === undefined ? match : String(params[name])));
 
@@ -39,11 +40,22 @@ const createAlerts = ({
     };
   };
 
+  /* Windows closes the message once its button is pressed, so an answer that didn't get through opens the question again. */
+  const answerNow = async (q, yes) => {
+    let outcome = 'failed';
+    try {
+      ({ outcome } = await answer(q.proposalId, yes));
+    } catch (error) {
+      log(`answering from a message failed: ${error.message}`);
+    }
+    if (!ANSWERED.includes(outcome)) openPopup(q, { failed: outcome });
+  };
+
   const show = (q) => {
     const handle = notify(optionsFor(q, 1), {
       action: (index) => {
         if (locked() || index === 1) return openPopup(q);
-        if (index === 0 || index === 2) return Promise.resolve(answer(q.proposalId, index === 0)).catch((error) => log(`answering from a message failed: ${error.message}`));
+        if (index === 0 || index === 2) return answerNow(q, index === 0);
         return undefined;
       },
       click: () => openPopup(q),

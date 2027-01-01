@@ -107,6 +107,22 @@ describe('16.3 and 16.4 a message when the team needs a yes', () => {
         expect(s.notify).toHaveBeenCalledTimes(1);
     });
 
+    it('opens the question again when an answer from a message did not get through', async () => {
+        const s = setup();
+        s.alerts.questionsChanged([question('p1')]);
+        const press = (index) => s.handles[0].handlers.action(index);
+        for (const outcome of ['ok', 'taken', 'gone']) {
+            s.answer.mockResolvedValueOnce({ outcome });
+            await press(0);
+        }
+        expect(s.openPopup).not.toHaveBeenCalled();
+        s.answer.mockResolvedValueOnce({ outcome: 'refused' });
+        await press(0);
+        s.answer.mockRejectedValueOnce(new Error('no network'));
+        await press(2);
+        expect(s.openPopup.mock.calls).toEqual([[question('p1'), { failed: 'refused' }], [question('p1'), { failed: 'failed' }]]);
+    });
+
     it('closes the message and the small window everywhere once the question is answered anywhere', () => {
         const s = setup();
         s.alerts.questionsChanged([question('p1')]);
