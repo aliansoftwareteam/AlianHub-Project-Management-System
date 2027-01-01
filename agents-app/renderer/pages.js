@@ -33,16 +33,14 @@
     let title = { key: 'today.titleMany', params: { count: doneToday } };
     if (doneToday === 0) title = { key: 'today.titleNone', params: {} };
     if (doneToday === 1) title = { key: 'today.titleOne', params: {} };
-    return { title, rows, dates, to, max };
+    return { title, rows, dates, to, max, timeZone: data && data.timeZone };
   };
 
-  const dateKey = (ms) => {
-    const d = new Date(ms);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
+  /* AlianHub counts its days in the person's own time zone there, which may not be this computer's. Swedish writes a date as 2026-12-21. */
+  const dateKey = (ms, timeZone) => new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date(ms));
 
   /* Jobs recorded on this computer for one agent and day: a lead's name is on the recording. */
-  const localJobsOn = (local, name, date) => (local || []).filter((job) => job.agentName === name && dateKey(job.endedAt) === date);
+  const localJobsOn = (local, name, date, timeZone) => (local || []).filter((job) => job.agentName === name && dateKey(job.endedAt, timeZone) === date);
 
   /* The finished job as data, from the run detail's `job`, or from this computer's recording when AlianHub gives none. */
   const resultModel = ({ job = null, local = null, outcome = '' } = {}) => {
@@ -340,7 +338,7 @@
       if (!day) return;
       byId('today-day-face').replaceChildren(avatarNode(row.name, { size: 'lg' }));
       byId('today-day-title').textContent = t('today.dayTitle', { name: row.name, day: dayWords(day.date, today.model.to) });
-      const jobs = localJobsOn(today.local, row.name, day.date);
+      const jobs = localJobsOn(today.local, row.name, day.date, today.model.timeZone);
       const body = byId('today-day-body');
       body.textContent = day.total ? t('today.dayBody', day) : t('today.dayNone');
       const opens = jobs.map((job) => {

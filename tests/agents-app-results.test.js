@@ -195,6 +195,13 @@ describe('15.5 screen 09 shows the server\'s counts as they are', () => {
         expect(Pages.localJobsOn(local, 'Lead', '2026-12-21').map((j) => j.runId)).toEqual(['r1']);
         expect(Pages.localJobsOn(local, 'Lead', '2026-12-20')).toEqual([]);
     });
+
+    it('puts a late job under the day AlianHub counts it on', () => {
+        const local = [{ runId: 'r1', agentName: 'Lead', endedAt: Date.UTC(2026, 11, 20, 20, 30) }];
+        const on = (date, timeZone) => Pages.localJobsOn(local, 'Lead', date, Pages.todayModel({ ...data, timeZone }).timeZone).length;
+        expect([on('2026-12-20', 'UTC'), on('2026-12-21', 'UTC')]).toEqual([1, 0]);
+        expect([on('2026-12-20', 'Asia/Kolkata'), on('2026-12-21', 'Asia/Kolkata')]).toEqual([0, 1]);
+    });
 });
 
 describe('15.1 screen 08 from the run detail', () => {
