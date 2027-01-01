@@ -1,17 +1,17 @@
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const { HEX_ID } = require('../../utils/mongo-handler/objectIdKeys');
 const actionChoices = require('../Agents/actionChoices');
 const masterRules = require('../Agents/masterRules');
 const actions = require('../Agents/actions');
+const { isRunPass } = require('../Agents/runPasses');
 const { READ_AN_APP, whyRunHeld } = require('../Agents/outsideWords');
-
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 
 /* A run pass acts for one agent, read again on every call so a choice changed mid-job holds from the next call. */
 const agentOfPass = (ctx) => {
     const token = ctx && ctx.token;
-    if (!token || !token.runId || !OBJECT_ID.test(String(token.agentId || ''))) return Promise.resolve(null);
+    if (!isRunPass(token) || !HEX_ID.test(String(token.agentId || ''))) return Promise.resolve(null);
     return MongoDbCrudOpration(ctx.companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ _id: new mongoose.Types.ObjectId(String(token.agentId)) }] }, 'findOne');
 };
 
@@ -31,7 +31,7 @@ const heldByChoice = async (ctx, action) => {
 
 /* A job's comment on a task a guest can read waits for the person's yes, whatever the choice for comments. */
 const heldForGuests = async (ctx, action, params = {}) => {
-    if (!ctx || !ctx.token || !ctx.token.runId) return '';
+    if (!isRunPass(ctx && ctx.token)) return '';
     const guestReach = require('../Agents/guestReach');
     if (!guestReach.isComment(action) || !params.taskId) return '';
     return (await guestReach.guestCanReadTask(ctx.companyId, params.taskId)) ? guestReach.REASON : '';
