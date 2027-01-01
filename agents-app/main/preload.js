@@ -49,7 +49,6 @@ contextBridge.exposeInMainWorld('agents', {
   forgetEnd: () => ipcRenderer.invoke('agents:forget-end'),
   checkNow: () => ipcRenderer.invoke('agents:check-now'),
   setHelpersAtOnce: (count) => ipcRenderer.invoke('agents:set-helpers-at-once', Number(count)),
-  probeResult: (result) => ipcRenderer.invoke('agents:probe-result', result),
   talkState: (key) => ipcRenderer.invoke('agents:talk-state', typeof key === 'string' ? key : undefined),
   talk: (to, text, teamId, name) => ipcRenderer.invoke('agents:talk-send', { to: String(to || 'lead'), text: String(text || ''), teamId: teamId ? String(teamId) : null, name: String(name || '') }),
   talkQuick: (kind, to, teamId, name) => ipcRenderer.invoke('agents:talk-quick', String(kind || ''), { to: String(to || 'lead'), teamId: teamId ? String(teamId) : null, name: String(name || '') }),
@@ -108,11 +107,6 @@ contextBridge.exposeInMainWorld('agents', {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('agents:step', listener);
     return () => ipcRenderer.removeListener('agents:step', listener);
-  },
-  onProbe: (callback) => {
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on('agents:probe', listener);
-    return () => ipcRenderer.removeListener('agents:probe', listener);
   },
   onState: (callback) => {
     const listener = (_event, next) => callback(next);

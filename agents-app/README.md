@@ -22,25 +22,6 @@ This writes `dist/AlianHub-Agents-Setup-<version>.exe`, a one-click installer fo
 
 Releases are built by `.github/workflows/agents-release.yml` on an `agents-v<version>` tag and go to `https://downloads.alianhub.com/agents/<stable|beta>/`.
 
-## Frame-rate probe (development only)
-
-```bash
-AH_FPS_PROBE=1 AH_FPS_PROBE_QUIT=1 npx electron .
-```
-
-Opens the team at work (screen 05) with a made-up team of six (a lead and five helpers) and plays a recorded job into it fast, one step every 20 ms, then writes `fps probe: <n> frames a second …` to the console and to the log. It uses a throwaway data folder, so it never touches a sign-in, starts no Claude and connects to no AlianHub.
-
-| Variable | Default | What it does |
-| --- | --- | --- |
-| `AH_FPS_PROBE` | off | `1` turns the probe on |
-| `AH_FPS_PROBE_SECONDS` | `20` | How long to count frames |
-| `AH_FPS_PROBE_MS` | `20` | Time between two steps |
-| `AH_FPS_PROBE_FILE` | `test-fixtures/claude-2.1.353-helpers.jsonl` | The recorded job to play |
-| `AH_FPS_PROBE_QUIT` | off | `1` quits when the count is done |
-| `AH_FPS_PROBE_SHOT` | none | A `.png` path: a picture of the screen at the end |
-
-The count is frames painted by the window (`requestAnimationFrame`), so it can't go above the screen's refresh rate. With Windows' animation effects off, nothing on the screen moves and the count only shows how quickly steps are painted.
-
 ## Tests
 
 The main process and the windows are tested from the repository root by `tests/agents-app-*.test.js`, without Electron and without Claude.

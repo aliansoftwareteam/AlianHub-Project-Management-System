@@ -25,7 +25,6 @@ const { createConversations } = require('./jobs/conversations');
 const { createFreeTalk } = require('./jobs/freeTalk');
 const { createQuestions } = require('./jobs/questions');
 const { clampAtOnce } = require('./claude/team');
-const { startFpsProbe } = require('./jobs/fpsProbe');
 const folders = require('./helpers/folder');
 const copies = require('./helpers/copies');
 const { createRecords } = require('./helpers/records');
@@ -46,8 +45,6 @@ const HIDDEN_ARG = '--hidden';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AGENTS_DEBOUNCE_MS = 500;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
-const FPS_PROBE = process.env.AH_FPS_PROBE === '1';
-const PROBE_START_MS = 1500;
 const KINDS = ['read', 'files', 'read_apps', 'comment', 'draft', 'tasks', 'send', 'delete'];
 const LESSON_ID = /^[a-f0-9]{24}\.[\w-]{1,200}$/i;
 const SMALL_PAGES = ['agents', 'needs', 'team', 'today'];
@@ -62,19 +59,16 @@ app.setName(PRODUCT_NAME);
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
-// The frame-rate probe never touches a real sign-in: it gets a throwaway data folder of its own.
-app.setPath('userData', FPS_PROBE
-  ? fs.mkdtempSync(path.join(os.tmpdir(), 'alianhub-agents-fps-'))
-  : path.join(app.getPath('appData'), app.isPackaged ? PRODUCT_NAME : `${PRODUCT_NAME} (development)`));
+app.setPath('userData', path.join(app.getPath('appData'), app.isPackaged ? PRODUCT_NAME : `${PRODUCT_NAME} (development)`));
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
 }
 
-if (!FPS_PROBE && process.defaultApp && process.argv.length >= 2) {
+if (process.defaultApp && process.argv.length >= 2) {
   app.setAsDefaultProtocolClient(deepLinks.SCHEME, process.execPath, [path.resolve(process.argv[1])]);
-} else if (!FPS_PROBE) {
+} else {
   app.setAsDefaultProtocolClient(deepLinks.SCHEME);
 }
 
@@ -120,7 +114,6 @@ let state = {
   questions: { phase: 'idle', list: [], count: 0 },
   helpersAtOnce: 3,
   motion: true,
-  probe: FPS_PROBE,
   setupDone: false,
   setupStep: 'asleep',
   folderChosen: false,
@@ -711,11 +704,6 @@ const createWindow = () => {
     if (!process.argv.includes(HIDDEN_ARG)) mainWindow.show();
   });
   mainWindow.on('focus', refreshMotion);
-  if (FPS_PROBE) {
-    mainWindow.webContents.once('did-finish-load', () => {
-      setTimeout(() => startFpsProbe({ send: sendToWindow, log: (message) => log.info(message) }), PROBE_START_MS);
-    });
-  }
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 };
 
@@ -1069,21 +1057,6 @@ ipcMain.handle('agents:set-helpers-at-once', (event, count) => {
   settings.set({ helpersAtOnce });
   return setState({ helpersAtOnce });
 });
-ipcMain.handle('agents:probe-result', (event, result) => {
-  if (!fromOwnWindow(event) || !FPS_PROBE || !result || typeof result !== 'object') return null;
-  const line = `fps probe: ${Number(result.fps).toFixed(1)} frames a second over ${Number(result.seconds).toFixed(1)} s, ${result.frames} frames, ${result.steps} steps, slowest frame ${Number(result.worstMs).toFixed(1)} ms, ${result.agents} agents`;
-  log.info(line);
-  process.stdout.write(`${line}\n`);
-  const shot = process.env.AH_FPS_PROBE_SHOT;
-  const picture = shot ? mainWindow.webContents.capturePage().then((image) => fs.writeFileSync(shot, image.toPNG())).catch(() => null) : Promise.resolve();
-  if (process.env.AH_FPS_PROBE_QUIT === '1') {
-    picture.finally(() => {
-      quitting = true;
-      app.quit();
-    });
-  }
-  return null;
-});
 ipcMain.handle('agents:talk-state', (event, key) => {
   if (!fromOwnWindow(event)) return null;
   return typeof key === 'string' && key.length <= 80 ? talk.snapshot(key) : talk.snapshot();
@@ -1203,9 +1176,6 @@ app.on('will-quit', () => {
   talk.flush();
   globalShortcut.unregisterAll();
   if (awakeBlocker !== null) powerSaveBlocker.stop(awakeBlocker);
-  if (FPS_PROBE) {
-    try { fs.rmSync(app.getPath('userData'), { recursive: true, force: true }); } catch {}
-  }
 });
 
 app.whenReady().then(() => {
@@ -1248,13 +1218,12 @@ app.whenReady().then(() => {
     if (prefs().byClock && state.phase === 'connected' && state.setupDone) small.toggleTray(bounds || tray.getBounds());
     else showWindow();
   });
-  if (!FPS_PROBE) registerShortcut(prefs().shortcut);
+  registerShortcut(prefs().shortcut);
 
   createWindow();
   log.info(`started ${app.getVersion()}`);
   checkSigning();
   startUpdates();
-  if (FPS_PROBE) return;
   claude.refresh().catch((error) => log.warn(`checking Claude failed: ${error.message}`));
   resumeSession().catch((error) => log.error(`resuming the session failed: ${error.message}`));
 

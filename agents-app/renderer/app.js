@@ -1146,7 +1146,7 @@
   /* The job lives in the main process; the window catches up from its journal whenever it opens or a job starts. */
   const syncLive = () => {
     const team = jobTeam();
-    if (!current || current.probe || !team || !team.runId || (live && live.replay)) return;
+    if (!current || !team || !team.runId || (live && live.replay)) return;
     if ((live && live.runId === team.runId) || syncing) return;
     syncing = true;
     window.agents.jobSteps().then((journal) => {
@@ -1282,18 +1282,18 @@
   const renderTeamPage = () => {
     if (!current) return;
     const jobs = current.jobs || {};
-    const connected = current.phase === 'connected' || current.probe;
+    const connected = current.phase === 'connected';
     const team = teamList().find((item) => idOf(item) === viewTeamId);
-    renderTeamAbout(current.probe ? null : team || teamList().find((item) => idOf(item) === liveTeamId()) || null);
-    const showingLive = Boolean(current.probe || (jobTeam() && (!viewTeamId || liveTeamId() === viewTeamId)));
+    renderTeamAbout(team || teamList().find((item) => idOf(item) === liveTeamId()) || null);
+    const showingLive = Boolean(jobTeam() && (!viewTeamId || liveTeamId() === viewTeamId));
     if (!showingLive && team && (!live || live.runId || live.info.teamId !== viewTeamId)) idleStage(team);
     if (showingLive) syncLive();
     byId('team-pause').hidden = Boolean(jobs.paused) || !connected;
     byId('team-carry-on').hidden = !jobs.paused || !connected;
     const replaying = Boolean(live && live.replay);
-    byId('team-from-start').hidden = replaying || !showingLive || Boolean(current.probe);
+    byId('team-from-start').hidden = replaying || !showingLive;
     byId('team-to-now').hidden = !replaying;
-    const slow = Boolean(showingLive && !current.probe && jobs.phase === 'working' && live && !replaying && Date.now() - live.lastStepAt > TeamView.SLOW_MS);
+    const slow = Boolean(showingLive && jobs.phase === 'working' && live && !replaying && Date.now() - live.lastStepAt > TeamView.SLOW_MS);
     byId('team-slow').hidden = !slow;
     byId('team-stage').classList.toggle('stage--still', slow || current.motion === false);
     byId('closeup-face').classList.toggle('stage--still', slow || current.motion === false);
@@ -1547,33 +1547,7 @@
     renderReady();
   };
 
-  /* AH_FPS_PROBE=1: a recorded job played fast into this screen, and the frames counted. */
-  const probe = { frames: 0, startedAt: 0, worst: 0, last: 0, steps: 0, seconds: 0, done: false };
-
-  const countFrames = (at) => {
-    if (probe.done) return;
-    if (probe.last) probe.worst = Math.max(probe.worst, at - probe.last);
-    probe.last = at;
-    probe.frames += 1;
-    const seconds = (at - probe.startedAt) / 1000;
-    if (seconds >= probe.seconds) {
-      probe.done = true;
-      window.agents.probeResult({ fps: probe.frames / seconds, frames: probe.frames, seconds, worstMs: probe.worst, steps: probe.steps, agents: live ? live.team.agents.size : 0 });
-      return;
-    }
-    requestAnimationFrame(countFrames);
-  };
-
-  const onProbe = ({ team, seconds, again }) => {
-    buildStage(team);
-    if (again) return;
-    show('team');
-    probe.seconds = seconds;
-    probe.startedAt = performance.now();
-    requestAnimationFrame(countFrames);
-  };
-
-  /* Screens 05 (right side), 05b, 06, 07 and 12. Talk and questions live in the main process. */
+  /* The talk beside the team, one agent up close, the questions and the connectors. Talk and questions live in the main process. */
   let talkSnap = { runId: null, jobKey: null, awaitingReply: false, asking: null };
   const talkByKey = new Map();
   const talkAsked = new Set();
@@ -2897,7 +2871,6 @@
   };
 
   const setupView = (state) => {
-    if (state.probe) return null;
     if (!state.setupDone && ['asleep', 'awake'].includes(state.setupStep)) return 'welcome';
     if (WaitView.reasonOf(state) === 'signed_out' && !wantsSignIn) return 'wait';
     if (state.phase !== 'connected') return 'connect';
@@ -2961,7 +2934,7 @@
     document.body.classList.toggle('motion-off', state.motion === false);
     const forced = setupView(state);
     if (forced && forced !== view) return show(forced);
-    if (!forced && (!view || view === 'connect' || view === 'meet' || view === 'wait' || view === 'welcome')) return show(state.probe ? 'team' : 'agents');
+    if (!forced && (!view || view === 'connect' || view === 'meet' || view === 'wait' || view === 'welcome')) return show('agents');
     if (forced === 'welcome' && previousStep && previousStep !== state.setupStep) byId('welcome-title').focus();
     if (view === 'welcome') setup.renderWelcome(state);
     if (view === 'wait') renderWait(byId('view-wait'), 'view-wait');
@@ -3291,10 +3264,6 @@
       if (view === 'meet' && current) setup.renderTryOut(current);
     });
     window.agents.onStep(({ runId, step }) => {
-      if (current && current.probe) {
-        probe.steps += 1;
-        return queueStep(step);
-      }
       if (view === 'closeUp' && step && (step.agent === closeKey || step.helper === closeKey || (closeKey === 'lead' && !step.agent))) queueCloseUp();
       if (live && live.replay) return undefined;
       if (live && live.runId === runId) return queueStep(step);
@@ -3305,7 +3274,6 @@
       }
       return undefined;
     });
-    window.agents.onProbe(onProbe);
     window.agents.onTalk((snapshot) => {
       if (!snapshot) return;
       applyTalk(snapshot);

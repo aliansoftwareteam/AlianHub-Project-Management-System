@@ -8,7 +8,6 @@ const WaitView = require('../agents-app/renderer/waitView');
 const { createParser, KIND } = require('../agents-app/main/claude/parser');
 const { createJobLoop } = require('../agents-app/main/jobs/jobLoop');
 const { createJobStore } = require('../agents-app/main/jobs/jobStore');
-const { probeSteps, probeTeam } = require('../agents-app/main/jobs/fpsProbe');
 
 const FIXTURES = path.join(__dirname, '..', 'agents-app', 'test-fixtures');
 const PC = 'pc1';
@@ -134,13 +133,6 @@ describe('screen 05: agents, lines and the step bar', () => {
             expect(lookup(`team.moods.${mood}`)).toMatch(/^[A-Z]/);
         });
         Object.values(WaitView.KINDS).forEach((kind) => expect(PATHS[kind.icon]).toEqual(expect.any(Array)));
-    });
-
-    it('plays a recorded job for six agents in the frame-rate probe', () => {
-        const steps = probeSteps();
-        const keys = new Set(steps.map((s) => s.agent));
-        expect(probeTeam().roster).toHaveLength(6);
-        expect([...keys].sort()).toEqual(['checker', 'editor', 'lead', 'planner', 'researcher', 'writer']);
     });
 });
 
