@@ -28,7 +28,7 @@ const createHeartbeat = ({ beat, intervalMs = HEARTBEAT_INTERVAL_MS, timers = { 
     handle = null;
   };
 
-  return { start, stop, running: () => Boolean(handle) };
+  return { start, stop };
 };
 
 module.exports = { HEARTBEAT_INTERVAL_MS, createHeartbeat };

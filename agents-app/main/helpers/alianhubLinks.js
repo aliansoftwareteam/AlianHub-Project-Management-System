@@ -28,4 +28,4 @@ const alianhubLink = (place, { workspace, companyId, id } = {}) => {
   return `${base.origin}${base.pathname.replace(/\/+$/, '')}/${path(companyId, placeId)}`;
 };
 
-module.exports = { PLACES, alianhubLink };
+module.exports = { alianhubLink };

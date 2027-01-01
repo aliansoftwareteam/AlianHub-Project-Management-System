@@ -83,7 +83,7 @@ const createAlerts = ({
     seen.clear();
   };
 
-  return { questionsChanged, optionsFor, clear };
+  return { questionsChanged, clear };
 };
 
 module.exports = { createAlerts };

@@ -94,4 +94,4 @@ const wordsSkillOf = (body) => {
   return Object.fromEntries(parts.map(([part, text]) => [part, part === 'name' ? text.replace(/\s+/g, ' ') : text]));
 };
 
-module.exports = { WORDS_LIMITS, isSkillKey, wordsSkillOf, NAME_MAX, DESCRIPTION_MAX, SKILLS_MAX, TEAM_DESCRIPTION_MAX, RULES_WORDS_MAX, LIMIT_KINDS, agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf };
+module.exports = { LIMIT_KINDS, LIMIT_CHOICES, isSkillKey, wordsSkillOf, agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf };

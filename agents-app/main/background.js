@@ -38,20 +38,18 @@ const TeamView = require('../renderer/teamView');
 const ChatText = require('../renderer/chatText');
 const { alianhubLink } = require('./helpers/alianhubLinks');
 const claudeSkills = require('./helpers/claudeSkills');
-const { agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf, isSkillKey, wordsSkillOf } = require('./helpers/agentEdits');
+const { LIMIT_KINDS, LIMIT_CHOICES, agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf, isSkillKey, wordsSkillOf } = require('./helpers/agentEdits');
 
 const PRODUCT_NAME = strings.app.name;
 const HIDDEN_ARG = '--hidden';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AGENTS_DEBOUNCE_MS = 500;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
-const KINDS = ['read', 'files', 'read_apps', 'comment', 'draft', 'tasks', 'send', 'delete'];
 const LESSON_ID = /^[a-f0-9]{24}\.[\w-]{1,200}$/i;
 const SMALL_PAGES = ['agents', 'needs', 'team', 'today'];
 const SMALL_SOON_MS = 300;
 /* Opening one of these would run it: the folder is shown with the file picked instead. */
 const RUNS_WHEN_OPENED = /\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msc|lnk|url|scr|hta|cpl|reg|jar|pif|appref-ms|application)$/i;
-const CHOICES = ['self', 'ask', 'never'];
 
 app.setName(PRODUCT_NAME);
 // Windows reports a covered window as hidden and Chromium then holds back frames and timers;
@@ -1019,7 +1017,7 @@ ipcMain.handle('agents:save-choices', async (event, agentId, body) => {
   if (!fromOwnWindow(event) || !OBJECT_ID.test(String(agentId)) || !body || typeof body !== 'object') return { outcome: 'refused' };
   if (body.askAll === true) return api.saveChoices(agentId, { askAll: true });
   const choices = body.choices && typeof body.choices === 'object' ? body.choices : {};
-  const clean = Object.fromEntries(Object.entries(choices).filter(([kind, choice]) => KINDS.includes(kind) && CHOICES.includes(choice)));
+  const clean = Object.fromEntries(Object.entries(choices).filter(([kind, choice]) => LIMIT_KINDS.includes(kind) && LIMIT_CHOICES.includes(choice)));
   if (!Object.keys(clean).length) return { outcome: 'refused' };
   return api.saveChoices(agentId, { choices: clean });
 });
@@ -1185,11 +1183,8 @@ app.whenReady().then(() => {
   settings.ensureInstallId();
   const startWithWindows = settings.get('startWithWindows') !== false;
   applyStartWithWindows(startWithWindows);
-  const setupDone = settings.get('setupDone') === true;
-  const savedStep = settings.get('setupStep');
-  const setupStep = setupDone ? 'done' : (preferences.SETUP_STEPS.includes(savedStep) ? savedStep : (settings.get('workspace') ? 'connect' : 'asleep'));
   setState({
-    workspace: settings.get('workspace'), setupDone, setupStep, folderChosen: settings.get('folderChosen') === true, prefs: prefs(),
+    workspace: settings.get('workspace'), setupDone: settings.get('setupDone') === true, setupStep: preferences.setupStepOf(settings.all()), folderChosen: settings.get('folderChosen') === true, prefs: prefs(),
     jobs: { ...state.jobs, paused: settings.get('paused') === true }, helpersAtOnce: clampAtOnce(settings.get('helpersAtOnce')), motion: motionAllowed(),
   });
   powerMonitor.on('lock-screen', () => { locked = true; });

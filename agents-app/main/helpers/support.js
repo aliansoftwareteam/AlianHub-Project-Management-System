@@ -63,8 +63,6 @@ const buildSupportFile = ({
   return lines.join('\r\n');
 };
 
-const defaultName = (now = new Date()) => `AlianHub Agents support ${now.toISOString().slice(0, 10)}.txt`;
+const supportPath = (dir, now = new Date()) => path.join(dir, `AlianHub Agents support ${now.toISOString().slice(0, 10)}.txt`);
 
-const supportPath = (dir, now) => path.join(dir, defaultName(now));
-
-module.exports = { LOG_LINES, clean, buildSupportFile, defaultName, supportPath };
+module.exports = { clean, buildSupportFile, supportPath };

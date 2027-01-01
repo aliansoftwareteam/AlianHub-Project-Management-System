@@ -54,7 +54,7 @@ const createRecords = ({ logsDir, jobsDir, fs = nodeFs, now = Date.now }) => {
     }
   };
 
-  return { write, list, prune, deleteAll, logsDir, jobsDir };
+  return { write, list, prune, deleteAll };
 };
 
 module.exports = { KEEP_DAYS, createRecords };

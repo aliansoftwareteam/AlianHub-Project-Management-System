@@ -60,11 +60,6 @@ describe('16.2 the keys for the ask window', () => {
         expect(preferences.validShortcut('CommandOrControl+Shift+Space')).toBe(true);
         expect(preferences.validShortcut('Shift+Shift+K')).toBe(false);
     });
-
-    it('says the keys in plain words', () => {
-        expect(preferences.shortcutWords('CommandOrControl+Shift+Space')).toBe('Ctrl, Shift and Space');
-        expect(preferences.shortcutWords('Alt+K')).toBe('Alt and K');
-    });
 });
 
 describe('16.3 and 16.4 a message when the team needs a yes', () => {
@@ -177,7 +172,13 @@ describe('17.1 first start remembers how far the person got', () => {
     it('goes from asleep to awake to the three things', () => {
         expect(Setup.welcomeOf('asleep')).toMatchObject({ title: 'welcome.asleepTitle', next: 'awake' });
         expect(Setup.welcomeOf('awake')).toMatchObject({ title: 'welcome.awakeTitle', next: 'connect' });
-        expect(preferences.setupStepOf('nonsense')).toBe('asleep');
+    });
+
+    it('goes on at the kept step, and a computer that was connected before skips the first two', () => {
+        expect(preferences.setupStepOf({ setupStep: 'awake' })).toBe('awake');
+        expect(preferences.setupStepOf({ setupStep: 'nonsense' })).toBe('asleep');
+        expect(preferences.setupStepOf({ workspace: 'https://hub.example.com' })).toBe('connect');
+        expect(preferences.setupStepOf({ setupDone: true, setupStep: 'awake' })).toBe('done');
     });
 });
 

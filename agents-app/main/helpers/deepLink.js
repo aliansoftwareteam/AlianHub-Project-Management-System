@@ -18,4 +18,4 @@ const authorizeParams = (link) => {
   return { code: params.get('code'), userId: params.get('client_id'), state: params.get('state'), workspace: params.get('workspace') };
 };
 
-module.exports = { SCHEME, isAgentsLink, findAgentsLink, deepLinkKind, authorizeParams };
+module.exports = { SCHEME, findAgentsLink, deepLinkKind, authorizeParams };

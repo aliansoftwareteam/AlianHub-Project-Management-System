@@ -351,4 +351,4 @@ const listSkills = ({ fs = nodeFs, folder = skillsFolder() } = {}) => {
   return { outcome: 'ok', folder, skills, leftOut, cantUse };
 };
 
-module.exports = { MAX_BYTES, CLAUDE_CODE_SETTINGS, skillsFolder, parseSkillText, readSkillFile, listSkills, wordsOf };
+module.exports = { MAX_BYTES, skillsFolder, parseSkillText, readSkillFile, listSkills, wordsOf };

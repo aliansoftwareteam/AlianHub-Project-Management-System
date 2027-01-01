@@ -101,4 +101,4 @@ const pruneCopies = (folder, { fs = nodeFs, now = Date.now(), keepDays = KEEP_DA
   return removed;
 };
 
-module.exports = { KEEP_DAYS, copiesDir, listCopies, restoreCopy, pruneCopies, originalName, resolveCopy };
+module.exports = { KEEP_DAYS, listCopies, restoreCopy, pruneCopies, originalName, resolveCopy };

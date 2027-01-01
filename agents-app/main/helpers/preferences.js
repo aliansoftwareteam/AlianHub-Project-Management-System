@@ -69,14 +69,11 @@ const shortcutFromKeys = ({ key, code, ctrlKey, altKey, shiftKey, metaKey } = {}
   return validShortcut(shortcut) ? shortcut : null;
 };
 
-/* "Ctrl, Shift and Space". */
-const shortcutWords = (shortcut, { ctrl = 'Ctrl', alt = 'Alt', shift = 'Shift', space = 'Space', and = 'and' } = {}) => {
-  const names = { CommandOrControl: ctrl, Alt: alt, Shift: shift, Space: space };
-  const parts = String(shortcut || '').split('+').filter(Boolean).map((part) => names[part] || part);
-  if (parts.length < 2) return parts.join('');
-  return `${parts.slice(0, -1).join(', ')} ${and} ${parts[parts.length - 1]}`;
+/* Where the first start goes on; a saved address without a step means the app was connected before. */
+const setupStepOf = ({ setupDone, setupStep, workspace } = {}) => {
+  if (setupDone === true) return 'done';
+  if (SETUP_STEPS.includes(setupStep)) return setupStep;
+  return workspace ? 'connect' : 'asleep';
 };
 
-const setupStepOf = (value) => (SETUP_STEPS.includes(value) ? value : 'asleep');
-
-module.exports = { PREFS, SETUP_STEPS, validShortcut, cleanPrefs, prefsOf, isQuiet, shortcutFromKeys, shortcutWords, setupStepOf };
+module.exports = { PREFS, SETUP_STEPS, validShortcut, cleanPrefs, prefsOf, isQuiet, shortcutFromKeys, setupStepOf };

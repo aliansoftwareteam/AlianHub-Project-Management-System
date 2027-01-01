@@ -1,5 +1,3 @@
-const path = require('path');
-
 const KIND = Object.freeze({
   READING: 'reading',
   SEARCHING: 'searching',
@@ -217,9 +215,7 @@ const createParser = ({ log = () => {} } = {}) => {
     return ended;
   };
 
-  return { push, finish, sessionId: () => sessionId, ended: () => ended, helpers: () => new Map(helperOf) };
+  return { push, finish, sessionId: () => sessionId, ended: () => ended };
 };
 
-const fileName = (file) => (file ? path.win32.basename(String(file)) : '');
-
-module.exports = { KIND, OUTCOME, createParser, classify, resetFromText, stepForTool, fileName, toMs };
+module.exports = { KIND, OUTCOME, createParser, classify, resetFromText, toMs };

@@ -131,13 +131,7 @@ const createSmallWindows = ({ BrowserWindow, screen, preload, page, icon, log = 
     if (!win.webContents.isDestroyed()) win.webContents.send(channel, payload);
   });
 
-  const hideTray = () => {
-    if (alive(windows.tray)) windows.tray.hide();
-  };
-
-  const closeAll = () => all().forEach((win) => win.destroy());
-
-  return { toggleTray, hideTray, openAsk, openPopup, closePopup, hide, kindOf, send, closeAll };
+  return { toggleTray, openAsk, openPopup, closePopup, hide, kindOf, send };
 };
 
 module.exports = { SIZES, trayPosition, popupPosition, createSmallWindows };

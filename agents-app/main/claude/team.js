@@ -1,4 +1,4 @@
-const { MCP_SERVER, LEAD_PASS_ENV, TOOLS, TOOLS_WITHOUT_FILES } = require('./runner');
+const { MCP_SERVER, TOOLS, TOOLS_WITHOUT_FILES } = require('./runner');
 const { aboutLines, lessonLines, rulesFirst, leadInstructions } = require('./instructions');
 
 const AT_ONCE = Object.freeze({ min: 1, max: 5, standard: 3 });
@@ -66,17 +66,15 @@ const helperPrompt = (helper, lessons = [], rules = '') => {
 };
 
 /* The `--agents` value. It names each pass only as ${AH_PASS_…}; Claude Code reads the pass from its own environment. */
-const helperAgents = (team, mcpUrl, { model = null, lessons = [], rules = '' } = {}) => Object.fromEntries((team.helpers || []).map((helper) => {
+const helperAgents = (team, mcpUrl, { lessons = [], rules = '' } = {}) => Object.fromEntries((team.helpers || []).map((helper) => {
   const others = team.helpers.filter((h) => h !== helper).map((h) => `mcp__${h.server}`);
-  const definition = {
+  return [helper.key, {
     description: `${helper.name}: a helper in this team. Give it one clear part of the job.`,
     prompt: helperPrompt(helper, lessons, rules),
     tools: helper.filesOff ? [`mcp__${helper.server}`] : [...HELPER_FILE_TOOLS, `mcp__${helper.server}`],
     disallowedTools: ['Agent', 'Task', `mcp__${MCP_SERVER}`, ...others, ...(helper.filesOff ? HELPER_FILE_TOOLS : [])],
     mcpServers: [{ [helper.server]: serverEntry(mcpUrl, helper.envName) }],
-  };
-  if (model) definition.model = model;
-  return [helper.key, definition];
+  }];
 }));
 
 const helperPasses = (team) => Object.fromEntries((team.helpers || []).map((h) => [h.envName, h.token]));
@@ -98,12 +96,12 @@ const filesFor = (team) => Object.fromEntries([
 ]);
 
 /* What a team job's app side needs from Node: the arguments for runner.startJob, with no pass in any argument. */
-const teamJobOptions = ({ team, mcpUrl, model = null, lessons = [], rules = '' }) => {
+const teamJobOptions = ({ team, mcpUrl, lessons = [], rules = '' }) => {
   const files = filesFor(team);
   return {
     pass: team.lead ? team.lead.token : null,
     instructions: leadInstructions(team.lead && team.lead.about, rules),
-    agents: team.helpers.length ? helperAgents(team, mcpUrl, { model, lessons, rules }) : null,
+    agents: team.helpers.length ? helperAgents(team, mcpUrl, { lessons, rules }) : null,
     helperPasses: helperPasses(team),
     helperServers: team.helpers.map((h) => h.server),
     files,
@@ -117,4 +115,4 @@ const rosterOf = (team) => [
   ...team.helpers.map((h) => ({ key: h.key, agentId: h.agentId, name: h.name, role: 'helper' })),
 ];
 
-module.exports = { AT_ONCE, LEAD_PASS_ENV, FILES_ON, FILES_OFF, clampAtOnce, helperKey, passEnvFor, serverFor, planTeam, helperPrompt, helperAgents, helperPasses, leadLines, filesFor, teamJobOptions, rosterOf };
+module.exports = { clampAtOnce, helperKey, planTeam, helperPrompt, helperAgents, helperPasses, leadLines, teamJobOptions, rosterOf };

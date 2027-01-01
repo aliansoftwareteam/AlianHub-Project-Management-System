@@ -383,7 +383,7 @@ const createTalk = ({
 
   const freeSettled = () => freeWork;
 
-  return { send, quick, relay, stopAgent, step, everyoneText, snapshot, memoryFor, clear, prune, flush: () => conversations.flush(), freeSettled };
+  return { send, quick, relay, stopAgent, step, snapshot, memoryFor, clear, prune, flush: () => conversations.flush(), freeSettled };
 };
 
 module.exports = { TEXT_MAX, MEMORY_TURNS, MEMORY_TURN_MAX, MEMORY_MAX, commandOf, askTeamId, createTalk };

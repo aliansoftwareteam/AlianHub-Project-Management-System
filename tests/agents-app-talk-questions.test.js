@@ -222,7 +222,7 @@ describe('F11: what needs you', () => {
         expect(questions.list().map((q) => q.proposalId)).toEqual([P2]);
         await questions.answer(P2, false);
         expect(api.answerProposal).toHaveBeenLastCalledWith(P2, false);
-        expect(questions.count()).toBe(0);
+        expect(questions.list()).toHaveLength(0);
     });
 
     it('drops a question answered or changed elsewhere first (409)', async () => {
@@ -231,7 +231,7 @@ describe('F11: what needs you', () => {
         const questions = createQuestions({ api, computerId: () => 'pc1' });
         await questions.refresh();
         expect((await questions.answer(P1, true)).outcome).toBe('taken');
-        expect(questions.count()).toBe(0);
+        expect(questions.list()).toHaveLength(0);
     });
 
     it('keeps the Inbox and the app the same through proposal.changed notes', async () => {
@@ -239,7 +239,7 @@ describe('F11: what needs you', () => {
         const questions = createQuestions({ api, computerId: () => 'pc1' });
         await questions.refresh();
         await questions.note('proposal.changed', { proposalId: P1, status: 'approved', runId: RUN });
-        expect(questions.count()).toBe(0);
+        expect(questions.list()).toHaveLength(0);
         api.listQuestions.mockResolvedValue({ outcome: 'ok', questions: [question(P2)] });
         await questions.note('proposal.changed', { proposalId: P2, status: 'pending', runId: RUN });
         expect(questions.list().map((q) => q.proposalId)).toEqual([P2]);
@@ -255,7 +255,7 @@ describe('F11: what needs you', () => {
         const out = await questions.change(P1, 'Say it more warmly.');
         expect(out).toEqual({ outcome: 'ok', relayed: 'sent' });
         expect(api.changeProposal).toHaveBeenCalledWith(P1, 'Say it more warmly.');
-        expect(questions.count()).toBe(0);
+        expect(questions.list()).toHaveLength(0);
         await questions.note('proposal.change', { proposalId: P1, runId: RUN, agentId: SCOUT_ID, words: 'Say it more warmly.' });
         expect(relay).toHaveBeenCalledTimes(1);
         expect(relay).toHaveBeenCalledWith({ runId: RUN, agentId: SCOUT_ID, words: 'Say it more warmly.', name: 'Scout' });
@@ -269,7 +269,7 @@ describe('F11: what needs you', () => {
         await questions.refresh();
         expect(await questions.change(P1, 'Two lines.')).toEqual({ outcome: 'ok', queued: true, runId: 'r-new' });
         expect(relay).not.toHaveBeenCalled();
-        expect(questions.count()).toBe(0);
+        expect(questions.list()).toHaveLength(0);
     });
 
     it('relays words changed elsewhere, to the helper through the lead', async () => {

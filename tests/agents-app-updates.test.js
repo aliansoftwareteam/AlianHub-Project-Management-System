@@ -105,6 +105,5 @@ describe('the sign of life', () => {
         expect(timers.setInterval).toHaveBeenCalledTimes(1);
         heartbeat.stop();
         expect(timers.clearInterval).toHaveBeenCalledWith(1);
-        expect(heartbeat.running()).toBe(false);
     });
 });

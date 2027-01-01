@@ -98,7 +98,7 @@ describe.each(CODES)('asking for work while the workspace says %s', (code) => {
     it('tells it in the talk, for a new job and for a free helper', async () => {
         const jobs = { status: () => ({ phase: 'idle', runId: null, team: null }), say: () => false, steps: () => ({ steps: [] }), paused: () => false, pause: jest.fn(), carryOn: jest.fn() };
         const freeTalk = createFreeTalk({
-            api: { startTalk: async () => refused }, computerId: () => PC, ready: async () => ({ ok: true, bin: 'claude' }), rootFolder: () => dir, startJob: jest.fn(), model: () => null,
+            api: { startTalk: async () => refused }, computerId: () => PC, ready: async () => ({ ok: true, bin: 'claude' }), rootFolder: () => dir, startJob: jest.fn(),
         });
         const talk = createTalk({ jobs, api: { postTalk: jest.fn(async () => ({ outcome: 'ok' })) }, giveTeamJob: async () => refused, freeTalk });
         const last = (teamId) => talk.snapshot(teamId).entries.slice(-1)[0];
@@ -116,7 +116,7 @@ describe.each(CODES)('asking for work while the workspace says %s', (code) => {
         const questions = createQuestions({ api, computerId: () => PC });
         await questions.refresh();
         expect(await questions.change('p1', 'Shorter, please.')).toEqual({ outcome: 'held', key: WaitView.heldWords(code) });
-        expect(questions.count()).toBe(1);
+        expect(questions.list()).toHaveLength(1);
     });
 
     it('tells it under "What do you need done?"', async () => {

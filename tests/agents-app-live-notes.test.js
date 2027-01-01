@@ -89,7 +89,6 @@ describe('live notes', () => {
         live.connect();
         live.disconnect();
         expect(made[0].socket.disconnect).toHaveBeenCalled();
-        expect(live.connected()).toBe(false);
     });
 });
 

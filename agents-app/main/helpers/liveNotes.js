@@ -73,7 +73,7 @@ const createLiveNotes = ({ io, workspace, identity, token, refresh = async () =>
     socket = null;
   };
 
-  return { connect, disconnect, connected: () => Boolean(socket && socket.connected) };
+  return { connect, disconnect };
 };
 
-module.exports = { NOTES, SERVER_EVENT, COMPANY_ROOM, createLiveNotes };
+module.exports = { NOTES, createLiveNotes };

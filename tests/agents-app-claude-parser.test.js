@@ -1,7 +1,7 @@
 /* AlianHub Agents: Claude Code's stream lines become app events, and nothing it prints can crash the app. */
 const fs = require('fs');
 const path = require('path');
-const { createParser, KIND, OUTCOME, classify, resetFromText, fileName } = require('../agents-app/main/claude/parser');
+const { createParser, KIND, OUTCOME, classify, resetFromText } = require('../agents-app/main/claude/parser');
 
 const FIXTURES = path.join(__dirname, '..', 'agents-app', 'test-fixtures');
 
@@ -18,8 +18,7 @@ describe('the stream parser', () => {
         expect(events[0]).toEqual(expect.objectContaining({ type: 'session', sessionId: expect.any(String), version: '2.1.353' }));
         expect(steps.map((s) => s.kind)).toEqual([KIND.WORKING, KIND.READING, KIND.WRITING, KIND.TALKING]);
         expect(steps.every((s) => s.agent === 'lead')).toBe(true);
-        expect(fileName(steps[1].file)).toBe('notes.txt');
-        expect(fileName(steps[2].file)).toBe('coupons.txt');
+        expect([steps[1].file, steps[2].file].map((file) => path.win32.basename(file))).toEqual(['notes.txt', 'coupons.txt']);
         expect(end).toEqual(expect.objectContaining({ outcome: OUTCOME.DONE, text: expect.stringContaining('SPRING10'), usage: { input: 1200, output: 340 } }));
         expect(skipped).toEqual([]);
     });

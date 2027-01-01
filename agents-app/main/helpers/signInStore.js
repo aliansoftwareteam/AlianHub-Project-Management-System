@@ -1,11 +1,11 @@
 const nodeCrypto = require('crypto');
+const { SCHEME } = require('./deepLink');
 const { normaliseWorkspaceAddress } = require('./workspaceAddress');
 
 const TTL_MS = 10 * 60 * 1000;
-const RETURN_SCHEME = 'alianhub-agents';
 
 const signInPageUrl = (workspaceUrl, { challenge, state }) =>
-  `${workspaceUrl}/#/oauth2?code_challenge=${encodeURIComponent(challenge)}&state=${encodeURIComponent(state)}&scheme=${RETURN_SCHEME}`;
+  `${workspaceUrl}/#/oauth2?code_challenge=${encodeURIComponent(challenge)}&state=${encodeURIComponent(state)}&scheme=${SCHEME}`;
 
 /* One browser sign-in at a time. The verifier never leaves the main process; a link is only taken
  * when it carries the state of the sign-in this app started, for the workspace it started it on. */
@@ -55,4 +55,4 @@ const createSignInStore = ({ now = Date.now, ttlMs = TTL_MS, randomBytes = nodeC
   return { begin, receive, take, cancel };
 };
 
-module.exports = { TTL_MS, RETURN_SCHEME, signInPageUrl, createSignInStore };
+module.exports = { TTL_MS, signInPageUrl, createSignInStore };

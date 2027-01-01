@@ -45,13 +45,12 @@ describe('a team as Claude Code sees it', () => {
 
     it('names each pass only as ${AH_PASS_…} and gives each helper only its own AlianHub server', () => {
         const planned = team.planTeam({ passes });
-        const agents = team.helperAgents(planned, MCP, { model: 'haiku' });
+        const agents = team.helperAgents(planned, MCP);
         const text = JSON.stringify(agents);
         [LEAD, RESEARCHER, WRITER].forEach((secret) => expect(text).not.toContain(secret));
         expect(agents.researcher.mcpServers).toEqual([{ ah_researcher: { type: 'http', url: MCP, headers: { Authorization: 'Bearer ${AH_PASS_RESEARCHER}' } } }]);
         expect(agents.researcher.tools).toContain('mcp__ah_researcher');
         expect(agents.researcher.disallowedTools).toEqual(expect.arrayContaining(['Agent', 'mcp__alianhub', 'mcp__ah_writer_bee']));
-        expect(agents.researcher.model).toBe('haiku');
         expect(team.helperPasses(planned)).toEqual({ AH_PASS_RESEARCHER: RESEARCHER, AH_PASS_WRITER_BEE: WRITER });
     });
 

@@ -99,7 +99,7 @@ const createQuestions = ({ api, computerId, relay = () => 'ended', onChange = ()
     changed();
   };
 
-  return { refresh, answer, change, note, clear, snapshot, list: () => list.slice(), count: () => list.length };
+  return { refresh, answer, change, note, clear, snapshot, list: () => list.slice() };
 };
 
 module.exports = { WORDS_MAX, createQuestions };

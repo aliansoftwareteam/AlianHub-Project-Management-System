@@ -133,4 +133,4 @@ const createCloseUp = ({ now = Date.now, nameOf = (key) => key } = {}) => {
   return { reset, line, step, view, taskIdOf, markStopped, runId: () => runId };
 };
 
-module.exports = { createCloseUp, stepWords };
+module.exports = { createCloseUp };

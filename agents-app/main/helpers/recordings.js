@@ -105,7 +105,7 @@ const createRecordings = ({ dir, fs = nodeFs, now = Date.now }) => {
     try { fs.unlinkSync(path.join(dir, name)); } catch {}
   });
 
-  return { save, get, list, prune, deleteAll, jobFile, jobFolder, dir };
+  return { save, get, list, prune, deleteAll, jobFile, jobFolder };
 };
 
 module.exports = { KEEP_DAYS, STEPS_MAX, summaryOf, createRecordings };

@@ -30,4 +30,4 @@ const normaliseWorkspaceAddress = (input) => {
   return { ok: true, url: `${parsed.protocol}//${parsed.host}${path}` };
 };
 
-module.exports = { HOSTED_DOMAIN, isLocalHost, normaliseWorkspaceAddress };
+module.exports = { normaliseWorkspaceAddress };

@@ -41,10 +41,6 @@ const createSecretStore = ({ safeStorage, file, fs = nodeFs }) => {
     return { persisted: persist() };
   };
 
-  const setAccessToken = (token) => {
-    accessToken = token || null;
-  };
-
   const restore = () => {
     if (!canPersist()) return null;
     let sealed;
@@ -73,9 +69,7 @@ const createSecretStore = ({ safeStorage, file, fs = nodeFs }) => {
   };
 
   return {
-    canPersist,
     setSession,
-    setAccessToken,
     restore,
     clear,
     accessToken: () => accessToken,

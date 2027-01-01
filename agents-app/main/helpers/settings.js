@@ -45,4 +45,4 @@ const createSettings = ({ file, fs = nodeFs, randomBytes = nodeCrypto.randomByte
   return { load, get, set, ensureInstallId, resetInstallId, all: () => ({ ...values }) };
 };
 
-module.exports = { DEFAULTS, newInstallId, createSettings };
+module.exports = { DEFAULTS, createSettings };
