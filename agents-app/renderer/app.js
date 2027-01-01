@@ -472,7 +472,7 @@
   };
 
   const openAgent = async (id) => {
-    if (editing) closeEdit({ focus: false });
+    if (editing) closeEdit({ keep: true });
     byId('agent-message').hidden = true;
     agentId = id;
     loadedChoices = null;
@@ -542,6 +542,7 @@
   /* Changing an agent goes through AlianHub's own edit, so its rules decide and the change shows there too. */
   const SKILLS_MAX = 20;
   let editing = null;
+  const editDrafts = new Map();
 
   const editedAgent = () => (editing && agentList().find((agent) => String(agent._id) === editing.agentId)) || null;
   const librarySkill = (key) => (editing && editing.library.find((skill) => skill.key === key)) || null;
@@ -614,14 +615,16 @@
     if (!agent || !agent.mayEdit) return;
     const id = agentId;
     const named = agent.skills || [];
-    editing = { agentId: id, phase: 'loading', library: [], rights: rightsOf(null), namedKeys: new Set(named.map((skill) => skill.key)), on: new Set(skillsOn(agent).map((skill) => skill.key)) };
+    const start = { name: agent.name || '', description: agent.description || '', on: skillsOn(agent).map((skill) => skill.key) };
+    const now = { ...start, ...editDrafts.get(id) };
+    editing = { agentId: id, phase: 'loading', library: [], rights: rightsOf(null), namedKeys: new Set(named.map((skill) => skill.key)), start, on: new Set(now.on) };
     byId('choices-part').hidden = true;
     byId('agent-edit-form').hidden = false;
     byId('agent-message').hidden = true;
     byId('agent-edit-message').hidden = true;
     byId('agent-edit-title').textContent = t('agent.editTitle', { name: agent.name || '' });
-    byId('agent-edit-name').value = agent.name || '';
-    byId('agent-edit-description').value = agent.description || '';
+    byId('agent-edit-name').value = now.name;
+    byId('agent-edit-description').value = now.description;
     renderDescriptionCount();
     renderEditSkills();
     renderAgentHero();
@@ -644,18 +647,27 @@
     renderEditSkills(active && byId('agent-edit-skills').contains(active) ? active.getAttribute('data-skill') : null);
   };
 
-  const closeEdit = ({ focus = true } = {}) => {
+  const sameKeys = (a, b) => [...a].sort().join('\n') === [...b].sort().join('\n');
+
+  /* Only what the person changed is kept, so the rest still follows AlianHub. */
+  const changedInEdit = () => {
+    const { start, on } = editing;
+    const now = { name: byId('agent-edit-name').value, description: byId('agent-edit-description').value, on: [...on] };
+    return Object.fromEntries(Object.entries(now).filter(([part, value]) => (part === 'on' ? !sameKeys(value, start.on) : value !== start[part])));
+  };
+
+  const closeEdit = ({ keep = false } = {}) => {
+    if (keep) editDrafts.set(editing.agentId, changedInEdit());
+    else editDrafts.delete(editing.agentId);
     editing = null;
-    if (skillForm && skillForm.from === 'edit') closeSkillForm({ focus: false });
+    if (skillForm && skillForm.from === 'edit') closeSkillForm({ focus: false, keep });
     byId('agent-edit-form').hidden = true;
     byId('choices-part').hidden = false;
     renderAgentHero();
-    if (focus && !byId('agent-edit').hidden) byId('agent-edit').focus();
+    if (!keep && !byId('agent-edit').hidden) byId('agent-edit').focus();
   };
 
   const skillsToSend = (agent) => Skills.skillsToSend(agent.skills || [], editing.on, editing.phase === 'ok' ? editing.library : null);
-
-  const sameKeys = (a, b) => [...a].sort().join('\n') === [...b].sort().join('\n');
 
   const saveEdit = async () => {
     const agent = editedAgent();
@@ -681,6 +693,7 @@
     say(message, 'agent.saving');
     const saved = await window.agents.updateAgent(id, body);
     byId('agent-edit-save').disabled = false;
+    if (saved && saved.outcome === 'ok') editDrafts.delete(id);
     if (!editing || editing.agentId !== id) return undefined;
     if (saved && saved.outcome === 'ok') {
       let key = 'agent.saved';
@@ -701,9 +714,11 @@
 
   const rulesLimitsNow = () => Object.fromEntries(MasterRules.KINDS.map((kind) => [kind, byId(`rules-limit-${kind}`).value]));
 
+  const rulesEdited = () => MasterRules.changed(rulesKept, byId('rules-words').value, rulesLimitsNow());
+
   const renderRulesForm = () => {
     byId('rules-count').textContent = t('rules.count', { count: byId('rules-words').value.length, max: MasterRules.WORDS_MAX });
-    byId('rules-save').disabled = rulesSaving || !MasterRules.changed(rulesKept, byId('rules-words').value, rulesLimitsNow());
+    byId('rules-save').disabled = rulesSaving || !rulesEdited();
   };
 
   const buildRuleLimits = () => byId('rules-limits').replaceChildren(...MasterRules.KINDS.map((kind) => el('div', { className: 'row' }, [
@@ -718,11 +733,12 @@
   };
 
   const showRules = (rules) => {
-    rulesKept = { words: rules.words, limits: MasterRules.limitsOf(rules.limits) };
     byId('rules-trouble').hidden = true;
     byId('rules-body').hidden = false;
     byId('rules-words').value = rules.words;
     byId('rules-words').readOnly = !rules.mayChange;
+    /* A text field changes line ends, so what it holds now is what an edit is measured against. */
+    rulesKept = { words: byId('rules-words').value.trim(), limits: MasterRules.limitsOf(rules.limits) };
     MasterRules.KINDS.forEach((kind) => {
       const select = byId(`rules-limit-${kind}`);
       select.value = rulesKept.limits[kind];
@@ -734,9 +750,11 @@
     renderRulesForm();
   };
 
+  /* Rules the person is part way through changing stay as they are on screen, also when they started while this was on its way. */
   const loadRules = async () => {
+    if (rulesSaving || rulesEdited()) return;
     const answer = await window.agents.masterRules();
-    if (rulesSaving) return;
+    if (rulesSaving || rulesEdited()) return;
     if (!answer || answer.outcome !== 'ok' || !answer.rules) {
       rulesKept = null;
       byId('rules-body').hidden = true;
@@ -746,8 +764,6 @@
     }
     showRules(answer.rules);
   };
-
-  const rulesEdited = () => MasterRules.changed(rulesKept, byId('rules-words').value, rulesLimitsNow());
 
   const saveRules = async () => {
     const message = byId('rules-message');
@@ -760,7 +776,10 @@
     const saved = await window.agents.saveMasterRules({ words, limits: rulesLimitsNow() });
     rulesSaving = false;
     if (saved && saved.outcome === 'ok' && saved.rules) {
+      const typed = byId('rules-words').value;
       showRules(saved.rules);
+      if (typed !== words) byId('rules-words').value = typed;
+      renderRulesForm();
       return say(message, 'rules.saved');
     }
     renderRulesForm();
@@ -1242,10 +1261,17 @@
   /* What this team can do: the description is the team's own and only its owner sees the team, so it can always be changed. */
   let aboutTeamId = null;
   let aboutEditing = false;
+  const aboutDrafts = new Map();
+
+  const keepAbout = () => {
+    const typed = byId('team-about-field').value;
+    if (typed !== ((aboutTeam() || {}).description || '')) aboutDrafts.set(aboutTeamId, typed);
+  };
 
   const renderTeamAbout = (team) => {
     const id = team ? idOf(team) : null;
     if (id !== aboutTeamId) {
+      if (aboutEditing) keepAbout();
       aboutTeamId = id;
       aboutEditing = false;
       byId('team-about-message').hidden = true;
@@ -1282,13 +1308,14 @@
     const team = aboutTeam();
     if (!team) return;
     aboutEditing = true;
-    byId('team-about-field').value = team.description || '';
+    byId('team-about-field').value = aboutDrafts.has(aboutTeamId) ? aboutDrafts.get(aboutTeamId) : team.description || '';
     byId('team-about-message').hidden = true;
     renderTeamAbout(team);
     byId('team-about-field').focus();
   };
 
   const closeAbout = () => {
+    aboutDrafts.delete(aboutTeamId);
     aboutEditing = false;
     renderTeamAbout(aboutTeam());
     byId('team-about-edit').focus();
@@ -1304,14 +1331,19 @@
       return say(message, 'team.about.long');
     }
     if (description === (team.description || '')) return closeAbout();
+    const id = idOf(team);
     byId('team-about-save').disabled = true;
     say(message, 'team.about.saving');
-    const saved = await window.agents.updateTeam(idOf(team), { description });
+    const answer = await window.agents.updateTeam(id, { description });
     byId('team-about-save').disabled = false;
-    if (!saved || saved.outcome !== 'ok') return say(message, 'team.about.failed');
-    team.description = description;
-    closeAbout();
-    return say(message, 'team.about.saved');
+    const saved = Boolean(answer && answer.outcome === 'ok');
+    if (saved) {
+      team.description = description;
+      aboutDrafts.delete(id);
+    }
+    if (aboutTeamId !== id) return undefined;
+    if (saved) closeAbout();
+    return say(message, saved ? 'team.about.saved' : 'team.about.failed');
   };
 
   const renderTeamPage = () => {
@@ -1334,18 +1366,24 @@
     byId('closeup-face').classList.toggle('stage--still', slow || current.motion === false);
   };
 
-  /* Screen 10: words in, a suggestion out, changed here, and saved only by Save. */
+  /* Words in, a suggestion out, changed here, and saved only by Save. */
   let draft = null;
+  let draftAsk = 0;
+
+  const takeName = (member) => {
+    const name = member.typed.replace(/\s+/g, ' ').trim();
+    if (!name || name.length > 60) return false;
+    Object.assign(member, { name, renaming: false });
+    return true;
+  };
 
   const renameField = (member) => {
-    const field = el('input', { className: 'field', type: 'text', maxlength: '60', 'aria-label': t('newTeam.renameField', { name: member.name }) });
-    field.value = member.name;
+    const field = el('input', { className: 'field', type: 'text', maxlength: '60', 'data-focus': `name-${member.ref}`, 'aria-label': t('newTeam.renameField', { name: member.name }) });
+    field.value = member.typed;
+    field.addEventListener('input', () => { member.typed = field.value; });
     const done = el('button', { className: 'btn btn--small', type: 'button', text: t('newTeam.renameDone') });
     const finish = () => {
-      const name = field.value.replace(/\s+/g, ' ').trim();
-      if (!name || name.length > 60) return say(byId('new-save-message'), 'newTeam.renameEmpty');
-      member.name = name;
-      member.renaming = false;
+      if (!takeName(member)) return say(byId('new-save-message'), 'newTeam.renameEmpty');
       byId('new-save-message').hidden = true;
       renderDraft(`rename-${member.ref}`);
       return undefined;
@@ -1356,7 +1394,6 @@
       event.preventDefault();
       finish();
     });
-    setTimeout(() => field.focus(), 0);
     return el('div', { className: 'draft__edit' }, [field, done]);
   };
 
@@ -1374,8 +1411,8 @@
     else if (isNew) {
       const rename = el('button', { className: 'btn btn--ghost btn--small draft__rename', type: 'button', 'data-focus': `rename-${member.ref}`, 'aria-label': t('newTeam.renameLabel', { name: member.name }), text: t('newTeam.rename') });
       rename.addEventListener('click', () => {
-        member.renaming = true;
-        renderDraft();
+        Object.assign(member, { renaming: true, typed: member.name });
+        renderDraft(`name-${member.ref}`);
       });
       children.push(rename);
     }
@@ -1411,9 +1448,12 @@
       byId('new-words').focus();
       return say(message, 'newTeam.words');
     }
+    draftAsk += 1;
+    const ask = draftAsk;
     say(message, 'newTeam.building');
     byId('new-build').disabled = true;
     const answer = await window.agents.draftTeam(words);
+    if (ask !== draftAsk) return undefined;
     byId('new-build').disabled = false;
     if (!answer || answer.outcome !== 'ok' || !answer.data || !answer.data.lead) {
       return say(message, answer && answer.code === 'words' ? 'newTeam.words' : 'newTeam.draftFailed');
@@ -1429,6 +1469,12 @@
     return undefined;
   };
 
+  const dropDraft = () => {
+    draft = null;
+    ['new-words', 'new-name', 'new-description'].forEach((id) => { byId(id).value = ''; });
+    renderDraft();
+  };
+
   const saveDraft = async () => {
     const name = byId('new-name').value.replace(/\s+/g, ' ').trim();
     const description = byId('new-description').value.trim();
@@ -1442,6 +1488,9 @@
       return say(message, 'newTeam.descriptionLong');
     }
     const members = [draft.lead, ...draft.helpers];
+    const unnamed = members.filter((member) => member.renaming).find((member) => !takeName(member));
+    renderDraft(unnamed ? `name-${unnamed.ref}` : '');
+    if (unnamed) return say(message, 'newTeam.renameEmpty');
     const fromWords = draft.newAgents.map((agent) => {
       const member = members.find((m) => m.newKey === agent.key || m.ref === `new:${agent.key}`);
       return member ? { key: agent.key, name: member.name, description: agent.description || member.description || '' } : null;
@@ -1454,10 +1503,7 @@
     byId('new-save').disabled = false;
     if (saved && saved.outcome === 'ok') {
       const team = (saved.data && saved.data.team) || {};
-      draft = null;
-      byId('new-words').value = '';
-      byId('new-description').value = '';
-      renderDraft();
+      dropDraft();
       message.hidden = true;
       go('agents');
       return say(byId('give-message'), team.waitingForAdmin ? 'newTeam.savedWaiting' : 'newTeam.saved', { name: team.name || name });
@@ -1502,6 +1548,8 @@
   const pickReady = (kind, team) => {
     draft = { name: teamName(team.key), folderName: '', newAgents: [], ...ReadyTeams.draftOf(kind, team, { ownLine }) };
     draft.autoAbout = readyAbout();
+    draftAsk += 1;
+    byId('new-build').disabled = false;
     byId('new-name').value = draft.name;
     byId('new-description').value = draft.autoAbout;
     byId('new-message').hidden = true;
@@ -2374,7 +2422,7 @@
   };
 
   const pickSkill = (key) => {
-    if (skillForm && skillForm.from === 'page') skillForm = null;
+    if (skillForm && skillForm.from === 'page') closeSkillForm({ focus: false, keep: true });
     skillPick = key;
     skillNote = null;
     skillAsking = null;
@@ -2831,7 +2879,7 @@
   };
 
   const bringIn = (form, skill) => {
-    const was = Object.fromEntries(Skills.PARTS.map((part) => [part, byId(`skill-form-${part}`).value]));
+    const was = skillValues();
     const next = { name: String(skill.name || ''), description: String(skill.description || ''), instructions: String(skill.instructions || '') };
     const before = Skills.partsOf(was);
     const after = Skills.partsOf(next);
@@ -2882,17 +2930,26 @@
     byId(form.brought ? 'skill-form-claude-again' : 'skill-form-claude-choose').focus();
   };
 
+  const skillDrafts = new Map();
+
+  const skillValues = () => Object.fromEntries(Skills.PARTS.map((part) => [part, byId(`skill-form-${part}`).value]));
+
+  /* Both pages use the same form, so only one is open at a time; the other's words wait in `skillDrafts`. */
   const openSkillForm = ({ from, skill = null }) => {
+    if (skillForm && skillForm.saving) return;
+    closeSkillForm({ focus: false, keep: true });
     const before = skill ? Skills.partsOf(skill) : null;
+    const place = `${from}:${from === 'edit' ? editing.agentId : (skill || {}).key || ''}`;
+    const kept = skillDrafts.get(place) || { values: before || {}, brought: null };
     skillAsking = null;
     skillNote = null;
     byId('skills-message').hidden = true;
     skillForm = {
-      from, key: skill ? skill.key : null, name: skill ? skill.name || skill.key : '', before, wasLive: Boolean(skill) && !Skills.WAITING.includes(Skills.stateOf(skill)), errors: {}, saving: false,
-      brought: null, chooser: null, chooserNode: null,
+      from, place, key: skill ? skill.key : null, name: skill ? skill.name || skill.key : '', before, wasLive: Boolean(skill) && !Skills.WAITING.includes(Skills.stateOf(skill)), errors: {}, saving: false,
+      brought: kept.brought, chooser: null, chooserNode: null,
     };
     const host = from === 'edit' ? byId('agent-skill-form') : byId('skills-detail');
-    host.replaceChildren(skillFormNode(before || {}));
+    host.replaceChildren(skillFormNode(kept.values));
     host.scrollTop = 0;
     Skills.PARTS.forEach(paintSkillPart);
     if (from === 'edit') {
@@ -2902,9 +2959,12 @@
     byId('skill-form-title').focus();
   };
 
-  const closeSkillForm = ({ focus = true } = {}) => {
+  const closeSkillForm = ({ focus = true, keep = false } = {}) => {
     const form = skillForm;
     if (!form) return;
+    const values = skillValues();
+    if (keep && !Skills.sameParts(form.before, values)) skillDrafts.set(form.place, { values, brought: form.brought });
+    else skillDrafts.delete(form.place);
     skillForm = null;
     if (form.from === 'edit') {
       byId('agent-skill-form').replaceChildren();
@@ -2914,6 +2974,7 @@
       if (focus) byId('agent-edit-new-skill').focus();
       return;
     }
+    byId('skills-detail').replaceChildren();
     renderSkills();
     byId('skills-detail').scrollTop = 0;
     if (focus) byId(form.key ? 'skill-change' : 'skills-new').focus();
@@ -2952,7 +3013,7 @@
     const form = skillForm;
     if (!form || form.saving) return undefined;
     const message = byId('skill-form-message');
-    const values = Object.fromEntries(Skills.PARTS.map((part) => [part, byId(`skill-form-${part}`).value]));
+    const values = skillValues();
     form.errors = Skills.formErrors(values);
     Skills.PARTS.forEach(paintSkillPart);
     const missing = Skills.PARTS.find((part) => form.errors[part]);
@@ -2967,6 +3028,7 @@
     byId('skill-form-save').disabled = true;
     say(message, 'skills.form.saving');
     const saved = form.key ? await window.agents.updateSkill(form.key, body) : await window.agents.createSkill(body);
+    if (saved && saved.outcome === 'ok') skillDrafts.delete(form.place);
     if (skillForm !== form) return undefined;
     if (saved && saved.outcome === 'ok' && saved.skill) {
       if (form.from === 'edit') return newSkillInEdit(saved, body);
@@ -2976,7 +3038,7 @@
       closeSkillForm({ focus: false });
       skillNote = { key: savedWords(form, saved), params: { skill: saved.skill.name } };
       renderSkills();
-      byId('skill-title').focus();
+      if (view === 'skills') byId('skill-title').focus();
       return undefined;
     }
     form.saving = false;
@@ -3013,7 +3075,6 @@
     if (next !== 'team' && live && live.replay) stopReplay();
     const before = view;
     view = next;
-    if (skillForm && skillForm.from !== { agent: 'edit', skills: 'page' }[next]) closeSkillForm({ focus: false });
     if (before !== next) cards.clear();
     byId('view-welcome').hidden = next !== 'welcome';
     byId('view-connect').hidden = next !== 'connect';
@@ -3051,11 +3112,34 @@
     if (heading) byId(heading).focus();
   };
 
+  let keptFor = null;
+
+  const forgetDrafts = () => {
+    [questionUi, editDrafts, aboutDrafts, tellDrafts, choicesNotSaved, skillDrafts].forEach((kept) => kept.clear());
+    ['give-text', 'talk-text', 'closeup-tell'].forEach((id) => { byId(id).value = ''; });
+    if (editing) closeEdit();
+    aboutEditing = false;
+    closeSkillForm({ focus: false });
+    dropDraft();
+    pages.forgetDrafts();
+    rulesKept = null;
+    byId('rules-body').hidden = true;
+  };
+
+  /* Words kept for one workspace never show up, and are never saved, in another. */
+  const followWorkspace = ({ phase, workspace, workspaceName }) => {
+    if (phase !== 'connected') return;
+    const now = JSON.stringify([workspace, workspaceName]);
+    if (keptFor && keptFor !== now) forgetDrafts();
+    keptFor = now;
+  };
+
   const render = (state) => {
     const previousPhase = current && current.phase;
     const previousStep = current && current.setupStep;
     const heldBefore = current && WaitView.heldWords(current.jobs && current.jobs.trouble);
     current = state;
+    followWorkspace(state);
     if (heldBefore && heldBefore !== WaitView.heldWords(state.jobs && state.jobs.trouble) && byId('give-message').textContent === t(heldBefore)) say(byId('give-message'));
     document.body.classList.toggle('motion-off', state.motion === false);
     const forced = setupView(state);
@@ -3336,6 +3420,7 @@
     });
     on('sign-out-yes', () => {
       askingSignOut = false;
+      forgetDrafts();
       window.agents.signOut(byId('sign-out-delete').checked);
     });
 
@@ -3376,7 +3461,7 @@
       go(page);
     });
     window.agents.onMasterRulesChanged(() => {
-      if (view === 'settings' && !rulesSaving && !rulesEdited()) loadRules();
+      if (view === 'settings') loadRules();
     });
     window.agents.onSkillsChanged(() => {
       if (view === 'skills' && !(skillForm && skillForm.saving)) loadSkills();

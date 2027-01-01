@@ -126,6 +126,7 @@
     const { t, el, byId, avatarNode, go } = ctx;
     const agents = () => window.agents;
     let result = null;
+    const lessonDrafts = new Map();
     let today = null;
     let dayPick = null;
 
@@ -158,8 +159,10 @@
         if (lesson.canDelete) {
           const forget = el('button', { className: 'btn btn--ghost btn--small', type: 'button', 'aria-label': t('result.forgetLabel', { text: lesson.text || '' }), text: t('result.forget') });
           forget.addEventListener('click', async () => {
+            const { runId } = result;
             forget.disabled = true;
-            const res = await agents().deleteLesson(result.runId, String(lesson._id));
+            const res = await agents().deleteLesson(runId, String(lesson._id));
+            if (result.runId !== runId) return;
             const outcome = res && res.outcome;
             if (outcome === 'ok' || outcome === 'gone') {
               result.lessons = result.lessons.filter((l) => l._id !== lesson._id);
@@ -273,10 +276,12 @@
     };
 
     const openResult = (runId) => {
+      const field = byId('teach-text');
+      if (result) lessonDrafts.set(result.runId, field.value);
       result = { runId: String(runId), phase: 'loading' };
+      field.value = lessonDrafts.get(result.runId) || '';
       say(byId('teach-message'), null);
       say(byId('result-message'), null);
-      byId('teach-text').value = '';
       go('result');
       renderResult();
       return loadResult();
@@ -285,18 +290,25 @@
     const teach = async () => {
       if (!result || result.phase !== 'ok') return;
       const field = byId('teach-text');
-      const text = field.value.replace(/\s+/g, ' ').trim();
+      const typed = field.value;
+      const text = typed.replace(/\s+/g, ' ').trim();
       if (!text || text.length > 500) {
         say(byId('teach-message'), 'result.errors.text');
         field.focus();
         return;
       }
+      const { runId } = result;
       byId('teach-save').disabled = true;
-      const res = await agents().addLesson(result.runId, text, byId('teach-team').checked);
+      const res = await agents().addLesson(runId, text, byId('teach-team').checked);
       byId('teach-save').disabled = false;
-      if (res && res.outcome === 'ok' && res.lesson) {
+      const saved = Boolean(res && res.outcome === 'ok' && res.lesson);
+      if (result.runId !== runId) {
+        if (saved && lessonDrafts.get(runId) === typed) lessonDrafts.delete(runId);
+        return;
+      }
+      if (saved) {
         result.lessons = [...result.lessons, res.lesson];
-        field.value = '';
+        if (field.value === typed) field.value = '';
         renderLessons();
         say(byId('teach-message'), 'result.saved');
         return;
@@ -481,7 +493,12 @@
       });
     };
 
-    return { openResult, renderResult, loadToday, renderToday, renderWakeUps, wire, resultRunId: () => (result ? result.runId : null) };
+    const forgetDrafts = () => {
+      lessonDrafts.clear();
+      byId('teach-text').value = '';
+    };
+
+    return { openResult, renderResult, loadToday, renderToday, renderWakeUps, wire, forgetDrafts, resultRunId: () => (result ? result.runId : null) };
   };
 
   return { todayModel, resultModel, localJobsOn, quietArc, clockPoint, dateKey, WAKE_UPS, create, DAY_MS };

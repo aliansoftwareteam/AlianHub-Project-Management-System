@@ -275,6 +275,22 @@ describe('New team in the window', () => {
         expect(cards()).toHaveLength(2);
     });
 
+    it('keeps the team picked from a card when a suggestion asked for before it comes late', async () => {
+        let suggest;
+        const { ui, open, pick, members } = await openApp({ draftTeam: () => new Promise((resolve) => { suggest = resolve; }) });
+        await open();
+        ui.byId('new-words').value = 'A team for client mail';
+        ui.submit('new-form');
+        await ui.settle();
+        await pick('Support');
+        ui.byId('new-name').value = 'Help desk';
+        expect(ui.byId('new-build').disabled).toBe(false);
+        suggest({ outcome: 'ok', data: { name: 'Client mail', folderName: '', lead: { ref: 'new:planner', newKey: 'planner', name: 'Planner', existing: false }, helpers: [], newAgents: [{ key: 'planner', name: 'Planner' }] } });
+        await ui.settle();
+        expect(ui.byId('new-name').value).toBe('Help desk');
+        expect(members()).toEqual(['Sam', 'Support Agent']);
+    });
+
     it('shows none of it for a team built from your own words', async () => {
         const words = { name: 'Client mail', description: 'Answers client mail.', folderName: '', lead: { ref: 'new:planner', newKey: 'planner', name: 'Planner', existing: false }, helpers: [{ ref: 'new:writer', newKey: 'writer', name: 'Writer', existing: false }], newAgents: [{ key: 'planner', name: 'Planner', description: 'Plans.' }, { key: 'writer', name: 'Writer', description: 'Writes.' }] };
         const { ui, calls, open, pick } = await openApp({ draftTeam: async () => ({ outcome: 'ok', data: words }) });
