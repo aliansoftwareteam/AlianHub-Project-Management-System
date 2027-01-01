@@ -457,9 +457,10 @@ exports.resolveToken = async (companyId, rawToken) => {
             }
         }
         const runPasses = require('../Agents/runPasses');
-        if (runPasses.isRunPass(doc) && !(await runPasses.stillValid(companyId, doc))) return { token: null, refusal: runPasses.ENDED };
+        const held = runPasses.isRunPass(doc) ? await runPasses.inUse(companyId, doc) : { token: doc };
+        if (held.refusal) return { token: null, refusal: held.refusal };
         recordLastUsed(companyId, doc, now);
-        return { token: doc, refusal: null };
+        return { token: held.token, refusal: null };
     } catch (error) {
         logger.error(`ERROR in verify api token: ${error.message}`);
         return { token: null, refusal: null };

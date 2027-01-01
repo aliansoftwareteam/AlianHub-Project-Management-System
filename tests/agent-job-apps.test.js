@@ -31,6 +31,7 @@ jest.mock('../Modules/Agents/engine/safeFetch', () => ({
 
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { dbCollections } = require('../Config/collections');
 const store = require('../Config/secrets');
 const { safeFetch } = require('../Modules/Agents/engine/safeFetch');
 const server = require('../Modules/Mcp/server');
@@ -219,9 +220,9 @@ describe('a read through a job\'s pass', () => {
         expect(app.calls).toEqual([]);
     });
 
-    it('is refused for a pass made before the agent was given the app', async () => {
+    it('is refused for a pass without the grants', async () => {
         give(SEARCH);
-        expect(await callTool(nameOf(SEARCH), { query: 'bank' }, pass([]))).toMatchObject({ code: 'no_grant', error: expect.stringMatching(/Its next job can/) });
+        expect(await callTool(nameOf(SEARCH), { query: 'bank' }, pass([]))).toMatchObject({ code: 'no_grant', error: expect.stringMatching(/may not use connected apps/) });
         expect(app.calls).toEqual([]);
     });
 });
@@ -254,6 +255,13 @@ describe('a change through a job\'s pass', () => {
         expect(JSON.stringify(await callTool(nameOf(draftKey), { title: 'Plan' }))).toMatch(/may never save drafts/);
         expect(filed()).toHaveLength(1);
         expect(app.calls).toEqual([]);
+    });
+
+    it('is refused, and not filed, where the workspace\'s master rules let no agent send: no yes would lift that', async () => {
+        give(CREATE);
+        mockDb.seed(dbCollections.COMPANIES, { _id: C, agentPolicy: { masterRules: { limits: { send: 'never' } } } });
+        expect(JSON.stringify(await callTool(nameOf(CREATE), { title: 'Plan', body: 'Draft' }))).toMatch(/Writer may never send anything: the workspace's master rules say/);
+        expect(filed()).toEqual([]);
     });
 
     it('is refused for an app change its agent was not given', async () => {

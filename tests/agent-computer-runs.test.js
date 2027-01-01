@@ -32,6 +32,7 @@ const actionChoices = require('../Modules/Agents/actionChoices');
 const ctrl = require('../Modules/Agents/computersController');
 const apiTokens = require('../Modules/ApiTokens/controller');
 const { relay } = require('../socket/controller/agentSocket');
+const expressRequest = require('./fixtures/expressRequest');
 
 const CID = '6f00000000000000000000c1';
 const ANNA = '6f0000000000000000000003';
@@ -50,7 +51,7 @@ const res = () => {
     r.set = (k, v) => { r.headers[k] = v; return r; };
     return r;
 };
-const req = (uid, over = {}) => ({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
+const req = (uid, over = {}) => expressRequest({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
 const call = async (handler, request) => { const r = res(); await handler(request, r); return r; };
 const runRows = () => mockDb.store[SCHEMA_TYPE.AGENT_RUNS] || [];
 const tokenRows = () => mockDb.store[SCHEMA_TYPE.API_TOKENS] || [];
@@ -440,6 +441,34 @@ describe('a pass at the door', () => {
         const { run, token } = await passFor();
         runRows().find((r) => String(r._id) === String(run._id)).agentId = OTHER_AGENT;
         expect((await apiTokens.resolveToken(CID, token)).token).toBeNull();
+    });
+
+    it.each([
+        ['paused', { paused: true }, /is paused/],
+        ['deleted', { deletedStatusKey: 1 }, /was deleted/],
+        ['waiting for approval', { approval: { state: 'pending' } }, /not approved/],
+        ['refused approval', { approval: { state: 'declined' } }, /not approved/],
+    ])('is refused while its agent is %s, and told why', async (_how, change, words) => {
+        const { token } = await passFor();
+        const agent = mockDb.store[SCHEMA_TYPE.AGENTS].find((row) => String(row._id) === AGENT_ID);
+        const before = { ...agent };
+        Object.assign(agent, change);
+        expect(await apiTokens.resolveToken(CID, token)).toEqual({ token: null, refusal: expect.stringMatching(words) });
+        Object.keys(change).forEach((key) => { agent[key] = before[key]; });
+        expect((await apiTokens.resolveToken(CID, token)).token).toMatchObject({ agentId: AGENT_ID });
+    });
+
+    it('reaches the projects, actions and apps its agent is given now', async () => {
+        const { token } = await passFor();
+        const reached = async () => {
+            const { projectIds, allowedActions, grants } = (await apiTokens.resolveToken(CID, token)).token;
+            return { projectIds, allowedActions, grants };
+        };
+        expect(await reached()).toEqual({ projectIds: ['6f0000000000000000000b01'], allowedActions: ['task.get', 'task.comment'], grants: [] });
+        Object.assign(mockDb.store[SCHEMA_TYPE.AGENTS].find((row) => String(row._id) === AGENT_ID), {
+            projectIds: ['6f0000000000000000000b02'], allowedActions: ['task.get'], connectors: [{ provider: 'notes', tools: ['notes.search'] }],
+        });
+        expect(await reached()).toEqual({ projectIds: ['6f0000000000000000000b02'], allowedActions: ['task.get'], grants: ['connectors:read', 'connectors:write'] });
     });
 
     it('stays out of the person\'s token list', async () => {

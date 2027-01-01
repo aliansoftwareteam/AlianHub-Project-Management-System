@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { isExpired, hasScope } = require('../ApiTokens/helpers/apiTokenRules');
-const { RUN_PASS_KIND } = require('../Agents/runPasses');
+const { RUN_PASS_KIND, isRunPass, withReachOf } = require('../Agents/runPasses');
 const registry = require('../Agents/registry');
 const { holderMayInEach } = require('./propose');
 const visibility = require('./visibility');
@@ -72,15 +72,16 @@ const liveToken = async (companyId, tokenId) => {
 };
 
 /* A job's pass is taken back when its run ends, yet what the job asked for still waits for the person's answer: the
- * pass that filed it counts while it has not expired and its agent is still there. */
+ * pass that filed it counts, however old, while its agent is still there, and reaches what that agent may reach now. */
 const filerToken = async (companyId, tokenId) => {
     const live = await liveToken(companyId, tokenId);
-    if (live || !OBJECT_ID.test(String(tokenId || ''))) return live;
-    const pass = await MongoDbCrudOpration(companyId, {
+    if ((live && !isRunPass(live)) || !OBJECT_ID.test(String(tokenId || ''))) return live;
+    const pass = live || await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.API_TOKENS, data: [{ _id: new mongoose.Types.ObjectId(String(tokenId)), kind: RUN_PASS_KIND }],
     }, 'findOne');
-    if (!pass || !pass.runId || !pass.agentId || isExpired(pass)) return null;
-    return (await require('../Agents/runs').getAgent(companyId, pass.agentId)) ? pass : null;
+    if (!pass || !pass.runId || !pass.agentId) return null;
+    const agent = await require('../Agents/runs').getAgent(companyId, pass.agentId);
+    return agent ? withReachOf(pass, agent) : null;
 };
 
 const tokenFiler = async (companyId, p, changes) => {
