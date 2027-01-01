@@ -67,7 +67,6 @@
     if (left > 0) slowTimer = setTimeout(() => render(state), left + 50);
   };
 
-  /* Screen 15. */
   const renderTray = () => {
     let title = t('small.idle');
     if (state.phase !== 'connected') title = t('small.signedOut');
@@ -102,12 +101,16 @@
     byId('tray-needs-text').textContent = needsWords(count);
     byId('tray-line').textContent = state.note || state.line || '';
     const connected = state.phase === 'connected';
-    byId('tray-pause').hidden = state.paused || !connected;
-    byId('tray-carry-on').hidden = !state.paused || !connected;
+    const pause = byId('tray-pause');
+    const carryOn = byId('tray-carry-on');
+    const focused = document.activeElement;
+    pause.hidden = state.paused || !connected;
+    carryOn.hidden = !state.paused || !connected;
+    if (focused === pause && !carryOn.hidden) carryOn.focus();
+    if (focused === carryOn && !pause.hidden) pause.focus();
     byId('tray-form').hidden = !connected;
   };
 
-  /* Screen 16. */
   const renderAsk = () => {
     const keys = state.shortcut && state.shortcut.ok && state.shortcut.accelerator;
     byId('ask-foot').textContent = keys ? t('small.footnote', { keys: keysWords(state.shortcut.accelerator) }) : t('small.footnoteNone');
@@ -128,7 +131,6 @@
     byId('ask-pause').textContent = t(state.paused ? 'small.carryOn' : 'small.pause');
   };
 
-  /* Screen 17. */
   const renderPopup = async () => {
     const question = await window.small.question(proposalId);
     if (!question) {
@@ -167,42 +169,52 @@
     else replyNode.textContent = answer.text || t(answer.key, answer.params || {});
   };
 
-  const outcomeWords = (outcome) => ({
-    empty: 'talk.empty', tooLong: 'talk.tooLong', refused: 'small.signedOut', failed: 'talk.app.giveFailed',
-  }[outcome]);
+  /* A call that breaks counts as one that failed, so nothing stays locked behind it. */
+  const tried = async (call) => {
+    try {
+      return await call();
+    } catch {
+      return null;
+    }
+  };
 
-  const ask = async (field, node, teamId) => {
+  const NOT_TAKEN = ['empty', 'tooLong', 'refused', 'failed', 'noJob'];
+  const ASK_WORDS = { empty: 'talk.empty', tooLong: 'talk.tooLong', refused: 'small.signedOut', failed: 'talk.app.giveFailed' };
+
+  /* The form is locked until the words are sent, and its field is free at once for the next ones. */
+  const ask = async (teamId = null) => {
+    const field = byId(`${kind}-text`);
+    const button = byId(`${kind}-send`);
     const text = field.value;
-    replyNode = node;
+    if (button.disabled) return;
+    button.disabled = true;
+    field.value = '';
+    replyNode = byId(`${kind}-reply`);
     sentAt = Date.now() - 1;
-    node.textContent = '';
-    const res = await window.small.ask(text, teamId);
-    const words = (res && res.key) || outcomeWords(res && res.outcome);
-    if (words) node.textContent = t(words);
-    else field.value = '';
+    replyNode.textContent = '';
+    const res = (await tried(() => window.small.ask(text, teamId))) || { outcome: 'failed' };
+    button.disabled = false;
+    if (NOT_TAKEN.includes(res.outcome)) field.value = [text, field.value].filter(Boolean).join(' ');
+    const words = res.key || ASK_WORDS[res.outcome];
+    if (words) replyNode.textContent = t(words);
+    if (!document.activeElement || document.activeElement === document.body) field.focus();
   };
 
   const wireTray = () => {
     byId('tray-form').addEventListener('submit', (event) => {
       event.preventDefault();
-      ask(byId('tray-text'), byId('tray-reply'), null);
+      ask();
     });
     byId('tray-needs').addEventListener('click', () => window.small.open('needs'));
     byId('tray-open').addEventListener('click', () => window.small.open('team'));
-    byId('tray-pause').addEventListener('click', async () => {
-      await window.small.pause();
-      byId('tray-carry-on').focus();
-    });
-    byId('tray-carry-on').addEventListener('click', async () => {
-      await window.small.carryOn();
-      byId('tray-pause').focus();
-    });
+    byId('tray-pause').addEventListener('click', () => window.small.pause());
+    byId('tray-carry-on').addEventListener('click', () => window.small.carryOn());
   };
 
   const wireAsk = () => {
     byId('ask-form').addEventListener('submit', (event) => {
       event.preventDefault();
-      ask(byId('ask-text'), byId('ask-reply'), byId('ask-to-row').hidden ? null : byId('ask-to').value);
+      ask(byId('ask-to-row').hidden ? null : byId('ask-to').value);
     });
     byId('ask-needs').addEventListener('click', () => window.small.open('needs'));
     byId('ask-everyone').addEventListener('click', async () => {
@@ -218,26 +230,49 @@
     });
   };
 
+  const REST_MS = 1000;
+  const POPUP_BUTTONS = ['popup-yes', 'popup-change', 'popup-no', 'popup-later', 'popup-look', 'popup-change-send'];
+
   const wirePopup = () => {
+    let resting = 0;
+    let sending = false;
     const say = (key) => { byId('popup-message').textContent = key ? t(key) : ''; };
-    const busy = (on) => document.querySelectorAll('#popup-actions button').forEach((b) => { b.disabled = on; });
-    const answered = (res) => {
-      const outcome = res && res.outcome;
-      if (outcome === 'ok' || outcome === 'taken' || outcome === 'gone') {
-        if (outcome !== 'ok') say('small.gone');
-        return window.small.hide();
-      }
-      busy(false);
-      return say(outcome === 'refused' ? 'needs.notAllowed' : 'needs.failedAnswer');
+    const paint = () => POPUP_BUTTONS.forEach((id) => { byId(id).disabled = Boolean(resting) || sending; });
+
+    /* A pop-up opens where the last one stood, so for a moment it takes no press that was meant for that one. */
+    const rest = () => {
+      clearTimeout(resting);
+      resting = setTimeout(() => {
+        resting = 0;
+        paint();
+      }, REST_MS);
+      paint();
     };
-    byId('popup-yes').addEventListener('click', async () => {
-      busy(true);
-      answered(await window.small.answer(proposalId, true));
-    });
-    byId('popup-no').addEventListener('click', async () => {
-      busy(true);
-      answered(await window.small.answer(proposalId, false));
-    });
+
+    const failedWords = (res) => {
+      if (res.outcome !== 'refused') return res.key || 'needs.failedAnswer';
+      return res.code === 'words' ? 'needs.wordsEmpty' : 'needs.notAllowed';
+    };
+
+    const send = async (call) => {
+      if (resting || sending) return;
+      const pressed = document.activeElement;
+      sending = true;
+      paint();
+      const res = (await tried(call)) || {};
+      if (['ok', 'taken', 'gone'].includes(res.outcome)) {
+        if (res.outcome !== 'ok') say('small.gone');
+        window.small.hide();
+        return;
+      }
+      sending = false;
+      paint();
+      say(failedWords(res));
+      if (pressed) pressed.focus();
+    };
+
+    byId('popup-yes').addEventListener('click', () => send(() => window.small.answer(proposalId, true)));
+    byId('popup-no').addEventListener('click', () => send(() => window.small.answer(proposalId, false)));
     byId('popup-later').addEventListener('click', () => window.small.hide());
     byId('popup-look').addEventListener('click', () => window.small.open('needs'));
     byId('popup-change').addEventListener('click', () => {
@@ -246,7 +281,7 @@
       byId('popup-change').setAttribute('aria-expanded', String(!form.hidden));
       if (!form.hidden) byId('popup-words').focus();
     });
-    byId('popup-change-form').addEventListener('submit', async (event) => {
+    byId('popup-change-form').addEventListener('submit', (event) => {
       event.preventDefault();
       const words = byId('popup-words').value.trim();
       if (!words) {
@@ -254,9 +289,12 @@
         byId('popup-words').focus();
         return;
       }
-      busy(true);
-      answered(await window.small.change(proposalId, words));
+      send(() => window.small.change(proposalId, words));
     });
+    window.addEventListener('focus', () => {
+      if (resting) rest();
+    });
+    return rest;
   };
 
   const start = async () => {
@@ -271,9 +309,11 @@
     if (kind === 'tray') wireTray();
     if (kind === 'ask') wireAsk();
     if (kind === 'popup') {
-      wirePopup();
+      const rest = wirePopup();
+      rest();
       state = await window.small.state();
       await renderPopup();
+      rest();
       byId('popup-title').focus();
     }
     window.small.onState(render);

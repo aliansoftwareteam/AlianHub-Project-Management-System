@@ -19,7 +19,7 @@
     <form class="small-row" id="tray-form" novalidate>
       <label class="sr-only" for="tray-text" data-i18n="small.askLabel"></label>
       <input class="field" id="tray-text" type="text" maxlength="4000" autocomplete="off" data-i18n-placeholder="small.askPlaceholder" aria-describedby="tray-reply">
-      <button class="btn send" type="submit" data-i18n="small.send"></button>
+      <button class="btn send" type="submit" id="tray-send" data-i18n="small.send"></button>
     </form>
     <p class="small-tray__line" id="tray-line"></p>
     <div class="small-reply" id="tray-reply" role="status"></div>
@@ -38,7 +38,7 @@
     <form class="small-ask__form" id="ask-form" novalidate>
       <label class="sr-only" for="ask-text" data-i18n="small.askLabel"></label>
       <input class="field small-ask__field" id="ask-text" type="text" maxlength="4000" autocomplete="off" data-i18n-placeholder="small.askPlaceholder" aria-describedby="ask-reply">
-      <button class="btn btn--primary" type="submit" data-i18n="small.ask"></button>
+      <button class="btn btn--primary" type="submit" id="ask-send" data-i18n="small.ask"></button>
     </form>
     <div class="small-ask__to" id="ask-to-row" hidden>
       <label class="small-ask__to-label" for="ask-to" data-i18n="small.askTo"></label>
@@ -72,7 +72,7 @@
     <form class="small-row" id="popup-change-form" novalidate hidden>
       <label class="sr-only" for="popup-words" data-i18n="small.changeLabel"></label>
       <input class="field" id="popup-words" type="text" maxlength="2000" autocomplete="off" data-i18n-placeholder="small.changeLabel" aria-describedby="popup-message">
-      <button class="btn" type="submit" data-i18n="small.changeSend"></button>
+      <button class="btn" type="submit" id="popup-change-send" data-i18n="small.changeSend"></button>
     </form>
     <button class="link small-popup__look" type="button" id="popup-look" data-i18n="small.look"></button>
     <p class="message" id="popup-message" role="status"></p>

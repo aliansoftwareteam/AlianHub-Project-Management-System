@@ -93,9 +93,14 @@
     const renderTryOut = (state) => {
       const run = (state && state.tryOut) || { phase: 'idle', steps: [] };
       const working = run.phase === 'working';
-      byId('tryout-start').hidden = working;
-      byId('tryout-start').textContent = t(run.phase === 'idle' ? 'tryOut.start' : 'tryOut.again');
-      byId('tryout-stop').hidden = !working;
+      const start = byId('tryout-start');
+      const stop = byId('tryout-stop');
+      const focused = document.activeElement;
+      start.hidden = working;
+      start.textContent = t(run.phase === 'idle' ? 'tryOut.start' : 'tryOut.again');
+      stop.hidden = !working;
+      if (focused === start && working) stop.focus();
+      if (focused === stop && !working) start.focus();
       byId('tryout-folder').hidden = run.phase !== 'done';
       const now = byId('tryout-now');
       now.hidden = !working;
@@ -193,14 +198,8 @@
     const wire = () => {
       byId('welcome-button').addEventListener('click', () => nextWelcome());
       byId('connect-folder-use').addEventListener('click', () => agents().useFolder());
-      byId('tryout-start').addEventListener('click', () => {
-        agents().tryOut();
-        byId('tryout-stop').focus();
-      });
-      byId('tryout-stop').addEventListener('click', async () => {
-        await agents().stopTryOut();
-        byId('tryout-start').focus();
-      });
+      byId('tryout-start').addEventListener('click', () => agents().tryOut());
+      byId('tryout-stop').addEventListener('click', () => agents().stopTryOut());
       byId('tryout-folder').addEventListener('click', () => agents().openTryOutFolder());
       document.querySelectorAll('[data-pref]').forEach((node) => node.addEventListener('click', () => {
         const prefs = (ctx.current() && ctx.current().prefs) || {};

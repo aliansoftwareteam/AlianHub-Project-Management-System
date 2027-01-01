@@ -278,7 +278,7 @@
               <div class="talk__row">
                 <label class="sr-only" for="talk-text" data-i18n="talk.placeholder"></label>
                 <input class="field" id="talk-text" type="text" maxlength="4000" autocomplete="off" data-i18n-placeholder="talk.placeholder" aria-describedby="talk-message">
-                <button class="btn send" type="submit" data-i18n="talk.send"></button>
+                <button class="btn send" type="submit" id="talk-send" data-i18n="talk.send"></button>
               </div>
               <p class="talk__message" id="talk-message" role="status"></p>
             </form>
@@ -310,7 +310,7 @@
             <form class="talk__row" id="closeup-form" novalidate>
               <label class="sr-only" for="closeup-tell" id="closeup-tell-label"></label>
               <input class="field" id="closeup-tell" type="text" maxlength="4000" autocomplete="off" aria-describedby="closeup-message">
-              <button class="btn send" type="submit" data-i18n="talk.send"></button>
+              <button class="btn send" type="submit" id="closeup-send" data-i18n="talk.send"></button>
             </form>
             <button class="btn btn--wide" type="button" id="closeup-stop" hidden></button>
             <div class="confirm confirm--light" id="closeup-stop-ask" role="group" aria-labelledby="closeup-stop-text" hidden>
