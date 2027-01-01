@@ -152,6 +152,12 @@ const createJobLoop = ({
     return true;
   };
 
+  /* The person had this computer's records deleted. The answer goes with them, and the job still ends in AlianHub. */
+  const forgetAnswer = () => {
+    const saved = store.get();
+    if (saved && saved.finished && saved.finished.result) store.set({ finished: { state: 'failed', reason: words.answerDeleted } });
+  };
+
   const record = (runId, state, files = {}, agentName = null) => {
     if (!recordings || journal.runId !== runId) return;
     recordings.save(runId, {
@@ -572,7 +578,7 @@ const createJobLoop = ({
     return undefined;
   };
 
-  return { start, halt, check, notice, pause, carryOn, stop, forgetStop, suspend, resumed, forgetWake, forgetEnd, steps, say, stopTask, runningId, paused: () => paused, status: () => ({ ...status }) };
+  return { start, halt, check, notice, pause, carryOn, stop, forgetStop, suspend, resumed, forgetWake, forgetEnd, forgetAnswer, steps, say, stopTask, runningId, paused: () => paused, status: () => ({ ...status }) };
 };
 
 module.exports = { PHASE, RESUME_PROMPT, promptFor, lessonsFrom, idOf, createJobLoop };

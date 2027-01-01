@@ -530,6 +530,7 @@ const signOut = async ({ reason = null, callServer = true, deleteRecords = false
   resultCache.clear();
   setState({ phase: 'signedOut', error: reason ? { key: `errors.${reason}` } : null, notice: null, agents: { phase: 'idle', list: [] }, teams: { phase: 'idle', list: [] } });
   if (deleteRecords) {
+    jobLoop.forgetAnswer();
     records.deleteAll();
     recordings.deleteAll();
   }

@@ -114,6 +114,7 @@
     "failedFolder": "The job’s folder couldn’t be made in your agents’ folder.",
     "failedPlan": "The Claude plan on this computer can’t do jobs. It needs Claude Pro, Max, Team or Enterprise, or an Anthropic Console account.",
     "noResult": "The job ended without an answer.",
+    "answerDeleted": "The answer was deleted with this computer’s records before AlianHub had it.",
     "stoppedByYou": "Stopped by you.",
     "folderMissing": "Resting. The folder is missing.",
     "paused": "Paused.",

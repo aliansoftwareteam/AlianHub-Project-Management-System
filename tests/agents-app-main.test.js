@@ -8,6 +8,7 @@ const MINUTE = 60 * SECOND;
 const REGISTER = /POST \/api\/v2\/agents\/computers$/;
 const SIGN_OF_LIFE = /\/alive$/;
 const TALK_ENDS = new RegExp(`/runs/${TALK}/state$`);
+const JOB_ENDS = new RegExp(`/runs/${JOB}/state$`);
 
 const failed = { status: 503, body: null };
 const secondsOf = (requests) => requests.map(({ at }) => (at - START.getTime()) / SECOND);
@@ -260,6 +261,20 @@ describe('signing out', () => {
         expect(app.saved('talk-ends.json')[0].body.result).toBe('Yes, since this morning.');
         await app.call('agents:sign-out', true);
         expect(app.saved('talk-ends.json')).toEqual([{ runId: TALK, cid: COMPUTER, body: { state: 'failed', reason: expect.any(String) } }]);
+    });
+
+    it.each([[false, 'done'], [true, 'failed']])('keeps an answer AlianHub does not have yet, unless the person has the records deleted (%s)', async (deleteRecords, state) => {
+        const hub = createHub({ runs: [waitingJob()] });
+        hub.before = ({ path: at, body }) => (JOB_ENDS.test(at) && body.state === 'done' ? failed : undefined);
+        const app = await startApp({ hub });
+        await later(5 * SECOND);
+        app.programs[0].answer('The plan for the week');
+        await later(SECOND);
+        expect(app.saved('job.json').finished).toEqual({ state: 'done', result: 'The plan for the week' });
+
+        await app.call('agents:sign-out', deleteRecords);
+        expect(app.saved('job.json').finished.state).toBe(state);
+        expect(fs.readFileSync(app.file('job.json'), 'utf8').includes('The plan for the week')).toBe(!deleteRecords);
     });
 });
 
