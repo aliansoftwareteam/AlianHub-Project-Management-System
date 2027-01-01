@@ -170,12 +170,10 @@ const changedFields = (before, set) => Object.fromEntries(Object.entries(set).fi
 
 const AUDIENCE_KEYS = Object.freeze(['visibility', 'sharedWith']);
 
-const tickedKeys = (connectors) => (Array.isArray(connectors) ? connectors : []).flatMap((entry) => (entry && Array.isArray(entry.tools) ? entry.tools.map(String) : []));
-
 /* Taking apps away from an agent only narrows it. */
 const narrowsApps = (before, connectors) => {
-    const held = new Set(tickedKeys(before.connectors));
-    return tickedKeys(connectors).every((key) => held.has(key));
+    const held = agentConnectors.tickedKeys(before.connectors);
+    return agentConnectors.tickedKeys(connectors).every((key) => held.includes(key));
 };
 
 /* Narrowing who may use an agent, or the apps it may use, takes effect at once; every other change to an approved agent waits. */

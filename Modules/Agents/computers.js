@@ -2,8 +2,8 @@ const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { dbCollections } = require('../../Config/collections');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const { HEX_ID } = require('../../utils/mongo-handler/objectIdKeys');
 const { removeCache } = require('../../utils/commonFunctions');
-const socketEmitter = require('../../event/socketEventEmitter');
 const logger = require('../../Config/loggerConfig');
 
 // Three missed signs of life: the app sends one every 30 s, so a computer shows as off within 2 minutes.
@@ -12,7 +12,6 @@ const NAME_MAX = 80;
 const RENAME_MAX = 60;
 const VERSION_MAX = 40;
 const INSTALL_ID = /^[A-Za-z0-9_-]{16,64}$/;
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const COMPUTER = 'computer';
 
 const REFUSAL = Object.freeze({
@@ -23,18 +22,11 @@ const REFUSAL = Object.freeze({
 });
 
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
-const isDuplicateKey = (e) => Boolean(e && (e.code === 11000 || /duplicate key/i.test(e.message || '')));
 const textOf = (value, max) => String(value == null ? '' : value).replace(/\p{Cc}/gu, ' ').trim().slice(0, max);
 
 const query = (companyId, data, method) => MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_COMPUTERS, data }, method);
 
-const tell = (companyId, row) => {
-    socketEmitter.emit('update', {
-        type: 'update', module: 'agent', companyId: String(companyId),
-        data: { kind: COMPUTER, userId: String(row.ownerId), computerId: String(row._id) },
-        updatedFields: { kind: COMPUTER }, actor: { kind: 'person' }, depth: 1,
-    });
-};
+const tell = (companyId, row) => require('./computerRuns').tellOwner(companyId, row.ownerId, COMPUTER, { computerId: String(row._id) });
 
 const viewOf = (row, now) => {
     const seen = row.lastSeenAt ? new Date(row.lastSeenAt).getTime() : 0;
@@ -45,7 +37,7 @@ const viewOf = (row, now) => {
     };
 };
 
-const ownRow = (companyId, ownerId, id) => (OBJECT_ID.test(String(id || '')) ? query(companyId, [{ _id: oid(id), ownerId: String(ownerId) }], 'findOne') : Promise.resolve(null));
+const ownRow = (companyId, ownerId, id) => (HEX_ID.test(String(id || '')) ? query(companyId, [{ _id: oid(id), ownerId: String(ownerId) }], 'findOne') : Promise.resolve(null));
 
 /* The same installId comes back to the same record, so restarting the app never adds a second PC. */
 const register = async (companyId, { ownerId, installId, name, appVersion, sessionId, now = new Date() }) => {
@@ -62,7 +54,7 @@ const register = async (companyId, { ownerId, installId, name, appVersion, sessi
         try {
             row = await query(companyId, { ownerId: owner, installId: String(installId), name: textOf(name, NAME_MAX) || 'My computer', ...seen }, 'save');
         } catch (e) {
-            if (!isDuplicateKey(e)) throw e;
+            if (!require('./runs').isDuplicateKey(e)) throw e;
             return register(companyId, { ownerId, installId, name, appVersion, sessionId, now });
         }
     }
@@ -103,7 +95,7 @@ const rename = async (companyId, { ownerId, id, name, now = new Date() }) => {
 /* Deleting the session row and its cache entry makes the very next request made with it fail (Config/jwt.js
  * resolveAccessSession), instead of when the access token would have expired. */
 const endSession = async (ownerId, sessionId) => {
-    if (!OBJECT_ID.test(String(sessionId || ''))) return;
+    if (!HEX_ID.test(String(sessionId || ''))) return;
     await MongoDbCrudOpration(dbCollections.GLOBAL, { type: dbCollections.SESSIONS, data: [{ _id: oid(sessionId), userId: String(ownerId) }] }, 'deleteMany');
     removeCache(`session:${ownerId}:${sessionId}:`, true);
 };
@@ -133,7 +125,7 @@ const endJobsOf = async (companyId, computerId) => {
 /* `caller` is { uid, privileged }: the owner removes their own PC, a workspace owner or admin anyone's. Someone
  * else's PC answers as not found, so a member learns nothing about another's computers. */
 const remove = async (companyId, { id, caller, now = new Date() }) => {
-    if (!OBJECT_ID.test(String(id || ''))) return { error: REFUSAL.NOT_FOUND, status: 404 };
+    if (!HEX_ID.test(String(id || ''))) return { error: REFUSAL.NOT_FOUND, status: 404 };
     const row = await query(companyId, [{ _id: oid(id) }], 'findOne');
     if (!row || row.removedAt) return { error: REFUSAL.NOT_FOUND, status: 404 };
     if (String(row.ownerId) !== String(caller.uid) && !caller.privileged) return { error: REFUSAL.NOT_FOUND, status: 404 };

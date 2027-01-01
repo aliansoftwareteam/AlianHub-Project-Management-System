@@ -1,6 +1,7 @@
-const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const runs = require('./runs');
+const computerRuns = require('./computerRuns');
 const agentConnectors = require('./agentConnectors');
 
 // The apps a person's agents on their PC may use: every app the workspace offers on its Connectors screen,
@@ -8,7 +9,6 @@ const agentConnectors = require('./agentConnectors');
 // the agent's connector ticks, saved through PUT /api/v2/agents/:id.
 
 const WEB_BROWSER = 'web_browser';
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 
 const READ = 'read';
 
@@ -42,7 +42,7 @@ const useOf = (agent, app) => {
 const toolRow = (tool) => ({ key: tool.key, label: tool.label, kind: tool.kind === READ ? READ : 'write', live: Boolean(tool.live), description: String(tool.description || '').slice(0, 300) });
 
 const myComputerAgents = async (companyId, userId) => (await MongoDbCrudOpration(companyId, {
-    type: SCHEMA_TYPE.AGENTS, data: [{ ownerId: String(userId), runsOn: 'computer', deletedStatusKey: { $ne: 1 } }, {}, { sort: { createdAt: 1 } }],
+    type: SCHEMA_TYPE.AGENTS, data: [{ ownerId: String(userId), runsOn: runs.RUNS_ON.COMPUTER, deletedStatusKey: { $ne: 1 } }, {}, { sort: { createdAt: 1 } }],
 }, 'find')) || [];
 
 const browserRow = (agents) => ({
@@ -70,9 +70,7 @@ const setApp = async (companyId, { userId, agentId, appKey, on, reads = false, s
     if (typeof on !== 'boolean') return { error: REFUSAL.ON, status: 400, code: 'on' };
     if (typeof reads !== 'boolean') return { error: REFUSAL.READS, status: 400, code: 'reads' };
     if (appKey === WEB_BROWSER && on) return { error: REFUSAL.LATER, status: 400, code: 'later' };
-    const agent = OBJECT_ID.test(String(agentId || ''))
-        ? await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ _id: new mongoose.Types.ObjectId(String(agentId)), runsOn: 'computer', deletedStatusKey: { $ne: 1 } }] }, 'findOne')
-        : null;
+    const agent = await computerRuns.agentOnComputer(companyId, agentId);
     if (!agent) return { error: REFUSAL.AGENT, status: 404 };
     if (String(agent.ownerId || '') !== String(userId)) return { error: REFUSAL.OWNER, status: 403 };
     if (appKey === WEB_BROWSER) return { app: { key: WEB_BROWSER, ...browserRow([agent]).agents[0] }, waiting: false, pendingRevision: null };

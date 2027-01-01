@@ -1,6 +1,7 @@
 // A words skill: a name, what it's for and how to do it, for agents that work on a person's PC. Claude Code does the
 // work there, so it needs no template, answer shape or actions, and AlianHub's own runs never start one.
 
+const { toSlug } = require('../../settings/ProjectSkills/skillRules');
 const { findSecrets } = require('./secretScan');
 const { SKILL_VERSION } = require('./catalogues');
 const { CODE } = require('./externalReads');
@@ -37,11 +38,7 @@ const validateWords = (input = {}) => {
 
 /* Lowercase letters and digits joined by dashes, always a valid skill key, even for a name in another script. */
 const baseKeyOf = (name) => {
-    const slug = String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+/, '')
-        .slice(0, MAX_BASE_KEY)
-        .replace(/-+$/, '');
+    const slug = toSlug(name).slice(0, MAX_BASE_KEY).replace(/-+$/, '');
     if (slug.length >= 2) return slug;
     return slug ? `skill-${slug}` : 'skill';
 };

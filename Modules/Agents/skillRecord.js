@@ -109,8 +109,6 @@ const listSkills = async (companyId, options = {}) => {
 
 const invalid = (errors, message = 'The skill has errors.') => Object.assign(new Error(message), { status: 400, errors });
 
-const isDuplicateKey = (error) => Boolean(error) && (error.code === 11000 || /E11000/.test(String(error.message)));
-
 const takenKeys = async (companyId) => new Set([
     ...(await listData(companyId, { includeRetired: true })).map((doc) => String(doc.key)),
     ...codeSkills.all().flatMap((skill) => [skill.slug, ...(skill.aliases || [])]),
@@ -127,7 +125,7 @@ const createWordsSkill = async (companyId, input, { createdBy, waits }) => {
             // eslint-disable-next-line no-await-in-loop
             return plainOf(await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_SKILLS, data: { ...words.documentOf(key, checked.value), createdBy: createdBy || null, ...waits } }, 'save'));
         } catch (error) {
-            if (!isDuplicateKey(error)) throw error;
+            if (!require('./runs').isDuplicateKey(error)) throw error;
         }
     }
     throw invalid([{ field: 'name', code: 'duplicate', message: 'another skill took this name at the same moment; save again' }]);

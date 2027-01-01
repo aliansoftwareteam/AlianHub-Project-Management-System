@@ -1,6 +1,5 @@
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
-const telemetry = require('../../Config/telemetry');
 const runs = require('./runs');
 const computerRuns = require('./computerRuns');
 
@@ -8,7 +7,6 @@ const computerRuns = require('./computerRuns');
 // ran the first one, with the first request and the person's words. It waits in the queue like any other job.
 
 const TRIGGER = computerRuns.CHANGE;
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const NOTE_MAX = 2000;
 const { STATUS } = runs;
 
@@ -18,10 +16,8 @@ const REFUSAL = Object.freeze({
 });
 
 const askingAgent = async (companyId, userId, proposal, run) => {
-    const id = String(proposal.agentId || run.agentId || '');
-    if (!OBJECT_ID.test(id)) return null;
-    const agent = await runs.getAgent(companyId, id);
-    return agent && runs.onComputer(agent) && String(agent.ownerId) === String(userId) ? agent : null;
+    const agent = await computerRuns.agentOnComputer(companyId, proposal.agentId || run.agentId);
+    return agent && String(agent.ownerId) === String(userId) ? agent : null;
 };
 
 const openOnTask = async (companyId, agentId, taskId) => {
@@ -32,20 +28,15 @@ const openOnTask = async (companyId, agentId, taskId) => {
 };
 
 const insertChange = async (companyId, { agent, userId, proposal, run, computerId, words, now }) => {
-    const pinned = await require('./revisions').pinFor(companyId, agent, null);
-    const note = (run.actions || []).find((a) => a && a.action === 'mention' && a.note);
+    const note = computerRuns.noteOf(run);
     return MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.AGENT_RUNS,
         data: {
-            agentId: String(agent._id), agentName: agent.name, taskId: run.taskId ? String(run.taskId) : null, projectId: run.projectId ? String(run.projectId) : null,
-            skill: null, trigger: TRIGGER, status: STATUS.QUEUED, viaAccount: 'personal', triggerDepth: 0, startedBy: String(userId), startedAt: now, elapsedMs: 0,
-            spend: { tokens: 0, usd: 0, model: null, billedToWorkspace: false }, reservedUsd: 0,
-            runsOn: runs.RUNS_ON.COMPUTER, computerId: null, forComputerId: String(computerId), takenAt: null, lastSeenAt: null, waitReason: null,
+            ...(await computerRuns.newRun(companyId, { agent, userId, trigger: TRIGGER, now })), status: STATUS.QUEUED,
+            taskId: run.taskId ? String(run.taskId) : null, projectId: run.projectId ? String(run.projectId) : null,
+            computerId: null, forComputerId: String(computerId), takenAt: null, lastSeenAt: null,
             changeOf: String(proposal._id), fromRunId: String(run._id), changeWords: words, changeWas: String(proposal.what || '').slice(0, NOTE_MAX),
-            actions: note ? [{ action: 'mention', note: String(note.note).slice(0, NOTE_MAX), at: now }] : [],
-            proposals: [], refusals: 0, decisions: [], notifyMe: false,
-            agentRevision: pinned.agentRevision, skillRevision: pinned.skillRevision,
-            traceId: telemetry.traceIdNow() || telemetry.newTraceId(),
+            ...(note ? { actions: [{ action: 'mention', note: String(note).slice(0, NOTE_MAX), at: now }] } : {}),
         },
     }, 'save');
 };

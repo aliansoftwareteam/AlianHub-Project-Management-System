@@ -1,8 +1,10 @@
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const { HEX_ID } = require('../../utils/mongo-handler/objectIdKeys');
 const socketEmitter = require('../../event/socketEventEmitter');
 const logger = require('../../Config/loggerConfig');
+const telemetry = require('../../Config/telemetry');
 const runs = require('./runs');
 const runPasses = require('./runPasses');
 
@@ -12,7 +14,6 @@ const SILENT_MS = 24 * 60 * 60 * 1000;
 const POSTING_MS = 2 * 60 * 1000;
 const RESULT_MAX = 50000;
 const REASON_MAX = 500;
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const NOTE = Object.freeze({ WAITING: 'run.waiting', STOP: 'run.stop', REMOVED: 'computer.removed' });
 const { STATUS } = runs;
 /* A free helper's talk (./computerFreeTalk): never a job the PC picks up, and its answer is never posted on a task. */
@@ -43,7 +44,7 @@ const REFUSAL = Object.freeze({
 });
 
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
-const isId = (id) => OBJECT_ID.test(String(id || ''));
+const isId = (id) => HEX_ID.test(String(id || ''));
 const KEPT_CONTROLS = new Set([9, 10, 13]);
 const printable = (ch) => { const code = ch.charCodeAt(0); return KEPT_CONTROLS.has(code) || (code >= 32 && code !== 127); };
 const textOf = (value, max) => Array.from(String(value == null ? '' : value)).filter(printable).join('').trim().slice(0, max);
@@ -59,6 +60,12 @@ const tellOwner = (companyId, ownerId, note, ids) => {
 };
 
 const agentOf = (companyId, agentId) => (isId(agentId) ? MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ _id: oid(agentId) }] }, 'findOne') : Promise.resolve(null));
+
+/* An agent that runs on its owner's computer and is not deleted; null for any other. */
+const agentOnComputer = async (companyId, agentId) => {
+    const agent = isId(agentId) ? await runs.getAgent(companyId, agentId) : null;
+    return runs.onComputer(agent) ? agent : null;
+};
 
 const ownerOfRun = async (companyId, run) => {
     const agent = await agentOf(companyId, run.agentId);
@@ -118,6 +125,17 @@ const taskOf = async (companyId, taskId) => {
 const noteOf = (run) => {
     const mention = (run.actions || []).find((a) => a && a.action === 'mention' && a.note);
     return mention ? mention.note : '';
+};
+
+/* The start of a run that runs.start does not make: a free talk (./computerFreeTalk) and a change after its job ended (./computerChange). */
+const newRun = async (companyId, { agent, userId, trigger, now }) => {
+    const pinned = await require('./revisions').pinFor(companyId, agent, null);
+    return {
+        agentId: String(agent._id), agentName: agent.name, skill: null, trigger, viaAccount: 'personal', triggerDepth: 0, startedBy: String(userId), startedAt: now, elapsedMs: 0,
+        spend: { tokens: 0, usd: 0, model: null, billedToWorkspace: false }, reservedUsd: 0, runsOn: runs.RUNS_ON.COMPUTER, waitReason: null,
+        actions: [], proposals: [], refusals: 0, decisions: [], notifyMe: false,
+        agentRevision: pinned.agentRevision, skillRevision: pinned.skillRevision, traceId: telemetry.traceIdNow() || telemetry.newTraceId(),
+    };
 };
 
 const teamOf = async (companyId, run) => {
@@ -496,4 +514,4 @@ const markSilent = async (companyId, now = new Date()) => {
     return { marked };
 };
 
-module.exports = { TALK, CHANGE, STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, AGENT_OFF, viewOf, tellOwner, ownedRun, ownerOfRun, textOf, taskOf, noteOf, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, endTalk, setState, stampAlive, markSilent };
+module.exports = { TALK, CHANGE, STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, AGENT_OFF, viewOf, tellOwner, ownedRun, ownerOfRun, agentOnComputer, newRun, textOf, taskOf, noteOf, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, endTalk, setState, stampAlive, markSilent };

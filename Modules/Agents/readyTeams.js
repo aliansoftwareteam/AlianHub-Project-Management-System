@@ -1,3 +1,4 @@
+const { roleKey } = require('../AssignmentRules/dispatcher/settings');
 const playbooks = require('./rolePlaybooks');
 
 const SUMMARY_MAX = 280;
@@ -22,8 +23,6 @@ const ranked = (roles) => {
         .sort((a, b) => named(a.role) - named(b.role) || handsTo(b.role) - handsTo(a.role) || handedBy(b.role) - handedBy(a.role) || a.order - b.order)
         .map(({ role }) => role);
 };
-
-const keyOf = (role) => `${role.blueprint}/${role.slug}`;
 
 /*
  * AlianHub's roles by kind of company and team, each team's lead first, summed up in the company's own playbook words.
@@ -50,8 +49,9 @@ const catalogue = ({ edited = new Map(), agents = [] } = {}) => {
             teams: [...teams].map(([team, roles]) => ({
                 key: team,
                 roles: ranked(roles).map((role) => {
-                    const body = edited.get(keyOf(role));
-                    return { key: keyOf(role), name: role.name, summary: playbooks.summary(body ? { ...role, body } : role, SUMMARY_MAX), agent: playing.get(keyOf(role)) || null };
+                    const key = roleKey(role);
+                    const body = edited.get(key);
+                    return { key, name: role.name, summary: playbooks.summary(body ? { ...role, body } : role, SUMMARY_MAX), agent: playing.get(key) || null };
                 }),
             })),
         })),

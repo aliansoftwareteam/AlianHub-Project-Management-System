@@ -1,7 +1,9 @@
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const { HEX_ID } = require('../../utils/mongo-handler/objectIdKeys');
 const socketEmitter = require('../../event/socketEventEmitter');
+const { roleName } = require('../AssignmentRules/dispatcher/settings');
 const audience = require('./agentAudience');
 const agentApproval = require('./agentApproval');
 const runs = require('./runs');
@@ -12,7 +14,6 @@ const abilities = require('./agentAbilities');
 
 const NOTE = 'agents.changed';
 const HELD_BACK = Object.freeze({ PAUSED: 'paused', DELETED: 'deleted', NOT_APPROVED: 'not_approved' });
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
 
 const REFUSAL = Object.freeze({
@@ -53,7 +54,7 @@ const editOf = (agent, { caller, rights }) => {
 
 const viewOf = (computer, agent, userId, lookups) => ({
     _id: String(agent._id), name: agent.name || '', description: agent.description || '', role: agent.role || null,
-    roleName: abilities.roleNameOf(agent.role), skills: abilities.skillsOf(agent, lookups.library, { described: true, withOff: true }),
+    roleName: roleName(agent.role), skills: abilities.skillsOf(agent, lookups.library, { described: true, withOff: true }),
     ownerId: agent.ownerId ? String(agent.ownerId) : null, mine: isMine(agent, userId),
     on: isOn(computer, agent, userId), heldBack: heldBackOf(agent), ...editOf(agent, lookups),
 });
@@ -88,7 +89,7 @@ const tellChanged = (companyId, before, after) => {
 
 const setSwitch = async (companyId, { ownerId, computer, agentId, on }) => {
     if (typeof on !== 'boolean') return { error: REFUSAL.ON, status: 400 };
-    const agent = OBJECT_ID.test(String(agentId || ''))
+    const agent = HEX_ID.test(String(agentId || ''))
         ? await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ _id: oid(agentId), runsOn: runs.RUNS_ON.COMPUTER }] }, 'findOne')
         : null;
     if (!agent || !offered(computer, agent, await audience.personOf(companyId, ownerId))) return { error: REFUSAL.AGENT_NOT_FOUND, status: 404 };

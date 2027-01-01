@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const { HEX_ID } = require('../../utils/mongo-handler/objectIdKeys');
 const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
 const { ROLE_GUEST } = require('../../Config/roleTypes');
 const { canReadProject, canEditProject } = require('../../Config/projectAccess');
@@ -14,7 +15,6 @@ const memory = require('./memory');
 
 const TEXT_MAX = 500;
 const TOLD_MAX = 50;
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const ORIGIN = 'lesson';
 const KIND = memory.KIND.CONSTRAINT;
 
@@ -32,7 +32,7 @@ const REFUSAL = Object.freeze({
     MAY_NOT_DELETE: 'Only the person who made this lesson, the project owner or a workspace owner or admin can delete it.',
 });
 
-const isId = (id) => OBJECT_ID.test(String(id || ''));
+const isId = (id) => HEX_ID.test(String(id || ''));
 const lessonId = (projectId, key) => `${projectId}.${key}`;
 const parseLessonId = (id) => {
     const [projectId, key, ...rest] = String(id || '').split('.');

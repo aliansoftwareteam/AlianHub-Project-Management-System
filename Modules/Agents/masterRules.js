@@ -49,10 +49,7 @@ const nextOf = (body) => {
     return { rules: { words: words.trim(), limits: limitsOf(limits) } };
 };
 
-const nameOf = async (userId) => {
-    const user = await MongoDbCrudOpration(dbCollections.GLOBAL, { type: dbCollections.USERS, data: [{ _id: oid(userId) }, 'Employee_Name Employee_FName Employee_LName'] }, 'findOne').catch(() => null);
-    return user ? user.Employee_Name || [user.Employee_FName, user.Employee_LName].filter(Boolean).join(' ') : '';
-};
+const nameOf = async (userId) => (await require('../Workflows/people').namesOf([userId]))[String(userId)] || '';
 
 const save = async (companyId, body, userId) => {
     const next = nextOf(body);

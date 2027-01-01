@@ -1,8 +1,6 @@
-const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { recordAudit } = require('../Audit/recorder');
-const telemetry = require('../../Config/telemetry');
 const runs = require('./runs');
 const computerRuns = require('./computerRuns');
 const { FROM } = require('./computerTalk');
@@ -15,7 +13,6 @@ const outsideWords = require('./outsideWords');
 const TRIGGER = computerRuns.TALK;
 const TEXT_MAX = 4000;
 const AUDIT_KEY = 'agent.talk_started';
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 // The PC answers a message within five minutes of the last answer in the same conversation.
 const SAME_TALK_MS = 10 * 60 * 1000;
 const { STATUS } = runs;
@@ -25,14 +22,6 @@ const REFUSAL = Object.freeze({
     TEXT: `text must be the person's words, up to ${TEXT_MAX} characters.`,
     BUSY: 'This agent is working on a job now. Your message goes through the job\'s lead instead.',
 });
-
-const ownAgent = async (companyId, ownerId, agentId) => {
-    if (!OBJECT_ID.test(String(agentId || ''))) return null;
-    return MongoDbCrudOpration(companyId, {
-        type: SCHEMA_TYPE.AGENTS,
-        data: [{ _id: new mongoose.Types.ObjectId(String(agentId)), ownerId: String(ownerId), runsOn: runs.RUNS_ON.COMPUTER, deletedStatusKey: { $ne: 1 } }],
-    }, 'findOne');
-};
 
 /* Any running computer run the agent is in, a talk included: an agent talks or works, one at a time. */
 const busyRuns = async (companyId, agentId) => (await MongoDbCrudOpration(companyId, {
@@ -57,29 +46,21 @@ const messageBefore = async (companyId, agentId, computerId, now) => ((await Mon
     ],
 }, 'find')) || [])[0];
 
-const insertTalk = async (companyId, { agent, ownerId, computerId, words, now }) => {
-    const pinned = await require('./revisions').pinFor(companyId, agent, null);
-    return MongoDbCrudOpration(companyId, {
-        type: SCHEMA_TYPE.AGENT_RUNS,
-        data: {
-            agentId: String(agent._id), agentName: agent.name, taskId: null, projectId: null, skill: null, trigger: TRIGGER,
-            status: STATUS.RUNNING, viaAccount: 'personal', triggerDepth: 0, startedBy: String(ownerId), startedAt: now, elapsedMs: 0,
-            spend: { tokens: 0, usd: 0, model: null, billedToWorkspace: false }, reservedUsd: 0,
-            runsOn: runs.RUNS_ON.COMPUTER, computerId: String(computerId), takenAt: now, lastSeenAt: now, waitReason: null,
-            talk: [{ from: FROM.PERSON, agentId: String(agent._id), agentName: agent.name || '', text: words, at: now }],
-            actions: [], proposals: [], refusals: 0, decisions: [], notifyMe: false,
-            agentRevision: pinned.agentRevision, skillRevision: pinned.skillRevision,
-            ...outsideWords.carriedFrom(await messageBefore(companyId, agent._id, computerId, now)),
-            traceId: telemetry.traceIdNow() || telemetry.newTraceId(),
-        },
-    }, 'save');
-};
+const insertTalk = async (companyId, { agent, ownerId, computerId, words, now }) => MongoDbCrudOpration(companyId, {
+    type: SCHEMA_TYPE.AGENT_RUNS,
+    data: {
+        ...(await computerRuns.newRun(companyId, { agent, userId: ownerId, trigger: TRIGGER, now })), status: STATUS.RUNNING,
+        taskId: null, projectId: null, computerId: String(computerId), takenAt: now, lastSeenAt: now,
+        talk: [{ from: FROM.PERSON, agentId: String(agent._id), agentName: agent.name || '', text: words, at: now }],
+        ...outsideWords.carriedFrom(await messageBefore(companyId, agent._id, computerId, now)),
+    },
+}, 'save');
 
 const start = async (companyId, { ownerId, agentId, computerId, text, ip = '', now = new Date() }) => {
     const words = computerRuns.textOf(text, TEXT_MAX + 1);
     if (!words || words.length > TEXT_MAX) return { error: REFUSAL.TEXT, status: 400, code: 'text' };
-    const agent = await ownAgent(companyId, ownerId, agentId);
-    if (!agent) return { error: REFUSAL.AGENT_NOT_FOUND, status: 404 };
+    const agent = await computerRuns.agentOnComputer(companyId, agentId);
+    if (!agent || String(agent.ownerId) !== String(ownerId)) return { error: REFUSAL.AGENT_NOT_FOUND, status: 404 };
     const pc = await computerRuns.ownComputer(companyId, ownerId, computerId);
     if (pc.error) return pc;
     const { isOn } = require('./computerAgents');

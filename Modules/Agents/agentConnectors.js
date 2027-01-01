@@ -36,8 +36,12 @@ const grouped = (keys) => {
         .map(([provider, tools]) => ({ provider, tools: [...tools].sort() }));
 };
 
-const isTicked = (connectors, key) => (Array.isArray(connectors) ? connectors : [])
-    .some((entry) => entry && Array.isArray(entry.tools) && entry.tools.map(String).includes(String(key)) && String(key).startsWith(`${entry.provider}.`));
+/* Every tool an agent is ticked for, each once. */
+const tickedKeys = (connectors) => [...new Set((Array.isArray(connectors) ? connectors : [])
+    .filter((entry) => entry && Array.isArray(entry.tools))
+    .flatMap((entry) => entry.tools.map(String).filter((key) => key.startsWith(`${entry.provider}.`))))];
+
+const isTicked = (connectors, key) => tickedKeys(connectors).includes(String(key));
 
 /* A provider or tool this server does not load is refused rather than stored as a tick that never matches. A tool
  * of a provider that is switched off may stay ticked: the run refuses it while it is off. A live app lists its tools
@@ -161,4 +165,4 @@ const offered = async (companyId, userId, { provider = '' } = {}) => {
     return [...apps, ...(custom ? [custom] : [])].sort((a, b) => a.name.localeCompare(b.name));
 };
 
-module.exports = { toStore, isTicked, refusalFor, missingReason, keysOfSkill, ticksForSkills, offered, appsWrittenTo, appChoiceOf, appChoiceReason };
+module.exports = { toStore, tickedKeys, isTicked, refusalFor, missingReason, keysOfSkill, ticksForSkills, offered, appsWrittenTo, appChoiceOf, appChoiceReason };

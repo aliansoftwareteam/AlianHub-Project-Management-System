@@ -156,7 +156,7 @@ const inOpenProject = async (companyId, caller, record) => {
 
 /* A job or a talk on a computer is its agent's owner's, who alone gives that agent work. */
 const ownsComputerRun = async (companyId, caller, run) => {
-    if (!caller || !caller.human || !run || run.runsOn !== 'computer') return false;
+    if (!caller || !caller.human || !require('./runs').onComputer(run)) return false;
     return sameId(await require('./computerRuns').ownerOfRun(companyId, run), caller.actor.userId);
 };
 

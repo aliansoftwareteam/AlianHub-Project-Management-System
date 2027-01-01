@@ -1,16 +1,10 @@
-const playbooks = require('./rolePlaybooks');
+const { roleOf } = require('../AssignmentRules/dispatcher/settings');
 
 // What an agent can do, as the desktop app shows it and as each job on the PC carries it: its role and the skills
 // switched on for it, named from the workspace's skill library.
 
 const SHARE_MAX = 12000;
 const ANSWER_SHAPE = /\n\s*Return ONLY JSON[\s\S]*$/i;
-
-const roleNameOf = (role) => {
-    const [blueprint, slug, rest] = String(role || '').split('/');
-    const found = rest === undefined && blueprint && slug ? playbooks.find(blueprint, slug) : null;
-    return found ? found.name : '';
-};
 
 const libraryOf = async (companyId) => new Map((await require('./skillRecord').listSkills(companyId)).map((skill) => [String(skill.key), skill]));
 
@@ -56,8 +50,8 @@ const fitTo = (texts, max) => {
 
 /* What the agent brings to a job on a person's PC: its description, its role's playbook as the company keeps it, and each skill that is on and can work. */
 const aboutOf = async (companyId, agent, library = new Map()) => {
-    const [blueprint, slug, rest] = String((agent && agent.role) || '').split('/');
-    const role = rest === undefined && blueprint && slug ? await require('./rolePlaybookOverrides').findFor(companyId, blueprint, slug).catch(() => null) : null;
+    const builtIn = roleOf(agent && agent.role);
+    const role = builtIn ? await require('./rolePlaybookOverrides').findFor(companyId, builtIn.blueprint, builtIn.slug).catch(() => null) : null;
     const roleText = role ? String(role.body || '').trim() : '';
     // A role's own skill is made from its playbook, which the agent reads already; sending it twice would halve the share.
     const skills = (await Promise.all(skillsOf(agent, library, { described: true }).map(async (skill) => {
@@ -77,4 +71,4 @@ const aboutOf = async (companyId, agent, library = new Map()) => {
     };
 };
 
-module.exports = { SHARE_MAX, roleNameOf, libraryOf, skillsOf, instructionsOf, fitTo, aboutOf };
+module.exports = { SHARE_MAX, libraryOf, skillsOf, instructionsOf, fitTo, aboutOf };

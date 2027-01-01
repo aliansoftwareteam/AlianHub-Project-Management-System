@@ -1,11 +1,16 @@
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const { HEX_ID } = require('../../utils/mongo-handler/objectIdKeys');
+const { escapeRegex } = require('../../utils/escapeRegex');
+const { toSlug } = require('../settings/ProjectSkills/skillRules');
+const { roleOf, roleName } = require('../AssignmentRules/dispatcher/settings');
 const audience = require('./agentAudience');
 const agentApproval = require('./agentApproval');
 const runs = require('./runs');
 const abilities = require('./agentAbilities');
 const readyTeams = require('./readyTeams');
+const { answerOf } = require('./httpAnswers');
 
 // A team: one lead and one to five helpers, every one an agent that runs on its owner's computer. A job for
 // the team is one run of the lead; each helper works in it with its own pass and its own rights.
@@ -19,7 +24,6 @@ const WORDS_MAX = 2000;
 const NEW_AGENTS_MAX = HELPERS.MAX + 1;
 const NEW_REF = 'new:';
 const VISIBILITY = Object.freeze({ OWNER: 'owner' });
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const NEW_KEY = /^[a-z0-9_-]{1,40}$/;
 const FOLDER_FORBIDDEN = /[<>:"/\\|?*]/;
 const MOST_CAREFUL_AUTONOMY = 0;
@@ -49,12 +53,11 @@ const ROLES = Object.freeze([
 ]);
 const DEFAULT_ROLES = Object.freeze(['planner', 'researcher', 'writer']);
 
-const isId = (id) => OBJECT_ID.test(String(id || ''));
+const isId = (id) => HEX_ID.test(String(id || ''));
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
 const teamQuery = (companyId, data, method) => MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_TEAMS, data }, method);
 const LIVE = Object.freeze({ deletedAt: { $exists: false } });
-const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const says = (words, phrase) => new RegExp(`(^|[^a-z0-9])${escaped(phrase)}([^a-z0-9]|$)`).test(words);
+const says = (words, phrase) => new RegExp(`(^|[^a-z0-9])${escapeRegex(phrase)}([^a-z0-9]|$)`).test(words);
 const roleByKey = (key) => ROLES.find((role) => role.key === key);
 
 const tellOwner = (companyId, ownerId, teamId) => require('./computerRuns').tellOwner(companyId, ownerId, NOTE, { teamId: String(teamId) });
@@ -77,7 +80,7 @@ const folderOf = (value) => {
     return { folderName: name };
 };
 
-const folderFromName = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, FOLDER_MAX);
+const folderFromName = (name) => toSlug(name).slice(0, FOLDER_MAX);
 
 /* The agents a person may put in a team: theirs to use, set to run on a computer, not deleted. */
 const usableAgents = async (companyId, ownerId) => {
@@ -99,7 +102,7 @@ const heldBackOf = (agent) => (agent ? require('./computerAgents').heldBackOf(ag
 
 const memberOf = (agent, id, role, library) => ({
     _id: String(id), name: agent ? agent.name || '' : '', role, heldBack: heldBackOf(agent),
-    roleName: agent ? abilities.roleNameOf(agent.role) : '', skills: agent ? abilities.skillsOf(agent, library) : [],
+    roleName: roleName(agent && agent.role), skills: agent ? abilities.skillsOf(agent, library) : [],
 });
 
 const openJobsOf = async (companyId, teamIds) => {
@@ -233,20 +236,17 @@ const roleSkillOf = async (companyId, role, { actorId, riskCap }) => {
 
 /* An agent made for a role plays it, says what it does in the role's own words, and has the role's skill. */
 const roleFieldsOf = async (companyId, entry, giver) => {
-    const [blueprint, slug] = entry.role.split('/');
-    const role = await require('./rolePlaybookOverrides').findFor(companyId, blueprint, slug);
-    const skill = await roleSkillOf(companyId, require('./rolePlaybooks').find(blueprint, slug), giver);
+    const builtIn = roleOf(entry.role);
+    const role = await require('./rolePlaybookOverrides').findFor(companyId, builtIn.blueprint, builtIn.slug);
+    const skill = await roleSkillOf(companyId, builtIn, giver);
     return { role: entry.role, description: entry.description || readyTeams.descriptionOf(role), ...(skill ? { skills: [skill] } : {}) };
 };
 
 /* New agents go through the one path every agent is made by (POST /api/v2/agents), so an agent a member makes waits
  * for an Owner or an Admin as any other does. They start at the most careful level: every change asks first. */
 const createAgent = async (companyId, req, entry, giver) => {
-    const answer = { code: 200, body: null };
-    const res = { status(code) { answer.code = code; return res; }, send(body) { answer.body = body; return res; }, json(body) { answer.body = body; return res; } };
     const body = { name: entry.name, description: entry.description, runsOn: runs.RUNS_ON.COMPUTER, autonomy: MOST_CAREFUL_AUTONOMY, ...(entry.role ? await roleFieldsOf(companyId, entry, giver) : {}) };
-    // Built on the request, not copied from it: Express reads the headers and the ip from its prototype.
-    await require('./controller').createAgent(Object.assign(Object.create(req), { body, params: {}, query: {} }), res);
+    const answer = await answerOf(require('./controller').createAgent, req, { body, params: {}, query: {} });
     if (answer.code !== 200 || !answer.body || !answer.body.status) return refusal((answer.body && answer.body.statusText) || 'The new agent could not be made.', answer.code === 200 ? 400 : answer.code, { code: 'new_agent', key: entry.key });
     return { agent: answer.body.data };
 };

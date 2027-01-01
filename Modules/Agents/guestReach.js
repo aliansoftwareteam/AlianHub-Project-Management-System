@@ -1,11 +1,11 @@
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const { HEX_ID } = require('../../utils/mongo-handler/objectIdKeys');
 const { ROLE_GUEST } = require('../../Config/roleTypes');
 const { ACTIVE_SEAT } = require('../../Config/seatStatus');
 const logger = require('../../Config/loggerConfig');
 
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const GUESTS_READ = 200;
 const REASON = 'a guest can read this task, so a comment on it always waits for the person\'s yes';
 
@@ -13,7 +13,7 @@ const REASON = 'a guest can read this task, so a comment on it always waits for 
  * told, or the guests are too many to ask for each, the answer is yes: asking once too often is safe, posting where a
  * guest reads without a yes is not. */
 const guestCanReadTask = async (companyId, taskId) => {
-    if (!OBJECT_ID.test(String(taskId || ''))) return false;
+    if (!HEX_ID.test(String(taskId || ''))) return false;
     try {
         const guests = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.COMPANY_USERS, data: [{ roleType: ROLE_GUEST, ...ACTIVE_SEAT }, { userId: 1 }, { limit: GUESTS_READ + 1 }],

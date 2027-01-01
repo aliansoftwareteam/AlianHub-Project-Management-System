@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const { HEX_ID } = require('../../utils/mongo-handler/objectIdKeys');
 const { generateToken, hashToken, tokenPrefixOf } = require('../ApiTokens/helpers/apiTokenRules');
 
 // Its own kind keeps a pass out of the person's token list, the connected-agents list and the expiry notices.
@@ -8,7 +9,6 @@ const RUN_PASS_KIND = 'run_pass';
 const PASS_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OPEN = ['queued', 'running', 'waiting_approval'];
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const ENDED = 'This pass belongs to an agent run that has ended.';
 const MCP_ONLY = 'This pass is for one job of an agent. It works over MCP only.';
 const HELD = Object.freeze({
@@ -22,7 +22,7 @@ const isRunPass = (token) => Boolean(token && token.runId);
 /* The lead, and for a team's job each helper the team had when the job was made. */
 const agentsOfRun = (run) => [String(run.agentId), ...((run && run.helperIds) || []).map(String)];
 
-const rowOf = (companyId, type, id, fields) => (OBJECT_ID.test(String(id || ''))
+const rowOf = (companyId, type, id, fields) => (HEX_ID.test(String(id || ''))
     ? MongoDbCrudOpration(companyId, { type, data: [{ _id: new mongoose.Types.ObjectId(String(id)) }, fields] }, 'findOne')
     : null);
 
@@ -42,7 +42,7 @@ const revoke = (companyId, runId) => MongoDbCrudOpration(companyId, {
     type: SCHEMA_TYPE.API_TOKENS, data: [{ runId: String(runId), active: true }, { $set: { active: false } }],
 }, 'updateMany');
 
-const validProjectIds = (ids) => (Array.isArray(ids) ? ids.map(String).filter((id) => OBJECT_ID.test(id)) : []);
+const validProjectIds = (ids) => (Array.isArray(ids) ? ids.map(String).filter((id) => HEX_ID.test(id)) : []);
 
 const ROLE = Object.freeze({ LEAD: 'lead', HELPER: 'helper' });
 

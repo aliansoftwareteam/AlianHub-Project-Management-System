@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { ROLE_GUEST } = require('../../Config/roleTypes');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
+const { HEX_ID } = require('../../utils/mongo-handler/objectIdKeys');
 const taint = require('./taint');
 
 // After a job on a PC read an email, a form, a guest's words or a connected app, what it would do by itself waits for
@@ -9,9 +10,8 @@ const taint = require('./taint');
 
 const READ_AN_APP = 'this job read a connected app, whose text is not the person\'s own, so its changes wait for their yes';
 const READ_OUTSIDE = 'this job read an email, a form or a guest\'s words, which are not the person\'s own, so its changes wait for their yes';
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 
-const idsIn = (values) => [...new Set(values.map(String))].filter((id) => OBJECT_ID.test(id));
+const idsIn = (values) => [...new Set(values.map(String))].filter((id) => HEX_ID.test(id));
 
 const rowsOf = async (companyId, type, ids, fields) => {
     const wanted = idsIn(ids).map((id) => new mongoose.Types.ObjectId(id));
