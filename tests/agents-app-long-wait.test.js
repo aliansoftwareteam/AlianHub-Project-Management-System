@@ -42,7 +42,7 @@ const looksSlow = (ui) => {
     return { said: !ui.byId('team-slow').hidden, still: ui.byId('team-stage').classList.contains('stage--still') };
 };
 
-describe('8.3 taking longer than usual', () => {
+describe('taking longer than usual', () => {
     it('stays quiet up to 3 minutes after the last step', async () => {
         const { ui } = await openTeamScreen();
         expect(ui.byId('page-team').hidden).toBe(false);

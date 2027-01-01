@@ -107,7 +107,7 @@ beforeEach(async () => {
     socketEmitter.emit.mockClear();
 });
 
-describe('F10.5 — talk kept on the run, for its owner alone', () => {
+describe('talk kept on the run, for its owner alone', () => {
     const talk = (run, body, uid = ANNA) => call(work.postTalk, req(uid, { params: { id: String(run._id) }, body }));
     const read = (run, uid = ANNA) => call(work.getTalk, req(uid, { params: { id: String(run._id) } }));
 
@@ -153,7 +153,7 @@ describe('F10.5 — talk kept on the run, for its owner alone', () => {
     });
 });
 
-describe('F11 — questions of the person\'s jobs', () => {
+describe('questions of the person\'s jobs', () => {
     const questions = (computerId = pcA, uid = ANNA) => call(work.listQuestions, req(uid, { query: { computerId } }));
     const changeIt = (proposalId, words, uid = ANNA) => call(work.changeProposal, req(uid, { params: { id: String(proposalId) }, body: { words } }));
 
@@ -237,7 +237,7 @@ describe('F11 — questions of the person\'s jobs', () => {
     });
 });
 
-describe('F11.5 — a comment where a guest can read always asks', () => {
+describe('a comment where a guest can read always asks', () => {
     beforeEach(() => { agentRow(WRITER).actionChoices = { ...actionChoices.startingChoices(), comment: 'self' }; });
 
     const decide = (guestReadable, action = 'task.comment') => policy.decide({
@@ -308,7 +308,7 @@ describe('a job\'s proposal over MCP', () => {
     });
 });
 
-describe('F18 — the apps each agent may use', () => {
+describe('the apps each agent may use', () => {
     const [read] = connectorTools.reads().filter((tool) => tool.provider === 'google');
     const googleTools = connectorTools.all().filter((tool) => tool.provider === 'google' && tool.key.startsWith('google.calendar')).map((tool) => ({ key: tool.key }));
     const offerGoogle = () => jest.spyOn(agentConnectors, 'offered').mockResolvedValue([{ provider: 'google', name: 'Google', status: 'ok', live: false, tools: googleTools, leftOut: [] }]);

@@ -61,7 +61,7 @@ beforeEach(() => {
 
 afterEach(() => budgetCheck.mockRestore());
 
-describe('5.6 a PC job is paid by the person\'s own plan', () => {
+describe('a PC job is paid by the person\'s own plan', () => {
     it('the same workspace refuses a server agent: there is no AI budget left', async () => {
         expect(KEY_NAMES.filter((name) => process.env[name])).toEqual([]);
         expect(await runs.canStart(agentRow(SERVER_AGENT), { trigger: 'assign', companyId: CID })).toEqual(NO_BUDGET);

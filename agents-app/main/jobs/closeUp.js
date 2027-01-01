@@ -7,7 +7,7 @@ const HELPER_TOOLS = new Set(['Agent', 'Task']);
 
 const baseName = (file) => String(file || '').split(/[\\/]/).filter(Boolean).pop() || '';
 
-/* What screen 06 lists under "What it did so far", as a key of locales/en.json `closeUp.did`. */
+/* What the close-up lists under "What it did so far", as a key of locales/en.json `closeUp.did`. */
 const stepWords = (step, nameOf = (key) => key) => {
   switch (step.kind) {
     case KIND.READING: return step.file ? { key: 'closeUp.did.read', params: { file: baseName(step.file) } } : { key: 'closeUp.did.readNoFile', params: {} };
@@ -21,7 +21,7 @@ const stepWords = (step, nameOf = (key) => key) => {
 };
 
 /*
- * One agent up close (F9): the full text it writes, what it opened, its steps, and the task id
+ * One agent up close: the full text it writes, what it opened, its steps, and the task id
  * Claude Code gave a helper, which `stop_task` needs. Fed with raw stdout lines and parsed steps.
  */
 const createCloseUp = ({ now = Date.now, nameOf = (key) => key } = {}) => {

@@ -21,7 +21,7 @@ const popupPosition = (workArea, size, index) => ({
   y: Math.max(workArea.y + GAP, workArea.y + workArea.height - (size.height + GAP) * (index + 1) - GAP),
 });
 
-/* Screens 15, 16 and 17: the tray window, the ask window and the question pop-ups. */
+/* The tray window, the ask window and the question pop-ups. */
 const createSmallWindows = ({ BrowserWindow, screen, preload, page, icon, log = () => {} }) => {
   const windows = { tray: null, ask: null };
   const popups = new Map();

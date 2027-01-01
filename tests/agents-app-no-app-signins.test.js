@@ -13,7 +13,7 @@ const passes = [
 
 const argValue = (args, flag) => JSON.parse(args[args.indexOf(flag) + 1]);
 
-describe('18.3 no Google or Slack sign-in on the PC', () => {
+describe('no Google or Slack sign-in on the PC', () => {
     it('a solo job knows one MCP server, AlianHub, and only that one', () => {
         const args = buildArgs({ root: 'D:\\Agents\\job', mcpUrl: MCP, runtime: 'C:\\e.exe', hookFile: 'C:\\h.js' });
         expect(args).toContain('--strict-mcp-config');

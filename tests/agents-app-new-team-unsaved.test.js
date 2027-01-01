@@ -58,13 +58,13 @@ const draftShown = async () => {
 
 const SAVES = /^(saveTeam|giveTeamJob|switchAgent|saveChoices|switchApp|addLesson)$/;
 
-describe('7.2 nothing is saved before yes', () => {
+describe('nothing is saved before yes', () => {
     it('showing a suggestion asks only for the draft', async () => {
         const { calls } = await draftShown();
         expect(calls.filter((name) => SAVES.test(name))).toEqual([]);
     });
 
-    it('leaving screen 10 for another page saves nothing', async () => {
+    it('leaving the new team for another page saves nothing', async () => {
         const { ui, calls } = await draftShown();
         ui.goTo('agents');
         await ui.settle();

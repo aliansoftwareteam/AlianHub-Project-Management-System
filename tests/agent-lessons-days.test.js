@@ -103,7 +103,7 @@ beforeEach(async () => {
     pcA = String((await computers.register(CID, { ownerId: ANNA, installId: 'install-aaaaaaaaaaaaaaaa', name: 'DESK-A', sessionId: SESSION })).computer._id);
 });
 
-describe('F15.4 — lessons', () => {
+describe('lessons', () => {
     it('saves a lesson, lists it, gives it to the next job, and after deleting the next job does not get it', async () => {
         const saved = await teach(ANNA, { text: '  Write in British English.  ' });
         expect(saved.code).toBe(200);
@@ -198,7 +198,7 @@ describe('F15.4 — lessons', () => {
     });
 });
 
-describe('F15.5 — the last 7 days', () => {
+describe('the last 7 days', () => {
     const NOW = new Date('2026-12-21T12:00:00.000Z');
     const at = (daysAgo, hourUtc = 10) => new Date(Date.UTC(2026, 11, 21 - daysAgo, hourUtc, 0, 0));
     const ended = (agentId, status, when) => seedRun({ agentId, status, startedAt: new Date(when.getTime() - 60000), finishedAt: when });
@@ -269,7 +269,7 @@ describe('F15.5 — the last 7 days', () => {
     });
 });
 
-describe('F15.1 — the finished job, for its owner', () => {
+describe('the finished job, for its owner', () => {
     it('gives the result, the comment, the times and what each agent did', async () => {
         agentRow(WRITER).actionChoices = { ...actionChoices.startingChoices(), comment: 'self' };
         const started = await runs.start(CID, { agent: agentRow(WRITER), taskId: TASK_ID, projectId: PROJECT, trigger: 'assign', startedBy: ANNA });

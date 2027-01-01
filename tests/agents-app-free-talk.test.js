@@ -1,4 +1,4 @@
-/* AlianHub Agents F10.2: a free helper answers in its own short conversation, with only its own pass. */
+/* AlianHub Agents: a free helper answers in its own short conversation, with only its own pass. */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

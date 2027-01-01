@@ -52,7 +52,7 @@ const clipTurn = (text) => {
 };
 
 /*
- * The "Talk to your team" panel (F10) as main-process state, so the window, the tray window and
+ * The "Talk to your team" panel as main-process state, so the window, the tray window and
  * pop-ups all use it. Each team has one conversation (`conversations`, ./conversations), kept across
  * jobs and restarts. `jobs` is the job loop; `freeTalk` (./freeTalk) answers a helper that is not in
  * the running job; `onChange(snapshot)` is called after every change with the conversation that changed.
@@ -305,7 +305,7 @@ const createTalk = ({
     return how;
   };
 
-  /* Stop one helper alone (F9.2); the lead is told and decides how to go on. */
+  /* Stop one helper alone; the lead is told and decides how to go on. */
   const stopAgent = (key) => {
     follow();
     const member = memberByKey(key);

@@ -15,7 +15,7 @@ const promptFor = () => [
 ].join('\n');
 
 /*
- * The first-start try-out (F17.2): Claude works on sample text in a folder of its own, with no
+ * The first-start try-out: Claude works on sample text in a folder of its own, with no
  * AlianHub pass and no task, so nothing real can change. `startJob` is claude/runner's. `rules` answers the
  * workspace's master rules as an agent reads them, or '' when there are none or the person is not signed in.
  */

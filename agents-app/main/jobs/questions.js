@@ -6,7 +6,7 @@ const CLOSED_HERE = new Set(['ok', 'taken', 'gone']);
 const valid = (q) => q && typeof q === 'object' && typeof q.proposalId === 'string' && q.proposalId;
 
 /*
- * "What needs you" (F11) as main-process state: the pending questions of this PC's jobs, oldest
+ * "What needs you" as main-process state: the pending questions of this PC's jobs, oldest
  * first, kept the same as AlianHub's Inbox through `proposal.changed` notes. Nothing here has a
  * timer: a question stays open until the person answers it, here or in the Inbox.
  */

@@ -1,4 +1,4 @@
-/* AlianHub Agents: talking to the team (F10), what needs you (F11), one agent up close (F9) and the apps routes (F18). */
+/* AlianHub Agents: talking to the team, what needs you, one agent up close and the apps routes. */
 const fs = require('fs');
 const path = require('path');
 const strings = require('../agents-app/locales/en.json');
@@ -52,7 +52,7 @@ const fakeTalkApi = () => ({ postTalk: jest.fn(async () => ({ outcome: 'ok' })) 
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-describe('F10: talking to the team', () => {
+describe('talking to the team', () => {
     it('answers "What’s everyone doing?" from its own journal, without Claude', async () => {
         const jobs = fakeJobs({ steps: [step('lead', KIND.HELPER_STARTS, { helper: 'scout', text: 'Read the notes' }), step('scout', KIND.READING, { file: 'C:\\job\\apples.txt' })] });
         const api = fakeTalkApi();
@@ -157,7 +157,7 @@ describe('F10: talking to the team', () => {
     });
 });
 
-describe('F9: one agent up close', () => {
+describe('one agent up close', () => {
     const fromFixture = () => {
         const closeUp = createCloseUp({ nameOf: (key) => (key === 'scout' ? 'Scout' : key) });
         const parser = createParser();
@@ -210,7 +210,7 @@ const fakeQuestionsApi = (list) => ({
     changeProposal: jest.fn(async () => ({ outcome: 'ok' })),
 });
 
-describe('F11: what needs you', () => {
+describe('what needs you', () => {
     it('lists this PC’s questions in full and closes one when it is answered here', async () => {
         const api = fakeQuestionsApi([question(P1), question(P2)]);
         const questions = createQuestions({ api, computerId: () => 'pc1' });

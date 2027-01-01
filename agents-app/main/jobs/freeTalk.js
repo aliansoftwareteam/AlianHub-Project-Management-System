@@ -25,7 +25,7 @@ const promptFor = (agent, text, { filesOff = false } = {}) => {
 const realPath = (fs, dir) => (fs.realpathSync.native ? fs.realpathSync.native(dir) : fs.realpathSync(dir));
 
 /*
- * A free helper's own short conversation (F10.2): each message is a run of that agent alone on the server, and a short
+ * A free helper's own short conversation: each message is a run of that agent alone on the server, and a short
  * Claude program here with only that agent's pass. A message within KEEP_MS of the last answer resumes the same
  * conversation. One talk at a time. `ends` (./talkEnds) holds what AlianHub hasn't heard yet.
  */

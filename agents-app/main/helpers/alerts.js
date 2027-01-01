@@ -12,7 +12,7 @@ const clip = (text) => {
 };
 
 /*
- * Screen 17 as Windows messages (F16.3, F16.4): one per new question, with Yes, Change it and No.
+ * Windows messages for what needs the person: one per new question, with Yes, Change it and No.
  * In quiet hours nothing pops up and nothing sounds; on the lock screen no client text is shown.
  * `notify(options, { action, click })` answers a handle with close(), or null where Windows has no
  * messages; then the small window with the same three answers opens instead.

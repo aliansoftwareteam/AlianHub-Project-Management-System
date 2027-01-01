@@ -1,4 +1,4 @@
-/* AlianHub Agents: screens 05 and 18 move only from reported steps, and every word shown comes from locales/en.json. */
+/* AlianHub Agents: the team and waiting screens move only from reported steps, and every word shown comes from locales/en.json. */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -25,7 +25,7 @@ const fromLocale = (text) => allStrings().some((s) => s === text);
 const roster = [{ key: 'lead', name: 'Lead', role: 'lead' }, { key: 'researcher', name: 'Researcher', role: 'helper' }, { key: 'writer', name: 'Writer', role: 'helper' }];
 const step = (agent, kind, extra = {}) => ({ type: 'step', agent, kind, ...extra });
 
-describe('screen 05: agents, lines and the step bar', () => {
+describe('the team screen: agents, lines and the step bar', () => {
     it('starts with the lead reading the job and the helpers asleep', () => {
         const team = TeamView.createTeam(roster);
         expect([...team.agents.values()].map((a) => [a.key, a.colour, a.mood, words(a.line)])).toEqual([
@@ -136,7 +136,7 @@ describe('screen 05: agents, lines and the step bar', () => {
     });
 });
 
-describe('screen 18: when work has to wait', () => {
+describe('when work has to wait', () => {
     const connected = (jobs, extra = {}) => ({ phase: 'connected', setupDone: true, folder: { ok: true }, jobs: { phase: 'idle', ...jobs }, ...extra });
 
     it('tells every reason apart, with its own words and one button', () => {

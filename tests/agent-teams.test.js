@@ -588,7 +588,7 @@ describe('a second job for the same team', () => {
     });
 });
 
-describe('a job that rests (F14)', () => {
+describe('a job that rests', () => {
     it.each(['folder_missing', 'paused', 'claude_signed_out', 'plan_limit'])('rests for %s and stays listed for its PC with when it carries on', async (reason) => {
         const t = await team();
         const run = (await job(t._id)).body.data.run;

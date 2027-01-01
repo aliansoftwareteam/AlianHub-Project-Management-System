@@ -25,7 +25,7 @@ const appFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
     return /\.(js|html)$/.test(entry.name) ? [full] : [];
 });
 
-describe('5.6 the job uses the person\'s own plan', () => {
+describe('the job uses the person\'s own plan', () => {
     it('adds no AI key or Claude token to the job when the person has none', () => {
         const env = jobEnv({ baseEnv: { PATH: 'x', USERPROFILE: 'C:\\Users\\a' }, pass: PASS, root: ROOT });
         expect(Object.keys(env).filter((name) => AI_KEY_NAMES.test(name))).toEqual([]);

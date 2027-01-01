@@ -14,7 +14,7 @@ let dir;
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-small-')); });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-describe('17.3 settings survive a restart', () => {
+describe('settings survive a restart', () => {
     it('keeps start, sleep, tray, sounds, folder, quiet hours, keys and helpers at once', () => {
         const file = path.join(dir, 'settings.json');
         const first = createSettings({ file });
@@ -33,7 +33,7 @@ describe('17.3 settings survive a restart', () => {
     });
 });
 
-describe('16.4 quiet hours', () => {
+describe('quiet hours', () => {
     const at = (h, m = 0) => new Date(2026, 11, 21, h, m);
     it('wraps over midnight and is off when switched off or when both times are the same', () => {
         const quiet = { on: true, from: '20:00', to: '09:00' };
@@ -50,7 +50,7 @@ describe('16.4 quiet hours', () => {
     });
 });
 
-describe('16.2 the keys for the ask window', () => {
+describe('the keys for the ask window', () => {
     it('turns a key press into keys Windows can hold, and refuses keys that need no Ctrl or Alt', () => {
         expect(preferences.shortcutFromKeys({ code: 'Space', key: ' ', ctrlKey: true, shiftKey: true })).toBe('CommandOrControl+Shift+Space');
         expect(preferences.shortcutFromKeys({ code: 'KeyK', key: 'k', altKey: true })).toBe('Alt+K');
@@ -62,7 +62,7 @@ describe('16.2 the keys for the ask window', () => {
     });
 });
 
-describe('16.3 and 16.4 a message when the team needs a yes', () => {
+describe('a message when the team needs a yes', () => {
     const question = (id, extra = {}) => ({ proposalId: id, title: 'Is this reply good?', text: 'Hi Sam, yes. One code each?', agentName: 'Writer', ...extra });
     const setup = ({ quiet = false, locked = false, sounds = false, supported = true } = {}) => {
         const shown = [];
@@ -166,7 +166,7 @@ describe('16.3 and 16.4 a message when the team needs a yes', () => {
     });
 });
 
-describe('16.1 the small windows sit by the clock', () => {
+describe('the small windows sit by the clock', () => {
     it('opens above the tray icon when the taskbar is at the bottom and stays on the screen', () => {
         const work = { x: 0, y: 0, width: 1920, height: 1040 };
         expect(trayPosition({ x: 1800, y: 1045, width: 24, height: 30 }, work, SIZES.tray)).toEqual({ x: 1512, y: 412 });
@@ -175,7 +175,7 @@ describe('16.1 the small windows sit by the clock', () => {
     });
 });
 
-describe('17.1 first start remembers how far the person got', () => {
+describe('first start remembers how far the person got', () => {
     const ready = { phase: 'connected', claude: { phase: 'ready' }, folder: { ok: true }, folderChosen: true };
 
     it('counts the three things and names the next one, from what the app kept', () => {
@@ -198,7 +198,7 @@ describe('17.1 first start remembers how far the person got', () => {
     });
 });
 
-describe('17.5 what wakes them up', () => {
+describe('what wakes them up', () => {
     it('has task, @mention and message on, and email, a set time and a meeting as later', () => {
         expect(Pages.WAKE_UPS.filter((w) => w.on).map((w) => w.key)).toEqual(['task', 'mention', 'message']);
         expect(Pages.WAKE_UPS.filter((w) => !w.on).map((w) => w.key)).toEqual(['email', 'time', 'meeting']);

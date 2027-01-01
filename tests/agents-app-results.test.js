@@ -22,7 +22,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const tick = () => new Promise((r) => setImmediate(r));
 
-describe('15.3 the local recording of a job', () => {
+describe('the local recording of a job', () => {
     it('keeps steps, files and the folder, lists newest first without the steps, and is deleted on request', () => {
         let now = NOW;
         const recordings = createRecordings({ dir: path.join(dir, 'recordings'), now: () => now });
@@ -91,7 +91,7 @@ const runOnce = async (api, recordings) => {
     return started;
 };
 
-describe('15.4 lessons in the lead\'s instructions', () => {
+describe('lessons in the lead\'s instructions', () => {
     it('puts the lessons from the take in the prompt, not the ones listed before', async () => {
         const started = await runOnce(lessonServer([{ _id: 'p1.always-offer-a-call', text: 'Always offer the client a call' }]));
         expect(started[0].prompt).toContain('- Always offer the client a call');
@@ -111,7 +111,7 @@ describe('15.4 lessons in the lead\'s instructions', () => {
     });
 });
 
-describe('15.1 and 15.3 a finished job is recorded for its screen', () => {
+describe('a finished job is recorded for its screen', () => {
     it('saves the steps, the job folder and the files that are there', async () => {
         const recordings = createRecordings({ dir: path.join(dir, 'recordings') });
         await runOnce(lessonServer([]), recordings);
@@ -160,7 +160,7 @@ describe('the routes for a finished job, lessons and the last 7 days', () => {
     });
 });
 
-describe('15.5 screen 09 shows the server\'s counts as they are', () => {
+describe('the last 7 days show the server\'s counts as they are', () => {
     const data = {
         timeZone: 'UTC', from: '2026-12-15', to: '2026-12-21',
         agents: [
@@ -204,7 +204,7 @@ describe('15.5 screen 09 shows the server\'s counts as they are', () => {
     });
 });
 
-describe('15.1 screen 08 from the run detail', () => {
+describe('a finished job\'s page from the run detail', () => {
     const job = {
         runId: 'r1', status: 'done', result: 'Three codes.', comment: { taskId: 't1', commentId: 'c1' }, task: { _id: 't1', key: 'AC-1', name: 'Coupon codes' }, projectId: 'p1', team: { _id: 'tm', name: 'Client requests' },
         agents: [
@@ -236,7 +236,7 @@ describe('15.1 screen 08 from the run detail', () => {
     });
 });
 
-describe('17.2 the try-out touches nothing real', () => {
+describe('the try-out touches nothing real', () => {
     const fakeStart = (text = 'Here is the reply.') => jest.fn((options) => {
         options.onEvent({ type: 'step', agent: 'lead', kind: KIND.READING, file: SAMPLE_FILE });
         fs.writeFileSync(path.join(options.cwd, REPLY_FILE), 'Dear Maya, yes.');
