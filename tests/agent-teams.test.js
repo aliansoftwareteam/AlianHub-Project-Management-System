@@ -37,6 +37,7 @@ const registry = require('../Modules/Agents/registry');
 const actionChoices = require('../Modules/Agents/actionChoices');
 const runStart = require('../Modules/Agents/runStart');
 const computers = require('../Modules/Agents/computers');
+const computerRuns = require('../Modules/Agents/computerRuns');
 const agentsCtrl = require('../Modules/Agents/controller');
 const teamsCtrl = require('../Modules/Agents/teamsController');
 const computersCtrl = require('../Modules/Agents/computersController');
@@ -537,6 +538,21 @@ describe('POST /runs/:id/passes for a team\'s job', () => {
         expect(r.body.data.left).toEqual([{ agentId: WRITER, heldBack: 'paused' }, { agentId: CHECKER, heldBack: 'off' }]);
     });
 
+    it('gives no pass to a helper whose owner no longer shares it, also where this PC has it switched on', async () => {
+        const shared = agentRows().find((a) => String(a._id) === MIAS);
+        Object.assign(shared, { visibility: 'shared', sharedWith: { userIds: [INSIDER], teamIds: [] } });
+        rows(SCHEMA_TYPE.AGENT_COMPUTERS).find((c) => String(c._id) === pc).agentSwitches = { [MIAS]: true };
+        const t = await team({ helperIds: [WRITER, MIAS] });
+        const run = (await job(t._id)).body.data.run;
+        await take(run._id, pc);
+        const agentsWithAPass = async () => (await passes(run._id, pc)).body.data;
+        expect((await agentsWithAPass()).passes.map((p) => p.agentId)).toEqual([LEAD, WRITER, MIAS]);
+        Object.assign(shared, { visibility: 'private', sharedWith: { userIds: [], teamIds: [] } });
+        const after = await agentsWithAPass();
+        expect(after.passes.map((p) => p.agentId)).toEqual([LEAD, WRITER]);
+        expect(after.left).toEqual([{ agentId: MIAS, heldBack: 'not_shared' }]);
+    });
+
     it('gives each pass what its own agent brings to the job', async () => {
         const { run } = await takenJob();
         Object.assign(agentRows().find((a) => String(a._id) === WRITER), { description: 'Writes the reply.', role: 'agency/agency-brand-guardian' });
@@ -594,6 +610,46 @@ describe('a second job for the same team', () => {
         await take(a._id, pc);
         expect((await take(b._id, pc)).body).toMatchObject({ code: 'agent_busy' });
         expect((await waiting(pc)).body.data.runs.find((r) => r._id === b._id).waitsFor).toBe('agent');
+    });
+});
+
+describe('two jobs of one team taken by two computers at the same moment', () => {
+    let laptop;
+    let first;
+    let second;
+    const rowOf = (run) => runRows().find((r) => String(r._id) === run._id);
+
+    beforeEach(async () => {
+        const t = await team();
+        laptop = String((await computers.register(CID, { ownerId: INSIDER, installId: 'install-team-bbbbbbbb', name: 'LAPTOP-I' })).computer._id);
+        first = (await job(t._id, { text: 'First' })).body.data.run;
+        second = (await job(t._id, { text: 'Second' })).body.data.run;
+    });
+
+    it('leaves one at work and gives the other back to the queue, to be taken once that ended', async () => {
+        const answers = await Promise.all([take(first._id, pc), take(second._id, laptop)]);
+        expect(answers.map((r) => [r.code, r.body.code])).toEqual([[200, undefined], [409, 'team_busy']]);
+        expect(answers[1].body.takenBy).toBeNull();
+        expect(rowOf(first)).toMatchObject({ status: 'running', computerId: pc });
+        expect(rowOf(second)).toMatchObject({ status: 'queued', computerId: null, takenAt: null, lastSeenAt: null });
+        await setState(first._id, pc, { state: 'done', result: 'Posted.' });
+        expect((await take(second._id, laptop)).code).toBe(200);
+    });
+
+    it('gives back the one that was taken last, whatever the clock of the server that took it says', async () => {
+        const crud = mockDb.crud.getMockImplementation();
+        let taken = null;
+        mockDb.crud.mockImplementation(async (companyId, query, method) => {
+            if (!taken && method === 'findOneAndUpdate' && String(query.data[0]._id) === second._id) {
+                taken = take(first._id, pc);
+                await taken;
+            }
+            return crud(companyId, query, method);
+        });
+        const late = await computerRuns.take(CID, { ownerId: INSIDER, runId: second._id, computerId: laptop, now: new Date(Date.now() - 60 * 1000) }).finally(() => mockDb.crud.mockImplementation(crud));
+        expect((await taken).code).toBe(200);
+        expect(late).toMatchObject({ status: 409, code: 'team_busy' });
+        expect([rowOf(first).status, rowOf(second).status]).toEqual(['running', 'queued']);
     });
 });
 

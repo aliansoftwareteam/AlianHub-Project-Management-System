@@ -177,6 +177,32 @@ describe('questions of the person\'s jobs', () => {
         expect((await questions(pcA, MIA)).code).toBe(404);
     });
 
+    it.each(['pending', 'approved', 'edited', 'declined', 'superseded'])('asks about a job\'s answer once, also when the computer reports it again and the question is %s', async (status) => {
+        const { run, proposalId } = await askedRun();
+        proposalRows()[0].status = status;
+        const again = await finish(run);
+        expect(again.code).toBe(200);
+        expect(again.body.data).toMatchObject({ repeated: true, comment: { posted: false, proposed: true, proposalId } });
+        expect(proposalRows()).toHaveLength(1);
+        expect(mockPosted).toEqual([]);
+    });
+
+    it('asks about a job\'s answer when the server stopped before it could, whatever the job itself asked', async () => {
+        agentRow(WRITER).actionChoices = { comment: 'ask' };
+        const run = await takenRun();
+        await proposals.create(CID, {
+            agent: agentRow(WRITER), runId: String(run._id), computerId: pcA, taskId: TASK_ID, projectId: PROJECT,
+            what: 'Writer wants to comment on a task', changes: [{ action: 'task.comment', params: { taskId: TASK_ID, body: 'Hello' } }],
+        });
+        const [earlier] = proposalRows();
+        earlier.createdAt = new Date(Date.now() - 20 * 60 * 1000);
+        const at = new Date(Date.now() - 10 * 60 * 1000);
+        Object.assign(mockDb.store[SCHEMA_TYPE.AGENT_RUNS][0], { status: 'done', result: 'All written.', finishedAt: at, postingAt: at });
+        const again = await finish(run);
+        expect(again.body.data.comment).toMatchObject({ posted: false, proposed: true });
+        expect(proposalRows().map((row) => row.changes[0].params.body)).toEqual(['Hello', 'All written.']);
+    });
+
     it('marks a change sent to a connected app as not undoable', () => {
         const [write] = connectorTools.writes();
         expect(proposals.undoableOf([{ action: write.key, params: {}, rating: { write: true, reversible: true, scope: 'task', money: false } }])).toBe(false);

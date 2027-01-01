@@ -20,6 +20,7 @@ jest.mock('../Modules/notification/prepare-notification-data/controllerV2', () =
 
 const { SCHEMA_TYPE } = require('../Config/schemaType');
 const { recordAudit } = require('../Modules/Audit/recorder');
+const { handleNotificationtFun } = require('../Modules/notification/prepare-notification-data/controllerV2');
 const actions = require('../Modules/Agents/actions');
 const runs = require('../Modules/Agents/runs');
 const computers = require('../Modules/Agents/computers');
@@ -170,13 +171,42 @@ describe('POST /api/v2/agents/:agentId/talks — a free helper talks as itself',
         expect(rows(SCHEMA_TYPE.AGENT_RUNS)).toEqual([]);
     });
 
-    it('refuses while the agent works in a running job, and a second talk with the same agent', async () => {
+    it('refuses while the agent works in a running job, or talks on another PC', async () => {
         await take(await teamJob());
         expect(await talk(HELPER)).toMatchObject({ code: 409, body: { code: 'agent_busy' } });
         expect(await talk(LEAD)).toMatchObject({ code: 409, body: { code: 'agent_busy' } });
         seedAgent('6f0000000000000000000a04', 'Scout');
-        expect((await talk('6f0000000000000000000a04')).code).toBe(200);
-        expect(await talk('6f0000000000000000000a04')).toMatchObject({ code: 409, body: { code: 'agent_busy' } });
+        const { run } = (await talk('6f0000000000000000000a04')).body.data;
+        expect(await talk('6f0000000000000000000a04', { computerId: pcB })).toMatchObject({ code: 409, body: { code: 'agent_busy' } });
+        expect(runRow(run._id).status).toBe('running');
+    });
+
+    const LEFT_OPEN = { status: 'failed', outcome: 'The talk ended without an answer.', finishedAt: expect.any(Date), expiresAt: expect.any(Date) };
+    const livePasses = (runId) => rows(SCHEMA_TYPE.API_TOKENS).filter((t) => t.runId === runId && t.active);
+
+    it('ends the talk this PC left open with the agent, and its pass, before the next one begins', async () => {
+        const { run: left } = (await talk(HELPER)).body.data;
+        const { run: other } = (await talk(LEAD)).body.data;
+        await passes(left._id);
+        expect(livePasses(left._id)).toHaveLength(1);
+        const next = await talk(HELPER, { text: 'Are you still there?' });
+        expect(next.code).toBe(200);
+        expect(runRow(left._id)).toMatchObject(LEFT_OPEN);
+        expect(livePasses(left._id)).toEqual([]);
+        expect([next.body.data.run._id, other._id].map((id) => runRow(id).status)).toEqual(['running', 'running']);
+    });
+
+    it('ends when its PC has not been heard from for a day, and the person is told nothing', async () => {
+        const { run } = (await talk(HELPER)).body.data;
+        await passes(run._id);
+        const inHours = (hours) => new Date(Date.now() + hours * 60 * 60 * 1000);
+        await computerRuns.markSilent(CID, inHours(23));
+        expect(runRow(run._id).status).toBe('running');
+        await computerRuns.markSilent(CID, inHours(25));
+        expect(runRow(run._id)).toMatchObject({ ...LEFT_OPEN, waitReason: null });
+        expect(livePasses(run._id)).toEqual([]);
+        expect(handleNotificationtFun).not.toHaveBeenCalled();
+        expect((await take(await teamJob())).code).toBe(200);
     });
 
     it('counts in the busy rule: a team job with the talking helper waits until the talk ends', async () => {

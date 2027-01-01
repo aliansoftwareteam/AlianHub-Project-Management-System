@@ -13,7 +13,7 @@ const logger = require('../../Config/loggerConfig');
 const access = require('./access');
 const approverRights = require('./approverRights');
 const taint = require('./taint');
-const { externalClientActor } = require('./actor');
+const { externalClientActor, resolveActor } = require('./actor');
 const aiFeedback = require('../AI/feedback');
 const planFiling = require('./planFiling');
 const planLocks = require('./planLocks');
@@ -167,9 +167,12 @@ const underTokenOf = (p, step) => (p.source === SOURCE_MCP && Array.isArray(p.to
     ? require('../../Config/tokenNarrowing').runNarrowed({ userId: p.requestedBy, projectIds: p.tokenProjectIds }, step)
     : step());
 
-const mcpActor = async (p) => (p.oauthGrantId
-    ? { ...(await externalClientActor({ userId: p.requestedBy, clientId: p.oauthClientId, clientName: p.agentName, grantId: p.oauthGrantId })), source: SOURCE_MCP }
-    : { kind: 'agent', userId: p.requestedBy, agentId: null, agentName: p.agentName, runId: null, viaAccount: 'personal', tokenId: p.tokenId || null, source: SOURCE_MCP });
+const mcpActor = async (companyId, p) => {
+    if (p.oauthGrantId) return { ...(await externalClientActor({ userId: p.requestedBy, clientId: p.oauthClientId, clientName: p.agentName, grantId: p.oauthGrantId })), source: SOURCE_MCP };
+    const pass = p.runId ? await require('../Mcp/approval').filerToken(companyId, p.tokenId) : null;
+    if (pass) return { ...(await resolveActor({ uid: p.requestedBy, apiToken: pass })), source: SOURCE_MCP };
+    return { kind: 'agent', userId: p.requestedBy, agentId: null, agentName: p.agentName, runId: null, viaAccount: 'personal', tokenId: p.tokenId || null, source: SOURCE_MCP };
+};
 
 /* The person whose connection a connector write uses: who filed it over MCP, or whom the run works for. */
 const connectionOwnerOf = (source, requestedBy, connectionOwner) => String((source === SOURCE_MCP ? requestedBy : connectionOwner) || '');
@@ -440,7 +443,7 @@ const approve = async (companyId, id, { decider, isPrivileged, changes: edited, 
         ? { tainted: true, taintSources: [{ kind: taint.KINDS.CLIENT, ref: String(p.oauthClientId || '').slice(0, 200), at: new Date() }] }
         : null);
     const agentActor = fromMcp
-        ? await mcpActor(p)
+        ? await mcpActor(companyId, p)
         : { kind: 'agent', userId: decider.userId, agentId: fromSystem ? null : p.agentId, agentName: p.agentName, runId: p.runId, viaAccount: 'workspace', tokenId: null, ...runTrace };
     const auditIds = [];
     const applied = [];
@@ -503,15 +506,23 @@ const decline = async (companyId, id, { decider, ip, reason }) => {
 };
 
 /* "Change it": the person's words go back to the agent, which files a new version as a new proposal; this one
- * is closed so it can never be approved. Only a waiting proposal is closed; one already decided answers 409. */
-const supersede = async (companyId, id, { decider, words, ip }) => {
+ * is closed so it can never be approved. Only a waiting proposal is closed; one already decided answers 409. `next` makes
+ * what the change needs, such as its new job: when that fails, the question waits for an answer again. */
+const supersede = async (companyId, id, { decider, words, ip, next = async () => null }) => {
     const p = await get(companyId, id);
     if (!p) return { error: 'Proposal not found.', status: 404 };
     if (p.status !== STATUS.PENDING) return alreadyDecided(companyId, id);
     const updated = await setStatus(companyId, id, { status: STATUS.SUPERSEDED, decidedBy: decider.userId, decidedAt: new Date(), changeWords: words }, { onlyIf: STATUS.PENDING });
     if (!updated) return alreadyDecided(companyId, id);
+    let made;
+    try {
+        made = await next();
+    } catch (e) {
+        await setStatus(companyId, id, { status: STATUS.PENDING, decidedBy: null, decidedAt: null, changeWords: null }, { onlyIf: STATUS.SUPERSEDED });
+        throw e;
+    }
     await audit.recordProposalDecision(companyId, decider, { proposalId: id, decision: STATUS.SUPERSEDED, agentName: p.agentName, runId: p.runId, ip });
-    return { proposal: updated };
+    return { proposal: updated, made };
 };
 
 /* A change a standing approval applied (./standingApprovals) is kept as a proposal its maker already approved,

@@ -9,6 +9,7 @@ const runPasses = require('./runPasses');
 const STATE = Object.freeze({ WORKING: 'working', RESTING: 'resting', DONE: 'done', FAILED: 'failed' });
 const WAIT_REASONS = Object.freeze(['plan_limit', 'offline', 'asleep', 'signed_out', 'claude_signed_out', 'server_down', 'paused', 'folder_missing']);
 const SILENT_MS = 24 * 60 * 60 * 1000;
+const POSTING_MS = 2 * 60 * 1000;
 const RESULT_MAX = 50000;
 const REASON_MAX = 500;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
@@ -18,6 +19,9 @@ const { STATUS } = runs;
 const TALK = 'talk';
 /* "Change it" after the job ended (./computerChange): only the PC that ran the first job may take it. */
 const CHANGE = 'change';
+const AGENT_OFF = 'agent_off';
+const NOT_SHARED = 'not_shared';
+const TALK_OVER = 'The talk ended without an answer.';
 
 const REFUSAL = Object.freeze({
     RUN_NOT_FOUND: 'Run not found.',
@@ -29,11 +33,12 @@ const REFUSAL = Object.freeze({
     NOT_TAKEN: 'This computer has not taken this run.',
     AGENT_OFF: 'This agent is switched off on this computer.',
     TEAM_BUSY: 'This team is already on a job. This one waits until that job ends.',
-    AGENT_BUSY: 'An agent of this job is already working on another team\'s job. This one waits until that job ends.',
+    AGENT_BUSY: 'An agent of this job is already on another job. This one waits until that job ends.',
     STATE: `state must be one of ${Object.values(STATE).join(', ')}.`,
     REASON: `reason must be one of ${WAIT_REASONS.join(', ')}.`,
     RESUME_AT: 'resumeAt must be a date.',
     RESULT: 'result must be the text of the answer.',
+    POSTING: 'The answer is being posted on the task. Please report it again in a minute.',
     FAILED_REASON: 'reason must say in plain words why the run failed.',
 });
 
@@ -149,19 +154,23 @@ const jobViewOf = async (companyId, run, extra = {}, read = new Map()) => {
 const BUSY = Object.freeze({ TEAM: 'team', AGENT: 'agent' });
 
 /* A team works one job at a time, and an agent is in one team's job at a time. Two jobs of agents working
- * alone may still run side by side, as before teams. Answers why the run has to wait, or null. */
-const busyWith = async (companyId, run) => {
+ * alone may still run side by side, as before teams, but never two of one agent on the same task, wherever they run.
+ * Answers why the run has to wait, or null; `counts` leaves out a job that is no reason to. */
+const busyWith = async (companyId, run, counts = () => true) => {
     const ids = runPasses.agentsOfRun(run);
     const shares = [{ agentId: { $in: ids } }, { helperIds: { $in: ids } }];
     const overlap = run.teamId ? [{ teamId: String(run.teamId) }, ...shares] : shares.map((share) => ({ ...share, teamId: { $type: 'string' } }));
-    const others = ((await runQuery(companyId, [{ status: STATUS.RUNNING, runsOn: runs.RUNS_ON.COMPUTER, $or: overlap }, '_id teamId'], 'find')) || [])
-        .filter((other) => String(other._id) !== String(run._id));
+    const sameTask = run.taskId ? [{ agentId: String(run.agentId), taskId: String(run.taskId) }] : [];
+    const others = ((await runQuery(companyId, [{ status: STATUS.RUNNING, $or: [{ runsOn: runs.RUNS_ON.COMPUTER, $or: overlap }, ...sameTask] }, '_id teamId takenAt'], 'find')) || [])
+        .filter((other) => String(other._id) !== String(run._id) && counts(other));
     if (!others.length) return null;
     return run.teamId && others.some((other) => String(other.teamId || '') === String(run.teamId)) ? BUSY.TEAM : BUSY.AGENT;
 };
 
-const conditional = async (companyId, filter, set) => {
-    const updated = await runQuery(companyId, [filter, { $set: set }, { returnDocument: 'after' }], 'findOneAndUpdate');
+const refusedAsBusy = (busy) => ({ error: busy === BUSY.TEAM ? REFUSAL.TEAM_BUSY : REFUSAL.AGENT_BUSY, status: 409, code: `${busy}_busy`, takenBy: null });
+
+const conditional = async (companyId, filter, set, more = {}) => {
+    const updated = await runQuery(companyId, [filter, { $set: set, ...more }, { returnDocument: 'after' }], 'findOneAndUpdate');
     if (updated) runs.emitRun(companyId, updated);
     return updated;
 };
@@ -172,25 +181,49 @@ const forThis = (computerId) => [{ forComputerId: null }, { forComputerId: Strin
 
 const takenByThis = (run, computerId) => run.status === STATUS.RUNNING && String(run.computerId || '') === String(computerId);
 
-/* One conditional update decides the race: only the PC whose write finds the run still queued and untaken wins. */
+const takenBefore = (one, other) => {
+    const at = (run) => new Date(run.takenAt || 0).getTime();
+    return at(one) < at(other) || (at(one) === at(other) && String(one._id) < String(other._id));
+};
+
+/* Two PCs can each take a job of one team, or of one agent, before either sees the other's: the later one goes back. */
+const givenBack = async (companyId, won) => {
+    const busy = await busyWith(companyId, won, (other) => takenBefore(other, won));
+    if (!busy) return null;
+    const back = await conditional(companyId, { _id: won._id, status: STATUS.RUNNING, computerId: won.computerId }, {
+        status: STATUS.QUEUED, computerId: null, takenAt: null, lastSeenAt: null,
+    }).catch((e) => { if (!runs.isDuplicateKey(e)) throw e; });
+    return back ? refusedAsBusy(busy) : null;
+};
+
+/* One conditional update decides the race: only the PC whose write finds the run still queued and untaken wins. The
+ * database says when, so the jobs taken through several servers stand in one order. */
 const take = async (companyId, { ownerId, runId, computerId, now = new Date() }) => {
     const run = await ownedRun(companyId, ownerId, runId);
     if (!run) return { error: REFUSAL.RUN_NOT_FOUND, status: 404 };
     const pc = await ownComputer(companyId, ownerId, computerId);
     if (pc.error) return pc;
     const id = String(pc.computer._id);
-    if (!require('./computerAgents').isOn(pc.computer, await agentOf(companyId, run.agentId), ownerId)) return { error: REFUSAL.AGENT_OFF, status: 403 };
+    const on = require('./computerAgents').isOn(pc.computer, await agentOf(companyId, run.agentId), ownerId);
+    if (takenByThis(run, id)) return { run: await jobViewOf(companyId, run), taken: false, ...(on ? {} : { code: AGENT_OFF }) };
+    if (!on) return { error: REFUSAL.AGENT_OFF, status: 403, code: AGENT_OFF };
     if (run.forComputerId && String(run.forComputerId) !== id) return { error: REFUSAL.OTHER_COMPUTER, status: 409, code: 'other_computer', takenBy: await nameOfComputer(companyId, run.forComputerId) };
     if (run.status === STATUS.QUEUED && !run.computerId) {
         const held = await runs.workspaceHold(companyId, run);
         if (held) return refusedBy(held);
         const busy = await busyWith(companyId, run);
-        if (busy) return { error: busy === BUSY.TEAM ? REFUSAL.TEAM_BUSY : REFUSAL.AGENT_BUSY, status: 409, code: `${busy}_busy`, takenBy: null };
+        if (busy) return refusedAsBusy(busy);
     }
-    const won = await conditional(companyId, { _id: run._id, status: STATUS.QUEUED, runsOn: runs.RUNS_ON.COMPUTER, computerId: null, $or: forThis(id) }, {
-        status: STATUS.RUNNING, computerId: id, takenAt: now, lastSeenAt: now, waitReason: null,
-    });
-    if (won) return { run: await jobViewOf(companyId, won), taken: true };
+    let won;
+    try {
+        won = await conditional(companyId, { _id: run._id, status: STATUS.QUEUED, runsOn: runs.RUNS_ON.COMPUTER, computerId: null, $or: forThis(id) }, {
+            status: STATUS.RUNNING, computerId: id, lastSeenAt: now, waitReason: null,
+        }, { $currentDate: { takenAt: true } });
+    } catch (e) {
+        if (!runs.isDuplicateKey(e)) throw e;
+        return refusedAsBusy(BUSY.AGENT);
+    }
+    if (won) return (await givenBack(companyId, won)) || { run: await jobViewOf(companyId, won), taken: true };
     const current = await runs.get(companyId, run._id);
     if (current && takenByThis(current, id)) return { run: await jobViewOf(companyId, current), taken: false };
     if (current && current.computerId) return { error: REFUSAL.TAKEN, status: 409, takenBy: await nameOfComputer(companyId, current.computerId) };
@@ -232,16 +265,24 @@ const runOfThisComputer = async (companyId, { ownerId, runId, computerId, sessio
     return { run, computerId: id };
 };
 
-/* The helpers that work in this job: each with its own pass, unless it is held back or switched off on this PC. */
+/* The helpers that work in this job: each with its own pass, unless it is held back, is no longer shared with the
+ * person or is switched off on this PC. */
 const helpersOf = async (companyId, run, computerId, ownerId) => {
-    const computer = await computerQuery(companyId, { _id: oid(computerId) });
+    const audience = require('./agentAudience');
     const { heldBackOf, isOn } = require('./computerAgents');
     const working = [];
     const left = [];
-    for (const id of (run.helperIds || []).map(String)) {
+    if (!(run.helperIds || []).length) return { working, left };
+    const [computer, person] = await Promise.all([computerQuery(companyId, { _id: oid(computerId) }), audience.personOf(companyId, ownerId)]);
+    const whyLeft = (agent) => {
+        if (!agent) return 'deleted';
+        if (!audience.mayUse(agent, person)) return NOT_SHARED;
+        return heldBackOf(agent) || (isOn(computer, agent, ownerId) ? null : 'off');
+    };
+    for (const id of run.helperIds.map(String)) {
         // eslint-disable-next-line no-await-in-loop
         const agent = await agentOf(companyId, id);
-        const heldBack = !agent ? 'deleted' : (heldBackOf(agent) || (!isOn(computer, agent, ownerId) ? 'off' : null));
+        const heldBack = whyLeft(agent);
         if (heldBack) left.push({ agentId: id, heldBack });
         else working.push({ agent, role: runPasses.ROLE.HELPER });
     }
@@ -323,6 +364,28 @@ const postResult = async (companyId, run, ownerId) => {
     }
 };
 
+/* What a call that was cut off already made of the answer: its comment, or the question whether to post it. */
+const madeOfResult = async (companyId, run) => {
+    const { escapeCommentText } = require('../Comments/helpers/plainText');
+    const { taskIdMatch } = require('../Comments/helpers/taskIdMatch');
+    const comment = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.COMMENTS, data: [{ taskId: taskIdMatch(run.taskId), runId: String(run._id), message: escapeCommentText(run.result) }, '_id'],
+    }, 'findOne');
+    if (!comment) return require('./computerResultChoice').askedAlready(companyId, run);
+    const commentId = String(comment._id);
+    await runQuery(companyId, [{ _id: run._id }, { $set: { commentId } }], 'updateOne');
+    return { posted: true, commentId };
+};
+
+/* Only the call that holds `postingAt` posts the answer, so two reports at once never post it twice. */
+const postHeld = async (companyId, run, ownerId, { again = false } = {}) => {
+    try {
+        return (again && await madeOfResult(companyId, run)) || await postResult(companyId, run, ownerId);
+    } finally {
+        await runQuery(companyId, [{ _id: run._id }, { $set: { postingAt: null } }], 'updateOne').catch(() => {});
+    }
+};
+
 const finishOnce = async (companyId, mine, status, fields, now) => {
     const ended = await conditional(companyId, { _id: mine.run._id, status: STATUS.RUNNING, computerId: mine.computerId }, { ...ending(status, mine.run, now), ...fields });
     if (ended) await afterEnd(companyId, ended);
@@ -330,6 +393,25 @@ const finishOnce = async (companyId, mine, status, fields, now) => {
 };
 
 const alreadyEnded = async (companyId, run, status) => (run.status === status ? { run: await viewOf(companyId, run), repeated: true } : { error: `Run is already ${run.status}.`, status: 409 });
+
+/* For a talk its PC left open: nobody is there to answer it any more. */
+const endTalk = async (companyId, run, now = new Date()) => {
+    const ended = await conditional(companyId, { _id: run._id, status: STATUS.RUNNING }, { ...ending(STATUS.FAILED, run, now), outcome: TALK_OVER, error: TALK_OVER });
+    if (ended) await afterEnd(companyId, ended);
+    return ended;
+};
+
+/* A server that stopped between ending the job and posting its answer leaves the answer to this next report. */
+const doneAgain = async (companyId, run, ownerId, now) => {
+    const ended = await alreadyEnded(companyId, run, STATUS.DONE);
+    if (ended.error || run.commentId || !run.taskId || run.trigger === TALK) return ended;
+    const held = await runQuery(companyId, [
+        { _id: run._id, commentId: null, $or: [{ postingAt: null }, { postingAt: { $lt: new Date(now.getTime() - POSTING_MS) } }] },
+        { $set: { postingAt: now, error: null } }, { returnDocument: 'after' },
+    ], 'findOneAndUpdate');
+    if (!held) return { error: REFUSAL.POSTING, status: 503 };
+    return { ...ended, comment: await postHeld(companyId, held, ownerId, { again: true }) };
+};
 
 const setState = async (companyId, { ownerId, runId, computerId, sessionId, state, reason, result, resumeAt, now = new Date() }) => {
     if (!Object.values(STATE).includes(state)) return { error: REFUSAL.STATE, status: 400 };
@@ -351,14 +433,14 @@ const setState = async (companyId, { ownerId, runId, computerId, sessionId, stat
     }
 
     if (state === STATE.DONE) {
-        if (mine.run.status !== STATUS.RUNNING) return alreadyEnded(companyId, mine.run, STATUS.DONE);
+        if (mine.run.status !== STATUS.RUNNING) return doneAgain(companyId, mine.run, ownerId, now);
         const text = textOf(result, RESULT_MAX);
         if (!text) return { error: REFUSAL.RESULT, status: 400 };
         const talked = mine.run.trigger === TALK;
         if (talked) await require('./computerTalk').keepAnswer(companyId, mine.run, text, now);
-        const ended = await finishOnce(companyId, mine, STATUS.DONE, { ...(talked ? {} : { result: text }), outcome: 'done on its owner\'s computer' }, now);
-        if (!ended) return alreadyEnded(companyId, await runs.get(companyId, mine.run._id), STATUS.DONE);
-        const comment = await postResult(companyId, ended, ownerId);
+        const ended = await finishOnce(companyId, mine, STATUS.DONE, { ...(talked ? {} : { result: text, postingAt: now }), outcome: 'done on its owner\'s computer' }, now);
+        if (!ended) return doneAgain(companyId, await runs.get(companyId, mine.run._id), ownerId, now);
+        const comment = await postHeld(companyId, ended, ownerId);
         return { run: await viewOf(companyId, ended), comment };
     }
 
@@ -391,12 +473,17 @@ const tellOwnerOffline = async (companyId, run, ownerId) => {
     } });
 };
 
-/* A run whose PC has been silent for a day waits as offline and its owner is told once; it is not failed. */
+/* A job whose PC has been silent for a day waits as offline and its owner is told once; it is not failed. A talk ends. */
 const markSilent = async (companyId, now = new Date()) => {
     const silent = { status: STATUS.RUNNING, runsOn: runs.RUNS_ON.COMPUTER, lastSeenAt: { $lt: new Date(now.getTime() - SILENT_MS) }, offlineToldAt: null };
-    const rows = await runQuery(companyId, [silent, '_id'], 'find');
+    const rows = await runQuery(companyId, [silent, '_id trigger startedAt'], 'find');
     let marked = 0;
     for (const row of rows || []) {
+        if (row.trigger === TALK) {
+            // eslint-disable-next-line no-await-in-loop
+            await endTalk(companyId, row, now);
+            continue;
+        }
         // eslint-disable-next-line no-await-in-loop
         const updated = await conditional(companyId, { ...silent, _id: row._id }, { waitReason: 'offline', offlineToldAt: now });
         if (!updated) continue;
@@ -409,4 +496,4 @@ const markSilent = async (companyId, now = new Date()) => {
     return { marked };
 };
 
-module.exports = { TALK, CHANGE, STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, viewOf, tellOwner, ownedRun, ownerOfRun, textOf, taskOf, noteOf, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, setState, stampAlive, markSilent };
+module.exports = { TALK, CHANGE, STATE, WAIT_REASONS, SILENT_MS, NOTE, REFUSAL, BUSY, AGENT_OFF, viewOf, tellOwner, ownedRun, ownerOfRun, textOf, taskOf, noteOf, announceWaiting, afterEnd, ownComputer, nameOfComputer, take, waiting, passes, endTalk, setState, stampAlive, markSilent };

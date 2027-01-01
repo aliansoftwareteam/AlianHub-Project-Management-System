@@ -1352,6 +1352,8 @@ const schema = {
         // The lead's final text the PC reported, and the comment it was posted as (posted once).
         result: { type: String, required: false },
         commentId: { type: String, required: false },
+        // Since when a call is posting the result; left behind by a server that stopped in between, and then the PC's next report posts it
+        postingAt: { type: Date, required: false },
         // When the owner was told the PC has been silent for a day, so they are told once.
         offlineToldAt: { type: Date, required: false },
         // [{ from: person | agent, agentId, agentName, text, at }] — the person's talk with the job's team, read by the run's owner alone (Agents/computerTalk.js)

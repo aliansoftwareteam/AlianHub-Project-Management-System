@@ -33,6 +33,7 @@ const computers = require('../Modules/Agents/computers');
 const ctrl = require('../Modules/Agents/computersController');
 const work = require('../Modules/Agents/computerWorkController');
 const proposals = require('../Modules/Agents/proposals');
+const expressRequest = require('./fixtures/expressRequest');
 
 const CID = '6f00000000000000000000c1';
 const ANNA = '6f0000000000000000000003';
@@ -50,7 +51,7 @@ const res = () => {
     r.set = (k, v) => { r.headers[k] = v; return r; };
     return r;
 };
-const req = (uid, over = {}) => ({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
+const req = (uid, over = {}) => expressRequest({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
 const call = async (handler, request) => { const r = res(); await handler(request, r); return r; };
 const agentRow = (id) => mockDb.store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === id);
 const runRow = (id) => mockDb.store[SCHEMA_TYPE.AGENT_RUNS].find((r) => String(r._id) === String(id));
@@ -72,6 +73,8 @@ const endedWithQuestion = async (note = 'Write the intro for the launch.') => {
     const done = await call(ctrl.runState, req(ANNA, { params: { id: String(run._id) }, body: { computerId: pcA, state: 'done', result: 'A long intro.' } }));
     return { run, proposalId: done.body.data.comment.proposalId };
 };
+
+mockDb.uniqueFromSchema(SCHEMA_TYPE.AGENT_RUNS, require('../utils/mongo-handler/createSchema').agentRunsSchema);
 
 beforeAll(() => require('../Modules/AICore/persistence').useInMemory());
 
@@ -149,6 +152,46 @@ describe('"Change it" after the job has ended', () => {
         expect(busy.code).toBe(409);
         expect(busy.body.code).toBe('task_busy');
         expect((await proposals.get(CID, proposalId)).status).toBe('pending');
+    });
+
+    describe('when the new job cannot be saved', () => {
+        const crud = mockDb.crud.getMockImplementation();
+        /* What happens in the moment the new job is written, after the question was closed. */
+        const whenTheJobIsSaved = (happens) => mockDb.crud.mockImplementation((companyId, query, method) => {
+            if (query.type !== SCHEMA_TYPE.AGENT_RUNS || method !== 'save') return crud(companyId, query, method);
+            mockDb.crud.mockImplementation(crud);
+            return happens(() => crud(companyId, query, method));
+        });
+        const decisions = () => (mockDb.store[SCHEMA_TYPE.AUDIT_LOGS] || []).filter((row) => row.action === 'agent.proposal_decided' && row.meta.decision === 'superseded');
+        const isOpenAgain = async (proposalId) => {
+            expect(await proposals.get(CID, proposalId)).toMatchObject({ status: 'pending', decidedBy: null, decidedAt: null, changeWords: null });
+            expect((await questions(pcA)).body.data.questions.map((q) => q.proposalId)).toEqual([proposalId]);
+            expect(notes('proposal.changed').map((note) => note.status)).toEqual(['superseded', 'pending']);
+            expect(decisions()).toEqual([]);
+        };
+        afterEach(() => mockDb.crud.mockImplementation(crud));
+
+        it('opens the question again, to be answered as before', async () => {
+            const { proposalId } = await endedWithQuestion();
+            socketEmitter.emit.mockClear();
+            whenTheJobIsSaved(() => Promise.reject(new Error('the database is not there')));
+            expect((await changeIt(proposalId, 'Shorter.')).code).toBe(500);
+            await isOpenAgain(proposalId);
+            expect((await changeIt(proposalId, 'Shorter.')).body.data).toMatchObject({ status: 'superseded', queued: true });
+            expect(decisions()).toHaveLength(1);
+        });
+
+        it('says so when the agent got another job on the task in that moment, and opens the question again', async () => {
+            const { proposalId } = await endedWithQuestion();
+            socketEmitter.emit.mockClear();
+            whenTheJobIsSaved((save) => {
+                mockDb.seed(SCHEMA_TYPE.AGENT_RUNS, { agentId: WRITER, taskId: TASK_ID, status: 'queued', runsOn: 'computer' });
+                return save();
+            });
+            const r = await changeIt(proposalId, 'Shorter.');
+            expect([r.code, r.body.code]).toEqual([409, 'task_busy']);
+            await isOpenAgain(proposalId);
+        });
     });
 
     it('ends a change job still queued for a PC that is removed, and leaves other jobs queued', async () => {

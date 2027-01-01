@@ -40,6 +40,15 @@ const busyRuns = async (companyId, agentId) => (await MongoDbCrudOpration(compan
     data: [{ status: STATUS.RUNNING, runsOn: runs.RUNS_ON.COMPUTER, $or: [{ agentId: String(agentId) }, { helperIds: String(agentId) }] }, '_id'],
 }, 'find')) || [];
 
+/* The app has one talk at a time, so one still open on its PC was cut off, as when the app closed in the middle of it. */
+const endLeftOpen = async (companyId, agentId, computerId, now) => {
+    const open = (await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.AGENT_RUNS,
+        data: [{ trigger: TRIGGER, agentId: String(agentId), computerId: String(computerId), status: STATUS.RUNNING }, '_id startedAt'],
+    }, 'find')) || [];
+    await Promise.all(open.map((talk) => computerRuns.endTalk(companyId, talk, now)));
+};
+
 const messageBefore = async (companyId, agentId, computerId, now) => ((await MongoDbCrudOpration(companyId, {
     type: SCHEMA_TYPE.AGENT_RUNS,
     data: [
@@ -74,11 +83,12 @@ const start = async (companyId, { ownerId, agentId, computerId, text, ip = '', n
     const pc = await computerRuns.ownComputer(companyId, ownerId, computerId);
     if (pc.error) return pc;
     const { isOn } = require('./computerAgents');
-    if (!isOn(pc.computer, agent, ownerId)) return { error: computerRuns.REFUSAL.AGENT_OFF, status: 403, code: 'agent_off' };
+    if (!isOn(pc.computer, agent, ownerId)) return { error: computerRuns.REFUSAL.AGENT_OFF, status: 403, code: computerRuns.AGENT_OFF };
     const aiRights = require('../../Config/aiRights');
     if (!(await aiRights.mayUse(companyId, ownerId, aiRights.AI_RIGHT.AGENT_USE))) return { error: aiRights.REFUSAL[aiRights.AI_RIGHT.AGENT_USE], status: 403 };
     const check = await runs.canStart(agent, { trigger: TRIGGER, companyId, startedBy: ownerId });
     if (!check.ok) return { error: check.reason, status: 409, ...(check.code ? { code: check.code } : {}) };
+    await endLeftOpen(companyId, agent._id, pc.computer._id, now);
     if ((await busyRuns(companyId, agent._id)).length) return { error: REFUSAL.BUSY, status: 409, code: `${computerRuns.BUSY.AGENT}_busy` };
 
     const run = await insertTalk(companyId, { agent, ownerId, computerId: pc.computer._id, words, now });

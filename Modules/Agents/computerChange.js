@@ -50,7 +50,8 @@ const insertChange = async (companyId, { agent, userId, proposal, run, computerI
     }, 'save');
 };
 
-/* Every refusal comes before the old version is closed, so a refused change leaves the question open. */
+/* Every refusal comes before the old version is closed, and a job that cannot be saved opens it again, so a change that
+ * did not happen leaves the question open. */
 const queue = async (companyId, { userId, personName, proposal, run, words, ip, now = new Date() }) => {
     const agent = await askingAgent(companyId, userId, proposal, run);
     if (!agent) return { error: REFUSAL.AGENT_GONE, status: 409, code: 'agent_gone' };
@@ -61,11 +62,15 @@ const queue = async (companyId, { userId, personName, proposal, run, words, ip, 
     if (!(await aiRights.mayUse(companyId, userId, aiRights.AI_RIGHT.AGENT_USE))) return { error: aiRights.REFUSAL[aiRights.AI_RIGHT.AGENT_USE], status: 403 };
     const check = await runs.canStart(agent, { trigger: TRIGGER, companyId, projectId: run.projectId || undefined, startedBy: userId });
     if (!check.ok) return { error: check.reason, status: 409, ...(check.code ? { code: check.code } : {}) };
-    if (await openOnTask(companyId, agent._id, run.taskId)) return { error: REFUSAL.TASK_BUSY, status: 409, code: 'task_busy' };
+    const taskBusy = { error: REFUSAL.TASK_BUSY, status: 409, code: 'task_busy' };
+    if (await openOnTask(companyId, agent._id, run.taskId)) return taskBusy;
 
-    const closed = await require('./proposals').supersede(companyId, proposal._id, { decider: { kind: 'human', userId: String(userId), personName: personName || '' }, words, ip });
+    const closed = await require('./proposals').supersede(companyId, proposal._id, {
+        decider: { kind: 'human', userId: String(userId), personName: personName || '' }, words, ip,
+        next: () => insertChange(companyId, { agent, userId, proposal, run, computerId: pc.computer._id, words, now }),
+    }).catch((e) => { if (!runs.isDuplicateKey(e)) throw e; return taskBusy; });
     if (closed.error) return closed;
-    const queued = await insertChange(companyId, { agent, userId, proposal, run, computerId: pc.computer._id, words, now });
+    const queued = closed.made;
     runs.emitRun(companyId, queued);
     computerRuns.announceWaiting(companyId, agent, queued);
     return {

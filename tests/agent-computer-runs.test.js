@@ -32,6 +32,7 @@ const actionChoices = require('../Modules/Agents/actionChoices');
 const ctrl = require('../Modules/Agents/computersController');
 const apiTokens = require('../Modules/ApiTokens/controller');
 const { relay } = require('../socket/controller/agentSocket');
+const { escapeCommentText } = require('../Modules/Comments/helpers/plainText');
 const expressRequest = require('./fixtures/expressRequest');
 
 const CID = '6f00000000000000000000c1';
@@ -71,6 +72,10 @@ const queueRun = async (over = {}) => {
 const take = (runId, computerId, uid = ANNA) => call(ctrl.takeRun, req(uid, { params: { id: String(runId) }, body: { computerId } }));
 const state = (runId, body, uid = ANNA) => call(ctrl.runState, req(uid, { params: { id: String(runId) }, body: { computerId: pcA, ...body } }));
 const passes = (runId, body = { computerId: pcA }, uid = ANNA) => call(ctrl.runPasses, req(uid, { params: { id: String(runId) }, body }));
+const waitingOn = async (computerId) => (await call(ctrl.waitingRuns, req(ANNA, { query: { computerId } }))).body.data.runs;
+const switchWriter = (computerId, on) => { mockDb.store[SCHEMA_TYPE.AGENT_COMPUTERS].find((c) => String(c._id) === String(computerId)).agentSwitches = { [AGENT_ID]: on }; };
+
+mockDb.uniqueFromSchema(SCHEMA_TYPE.AGENT_RUNS, require('../utils/mongo-handler/createSchema').agentRunsSchema);
 
 beforeAll(() => require('../Modules/AICore/persistence').useInMemory());
 
@@ -143,6 +148,73 @@ describe('POST /runs/:id/take', () => {
         const run = await queueRun();
         await runs.stop(CID, run._id, ANNA);
         expect((await take(run._id, pcA)).code).toBe(409);
+    });
+
+    it('refuses a job of an agent that is off on the PC, and answers the one it already took with why it stands still', async () => {
+        const run = await queueRun();
+        switchWriter(pcA, false);
+        const refused = await take(run._id, pcA);
+        expect([refused.code, refused.body.code]).toEqual([403, 'agent_off']);
+        expect(runRows()[0]).toMatchObject({ status: 'queued', computerId: null });
+
+        switchWriter(pcA, true);
+        expect((await take(run._id, pcA)).body.code).toBeUndefined();
+        switchWriter(pcA, false);
+        const again = await take(run._id, pcA);
+        expect([again.code, again.body.code]).toEqual([200, 'agent_off']);
+        expect(again.body.data).toMatchObject({ taken: false, run: { _id: String(run._id), status: 'running', computerId: pcA } });
+        expect(runRows()[0]).toMatchObject({ status: 'running', computerId: pcA });
+        expect((await take(run._id, pcB)).code).toBe(409);
+        switchWriter(pcA, true);
+        expect((await take(run._id, pcA)).body.code).toBeUndefined();
+    });
+});
+
+describe('a second job of an agent on the same task', () => {
+    const answerOf = (r) => [r.code, r.body.code, r.body.takenBy];
+    const waitsFor = async (run, computerId) => (await waitingOn(computerId)).find((r) => r._id === String(run._id)).waitsFor;
+    const jobOnTheServer = () => mockDb.seed(SCHEMA_TYPE.AGENT_RUNS, { agentId: AGENT_ID, taskId: TASK_ID, status: 'running', runsOn: 'server', startedAt: new Date() });
+
+    it('waits while another PC works on the first, and is taken once that ended', async () => {
+        const first = await queueRun();
+        await take(first._id, pcA);
+        const second = await queueRun();
+        expect(String(second._id)).not.toBe(String(first._id));
+        const refused = await take(second._id, pcB);
+        expect(answerOf(refused)).toEqual([409, 'agent_busy', null]);
+        expect(refused.body.statusText).not.toMatch(/team/);
+        expect(await waitsFor(second, pcB)).toBe('agent');
+        await state(first._id, { state: 'done', result: 'Ready.' });
+        expect(await waitsFor(second, pcB)).toBeNull();
+        expect((await take(second._id, pcB)).code).toBe(200);
+    });
+
+    it('waits for the job the agent still has on the server since before it moved to the PC', async () => {
+        const onServer = jobOnTheServer();
+        const run = await queueRun();
+        expect(answerOf(await take(run._id, pcA))).toEqual([409, 'agent_busy', null]);
+        expect(await waitsFor(run, pcA)).toBe('agent');
+        onServer.status = 'done';
+        expect((await take(run._id, pcA)).code).toBe(200);
+    });
+
+    it('is busy, and stays in the queue, when the other job begins in the moment it is taken', async () => {
+        const run = await queueRun();
+        const crud = mockDb.crud.getMockImplementation();
+        mockDb.crud.mockImplementation((companyId, query, method) => {
+            if (query.type === SCHEMA_TYPE.AGENT_RUNS && method === 'findOneAndUpdate') jobOnTheServer();
+            return crud(companyId, query, method);
+        });
+        const r = await take(run._id, pcA).finally(() => mockDb.crud.mockImplementation(crud));
+        expect(answerOf(r)).toEqual([409, 'agent_busy', null]);
+        expect(runRows().find((row) => String(row._id) === String(run._id))).toMatchObject({ status: 'queued', computerId: null });
+    });
+
+    it('does not keep an agent on its own from two jobs on two tasks', async () => {
+        const first = await queueRun();
+        await take(first._id, pcA);
+        const other = (await runs.start(CID, { agent: mockDb.store[SCHEMA_TYPE.AGENTS][0], taskId: '6f0000000000000000000702', trigger: 'assign', startedBy: ANNA })).run;
+        expect((await take(other._id, pcB)).code).toBe(200);
     });
 });
 
@@ -280,7 +352,9 @@ describe('what the agent brings to a job on the PC', () => {
     const aboutOfLead = async () => {
         const run = await queueRun();
         await take(run._id, pcA);
-        return (await passes(run._id)).body.data.passes[0].about;
+        const { about } = (await passes(run._id)).body.data.passes[0];
+        await state(run._id, { state: 'failed', reason: 'The person stopped it.' });
+        return about;
     };
 
     it('carries its description, its role\'s playbook as the company keeps it, and the working words of each skill that can work', async () => {
@@ -358,7 +432,9 @@ describe('the workspace\'s master rules on a job', () => {
     const passesOfJob = async () => {
         const run = await queueRun();
         await take(run._id, pcA);
-        return (await passes(run._id)).body.data;
+        const { data } = (await passes(run._id)).body;
+        await state(run._id, { state: 'failed', reason: 'The person stopped it.' });
+        return data;
     };
 
     it('carries no words and leaves every agent its files while the workspace has no rules', async () => {
@@ -534,10 +610,11 @@ describe('POST /runs/:id/state', () => {
         expect(mockPosted).toHaveLength(1);
     });
 
-    it('posts once when two done reports race', async () => {
+    it('posts once when two done reports race, and asks the one that came second to report again', async () => {
         const run = await taken();
-        const [a, b] = await Promise.all([state(run._id, { state: 'done', result: 'One' }), state(run._id, { state: 'done', result: 'Two' })]);
-        expect([a.code, b.code]).toEqual([200, 200]);
+        const both = await Promise.all([state(run._id, { state: 'done', result: 'One' }), state(run._id, { state: 'done', result: 'Two' })]);
+        expect(both.map((r) => r.code).sort()).toEqual([200, 503]);
+        expect(await state(run._id, { state: 'done', result: 'Two' })).toMatchObject({ code: 200, body: { data: { repeated: true } } });
         expect(mockPosted).toHaveLength(1);
     });
 
@@ -577,6 +654,73 @@ describe('POST /runs/:id/state', () => {
         const run = await taken();
         await runs.stop(CID, run._id, ANNA);
         expect((await state(run._id, { state: 'working' })).code).toBe(409);
+    });
+});
+
+describe('an answer that was not on its task yet when the server stopped', () => {
+    const MINUTE = 60 * 1000;
+    const WORDS = 'The intro is written & it\'s in <h1>.';
+    const COMMENT = '6f0000000000000000000cff';
+    const report = (run) => state(run._id, { state: 'done', result: WORDS });
+
+    beforeEach(() => {
+        mockDb.store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === AGENT_ID).actionChoices = { ...actionChoices.startingChoices(), comment: 'self' };
+    });
+
+    /* The job as the server left it, `ago` before now: ended, with its answer not posted. */
+    const endedOnly = async (ago = 10 * MINUTE) => {
+        const run = await queueRun();
+        await take(run._id, pcA);
+        const at = new Date(Date.now() - ago);
+        Object.assign(runRows()[0], { status: 'done', result: WORDS, finishedAt: at, postingAt: at });
+        return run;
+    };
+
+    it('is posted when the computer reports it again, and only once', async () => {
+        const run = await endedOnly();
+        const again = await report(run);
+        expect(again.code).toBe(200);
+        expect(again.body.data).toMatchObject({ repeated: true, comment: { posted: true } });
+        expect(mockPosted.map(({ action, params }) => ({ action, params }))).toEqual([{ action: 'task.comment', params: { taskId: TASK_ID, body: escapeCommentText(WORDS) } }]);
+        expect(runRows()[0]).toMatchObject({ status: 'done', commentId: '6f00000000000000000c01' });
+
+        expect((await report(run)).code).toBe(200);
+        expect(mockPosted).toHaveLength(1);
+    });
+
+    it('is posted once when two reports of it come at the same moment', async () => {
+        const run = await endedOnly();
+        const both = await Promise.all([report(run), report(run)]);
+        expect(both.map((r) => r.code).sort()).toEqual([200, 503]);
+        expect((await report(run)).code).toBe(200);
+        expect(mockPosted).toHaveLength(1);
+    });
+
+    it('is left to a call that may still be posting it, and the computer is asked to report again', async () => {
+        const run = await endedOnly(MINUTE);
+        const r = await report(run);
+        expect(r).toMatchObject({ code: 503, body: { status: false, statusText: expect.stringMatching(/report it again/) } });
+        expect(mockPosted).toEqual([]);
+    });
+
+    it('is not posted again when its comment is there and only the job does not know it', async () => {
+        const run = await endedOnly();
+        mockDb.seed(SCHEMA_TYPE.COMMENTS, { _id: COMMENT, taskId: TASK_ID, runId: String(run._id), message: escapeCommentText(WORDS) });
+        expect((await report(run)).body.data.comment).toEqual({ posted: true, commentId: COMMENT });
+        expect(mockPosted).toEqual([]);
+        expect(runRows()[0].commentId).toBe(COMMENT);
+    });
+
+    it('can be sent again at once after it was refused, and no longer says so once it is posted', async () => {
+        const run = await queueRun();
+        await take(run._id, pcA);
+        mockRefuse.reason = 'An agent is not allowed to do this.';
+        await report(run);
+        expect(runRows()[0].error).toMatch(/was not posted/);
+        mockRefuse.reason = '';
+        expect((await report(run)).body.data.comment).toMatchObject({ posted: true });
+        expect(mockPosted).toHaveLength(1);
+        expect(runRows()[0]).toMatchObject({ commentId: '6f00000000000000000c01', error: null });
     });
 });
 

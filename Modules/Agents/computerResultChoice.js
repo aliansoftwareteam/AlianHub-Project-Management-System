@@ -1,3 +1,5 @@
+const { SCHEMA_TYPE } = require('../../Config/schemaType');
+const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const actionChoices = require('./actionChoices');
 const guestReach = require('./guestReach');
 const masterRules = require('./masterRules');
@@ -25,4 +27,12 @@ const heldResult = async (companyId, { run, agent, body }) => {
     return { posted: false, proposed: true, proposalId: String(saved._id), reason: why };
 };
 
-module.exports = { heldResult };
+/* A job's passes end with it, so the one question it files on its task afterwards is this one. */
+const askedAlready = async (companyId, run) => {
+    const asked = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.AGENT_PROPOSALS, data: [{ taskId: String(run.taskId), runId: String(run._id), createdAt: { $gte: run.finishedAt } }, '_id why'],
+    }, 'findOne');
+    return asked ? { posted: false, proposed: true, proposalId: String(asked._id), reason: asked.why } : null;
+};
+
+module.exports = { heldResult, askedAlready };

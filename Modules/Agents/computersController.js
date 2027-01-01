@@ -23,7 +23,7 @@ const handle = (name, body) => async (req, res) => {
 };
 
 const answer = (res, out, statusText) => {
-    if (!out.error) return res.send({ status: true, statusText, data: out });
+    if (!out.error) return res.send({ status: true, statusText, ...(out.code ? { code: out.code } : {}), data: out });
     return fail(res, out.error, out.status, { ...(out.takenBy !== undefined ? { takenBy: out.takenBy } : {}), ...(out.code ? { code: out.code } : {}) });
 };
 
