@@ -8,7 +8,6 @@ const { generateToken, hashToken, tokenPrefixOf } = require('../ApiTokens/helper
 const RUN_PASS_KIND = 'run_pass';
 const PASS_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const OPEN = ['queued', 'running', 'waiting_approval'];
 const ENDED = 'This pass belongs to an agent run that has ended.';
 const MCP_ONLY = 'This pass is for one job of an agent. It works over MCP only.';
 const HELD = Object.freeze({
@@ -32,7 +31,7 @@ const AGENT_FIELDS = 'deletedStatusKey paused approval projectIds allowedActions
  * reaches is its agent's as it is now, not as it was when the pass was made. Answers { token } or { refusal }. */
 const inUse = async (companyId, token) => {
     const run = await rowOf(companyId, SCHEMA_TYPE.AGENT_RUNS, token.runId, 'status agentId helperIds');
-    if (!run || !OPEN.includes(run.status) || !agentsOfRun(run).includes(String(token.agentId || ''))) return { refusal: ENDED };
+    if (!run || !require('./runs').OPEN.includes(run.status) || !agentsOfRun(run).includes(String(token.agentId || ''))) return { refusal: ENDED };
     const agent = await rowOf(companyId, SCHEMA_TYPE.AGENTS, token.agentId, AGENT_FIELDS);
     const held = agent ? require('./computerAgents').heldBackOf(agent) : 'deleted';
     return held ? { refusal: HELD[held] } : { token: withReachOf(token, agent) };
