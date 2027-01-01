@@ -1,4 +1,4 @@
-/* Screen 05 as data: reported steps in, agents, connectors and the step bar out. Loaded by the window and by the tests. */
+/* The team at work as data: reported steps in, agents, connectors and the step bar out. Loaded by the window and by the tests. */
 /* global module, require */
 ((root, factory) => {
   const inNode = typeof module === 'object' && module.exports;
@@ -34,8 +34,8 @@
 
   const line = (key, params = {}) => ({ key: `team.line.${key}`, params });
 
-  /* `roster`: [{ key, name, role: 'lead' | 'helper' }], lead first. Before any step the lead reads the job and helpers sleep. */
-  const createTeam = (roster = [], { idle = false } = {}) => {
+  /* `roster`: [{ key, name, role: 'lead' | 'helper' }], lead first. Before any step the lead reads the job and helpers sleep. Claude Code may start helpers of its own that are in no roster: `helperName` is what those are called. */
+  const createTeam = (roster = [], { idle = false, helperName = '' } = {}) => {
     const agents = new Map();
     let helperIndex = 0;
     roster.forEach((member) => {
@@ -51,7 +51,7 @@
         flow: null,
       });
     });
-    return { agents, stage: idle ? -1 : 0, title: { key: idle ? 'team.title.ready' : 'team.title.working', params: {} }, ended: null, lastActive: null };
+    return { agents, helperName, stage: idle ? -1 : 0, title: { key: idle ? 'team.title.ready' : 'team.title.working', params: {} }, ended: null, lastActive: null };
   };
 
   const agentFor = (team, key) => {
@@ -59,7 +59,7 @@
     if (team.agents.has(key)) return team.agents.get(key);
     if (key === 'lead') return null;
     const helpers = [...team.agents.values()].filter((a) => !a.lead).length;
-    const added = { key, name: key, lead: false, colour: roleColour(key, helpers), mood: 'asleep', line: line('asleep'), busy: false, flow: null };
+    const added = { key, name: team.helperName || key, lead: false, colour: roleColour(key, helpers), mood: 'asleep', line: line('asleep'), busy: false, flow: null };
     team.agents.set(key, added);
     return added;
   };

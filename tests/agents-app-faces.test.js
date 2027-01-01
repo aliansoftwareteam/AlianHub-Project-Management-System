@@ -380,6 +380,7 @@ const openSmall = async ({ kind, state, question = null }) => {
     });
     const context = {
         document, console, URLSearchParams, Intl, navigator: { language: 'en' }, location: { search: `?kind=${kind}&proposalId=p1` }, small, testClock: clock,
+        addEventListener: () => {},
         setTimeout: (fn, ms) => timers.push({ fn, at: clock.now + ms }),
         clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
     };

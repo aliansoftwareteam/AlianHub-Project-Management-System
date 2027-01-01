@@ -349,7 +349,7 @@ describe('words on screen', () => {
         });
         expect(strings.needs.yes).toBe('Yes, do it');
         expect(strings.needs.changeWorking).toBeTruthy();
-        expect(strings.needs.changeLater).toMatch(/when this PC is on/);
+        expect(strings.needs.changeLater).toMatch(/when this computer is on/);
     });
 
     it('come from locales/en.json in plain words', () => {

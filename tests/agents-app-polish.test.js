@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const strings = require('../agents-app/locales/en.json');
+const { openApp } = require('./support/agentsRenderer');
 
 const RENDERER = path.join(__dirname, '..', 'agents-app', 'renderer');
 const css = fs.readFileSync(path.join(RENDERER, 'styles.css'), 'utf8');
@@ -18,6 +19,40 @@ describe('no technical words on any screen', () => {
         const banned = /\b(token|cli|mcp|run|api|json)\b/i;
         const found = allStrings(strings).filter(({ text }) => banned.test(text)).map(({ at, text }) => `${at}: ${text}`);
         expect(found).toEqual(['settings.claudeReadyKey: Uses your API key.']);
+    });
+});
+
+describe('one word for one thing', () => {
+    it('says computer, never PC, and counts characters, never letters', () => {
+        const found = allStrings(strings).filter(({ text }) => /\bPCs?\b|\bletters\b/.test(text)).map(({ at, text }) => `${at}: ${text}`);
+        expect(found).toEqual([]);
+    });
+
+    it('names Claude Code where the program on this computer is meant', () => {
+        const { connect: { claude }, jobs, talk, tryOut, wait } = strings;
+        const program = [
+            claude.checking, claude.notFound, claude.install, claude.installAsk, claude.installing, claude.installFailed, claude.found, claude.foundNoVersion,
+            jobs.notReady, jobs.failedClaude, jobs.failedStart, talk.app.freeNotReady, tryOut.startFailed, tryOut.claude, wait.claudeBody,
+        ];
+        expect(program.filter((text) => !text.includes('Claude Code'))).toEqual([]);
+    });
+});
+
+describe('What leaves this computer, in Settings', () => {
+    it.each([
+        ['AlianHub gets', ['each job’s answer', 'the questions for you']],
+        ['AlianHub also gets', ['what you write to your team or to one agent, and what they answer', 'your agents’ names', 'this computer’s name and the app’s version']],
+        ['Owners and admins', ['can see your jobs', 'what you asked for and the answer', 'None of them can open your conversation', 'Only you can']],
+        ['Anthropic', ['the words of each job', 'the files and tasks they read', 'through Claude Code, under your own account']],
+        ['downloads.alianhub.com', ['updates']],
+        ['claude.ai', ['When you press Install', 'installer']],
+        ['passwords', ['The app never gives', 'an agent can read one that’s written in a file or a task']],
+    ])('says plainly what stands behind "%s"', async (about, said) => {
+        const app = await openApp();
+        app.goTo('settings');
+        await app.settle();
+        const lines = app.byId('leaves-list').querySelectorAll('li').map((line) => line.textContent).filter((line) => line.includes(about)).join(' ');
+        expect(said.filter((words) => !lines.includes(words))).toEqual([]);
     });
 });
 

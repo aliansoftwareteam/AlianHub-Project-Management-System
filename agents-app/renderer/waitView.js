@@ -1,4 +1,4 @@
-/* Screen 18 as data: why work has to wait, in words from locales/en.json, and the one thing to press. */
+/* Why work has to wait, in words from locales/en.json, and the one thing to press. */
 /* global module */
 ((root, factory) => {
   const api = factory();

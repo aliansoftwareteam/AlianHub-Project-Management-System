@@ -35,11 +35,6 @@
     document.querySelectorAll('[data-i18n]').forEach((node) => { node.textContent = t(node.dataset.i18n); });
     document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => { node.setAttribute('placeholder', t(node.dataset.i18nPlaceholder)); });
     document.querySelectorAll('[data-i18n-label]').forEach((node) => { node.setAttribute('aria-label', t(node.dataset.i18nLabel)); });
-    document.querySelectorAll('[data-later]').forEach((node) => {
-      const words = t('nav.later', { name: t(node.dataset.later) });
-      node.setAttribute('aria-label', words);
-      node.setAttribute('title', words);
-    });
   };
 
   const hostOf = (url) => {
@@ -56,6 +51,31 @@
   };
 
   const say = (node, key, params) => showMessage(node, key ? { key, params } : null);
+
+  /* A call that breaks counts as one that failed, so nothing stays locked behind it. */
+  const tried = async (call) => {
+    try {
+      return await call();
+    } catch {
+      return null;
+    }
+  };
+
+  const focusLost = () => !document.activeElement || document.activeElement === document.body;
+
+  /* A redraw puts focus back on the same control, so the keyboard stays where it was; `otherwise` is the one to use when that control is gone.
+     Nodes that are used again come from a function, because moving the focused one already takes its focus away. */
+  const redrawKeepingFocus = (container, nodes, otherwise = '') => {
+    const active = document.activeElement;
+    const inside = Boolean(active) && active !== container && container.contains(active);
+    const mark = inside ? active.getAttribute('data-focus') : null;
+    container.replaceChildren(...(typeof nodes === 'function' ? nodes() : nodes).filter(Boolean));
+    if (!inside) return;
+    const marked = (name) => (name ? container.querySelector(`[data-focus="${name}"]`) : null);
+    const same = container.contains(active) ? active : marked(mark);
+    const again = same || marked(otherwise);
+    if (again) again.focus({ preventScroll: Boolean(same) });
+  };
 
   let askingInstall = false;
   let claudeAsking = null;
@@ -353,8 +373,9 @@
     byId('work-stop').hidden = !canStop || askingStop;
     byId('stop-ask').hidden = !askingStop;
     renderStopSummary(jobs.lastStop);
-    const waiting = Boolean(renderWait(byId('wait-panel'), 'wait'));
-    byId('give-button').classList.toggle('btn--primary', !waiting);
+    const wait = renderWait(byId('wait-panel'), 'wait');
+    if (!wait || wait.action !== 'folder') say(byId('wait-error'), null);
+    byId('give-button').classList.toggle('btn--primary', !wait);
     renderLastEnd(jobs.lastEnd);
     renderTeams();
     if (jobs.lastStop && jobs.lastStop.at !== shownStopAt && view === 'agents') {
@@ -363,7 +384,7 @@
     }
   };
 
-  /* Screen 11: one agent's choices. Only changed rows are sent; the server decides what is allowed. */
+  /* One agent's choices. Only changed rows are sent; the server decides what is allowed. */
   let agentId = null;
   let loadedChoices = null;
   let picked = {};
@@ -372,8 +393,8 @@
     const rows = (loadedChoices && loadedChoices.kinds) || [];
     const value = (row) => (row.locked ? 'never' : picked[row.kind] || row.choice);
     return {
-      self: rows.filter((row) => value(row) === 'self').length,
-      ask: rows.filter((row) => value(row) === 'ask').length,
+      self: countOf('choices.things', rows.filter((row) => value(row) === 'self').length, true),
+      ask: countOf('choices.things', rows.filter((row) => value(row) === 'ask').length, true),
     };
   };
 
@@ -784,8 +805,7 @@
     byId('signing').textContent = signingKey ? t(signingKey) : '';
   };
 
-
-  /* Screen 18: why work waits, with one button. */
+  /* Why work waits, with one button. */
   let wantsSignIn = false;
 
   const waitAction = (action) => {
@@ -796,7 +816,7 @@
     if (action === 'claudeSignIn') return window.agents.claudeSignIn('claude');
     if (action === 'retry') return window.agents.checkNow();
     if (action === 'wake') return window.agents.forgetWake().then(() => window.agents.checkNow());
-    if (action === 'folder') return chooseFolder([]);
+    if (action === 'folder') return chooseFolder(['wait-error']);
     return go('agents');
   };
 
@@ -821,7 +841,7 @@
     else byId('last-end-text').textContent = t(lastEnd.state === 'stopped' ? 'jobs.stoppedTitle' : 'jobs.doneTitle');
   };
 
-  /* Screen 04: all your teams, and a job given by typing. */
+  /* All your teams, and a job given by typing. */
   let viewTeamId = null;
   let live = null;
 
@@ -1060,9 +1080,11 @@
     return el('p', { className: 'member__name' }, [open, tag]);
   };
 
+  const teamOf = (roster, { idle = false } = {}) => TeamView.createTeam(roster || [], { idle, helperName: t('team.extraHelper') });
+
   /* The lead's avatar sits where the helpers' connector starts, so the trunk drops straight from it. */
   const buildStage = (info, { idle = false, team = null } = {}) => {
-    const built = team || TeamView.createTeam(info.roster || [], { idle });
+    const built = team || teamOf(info.roster, { idle });
     const agents = [...built.agents.values()];
     const helpers = agents.filter((agent) => !agent.lead);
     const faces = new Map();
@@ -1085,12 +1107,9 @@
         status.node,
       ]);
     });
-    byId('team-faces').replaceChildren(...items);
-    const kept = live && live.info === info ? live : null;
-    live = {
-      runId: info.runId || null, info, team: built, faces, pending: [], raf: 0,
-      lastStepAt: kept ? kept.lastStepAt : Date.now(), replay: kept ? kept.replay : null, backTimers: new Map(),
-    };
+    redrawKeepingFocus(byId('team-faces'), items);
+    const same = live && live.info === info ? live : { runId: info.runId || null, info, pending: [], raf: 0, lastStepAt: Date.now(), replay: null, backTimers: new Map() };
+    live = Object.assign(same, { team: built, faces });
     agents.forEach(paintAgent);
     paintTitle();
   };
@@ -1153,7 +1172,7 @@
     window.agents.jobSteps().then((journal) => {
       syncing = false;
       if (!journal || !journal.team || journal.runId !== team.runId) return;
-      const built = TeamView.createTeam(journal.team.roster || []);
+      const built = teamOf(journal.team.roster);
       (journal.steps || []).forEach((step) => TeamView.applyStep(built, step));
       buildStage(journal.team, { team: built });
       live.lastStepAt = journal.lastStepAt || Date.now();
@@ -1182,6 +1201,8 @@
       viewTeamId = null;
       show('team');
     }
+    if (live) clearInterval(live.replay);
+    live = null;
     buildStage(journal.team);
     const steps = (journal.steps || []).slice();
     const team = live;
@@ -1192,6 +1213,7 @@
       if (!step) {
         clearInterval(team.replay);
         live.replay = null;
+        paintTitle();
         live = null;
         syncLive();
         return renderTeamPage();
@@ -1739,11 +1761,11 @@
     badge.hidden = !count;
     badge.textContent = count > 9 ? '9+' : String(count);
     const nav = byId('nav-needs');
-    if (count) nav.setAttribute('aria-label', t('nav.inboxCount', { name: t('nav.inbox'), count }));
+    if (count) nav.setAttribute('aria-label', t(count === 1 ? 'nav.inboxCountOne' : 'nav.inboxCountMany', { name: t('nav.inbox'), count }));
     else nav.removeAttribute('aria-label');
   };
 
-  /* Screen 05, right side: talk to your team. */
+  /* Talk to your team. */
   const recipients = () => {
     const team = teamList().find((item) => idOf(item) === viewTeamId) || teamList().find((item) => idOf(item) === liveTeamId());
     const members = team && Array.isArray(team.agents) ? team.agents : [];
@@ -1918,10 +1940,14 @@
     });
   };
 
+  const closeName = () => {
+    const known = (live && live.team.agents.get(closeKey)) || rosterNow().find((m) => m.key === closeKey);
+    return (known && known.name) || t(closeKey === 'lead' ? 'talk.lead' : 'team.extraHelper');
+  };
+
   const renderCloseUp = () => {
     const agent = live && live.team.agents.get(closeKey);
-    const member = rosterNow().find((m) => m.key === closeKey);
-    const name = (agent && agent.name) || (member && member.name) || closeKey || '';
+    const name = closeName();
     const lead = Boolean(agent ? agent.lead : closeKey === 'lead');
     byId('closeup-title').textContent = name;
     byId('closeup-line').textContent = agent ? t(agent.line.key, agent.line.params) : t('closeUp.noJob');
@@ -1981,15 +2007,14 @@
 
   const stopCloseUp = async () => {
     askingStopAgent = false;
-    const member = rosterNow().find((m) => m.key === closeKey);
-    const name = (member && member.name) || closeKey;
+    const name = closeName();
     const res = await window.agents.stopAgent(closeKey);
     say(byId('closeup-message'), res && res.outcome === 'stopped' ? 'talk.app.stopped' : 'talk.app.stopFailed', { name });
     await loadCloseUp();
     byId('closeup-tell').focus();
   };
 
-  /* Screen 12, Connectors: every app AlianHub offers, and which agents may use each. */
+  /* Connectors: every app AlianHub offers, and which agents may use each. */
   const loadApps = async () => {
     if (!apps.apps.length) apps = { ...apps, phase: 'loading' };
     renderApps();
@@ -2213,15 +2238,6 @@
   const drawnFrom = () => JSON.stringify(myAgents().map((agent) => [String(agent._id), agent.name, agent.mayEdit === true, agent.editBlock || '', (agent.skills || []).map((skill) => [skill.key, skill.enabled !== false])]));
 
   const numberWords = (count) => new Intl.NumberFormat().format(count);
-
-  /* A redraw puts focus back on the same control, so the keyboard stays where it was. */
-  const redrawKeepingFocus = (container, nodes) => {
-    const active = document.activeElement;
-    const mark = active && active !== container && container.contains(active) ? active.getAttribute('data-focus') : null;
-    container.replaceChildren(...nodes.filter(Boolean));
-    const again = mark ? container.querySelector(`[data-focus="${mark}"]`) : null;
-    if (again) again.focus();
-  };
 
   const readSkills = async () => {
     const answer = await window.agents.listSkills();
@@ -2985,7 +3001,7 @@
       window.agents.connect(byId('workspace').value);
     });
     on('reopen', () => window.agents.reopenSignIn());
-    on('cancel', () => window.agents.cancelSignIn());
+    ['cancel', 'registering-cancel'].forEach((id) => on(id, () => window.agents.cancelSignIn()));
     on('claude-install', () => {
       askingInstall = true;
       renderClaude(current.claude);
@@ -3231,8 +3247,6 @@
       say(byId('support-message'), saved.ok ? 'settings.supportSaved' : 'settings.supportFailed');
       if (saved.ok) byId('support-view').hidden = true;
     });
-
-    document.querySelectorAll('[aria-disabled="true"]').forEach((node) => node.addEventListener('click', (event) => event.preventDefault()));
   };
 
   const pages = Pages.create({ t, el, byId, avatarNode, Icons, go: (next) => go(next), replay: (journal) => replay(journal) });
@@ -3240,7 +3254,6 @@
 
   const start = async () => {
     strings = await window.agents.strings();
-    document.documentElement.lang = 'en';
     fillStaticText();
     buildRuleLimits();
     Icons.fill();

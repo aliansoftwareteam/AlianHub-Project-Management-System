@@ -1,4 +1,4 @@
-/* Screens 08, 09 and 13: the finished job, the last 7 days and what wakes them up. Loaded by the window and by the tests. */
+/* The finished job, the last 7 days and what wakes them up. Loaded by the window and by the tests. */
 /* global module */
 ((root, factory) => {
   const api = factory();
@@ -6,13 +6,14 @@
   else root.Pages = api;
 })(typeof self !== 'undefined' ? self : this, () => {
   const COLOURS = ['researcher', 'planner', 'writer', 'checker'];
+  const NOT_THERE = ['gone', 'refused'];
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   const helperColour = (index) => COLOURS[((index % COLOURS.length) + COLOURS.length) % COLOURS.length];
 
   const countOf = (day) => (Number(day.done) || 0) + (Number(day.failed) || 0) + (Number(day.stopped) || 0);
 
-  /* Screen 09 as data: the server's counts as they are, with each bar's height against the busiest day. */
+  /* The last 7 days as data: the server's counts as they are, with each bar's height against the busiest day. */
   const todayModel = (data) => {
     const agents = (data && Array.isArray(data.agents)) ? data.agents : [];
     const to = data && data.to;
@@ -40,11 +41,11 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
 
-  /* Jobs recorded on this PC for one agent and day: a lead's name is on the recording. */
+  /* Jobs recorded on this computer for one agent and day: a lead's name is on the recording. */
   const localJobsOn = (local, name, date) => (local || []).filter((job) => job.agentName === name && dateKey(job.endedAt) === date);
 
-  /* Screen 08 as data, from the run detail's `job`, or from this PC's recording when AlianHub can't be reached. */
-  const resultModel = ({ job = null, local = null } = {}) => {
+  /* The finished job as data, from the run detail's `job`, or from this computer's recording when AlianHub gives none. */
+  const resultModel = ({ job = null, local = null, outcome = '' } = {}) => {
     const state = (job && job.status) || (local && local.state) || 'done';
     const roster = (local && local.team && Array.isArray(local.team.roster)) ? local.team.roster : [];
     const fromServer = Boolean(job && Array.isArray(job.agents) && job.agents.length);
@@ -69,8 +70,9 @@
     });
     const leadName = (agents.find((a) => a.lead) || agents[0] || {}).name || (local && local.agentName) || '';
     const titleKey = { stopped: 'result.titleStopped', failed: 'result.titleFailed' }[state] || 'result.titleDone';
+    const gone = !job && NOT_THERE.includes(outcome);
     let sub = { key: agents.length === 1 ? 'result.subOne' : 'result.subMany', params: { count: agents.length } };
-    if (!job) sub = { key: 'result.subLocal', params: {} };
+    if (!job) sub = { key: gone ? 'result.subGone' : 'result.subLocal', params: {} };
     let answer = null;
     if (job && job.result) {
       if (job.comment && job.task) answer = { key: 'result.answerOnTask', params: { name: job.task.name || job.task.key || '' }, text: job.result };
@@ -83,7 +85,7 @@
     ];
     return {
       state, agents, files, answer, sub,
-      title: leadName ? { key: titleKey, params: { name: leadName } } : { key: 'result.titleNoName', params: {} },
+      title: leadName && !(gone && state === 'done') ? { key: titleKey, params: { name: leadName } } : { key: 'result.titleNoName', params: {} },
       task: job && job.task ? { name: job.task.name || job.task.key || '' } : null,
       projectId: (job && job.projectId) || null,
       team: job && job.team ? { name: job.team.name || '' } : null,
@@ -144,7 +146,6 @@
 
     const stateWords = (state) => t({ stopped: 'today.stateStopped', failed: 'today.stateFailed' }[state] || 'today.stateDone');
 
-    /* Screen 08. */
     const renderLessons = () => {
       const list = byId('lessons-list');
       const lessons = (result && result.lessons) || [];
@@ -187,19 +188,21 @@
       return button;
     };
 
-    const openFile = async (file) => {
-      const res = await agents().openFile(result.runId, file);
-      say(byId('result-message'), res && res.ok ? null : 'result.fileGone');
+    const openThing = async (call, failed) => {
+      const { runId } = result;
+      const res = await call(runId);
+      if (result.runId === runId) say(byId('result-message'), res && res.ok ? null : failed);
     };
 
     const renderResult = () => {
       if (!result) return;
       const loading = result.phase === 'loading';
       const failed = result.phase === 'failed';
+      const gone = result.phase === 'gone';
       byId('result-retry').hidden = !failed;
-      if (loading || failed) {
+      if (loading || failed || gone) {
         byId('result-title').textContent = t('result.titleNoName');
-        byId('result-sub').textContent = t(loading ? 'result.loading' : 'result.failed');
+        byId('result-sub').textContent = t({ loading: 'result.loading', failed: 'result.failed', gone: 'result.gone' }[result.phase]);
         byId('result-again').hidden = true;
         byId('result-agents').replaceChildren();
         byId('result-got').replaceChildren();
@@ -237,11 +240,11 @@
           ]),
         ]));
       }
-      if (model.task) rows.push(gotRow(model.task.name, t('result.task'), linkButton(t('result.openTask'), t('result.openTaskLabel', { name: model.task.name }), () => agents().openTask(result.runId))));
+      if (model.task) rows.push(gotRow(model.task.name, t('result.task'), linkButton(t('result.openTask'), t('result.openTaskLabel', { name: model.task.name }), () => openThing((runId) => agents().openTask(runId), 'needs.openFailed'))));
       model.files.forEach(({ file, kind }) => {
-        rows.push(gotRow(file, t(kind === 'made' ? 'result.fileMade' : 'result.fileChanged'), linkButton(t('result.openFile'), t('result.openFileLabel', { file }), () => openFile(file))));
+        rows.push(gotRow(file, t(kind === 'made' ? 'result.fileMade' : 'result.fileChanged'), linkButton(t('result.openFile'), t('result.openFileLabel', { file }), () => openThing((runId) => agents().openFile(runId, file), 'result.fileGone'))));
       });
-      if (model.files.length) rows.push(gotRow(t('result.openFolder'), result.local && result.local.folderShort ? t('result.fileIn', { folder: result.local.folderShort }) : '', linkButton(t('result.openFolder'), null, () => agents().openFolder(result.runId))));
+      if (model.files.length) rows.push(gotRow(t('result.openFolder'), result.local && result.local.folderShort ? t('result.fileIn', { folder: result.local.folderShort }) : '', linkButton(t('result.openFolder'), null, () => openThing((runId) => agents().openFolder(runId), 'result.folderGone'))));
       if (!model.files.length) rows.push(el('li', { className: 'got__row' }, [el('span', { className: 'got__sub', text: t('result.noFiles') })]));
       byId('result-got').replaceChildren(...rows);
       const canTeach = Boolean(model.projectId);
@@ -259,7 +262,7 @@
       const answer = await agents().result(runId);
       if (!result || result.runId !== runId) return;
       if (!answer || (!answer.job && !answer.local)) {
-        result = { runId, phase: 'failed' };
+        result = { runId, phase: answer && NOT_THERE.includes(answer.outcome) ? 'gone' : 'failed' };
       } else {
         result = {
           runId, phase: 'ok', local: answer.local, model: resultModel(answer),
@@ -317,7 +320,6 @@
       ctx.replay(journal);
     };
 
-    /* Screen 09. */
     const renderDay = () => {
       const card = byId('today-day');
       const row = today && today.model && today.model.rows.find((r) => r.agentId === (dayPick && dayPick.agentId));
@@ -355,7 +357,7 @@
       else if (today.phase === 'failed') status.textContent = t('today.failed');
       else status.textContent = today.model.rows.length ? '' : t('today.noAgents');
       const model = today.model;
-      byId('today-title').textContent = model ? t(model.title.key, model.title.params) : t('today.titleNone');
+      byId('today-title').textContent = model ? t(model.title.key, model.title.params) : t('nav.today');
       const chart = byId('today-chart');
       if (model && model.rows.length) {
         const head = el('div', { className: 'chart__row chart__row--head', 'aria-hidden': 'true' }, [
@@ -388,8 +390,9 @@
       }
       renderDay();
       const here = byId('today-here');
-      const local = today.local || [];
-      if (!local.length) here.replaceChildren(el('li', { className: 'here__none', text: t('today.hereNone') }));
+      const { local } = today;
+      if (!local) here.replaceChildren();
+      else if (!local.length) here.replaceChildren(el('li', { className: 'here__none', text: t('today.hereNone') }));
       else {
         here.replaceChildren(...local.slice(0, 20).map((job) => {
           const when = whenWords(job.endedAt);
@@ -410,7 +413,6 @@
       renderToday();
     };
 
-    /* Screen 13. */
     const renderWakeUps = (state) => {
       const quiet = (state && state.prefs && state.prefs.quiet) || null;
       byId('wake-quiet').textContent = quiet && quiet.on ? t('wakeUps.quietOn', { from: quiet.from, to: quiet.to }) : t('wakeUps.quietOff');
@@ -476,9 +478,6 @@
       byId('wake-change').addEventListener('click', () => {
         go('settings');
         byId('pref-quiet').focus();
-      });
-      byId('wake-list').addEventListener('click', (event) => {
-        if (event.target.closest('[aria-disabled="true"]')) event.preventDefault();
       });
     };
 

@@ -277,8 +277,6 @@ h1, h2, h3 { font-weight: 500; }
 
 .pill--ask { color: var(--wait); background: var(--wait-soft); }
 
-.pill--bad { color: var(--bad); background: var(--bad-soft); }
-
 .pill--count { color: var(--accent); background: var(--accent-soft); }
 
 .avatar {

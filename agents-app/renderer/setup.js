@@ -1,4 +1,4 @@
-/* Screens 01, 01b, 02 and 14: first start, the three connections, the try-out and the settings. Loaded by the window and by the tests. */
+/* First start, the three connections, the try-out and the settings. Loaded by the window and by the tests. */
 /* global module */
 ((root, factory) => {
   const api = factory();

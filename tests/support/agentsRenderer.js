@@ -5,6 +5,8 @@ const vm = require('vm');
 
 const RENDERER = path.join(__dirname, '..', '..', 'agents-app', 'renderer');
 const SCRIPTS = ['icons.js', 'chatText.js', 'teamView.js', 'faces.js', 'waitView.js', 'pages.js', 'setup.js', 'readyTeams.js', 'masterRules.js', 'connectors.js', 'skills.js', 'app.js'];
+const SMALL_SCRIPTS = ['icons.js', 'chatText.js', 'teamView.js', 'faces.js', 'small.js'];
+const TAKES_FOCUS = ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'];
 
 const camel = (name) => name.replace(/-([a-z])/g, (m, c) => c.toUpperCase());
 
@@ -17,10 +19,9 @@ class FakeElement {
         this.children = [];
         this.parentNode = null;
         this.listeners = {};
-        this.hidden = false;
+        this.off = { hidden: false, disabled: false };
         this.value = '';
         this.checked = false;
-        this.disabled = false;
         this.text = '';
         this.style = { setProperty() {}, removeProperty() {} };
         const classes = new Set();
@@ -40,15 +41,41 @@ class FakeElement {
 
     set className(value) { this.attrs.set('class', String(value)); }
 
+    get hidden() { return this.off.hidden; }
+
+    set hidden(value) { this.switchOff('hidden', value); }
+
+    get disabled() { return this.off.disabled; }
+
+    set disabled(value) { this.switchOff('disabled', value); }
+
+    switchOff(how, value) {
+        this.off[how] = Boolean(value);
+        if (this.off[how]) this.dropFocus();
+    }
+
+    /* As in a browser, focus that was lost doesn't come back by itself when the control does. */
+    dropFocus() { if (this.contains(this.ownerDocument.activeElement)) this.ownerDocument.activeElement = null; }
+
     get textContent() { return this.text + this.children.map((c) => c.textContent).join(''); }
 
-    set textContent(value) { this.text = String(value); this.children.forEach((c) => { c.parentNode = null; }); this.children = []; }
+    set textContent(value) {
+        this.children.forEach((c) => { if (c.dropFocus) c.dropFocus(); c.parentNode = null; });
+        this.text = String(value);
+        this.children = [];
+    }
 
     get firstChild() { return this.children[0] || null; }
 
     get lastChild() { return this.children[this.children.length - 1] || null; }
 
     get childElementCount() { return this.children.length; }
+
+    get isConnected() {
+        let top = this;
+        while (top.parentNode) top = top.parentNode;
+        return top === this.ownerDocument.body || top.missing === true || this.ownerDocument.statics.includes(top);
+    }
 
     setAttribute(name, value) {
         this.attrs.set(name, String(value));
@@ -89,7 +116,7 @@ class FakeElement {
         return node;
     }
 
-    removeChild(child) { this.children = this.children.filter((c) => c !== child); child.parentNode = null; return child; }
+    removeChild(child) { if (child.dropFocus) child.dropFocus(); this.children = this.children.filter((c) => c !== child); child.parentNode = null; return child; }
 
     remove() { if (this.parentNode) this.parentNode.removeChild(this); }
 
@@ -114,9 +141,15 @@ class FakeElement {
         return !e.defaultPrevented;
     }
 
-    click() { if (!this.disabled) this.dispatchEvent({ type: 'click' }); }
+    click() {
+        if (this.disabled) return;
+        if (TAKES_FOCUS.includes(this.tagName)) this.focus();
+        this.dispatchEvent({ type: 'click' });
+    }
 
-    focus() { this.ownerDocument.activeElement = this; }
+    get canHoldFocus() { return this.isConnected && !this.disabled && !this.hidden; }
+
+    focus() { if (this.canHoldFocus) this.ownerDocument.activeElement = this; }
 
     blur() {}
 
@@ -142,7 +175,15 @@ class FakeElement {
 const ATTR_SELECTOR = /^\[([\w-]+)(?:="([^"]*)")?\]$/;
 
 const createDocument = (html) => {
-    const doc = { ids: new Map(), statics: [], activeElement: null, listeners: {} };
+    const absent = new Map();
+    let focused = null;
+    const doc = {
+        ids: new Map(),
+        statics: [],
+        listeners: {},
+        get activeElement() { return focused && focused.canHoldFocus ? focused : doc.body; },
+        set activeElement(node) { focused = node; },
+    };
     doc.matcher = (selector) => {
         const parts = String(selector).split(',').map((s) => s.trim());
         const one = (part) => {
@@ -161,8 +202,12 @@ const createDocument = (html) => {
     doc.createTextNode = (text) => { const node = new FakeElement(doc, '#text'); node.text = String(text); return node; };
     doc.createDocumentFragment = () => new FakeElement(doc, '#fragment');
     doc.getElementById = (id) => {
-        if (!doc.ids.has(id)) doc.ids.set(id, Object.assign(new FakeElement(doc, 'div'), { missing: true }));
-        return doc.ids.get(id);
+        const last = doc.ids.get(id);
+        if (last && last.isConnected) return last;
+        const other = last && doc.all().find((node) => node.id === id);
+        if (other) return other;
+        if (!absent.has(id)) absent.set(id, Object.assign(new FakeElement(doc, 'div'), { missing: true }));
+        return absent.get(id);
     };
     doc.all = () => [...doc.statics, ...doc.statics.flatMap((n) => n.descendants())];
     doc.querySelectorAll = (selector) => { const test = doc.matcher(selector); return [...new Set(doc.all())].filter(test); };
@@ -229,4 +274,67 @@ const loadRenderer = ({ agents, strings = require('../../agents-app/locales/en.j
     return { context, document, windowListeners, clock, byId, submit, goTo, settle, fire, tick, paint };
 };
 
-module.exports = { loadRenderer, createDocument, FakeElement };
+/* What has the keyboard, in words a failing test can print: its text, or its id, or nothing. */
+const focusIn = (document) => () => document.activeElement.textContent || document.activeElement.id;
+
+/* A window's bridge: `answers` holds the calls a test cares about, and every other call answers null. */
+const bridge = (answers) => {
+    const calls = [];
+    const handlers = {};
+    const api = new Proxy({}, {
+        get: (target, name) => {
+            if (typeof name !== 'string' || name === 'then') return undefined;
+            return (...args) => {
+                if (/^on[A-Z]/.test(name)) { handlers[name] = args[0]; return undefined; }
+                calls.push([name, ...args]);
+                return Promise.resolve(answers[name] ? answers[name](...args) : null);
+            };
+        },
+    });
+    return { api, handlers, called: (name) => calls.filter(([done]) => done === name).map(([, ...args]) => args) };
+};
+
+const signedIn = (more = {}) => ({
+    phase: 'connected', setupDone: true, setupStep: 'done', workspace: 'http://localhost:4000', workspaceName: 'Acme', claude: { phase: 'ready' },
+    folder: { path: 'D:\\Agents', ok: true }, agents: { phase: 'ok', list: [] }, teams: { phase: 'ok', list: [] }, jobs: { phase: 'idle' },
+    questions: { phase: 'ok', list: [], count: 0 }, prefs: {}, ...more,
+});
+
+const openApp = async ({ state = signedIn(), answers = {} } = {}) => {
+    const { api, handlers, called } = bridge({ state: () => state, ...answers });
+    const ui = loadRenderer({ agents: api });
+    await ui.settle();
+    const press = async (node) => { node.click(); await ui.settle(); };
+    const push = async (next) => { handlers.onState(next); await ui.settle(); };
+    return { ...ui, handlers, called, press, push, focused: focusIn(ui.document) };
+};
+
+const loadSmall = async ({ kind, proposalId = '', answers = {}, strings = require('../../agents-app/locales/en.json') }) => {
+    const document = createDocument(fs.readFileSync(path.join(RENDERER, 'small.html'), 'utf8'));
+    const { api, handlers, called } = bridge({ strings: () => strings, ...answers });
+    const windowListeners = {};
+    const context = {
+        document,
+        console,
+        setTimeout,
+        clearTimeout,
+        URLSearchParams,
+        Intl,
+        navigator: { language: 'en' },
+        location: { search: `?kind=${kind}&proposalId=${proposalId}` },
+        addEventListener: (type, handler) => { (windowListeners[type] = windowListeners[type] || []).push(handler); },
+        small: api,
+    };
+    context.window = context;
+    vm.createContext(context);
+    SMALL_SCRIPTS.forEach((file) => vm.runInContext(fs.readFileSync(path.join(RENDERER, file), 'utf8'), context, { filename: file }));
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    for (let i = 0; i < 5; i += 1) await settle();
+    const byId = (id) => document.getElementById(id);
+    const submit = (id) => byId(id).dispatchEvent({ type: 'submit' });
+    const press = async (id) => { byId(id).click(); await settle(); };
+    const fire = (type) => (windowListeners[type] || []).forEach((handler) => handler({ type }));
+    return { document, byId, submit, settle, press, fire, handlers, called, focused: focusIn(document) };
+};
+
+module.exports = { loadRenderer, loadSmall, openApp, signedIn, createDocument, FakeElement };

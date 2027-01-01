@@ -64,7 +64,6 @@
     "next": "Meet your agents"
   },
   "computer": {
-    "title": "This computer",
     "startWithWindows": "Start with Windows",
     "startWithWindowsBody": "Your team is up before you are.",
     "startWithWindowsDev": "Only takes effect in the installed app.",
@@ -146,10 +145,8 @@
     "skills": "Skills",
     "settings": "Settings",
     "newTeam": "New team",
-    "later": "{name}, coming later",
-    "inboxCount": "{name}, {count} need your approval",
-    "todayLabel": "Today",
-    "wakeUpsLabel": "Wake-ups"
+    "inboxCountOne": "{name}, 1 needs your approval",
+    "inboxCountMany": "{name}, {count} need your approval"
   },
   "agents": {
     "meetTitle": "Meet your agents",
@@ -157,7 +154,6 @@
     "meetBodyOne": "They came from your AlianHub by themselves. One will work on this computer.",
     "meetBodyNone": "Switch on the agents that may work on this computer.",
     "startTeam": "Start the team",
-    "title": "Your agents",
     "loading": "Looking for your agents…",
     "failed": "Couldn’t load your agents. They show again once AlianHub can be reached.",
     "tryAgain": "Try again",
@@ -251,7 +247,10 @@
   "choices": {
     "title": "What {name} may do",
     "body": "It can never do more than you can do yourself in AlianHub.",
-    "summary": "I do {self} things by myself and ask you about {ask} things.",
+    "summary": "I do {self} by myself and ask you about {ask}.",
+    "thingsNone": "nothing",
+    "thingsOne": "1 thing",
+    "thingsMany": "{count} things",
     "self": "By itself",
     "ask": "Ask me",
     "never": "Never",
@@ -358,8 +357,6 @@
     "later": "Later",
     "planOut": "When your plan is used up",
     "planOutBody": "They rest and carry on by themselves when it’s back.",
-    "leaves": "What leaves this computer",
-    "leavesBody": "What an agent reads goes to Claude, so it can think about it. Files it doesn’t open stay here. Your passwords are never shown to an agent.",
     "computer": "This computer",
     "stayAwake": "Stay awake while they work",
     "stayAwakeBody": "The screen can still turn off.",
@@ -387,17 +384,11 @@
     "records": "Records",
     "recordsBody": "This computer’s own records are deleted after 30 days.",
     "signOutAsk": "Sign out of AlianHub on this computer?",
-    "deleteRecords": "Delete this PC’s records",
+    "deleteRecords": "Delete this computer’s records",
     "signOutYes": "Sign out",
     "signOutNo": "Cancel",
     "atOnce": "Helpers at once",
     "atOnceBody": "How many helpers in a team may work at the same time.",
-    "atOnceLess": "One fewer helper at once",
-    "atOnceMore": "One more helper at once",
-    "plan": "Your AI plan",
-    "stayAwakeOn": "Stay awake while they work",
-    "byClockOn": "Show them by the clock",
-    "soundsOn": "Sounds",
     "quiet": "Quiet hours",
     "quietBody": "No sound and no pop-up. They still work.",
     "quietFrom": "From",
@@ -405,7 +396,6 @@
     "quietSaved": "Quiet hours are saved.",
     "quietBad": "Choose a time for both, like 20:00 and 09:00.",
     "keys": "Keys for the ask window",
-    "keysBody": "Opens the ask window from any program.",
     "keysNow": "Now: {keys}",
     "keysChange": "Change",
     "keysPress": "Press the new keys now, for example Ctrl, Shift and Space. Esc keeps the old ones.",
@@ -413,9 +403,7 @@
     "keysTaken": "Another program already uses {keys}. Choose other keys.",
     "keysBad": "Use Ctrl or Alt with a letter, a number, Space or F1 to F12.",
     "keysSaved": "Saved. Press {keys} in any program to ask your team.",
-    "keysCancel": "Cancel",
-    "wakeUps": "What wakes them up",
-    "wakeUpsOpen": "Open wake-ups"
+    "keysCancel": "Cancel"
   },
   "support": {
     "saveTitle": "Save the support file",
@@ -429,7 +417,7 @@
     "noneBody": "Press New team to make one. Agents that work on this computer can be in a team.",
     "loading": "Looking for your teams…",
     "failed": "Couldn’t load your teams. They show again once AlianHub can be reached.",
-    "waitingForAdmin": "Waiting for an admin",
+    "waitingForAdmin": "Waiting for an owner or admin",
     "lineWorking": "At work on a job",
     "lineResting": "Resting",
     "lineReady": "Ready for a job",
@@ -448,8 +436,9 @@
       "already": "{name} already has this job.",
       "empty": "Type what you need done.",
       "noTeam": "Make a team first, with New team.",
-      "awaiting_approval": "This team is waiting for an admin to approve its new agents.",
-      "text": "Type what you need done, in up to 2000 characters.",
+      "awaiting_approval": "This team is waiting for an owner or admin to approve its new agents.",
+      "text": "Type what you need done, in up to 2,000 characters.",
+      "only_its_owner": "This team’s lead is someone else’s agent, and only its owner can give it work. Choose a lead of your own in AlianHub.",
       "refused": "This team can’t take a job right now. Check its agents in AlianHub.",
       "failed": "Couldn’t give the job. Try again."
     },
@@ -461,8 +450,8 @@
     "building": "Putting a team together…",
     "examplesTitle": "Or start with one of these",
     "examples": [
-      "Answer my client emails and plan the work they ask for",
-      "Write my weekly report every Friday",
+      "Look through my open tasks and plan my week",
+      "Write a report on what got done this week",
       "Turn my meeting notes into tasks"
     ],
     "note": "The team is saved in AlianHub. It asks you before it changes anything, until you say otherwise.",
@@ -481,9 +470,9 @@
     "save": "Save the team",
     "saving": "Saving…",
     "saved": "{name} is saved.",
-    "savedWaiting": "{name} is saved. It waits for an admin to approve its new agents.",
+    "savedWaiting": "{name} is saved. It waits for an owner or admin to approve its new agents.",
     "notSaved": "Nothing is saved until you press Save the team.",
-    "words": "Type what the team should do, in up to 2000 characters.",
+    "words": "Type what the team should do, in up to 2,000 characters.",
     "name": "Give the team a name of 1 to 60 characters.",
     "renameEmpty": "Type a name of 1 to 60 characters.",
     "draftFailed": "Couldn’t put a team together. Try again.",
@@ -585,10 +574,8 @@
     "slow": "Taking longer than usual. Nothing new has come from Claude for 3 minutes.",
     "sub": "{team}. {note}",
     "subNoNote": "{team}",
-    "noJob": "This team has no job right now.",
     "lead": "Lead",
-    "faceLabel": "{name}: {mood}. {line}",
-    "heldBack": "{name} is not in this job.",
+    "extraHelper": "Extra helper",
     "title": {
       "onIt": "{name} is on it",
       "working": "Your team is at work",
@@ -667,7 +654,6 @@
     }
   },
   "wait": {
-    "label": "Why your team waits",
     "planTitle": "Claude needs a break until {time}",
     "planTitleNoTime": "Claude needs a break",
     "planBody": "You’ve used what your plan allows for now. Your team carries on by itself at {time}, right where it stopped.",
@@ -707,11 +693,9 @@
     "placeholder": "Ask or tell them anything",
     "send": "Send",
     "you": "You",
-    "appName": "AlianHub Agents",
     "quick": {
       "everyone": "What’s everyone doing?",
-      "shorter": "Make it shorter",
-      "pause": "Pause everyone"
+      "shorter": "Make it shorter"
     },
     "commands": {
       "everyone": [
@@ -728,7 +712,7 @@
     "waitingReply": "Waiting for the lead to answer",
     "freeWaiting": "{name} is thinking about your message",
     "empty": "Write something first.",
-    "tooLong": "That is too long. Keep it under 4000 letters.",
+    "tooLong": "That is too long. It can be up to 4,000 characters.",
     "app": {
       "everyone": "What everyone is doing",
       "everyoneLine": "{name}: {line}",
@@ -774,7 +758,6 @@
     "stopAsk": "Stop {name} alone? The others go on, and the lead decides how to go on without it.",
     "stopYes": "Stop {name}",
     "stopNo": "Keep it going",
-    "stopped": "{name} was stopped.",
     "noJob": "This agent is not in a job right now.",
     "did": {
       "read": "Read {file}",
@@ -827,13 +810,12 @@
     "no": "No, skip it",
     "changeLabel": "What should change?",
     "changeSend": "Tell them",
-    "changeCancel": "Cancel",
     "wordsEmpty": "Write what should change first.",
     "done": "Done. It is gone from AlianHub’s Inbox too.",
     "declined": "Skipped. Nothing was done.",
     "changed": "Your words went back. The new version comes as a new question.",
     "changeWorking": "Working on your change. The new version comes as a new question.",
-    "changeLater": "Your change will be done when this PC is on and your team can work. The new version comes as a new question.",
+    "changeLater": "Your change will be done when this computer is on and your team can work. The new version comes as a new question.",
     "closedElsewhere": "This was already answered or changed elsewhere.",
     "failedAnswer": "That did not reach AlianHub. The question is still open.",
     "notAllowed": "AlianHub did not allow this answer.",
@@ -953,7 +935,7 @@
       "cantRun": "Doesn’t work here yet"
     },
     "kind": {
-      "words": "Written in words · runs on your PC",
+      "words": "Written in words · runs on your computer",
       "full": "Made in AlianHub’s skill editor",
       "builtIn": "Built into AlianHub"
     },
@@ -985,7 +967,7 @@
     "retireFailed": "It couldn’t be retired. Check your connection and try again.",
     "retireRefused": "AlianHub didn’t retire it. You can retire only the skills you wrote; an owner or admin can retire any.",
     "whoTitle": "Your agents",
-    "noAgents": "You have no agents on this PC yet.",
+    "noAgents": "You have no agents on this computer yet.",
     "has": "Has it",
     "hasNot": "Doesn’t have it",
     "switchLabel": "{agent} has {skill}",
@@ -1005,7 +987,7 @@
     "switchWaits": "Saved. An owner or admin approves the change to {agent} in AlianHub before it’s used.",
     "switchBroken": "AlianHub says one of {agent}’s skills doesn’t work right now. Open {agent}, switch it off and try again.",
     "switchFailed": "It couldn’t be saved. Check your connection and try again.",
-    "pcOnly": "{agent} runs on AlianHub’s server, and {skill} runs only on a PC.",
+    "pcOnly": "{agent} runs on AlianHub’s server, and {skill} runs only on your computer.",
     "savedOn": "Saved. Switch it on for your agents below.",
     "savedWaits": "Saved. An owner or admin approves it in AlianHub before an agent can use it.",
     "savedChange": "Saved. Agents use the new words from their next job.",
@@ -1013,13 +995,13 @@
     "form": {
       "newTitle": "New skill",
       "changeTitle": "Change {skill}",
-      "body": "Write it in plain words. It’s saved in AlianHub’s skill library, and agents that work on a PC can use it.",
+      "body": "Write it in plain words. It’s saved in AlianHub’s skill library, and agents that work on a computer can use it.",
       "nameLabel": "Name",
       "nameHint": "A few words, like a task’s title.",
       "namePlaceholder": "Plan the week",
       "descriptionLabel": "What it’s for",
       "descriptionHint": "When should an agent use it?",
-      "descriptionPlaceholder": "Use when someone asks what to work on this week.",
+      "descriptionPlaceholder": "Use it when the job is to plan the week.",
       "instructionsLabel": "How to do it",
       "instructionsHint": "The steps, as you’d tell a new teammate. Never put a password, a key or any other secret here.",
       "instructionsPlaceholder": "List the tasks due this week, the oldest first. Say which ones are late.",
@@ -1100,7 +1082,6 @@
     }
   },
   "welcome": {
-    "label": "Your team",
     "asleepTitle": "Your team is asleep",
     "asleepBody": "One lead and four helpers, on your own computer. Wake them up and give them work.",
     "wake": "Wake them up",
@@ -1113,8 +1094,7 @@
     "two": "I can see your agents. Two to go.",
     "twoNoAlianHub": "Two to go.",
     "one": "One to go.",
-    "none": "All three are ready. Let’s meet them.",
-    "step": "{done} of 3 done"
+    "none": "All three are ready. Let’s meet them."
   },
   "tryOut": {
     "title": "Try them out first",
@@ -1139,14 +1119,14 @@
     "subOne": "One agent worked on it.",
     "subMany": "{count} agents worked on it.",
     "subLocal": "AlianHub can’t be reached right now, so who did what isn’t shown. What is on this computer is below.",
+    "subGone": "AlianHub has no answer for this job that you can open. What is on this computer is below.",
     "loading": "Getting the job…",
     "failed": "This job couldn’t be fetched. Try again in a moment.",
+    "gone": "AlianHub has no answer for this job that you can open, and nothing of it is kept on this computer.",
     "tryAgain": "Try again",
     "back": "Back",
     "seeAgain": "See it again",
     "seeAgainNone": "There is nothing to play again for this job.",
-    "lead": "Lead",
-    "helper": "Helper",
     "changesOne": "Made one change in AlianHub",
     "changesMany": "Made {count} changes in AlianHub",
     "worked": "Worked on the job",
@@ -1162,7 +1142,7 @@
     "answer": "The answer",
     "answerOnTask": "It is a comment on the task “{name}”.",
     "answerHeld": "It waits for your yes before it goes on the task.",
-    "answerNoTask": "This job had no task, so the answer stays here.",
+    "answerNoTask": "This job had no task, so the answer is kept with the job in AlianHub.",
     "openTask": "Open in AlianHub",
     "openTaskLabel": "Open the task {name} in AlianHub",
     "task": "The task",
@@ -1173,8 +1153,9 @@
     "openFileLabel": "Open {file}",
     "openFolder": "Open folder",
     "noFiles": "They didn’t make or change any files.",
-    "filesStay": "Files stay on this computer unless you share them.",
+    "filesStay": "Files they make are in your folder on this computer.",
     "fileGone": "That file isn’t there any more.",
+    "folderGone": "That folder isn’t there any more.",
     "teach": "Teach them for next time",
     "teachBody": "Say it in your own words. They’ll remember it for this project.",
     "teachLabel": "What should they do better next time?",
@@ -1189,7 +1170,7 @@
     "saved": "They’ll remember that from the next job on.",
     "forgotten": "Forgotten. The next job won’t use it.",
     "errors": {
-      "text": "Write the lesson in 1 to 500 letters.",
+      "text": "Write the lesson in 1 to 500 characters.",
       "instruction": "That reads like an order to the AI itself. Say what they should do for the work instead.",
       "exists": "They already know that for this project.",
       "agent": "That agent can’t take lessons here.",
@@ -1238,7 +1219,6 @@
     "title": "What wakes them up",
     "on": "On",
     "later": "Later",
-    "alwaysOn": "{name}: always on",
     "laterLabel": "{name}: coming later, can’t be switched on yet",
     "rows": {
       "task": {
@@ -1246,7 +1226,7 @@
         "body": "The agent the task is given to starts on it."
       },
       "mention": {
-        "title": "Someone @mentions an agent",
+        "title": "You @mention an agent",
         "body": "In a comment on a task in AlianHub."
       },
       "message": {
@@ -1304,7 +1284,6 @@
     "pause": "Pause everyone",
     "carryOn": "Carry on",
     "open": "Open",
-    "close": "Close",
     "askTitle": "What can we do for you?",
     "ask": "Ask",
     "askTo": "For",
@@ -1312,7 +1291,6 @@
     "everyone": "What’s everyone doing?",
     "footnote": "Press {keys} in any program to open this.",
     "footnoteNone": "Choose keys in Settings to open this from any program.",
-    "popupLabel": "A question from your team",
     "from": "{name}",
     "fromWhere": "{name}, for {where}",
     "saveYes": "Yes",
@@ -1328,13 +1306,15 @@
     "title": "What leaves this computer",
     "intro": "In plain words, what goes where:",
     "items": [
-      "What an agent reads goes to Anthropic’s Claude, so it can think about it. Files it doesn’t open stay here.",
-      "AlianHub gets how the job is going, the questions for you, the changes agents make there and the final answer, which goes on the task.",
-      "Live steps and notes stay on this computer. Files stay here unless you share them yourself.",
-      "Your AlianHub sign-in is locked by Windows for your own account. The passes agents use for AlianHub are only kept in memory, never in a file.",
-      "The app only talks to your AlianHub and Claude talks to Anthropic. Nothing on the internet can reach into this computer through the app.",
-      "Updates come from Alian Software, and the app takes only signed ones.",
-      "Your passwords are never shown to an agent."
+      "AlianHub gets each job’s answer, the questions for you, and what your agents change there or in your connected apps.",
+      "AlianHub also gets what you write to your team or to one agent, and what they answer. It’s kept with the job.",
+      "Owners and admins of your workspace can see your jobs in AlianHub, with what you asked for and the answer. People who can open a task can see its jobs too. None of them can open your conversation with the team or with one agent. Only you can.",
+      "AlianHub also gets your agents’ names, what you change about your agents, teams and skills, this computer’s name and the app’s version.",
+      "Anthropic gets the words of each job, what you write to your agents, and the files and tasks they read. It goes through Claude Code, under your own account.",
+      "Files no agent opens aren’t sent, and the steps you see while they work aren’t sent to AlianHub.",
+      "The app never gives an agent your passwords, but an agent can read one that’s written in a file or a task.",
+      "The app asks downloads.alianhub.com for updates and takes only signed ones. When you press Install, it gets Claude Code’s installer from claude.ai.",
+      "Your AlianHub sign-in is locked by Windows for your own account. The passes agents use for AlianHub are only kept in memory, never in a file."
     ]
   }
 }

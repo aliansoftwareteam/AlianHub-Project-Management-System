@@ -43,7 +43,12 @@
               <button class="btn btn--ghost" type="button" id="cancel" data-i18n="connect.alianhub.cancel"></button>
             </div>
           </div>
-          <p class="status" data-when="registering" role="status" data-i18n="connect.alianhub.registering"></p>
+          <div data-when="registering">
+            <p class="status" role="status" data-i18n="connect.alianhub.registering"></p>
+            <div class="actions">
+              <button class="btn btn--ghost" type="button" id="registering-cancel" data-i18n="connect.alianhub.cancel"></button>
+            </div>
+          </div>
           <p class="card__body" data-when="connected" id="connected-to"></p>
           <p class="message message--error" id="connect-error" role="alert" hidden></p>
           <p class="message" id="connect-notice" role="status" hidden></p>
@@ -177,6 +182,7 @@
             <span class="avatar avatar--xl"><svg id="wait-icon" data-icon="clock" aria-hidden="true"></svg></span>
             <h2 class="wait__title" id="wait-title" tabindex="-1"></h2>
             <p class="wait__body" id="wait-body"></p>
+            <p class="message message--error" id="wait-error" role="alert" hidden></p>
             <button class="btn btn--primary" type="button" id="wait-button"></button>
           </div>
         </section>

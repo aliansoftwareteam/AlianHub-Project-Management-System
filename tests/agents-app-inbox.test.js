@@ -69,6 +69,11 @@ describe('the Inbox, named as in AlianHub', () => {
         expect(ui.byId('needs-list').children).toHaveLength(2);
     });
 
+    it('names a single one that waits as one, not as many', async () => {
+        const { ui } = await openInbox([question('p1', 'Writer wants to comment')]);
+        expect(ui.byId('nav-needs').getAttribute('aria-label')).toBe('Inbox, 1 needs your approval');
+    });
+
     it('says nothing waits for your approval when the list is empty', async () => {
         const { ui } = await openInbox([]);
         expect(ui.byId('needs-count').hidden).toBe(true);
