@@ -7,7 +7,7 @@ const channelOf = (version) => (String(version || '').includes('-') ? 'beta' : '
 
 const feedUrlFor = (version, base = UPDATE_FEED_BASE) => `${String(base).replace(/\/+$/, '')}/${channelOf(version)}/`;
 
-/* An update never restarts the app in the middle of a job: a downloaded update waits until the
+/* An update never restarts the app while Claude works here: a downloaded update waits until the
  * job-busy flag drops, then installs once. */
 const createInstallGate = ({ install }) => {
   let ready = false;
@@ -40,4 +40,4 @@ const signingFromStatus = (status, { packaged = true } = {}) => {
   return String(status || '').trim() === 'Valid' ? 'signed' : 'unsigned';
 };
 
-module.exports = { UPDATE_FEED_BASE, UPDATE_CHECK_INTERVAL_MS, channelOf, feedUrlFor, createInstallGate, signingFromStatus };
+module.exports = { UPDATE_CHECK_INTERVAL_MS, channelOf, feedUrlFor, createInstallGate, signingFromStatus };

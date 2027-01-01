@@ -19,8 +19,9 @@ protocols:
   - name: AlianHub Agents
     schemes:
       - alianhub-agents
-# The app picks its channel folder at run time (main/helpers/updates.js); CI points this at the
-# beta folder for a beta tag so the latest.yml it writes names the right place.
+# The app reads latest.yml from its own channel's folder (main/helpers/updates.js), so a beta build writes
+# that name too instead of beta.yml; CI points this at the beta folder for a beta tag.
+detectUpdateChannel: false
 publish:
   provider: generic
   url: https://downloads.alianhub.com/agents/stable/

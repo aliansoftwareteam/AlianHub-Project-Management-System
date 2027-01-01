@@ -1,3 +1,6 @@
+const fs = require('fs');
+const path = require('path');
+const yaml = require('js-yaml');
 const { channelOf, feedUrlFor, createInstallGate, signingFromStatus, UPDATE_CHECK_INTERVAL_MS } = require('../agents-app/main/helpers/updates');
 const { createHeartbeat, HEARTBEAT_INTERVAL_MS } = require('../agents-app/main/helpers/heartbeat');
 
@@ -7,6 +10,12 @@ describe('the update channel', () => {
         expect(channelOf('0.2.0-beta.3')).toBe('beta');
         expect(feedUrlFor('0.1.0')).toBe('https://downloads.alianhub.com/agents/stable/');
         expect(feedUrlFor('0.2.0-beta.3')).toBe('https://downloads.alianhub.com/agents/beta/');
+    });
+
+    it('finds the file the build writes, which keeps its name for a beta too', () => {
+        const build = yaml.load(fs.readFileSync(path.join(__dirname, '..', 'agents-app', 'electron-builder.yml'), 'utf8'));
+        expect(build.detectUpdateChannel).toBe(false);
+        expect(build.publish).toEqual({ provider: 'generic', url: feedUrlFor('0.1.0') });
     });
 
     it('checks every four hours', () => {
