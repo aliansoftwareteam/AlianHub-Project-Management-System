@@ -1234,7 +1234,8 @@
     }
     if (live) clearInterval(live.replay);
     live = null;
-    buildStage(journal.team);
+    /* An old job's agents have no close-up: that page shows the job at work now. */
+    buildStage(recorded ? { ...journal.team, runId: null } : journal.team);
     const steps = (journal.steps || []).slice();
     const team = live;
     live.runId = null;

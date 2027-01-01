@@ -14,7 +14,8 @@ const stepsWith = (helper) => [
     step('lead', 'writing', { file: 'answer.md' }), step('lead', 'jobDone'),
 ];
 
-const names = (app) => app.byId('team-faces').querySelectorAll('.member__open').map((button) => button.textContent);
+const closeUps = (app) => app.byId('team-faces').querySelectorAll('.member__open').map((button) => button.textContent);
+const names = (app) => app.byId('team-faces').querySelectorAll('.member__name').map((name) => name.children[0].textContent);
 const lines = (app) => app.byId('team-faces').querySelectorAll('.member__line').map((line) => line.textContent);
 
 beforeEach(() => jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] }));
@@ -38,10 +39,12 @@ describe('a finished job played again', () => {
         expect(app.byId('result-again').hidden).toBe(false);
         await app.press(app.byId('result-again'));
         expect(app.byId('team-title').textContent).toBe(strings.team.replaying);
+        expect(names(app)).toEqual(['Anna', 'Bella']);
 
         for (let n = 0; n < steps.length; n += 1) await play();
         expect(names(app)).toEqual(team);
         expect(lines(app)).toEqual(team.map(() => strings.team.line.done));
+        expect(closeUps(app)).toEqual([]);
         await play();
         expect(app.byId('team-title').textContent).toBe(strings.team.title.done);
         expect(app.byId('team-to-now').hidden).toBe(true);
@@ -56,7 +59,7 @@ describe('a job going on', () => {
         });
         app.handlers.onGo('team');
         await app.settle();
-        expect(names(app)).toEqual(['Anna', 'Bella', 'Extra helper']);
+        expect(closeUps(app)).toEqual(['Anna', 'Bella', 'Extra helper']);
         expect(lines(app)[0]).toBe('Waiting for Extra helper');
         expect(app.byId('team-title').textContent).toBe('Extra helper is on it');
         await app.press(app.byId('team-faces').querySelectorAll('.member__open')[2]);
