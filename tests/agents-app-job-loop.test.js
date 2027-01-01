@@ -60,14 +60,15 @@ const fakeClaude = (ends) => {
     return { startJob, started };
 };
 
-const makeLoop = ({ server, claude, ready = async () => ({ ok: true, bin: 'C:\\claude.exe' }), onBusy = jest.fn(), store = createJobStore({ file: path.join(dir, 'job.json') }) }) => {
+const makeLoop = ({ server, claude, ready = async () => ({ ok: true, bin: 'C:\\claude.exe' }), onBusy = jest.fn(), store = createJobStore({ file: path.join(dir, 'job.json') }), ...more }) => {
+    const later = jest.fn(() => 1);
     const loop = createJobLoop({
         api: server.api, computerId: () => PC, ready, startJob: claude.startJob, store,
         rootFolder: () => path.join(dir, 'AlianHub Agents'),
-        timers: { setInterval: () => 1, clearInterval: () => {}, setTimeout: () => 1, clearTimeout: () => {} },
-        now: () => NOW, onBusy,
+        timers: { setInterval: () => 1, clearInterval: () => {}, setTimeout: later, clearTimeout: () => {} },
+        now: () => NOW, onBusy, ...more,
     });
-    return { loop, store, onBusy };
+    return { loop, store, onBusy, later };
 };
 
 const queued = (id, extra = {}) => ({ _id: id, status: 'queued', computerId: null, agentName: 'Writer', taskId: `task-${id}`, projectId: 'p1', ...extra });
@@ -324,5 +325,105 @@ describe('the job loop', () => {
         await loop.start();
         expect(claude.startJob).not.toHaveBeenCalled();
         expect(server.states).toEqual([]);
+    });
+
+    it.each(['takeRun', 'getPasses'])('goes on with the next job when AlianHub refuses one (%s), and does not ask again at once', async (call) => {
+        const server = fakeServer([queued('r1'), queued('r2')]);
+        server.api[call].mockResolvedValueOnce({ outcome: 'refused' });
+        const claude = fakeClaude([{ outcome: OUTCOME.DONE, text: 'The second job.' }]);
+        const { loop } = makeLoop({ server, claude });
+        await loop.start();
+        expect(server.states).toEqual([{ id: 'r2', state: 'working' }, { id: 'r2', state: 'done', result: 'The second job.' }]);
+
+        const alone = fakeServer([queued('r3')]);
+        alone.api[call].mockResolvedValue({ outcome: 'refused' });
+        const { loop: loop3, later } = makeLoop({ server: alone, claude, store: createJobStore({ file: path.join(dir, 'job3.json') }) });
+        await loop3.start();
+        expect(alone.api[call]).toHaveBeenCalledTimes(1);
+        expect(later).not.toHaveBeenCalled();
+        expect(loop3.status()).toEqual(expect.objectContaining({ phase: PHASE.IDLE, runId: null }));
+    });
+});
+
+describe('an open job whose agent is switched off on this PC', () => {
+    const MAYA = 'agent-maya';
+    const SAM = 'agent-sam';
+    const openJob = () => ({ ...queued('r1', { agentId: MAYA, agentName: 'Maya' }), status: 'running', computerId: PC });
+    const switchedOff = (server) => {
+        const off = new Set([MAYA]);
+        const take = server.api.takeRun.getMockImplementation();
+        server.api.takeRun.mockImplementation(async (...args) => {
+            const taken = await take(...args);
+            return off.has(taken.run.agentId) ? { ...taken, code: 'agent_off' } : taken;
+        });
+        return off;
+    };
+
+    it('waits without holding up the other jobs, and goes on in the same conversation when the agent is switched on again', async () => {
+        const server = fakeServer([openJob(), queued('r2', { agentId: SAM })]);
+        const off = switchedOff(server);
+        const store = createJobStore({ file: path.join(dir, 'job.json') });
+        store.set({ runId: 'r1', sessionId: 'sess-maya', files: { made: [], changed: [] } });
+        const claude = fakeClaude([{ outcome: OUTCOME.DONE, text: 'From Sam.', sessionId: 'sess-sam' }, { outcome: OUTCOME.DONE, text: 'From Maya.' }]);
+        const { loop } = makeLoop({ server, claude, store });
+        await loop.start();
+        expect(server.states).toEqual([{ id: 'r2', state: 'working' }, { id: 'r2', state: 'done', result: 'From Sam.' }]);
+
+        await loop.check();
+        expect(claude.started).toHaveLength(1);
+        expect(loop.status()).toEqual(expect.objectContaining({ phase: PHASE.IDLE, runId: null }));
+
+        off.clear();
+        await loop.notice('agents.changed');
+        expect(claude.started[1].options).toEqual(expect.objectContaining({ resume: 'sess-maya', prompt: RESUME_PROMPT }));
+        expect(server.states.slice(-1)).toEqual([{ id: 'r1', state: 'done', result: 'From Maya.' }]);
+        expect(store.get()).toBeNull();
+    });
+
+    it('is not asked for again and again, and shows no rest', async () => {
+        const server = fakeServer([openJob()]);
+        switchedOff(server);
+        const claude = fakeClaude([]);
+        const { loop, later } = makeLoop({ server, claude });
+        await loop.start();
+        expect(claude.startJob).not.toHaveBeenCalled();
+        expect(server.api.takeRun).toHaveBeenCalledTimes(1);
+        expect(later).not.toHaveBeenCalled();
+        expect(loop.status()).toEqual(expect.objectContaining({ phase: PHASE.IDLE, runId: null, restReason: null }));
+    });
+
+    it('leaves nothing behind when it is stopped in AlianHub meanwhile', async () => {
+        const job = openJob();
+        const server = fakeServer([job, queued('r2', { agentId: SAM })]);
+        switchedOff(server);
+        const store = createJobStore({ file: path.join(dir, 'job.json') });
+        store.set({ runId: 'r1', sessionId: 'sess-maya' });
+        const { loop } = makeLoop({ server, claude: fakeClaude([]), store });
+        await loop.start();
+        expect(JSON.parse(fs.readFileSync(path.join(dir, 'job.json'), 'utf8')).others).toEqual([{ runId: 'r1', sessionId: 'sess-maya' }]);
+        job.status = 'stopped';
+        await loop.check();
+        expect(fs.existsSync(path.join(dir, 'job.json'))).toBe(false);
+    });
+});
+
+describe('the job store', () => {
+    it('keeps each open job\'s own record, and only the jobs that are still open', () => {
+        const file = path.join(dir, 'kept', 'job.json');
+        const store = createJobStore({ file });
+        expect(store.open('r1')).toBeNull();
+        expect(fs.existsSync(file)).toBe(false);
+        store.set({ runId: 'r1', sessionId: 's1', pass: PASS });
+        expect(store.open('r2')).toBeNull();
+        store.set({ runId: 'r2', sessionId: 's2' });
+        expect(createJobStore({ file }).open('r1')).toEqual({ runId: 'r1', sessionId: 's1' });
+        expect(store.get()).toEqual({ runId: 'r1', sessionId: 's1' });
+        store.clear();
+        expect(store.get()).toBeNull();
+        expect(store.open('r2')).toEqual({ runId: 'r2', sessionId: 's2' });
+        store.keepOnly(['r2', 'r3']);
+        expect(store.get()).toEqual({ runId: 'r2', sessionId: 's2' });
+        store.keepOnly([]);
+        expect(fs.existsSync(file)).toBe(false);
     });
 });

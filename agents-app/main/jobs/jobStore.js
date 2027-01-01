@@ -3,38 +3,56 @@ const path = require('path');
 
 const KEPT = ['runId', 'sessionId', 'folder', 'restingUntil', 'restReason', 'finished', 'files'];
 
-/* The job this PC has taken, so a restart carries on instead of starting over. Never a pass. */
+/* The jobs this PC has taken, so a restart carries on instead of starting over: the one at work, and in `others` those that wait. Never a pass. */
 const createJobStore = ({ file, fs = nodeFs }) => {
   const read = () => {
     try {
-      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-      return parsed && typeof parsed === 'object' && parsed.runId ? parsed : null;
+      const { others, ...job } = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return { job: job.runId ? job : null, others: Array.isArray(others) ? others.filter((other) => other && other.runId) : [] };
     } catch {
-      return null;
+      return { job: null, others: [] };
     }
   };
 
-  const write = (value) => {
+  const write = ({ job, others }) => {
+    if (!job && !others.length) {
+      try { fs.unlinkSync(file); } catch {}
+      return;
+    }
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const temp = `${file}.tmp`;
-    fs.writeFileSync(temp, JSON.stringify(value, null, 2), 'utf8');
+    fs.writeFileSync(temp, JSON.stringify({ ...job, ...(others.length ? { others } : {}) }, null, 2), 'utf8');
     fs.renameSync(temp, file);
   };
 
-  const get = () => read();
+  const get = () => read().job;
 
   const set = (patch) => {
-    const next = { ...(read() || {}), ...patch };
-    const kept = Object.fromEntries(Object.entries(next).filter(([key]) => KEPT.includes(key)));
-    write(kept);
+    const { job, others } = read();
+    const kept = Object.fromEntries(Object.entries({ ...job, ...patch }).filter(([key]) => KEPT.includes(key)));
+    write({ job: kept, others });
     return kept;
   };
 
-  const clear = () => {
-    try { fs.unlinkSync(file); } catch {}
+  const clear = () => write({ job: null, others: read().others });
+
+  /* This run's own record becomes the one at work, and the record that was there waits with the others. */
+  const open = (runId) => {
+    const { job, others } = read();
+    if (job && job.runId === runId) return job;
+    const own = others.find((other) => other.runId === runId) || null;
+    if (job || own) write({ job: own, others: [...others.filter((other) => other !== own), ...(job ? [job] : [])] });
+    return own;
   };
 
-  return { get, set, clear };
+  const keepOnly = (runIds) => {
+    const { job, others } = read();
+    const stillOpen = (record) => runIds.includes(record.runId);
+    if ((!job || stillOpen(job)) && others.every(stillOpen)) return;
+    write({ job: job && stillOpen(job) ? job : null, others: others.filter(stillOpen) });
+  };
+
+  return { get, set, clear, open, keepOnly };
 };
 
-module.exports = { KEPT, createJobStore };
+module.exports = { createJobStore };

@@ -273,4 +273,23 @@ describe('17.2 the try-out touches nothing real', () => {
         expect(await tryOut.start()).toMatchObject({ phase: 'failed', reason: 'limit' });
         expect(typeof strings.tryOut.limit).toBe('string');
     });
+
+    it.each(['ready', 'rules'])('starts no program when it is stopped before that (%s), and can be started again', async (call) => {
+        const asked = { ready: async () => ({ ok: true, bin: 'claude' }), rules: async () => '' };
+        const startJob = fakeStart();
+        let letGo;
+        const held = new Promise((resolve) => { letGo = resolve; });
+        const tryOut = createTryOut({
+            ready: async () => { if (call === 'ready') await held; return asked.ready(); },
+            rules: async () => { if (call === 'rules') await held; return asked.rules(); },
+            startJob, dir: path.join(dir, 't'),
+        });
+        const started = tryOut.start();
+        await new Promise((resolve) => setImmediate(resolve));
+        await tryOut.stop();
+        letGo();
+        expect(await started).toMatchObject({ phase: 'idle', reason: null });
+        expect(startJob).not.toHaveBeenCalled();
+        expect(await tryOut.start()).toMatchObject({ phase: 'done' });
+    });
 });

@@ -16,15 +16,16 @@ const promptFor = () => [
 
 /*
  * The first-start try-out (F17.2): Claude works on sample text in a folder of its own, with no
- * AlianHub pass and no task, so nothing real can change. `startJob` is claude/runner's.
+ * AlianHub pass and no task, so nothing real can change. `startJob` is claude/runner's. `rules` answers the
+ * workspace's master rules as an agent reads them, or '' when there are none or the person is not signed in.
  */
-/* `rules` answers the workspace's master rules as an agent reads them, or '' when there are none or the person is not signed in. */
 const createTryOut = ({
   ready, startJob, dir, rules = async () => '', words = strings.tryOut, fs = nodeFs,
   onStep = () => {}, onChange = () => {}, log = () => {},
 }) => {
   let state = { phase: 'idle', steps: [], answer: '', reply: '', reason: null, folder: dir };
   let job = null;
+  let stopped = false;
 
   const set = (patch) => {
     state = { ...state, ...patch };
@@ -49,16 +50,21 @@ const createTryOut = ({
 
   const start = async () => {
     if (state.phase === 'working') return snapshot();
+    stopped = false;
     set({ phase: 'working', steps: [], answer: '', reply: '', reason: null });
     const claude = await ready();
-    if (!claude || !claude.ok) {
+    if (!stopped && (!claude || !claude.ok)) {
       set({ phase: 'failed', reason: 'notReady' });
       return snapshot();
     }
-    const instructions = await Promise.resolve().then(rules).catch((error) => {
+    const instructions = stopped ? '' : await Promise.resolve().then(rules).catch((error) => {
       log(`the master rules could not be read for the try-out: ${error.message}`);
       return '';
     });
+    if (stopped) {
+      set({ phase: 'idle' });
+      return snapshot();
+    }
     try {
       prepare();
       job = startJob({
@@ -77,7 +83,6 @@ const createTryOut = ({
       return snapshot();
     }
     const end = await job.done;
-    const stopped = end.stopped === true;
     job = null;
     if (stopped) set({ phase: 'idle' });
     else if (end.outcome === OUTCOME.DONE && String(end.text || '').trim()) set({ phase: 'done', answer: String(end.text).trim().slice(0, REPLY_MAX), reply: readReply() });
@@ -86,6 +91,7 @@ const createTryOut = ({
   };
 
   const stop = async () => {
+    stopped = true;
     if (job) await job.stop();
   };
 

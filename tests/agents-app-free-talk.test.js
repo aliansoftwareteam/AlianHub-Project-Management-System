@@ -1,7 +1,11 @@
 /* AlianHub Agents F10.2: a free helper answers in its own short conversation, with only its own pass. */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const strings = require('../agents-app/locales/en.json');
 const { createApi } = require('../agents-app/main/helpers/api');
 const { createFreeTalk, promptFor, KEEP_MS } = require('../agents-app/main/jobs/freeTalk');
+const { createTalkEnds } = require('../agents-app/main/jobs/talkEnds');
 const { createTalk } = require('../agents-app/main/jobs/talk');
 
 const PC = '6f00000000000000000000c1';
@@ -30,7 +34,7 @@ const fakeStart = (ends = [{ outcome: 'done', text: 'I check texts.', sessionId:
     const done = new Promise((resolve) => { release = resolve; });
     const end = queue.shift() || ends[ends.length - 1];
     if (!end.wait) setImmediate(() => { options.onEvent({ type: 'session', sessionId: end.sessionId }); release(end); });
-    return { done, stop: jest.fn(async () => { release({ outcome: 'failed' }); }), release: () => release(end) };
+    return { done, stop: jest.fn(async () => { release(end.onStop || { outcome: 'failed' }); }), release: () => release(end) };
   });
 };
 
@@ -40,7 +44,7 @@ const make = (over = {}) => {
   let clock = 1000;
   const free = createFreeTalk({
     api, startJob, computerId: () => PC, ready: async () => ({ ok: true, bin: 'claude.exe' }), rootFolder: () => ROOT,
-    model: () => 'sonnet', fs: fakeFs(), now: () => clock, ...over.options,
+    fs: fakeFs(), now: () => clock, ...over.options,
   });
   return { api, startJob, free, tick: (ms) => { clock += ms; } };
 };
@@ -55,7 +59,7 @@ describe('the free helper\'s own conversation', () => {
     expect(api.startTalk).toHaveBeenCalledWith(FREE_ID, PC, 'What do you do?');
     expect(api.getPasses).toHaveBeenCalledWith('run-1', PC);
     const options = startJob.mock.calls[0][0];
-    expect(options).toMatchObject({ bin: 'claude.exe', cwd: ROOT, root: ROOT, copiesRoot: ROOT, pass: 'pass-for-checker', model: 'sonnet', resume: null, mcpUrl: 'https://hub.example/mcp?companyId=c1' });
+    expect(options).toMatchObject({ bin: 'claude.exe', cwd: ROOT, root: ROOT, copiesRoot: ROOT, pass: 'pass-for-checker', resume: null, mcpUrl: 'https://hub.example/mcp?companyId=c1' });
     expect(options.agents).toBeNull();
     expect(options.helperPasses).toEqual({});
     expect(options.prompt).toBe(promptFor({ name: 'Checker', description: 'Checks texts.' }, 'What do you do?'));
@@ -97,14 +101,15 @@ describe('the free helper\'s own conversation', () => {
   });
 
   it('talks with one helper at a time', async () => {
-    const { free, startJob } = make({ startJob: fakeStart([{ outcome: 'done', text: 'Late.', sessionId: 's', wait: true }]) });
+    const onBusy = jest.fn();
+    const { free, startJob } = make({ startJob: fakeStart([{ outcome: 'done', text: 'Late.', sessionId: 's', wait: true }]), options: { onBusy } });
     const first = free.ask({ agentId: FREE_ID, text: 'Hello' });
     await new Promise((resolve) => setImmediate(resolve));
-    expect(free.busy()).toBe(FREE_ID);
     expect(await free.ask({ agentId: OTHER_ID, text: 'Hi' })).toEqual({ outcome: 'oneAtATime', agentId: FREE_ID });
+    expect(onBusy.mock.calls).toEqual([[true]]);
     startJob.mock.results[0].value.release();
     expect((await first).outcome).toBe('answered');
-    expect(free.busy()).toBeNull();
+    expect(onBusy.mock.calls).toEqual([[true], [false]]);
   });
 
   it('does not run while the helper is busy in a job, or switched off here', async () => {
@@ -134,6 +139,122 @@ describe('the free helper\'s own conversation', () => {
     expect(await free.stop()).toBe(true);
     expect((await asked).outcome).toBe('stopped');
     expect(api.reportState).toHaveBeenCalledWith('run-1', PC, expect.objectContaining({ state: 'failed' }));
+  });
+
+  it.each([['Claude is looked for', 'ready'], ['the talk is being opened', 'startTalk'], ['its pass is on its way', 'getPasses']])('starts no program when it is stopped while %s', async (when, call) => {
+    const api = { ...fakeApi(), ready: jest.fn(async () => ({ ok: true, bin: 'claude.exe' })) };
+    const answer = api[call].getMockImplementation();
+    let letGo;
+    api[call].mockImplementationOnce(async (...args) => {
+      await new Promise((resolve) => { letGo = resolve; });
+      return answer(...args);
+    });
+    const { free, startJob } = make({ api, options: { ready: () => api.ready() } });
+    const asked = free.ask({ agentId: FREE_ID, text: 'Hello' });
+    await new Promise((resolve) => setImmediate(resolve));
+    const stopping = free.stop();
+    letGo();
+    expect((await asked).outcome).toBe('stopped');
+    expect(await stopping).toBe(true);
+    expect(startJob).not.toHaveBeenCalled();
+    expect(api.reportState.mock.calls).toEqual(call === 'ready' ? [] : [['run-1', PC, { state: 'failed', reason: 'The talk ended without an answer.' }]]);
+  });
+
+  it('keeps an answer that had come just before the talk was stopped', async () => {
+    const answer = { outcome: 'done', text: 'I check texts.', sessionId: 's' };
+    const { free, api } = make({ startJob: fakeStart([{ wait: true, onStop: answer }]) });
+    const asked = free.ask({ agentId: FREE_ID, text: 'Hello' });
+    await new Promise((resolve) => setImmediate(resolve));
+    await free.stop();
+    expect(await asked).toMatchObject({ outcome: 'answered', text: 'I check texts.' });
+    expect(api.reportState).toHaveBeenCalledWith('run-1', PC, { state: 'done', result: 'I check texts.' });
+  });
+});
+
+describe('the end of a talk', () => {
+  const NO_ANSWER = { state: 'failed', reason: 'The talk ended without an answer.' };
+  const DONE = { state: 'done', result: 'I check texts.' };
+  let dir;
+  let file;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-talk-'));
+    file = path.join(dir, 'talk-ends.json');
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const startApp = (over = {}) => make({ ...over, options: { ends: createTalkEnds({ file }), ...over.options } });
+
+  it('is kept on this PC while AlianHub can\'t be reached, and sent after a restart', async () => {
+    const api = fakeApi();
+    api.reportState.mockResolvedValue({ outcome: 'failed' });
+    expect((await startApp({ api }).free.ask({ agentId: FREE_ID, text: 'What do you do?' })).outcome).toBe('answered');
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual([{ runId: 'run-1', cid: PC, body: DONE }]);
+
+    const next = startApp();
+    await next.free.deliver();
+    expect(next.api.reportState.mock.calls).toEqual([['run-1', PC, DONE]]);
+    expect(fs.existsSync(file)).toBe(false);
+    await next.free.deliver();
+    expect(next.api.reportState).toHaveBeenCalledTimes(1);
+  });
+
+  it('is sent before a new talk begins, so the agent is free for it', async () => {
+    const { free, api } = startApp();
+    api.reportState.mockResolvedValueOnce({ outcome: 'failed' });
+    await free.ask({ agentId: FREE_ID, text: 'Hello' });
+    await free.ask({ agentId: FREE_ID, text: 'And then?' });
+    expect(api.reportState.mock.calls.map(([runId]) => runId)).toEqual(['run-1', 'run-1', 'run-2']);
+    expect(api.reportState.mock.invocationCallOrder[1]).toBeLessThan(api.startTalk.mock.invocationCallOrder[1]);
+  });
+
+  it('comes at the next start for a talk that was open when the app closed, and no pass is on disk', async () => {
+    const { free } = startApp({ startJob: fakeStart([{ wait: true }]) });
+    free.ask({ agentId: FREE_ID, text: 'Hello' });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(fs.readFileSync(file, 'utf8')).not.toContain('pass-for-checker');
+
+    const next = startApp();
+    await next.free.deliver();
+    expect(next.api.reportState.mock.calls).toEqual([['run-1', PC, NO_ANSWER]]);
+  });
+
+  it('is not sent for the talk that is still under way', async () => {
+    const { free, api } = startApp({ startJob: fakeStart([{ wait: true }]) });
+    free.ask({ agentId: FREE_ID, text: 'Hello' });
+    await new Promise((resolve) => setImmediate(resolve));
+    await free.deliver();
+    expect(api.reportState).not.toHaveBeenCalled();
+  });
+
+  it.each(['taken', 'gone', 'refused', 'removed'])('is settled when AlianHub answers that the talk is not open there any more (%s)', async (outcome) => {
+    const { free, api } = startApp();
+    api.reportState.mockResolvedValueOnce({ outcome });
+    await free.ask({ agentId: FREE_ID, text: 'Hello' });
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it('is waited for by a stop', async () => {
+    const { free, api } = startApp({ startJob: fakeStart([{ wait: true }]) });
+    let letGo;
+    api.reportState.mockImplementationOnce(() => new Promise((resolve) => { letGo = () => resolve({ outcome: 'ok' }); }));
+    free.ask({ agentId: FREE_ID, text: 'Hello' });
+    await new Promise((resolve) => setImmediate(resolve));
+    let settled = false;
+    const stopping = free.stop().then(() => { settled = true; });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(settled).toBe(false);
+    letGo();
+    await stopping;
+  });
+
+  it('keeps none of the words when the person has this PC\'s records deleted, and is still sent', async () => {
+    const { free, api } = startApp();
+    api.reportState.mockResolvedValueOnce({ outcome: 'failed' });
+    await free.ask({ agentId: FREE_ID, text: 'Hello' });
+    free.forget({ words: true });
+    expect(fs.readFileSync(file, 'utf8')).not.toContain('I check texts.');
+    await free.deliver();
+    expect(api.reportState).toHaveBeenLastCalledWith('run-1', PC, NO_ANSWER);
   });
 });
 

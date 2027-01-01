@@ -17,6 +17,7 @@ const KICK_MS = 1000;
 const PHASE = Object.freeze({ OFF: 'off', NOT_READY: 'notReady', IDLE: 'idle', WORKING: 'working', RESTING: 'resting' });
 const KEEP_FOR_RETRY = new Set(['failed', 'signedOut']);
 const BUSY_CODES = new Set(['team_busy', 'agent_busy']);
+const STOPS = new Set(['here', 'person']);
 
 const idOf = (run) => String((run && (run._id || run.id)) || '');
 
@@ -97,7 +98,7 @@ const RESUME_PROMPT = 'The work was interrupted. Carry on with the same job wher
 const createJobLoop = ({
   api, computerId, ready, startJob, store, rootFolder,
   checkFolder = () => ({ ok: true }), records = null, paused: startPaused = false, onPaused = () => {},
-  recordings = null, model = null, mcpUrlFallback = () => null, words = strings.jobs, helpersAtOnce = () => 3, isOnline = async () => true, memoryFor = () => [],
+  recordings = null, mcpUrlFallback = () => null, words = strings.jobs, helpersAtOnce = () => 3, isOnline = async () => true, memoryFor = () => [],
   fs = nodeFs, timers = { setInterval, clearInterval, setTimeout, clearTimeout }, now = Date.now,
   log = () => {}, onBusy = () => {}, onChange = () => {}, onStep = () => {}, onLine = null,
   pollMs = POLL_MS, restRetryMs = REST_RETRY_MS, signedOutRetryMs = SIGNED_OUT_RETRY_MS, offlineRetryMs = OFFLINE_RETRY_MS, wakeDelayMs = WAKE_DELAY_MS,
@@ -114,9 +115,10 @@ const createJobLoop = ({
       return [];
     }
   };
-  let busy = false;
   let checking = false;
   let checkAgain = false;
+  let checkNo = 0;
+  let stopping = false;
   let current = null;
   let running = null;
   let paused = Boolean(startPaused);
@@ -130,7 +132,6 @@ const createJobLoop = ({
   };
 
   const setBusy = (value) => {
-    busy = value;
     try { onBusy(value); } catch {}
   };
 
@@ -217,52 +218,86 @@ const createJobLoop = ({
     return finish(runId, cid, { state: 'failed', reason: neverStarted ? words.failedStart : words.failedClaude }, files);
   };
 
+  /* A link or a junction may lead out of the folder it is in, so what counts is where the nearest folder that is already there really is. */
+  const makeInside = (root, dir) => {
+    let there = dir;
+    while (!fs.existsSync(there)) there = path.dirname(there);
+    if (!within(root, realPath(fs, there))) throw new Error('the folder leads out of the chosen folder');
+    fs.mkdirSync(dir, { recursive: true });
+    return realPath(fs, dir);
+  };
+
   /* The fence holds the chosen folder, or the team's folder inside it; each job works in its own folder in there. */
   const prepareFolder = (run) => {
     fs.mkdirSync(rootFolder(), { recursive: true });
     const chosen = realPath(fs, rootFolder());
     const fence = fenceRootFor(chosen, run.teamFolder);
     if (!fence.ok) throw new Error('the team folder is not inside the chosen folder');
-    fs.mkdirSync(fence.root, { recursive: true });
-    const root = realPath(fs, fence.root);
-    const folder = path.join(root, idOf(run).replace(/[^\w-]/g, '_'));
-    fs.mkdirSync(folder, { recursive: true });
-    return { folder: realPath(fs, folder), root, copiesRoot: chosen };
+    const root = makeInside(chosen, fence.root);
+    return { folder: makeInside(root, path.join(root, idOf(run).replace(/[^\w-]/g, '_'))), root, copiesRoot: chosen };
   };
 
+  /* A stop wins over a pause or a sleep. A program that hasn't started has nothing to end: runOne sees the reason and doesn't start it. */
+  const endCurrent = async (reason) => {
+    if (!STOPS.has(current.stopReason)) current.stopReason = reason;
+    if (current.job) await current.job.stop();
+  };
+
+  /* Answers true when AlianHub refuses this job, so that the next one can be tried. */
   const runOne = async (run, cid, bin) => {
     const runId = idOf(run);
-    let kickAfter = true;
-    setBusy(true);
-    try {
-      const taken = await api.takeRun(runId, cid);
-      if (taken.outcome !== 'ok') {
-        log(`job ${runId} not taken (${taken.code || taken.outcome})`);
-        if (KEEP_FOR_RETRY.has(taken.outcome) || BUSY_CODES.has(taken.code)) kickAfter = false;
-        if (BUSY_CODES.has(taken.code)) setStatus({ waiting: [...status.waiting.filter((w) => w.runId !== runId), { runId, teamId: run.teamId || null, waitsFor: taken.code === 'team_busy' ? 'team' : 'agent' }] });
-        return;
+    const agentName = run.agentName || null;
+    let kickAfter = false;
+
+    /* A job halted by signing out or by closing the app is left as it is, and goes on after the next start. */
+    const leave = async (reason, summary, sessionId = null) => {
+      current = null;
+      kickAfter = reason === 'person' || (reason === 'here' && !paused);
+      if (reason === 'person') {
+        store.clear();
+        stopped(runId, 'alianhub', summary);
       }
-      const saved = store.get();
-      const mine = saved && saved.runId === runId ? saved : null;
-      const resume = mine ? mine.sessionId || null : null;
+      if (reason === 'here') await endHere(runId, cid, summary);
+      if (reason === 'pause') await rest(runId, cid, { reason: 'paused', sessionId });
+      if (reason === 'asleep') await rest(runId, cid, { reason: 'asleep', sessionId });
+      return false;
+    };
+    const leaveUnstarted = () => leave(current.stopReason, { files: savedFiles(store.get()), agentName });
+
+    setBusy(true);
+    current = { runId, job: null, stopReason: null };
+    try {
+      const mine = store.open(runId);
+      const taken = await api.takeRun(runId, cid);
+      /* A job that is already this PC's is handed out also while its agent is switched off here: it waits. */
+      const agentOff = taken.code === 'agent_off';
+      if ((agentOff || taken.outcome !== 'ok') && !STOPS.has(current.stopReason)) {
+        log(`job ${runId} not taken (${taken.code || taken.outcome})`);
+        if (BUSY_CODES.has(taken.code)) setStatus({ waiting: [...status.waiting.filter((w) => w.runId !== runId), { runId, teamId: run.teamId || null, waitsFor: taken.code === 'team_busy' ? 'team' : 'agent' }] });
+        else kickAfter = taken.outcome === 'taken' || taken.outcome === 'gone';
+        return agentOff || taken.outcome === 'refused';
+      }
+      if (current.stopReason) return await leaveUnstarted();
+      const resume = (mine && mine.sessionId) || null;
       let place;
       try {
         place = prepareFolder(run);
       } catch (error) {
         log(`the job folder could not be made: ${error.message}`);
+        kickAfter = true;
         await finish(runId, cid, { state: 'failed', reason: words.failedFolder });
-        return;
+        return false;
       }
       const { folder } = place;
       const tracker = createFileTracker({ fs, root: place.root, saved: (mine && mine.files) || {} });
       store.set({ runId, sessionId: resume, folder, restingUntil: null, restReason: null, finished: null, files: tracker.files() });
 
       const passes = await api.getPasses(runId, cid);
+      if (current.stopReason) return await leaveUnstarted();
       const mcpUrl = passes.mcpUrl || mcpUrlFallback();
       if (passes.outcome !== 'ok' || !passes.lead || !passes.lead.token || !mcpUrl) {
         log(`no pass for job ${runId} (${passes.outcome})`);
-        kickAfter = false;
-        return;
+        return passes.outcome === 'refused';
       }
       const given = Array.isArray(passes.passes) && passes.passes.length ? passes.passes : [{ ...passes.lead, role: 'lead' }];
       const left = Array.isArray(passes.left) ? passes.left : [];
@@ -279,17 +314,17 @@ const createJobLoop = ({
         left: team.left,
         atOnce,
       };
-      const kept = { folder, root: place.root, agentName: run.agentName || null };
+      const kept = { folder, root: place.root, agentName };
       if (journal.runId !== runId) journal = { runId, team: teamView, steps: [], startedAt: now(), lastStepAt: now(), ...kept };
       else journal = { ...journal, team: teamView, lastStepAt: now(), ...kept };
       await api.reportState(runId, cid, { state: 'working' });
-      setStatus({ phase: PHASE.WORKING, runId, agentName: run.agentName || null, restingUntil: null, restReason: null, step: null, team: teamView, trouble: null, waiting: status.waiting.filter((w) => w.runId !== runId) });
+      if (current.stopReason) return await leaveUnstarted();
+      setStatus({ phase: PHASE.WORKING, runId, agentName, restingUntil: null, restReason: null, step: null, team: teamView, trouble: null, waiting: status.waiting.filter((w) => w.runId !== runId) });
 
-      let job;
       try {
-        job = startJob({
-          bin, cwd: folder, root: place.root, copiesRoot: place.copiesRoot, mcpUrl, model, resume,
-          ...teamJobOptions({ team, mcpUrl, model, lessons: lessonsFrom(taken.run, run).lessons, rules: passes.rules }),
+        current.job = startJob({
+          bin, cwd: folder, root: place.root, copiesRoot: place.copiesRoot, mcpUrl, resume,
+          ...teamJobOptions({ team, mcpUrl, lessons: lessonsFrom(taken.run, run).lessons, rules: passes.rules }),
           prompt: resume ? RESUME_PROMPT : promptFor(lessonsFrom(taken.run, run), isTeam ? team : null, atOnce, earlierTalk(run, teamView), { filesOff: Boolean(team.lead && team.lead.filesOff) }),
           log,
           onLine: onLine ? (line) => { try { onLine(line, runId); } catch (error) { log(`a line handler failed: ${error.message}`); } } : null,
@@ -301,41 +336,26 @@ const createJobLoop = ({
         });
       } catch (error) {
         log(`Claude could not be started: ${error.message}`);
+        kickAfter = true;
         await finish(runId, cid, { state: 'failed', reason: words.failedStart });
-        return;
+        return false;
       }
-      current = { runId, job, stopReason: null };
-      const end = await job.done;
+      const end = await current.job.done;
       const { stopReason } = current;
       current = null;
-      if (stopReason !== 'halt') {
-        const resting = stopReason === 'pause' || stopReason === 'asleep';
-        const outcome = (resting && OUTCOME.LIMIT) || (stopReason && 'stopped') || end.outcome;
-        noteStep({ type: 'step', agent: 'lead', kind: outcome === OUTCOME.DONE ? 'jobDone' : 'jobEnds', outcome, resetsAt: stopReason ? null : end.resetsAt || null });
+      /* An answer that was already there when a pause, a sleep or a quit ended the program still counts. */
+      const answered = end.outcome === OUTCOME.DONE && Boolean(String(end.text || '').trim());
+      const reason = answered && !STOPS.has(stopReason) ? null : stopReason;
+      if (reason !== 'halt') {
+        const resting = reason === 'pause' || reason === 'asleep';
+        const outcome = (resting && OUTCOME.LIMIT) || (reason && 'stopped') || end.outcome;
+        noteStep({ type: 'step', agent: 'lead', kind: outcome === OUTCOME.DONE ? 'jobDone' : 'jobEnds', outcome, resetsAt: reason ? null : end.resetsAt || null });
       }
-      const summary = { files: tracker.present(), unfinished: tracker.unfinished(), agentName: run.agentName || null };
-      if (stopReason === 'person') {
-        store.clear();
-        stopped(runId, 'alianhub', summary);
-        return;
-      }
-      if (stopReason === 'here') {
-        kickAfter = !paused;
-        await endHere(runId, cid, summary);
-        return;
-      }
-      if (stopReason === 'pause') {
-        kickAfter = false;
-        await rest(runId, cid, { reason: 'paused', sessionId: end.sessionId || (store.get() || {}).sessionId });
-        return;
-      }
-      if (stopReason === 'asleep') {
-        kickAfter = false;
-        await rest(runId, cid, { reason: 'asleep', sessionId: end.sessionId || (store.get() || {}).sessionId });
-        return;
-      }
-      if (stopReason === 'halt') return;
+      const summary = { files: tracker.present(), unfinished: tracker.unfinished(), agentName };
+      if (reason) return await leave(reason, summary, end.sessionId);
+      kickAfter = !stopReason;
       await settle(runId, cid, end, summary.files);
+      return false;
     } finally {
       current = null;
       setBusy(false);
@@ -364,19 +384,18 @@ const createJobLoop = ({
 
   const check = async () => {
     if (halted) return;
-    if (busy || checking) {
+    if (checking || stopping) {
       checkAgain = true;
       return;
     }
     checking = true;
     checkAgain = false;
-    let pick = null;
-    let bin = null;
-    let cid = null;
+    const no = checkNo;
+    const outdated = () => paused || no !== checkNo;
     try {
-      cid = computerId();
+      const cid = computerId();
       if (!cid) return;
-      if (!(await deliver(cid))) return;
+      if (!(await deliver(cid)) || no !== checkNo) return;
       if (paused) {
         const kept = store.get();
         setStatus({ phase: PHASE.RESTING, runId: kept && !kept.finished ? kept.runId : null, restingUntil: null, restReason: 'paused', step: null });
@@ -388,14 +407,16 @@ const createJobLoop = ({
         return;
       }
       const claude = await ready();
+      if (outdated()) return;
       if (!claude || !claude.ok) {
         setStatus({ phase: PHASE.NOT_READY, runId: null, step: null });
         return;
       }
-      bin = claude.bin;
       const list = await api.waitingRuns(cid);
+      if (outdated()) return;
       if (list.outcome === 'failed') {
         const trouble = (await isOnline()) ? 'server_down' : 'offline';
+        if (outdated()) return;
         const kept = store.get();
         const keptRun = kept && !kept.finished ? kept.runId : null;
         setStatus(keptRun ? { trouble, phase: PHASE.RESTING, runId: keptRun, restReason: trouble, restingUntil: null } : { trouble });
@@ -408,8 +429,7 @@ const createJobLoop = ({
       const queued = list.runs.filter((run) => run.status === 'queued' && !run.computerId);
       const waiting = queued.filter((run) => run.waitsFor).map((run) => ({ runId: idOf(run), teamId: run.teamId ? String(run.teamId) : null, waitsFor: run.waitsFor }));
       if (!sameList(waiting, status.waiting)) setStatus({ waiting });
-      const saved = store.get();
-      if (saved && !own.some((run) => idOf(run) === saved.runId)) store.clear();
+      store.keepOnly(own.map(idOf));
       if (held) {
         const [mine] = own;
         setStatus({
@@ -428,14 +448,16 @@ const createJobLoop = ({
         setStatus({ phase: PHASE.RESTING, runId: idOf(resting), agentName: resting.agentName || null, restingUntil: restingUntilOf(resting), restReason, step: null });
         return;
       }
-      pick = own[0] || queued.find((run) => !run.waitsFor) || null;
-      if (!pick) setStatus({ phase: PHASE.IDLE, runId: null, restingUntil: null, restReason: null, step: null });
+      const picks = [...own, ...queued.filter((run) => !run.waitsFor)];
+      const idle = () => setStatus({ phase: PHASE.IDLE, runId: null, restingUntil: null, restReason: null, step: null });
+      if (!picks.length || (status.runId && status.runId !== idOf(picks[0]))) idle();
+      for (const run of picks) {
+        running = runOne(run, cid, claude.bin);
+        if (!(await running) || outdated()) break;
+        idle();
+      }
     } finally {
       checking = false;
-    }
-    if (pick) {
-      running = runOne(pick, cid, bin);
-      await running;
       running = null;
     }
     if (checkAgain && !halted) await check();
@@ -449,17 +471,23 @@ const createJobLoop = ({
     return check().catch((error) => log(`job check failed: ${error.message}`));
   };
 
-  /* Signing out or a removed PC: the job stops, its folder and its record stay for the next sign-in. */
+  /* Only a program at work is waited for: without one, a call to the server may be under way that takes long to answer. */
+  const endRunning = async (reason) => {
+    if (!current) return;
+    const { job } = current;
+    await endCurrent(reason);
+    if (job && running) await running;
+  };
+
+  /* Signing out, a removed PC or closing the app: the job stops, its folder and its record stay for the next sign-in. */
   const halt = async () => {
     halted = true;
+    checkNo += 1;
     if (poll) timers.clearInterval(poll);
     poll = null;
     wakeAt(null);
     setStatus({ phase: PHASE.OFF, runId: null, step: null });
-    if (current) {
-      current.stopReason = 'halt';
-      await current.job.stop();
-    }
+    await endRunning('halt');
   };
 
   /* Pause everyone: every Claude program of the job ends now; the conversation id stays for Carry on. */
@@ -467,11 +495,7 @@ const createJobLoop = ({
     paused = true;
     try { onPaused(true); } catch {}
     setStatus({ paused: true });
-    if (current) {
-      current.stopReason = 'pause';
-      await current.job.stop();
-      if (running) await running;
-    }
+    await endRunning('pause');
     setStatus({ phase: halted ? PHASE.OFF : PHASE.RESTING, restingUntil: null, restReason: 'paused', step: null });
   };
 
@@ -486,16 +510,21 @@ const createJobLoop = ({
   /* Stop the job working or resting here. Files stay; the person is told what was made and what didn't happen. */
   const stop = async () => {
     if (current) {
-      current.stopReason = 'here';
-      await current.job.stop();
+      await endCurrent('here');
       if (running) await running;
       return true;
     }
     const saved = store.get();
     const runId = (saved && saved.runId) || status.runId;
     if (!runId) return false;
-    const cid = computerId();
-    await endHere(runId, cid, { files: savedFiles(saved), unfinished: [], agentName: status.agentName });
+    /* A check whose list was asked for before the stop could start this job again. */
+    checkNo += 1;
+    stopping = true;
+    try {
+      await endHere(runId, computerId(), { files: savedFiles(saved), agentName: status.agentName });
+    } finally {
+      stopping = false;
+    }
     if (!paused) kick();
     return true;
   };
@@ -503,12 +532,7 @@ const createJobLoop = ({
   const forgetStop = () => setStatus({ lastStop: null });
 
   /* The PC goes to sleep: the job's programs end and it rests; after waking it carries on in the same conversation. */
-  const suspend = async () => {
-    if (!current) return;
-    current.stopReason = 'asleep';
-    await current.job.stop();
-    if (running) await running;
-  };
+  const suspend = () => endRunning('asleep');
 
   const resumed = () => {
     const kept = store.get();
@@ -526,18 +550,17 @@ const createJobLoop = ({
 
   const stopTask = (taskId) => Boolean(taskId && current && current.job && current.job.stopTask && current.job.stopTask(taskId));
 
-  const runningId = () => (current ? current.runId : null);
+  const runningId = () => (current && current.job ? current.runId : null);
 
   const steps = () => ({ runId: journal.runId, team: journal.team, steps: journal.steps.slice(), startedAt: journal.startedAt, lastStepAt: journal.lastStepAt });
 
   const notice = async (kind, payload = {}) => {
-    if (kind === 'run.waiting' || kind === 'policy') return check();
+    if (kind === 'run.waiting' || kind === 'policy' || kind === 'agents.changed') return check();
     if (kind !== 'run.stop') return undefined;
     const runId = String(payload.runId || (payload.run && idOf(payload.run)) || '');
     if (!runId) return undefined;
     if (current && current.runId === runId) {
-      current.stopReason = 'person';
-      await current.job.stop();
+      await endCurrent('person');
       return undefined;
     }
     const saved = store.get();
@@ -549,7 +572,7 @@ const createJobLoop = ({
     return undefined;
   };
 
-  return { start, halt, check, notice, pause, carryOn, stop, forgetStop, suspend, resumed, forgetWake, forgetEnd, steps, say, stopTask, runningId, paused: () => paused, status: () => ({ ...status }), busy: () => busy, model: () => model };
+  return { start, halt, check, notice, pause, carryOn, stop, forgetStop, suspend, resumed, forgetWake, forgetEnd, steps, say, stopTask, runningId, paused: () => paused, status: () => ({ ...status }) };
 };
 
-module.exports = { PHASE, POLL_MS, OFFLINE_RETRY_MS, RESUME_PROMPT, promptFor, lessonsFrom, idOf, createFileTracker, createJobLoop };
+module.exports = { PHASE, RESUME_PROMPT, promptFor, lessonsFrom, idOf, createJobLoop };

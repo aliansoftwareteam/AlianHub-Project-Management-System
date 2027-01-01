@@ -41,7 +41,7 @@ const fakeServer = (runs) => {
     return { api, states, runs };
 };
 
-const fakeClaude = () => {
+const fakeClaude = ({ onStop = { outcome: OUTCOME.FAILED } } = {}) => {
     const started = [];
     const startJob = jest.fn((options) => {
         let finish;
@@ -49,7 +49,7 @@ const fakeClaude = () => {
         const job = {
             options,
             done,
-            stop: jest.fn(async () => { finish({ outcome: OUTCOME.FAILED, sessionId: 'sess-1', stopped: true }); return done; }),
+            stop: jest.fn(async () => { finish({ sessionId: 'sess-1', stopped: true, ...onStop }); return done; }),
             finish: (end) => finish({ sessionId: 'sess-1', ...end }),
         };
         started.push(job);
@@ -59,7 +59,7 @@ const fakeClaude = () => {
     return { startJob, started };
 };
 
-const makeLoop = ({ server, claude, checkFolder, paused = false }) => {
+const makeLoop = ({ server, claude, checkFolder, paused = false, ...more }) => {
     const store = createJobStore({ file: path.join(dir, 'job.json') });
     const written = [];
     const onPaused = jest.fn();
@@ -68,8 +68,25 @@ const makeLoop = ({ server, claude, checkFolder, paused = false }) => {
         rootFolder: () => path.join(dir, 'Clients'), checkFolder, paused, onPaused,
         records: { write: (runId, record) => written.push({ runId, ...record }) },
         timers: { setInterval: () => 1, clearInterval: () => {}, setTimeout: () => 1, clearTimeout: () => {} },
+        ...more,
     });
     return { loop, store, written, onPaused };
+};
+
+/* Holds the next answer of one server call until the test lets it go; the answer itself is made when the call comes in. */
+const holdNext = (api, call) => {
+    const answer = api[call].getMockImplementation();
+    let letGo;
+    const held = new Promise((resolve) => { letGo = resolve; });
+    const reached = new Promise((resolve) => {
+        api[call].mockImplementationOnce(async (...args) => {
+            const ready = await answer(...args);
+            resolve();
+            await held;
+            return ready;
+        });
+    });
+    return { reached, letGo };
 };
 
 const queued = (id) => ({ _id: id, status: 'queued', computerId: null, agentName: 'Writer', taskId: `task-${id}` });
@@ -113,7 +130,143 @@ describe('pause and carry on', () => {
     });
 });
 
+describe('a job that is ended before its program has started', () => {
+    const rested = (reason) => ({ id: 'r1', state: 'resting', reason, resumeAt: undefined });
+    const WAYS = [
+        ['Pause everyone', (loop) => loop.pause(), rested('paused')],
+        ['the PC going to sleep', (loop) => loop.suspend(), rested('asleep')],
+        ['signing out or closing the app', (loop) => loop.halt(), null],
+        ['Stop on this PC', (loop) => loop.stop(), null],
+        ['Stop in AlianHub', (loop) => loop.notice('run.stop', { runId: 'r1' }), null],
+    ];
+
+    describe.each([['it is being taken', 'takeRun'], ['its passes are on their way', 'getPasses'], ['its start is being reported', 'reportState']])('while %s', (when, call) => {
+        it.each(WAYS)('%s starts no program', async (way, end, report) => {
+            const server = fakeServer([queued('r1')]);
+            const claude = fakeClaude();
+            const { loop, store } = makeLoop({ server, claude });
+            const held = holdNext(server.api, call);
+            const first = loop.start();
+            await held.reached;
+            const ending = end(loop);
+            held.letGo();
+            await ending;
+            await tick();
+            expect(claude.startJob).not.toHaveBeenCalled();
+            await first;
+            expect(server.states.filter((s) => s.state !== 'working')).toEqual(report ? [report] : []);
+            expect(loop.runningId()).toBeNull();
+            if (way.startsWith('Stop')) {
+                expect(server.api.stopRun).toHaveBeenCalledTimes(way === 'Stop on this PC' ? 1 : 0);
+                expect(loop.status().lastStop).toEqual(expect.objectContaining({ runId: 'r1', by: way === 'Stop on this PC' ? 'you' : 'alianhub' }));
+                expect(store.get()).toBeNull();
+            }
+        });
+    });
+
+    it('a pause shows at once, without waiting for an answer that takes long, and Carry on starts the job', async () => {
+        const server = fakeServer([queued('r1')]);
+        const claude = fakeClaude();
+        const { loop } = makeLoop({ server, claude });
+        const held = holdNext(server.api, 'getPasses');
+        const first = loop.start();
+        await held.reached;
+        await loop.pause();
+        expect(loop.status()).toEqual(expect.objectContaining({ phase: PHASE.RESTING, restReason: 'paused', paused: true }));
+        const again = loop.carryOn();
+        held.letGo();
+        await tick();
+        expect(claude.startJob).toHaveBeenCalledTimes(1);
+        claude.started[0].finish({ outcome: OUTCOME.DONE, text: 'Done.' });
+        await Promise.all([first, again]);
+        expect(server.states.slice(-1)).toEqual([{ id: 'r1', state: 'done', result: 'Done.' }]);
+    });
+
+    it.each([['Claude', 'ready'], ['the list of waiting jobs', 'waitingRuns']])('a pause or a sign-out while the app asks for %s takes no job', async (what, call) => {
+        for (const end of [(loop) => loop.pause(), (loop) => loop.halt()]) {
+            const server = fakeServer([queued('r1')]);
+            const claude = fakeClaude();
+            server.api.ready = jest.fn(async () => ({ ok: true, bin: 'claude.exe' }));
+            const { loop } = makeLoop({ server, claude, ready: () => server.api.ready() });
+            const held = holdNext(server.api, call);
+            const first = loop.start();
+            await held.reached;
+            await end(loop);
+            held.letGo();
+            await tick();
+            expect(server.api.takeRun).not.toHaveBeenCalled();
+            await first;
+        }
+    });
+});
+
+describe('an answer that came just before the program was ended', () => {
+    const ANSWER = { outcome: OUTCOME.DONE, text: 'Three codes.' };
+    const runUntilStarted = async (more) => {
+        const server = fakeServer([queued('r1')]);
+        const claude = fakeClaude({ onStop: ANSWER });
+        const made = makeLoop({ server, claude, ...more });
+        const first = made.loop.start();
+        await tick();
+        return { server, claude, first, ...made };
+    };
+
+    it.each([['Pause everyone', (loop) => loop.pause()], ['the PC going to sleep', (loop) => loop.suspend()], ['signing out or closing the app', (loop) => loop.halt()]])('%s still delivers it', async (way, end) => {
+        const { server, claude, loop, store, first, written } = await runUntilStarted();
+        await end(loop);
+        await first;
+        expect(server.states).toEqual([{ id: 'r1', state: 'working' }, { id: 'r1', state: 'done', result: 'Three codes.' }]);
+        expect(written).toEqual([expect.objectContaining({ runId: 'r1', state: 'done' })]);
+        expect(loop.steps().steps.slice(-1)[0]).toEqual(expect.objectContaining({ kind: 'jobDone' }));
+        expect(store.get()).toBeNull();
+        expect(claude.startJob).toHaveBeenCalledTimes(1);
+    });
+
+    it('closing the app while AlianHub can\'t be reached keeps it for the next start, which delivers it without a second run', async () => {
+        const { server, claude, loop, store, first } = await runUntilStarted();
+        server.api.reportState.mockResolvedValueOnce({ outcome: 'failed' });
+        await loop.halt();
+        await first;
+        expect(store.get()).toEqual(expect.objectContaining({ runId: 'r1', finished: { state: 'done', result: 'Three codes.' } }));
+        await makeLoop({ server, claude }).loop.start();
+        expect(server.states.slice(-1)).toEqual([{ id: 'r1', state: 'done', result: 'Three codes.' }]);
+        expect(claude.startJob).toHaveBeenCalledTimes(1);
+    });
+
+    it('a stop still ends the job without it, also when a pause or a quit follows', async () => {
+        for (const after of [() => {}, (loop) => loop.pause(), (loop) => loop.halt()]) {
+            const { server, loop, first } = await runUntilStarted();
+            const stopping = loop.stop();
+            await after(loop);
+            await stopping;
+            await first;
+            expect(server.api.stopRun).toHaveBeenCalledWith('r1');
+            expect(server.states).toEqual([{ id: 'r1', state: 'working' }]);
+        }
+    });
+});
+
 describe('stop', () => {
+    it('a job stopped here while AlianHub can\'t be reached is not started again by a check that was already under way', async () => {
+        const server = fakeServer([{ ...queued('r1'), status: 'running', computerId: PC }]);
+        const claude = fakeClaude();
+        const { loop, store } = makeLoop({ server, claude });
+        store.set({ runId: 'r1', sessionId: 'sess-1' });
+        const held = holdNext(server.api, 'waitingRuns');
+        const first = loop.start();
+        await held.reached;
+        server.api.stopRun.mockResolvedValueOnce({ outcome: 'failed' });
+        server.api.reportState.mockResolvedValueOnce({ outcome: 'failed' });
+        expect(await loop.stop()).toBe(true);
+        held.letGo();
+        await tick();
+        expect(claude.startJob).not.toHaveBeenCalled();
+        await first;
+        await loop.check();
+        expect(server.states).toEqual([{ id: 'r1', state: 'failed', reason: 'Stopped by you.' }]);
+        expect(claude.startJob).not.toHaveBeenCalled();
+    });
+
     it('stops the job as a person\'s stop, keeps the files and says which were made or changed and what did not happen', async () => {
         const server = fakeServer([queued('r1')]);
         const claude = fakeClaude();
@@ -231,6 +384,44 @@ describe('the folder', () => {
         expect(options.cwd).toBe(path.join(chosen, 'Acme', 'r1'));
         claude.started[0].finish({ outcome: OUTCOME.DONE, text: 'ok' });
         await first;
+    });
+
+    describe('with a link in it', () => {
+        const link = (from, to) => {
+            fs.mkdirSync(to, { recursive: true });
+            fs.mkdirSync(path.dirname(from), { recursive: true });
+            fs.symlinkSync(to, from, 'junction');
+        };
+
+        it.each([
+            ['a team folder that leads out of the chosen folder', 'Acme', 'Acme'],
+            ['a team folder below a link that leads out', 'Acme', path.join('Acme', 'Notes')],
+            ['a job folder that leads out', 'r1', undefined],
+        ])('starts no job in %s, and makes nothing there', async (what, name, teamFolder) => {
+            const outside = path.join(dir, 'outside');
+            link(path.join(dir, 'Clients', name), outside);
+            const server = fakeServer([{ ...queued('r1'), teamFolder }]);
+            const claude = fakeClaude();
+            const { loop } = makeLoop({ server, claude });
+            const first = loop.start();
+            await tick();
+            expect(claude.startJob).not.toHaveBeenCalled();
+            await first;
+            expect(server.states).toEqual([{ id: 'r1', state: 'failed', reason: 'The job’s folder couldn’t be made in your agents’ folder.' }]);
+            expect(fs.readdirSync(outside)).toEqual([]);
+        });
+
+        it('takes a team folder whose link stays inside the chosen folder', async () => {
+            link(path.join(dir, 'Clients', 'Acme'), path.join(dir, 'Clients', 'Archive', 'Acme'));
+            const server = fakeServer([{ ...queued('r1'), teamFolder: 'Acme' }]);
+            const claude = fakeClaude();
+            const { loop } = makeLoop({ server, claude });
+            const first = loop.start();
+            await tick();
+            expect(claude.started[0].options.root).toBe(fs.realpathSync.native(path.join(dir, 'Clients', 'Archive', 'Acme')));
+            claude.started[0].finish({ outcome: OUTCOME.DONE, text: 'ok' });
+            await first;
+        });
     });
 });
 

@@ -95,7 +95,7 @@
     "appTooOld": "This AlianHub needs AlianHub Agents {version} or newer. Update this app.",
     "signInFailed": "The sign-in didn’t work. Try again.",
     "notSaved": "You’re signed in, but Windows can’t protect the sign-in on this computer, so you’ll sign in again next time.",
-    "registerFailed": "Couldn’t add this computer to AlianHub. Try again in a moment.",
+    "registerFailed": "Couldn’t add this computer to AlianHub yet. The app keeps trying.",
     "removed": "This computer was removed in AlianHub. Sign in again to add it back.",
     "signedOut": "You were signed out. Sign in again."
   },

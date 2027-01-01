@@ -23,6 +23,7 @@ const { createCloseUp } = require('./jobs/closeUp');
 const { createTalk, askTeamId } = require('./jobs/talk');
 const { createConversations } = require('./jobs/conversations');
 const { createFreeTalk } = require('./jobs/freeTalk');
+const { createTalkEnds } = require('./jobs/talkEnds');
 const { createQuestions } = require('./jobs/questions');
 const { clampAtOnce } = require('./claude/team');
 const folders = require('./helpers/folder');
@@ -45,6 +46,8 @@ const PRODUCT_NAME = strings.app.name;
 const HIDDEN_ARG = '--hidden';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AGENTS_DEBOUNCE_MS = 500;
+const REGISTER_RETRY_MS = [5000, 15000, 30000, 60000];
+const END_WAIT_MS = 3000;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const LESSON_ID = /^[a-f0-9]{24}\.[\w-]{1,200}$/i;
 const SMALL_PAGES = ['agents', 'needs', 'team', 'today'];
@@ -73,11 +76,13 @@ if (process.defaultApp && process.argv.length >= 2) {
 
 const log = createLog({ dir: path.join(app.getPath('userData'), 'logs') });
 const settings = createSettings({ file: path.join(app.getPath('userData'), 'settings.json') });
+settings.load();
 const secrets = createSecretStore({ safeStorage, file: path.join(app.getPath('userData'), 'session.bin') });
 const signIns = createSignInStore();
 const api = createApi({ secrets, workspace: () => settings.get('workspace') });
 const heartbeat = createHeartbeat({ beat: () => sendAlive() });
 const jobStore = createJobStore({ file: path.join(app.getPath('userData'), 'job.json') });
+const talkEnds = createTalkEnds({ file: path.join(app.getPath('userData'), 'talk-ends.json'), log: (message) => log.warn(message) });
 const defaultFolder = () => path.join(app.getPath('documents'), PRODUCT_NAME);
 const agentsFolder = () => settings.get('folder') || defaultFolder();
 const records = createRecords({ logsDir: path.dirname(log.file), jobsDir: path.join(app.getPath('userData'), 'jobs') });
@@ -91,7 +96,6 @@ const words = (key, params) => fill(String(key).split('.').reduce((node, part) =
 let mainWindow = null;
 let tray = null;
 let quitting = false;
-let jobBusy = false;
 let installGate = null;
 let agentsTimer = null;
 let supportText = null;
@@ -214,10 +218,23 @@ const trayMenu = () => Menu.buildFromTemplate([
   { label: strings.tray.quit, click: () => { quitting = true; app.quit(); } },
 ]);
 
+/* What Claude does here now, so that an update never restarts the app in the middle of it. */
+const atWork = new Set();
+const setAtWork = (what, busy) => {
+  if (busy) atWork.add(what);
+  else atWork.delete(what);
+  if (installGate) installGate.setJobBusy(atWork.size > 0);
+};
+
 const claude = createClaude({
   onChange: (next) => setState({ claude: next }),
   log: (message) => log.info(message),
 });
+
+const mcpUrlFallback = () => {
+  const { companyId } = api.identity();
+  return companyId ? `${settings.get('workspace')}/mcp?companyId=${companyId}` : null;
+};
 
 const jobLoop = createJobLoop({
   api,
@@ -245,15 +262,9 @@ const jobLoop = createJobLoop({
     }
   },
   onLine: (line, runId) => closeUp.line(line, runId),
-  mcpUrlFallback: () => {
-    const { companyId } = api.identity();
-    return companyId ? `${settings.get('workspace')}/mcp?companyId=${companyId}` : null;
-  },
+  mcpUrlFallback,
   log: (message) => log.info(message),
-  onBusy: (busy) => {
-    jobBusy = busy;
-    if (installGate) installGate.setJobBusy(busy);
-  },
+  onBusy: (busy) => setAtWork('job', busy),
   onChange: (next) => {
     const before = state.jobs;
     setState({
@@ -282,16 +293,14 @@ const freeTalk = createFreeTalk({
   ready: () => claude.ready(),
   rootFolder: agentsFolder,
   startJob: (options) => startJob({ ...options, log: (message) => log.info(`talk: ${message}`) }),
-  model: () => jobLoop.model(),
-  mcpUrlFallback: () => {
-    const { companyId } = api.identity();
-    return companyId ? `${settings.get('workspace')}/mcp?companyId=${companyId}` : null;
-  },
+  ends: talkEnds,
+  mcpUrlFallback,
   log: (message) => log.info(message),
+  onBusy: (busy) => setAtWork('talk', busy),
 });
 
 const talk = createTalk({
-  jobs: jobLoop,
+  jobs: { ...jobLoop, pause: () => pauseEveryone() },
   api,
   computerId: () => settings.get('computerId'),
   closeUp,
@@ -389,7 +398,10 @@ const tryOut = createTryOut({
     return answer.outcome === 'ok' && answer.rules ? answer.rules.text : '';
   },
   onStep: () => sendToWindow('agents:try-out', tryOut.snapshot()),
-  onChange: (snapshot) => setState({ tryOut: snapshot }),
+  onChange: (snapshot) => {
+    setState({ tryOut: snapshot });
+    setAtWork('tryOut', snapshot.phase === 'working');
+  },
   log: (message) => log.info(message),
 });
 
@@ -470,6 +482,7 @@ const agentsSoon = () => {
 
 const pauseEveryone = () => {
   freeTalk.stop().catch((error) => log.warn(`ending a talk failed: ${error.message}`));
+  tryOut.stop().catch((error) => log.warn(`ending the try-out failed: ${error.message}`));
   return jobLoop.pause().catch((error) => log.error(`pausing failed: ${error.message}`));
 };
 const carryOn = () => jobLoop.carryOn().catch((error) => log.error(`carrying on failed: ${error.message}`));
@@ -489,16 +502,30 @@ const startWork = () => {
   jobLoop.start();
 };
 
-const stopWork = async () => {
+let sessionNo = 0;
+let registeringFor = null;
+let registerTimer = null;
+let registerTries = 0;
+
+/* Signing out or quitting: what was asked under an earlier `sessionNo` is not acted on any more. */
+const endSession = () => {
+  sessionNo += 1;
+  clearTimeout(registerTimer);
+  registerTries = 0;
+  heartbeat.stop();
   liveNotes.disconnect();
-  await freeTalk.stop().catch(() => null);
-  freeTalk.forget();
-  await jobLoop.halt();
 };
 
+/* The Claude programs end at once, and AlianHub gets a moment to hear of it. What it misses is kept here and sent again. */
+const endWork = (...ending) => Promise.race([
+  Promise.allSettled(ending),
+  new Promise((resolve) => { setTimeout(resolve, END_WAIT_MS); }),
+]);
+
 const signOut = async ({ reason = null, callServer = true, deleteRecords = false } = {}) => {
-  heartbeat.stop();
-  await stopWork().catch((error) => log.warn(`stopping the job failed: ${error.message}`));
+  endSession();
+  await endWork(freeTalk.stop(), jobLoop.halt());
+  freeTalk.forget({ words: deleteRecords });
   signIns.cancel();
   if (callServer && secrets.refreshToken()) await api.logout();
   secrets.clear();
@@ -535,6 +562,7 @@ const handleNote = (kind, payload) => {
   } else if (kind === 'proposal.changed' || kind === 'proposal.change') {
     Promise.resolve(questions.note(kind, payload)).catch((error) => log.warn(`question note failed: ${error.message}`));
   } else if (kind === 'agents.changed') {
+    jobLoop.notice(kind).catch((error) => log.warn(`agent note failed: ${error.message}`));
     agentsSoon();
     teamsSoon();
   } else if (kind === 'teams.changed') {
@@ -555,28 +583,43 @@ const handleNote = (kind, payload) => {
 
 const sendAlive = async () => {
   const computerId = settings.get('computerId');
+  const asked = sessionNo;
   if (!computerId) return;
   const { outcome } = await api.sendAlive(computerId, app.getVersion());
+  if (asked !== sessionNo) return;
   if (outcome === 'removed') await handleRemoved();
   else if (outcome === 'signedOut') await signOut({ reason: 'signedOut', callServer: false });
   else if (outcome === 'unknown') await registerComputer();
-  else if (outcome !== 'ok') log.warn('sign of life not delivered');
+  else if (outcome === 'ok') await freeTalk.deliver();
+  else log.warn('sign of life not delivered');
 };
 
-const registerComputer = async () => {
-  heartbeat.stop();
-  setState({ phase: 'registering', error: null });
+const askToRegister = async (asked) => {
   const register = () => api.registerComputer({ installId: settings.ensureInstallId(), name: os.hostname(), appVersion: app.getVersion() });
-  let { outcome, computer } = await register();
+  const first = await register();
+  if (first.outcome !== 'removed' || asked !== sessionNo) return first;
   // Removing a PC also ends its sign-in, so the app learns of it as a sign-out and keeps the old install id.
   // After the person signs in again, that id is refused once; this PC then joins as a new one.
-  if (outcome === 'removed') {
-    settings.resetInstallId();
-    ({ outcome, computer } = await register());
-  }
+  settings.resetInstallId();
+  return register();
+};
+
+/* Tried again until AlianHub answers. A computer that it already knows works on meanwhile. */
+const registerComputer = async () => {
+  const asked = sessionNo;
+  if (registeringFor === asked) return;
+  registeringFor = asked;
+  clearTimeout(registerTimer);
+  const { outcome, computer } = await askToRegister(asked).finally(() => {
+    if (registeringFor === asked) registeringFor = null;
+  });
+  if (asked !== sessionNo) return;
+  if (outcome === 'removed') return handleRemoved();
+  if (outcome === 'signedOut') return signOut({ reason: 'signedOut', callServer: false });
   if (outcome === 'ok') {
+    registerTries = 0;
     settings.set({ computerId: String(computer._id) });
-    setState({ phase: 'connected', computerName: computer.name || os.hostname() });
+    setState({ phase: 'connected', error: null, computerName: computer.name || os.hostname() });
     log.info('this computer is registered');
     heartbeat.start();
     startWork();
@@ -585,11 +628,15 @@ const registerComputer = async () => {
     refreshQuestions();
     return;
   }
-  if (outcome === 'removed') return handleRemoved();
-  if (outcome === 'signedOut') return signOut({ reason: 'signedOut', callServer: false });
-  log.warn(`registering this computer failed (${outcome})`);
-  setState({ phase: 'connected', error: { key: 'errors.registerFailed' } });
+  log.warn(`registering this computer failed (${outcome}); it is tried again`);
+  registerTimer = setTimeout(() => {
+    registerComputer().catch((error) => log.warn(`registering this computer failed: ${error.message}`));
+  }, REGISTER_RETRY_MS[Math.min(registerTries, REGISTER_RETRY_MS.length - 1)]);
+  registerTries += 1;
+  if (!settings.get('computerId')) return setState({ phase: 'registering', error: { key: 'errors.registerFailed' } });
+  setState({ phase: 'connected' });
   heartbeat.start();
+  startWork();
 };
 
 const connect = async (address) => {
@@ -599,6 +646,11 @@ const connect = async (address) => {
   const result = await runHandshake(normalised.url, app.getVersion());
   log.info(`handshake ${normalised.url}: ${result.outcome}`);
   if (result.outcome !== 'ok') return setState({ phase: 'signedOut', error: refusalOf(result) });
+  /* What another AlianHub didn't get is never sent to this one. */
+  if (result.url !== settings.get('workspace')) {
+    jobStore.keepOnly([]);
+    talkEnds.clear();
+  }
   settings.set({ workspace: result.url, computerId: null });
   const { url } = signIns.begin(result.url);
   setState({ phase: 'waiting', workspace: result.url, workspaceName: result.workspace.name });
@@ -608,8 +660,10 @@ const connect = async (address) => {
 const finishSignIn = async () => {
   const arrived = signIns.take();
   if (!arrived) return;
+  const asked = sessionNo;
   setState({ phase: 'registering', error: null });
   const exchanged = await api.exchangeCode(arrived);
+  if (asked !== sessionNo) return secrets.clear();
   if (!exchanged.ok) {
     log.warn('sign-in code was refused');
     return setState({ phase: 'signedOut', error: { key: 'errors.signInFailed' } });
@@ -631,17 +685,6 @@ const resumeSession = async () => {
   const workspace = settings.get('workspace');
   if (!workspace || !secrets.restore()) return;
   setState({ workspace, phase: 'registering' });
-  const refreshed = await api.refresh();
-  if (!refreshed.ok) {
-    if (refreshed.signOut) return signOut({ reason: 'signedOut', callServer: false });
-    log.warn('could not reach AlianHub at start; will retry with the next sign of life');
-    setState({ phase: 'connected' });
-    if (settings.get('computerId')) {
-      heartbeat.start();
-      startWork();
-    }
-    return;
-  }
   await registerComputer();
 };
 
@@ -668,7 +711,7 @@ const startUpdates = () => {
     },
   });
   installGate = gate;
-  gate.setJobBusy(jobBusy);
+  gate.setJobBusy(atWork.size > 0);
   autoUpdater.on('update-downloaded', (info) => {
     log.info(`update ${info && info.version} downloaded`);
     gate.updateReady();
@@ -720,7 +763,7 @@ const fromOwnWindow = (event) => mainWindow && event.sender === mainWindow.webCo
 ipcMain.handle('agents:strings', () => strings);
 ipcMain.handle('agents:state', () => state);
 ipcMain.handle('agents:connect', (event, address) => {
-  if (!fromOwnWindow(event) || typeof address !== 'string' || address.length > 2048) return null;
+  if (!fromOwnWindow(event) || state.phase !== 'signedOut' || typeof address !== 'string' || address.length > 2048) return null;
   return connect(address).catch((error) => {
     log.error(`connect failed: ${error.message}`);
     setState({ phase: 'signedOut', error: { key: 'errors.unreachable' } });
@@ -732,7 +775,12 @@ ipcMain.handle('agents:reopen-sign-in', (event) => {
   return shell.openExternal(url);
 });
 ipcMain.handle('agents:cancel-sign-in', (event) => {
-  if (!fromOwnWindow(event)) return null;
+  if (!fromOwnWindow(event) || !['waiting', 'registering'].includes(state.phase)) return null;
+  if (state.phase === 'registering') {
+    /* Not waited for: AlianHub may be what doesn't answer. */
+    api.logout();
+    return signOut({ callServer: false });
+  }
   signIns.cancel();
   return setState({ phase: 'signedOut', error: null });
 });
@@ -1167,15 +1215,14 @@ app.on('second-instance', (event, argv) => {
 
 let haltedForQuit = false;
 
-/* Quitting waits until every Claude program of the job has ended, so none is left behind. */
+/* Every Claude program ends first, so that none is left behind. */
 app.on('before-quit', (event) => {
   quitting = true;
-  heartbeat.stop();
-  liveNotes.disconnect();
+  endSession();
   if (haltedForQuit) return;
   event.preventDefault();
   haltedForQuit = true;
-  Promise.all([freeTalk.stop().catch(() => null), jobLoop.halt().catch(() => null)]).finally(() => app.quit());
+  endWork(tryOut.stop(), freeTalk.stop(), jobLoop.halt()).finally(() => app.quit());
 });
 
 app.on('window-all-closed', () => {});
@@ -1189,7 +1236,6 @@ app.on('will-quit', () => {
 app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId('com.alianhub.agents');
   Menu.setApplicationMenu(null);
-  settings.load();
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, answer) => answer(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   settings.ensureInstallId();
