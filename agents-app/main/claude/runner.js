@@ -207,4 +207,4 @@ const startJob = ({
   };
 };
 
-module.exports = { KILL_WAIT_MS, TOOLS, TOOLS_WITHOUT_FILES, MCP_SERVER, LEAD_PASS_ENV, PASS_ENV, mcpConfig, buildArgs, jobFiles, jobEnv, userMessage, killTree, startJob };
+module.exports = { TOOLS, TOOLS_WITHOUT_FILES, MCP_SERVER, LEAD_PASS_ENV, buildArgs, jobFiles, jobEnv, killTree, startJob };

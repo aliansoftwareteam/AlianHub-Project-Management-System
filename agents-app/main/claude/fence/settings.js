@@ -42,4 +42,4 @@ const fenceSettings = ({ root, mcpServer, runtime, hookFile }) => ({
   hooks: { PreToolUse: [{ matcher: '.*', hooks: [fenceHook({ runtime, hookFile })] }] },
 });
 
-module.exports = { HOOK_FILE, toRule, unpacked, fenceHook, fenceSettings };
+module.exports = { HOOK_FILE, toRule, unpacked, fenceSettings };

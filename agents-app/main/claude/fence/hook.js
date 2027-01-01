@@ -218,4 +218,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { decide, filesAllowed, filesFromEnv, keepCopy, dayOf, checkPath, rawProblem, patternProblem, PROTECTED_FILES, PROTECTED_FOLDERS, COPIES_DIR };
+module.exports = { decide, filesFromEnv, keepCopy, dayOf, PROTECTED_FILES, PROTECTED_FOLDERS, COPIES_DIR };
