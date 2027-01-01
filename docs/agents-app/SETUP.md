@@ -15,7 +15,7 @@ What has to be in place before people can use the desktop app.
    docker compose pull && docker compose up -d
    ```
 
-3. Database steps 095 and 096 run by themselves when the server starts. They only add indexes for two new collections, and took about a second in a trial. With `MIGRATIONS_AUTO=false`, run `npm run migrate`.
+3. Database steps 095, 096 and 097 run by themselves when the server starts. They only add indexes, and took about a second in a trial. With `MIGRATIONS_AUTO=false`, run `npm run migrate`.
 4. Open `/api/v2/tracker/handshake` on your server's address. The server is ready when the answer contains `agentsApp`.
 
 ## 2. Check these settings
@@ -30,7 +30,7 @@ What has to be in place before people can use the desktop app.
 
 ## 3. Give people the app
 
-Everyone needs Windows 10 or 11 and their own Claude plan with Claude Code, or an API key.
+Everyone needs Windows 10 or 11, and their own Claude plan or an API key. Claude Code has to be 2.1.353 or newer: the app offers to install or update it.
 
 Build the installer once, with Node 24:
 
@@ -46,7 +46,7 @@ Then each person:
 
 1. types the server's address in the app, with `https://`, and signs in;
 2. connects Claude and chooses a folder;
-3. in AlianHub, opens their agent's settings and switches on **Runs on my computer** under **Limits & schedule**.
+3. in AlianHub, opens their agent's settings and switches on **Runs on my computer** under **Limits & schedule**. From then on only they can give that agent work.
 
 An `agents-v*` tag would publish the app for everyone. It isn't needed for this. Until then the installed app looks for updates, finds none and goes on.
 

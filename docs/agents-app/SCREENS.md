@@ -77,23 +77,27 @@ Times are in 24 hours everywhere ("until 21:00"), whatever clock the computer us
 - A reply is never cut off. The line under a face stays one short line without formatting marks.
 - The same formatting shows in One agent up close and in the ask window.
 
-**One conversation per team, kept on this computer.** It stays after a job ends and after a restart, in `talk.json` in the app's own folder: 30 days, the last 300 messages per team and 100 conversations at most. A thin line, "New job · 10:45 · Reply to Sam", marks where each job started. Signing out of AlianHub keeps it; ticking "Delete this PC’s records" when signing out removes it.
+**One conversation per team, kept on this computer.** It stays after a job ends and after a restart, in `talk.json` in the app's own folder: 30 days, the last 300 messages per team and 100 conversations at most. A thin line, "New job · 10:45 · Reply to Sam", marks where each job started. Signing out of AlianHub keeps it; ticking "Delete this computer’s records" when signing out removes it.
 
 **The team remembers.** A job started from the chat gets the last 10 turns of that team's conversation before your message, at most 6,000 characters, so "make it shorter" works. A job for an AlianHub task gets none. Agents answer in plain words, keep it short unless you ask for more, and don't name tools, ids or folders. The lead answers small talk such as "Hi" itself, without waking the helpers.
 
 **The Inbox.** The side bar and the page say "Inbox"; the list is "Needs your approval" with its count, and an empty list says "Nothing waits for your approval". The tray window, the pop-up, notifications and sounds say "need your approval". "Open in AlianHub" opens the same tab in AlianHub (`#/<company>/inbox?tab=approval`), where the questions from AlianHub's other agents are too. The main process builds that address from the signed-in company and workspace only.
+
+After an answer, the next question takes no press for one second, so a double click can't answer it unread. When an answer pressed in a Windows message doesn't get through, the question opens again and says so.
 
 **The Claude row in Settings** always says where you stand and offers one button for it.
 
 | Where you stand | The row says | The button |
 | --- | --- | --- |
 | Signed in | "Signed in with your Claude Max plan." (Pro, Max, Team or Enterprise, from `claude auth status`; "your own plan" when it doesn't say) | Sign out |
+| Signed in with a key | "Uses your API key." | Sign out |
 | Signed out | "Not signed in. Your agents can't work until you sign in." | Sign in to Claude, the main button |
 | A plan without Claude Code | "This Claude account's plan doesn't include Claude Code." | Use another account |
 | Signing in | "Finish signing in in Claude's own window." | Check again |
 | Claude Code missing | "Claude Code isn't installed on this computer." | Install Claude Code |
+| Claude Code too old | "Claude Code 2.1.200 is too old for your agents. They can't work until you update it." | Update Claude Code |
 
-Sign out and Install ask first. Sign out runs Claude Code's own `claude auth logout`, which signs out this Windows user, so the question says that Claude Code in a terminal is signed out too. Install downloads Anthropic's own installer, as on screen 2.
+Sign out, Install and Update ask first. Sign out runs Claude Code's own `claude auth logout`, which signs out this Windows user, so the question says that Claude Code in a terminal is signed out too. Install and Update download Anthropic's own installer, as on screen 2.
 
 ## Agents, teams and master rules
 

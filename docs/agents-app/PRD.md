@@ -120,6 +120,7 @@ Each feature has a number, F1 to F19. Each line is something the app must do and
 | 3.3 | Leave all of Claude Code’s sign-in ways available, an API key too | Both ways work. This is one of [Anthropic’s conditions](https://code.claude.com/docs/en/legal-and-compliance.md) |
 | 3.4 | Say plainly when the person’s plan has no Claude Code | With a free account it names the plans that work |
 | 3.5 | Keep working when Claude Code updates itself | Recorded output from three versions is read correctly, and an unknown message is skipped, not a crash |
+| 3.6 | Ask for an update when Claude Code is older than the version the folder’s guard was tried with | With an older version no job starts, and one button updates it |
 
 ### F4. The folder
 
@@ -140,7 +141,8 @@ Each feature has a number, F1 to F19. Each line is something the app must do and
 | 5.4 | Never do the same job twice | Kill the app in the middle of a job and start it again: one result, one comment |
 | 5.5 | Keep jobs alive when the AlianHub server restarts | Restart the server during a job: the job goes on |
 | 5.6 | Show the cost as “your own plan” and leave the workspace budget alone | A workspace with no AI key and no budget can still run the job |
-| 5.7 | Run one job per team and at most three helpers at once, which the person can change from 1 to 5 | A second job waits and says so |
+| 5.7 | Run one job at a time on this PC, with at most three helpers at once, which the person can change from 1 to 5 | A second job waits and says so |
+| 5.8 | Take work for an agent from its owner only | A task or an @mention from someone else starts nothing on this PC |
 
 ### F6. Your agents appear
 
@@ -155,7 +157,7 @@ Each feature has a number, F1 to F19. Each line is something the app must do and
 
 | ID | The app must | Proof |
 | --- | --- | --- |
-| 7.1 | Let a person put one lead and one to five helpers in a team, and use an agent in more than one team | A writer works in two teams, one job at a time |
+| 7.1 | Let a person put a lead of their own and one to five helpers in a team, and use an agent in more than one team | A writer works in two teams, one job at a time. A shared agent can help in a team, but not lead it |
 | 7.2 | Suggest a lead and helpers from the person’s own words, and save nothing until they agree | Close the window before saving: AlianHub has no new agents |
 | 7.3 | Start new agents at the most careful level | A new agent asks before its first change |
 | 7.4 | Show “Waiting for an admin” when the workspace has to approve the new agents | A member’s team starts only after approval |
@@ -278,20 +280,20 @@ The rule behind all of them: stop safely, say what happened, lose nothing.
 
 | What happens | What the app does |
 | --- | --- |
-| The same person is signed in on two PCs | The job goes to the PC where the agent is on. If both are, the first one takes it and the other shows “Working on your other PC” |
+| The same person is signed in on two PCs | The job goes to the PC where the agent is on. If both are, the first one takes it and the other leaves it alone |
 | The PC goes off during a job | The job rests. It doesn’t move to another PC, because the files are here. After 24 hours the person gets a message in AlianHub |
-| The task is changed or closed during a job | The lead reads the task again before its last step. On a closed task it asks before adding anything |
+| The task is changed or closed during a job | The team goes on with the task as the lead read it, and the result still becomes a comment on the task |
 | The agent’s rights shrink during a job | The next action is refused, and the lead finishes without it or asks |
-| Two teams change the same file | The second one waits until the first has saved |
-| The folder is moved, renamed or full | The job rests, and the app asks for the folder or for space |
+| Two teams need the same file | The second one waits, because a PC does one job at a time |
+| The folder is moved or renamed | The job rests, and the app asks for the folder |
 | The folder is in OneDrive or Google Drive | It is allowed, with a warning that files also go to that service |
 | An email or a file contains orders for the agent | It is treated as text, not as an order. After an email, a guest’s comment or a connected app was read, changes that were “By itself” become “Ask me”. Files in the folder count as the person’s own |
 | A helper fails or repeats itself | After two failed tries the lead goes on without it and says so in the result |
-| The lead’s conversation gets very long | Claude Code shortens it by itself. The app keeps the job’s goal and open questions in its own record |
+| The lead’s conversation gets very long | Claude Code shortens it by itself. The task and the open questions stay in AlianHub |
 | The person signs out of AlianHub during a job | The job stops. Files stay, and the passes end |
 | The person leaves the company | Removing them in AlianHub ends access on every PC of theirs |
-| Antivirus blocks Claude Code | The app names the program and shows how to allow it |
-| The PC’s clock is wrong | Times come from the server, not the PC |
+| Antivirus blocks Claude Code | The job ends as failed, and says that Claude Code couldn’t be started on this computer |
+| The PC’s clock is wrong | When a job started and ended comes from the server, not the PC |
 
 ## Security, privacy and quality
 
@@ -302,9 +304,9 @@ Claude Code has [no sandbox on native Windows](https://code.claude.com/docs/en/s
 - **Rights are checked on the server.** The app can make them smaller, never bigger.
 - **Passes live only in memory.** They are never written to a file, a log or a command line.
 - **The AlianHub sign-in is encrypted** with Windows’ own protection for the signed-in user.
-- **The app opens no port.** It connects out to AlianHub and to its update feed, and to nothing else. Claude Code makes its own connection to Anthropic.
-- **What an agent reads goes to Anthropic.** The first start says so, and an admin can read the same text in AlianHub.
-- **Notes and live steps stay on the PC.** AlianHub gets the state, the questions, the actions and the result.
+- **The app opens no port.** It connects out to AlianHub and to its update feed. When the person presses Install, Anthropic’s own installer comes from claude.ai. Claude Code makes its own connection to Anthropic.
+- **What an agent reads goes to Anthropic.** The settings say so, with everything else that leaves the PC.
+- **Live steps stay on the PC.** AlianHub gets the state, the questions, the actions, the result, and what the person and the agents write to each other.
 - **Updates are signed.** The app refuses one that isn’t.
 
 ### Quality

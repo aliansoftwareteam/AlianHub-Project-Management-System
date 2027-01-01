@@ -17,7 +17,7 @@ From then on the app starts with Windows and sits by the clock. You can switch t
 The app needs three things from you, once. It remembers how far you got, so you can close it and carry on later.
 
 1. **AlianHub.** Type your AlianHub address, for example `acme.example.com`, and press **Sign in**. Your web browser opens. Sign in there as usual. The app then adds this computer to your AlianHub.
-2. **Your AI plan.** Press **Sign in to Claude**. Claude's own sign-in page opens, so AlianHub never sees your password. If Claude isn't on this computer yet, the app offers to install it with Anthropic's own installer, and asks you first.
+2. **Your AI plan.** Press **Sign in to Claude**. Claude's own sign-in page opens, so AlianHub never sees your password. If Claude isn't on this computer yet, or is too old, the app offers to install it with Anthropic's own installer, and asks you first.
 3. **A folder.** Your agents can only open what is inside this folder. Keep the suggested one with **Use this folder**, or press **Change** to pick another.
 
 ::: tip Try them out first
@@ -27,9 +27,9 @@ Before you give them real work, press **Give them a try-out job**. They answer a
 ## Make a team
 
 1. Press **New team**.
-2. Say what the team should do, in your own words. For example: "Answer my client emails and plan the work they ask for".
+2. Say what the team should do, in your own words. For example: "Look through my open tasks and plan my week".
 3. Press **Build the team**. The app suggests a lead and helpers. Rename or remove any of them.
-4. Press **Save the team**. It is kept in AlianHub. If it has new agents, an admin may need to approve them first.
+4. Press **Save the team**. It is kept in AlianHub. If it has new agents, an owner or admin may need to approve them first.
 
 To give the team a job, type it in **What do you need done?** on the team page, or give a task to one of its agents in AlianHub.
 
@@ -38,8 +38,10 @@ To give the team a job, type it in **What do you need done?** on the team page, 
 Open **Wake-ups** to see what starts a job:
 
 - you give an agent a task in AlianHub;
-- someone @mentions an agent in a comment;
+- you @mention an agent in a comment;
 - you write to them in the app.
+
+Only you can give work to your agents on your computer, because they use your computer and your Claude plan. A task or an @mention from someone else starts nothing.
 
 A client email, a set time and the end of a meeting show **Later**. They come in a later version.
 
@@ -58,10 +60,10 @@ You can also press **Ctrl, Shift and Space** in any program to ask your team som
 
 The app shows what they made, where it is, and which agent did what.
 
-- **Open** opens a file they made. Only files in your agents' folder open.
+- **Open** opens a document, a table, a text or a picture they made. Any other file is shown in its folder.
 - **Open in AlianHub** opens the task with their answer.
 - **See it again** plays the job again from this computer, without using your plan.
-- **Teach them for next time** keeps a rule for the project, like "Always offer the client a call". Every later job in that project follows it. Press **Forget** to remove it.
+- **Teach them for next time** keeps a rule for the project, like "Always offer the client a call". Every later job the app does in that project follows it. Press **Forget** to remove it.
 
 **Today** shows how many jobs each agent finished in the last 7 days.
 
@@ -73,18 +75,24 @@ The app shows what they made, where it is, and which agent did what.
 
 ## What leaves your computer
 
-- What an agent reads goes to Anthropic's Claude, so it can think about it. Files it doesn't open stay on your computer.
-- AlianHub gets how the job is going, the questions for you, the changes agents make there and the final answer, which goes on the task.
-- Live steps, notes and files stay on your computer, unless you share them yourself.
-- Your AlianHub sign-in is locked by Windows for your own Windows account.
-- Your passwords are never shown to an agent.
+- AlianHub gets each job's answer, the questions for you, and what your agents change there or in your connected apps.
+- AlianHub also gets what you write to your team or to one agent, and what they answer. It is kept with the job, and only you can open it there.
+- Owners and admins of your workspace can see your jobs in AlianHub, with what you asked for and the answer. People who can open a task can see its jobs too.
+- AlianHub also gets your agents' names, what you change about your agents, teams and skills, this computer's name and the app's version.
+- Anthropic gets the words of each job, what you write to your agents, and the files and tasks they read. It goes through Claude Code, under your own account.
+- Files no agent opens aren't sent, and the steps you see while they work aren't sent to AlianHub.
+- The app never gives an agent your passwords, but an agent can read one that is written in a file or a task.
+- The app asks downloads.alianhub.com for updates and takes only signed ones. When you press **Install**, it gets Claude Code's installer from claude.ai.
+- Your AlianHub sign-in is locked by Windows for your own Windows account. The passes agents use for AlianHub are only kept in memory, never in a file.
+
+The app says the same in **Settings**, under **What leaves this computer**.
 
 ## Remove a computer
 
 On the computer itself:
 
 1. Open **Settings** and press **Sign out**.
-2. Tick **Delete this PC’s records** to also remove the app's own records of past jobs from this computer. Files in your agents' folder stay.
+2. Tick **Delete this computer’s records** to also remove the app's own records of past jobs from this computer. Files in your agents' folder stay.
 3. To remove the app itself, use **Apps** in Windows Settings.
 
 From AlianHub, for example for a computer you no longer have:
@@ -93,7 +101,7 @@ From AlianHub, for example for a computer you no longer have:
 2. Under **Runs on my computer**, **Your computers** lists each of your computers, when it was last seen and its app version.
 3. Press **Remove** next to the computer, and confirm. It is signed out and gets no more jobs. A job it is working on stops. Jobs waiting for it stay for your other computers, except a **Change it** job waiting for that computer, which ends.
 
-If your access is removed in AlianHub, for example when you leave the company, every computer of yours stops working for AlianHub at once and goes back to sign-in.
+If your access is removed in AlianHub, for example when you leave the company, AlianHub refuses your computers at once. Within a minute the app on each of them stops its job and goes back to sign-in.
 
 ## Good to know
 

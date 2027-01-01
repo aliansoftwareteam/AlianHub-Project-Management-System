@@ -48,3 +48,17 @@ None.
 
 - Tried the update from 15.5.0, the way back, and the update again, on one computer.
 - Ran one job with one agent and one with a whole team, from the app.
+
+### 2027-01-01
+
+- Went through the whole pull request before the merge. Taken out: the experiments, the speed test, private notes, and names and internal numbers in the tests.
+- Read the new code again and repaired what was found. What matters most:
+  - Only an agent's owner can give work to an agent on their computer. Before this, others could start jobs there, on the owner's Claude plan.
+  - A job's pass works over MCP only. It stops working when its agent is paused or deleted, and when the computer is removed.
+  - Making a team with new agents works. It always failed on a real server. A team's lead is one of the person's own agents; a shared one can help.
+  - After a job read an email, a form, a guest's words or a connected app, its changes wait for a yes.
+  - A question that was sent back for a change stays in the AI inbox, with what the person asked for.
+  - The folder guard starts without Git for Windows too, and holds for a file named with `@` in a task.
+  - Pause, stop, sign-out and sleep also hold while a job is starting, and the end of a talk isn't lost.
+  - A person who was taken out of the workspace is signed out of the app.
+  - The app asks for an update when Claude Code is older than 2.1.353, the version the guard was tried with.
