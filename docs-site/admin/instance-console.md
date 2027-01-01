@@ -44,7 +44,7 @@ Read and write the same settings from a script with `GET` and `PUT /api/v2/insta
 - The **logo** is the wide picture at the top of emails, and in link previews.
 - The **icon** is the square one in the sidebar, on the sign-in page and browser tab, in the desktop tracker, and for the installed app.
 
-They are for self-hosted instances and are kept in `storage/BRANDING`, on the same volume as uploaded files, so an upgrade leaves them in place. A backup holds them only when it includes files, which needs the **This server** storage driver. An app that is already installed keeps its old name and icon until it is installed again.
+They are for self-hosted instances and are kept in `storage/BRANDING`, on the same volume as uploaded files, so an upgrade leaves them in place. With an S3 storage driver the bucket holds a copy under `public/branding/` (`branding/` in `USERPROFILEBUCKET` where each workspace has a bucket), and a server that starts without them reads them from there. A backup holds them only when it includes files, which needs the **This server** storage driver; otherwise back up the bucket. An app that is already installed keeps its old name and icon until it is installed again.
 
 Your own name and logo change what people see, not the licence. AlianHub is under the AGPL-3.0: keep its licence and copyright notices, and if you change the code, offer the changed source to the people who use it over a network.
 
