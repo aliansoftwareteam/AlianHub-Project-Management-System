@@ -1,4 +1,5 @@
 /* AlianHub Agents: settings that survive a restart, quiet hours, the ask keys, question messages and first start. */
+const { EventEmitter } = require('events');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -6,7 +7,7 @@ const strings = require('../agents-app/locales/en.json');
 const preferences = require('../agents-app/main/helpers/preferences');
 const { createSettings } = require('../agents-app/main/helpers/settings');
 const { createAlerts } = require('../agents-app/main/helpers/alerts');
-const { trayPosition, popupPosition, SIZES } = require('../agents-app/main/smallWindows');
+const { trayPosition, popupPosition, SIZES, createSmallWindows } = require('../agents-app/main/smallWindows');
 const Setup = require('../agents-app/renderer/setup');
 const Pages = require('../agents-app/renderer/pages');
 
@@ -172,6 +173,41 @@ describe('the small windows sit by the clock', () => {
         expect(trayPosition({ x: 1800, y: 1045, width: 24, height: 30 }, work, SIZES.tray)).toEqual({ x: 1512, y: 412 });
         expect(trayPosition({ x: 1800, y: 0, width: 24, height: 30 }, { ...work, y: 40 }, SIZES.tray)).toEqual({ x: 1512, y: 40 + 8 });
         expect(popupPosition(work, SIZES.popup, 1)).toEqual({ x: 1920 - 440 - 16, y: 1040 - 364 * 2 - 8 });
+    });
+
+    it('puts the next question in the lowest free place, so it never covers one that is open', () => {
+        const workArea = { x: 0, y: 0, width: 1920, height: 1400 };
+        const places = {};
+        class BrowserWindow extends EventEmitter {
+            constructor() {
+                super();
+                this.webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler: () => {}, isLoading: () => false });
+            }
+
+            loadFile(page, { query }) {
+                this.id = query.proposalId;
+                return Promise.resolve();
+            }
+
+            setPosition(x, y) { places[this.id] = y; }
+
+            isDestroyed() { return Boolean(this.closed); }
+
+            close() {
+                this.closed = true;
+                this.emit('closed');
+            }
+
+            show() {}
+
+            focus() {}
+        }
+        const small = createSmallWindows({ BrowserWindow, screen: { getPrimaryDisplay: () => ({ workArea }) }, page: 'small.html' });
+        ['p1', 'p2'].forEach((proposalId) => small.openPopup({ proposalId }));
+        small.closePopup('p1');
+        ['p3', 'p4'].forEach((proposalId) => small.openPopup({ proposalId }));
+        const [first, second, third] = [0, 1, 2].map((place) => popupPosition(workArea, SIZES.popup, place).y);
+        expect(places).toEqual({ p1: first, p2: second, p3: first, p4: third });
     });
 });
 

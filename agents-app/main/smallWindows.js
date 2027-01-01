@@ -25,6 +25,7 @@ const popupPosition = (workArea, size, index) => ({
 const createSmallWindows = ({ BrowserWindow, screen, preload, page, icon, log = () => {} }) => {
   const windows = { tray: null, ask: null };
   const popups = new Map();
+  const placeOf = new WeakMap();
 
   const alive = (win) => Boolean(win && !win.isDestroyed());
 
@@ -90,6 +91,14 @@ const createSmallWindows = ({ BrowserWindow, screen, preload, page, icon, log = 
     windows.ask.webContents.send('small:opened');
   };
 
+  /* The lowest place without a pop-up, so none covers another once one further down was closed. */
+  const freePlace = () => {
+    const taken = [...popups.values()].filter(alive).map((win) => placeOf.get(win));
+    let place = 0;
+    while (taken.includes(place)) place += 1;
+    return place;
+  };
+
   const openPopup = (question, { failed } = {}) => {
     const id = String(question.proposalId);
     const open = popups.get(id);
@@ -99,9 +108,11 @@ const createSmallWindows = ({ BrowserWindow, screen, preload, page, icon, log = 
       return;
     }
     const win = make('popup', { proposalId: id, ...(failed ? { failed } : {}) });
+    const place = freePlace();
+    placeOf.set(win, place);
     popups.set(id, win);
     win.on('closed', () => popups.delete(id));
-    showWhenReady(win, popupPosition(screen.getPrimaryDisplay().workArea, SIZES.popup, popups.size - 1));
+    showWhenReady(win, popupPosition(screen.getPrimaryDisplay().workArea, SIZES.popup, place));
   };
 
   const closePopup = (proposalId) => {
