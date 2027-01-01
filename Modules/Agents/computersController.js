@@ -1,26 +1,10 @@
-const { tenantOf } = require('../../Config/tenant');
 const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
-const logger = require('../../Config/loggerConfig');
 const computers = require('./computers');
 const computerRuns = require('./computerRuns');
 const computerAgents = require('./computerAgents');
+const { fail, handlerOf } = require('./httpAnswers');
 
-const fail = (res, statusText, code, extra = {}) => res.status(code || 400).send({ status: false, statusText, message: statusText, ...extra });
-
-const handle = (name, body) => async (req, res) => {
-    let companyId;
-    try {
-        companyId = tenantOf(req);
-    } catch (error) {
-        return fail(res, error.message, error.statusCode || 403);
-    }
-    try {
-        return await body(req, res, companyId);
-    } catch (e) {
-        logger.error(`${name}: ${e.message}`);
-        return fail(res, 'The computer could not be updated.', 500);
-    }
-};
+const handle = handlerOf('The computer could not be updated.');
 
 const answer = (res, out, statusText) => {
     if (!out.error) return res.send({ status: true, statusText, ...(out.code ? { code: out.code } : {}), data: out });

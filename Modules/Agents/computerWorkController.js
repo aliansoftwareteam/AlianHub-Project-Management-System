@@ -1,25 +1,9 @@
-const { tenantOf } = require('../../Config/tenant');
-const logger = require('../../Config/loggerConfig');
 const computerTalk = require('./computerTalk');
 const computerQuestions = require('./computerQuestions');
 const computerApps = require('./computerApps');
+const { fail, handlerOf, answerOf } = require('./httpAnswers');
 
-const fail = (res, statusText, code, extra = {}) => res.status(code || 400).send({ status: false, statusText, message: statusText, ...extra });
-
-const handle = (name, body) => async (req, res) => {
-    let companyId;
-    try {
-        companyId = tenantOf(req);
-    } catch (error) {
-        return fail(res, error.message, error.statusCode || 403);
-    }
-    try {
-        return await body(req, res, companyId);
-    } catch (e) {
-        logger.error(`${name}: ${e.message}`);
-        return fail(res, 'Something went wrong.', 500);
-    }
-};
+const handle = handlerOf('Something went wrong.');
 
 const answer = (res, out, statusText) => {
     if (!out.error) return res.send({ status: true, statusText, data: out });
@@ -49,16 +33,9 @@ exports.listApps = handle('listApps', async (req, res, companyId) => answer(res,
 
 /* The agent's new ticks, saved by PUT /api/v2/agents/:id itself, so every rule of an agent edit holds. */
 const saveThroughAgentEdit = (req, agentId) => async (connectors) => {
-    const edit = Object.create(req);
-    edit.params = { id: String(agentId) };
-    edit.body = { connectors };
-    const shim = { code: 200, body: null };
-    shim.status = (code) => { shim.code = code; return shim; };
-    shim.send = (body) => { shim.body = body; return shim; };
-    shim.json = shim.send;
-    await require('./controller').updateAgent(edit, shim);
-    const body = shim.body || {};
-    if (!body.status) return { error: body.statusText || 'The agent could not be updated.', status: shim.code >= 400 ? shim.code : 400, ...(body.code ? { code: body.code } : {}) };
+    const answered = await answerOf(require('./controller').updateAgent, req, { params: { id: String(agentId) }, body: { connectors } });
+    const body = answered.body || {};
+    if (!body.status) return { error: body.statusText || 'The agent could not be updated.', status: answered.code >= 400 ? answered.code : 400, ...(body.code ? { code: body.code } : {}) };
     return { agent: body.data, pendingRevision: body.pendingRevision || null, statusText: body.statusText };
 };
 

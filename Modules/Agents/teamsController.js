@@ -1,26 +1,10 @@
-const { tenantOf } = require('../../Config/tenant');
-const logger = require('../../Config/loggerConfig');
 const teams = require('./teams');
 const computerRuns = require('./computerRuns');
-
-const fail = (res, statusText, code, extra = {}) => res.status(code || 400).send({ status: false, statusText, message: statusText, ...extra });
+const { fail, handlerOf } = require('./httpAnswers');
 
 const REFUSAL_EXTRAS = ['code', 'agentId', 'key', 'made'];
 
-const handle = (name, body) => async (req, res) => {
-    let companyId;
-    try {
-        companyId = tenantOf(req);
-    } catch (error) {
-        return fail(res, error.message, error.statusCode || 403);
-    }
-    try {
-        return await body(req, res, companyId);
-    } catch (e) {
-        logger.error(`${name}: ${e.message}`);
-        return fail(res, 'The team could not be read or saved.', 500);
-    }
-};
+const handle = handlerOf('The team could not be read or saved.');
 
 const answer = (res, out, statusText) => {
     if (!out.error) return res.send({ status: true, statusText, data: out });
