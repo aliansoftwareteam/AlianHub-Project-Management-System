@@ -1,15 +1,13 @@
 /* The finished job, the last 7 days and what wakes them up. Loaded by the window and by the tests. */
-/* global module */
+/* global module, require */
 ((root, factory) => {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const inNode = typeof module === 'object' && module.exports;
+  const api = factory(inNode ? require('./teamView') : root.TeamView);
+  if (inNode) module.exports = api;
   else root.Pages = api;
-})(typeof self !== 'undefined' ? self : this, () => {
-  const COLOURS = ['researcher', 'planner', 'writer', 'checker'];
+})(typeof self !== 'undefined' ? self : this, (TeamView) => {
   const NOT_THERE = ['gone', 'refused'];
   const DAY_MS = 24 * 60 * 60 * 1000;
-
-  const helperColour = (index) => COLOURS[((index % COLOURS.length) + COLOURS.length) % COLOURS.length];
 
   const countOf = (day) => (Number(day.done) || 0) + (Number(day.failed) || 0) + (Number(day.stopped) || 0);
 
@@ -22,7 +20,7 @@
       agentId: String(agent.agentId || ''),
       name: agent.name || '',
       deleted: agent.deleted === true,
-      colour: index === 0 ? 'lead' : helperColour(index - 1),
+      colour: index === 0 ? 'lead' : TeamView.helperColour(index - 1),
       days: (agent.days || []).map((day) => ({
         date: day.date, done: Number(day.done) || 0, failed: Number(day.failed) || 0, stopped: Number(day.stopped) || 0, total: countOf(day), share: countOf(day) / max,
       })),
@@ -50,7 +48,7 @@
     let helperIndex = 0;
     const agents = (fromServer ? job.agents : roster.map((m) => ({ name: m.name, role: m.key === 'lead' ? 'lead' : 'helper', actions: [] }))).map((agent) => {
       const lead = agent.role === 'lead';
-      const colour = lead ? 'lead' : helperColour(helperIndex++);
+      const colour = lead ? 'lead' : TeamView.helperColour(helperIndex++);
       const actions = Array.isArray(agent.actions) ? agent.actions : [];
       const applied = actions.filter((a) => a.state === 'applied').length;
       const pending = actions.filter((a) => a.state === 'pending').length;
@@ -121,21 +119,14 @@
 
   /* The window's part: `ctx` brings the window's helpers, so these screens share its words and look. */
   const create = (ctx) => {
-    const { t, el, byId, avatarNode, go } = ctx;
+    const { t, el, byId, say, timeOf, avatarNode, Icons, go } = ctx;
     const agents = () => window.agents;
     let result = null;
     const lessonDrafts = new Map();
     let today = null;
     let dayPick = null;
 
-    const say = (node, key, params) => {
-      node.textContent = key ? t(key, params) : '';
-      node.hidden = !key;
-    };
-
     const whenWords = (ms) => new Date(ms).toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
-    const clockOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
     const dayWords = (date, to) => {
       if (date === to) return t('today.todayWord');
@@ -342,7 +333,7 @@
       const body = byId('today-day-body');
       body.textContent = day.total ? t('today.dayBody', day) : t('today.dayNone');
       const opens = jobs.map((job) => {
-        const open = el('button', { className: 'btn btn--small', type: 'button', text: t('today.openJobAt', { time: clockOf(job.endedAt) }) });
+        const open = el('button', { className: 'btn btn--small', type: 'button', text: t('today.openJobAt', { time: timeOf(job.endedAt) }) });
         open.addEventListener('click', () => openResult(job.runId));
         return open;
       });
@@ -430,12 +421,7 @@
       const key = JSON.stringify(quiet);
       if (svg.dataset.key !== key) {
         svg.dataset.key = key;
-        const NS = 'http://www.w3.org/2000/svg';
-        const node = (tag, attrs) => {
-          const made = document.createElementNS(NS, tag);
-          Object.entries(attrs).forEach(([name, value]) => made.setAttribute(name, String(value)));
-          return made;
-        };
+        const node = (tag, attrs) => Icons.svgNode(document, tag, attrs);
         const parts = [node('circle', { class: 'clock__face', cx: 150, cy: 150, r: 140 }), node('circle', { class: 'clock__ring', cx: 150, cy: 150, r: 120 })];
         for (let hour = 0; hour < 24; hour += 1) {
           const a = clockPoint(150, 150, 104, hour * 60);

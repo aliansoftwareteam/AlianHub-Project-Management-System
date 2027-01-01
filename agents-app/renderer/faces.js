@@ -1,11 +1,11 @@
 /* Each agent's face: a soft shape in its own colour, with eyes that show what it is doing. Loaded by every window and by the tests. */
-/* global module */
+/* global module, require */
 ((root, factory) => {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const inNode = typeof module === 'object' && module.exports;
+  const api = factory(inNode ? require('./icons') : root.Icons);
+  if (inNode) module.exports = api;
   else root.Faces = api;
-})(typeof self !== 'undefined' ? self : this, () => {
-  const SVG = 'http://www.w3.org/2000/svg';
+})(typeof self !== 'undefined' ? self : this, (Icons) => {
   const MOODS = ['ready', 'reading', 'searching', 'writing', 'checking', 'talking', 'asking', 'asleep', 'happy'];
   const MOVING = new Set(['reading', 'searching', 'writing', 'checking', 'talking', 'asking']);
   const SIZES = ['sm', '', 'lg', 'xl'];
@@ -71,21 +71,11 @@
   const drawShapes = (doc) => {
     if (shapesDrawn.has(doc) || !doc.body) return;
     shapesDrawn.add(doc);
-    const svg = doc.createElementNS(SVG, 'svg');
-    svg.setAttribute('class', 'bot-shapes');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('focusable', 'false');
-    const defs = doc.createElementNS(SVG, 'defs');
+    const svg = Icons.svgNode(doc, 'svg', { class: 'bot-shapes', 'aria-hidden': 'true', focusable: 'false' });
+    const defs = Icons.svgNode(doc, 'defs');
     Object.entries(SHAPES).forEach(([name, parts]) => {
-      const clip = doc.createElementNS(SVG, 'clipPath');
-      clip.setAttribute('id', `bot-shape-${name}`);
-      clip.setAttribute('clipPathUnits', 'objectBoundingBox');
-      parts.forEach(([tag, attrs]) => {
-        const part = doc.createElementNS(SVG, tag);
-        Object.entries(attrs).forEach(([key, value]) => part.setAttribute(key, String(value)));
-        part.setAttribute('transform', 'scale(0.01)');
-        clip.appendChild(part);
-      });
+      const clip = Icons.svgNode(doc, 'clipPath', { id: `bot-shape-${name}`, clipPathUnits: 'objectBoundingBox' });
+      parts.forEach(([tag, attrs]) => clip.appendChild(Icons.svgNode(doc, tag, { ...attrs, transform: 'scale(0.01)' })));
       defs.appendChild(clip);
     });
     svg.appendChild(defs);

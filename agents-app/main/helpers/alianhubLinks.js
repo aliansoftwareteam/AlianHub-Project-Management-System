@@ -1,6 +1,7 @@
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
+const { OBJECT_ID } = require('../../renderer/shared');
+const Skills = require('../../renderer/skills');
+
 const APP_KEY = /^[a-z0-9][a-z0-9_.:-]{0,99}$/i;
-const SKILL_KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/i;
 
 /* Places in AlianHub's own web app that the app's "Open in AlianHub" buttons lead to; `id` is the shape a place's id must have. */
 const PLACES = Object.freeze({
@@ -8,7 +9,7 @@ const PLACES = Object.freeze({
   agent: { id: OBJECT_ID, path: (companyId, id) => `#/${companyId}/ai/agent/${id}` },
   app: { id: APP_KEY, path: (companyId, key) => `#/${companyId}/ai/customize/connectors/${encodeURIComponent(key)}` },
   connectors: { path: (companyId) => `#/${companyId}/ai/customize?tab=connectors` },
-  skill: { id: SKILL_KEY, path: (companyId, key) => `#/${companyId}/ai/skills?skill=${encodeURIComponent(key)}` },
+  skill: { id: Skills.KEY, path: (companyId, key) => `#/${companyId}/ai/skills?skill=${encodeURIComponent(key)}` },
 });
 
 /* The address of a place in AlianHub, or null when the place, its id, the company or the workspace is not right. */

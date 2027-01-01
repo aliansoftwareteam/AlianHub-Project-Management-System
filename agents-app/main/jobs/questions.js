@@ -1,7 +1,7 @@
+const { settled } = require('../../renderer/shared');
 const { heldWords } = require('../../renderer/waitView');
 
 const WORDS_MAX = 2000;
-const CLOSED_HERE = new Set(['ok', 'taken', 'gone']);
 
 const valid = (q) => q && typeof q === 'object' && typeof q.proposalId === 'string' && q.proposalId;
 
@@ -50,7 +50,7 @@ const createQuestions = ({ api, computerId, relay = () => 'ended', onChange = ()
   const answer = async (proposalId, yes) => {
     if (!list.some((q) => q.proposalId === proposalId)) return { outcome: 'gone' };
     const answered = await api.answerProposal(proposalId, yes === true);
-    if (CLOSED_HERE.has(answered.outcome)) drop(proposalId);
+    if (settled(answered.outcome)) drop(proposalId);
     return { outcome: answered.outcome };
   };
 
@@ -65,7 +65,7 @@ const createQuestions = ({ api, computerId, relay = () => 'ended', onChange = ()
     if (sent.outcome !== 'ok') {
       changedHere.delete(proposalId);
       if (heldWords(sent.code)) return { outcome: 'held', key: heldWords(sent.code) };
-      if (sent.outcome === 'taken' || sent.outcome === 'gone') drop(proposalId);
+      if (settled(sent.outcome)) drop(proposalId);
       return { outcome: sent.outcome, code: sent.code };
     }
     drop(proposalId);

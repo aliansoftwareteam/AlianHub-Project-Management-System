@@ -1,21 +1,11 @@
 (() => {
-  const { TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText, ReadyTeams, MasterRules, Connectors, Skills } = window;
+  const { Shared, TeamView, Faces, WaitView, Pages, Setup, Icons, ChatText, ReadyTeams, MasterRules, Connectors, Skills } = window;
+  const { timeOf, tried, settled } = Shared;
   let strings = {};
   let current = null;
   let view = null;
 
-  const KINDS = ['read', 'files', 'read_apps', 'comment', 'draft', 'tasks', 'send', 'delete'];
-  const CHOICES = ['self', 'ask', 'never'];
-
-  const lookup = (key) => String(key || '').split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), strings);
-
-  const yesKey = (kind) => (typeof kind === 'string' && typeof lookup(`needs.yesBy.${kind}`) === 'string' ? `needs.yesBy.${kind}` : 'needs.yes');
-
-  const t = (key, params = {}) => {
-    const text = lookup(key);
-    if (typeof text !== 'string') return '';
-    return text.replace(/\{(\w+)\}/g, (match, name) => (params[name] === undefined ? match : String(params[name])));
-  };
+  const { lookup, t, yesKey, keysWords, fillStaticText } = Shared.wordsOf(() => strings);
 
   const byId = (id) => document.getElementById(id);
 
@@ -31,19 +21,7 @@
     return node;
   };
 
-  const fillStaticText = () => {
-    document.querySelectorAll('[data-i18n]').forEach((node) => { node.textContent = t(node.dataset.i18n); });
-    document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => { node.setAttribute('placeholder', t(node.dataset.i18nPlaceholder)); });
-    document.querySelectorAll('[data-i18n-label]').forEach((node) => { node.setAttribute('aria-label', t(node.dataset.i18nLabel)); });
-  };
-
-  const hostOf = (url) => {
-    try {
-      return new URL(url).host;
-    } catch {
-      return String(url || '');
-    }
-  };
+  const workspaceOf = (state) => state.workspaceName || Shared.hostOf(state.workspace) || String(state.workspace || '');
 
   const showMessage = (node, message) => {
     node.textContent = message ? t(message.key, message.params || {}) : '';
@@ -51,15 +29,6 @@
   };
 
   const say = (node, key, params) => showMessage(node, key ? { key, params } : null);
-
-  /* A call that breaks counts as one that failed, so nothing stays locked behind it. */
-  const tried = async (call) => {
-    try {
-      return await call();
-    } catch {
-      return null;
-    }
-  };
 
   const focusLost = () => !document.activeElement || document.activeElement === document.body;
 
@@ -156,8 +125,6 @@
     byId('claude-ask-no').textContent = t(ask.no);
   };
 
-  const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
   const jobsText = (state) => {
     if (state.phase !== 'connected') return t('jobs.signedOut');
     const jobs = state.jobs || {};
@@ -172,7 +139,7 @@
     if (jobs.phase === 'resting' && jobs.restReason === 'server_down') return t('jobs.restingServer');
     if (jobs.phase === 'resting' && jobs.restReason === 'asleep') return t('jobs.restingAsleep');
     if (jobs.phase === 'resting' && jobs.restReason === 'claude_signed_out') return t('jobs.restingClaude');
-    if (jobs.phase === 'resting') return jobs.restingUntil ? t('jobs.resting', { time: WaitView.clock(jobs.restingUntil) }) : t('jobs.restingNoTime');
+    if (jobs.phase === 'resting') return jobs.restingUntil ? t('jobs.resting', { time: timeOf(jobs.restingUntil) }) : t('jobs.restingNoTime');
     return t('jobs.idle');
   };
 
@@ -453,7 +420,7 @@
     }
     const value = picked[row.kind] || row.choice;
     const group = el('div', { className: 'seg', role: 'radiogroup', 'aria-labelledby': titleId, 'aria-describedby': bodyId },
-      CHOICES.map((choice) => {
+      MasterRules.CHOICES.map((choice) => {
         const input = el('input', { type: 'radio', name: `kind-${row.kind}`, value: choice, checked: value === choice });
         input.checked = value === choice;
         input.disabled = choicesSaving.has(agentId);
@@ -469,7 +436,7 @@
 
   const renderChoices = () => {
     const rows = (loadedChoices && loadedChoices.kinds) || [];
-    const ordered = KINDS.map((kind) => rows.find((row) => row.kind === kind)).filter(Boolean);
+    const ordered = MasterRules.KINDS.map((kind) => rows.find((row) => row.kind === kind)).filter(Boolean);
     byId('choices-rows').replaceChildren(...ordered.map(choiceRow));
     byId('choices-form').hidden = !ordered.length;
     renderAgentHero();
@@ -544,7 +511,6 @@
   };
 
   /* Changing an agent goes through AlianHub's own edit, so its rules decide and the change shows there too. */
-  const SKILLS_MAX = 20;
   let editing = null;
   const editDrafts = new Map();
 
@@ -559,7 +525,7 @@
     if (editing.on.has(key)) return null;
     const blocked = skillBlock(key);
     if (blocked) return blocked;
-    return !editing.namedKeys.has(key) && editing.namedKeys.size + newlyOn().length >= SKILLS_MAX ? 'full' : null;
+    return !editing.namedKeys.has(key) && editing.namedKeys.size + newlyOn().length >= Skills.AGENT_MAX ? 'full' : null;
   };
 
   const editRows = () => {
@@ -822,7 +788,7 @@
   };
 
   const renderSettings = (state) => {
-    const workspace = state.workspaceName || hostOf(state.workspace);
+    const workspace = workspaceOf(state);
     const sww = byId('start-with-windows');
     sww.setAttribute('aria-checked', String(Boolean(state.startWithWindows)));
     byId('sww-body').textContent = t(state.startWithWindowsApplies ? 'computer.startWithWindowsBody' : 'computer.startWithWindowsDev');
@@ -1038,22 +1004,12 @@
   /* The team at work, painted from reported steps only. */
   const BACK_MS = 2500;
   const REPLAY_MS = 250;
-  const SVG = 'http://www.w3.org/2000/svg';
   const WAYS = { out: 'wire wire--out', back: 'wire wire--back' };
 
-  const wirePath = (d) => {
-    const path = document.createElementNS(SVG, 'path');
-    path.setAttribute('d', d);
-    path.setAttribute('class', 'wire');
-    return path;
-  };
+  const wirePath = (d) => Icons.svgNode(document, 'path', { d, class: 'wire' });
 
   const wireBox = (className, paths) => {
-    const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('class', className);
-    svg.setAttribute('viewBox', '0 0 30 64');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('focusable', 'false');
+    const svg = Icons.svgNode(document, 'svg', { class: className, viewBox: '0 0 30 64', 'aria-hidden': 'true', focusable: 'false' });
     paths.forEach((path) => path && svg.appendChild(path));
     return svg;
   };
@@ -1701,7 +1657,6 @@
   };
 
   const REST_MS = 1000;
-  const CLOSED = ['ok', 'taken', 'gone'];
   const ANSWER_WORDS = { taken: 'needs.closedElsewhere', gone: 'needs.closedElsewhere', refused: 'needs.notAllowed' };
 
   const paintCards = () => cards.forEach(({ id, buttons }) => buttons.forEach((button) => { button.disabled = Boolean(resting) || answering.has(id); }));
@@ -1736,7 +1691,7 @@
     paintCards();
     const res = (await tried(call)) || {};
     answering.delete(id);
-    const closed = CLOSED.includes(res.outcome);
+    const closed = settled(res.outcome);
     if (closed) {
       questionUi.delete(id);
       restCards();
@@ -3015,7 +2970,7 @@
       editing.library = [...editing.library, { key, name, description: values.description, source: 'data', form: 'words', enabled: !saved.waits, approval: saved.waits ? { state: 'pending' } : null }];
     }
     let words = 'skills.savedWaits';
-    if (!saved.waits) words = editing.namedKeys.size + newlyOn().length >= SKILLS_MAX ? 'agent.newSkillFull' : 'agent.newSkillOn';
+    if (!saved.waits) words = editing.namedKeys.size + newlyOn().length >= Skills.AGENT_MAX ? 'agent.newSkillFull' : 'agent.newSkillOn';
     if (words === 'agent.newSkillOn') editing.on.add(key);
     renderEditSkills(words === 'agent.newSkillOn' ? key : null);
     if (words !== 'agent.newSkillOn') byId('agent-edit-new-skill').focus();
@@ -3164,7 +3119,7 @@
     if (view === 'wait') renderWait(byId('view-wait'), 'view-wait');
 
     document.querySelectorAll('[data-when]').forEach((node) => { node.hidden = node.dataset.when !== state.phase; });
-    const workspace = state.workspaceName || hostOf(state.workspace);
+    const workspace = workspaceOf(state);
     byId('connected-to').textContent = t('connect.alianhub.connectedTo', { workspace });
     showMessage(byId('connect-error'), state.error);
     showMessage(byId('connect-notice'), state.notice);
@@ -3457,8 +3412,8 @@
     });
   };
 
-  const pages = Pages.create({ t, el, byId, avatarNode, Icons, go: (next) => go(next), replay: (journal) => replay(journal) });
-  const setup = Setup.create({ t, el, byId, avatarNode, Icons, TeamView, lookup, current: () => current });
+  const pages = Pages.create({ t, el, byId, say, timeOf, avatarNode, Icons, go: (next) => go(next), replay: (journal) => replay(journal) });
+  const setup = Setup.create({ t, el, byId, say, keysWords, avatarNode, Icons, TeamView, lookup, current: () => current });
 
   const start = async () => {
     strings = await window.agents.strings();

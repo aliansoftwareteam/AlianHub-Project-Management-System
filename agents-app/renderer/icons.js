@@ -72,13 +72,14 @@
 
   const NS = 'http://www.w3.org/2000/svg';
 
+  const svgNode = (doc, tag, attrs = {}) => {
+    const node = doc.createElementNS(NS, tag);
+    Object.entries(attrs).forEach(([name, value]) => node.setAttribute(name, String(value)));
+    return node;
+  };
+
   const draw = (svg, name) => {
-    svg.replaceChildren();
-    (PATHS[name] || []).forEach((d) => {
-      const path = svg.ownerDocument.createElementNS(NS, 'path');
-      path.setAttribute('d', d);
-      svg.appendChild(path);
-    });
+    svg.replaceChildren(...(PATHS[name] || []).map((d) => svgNode(svg.ownerDocument, 'path', { d })));
     svg.dataset.icon = name;
     return svg;
   };
@@ -92,7 +93,7 @@
   };
 
   const icon = (name, className = '') => {
-    const svg = shape(document.createElementNS(NS, 'svg'));
+    const svg = shape(svgNode(document, 'svg'));
     if (className) svg.classList.add(...className.split(' '));
     return draw(svg, name);
   };
@@ -103,5 +104,5 @@
     });
   };
 
-  return { PATHS, icon, draw, fill };
+  return { PATHS, svgNode, icon, draw, fill };
 });

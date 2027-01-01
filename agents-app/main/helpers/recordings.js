@@ -1,6 +1,6 @@
 const nodeFs = require('fs');
 const path = require('path');
-const { shortName, within } = require('./folder');
+const { realPath, shortName, within } = require('./folder');
 
 const KEEP_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -80,7 +80,7 @@ const createRecordings = ({ dir, fs = nodeFs, now = Date.now }) => {
   };
 
   const realOrNull = (p) => {
-    try { return fs.realpathSync.native ? fs.realpathSync.native(p) : fs.realpathSync(p); } catch { return null; }
+    try { return realPath(fs, p); } catch { return null; }
   };
 
   /* A file of the job, only inside the job's own folder of agents' files, and only one the job named. */

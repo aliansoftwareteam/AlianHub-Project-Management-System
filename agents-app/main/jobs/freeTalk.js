@@ -1,12 +1,13 @@
 const nodeFs = require('fs');
 const { OUTCOME } = require('../claude/parser');
 const { planTeam, teamJobOptions } = require('../claude/team');
+const { KEEP_FOR_RETRY } = require('../helpers/api');
+const { realPath } = require('../helpers/folder');
 const { heldWords } = require('../../renderer/waitView');
 const { createTalkEnds } = require('./talkEnds');
 
 const KEEP_MS = 5 * 60 * 1000;
 const NO_ANSWER = Object.freeze({ state: 'failed', reason: 'The talk ended without an answer.' });
-const KEEP_FOR_RETRY = new Set(['failed', 'signedOut']);
 
 const promptFor = (agent, text, { filesOff = false } = {}) => {
   const lines = [
@@ -21,8 +22,6 @@ const promptFor = (agent, text, { filesOff = false } = {}) => {
   );
   return lines.join('\n');
 };
-
-const realPath = (fs, dir) => (fs.realpathSync.native ? fs.realpathSync.native(dir) : fs.realpathSync(dir));
 
 /*
  * A free helper's own short conversation: each message is a run of that agent alone on the server, and a short

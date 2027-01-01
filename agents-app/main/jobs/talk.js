@@ -1,4 +1,5 @@
 const strings = require('../../locales/en.json');
+const { fill, lookup, clip } = require('../../renderer/shared');
 const TeamView = require('../../renderer/teamView');
 const { giveWords } = require('../../renderer/waitView');
 const { KIND } = require('../claude/parser');
@@ -14,10 +15,6 @@ const FREE_WORDS = Object.freeze({
   helperBusy: 'talk.app.freeBusy', off: 'talk.app.freeOff', notReady: 'talk.app.freeNotReady',
   limit: 'talk.app.freeLimit', stopped: 'talk.app.freeStopped', oneAtATime: 'talk.app.freeOneAtATime',
 });
-
-const fill = (text, params = {}) => String(text || '').replace(/\{(\w+)\}/g, (match, name) => (params[name] === undefined ? match : String(params[name])));
-
-const lookup = (words, key) => String(key).split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), words);
 
 const normalise = (text) => String(text || '').toLowerCase().replace(/[’']/g, "'").replace(/[?!.\s]+$/g, '').replace(/\s+/g, ' ').trim();
 
@@ -50,11 +47,6 @@ const runIdOf = (given) => {
 const nameIn = (team, key, words = strings) => {
   const member = ((team && team.roster) || []).find((m) => m.key === key);
   return (member && member.name) || lookup(words, key === 'lead' ? 'talk.lead' : 'team.extraHelper');
-};
-
-const clipTurn = (text) => {
-  const said = String(text || '').trim();
-  return said.length > MEMORY_TURN_MAX ? `${said.slice(0, MEMORY_TURN_MAX - 1)}…` : said;
 };
 
 /*
@@ -371,7 +363,7 @@ const createTalk = ({
     const turns = list.slice(0, end)
       .filter((e) => (e.from === 'person' || e.from === 'agent') && typeof e.text === 'string' && e.text.trim())
       .slice(-MEMORY_TURNS)
-      .map((e) => `${speaker(e, run)}: ${clipTurn(e.text).replace(/\n/g, '\n  ')}`);
+      .map((e) => `${speaker(e, run)}: ${clip(e.text, MEMORY_TURN_MAX).replace(/\n/g, '\n  ')}`);
     while (turns.length > 1 && turns.join('\n').length > MEMORY_MAX) turns.shift();
     return turns;
   };

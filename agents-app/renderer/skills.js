@@ -4,6 +4,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Skills = api;
 })(typeof self !== 'undefined' ? self : this, () => {
+  const KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/i;
   const LIMITS = Object.freeze({ name: 80, description: 1000, instructions: 4000 });
   const PARTS = Object.freeze(Object.keys(LIMITS));
   const AGENT_MAX = 20;
@@ -125,7 +126,7 @@
   const overOf = (part, value) => Math.max(0, String(value || '').length - LIMITS[part]);
 
   return {
-    LIMITS, PARTS, AGENT_MAX, WAITING, isWords, stateOf, groupsOf, kindOf, statusOf, mayChange, hasIt, countOf, isFull, savable, blockOf,
+    KEY, LIMITS, PARTS, AGENT_MAX, WAITING, isWords, stateOf, groupsOf, kindOf, statusOf, mayChange, hasIt, countOf, isFull, savable, blockOf,
     skillsToSend, switchedOn, partsOf, sameParts, formErrors, reasonsOf, leftOf, overOf,
   };
 });

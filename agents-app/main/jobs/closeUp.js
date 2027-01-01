@@ -1,11 +1,9 @@
-const { KIND } = require('../claude/parser');
+const { KIND, HELPER_TOOLS } = require('../claude/parser');
+const { baseName } = require('../../renderer/teamView');
 
 const TEXTS_KEPT = 40;
 const STEPS_KEPT = 300;
 const OPENED_KEPT = 60;
-const HELPER_TOOLS = new Set(['Agent', 'Task']);
-
-const baseName = (file) => String(file || '').split(/[\\/]/).filter(Boolean).pop() || '';
 
 /* What the close-up lists under "What it did so far", as a key of locales/en.json `closeUp.did`. */
 const stepWords = (step, nameOf = (key) => key) => {

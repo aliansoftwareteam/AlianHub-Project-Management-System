@@ -8,9 +8,10 @@
   const WORDS_MAX = 4000;
   const KINDS = Object.freeze(['read', 'files', 'read_apps', 'comment', 'draft', 'tasks', 'send', 'delete']);
   const READ_KINDS = Object.freeze(['read', 'files', 'read_apps']);
+  const CHOICES = Object.freeze(['self', 'ask', 'never']);
 
   /* A read cannot wait for a yes, so it is only ever Allowed or Never. */
-  const choicesFor = (kind) => (READ_KINDS.includes(kind) ? ['self', 'never'] : ['self', 'ask', 'never']);
+  const choicesFor = (kind) => CHOICES.filter((choice) => choice !== 'ask' || !READ_KINDS.includes(kind));
 
   const limitsOf = (stored) => Object.fromEntries(KINDS.map((kind) => {
     const choice = stored && stored[kind];
@@ -19,5 +20,5 @@
 
   const changed = (kept, words, limits) => Boolean(kept) && (String(words).trim() !== kept.words || KINDS.some((kind) => limits[kind] !== kept.limits[kind]));
 
-  return { WORDS_MAX, KINDS, choicesFor, limitsOf, changed };
+  return { WORDS_MAX, KINDS, CHOICES, choicesFor, limitsOf, changed };
 });

@@ -1,13 +1,10 @@
 const nodeFs = require('fs');
 const os = require('os');
 const path = require('path');
+const { hostOf } = require('../../renderer/shared');
 const { redact } = require('./log');
 
 const LOG_LINES = 400;
-
-const hostOf = (url) => {
-  try { return new URL(url).host; } catch { return ''; }
-};
 
 /* Quoted text and paths in a log line may carry names someone typed; a path may hold spaces, so the rest of its line goes. */
 const clean = (line) => redact(line)

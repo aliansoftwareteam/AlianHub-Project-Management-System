@@ -1,3 +1,5 @@
+const { clip } = require('../../renderer/shared');
+
 const KIND = Object.freeze({
   READING: 'reading',
   SEARCHING: 'searching',
@@ -21,11 +23,6 @@ const PLAN = /billing[ _-]?error|does(?:n't| not) (?:have|include) (?:access to 
 const AUTH = /invalid api key|please run \/login|oauth token (?:has )?expired|token (?:has )?expired|not (?:logged|signed) in|authentication[ _-]?(?:failed|error)|invalid (?:bearer|x-api-key|credentials)|unauthori[sz]ed/i;
 const OFFLINE = /connection error|fetch failed|network (?:error|is unreachable)|getaddrinfo|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENETUNREACH|socket hang up|unable to connect/i;
 const ASSISTANT_ERRORS = { rate_limit: OUTCOME.LIMIT, authentication_failed: OUTCOME.SIGNED_OUT, billing_error: OUTCOME.PLAN };
-
-const clip = (text) => {
-  const s = String(text == null ? '' : text).trim();
-  return s.length > TEXT_MAX ? `${s.slice(0, TEXT_MAX - 1)}…` : s;
-};
 
 const toMs = (value) => {
   const n = Number(value);
@@ -57,10 +54,10 @@ const searchWords = (name, input = {}) => input.pattern || input.query || input.
 const stepForTool = (name, input = {}) => {
   if (name === 'Read' || name === 'NotebookRead') return { kind: KIND.READING, file: input.file_path || input.notebook_path || null };
   if (name === 'Write' || name === 'Edit' || name === 'MultiEdit' || name === 'NotebookEdit') return { kind: KIND.WRITING, file: input.file_path || input.notebook_path || null };
-  if (name === 'Glob' || name === 'Grep') return { kind: KIND.SEARCHING, text: clip(searchWords(name, input)) };
+  if (name === 'Glob' || name === 'Grep') return { kind: KIND.SEARCHING, text: clip(searchWords(name, input), TEXT_MAX) };
   if (String(name).startsWith('mcp__')) {
     const action = String(name).split('__').slice(2).join('__') || String(name);
-    if (/search|list|find|next|lookup/i.test(action)) return { kind: KIND.SEARCHING, text: clip(input.query || input.text || action) };
+    if (/search|list|find|next|lookup/i.test(action)) return { kind: KIND.SEARCHING, text: clip(input.query || input.text || action, TEXT_MAX) };
     return { kind: KIND.WORKING, text: action };
   }
   return null;
@@ -95,7 +92,7 @@ const createParser = ({ log = () => {} } = {}) => {
         const input = part.input || {};
         const helper = String(input.subagent_type || input.name || 'helper');
         helperOf.set(part.id, helper);
-        events.push({ type: 'step', agent, kind: KIND.HELPER_STARTS, helper, text: clip(input.description || input.prompt || '') });
+        events.push({ type: 'step', agent, kind: KIND.HELPER_STARTS, helper, text: clip(input.description || input.prompt || '', TEXT_MAX) });
       } else if (part.type === 'tool_use') {
         const step = stepForTool(part.name, part.input || {});
         if (step) events.push({ type: 'step', agent, ...step });
@@ -158,7 +155,7 @@ const createParser = ({ log = () => {} } = {}) => {
     ended = {
       type: 'end',
       outcome,
-      text: clip(errorsText || msg.subtype || ''),
+      text: clip(errorsText || msg.subtype || '', TEXT_MAX),
       resetsAt: outcome === OUTCOME.LIMIT ? limitResetsAt || resetFromText(errorsText) : null,
       usage,
       sessionId,
@@ -204,7 +201,7 @@ const createParser = ({ log = () => {} } = {}) => {
     ended = {
       type: 'end',
       outcome: outcome === OUTCOME.FAILED && limitResetsAt ? OUTCOME.LIMIT : outcome,
-      text: clip(said),
+      text: clip(said, TEXT_MAX),
       resetsAt: limitResetsAt || resetFromText(said),
       exitCode: code,
       signal,
@@ -218,4 +215,4 @@ const createParser = ({ log = () => {} } = {}) => {
   return { push, finish, sessionId: () => sessionId, ended: () => ended };
 };
 
-module.exports = { KIND, OUTCOME, createParser, classify, resetFromText, toMs };
+module.exports = { KIND, OUTCOME, HELPER_TOOLS, createParser, classify, resetFromText, toMs };

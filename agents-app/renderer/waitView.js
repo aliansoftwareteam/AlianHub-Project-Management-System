@@ -1,10 +1,11 @@
 /* Why work has to wait, in words from locales/en.json, and the one thing to press. */
-/* global module */
+/* global module, require */
 ((root, factory) => {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const inNode = typeof module === 'object' && module.exports;
+  const api = factory(inNode ? require('./shared') : root.Shared);
+  if (inNode) module.exports = api;
   else root.WaitView = api;
-})(typeof self !== 'undefined' ? self : this, () => {
+})(typeof self !== 'undefined' ? self : this, (Shared) => {
   const KINDS = {
     signed_out: { title: 'wait.signedOutTitle', body: 'wait.signedOutBody', button: 'wait.signedOutButton', action: 'signIn', icon: 'lock' },
     claude_signed_out: { title: 'wait.claudeTitle', body: 'wait.claudeBody', button: 'wait.claudeButton', action: 'claudeSignIn', icon: 'user' },
@@ -26,12 +27,6 @@
   const NOT_GIVEN = ['awaiting_approval', 'text', 'only_its_owner'];
   const giveWords = (code) => (NOT_GIVEN.includes(code) ? `teams.give.${code}` : heldWords(code));
 
-  const pad = (n) => String(n).padStart(2, '0');
-  const clock = (ms) => {
-    const d = new Date(ms);
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  };
-
   /* The reason to show, most pressing first; null when nothing has to wait. */
   const reasonOf = (state = {}) => {
     const jobs = state.jobs || {};
@@ -50,7 +45,7 @@
     if (!reason) return null;
     const kind = KINDS[reason];
     const until = reason === 'plan_limit' ? (state.jobs || {}).restingUntil : null;
-    const params = until ? { time: clock(until) } : {};
+    const params = until ? { time: Shared.timeOf(until) } : {};
     return {
       reason,
       title: { key: until || reason !== 'plan_limit' ? kind.title : `${kind.title}NoTime`, params },
@@ -61,5 +56,5 @@
     };
   };
 
-  return { KINDS, heldWords, giveWords, reasonOf, waitFor, clock };
+  return { KINDS, heldWords, giveWords, reasonOf, waitFor };
 });

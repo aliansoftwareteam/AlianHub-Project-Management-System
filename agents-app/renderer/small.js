@@ -1,5 +1,6 @@
 (() => {
-  const { Icons, TeamView, Faces } = window;
+  const { Shared, Icons, TeamView, Faces } = window;
+  const { tried, settled } = Shared;
   const params = new URLSearchParams(window.location.search);
   const kind = ['tray', 'ask', 'popup'].includes(params.get('kind')) ? params.get('kind') : 'tray';
   const proposalId = params.get('proposalId') || '';
@@ -11,30 +12,13 @@
   let slowTimer = 0;
   const trayRows = new Map();
 
-  const lookup = (key) => String(key || '').split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), strings);
-  const yesKey = (kind) => (typeof kind === 'string' && typeof lookup(`needs.yesBy.${kind}`) === 'string' ? `needs.yesBy.${kind}` : 'needs.yes');
-  const t = (key, values = {}) => {
-    const text = lookup(key);
-    return typeof text === 'string' ? text.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name]))) : '';
-  };
+  const { t, yesKey, keysWords, fillStaticText } = Shared.wordsOf(() => strings);
   const byId = (id) => document.getElementById(id);
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
     return node;
-  };
-
-  const fillStaticText = () => {
-    document.querySelectorAll('[data-i18n]').forEach((node) => { node.textContent = t(node.dataset.i18n); });
-    document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => { node.setAttribute('placeholder', t(node.dataset.i18nPlaceholder)); });
-    document.querySelectorAll('[data-i18n-label]').forEach((node) => { node.setAttribute('aria-label', t(node.dataset.i18nLabel)); });
-  };
-
-  const keysWords = (shortcut) => {
-    const names = { CommandOrControl: t('shortcut.ctrl'), Alt: t('shortcut.alt'), Shift: t('shortcut.shift'), Space: t('shortcut.space') };
-    const parts = String(shortcut || '').split('+').filter(Boolean).map((part) => names[part] || part);
-    return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${t('shortcut.and')} ${parts[parts.length - 1]}`;
   };
 
   const status = (mood) => {
@@ -170,15 +154,6 @@
     else replyNode.textContent = answer.text || t(answer.key, answer.params || {});
   };
 
-  /* A call that breaks counts as one that failed, so nothing stays locked behind it. */
-  const tried = async (call) => {
-    try {
-      return await call();
-    } catch {
-      return null;
-    }
-  };
-
   const NOT_TAKEN = ['empty', 'tooLong', 'refused', 'failed', 'noJob'];
   const ASK_WORDS = { empty: 'talk.empty', tooLong: 'talk.tooLong', refused: 'small.signedOut', failed: 'talk.app.giveFailed' };
 
@@ -261,7 +236,7 @@
       sending = true;
       paint();
       const res = (await tried(call)) || {};
-      if (['ok', 'taken', 'gone'].includes(res.outcome)) {
+      if (settled(res.outcome)) {
         if (res.outcome !== 'ok') say('small.gone');
         window.small.hide();
         return;

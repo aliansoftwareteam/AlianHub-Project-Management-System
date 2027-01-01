@@ -5,7 +5,7 @@ const vm = require('vm');
 const strings = require('../agents-app/locales/en.json');
 const TeamView = require('../agents-app/renderer/teamView');
 const { createParser, KIND } = require('../agents-app/main/claude/parser');
-const { createDocument, loadRenderer } = require('./support/agentsRenderer');
+const { createDocument, loadRenderer, runPage } = require('./support/agentsRenderer');
 
 const RENDERER = path.join(__dirname, '..', 'agents-app', 'renderer');
 const T0 = 1800000000000;
@@ -206,7 +206,7 @@ describe('the other places agents talk', () => {
         const context = { document, console, setTimeout, clearTimeout, URLSearchParams, Intl, navigator: { language: 'en' }, location: { search: '?kind=ask' }, small };
         context.window = context;
         vm.createContext(context);
-        ['icons.js', 'chatText.js', 'teamView.js', 'faces.js', 'small.js'].forEach((file) => vm.runInContext(fs.readFileSync(path.join(RENDERER, file), 'utf8'), context, { filename: file }));
+        runPage('small.html', context);
         for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
         document.getElementById('ask-text').value = 'what can you do';
         document.getElementById('ask-form').dispatchEvent({ type: 'submit' });

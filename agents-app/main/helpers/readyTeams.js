@@ -1,6 +1,7 @@
+const { OBJECT_ID } = require('../../renderer/shared');
+
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const ROLE_KEY = /^[a-z0-9]+(-[a-z0-9]+)*\/[a-z0-9]+(-[a-z0-9]+)*$/;
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const NAME_MAX = 80;
 const SUMMARY_MAX = 280;
 

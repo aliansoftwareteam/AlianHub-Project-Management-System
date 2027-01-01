@@ -2,9 +2,11 @@ const nodeFs = require('fs');
 const path = require('path');
 const strings = require('../../locales/en.json');
 const { OUTCOME, KIND, toMs } = require('../claude/parser');
-const { fenceRootFor, within } = require('../helpers/folder');
+const { KEEP_FOR_RETRY } = require('../helpers/api');
+const { fenceRootFor, realPath, within } = require('../helpers/folder');
 const { planTeam, teamJobOptions, leadLines, rosterOf, clampAtOnce } = require('../claude/team');
 const { lessonLines } = require('../claude/instructions');
+const { settled } = require('../../renderer/shared');
 const { heldWords } = require('../../renderer/waitView');
 
 const POLL_MS = 60 * 1000;
@@ -15,7 +17,6 @@ const WAKE_DELAY_MS = 5000;
 const STEPS_KEPT = 5000;
 const KICK_MS = 1000;
 const PHASE = Object.freeze({ OFF: 'off', NOT_READY: 'notReady', IDLE: 'idle', WORKING: 'working', RESTING: 'resting' });
-const KEEP_FOR_RETRY = new Set(['failed', 'signedOut']);
 const BUSY_CODES = new Set(['team_busy', 'agent_busy']);
 const STOPS = new Set(['here', 'person']);
 
@@ -57,8 +58,6 @@ const promptFor = (run, team = null, atOnce = 3, earlier = [], { filesOff = fals
 
 /* The take answers the lessons as they are now, so one deleted since the job was listed is left out. */
 const lessonsFrom = (takenRun, run) => (takenRun && Array.isArray(takenRun.lessons) ? { ...run, lessons: takenRun.lessons } : run);
-
-const realPath = (fs, dir) => (fs.realpathSync.native ? fs.realpathSync.native(dir) : fs.realpathSync(dir));
 
 /* A write is named before it runs, and the fence may refuse it, so only files that are there count as made or changed. */
 const onDisk = (fs, root, files = {}) => {
@@ -373,7 +372,7 @@ const createJobLoop = ({
   /* Stop from this window: the same stop as in AlianHub. If AlianHub can't be reached, the end waits on disk as failed. */
   const endHere = async (runId, cid, summary) => {
     const sent = await api.stopRun(runId);
-    if (sent.outcome === 'ok' || sent.outcome === 'taken' || sent.outcome === 'gone') store.clear();
+    if (settled(sent.outcome)) store.clear();
     else await finish(runId, cid, { state: 'failed', reason: words.stoppedByYou }, summary.files);
     stopped(runId, 'you', summary);
     setStatus({ phase: paused ? PHASE.RESTING : PHASE.IDLE, runId: null, agentName: null, restingUntil: null, restReason: paused ? 'paused' : null, step: null });

@@ -29,15 +29,10 @@
     : { title: 'welcome.asleepTitle', body: 'welcome.asleepBody', button: 'welcome.wake', asleep: true, next: 'awake' });
 
   const create = (ctx) => {
-    const { t, el, byId, avatarNode, Icons, TeamView } = ctx;
+    const { t, el, byId, say, keysWords, avatarNode, Icons, TeamView } = ctx;
     const agents = () => window.agents;
     let capturing = false;
     let wasReady = null;
-
-    const say = (node, key, params) => {
-      node.textContent = key ? t(key, params) : '';
-      node.hidden = !key;
-    };
 
     const renderWelcome = (state) => {
       const words = welcomeOf(state.setupStep);
@@ -121,12 +116,6 @@
       const reply = byId('tryout-reply');
       reply.hidden = run.phase !== 'done';
       if (run.phase === 'done') reply.textContent = run.reply || run.answer || '';
-    };
-
-    const keysWords = (shortcut) => {
-      const names = { CommandOrControl: t('shortcut.ctrl'), Alt: t('shortcut.alt'), Shift: t('shortcut.shift'), Space: t('shortcut.space') };
-      const parts = String(shortcut || '').split('+').filter(Boolean).map((part) => names[part] || part);
-      return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${t('shortcut.and')} ${parts[parts.length - 1]}`;
     };
 
     /* A time field follows the computer's language and may show a 12-hour clock; the app's times are 24-hour, as on the agreed screens. */
@@ -225,7 +214,7 @@
       });
     };
 
-    return { renderWelcome, renderConnect, focusNext, renderTryOut, renderPrefs, keysWords, wire };
+    return { renderWelcome, renderConnect, focusNext, renderTryOut, renderPrefs, wire };
   };
 
   return { connectProgress, welcomeOf, create };

@@ -1,15 +1,13 @@
 const nodeFs = require('fs');
 const path = require('path');
+const { within } = require('../claude/fence/hook');
 
 const CLOUD = Object.freeze([
   { kind: 'onedrive', test: (segments, env, full) => segments.some((s) => /^onedrive( - .+)?$/i.test(s)) || [env.OneDrive, env.OneDriveConsumer, env.OneDriveCommercial].some((root) => root && within(root, full)) },
   { kind: 'googledrive', test: (segments) => segments.some((s) => /^(google ?drive|my drive|shared drives)$/i.test(s)) },
 ]);
 
-const within = (root, candidate) => {
-  const rel = path.relative(root, candidate);
-  return rel === '' || (!path.isAbsolute(rel) && rel.split(/[\\/]/)[0] !== '..');
-};
+const realPath = (fs, dir) => (fs.realpathSync.native ? fs.realpathSync.native(dir) : fs.realpathSync(dir));
 
 const cloudOf = (folder, env = process.env) => {
   const full = path.resolve(folder);
@@ -57,4 +55,4 @@ const shortName = (folder) => {
   return parts.slice(-2).join(', ');
 };
 
-module.exports = { cloudOf, checkFolder, ensureDefault, fenceRootFor, shortName, within };
+module.exports = { cloudOf, checkFolder, ensureDefault, fenceRootFor, realPath, shortName, within };

@@ -1,15 +1,10 @@
 const strings = require('../../locales/en.json');
+const { fill, clip, settled } = require('../../renderer/shared');
 const { isQuiet } = require('./preferences');
 
 const BODY_MAX = 180;
-const ANSWERED = ['ok', 'taken', 'gone'];
 
-const fill = (text, params = {}) => String(text || '').replace(/\{(\w+)\}/g, (match, name) => (params[name] === undefined ? match : String(params[name])));
-
-const clip = (text) => {
-  const s = String(text || '').replace(/\s+/g, ' ').trim();
-  return s.length > BODY_MAX ? `${s.slice(0, BODY_MAX - 1)}…` : s;
-};
+const inOneLine = (text) => clip(String(text || '').replace(/\s+/g, ' '), BODY_MAX);
 
 /*
  * Windows messages for what needs the person: one per new question, with Yes, Change it and No.
@@ -33,8 +28,8 @@ const createAlerts = ({
     if (locked()) return { title: t('lockedTitle'), body: t('lockedBody'), silent, actions: [] };
     const who = q.agentName ? t('from', { name: q.agentName }) : '';
     return {
-      title: clip(q.title) || t('lockedTitle'),
-      body: [who, clip(q.text)].filter(Boolean).join('\n'),
+      title: inOneLine(q.title) || t('lockedTitle'),
+      body: [who, inOneLine(q.text)].filter(Boolean).join('\n'),
       silent,
       actions: [{ type: 'button', text: yesOf(q.yesKind) }, { type: 'button', text: t('change') }, { type: 'button', text: t('no') }],
     };
@@ -48,7 +43,7 @@ const createAlerts = ({
     } catch (error) {
       log(`answering from a message failed: ${error.message}`);
     }
-    if (!ANSWERED.includes(outcome)) openPopup(q, { failed: outcome });
+    if (!settled(outcome)) openPopup(q, { failed: outcome });
   };
 
   const show = (q) => {

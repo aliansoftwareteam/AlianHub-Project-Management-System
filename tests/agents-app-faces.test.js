@@ -5,7 +5,7 @@ const vm = require('vm');
 const strings = require('../agents-app/locales/en.json');
 const Faces = require('../agents-app/renderer/faces');
 const TeamView = require('../agents-app/renderer/teamView');
-const { createDocument, loadRenderer, openApp, signedIn } = require('./support/agentsRenderer');
+const { createDocument, loadRenderer, openApp, runPage, signedIn } = require('./support/agentsRenderer');
 
 const RENDERER = path.join(__dirname, '..', 'agents-app', 'renderer');
 const USUAL_HELPERS = ['Researcher', 'Planner', 'Writer', 'Checker', 'Reviewer', 'Scout', 'Editor'];
@@ -387,7 +387,7 @@ const openSmall = async ({ kind, state, question = null }) => {
     context.window = context;
     vm.createContext(context);
     vm.runInContext('Date.now = () => testClock.now;', context);
-    ['icons.js', 'chatText.js', 'teamView.js', 'faces.js', 'small.js'].forEach((file) => vm.runInContext(fs.readFileSync(path.join(RENDERER, file), 'utf8'), context, { filename: file }));
+    runPage('small.html', context);
     for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
     const runTimers = () => timers.forEach((timer) => {
         if (!timer.fn || timer.at > clock.now) return;

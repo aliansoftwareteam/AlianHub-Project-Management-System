@@ -2,11 +2,10 @@
 /* global module, require */
 ((root, factory) => {
   const inNode = typeof module === 'object' && module.exports;
-  const api = factory(inNode ? require('./chatText') : root.ChatText);
+  const api = factory(inNode ? require('./chatText') : root.ChatText, inNode ? require('./shared') : root.Shared);
   if (inNode) module.exports = api;
   else root.TeamView = api;
-})(typeof self !== 'undefined' ? self : this, (ChatText) => {
-  const MOODS = ['ready', 'reading', 'searching', 'writing', 'checking', 'talking', 'asking', 'asleep', 'happy'];
+})(typeof self !== 'undefined' ? self : this, (ChatText, Shared) => {
   const BUSY = new Set(['reading', 'searching', 'writing', 'checking', 'talking']);
   const COLOURS = ['researcher', 'planner', 'writer', 'checker'];
   const RESTS = new Set(['limit', 'offline', 'signedOut']);
@@ -15,21 +14,22 @@
   const GIVEN_MAX = 60;
   const SLOW_MS = 3 * 60 * 1000;
 
+  const helperColour = (index) => COLOURS[index % COLOURS.length];
+
   const roleColour = (name, index) => {
     const n = String(name || '').toLowerCase();
     if (/research|look|find|scout/.test(n)) return 'researcher';
     if (/plan/.test(n)) return 'planner';
     if (/writ|draft|scribe/.test(n)) return 'writer';
     if (/check|review|test/.test(n)) return 'checker';
-    return COLOURS[index % COLOURS.length];
+    return helperColour(index);
   };
 
   const baseName = (file) => String(file || '').split(/[\\/]/).filter(Boolean).pop() || '';
 
   const clip = (text, max) => {
     const s = String(text || '').replace(/\s+/g, ' ').trim();
-    const first = s.split(/(?<=[.!?])\s/)[0] || s;
-    return first.length > max ? `${first.slice(0, max - 1)}…` : first;
+    return Shared.clip(s.split(/(?<=[.!?])\s/)[0] || s, max);
   };
 
   const line = (key, params = {}) => ({ key: `team.line.${key}`, params });
@@ -71,12 +71,6 @@
     agent.mood = mood;
     if (nextLine) agent.line = nextLine;
     changed.add(agent.key);
-  };
-
-  const timeWords = (ms) => {
-    if (!ms) return '';
-    const d = new Date(ms);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
 
   /* The question's own text without its title again at the start; nothing else is cut. */
@@ -159,7 +153,7 @@
         break;
       }
       case 'asleep':
-        team.agents.forEach((agent) => set(agent, 'asleep', agent.lead ? line(step.resetsAt ? 'backAt' : 'asleep', { time: timeWords(step.resetsAt) }) : line('asleep'), changed));
+        team.agents.forEach((agent) => set(agent, 'asleep', agent.lead ? line(step.resetsAt ? 'backAt' : 'asleep', { time: Shared.timeOf(step.resetsAt) }) : line('asleep'), changed));
         break;
       case 'jobDone':
         team.ended = 'done';
@@ -171,7 +165,7 @@
         team.ended = rests ? 'asleep' : 'ended';
         team.agents.forEach((agent) => {
           agent.busy = false;
-          if (rests) set(agent, 'asleep', agent.lead ? line(step.resetsAt ? 'backAt' : 'asleep', { time: timeWords(step.resetsAt) }) : line('asleep'), changed);
+          if (rests) set(agent, 'asleep', agent.lead ? line(step.resetsAt ? 'backAt' : 'asleep', { time: Shared.timeOf(step.resetsAt) }) : line('asleep'), changed);
           else if (agent.lead) set(agent, 'ready', line('ended'), changed);
         });
         break;
@@ -196,6 +190,7 @@
     asleep: { icon: 'zzz', tone: 'rest' },
     happy: { icon: 'check', tone: 'done' },
   };
+  const MOODS = Object.keys(MOOD_LOOK);
 
   /* The connector under the lead runs down past every helper; a helper's dots travel the trunk from the lead to its own elbow, so every piece above it carries them too. */
   const flowSegments = (keys, flows = {}) => {
@@ -221,5 +216,5 @@
     return lead && lead.agentId ? `agent:${lead.agentId}` : '';
   };
 
-  return { MOODS, MOOD_LOOK, STAGES, SLOW_MS, roleColour, createTeam, applyStep, flowSegments, timeWords, baseName, questionBody, talkKey };
+  return { MOODS, MOOD_LOOK, STAGES, SLOW_MS, helperColour, roleColour, createTeam, applyStep, flowSegments, baseName, questionBody, talkKey };
 });

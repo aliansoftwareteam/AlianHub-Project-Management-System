@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const strings = require('../agents-app/locales/en.json');
-const { loadRenderer, createDocument } = require('./support/agentsRenderer');
+const { loadRenderer, createDocument, runPage } = require('./support/agentsRenderer');
 const { createTalk, askTeamId } = require('../agents-app/main/jobs/talk');
 
 const T0 = 1800000000000;
@@ -57,7 +57,7 @@ const openAsk = async (state) => {
     const context = { document, console, setTimeout, clearTimeout, URLSearchParams, Intl, navigator: { language: 'en' }, location: { search: '?kind=ask' }, small };
     context.window = context;
     vm.createContext(context);
-    ['icons.js', 'chatText.js', 'teamView.js', 'faces.js', 'small.js'].forEach((file) => vm.runInContext(fs.readFileSync(path.join(renderer, file), 'utf8'), context, { filename: file }));
+    runPage('small.html', context);
     for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
     const byId = (id) => document.getElementById(id);
     const send = async (text) => {

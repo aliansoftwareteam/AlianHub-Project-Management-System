@@ -1,3 +1,4 @@
+const { OBJECT_ID } = require('../../renderer/shared');
 const { catalogueOf } = require('./readyTeams');
 
 const REQUEST_TIMEOUT_MS = 15000;
@@ -10,7 +11,7 @@ const companyIdsFromToken = (token) => {
   try {
     const payload = JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString('utf8'));
     const aud = Array.isArray(payload.aud) ? payload.aud.join(',') : String(payload.aud || '');
-    return aud.split(',').map((id) => id.trim()).filter((id) => /^[a-f0-9]{24}$/i.test(id));
+    return aud.split(',').map((id) => id.trim()).filter((id) => OBJECT_ID.test(id));
   } catch {
     return [];
   }
@@ -23,6 +24,9 @@ const outcomeOf = ({ status, body }) => {
   if (status === 401 || (status === 403 && body && body.isLogout)) return 'signedOut';
   return 'failed';
 };
+
+/* AlianHub has not heard what ended like this, so the sender keeps it and sends it again. */
+const KEEP_FOR_RETRY = new Set(['failed', 'signedOut']);
 
 const runOutcome = (res) => {
   if (res.outcome === 'signedOut') return 'signedOut';
@@ -365,4 +369,4 @@ const createApi = ({ fetchImpl = fetch, secrets, workspace }) => {
   return { exchangeCode, refresh, registerComputer, sendAlive, logout, renameComputer, waitingRuns, takeRun, getPasses, reportState, agentsOnComputer, switchAgent, getChoices, saveChoices, stopRun, listSkills, createSkill, updateSkill, retireSkill, updateAgent, updateTeam, listTeams, draftTeam, readyMadeTeams, saveTeam, giveTeamJob, listQuestions, answerProposal, changeProposal, postTalk, startTalk, listApps, switchApp, runDetail, listLessons, addLesson, deleteLesson, agentDays, masterRules, saveMasterRules, identity };
 };
 
-module.exports = { companyIdsFromToken, createApi };
+module.exports = { KEEP_FOR_RETRY, companyIdsFromToken, createApi };

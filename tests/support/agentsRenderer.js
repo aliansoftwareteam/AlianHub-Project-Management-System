@@ -4,9 +4,14 @@ const path = require('path');
 const vm = require('vm');
 
 const RENDERER = path.join(__dirname, '..', '..', 'agents-app', 'renderer');
-const SCRIPTS = ['icons.js', 'chatText.js', 'teamView.js', 'faces.js', 'waitView.js', 'pages.js', 'setup.js', 'readyTeams.js', 'masterRules.js', 'connectors.js', 'skills.js', 'app.js'];
-const SMALL_SCRIPTS = ['icons.js', 'chatText.js', 'teamView.js', 'faces.js', 'small.js'];
 const TAKES_FOCUS = ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'];
+
+/* Runs the scripts a page names, in its order. */
+const runPage = (page, context) => {
+    const html = fs.readFileSync(path.join(RENDERER, page), 'utf8');
+    Array.from(html.matchAll(/<script src="([^"]+)">/g), ([, file]) => file)
+        .forEach((file) => vm.runInContext(fs.readFileSync(path.join(RENDERER, file), 'utf8'), context, { filename: file }));
+};
 
 const camel = (name) => name.replace(/-([a-z])/g, (m, c) => c.toUpperCase());
 
@@ -263,7 +268,7 @@ const loadRenderer = ({ agents, strings = require('../../agents-app/locales/en.j
     context.testClock = clock;
     vm.createContext(context);
     vm.runInContext('Date.now = () => testClock.now;', context);
-    SCRIPTS.forEach((file) => vm.runInContext(fs.readFileSync(path.join(RENDERER, file), 'utf8'), context, { filename: file }));
+    runPage('index.html', context);
     const settle = () => new Promise((resolve) => setImmediate(resolve));
     const byId = (id) => document.getElementById(id);
     const submit = (id) => byId(id).dispatchEvent({ type: 'submit' });
@@ -327,7 +332,7 @@ const loadSmall = async ({ kind, proposalId = '', failed = '', answers = {}, str
     };
     context.window = context;
     vm.createContext(context);
-    SMALL_SCRIPTS.forEach((file) => vm.runInContext(fs.readFileSync(path.join(RENDERER, file), 'utf8'), context, { filename: file }));
+    runPage('small.html', context);
     const settle = () => new Promise((resolve) => setImmediate(resolve));
     for (let i = 0; i < 5; i += 1) await settle();
     const byId = (id) => document.getElementById(id);
@@ -337,4 +342,4 @@ const loadSmall = async ({ kind, proposalId = '', failed = '', answers = {}, str
     return { document, byId, submit, settle, press, fire, handlers, called, focused: focusIn(document) };
 };
 
-module.exports = { loadRenderer, loadSmall, openApp, signedIn, createDocument, FakeElement };
+module.exports = { loadRenderer, loadSmall, openApp, runPage, signedIn, createDocument, FakeElement };

@@ -35,20 +35,21 @@ const { createAlerts } = require('./helpers/alerts');
 const preferences = require('./helpers/preferences');
 const { createTryOut } = require('./jobs/tryOut');
 const { createSmallWindows } = require('./smallWindows');
+const { OBJECT_ID, fill, lookup } = require('../renderer/shared');
+const MasterRules = require('../renderer/masterRules');
 const TeamView = require('../renderer/teamView');
 const ChatText = require('../renderer/chatText');
 const { alianhubLink } = require('./helpers/alianhubLinks');
 const claudeSkills = require('./helpers/claudeSkills');
 const { systemTool } = require('./helpers/systemTool');
-const { LIMIT_KINDS, LIMIT_CHOICES, agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf, isSkillKey, wordsSkillOf } = require('./helpers/agentEdits');
+const { agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf, isSkillKey, wordsSkillOf } = require('./helpers/agentEdits');
 
 const PRODUCT_NAME = strings.app.name;
 const HIDDEN_ARG = '--hidden';
 const DAY_MS = 24 * 60 * 60 * 1000;
-const AGENTS_DEBOUNCE_MS = 500;
+const LIST_DEBOUNCE_MS = 500;
 const REGISTER_RETRY_MS = [5000, 15000, 30000, 60000];
 const END_WAIT_MS = 3000;
-const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const LESSON_ID = /^[a-f0-9]{24}\.[\w-]{1,200}$/i;
 const SMALL_PAGES = ['agents', 'needs', 'team', 'today'];
 const SMALL_SOON_MS = 300;
@@ -90,14 +91,12 @@ const recordings = createRecordings({ dir: path.join(app.getPath('userData'), 'r
 const conversations = createConversations({ file: path.join(app.getPath('userData'), 'talk.json'), log: (message) => log.warn(message) });
 const tryOutFolder = path.join(app.getPath('userData'), 'try-out');
 const prefs = () => preferences.prefsOf(settings.all());
-const fill = (text, params = {}) => String(text || '').replace(/\{(\w+)\}/g, (match, name) => (params[name] === undefined ? match : String(params[name])));
-const words = (key, params) => fill(String(key).split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), strings), params);
+const words = (key, params) => fill(lookup(strings, key), params);
 
 let mainWindow = null;
 let tray = null;
 let quitting = false;
 let installGate = null;
-let agentsTimer = null;
 let supportText = null;
 let state = {
   phase: 'signedOut',
@@ -430,8 +429,6 @@ const loadAgents = async () => {
   }
 };
 
-let teamsTimer = null;
-
 const loadTeams = async () => {
   if (state.phase !== 'connected') return;
   if (!state.teams.list.length) setState({ teams: { ...state.teams, phase: 'loading' } });
@@ -443,13 +440,16 @@ const loadTeams = async () => {
   }
 };
 
-const teamsSoon = () => {
-  if (teamsTimer) clearTimeout(teamsTimer);
-  teamsTimer = setTimeout(() => {
-    teamsTimer = null;
-    loadTeams().catch((error) => log.warn(`listing teams failed: ${error.message}`));
-  }, AGENTS_DEBOUNCE_MS);
+/* Several notes in a row lead to one read. */
+const soon = (load, what) => {
+  let timer = null;
+  return () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => load().catch((error) => log.warn(`listing ${what} failed: ${error.message}`)), LIST_DEBOUNCE_MS);
+  };
 };
+const agentsSoon = soon(loadAgents, 'agents');
+const teamsSoon = soon(loadTeams, 'teams');
 
 /* Windows' "Animation effects" switch and the reduced-motion wish both mean: nothing moves. */
 const motionAllowed = () => {
@@ -464,14 +464,6 @@ const motionAllowed = () => {
 const refreshMotion = () => {
   const motion = motionAllowed();
   if (motion !== state.motion) setState({ motion });
-};
-
-const agentsSoon = () => {
-  if (agentsTimer) clearTimeout(agentsTimer);
-  agentsTimer = setTimeout(() => {
-    agentsTimer = null;
-    loadAgents().catch((error) => log.warn(`listing agents failed: ${error.message}`));
-  }, AGENTS_DEBOUNCE_MS);
 };
 
 const pauseEveryone = () => {
@@ -1070,7 +1062,7 @@ ipcMain.handle('agents:save-choices', async (event, agentId, body) => {
   if (!fromOwnWindow(event) || !OBJECT_ID.test(String(agentId)) || !body || typeof body !== 'object') return { outcome: 'refused' };
   if (body.askAll === true) return api.saveChoices(agentId, { askAll: true });
   const choices = body.choices && typeof body.choices === 'object' ? body.choices : {};
-  const clean = Object.fromEntries(Object.entries(choices).filter(([kind, choice]) => LIMIT_KINDS.includes(kind) && LIMIT_CHOICES.includes(choice)));
+  const clean = Object.fromEntries(Object.entries(choices).filter(([kind, choice]) => MasterRules.KINDS.includes(kind) && MasterRules.CHOICES.includes(choice)));
   if (!Object.keys(clean).length) return { outcome: 'refused' };
   return api.saveChoices(agentId, { choices: clean });
 });
