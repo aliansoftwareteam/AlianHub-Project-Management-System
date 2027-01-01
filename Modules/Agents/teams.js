@@ -370,7 +370,8 @@ const descriptionFromWords = (words) => {
 
 const teamNameOf = (words) => {
     const firstWords = words.replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ');
-    const name = firstWords.slice(0, NAME_MAX).trim();
+    const cut = firstWords.slice(0, NAME_MAX).trim();
+    const name = cut.replace(/[\s.,;:!?…–—-]+$/, '') || cut;
     return name.charAt(0).toUpperCase() + name.slice(1);
 };
 

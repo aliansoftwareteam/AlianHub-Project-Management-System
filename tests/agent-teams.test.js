@@ -316,6 +316,14 @@ describe('POST /teams/draft', () => {
         expect(socketEmitter.emit).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['Plan and write a short post, and check it', 'Plan and write a short post', 'plan-and-write-a-short-post'],
+        ['write my post.', 'Write my post', 'write-my-post'],
+    ])('names the team after the first words of "%s", without the comma or full stop after them', async (words, name, folderName) => {
+        const r = await call(teamsCtrl.draftTeam, INSIDER, { body: { words } });
+        expect(r.body.data).toMatchObject({ name, folderName, description: words });
+    });
+
     it('names a new agent for a role none of the person\'s agents fits, and the agents they name', async () => {
         agentRows().filter((a) => [LEAD, CHECKER].includes(String(a._id))).forEach((a) => { a.deletedStatusKey = 1; });
         const r = await call(teamsCtrl.draftTeam, INSIDER, { body: { words: 'Have Spare plan the steps, then proofread it' } });
