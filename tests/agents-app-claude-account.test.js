@@ -5,6 +5,7 @@ const { findClaude, parseVersion, nativeInstallPath } = require('../agents-app/m
 const { readStatus, signInStatus, openSignIn } = require('../agents-app/main/claude/account');
 const { createInstaller, installCommand } = require('../agents-app/main/claude/install');
 const { createClaude, PHASE } = require('../agents-app/main/claude');
+const { systemTool } = require('../agents-app/main/helpers/systemTool');
 
 const HOME = 'C:\\Users\\sam';
 const fakeFs = (existing) => ({ existsSync: (p) => existing.includes(p) });
@@ -16,25 +17,25 @@ const fakeExecFile = (answers) => jest.fn((file, args, options, cb) => {
 });
 
 describe('finding Claude Code', () => {
-    it('uses AH_CLAUDE_BIN first', async () => {
-        const execFileImpl = fakeExecFile({ 'claude.exe --version': { stdout: '2.1.353 (Claude Code)\n' } });
-        const found = await findClaude({ env: { AH_CLAUDE_BIN: 'E:\\claude.exe' }, platform: 'win32', fs: fakeFs(['E:\\claude.exe']), execFileImpl, home: HOME });
-        expect(found).toEqual({ found: true, path: 'E:\\claude.exe', version: '2.1.353' });
-    });
-
     it('finds Anthropic\'s own install, then the exe behind the npm shim', async () => {
         const native = nativeInstallPath(HOME);
         const execFileImpl = fakeExecFile({ 'claude.exe --version': { stdout: '2.1.400 (Claude Code)' } });
-        expect((await findClaude({ env: {}, platform: 'win32', fs: fakeFs([native]), execFileImpl, home: HOME })).path).toBe(native);
+        expect((await findClaude({ platform: 'win32', fs: fakeFs([native]), execFileImpl, home: HOME })).path).toBe(native);
 
         const shimExe = path.join('C:\\nodejs', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
-        const where = fakeExecFile({ 'where claude': { stdout: 'C:\\nodejs\\claude\r\nC:\\nodejs\\claude.cmd\r\n' }, 'claude.exe --version': { stdout: '2.1.353' } });
-        expect(await findClaude({ env: {}, platform: 'win32', fs: fakeFs([shimExe]), execFileImpl: where, home: HOME })).toEqual({ found: true, path: shimExe, version: '2.1.353' });
+        const where = fakeExecFile({ 'where.exe $PATH:claude': { stdout: 'C:\\nodejs\\claude\r\nC:\\nodejs\\claude.cmd\r\n' }, 'claude.exe --version': { stdout: '2.1.353' } });
+        expect(await findClaude({ platform: 'win32', fs: fakeFs([shimExe]), execFileImpl: where, home: HOME })).toEqual({ found: true, path: shimExe, version: '2.1.353' });
+    });
+
+    it('asks Windows\' own where, and only along PATH, so a program in the current folder is never taken for Claude', async () => {
+        const execFileImpl = fakeExecFile({});
+        await findClaude({ platform: 'win32', fs: fakeFs([]), execFileImpl, home: HOME });
+        expect(execFileImpl.mock.calls.map(([file, args]) => [file, args])).toEqual([[systemTool('where.exe'), ['$PATH:claude']]]);
+        expect(path.isAbsolute(systemTool('where.exe'))).toBe(true);
     });
 
     it('says when it is not there', async () => {
-        expect(await findClaude({ env: {}, platform: 'win32', fs: fakeFs([]), execFileImpl: fakeExecFile({}), home: HOME })).toEqual({ found: false, path: null, version: null });
-        expect(await findClaude({ env: { AH_CLAUDE_BIN: 'X:\\gone.exe' }, platform: 'win32', fs: fakeFs([]), execFileImpl: fakeExecFile({}), home: HOME })).toEqual(expect.objectContaining({ found: false }));
+        expect(await findClaude({ platform: 'win32', fs: fakeFs([]), execFileImpl: fakeExecFile({}), home: HOME })).toEqual({ found: false, path: null, version: null });
     });
 
     it('reads the version', () => {
@@ -91,7 +92,7 @@ describe('the installer', () => {
     };
 
     it('is Anthropic\'s own published one', () => {
-        expect(installCommand()).toEqual({ file: 'powershell.exe', args: expect.arrayContaining(['-NoProfile', 'irm https://claude.ai/install.ps1 | iex']) });
+        expect(installCommand()).toEqual({ file: systemTool('WindowsPowerShell\\v1.0\\powershell.exe'), args: expect.arrayContaining(['-NoProfile', 'irm https://claude.ai/install.ps1 | iex']) });
     });
 
     it('never runs without the person agreeing', async () => {

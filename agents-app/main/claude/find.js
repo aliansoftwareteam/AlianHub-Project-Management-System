@@ -2,6 +2,7 @@ const nodeFs = require('fs');
 const os = require('os');
 const path = require('path').win32;
 const { execFile } = require('child_process');
+const { systemTool } = require('../helpers/systemTool');
 
 const VERSION_TIMEOUT_MS = 15000;
 
@@ -22,15 +23,14 @@ const exeBehindShim = (hit, fs) => {
 /* Where Anthropic's own Windows installer puts it. */
 const nativeInstallPath = (home = os.homedir()) => path.join(home, '.local', 'bin', 'claude.exe');
 
-const locate = async ({ env = process.env, platform = process.platform, fs = nodeFs, execFileImpl = execFile, home = os.homedir() } = {}) => {
-  if (env.AH_CLAUDE_BIN) return fs.existsSync(env.AH_CLAUDE_BIN) ? env.AH_CLAUDE_BIN : null;
+const locate = async ({ platform = process.platform, fs = nodeFs, execFileImpl = execFile, home = os.homedir() } = {}) => {
   if (platform !== 'win32') {
     const found = await run(execFileImpl, 'which', ['claude']);
     return found.ok && found.stdout.trim() ? found.stdout.trim().split(/\r?\n/)[0] : null;
   }
   const native = nativeInstallPath(home);
   if (fs.existsSync(native)) return native;
-  const found = await run(execFileImpl, 'where', ['claude']);
+  const found = await run(execFileImpl, systemTool('where.exe'), ['$PATH:claude']);
   if (!found.ok) return null;
   const hits = found.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
   for (const hit of hits) {
@@ -57,4 +57,4 @@ const findClaude = async (options = {}) => {
   return { found: true, path: bin, version: await claudeVersion(bin, options) };
 };
 
-module.exports = { findClaude, locate, claudeVersion, parseVersion, nativeInstallPath, exeBehindShim, run };
+module.exports = { findClaude, parseVersion, nativeInstallPath, run };

@@ -1,11 +1,12 @@
 const { spawn } = require('child_process');
+const { systemTool } = require('../helpers/systemTool');
 
 const INSTALLER_URL = 'https://claude.ai/install.ps1';
 const INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
 
 /* Anthropic's own published Windows installer, exactly as its setup page gives it. */
 const installCommand = () => ({
-  file: 'powershell.exe',
+  file: systemTool('WindowsPowerShell\\v1.0\\powershell.exe'),
   args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `irm ${INSTALLER_URL} | iex`],
 });
 
@@ -42,4 +43,4 @@ const createInstaller = ({ spawnImpl = spawn, command = installCommand(), timeou
   return { install, busy: () => Boolean(running) };
 };
 
-module.exports = { INSTALLER_URL, installCommand, createInstaller };
+module.exports = { installCommand, createInstaller };

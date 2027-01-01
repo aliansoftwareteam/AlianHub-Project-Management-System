@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, powerMonitor, powerSaveBlocker, safeStorage, screen, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences } = require('electron');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -38,6 +38,7 @@ const TeamView = require('../renderer/teamView');
 const ChatText = require('../renderer/chatText');
 const { alianhubLink } = require('./helpers/alianhubLinks');
 const claudeSkills = require('./helpers/claudeSkills');
+const { systemTool } = require('./helpers/systemTool');
 const { LIMIT_KINDS, LIMIT_CHOICES, agentPatchOf, teamPatchOf, teamSaveOf, masterRulesOf, isSkillKey, wordsSkillOf } = require('./helpers/agentEdits');
 
 const PRODUCT_NAME = strings.app.name;
@@ -48,8 +49,8 @@ const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const LESSON_ID = /^[a-f0-9]{24}\.[\w-]{1,200}$/i;
 const SMALL_PAGES = ['agents', 'needs', 'team', 'today'];
 const SMALL_SOON_MS = 300;
-/* Opening one of these would run it: the folder is shown with the file picked instead. */
-const RUNS_WHEN_OPENED = /\.(exe|bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msc|lnk|url|scr|hta|cpl|reg|jar|pif|appref-ms|application)$/i;
+/* Any other type could be a program, so its folder is shown with the file picked instead. */
+const SAFE_TO_OPEN = /\.(pdf|docx?|odt|rtf|pptx?|odp|txt|md|log|csv|tsv|xlsx?|ods|png|jpe?g|gif|webp|bmp|tiff?|heic)$/i;
 
 app.setName(PRODUCT_NAME);
 // Windows reports a covered window as hidden and Chromium then holds back frames and timers;
@@ -638,7 +639,7 @@ const resumeSession = async () => {
 const checkSigning = () => {
   if (!app.isPackaged || process.platform !== 'win32') return;
   const script = `(Get-AuthenticodeSignature -LiteralPath '${process.execPath.replace(/'/g, "''")}').Status`;
-  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 20000 }, (error, stdout) => {
+  execFile(systemTool('WindowsPowerShell\\v1.0\\powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 20000 }, (error, stdout) => {
     const signing = updates.signingFromStatus(error ? '' : stdout);
     if (signing === 'unsigned') log.warn('this build is not code-signed');
     setState({ signing });
@@ -812,7 +813,7 @@ ipcMain.handle('agents:open-file', async (event, runId, file) => {
   if (!fromOwnWindow(event) || !OBJECT_ID.test(String(runId)) || typeof file !== 'string' || file.length > 1024) return { ok: false };
   const full = recordings.jobFile(runId, file);
   if (!full || !fs.statSync(full).isFile()) return { ok: false };
-  if (RUNS_WHEN_OPENED.test(full)) {
+  if (!SAFE_TO_OPEN.test(full)) {
     shell.showItemInFolder(full);
     return { ok: true };
   }
@@ -1180,6 +1181,8 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId('com.alianhub.agents');
   Menu.setApplicationMenu(null);
   settings.load();
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, answer) => answer(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
   settings.ensureInstallId();
   const startWithWindows = settings.get('startWithWindows') !== false;
   applyStartWithWindows(startWithWindows);
