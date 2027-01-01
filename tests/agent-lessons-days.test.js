@@ -40,6 +40,7 @@ const actionChoices = require('../Modules/Agents/actionChoices');
 const work = require('../Modules/Agents/computerWorkController');
 const ctrl = require('../Modules/Agents/controller');
 const { ACTION_DONE } = require('../Modules/Agents/agentAudit');
+const expressRequest = require('./fixtures/expressRequest');
 
 const CID = '6f00000000000000000000c1';
 const ANNA = '6f0000000000000000000003';
@@ -64,7 +65,7 @@ const res = () => {
     r.set = (k, v) => { r.headers[k] = v; return r; };
     return r;
 };
-const req = (uid, over = {}) => ({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ip: '', ...over });
+const req = (uid, over = {}) => expressRequest({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
 const call = async (handler, request) => { const r = res(); await handler(request, r); return r; };
 const agentRow = (id) => mockDb.store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === id);
 
@@ -128,12 +129,34 @@ describe('lessons', () => {
         expect((await unteach(ANNA, lesson._id)).code).toBe(404);
     });
 
-    it('is a project rule in agent memory, so server agents read it too and the project memory lists it', async () => {
+    it('is listed in the project\'s memory, and told to no agent on the server', async () => {
         await teach(ANNA, { text: 'Keep the intro under 100 words.' });
-        const context = await memory.contextFor({ companyId: CID, projectId: PROJECT });
-        expect(context).toContain('Keep the intro under 100 words.');
+        await teach(ANNA, { text: 'Writer: quote the brief.', agentId: WRITER });
         const rows = (await memory.listProject({ companyId: CID, projectId: PROJECT })).rows;
-        expect(rows).toEqual([expect.objectContaining({ kind: 'project.constraint', text: 'Keep the intro under 100 words.', source: { origin: 'lesson', userId: ANNA } })]);
+        expect(rows[0]).toMatchObject({ kind: 'project.constraint', text: 'Keep the intro under 100 words.', source: { origin: 'lesson', userId: ANNA } });
+        expect(await memory.contextFor({ companyId: CID, projectId: PROJECT, userId: ANNA, agentId: WRITER })).toBe('');
+
+        const rule = (text, origin) => memory.remember({ companyId: CID, kind: 'project.constraint', scopeId: PROJECT, text, source: { origin } });
+        await rule('Ship on Fridays.', 'brief');
+        const context = await memory.contextFor({ companyId: CID, projectId: PROJECT });
+        expect(context).toContain('Ship on Fridays.');
+        expect(context).not.toMatch(/100 words|quote the brief/);
+        await rule('Keep the intro under 100 words.', 'brief');
+        expect(await memory.contextFor({ companyId: CID, projectId: PROJECT })).toContain('Keep the intro under 100 words.');
+    });
+
+    it('gives a job the newest lessons only, oldest of them first', async () => {
+        for (let i = 1; i <= 52; i += 1) {
+            // eslint-disable-next-line no-await-in-loop
+            await memory.remember({ companyId: CID, kind: 'project.constraint', scopeId: PROJECT, text: `Lesson ${i}.`, source: { origin: 'lesson', userId: ANNA } });
+            // eslint-disable-next-line no-await-in-loop
+            await new Promise((resolve) => { setTimeout(resolve, 2); });
+        }
+        const job = seedRun();
+        const texts = (await waitingLessons()).get(String(job._id)).map((lesson) => lesson.text);
+        expect(texts).toHaveLength(50);
+        expect([texts[0], texts[49]]).toEqual(['Lesson 3.', 'Lesson 52.']);
+        expect((await lessonsOf(ANNA)).body.data.lessons).toHaveLength(52);
     });
 
     it('gives a lesson for one agent or one team only to jobs of that agent or team', async () => {
@@ -244,6 +267,13 @@ describe('the last 7 days', () => {
                 expect(agent.days.reduce((n, d) => n + d[status], 0)).toBe(inWindow.length);
             }
         }
+    });
+
+    it('counts a job that names no task, for the agent\'s owner', async () => {
+        ended(WRITER, 'done', at(0));
+        seedRun({ status: 'done', startedAt: at(0), finishedAt: at(0), projectId: null, taskId: null, startedBy: ANNA });
+        const r = await days(ANNA, { days: '1' });
+        expect(r.body.data.agents.find((a) => a.agentId === WRITER).total).toEqual({ done: 2, failed: 0, stopped: 0 });
     });
 
     it('splits days in the person\'s own time zone', async () => {

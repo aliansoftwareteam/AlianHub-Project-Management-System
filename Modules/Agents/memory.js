@@ -571,6 +571,9 @@ function projectSection(rows, budget) {
     return body.length ? [LABEL.PROJECT, ...body] : [];
 }
 
+/* A lesson is told to jobs on a person's computer alone (./lessons), unless the project's own words state it too. */
+const forComputersAlone = (r) => Boolean(r.source) && r.source.origin === 'lesson' && r.occurrences === 1;
+
 /* Preferences and episodes each keep up to a quarter of the budget; project
  * rows take the rest, then earlier projects' constraints what is left. */
 async function contextFor({ companyId, projectId, userId, agentId, maxChars = 2000 } = {}) {
@@ -587,7 +590,7 @@ async function contextFor({ companyId, projectId, userId, agentId, maxChars = 20
             uid ? s.search(namespaceOf(KIND.PREFERENCE, uid), active) : [],
             pid ? episodesFor(companyId, pid, CONTEXT_EPISODES) : [],
         ]);
-        const project = projectItems.map(rowOf).filter((r) => r.text);
+        const project = projectItems.map(rowOf).filter((r) => r.text && !forComputersAlone(r));
         const declined = agentId ? projectItems.filter((item) => isDeclinedFor(item, agentId)).map(rowOf).filter((r) => r.text).sort(byLastSeenDesc).slice(0, DECLINED_SHOWN) : [];
         const ownKeys = new Set(project.map((r) => r.key));
         const workspace = workspaceItems.map(workspaceRowOf)

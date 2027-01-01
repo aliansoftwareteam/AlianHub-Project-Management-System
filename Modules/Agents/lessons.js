@@ -8,11 +8,12 @@ const instructionGuard = require('../AICore/instructionGuard');
 const persistence = require('../AICore/persistence');
 const memory = require('./memory');
 
-// A lesson is a project constraint in agent memory (origin `lesson`), so server agents read it in their context
-// and the project's memory card lists it beside the other rules. Its id names the project, because a memory row
-// is keyed within one project.
+// A lesson is a project constraint in agent memory (origin `lesson`), so the project's memory card lists it beside the
+// other rules. Only jobs on a computer are told it; an agent on the server is not (memory.contextFor). Its id names
+// the project, because a memory row is keyed within one project.
 
 const TEXT_MAX = 500;
+const TOLD_MAX = 50;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const ORIGIN = 'lesson';
 const KIND = memory.KIND.CONSTRAINT;
@@ -118,7 +119,7 @@ const remove = async (companyId, { userId, id }) => {
     return { lessonId: lessonId(parsed.projectId, parsed.key), deleted: true };
 };
 
-/* The project's lessons a job's lead is told: those for every job, for one of the job's agents, or for its team. */
+/* The project's lessons a job's lead is told, the newest TOLD_MAX: those for every job, for one of the job's agents, or for its team. */
 const forRun = async (companyId, run, read = new Map()) => {
     if (!run || !isId(run.projectId)) return [];
     const agents = new Set([run.agentId, ...(run.helperIds || [])].map(String));
@@ -129,7 +130,7 @@ const forRun = async (companyId, run, read = new Map()) => {
         if (row.source.agentId) return agents.has(String(row.source.agentId));
         if (row.source.teamId) return String(row.source.teamId) === String(run.teamId || '');
         return true;
-    }).map((row) => ({ _id: lessonId(String(run.projectId), row.key), text: row.text }));
+    }).slice(-TOLD_MAX).map((row) => ({ _id: lessonId(String(run.projectId), row.key), text: row.text }));
 };
 
 module.exports = { TEXT_MAX, ORIGIN, REFUSAL, lessonId, parseLessonId, create, list, remove, forRun };
