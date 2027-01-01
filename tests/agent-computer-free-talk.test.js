@@ -27,6 +27,7 @@ const computerAgents = require('../Modules/Agents/computerAgents');
 const computerRuns = require('../Modules/Agents/computerRuns');
 const ctrl = require('../Modules/Agents/computersController');
 const work = require('../Modules/Agents/computerWorkController');
+const outsideWords = require('../Modules/Agents/outsideWords');
 const expressRequest = require('./fixtures/expressRequest');
 
 const CID = '6f00000000000000000000c1';
@@ -129,6 +130,26 @@ describe('POST /api/v2/agents/:agentId/talks — a free helper talks as itself',
         await state(run._id, { state: 'done', result: 'I check texts.' });
         expect((await turnFrom(run._id, { from: 'agent', text: 'I check texts.' })).code).toBe(200);
         expect(runRow(run._id).talk.map((turn) => turn.text)).toEqual(WORDS.map((turn) => turn.text));
+    });
+
+    it('still asks first after a message before it read words from outside, as long as the conversation goes on', async () => {
+        const say = async () => runRow((await talk(HELPER)).body.data.run._id);
+        const answered = (run) => state(run._id, { state: 'done', result: 'You have one new mail.' });
+        const first = await say();
+        expect(outsideWords.whyHeld(first)).toBe('');
+        first.connectorReads = [{ slot: 's1', connector: 'mail', connectionId: 'box-1', state: 'applied' }];
+        await answered(first);
+
+        const second = await say();
+        expect(second.taintSources).toEqual([expect.objectContaining({ kind: 'connector', ref: 'mail:box-1' })]);
+        expect(outsideWords.whyHeld(second)).toBe(outsideWords.READ_AN_APP);
+        await answered(second);
+        const third = await say();
+        expect(outsideWords.whyHeld(third)).toBe(outsideWords.READ_AN_APP);
+        await answered(third);
+
+        [first, second, third].forEach((run) => { run.finishedAt = new Date(Date.now() - 60 * 60 * 1000); });
+        expect(await say()).not.toHaveProperty('tainted');
     });
 
     it('is not a job the PC picks up from its waiting list', async () => {

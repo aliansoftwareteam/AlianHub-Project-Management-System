@@ -42,6 +42,7 @@ const connectorTools = require('../Modules/Connectors/tools');
 const { heldByChoice, heldForGuests } = require('../Modules/Mcp/choiceGate');
 const propose = require('../Modules/Mcp/propose');
 const { relay } = require('../socket/controller/agentSocket');
+const expressRequest = require('./fixtures/expressRequest');
 
 const CID = '6f00000000000000000000c1';
 const ANNA = '6f0000000000000000000003';
@@ -63,7 +64,7 @@ const res = () => {
     r.set = (k, v) => { r.headers[k] = v; return r; };
     return r;
 };
-const req = (uid, over = {}) => ({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
+const req = (uid, over = {}) => expressRequest({ headers: { companyid: CID }, aud: CID, params: {}, query: {}, body: {}, uid, sessionId: SESSION, ...over });
 const call = async (handler, request) => { const r = res(); await handler(request, r); return r; };
 const agentRow = (id) => mockDb.store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === id);
 const proposalRows = () => mockDb.store[SCHEMA_TYPE.AGENT_PROPOSALS] || [];
@@ -269,6 +270,15 @@ describe('a comment where a guest can read always asks', () => {
         expect(await guestReach.guestCanReadTask(CID, TASK_ID)).toBe(false);
     });
 
+    it('takes a guest as able to read it once the workspace has more guests than it asks one by one', async () => {
+        mockDb.store[SCHEMA_TYPE.PROJECTS][0].isPrivateSpace = true;
+        const guest = (i) => mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId: `6f00000000000000000${String(10000 + i)}`, roleType: 0, status: 2, isDelete: false });
+        for (let i = 0; i < 200; i += 1) guest(i);
+        expect(await guestReach.guestCanReadTask(CID, TASK_ID)).toBe(false);
+        guest(200);
+        expect(await guestReach.guestCanReadTask(CID, TASK_ID)).toBe(true);
+    });
+
     it('files the job\'s result as a question instead of posting it', async () => {
         seedGuest();
         const run = await takenRun();
@@ -289,6 +299,34 @@ describe('a comment where a guest can read always asks', () => {
         expect(await heldForGuests(pass, 'task.comment', { taskId: TASK_ID })).toBe(guestReach.REASON);
         expect(await heldForGuests(pass, 'task.update', { taskId: TASK_ID })).toBe('');
         expect(await heldForGuests({ companyId: CID, token: { _id: 't' } }, 'task.comment', { taskId: TASK_ID })).toBe('');
+    });
+});
+
+describe('a job that read words from outside the workspace', () => {
+    const passes = (run) => call(ctrl.runPasses, req(ANNA, { params: { id: String(run._id) }, body: { computerId: pcA } }));
+    const taskRow = () => mockDb.store[SCHEMA_TYPE.TASKS].find((row) => String(row._id) === TASK_ID);
+    const runRow = (run) => mockDb.store[SCHEMA_TYPE.AGENT_RUNS].find((row) => String(row._id) === String(run._id));
+
+    it.each([
+        ['its task came by email', () => { taskRow().origin = { kind: 'email', ref: 'message-1' }; }, /an email, a form or a guest's words/],
+        ['it read a connected app', (run) => { runRow(run).connectorReads = [{ slot: 's1', state: 'applied' }]; }, /read a connected app/],
+    ])('asks before its answer goes on the task when %s, though comments are "By itself"', async (_why, arrive, reason) => {
+        agentRow(WRITER).actionChoices = { comment: 'self' };
+        const run = await takenRun();
+        arrive(run);
+        expect((await passes(run)).code).toBe(200);
+        expect((await finish(run)).body.data.comment).toMatchObject({ posted: false, proposed: true, reason: expect.stringMatching(reason) });
+        expect(mockPosted).toEqual([]);
+        expect(proposalRows()).toHaveLength(1);
+    });
+
+    it('and keeps its answer off the task when the person said "Never"', async () => {
+        agentRow(WRITER).actionChoices = { comment: 'never' };
+        taskRow().origin = { kind: 'email', ref: 'message-1' };
+        const run = await takenRun();
+        await passes(run);
+        expect((await finish(run)).body.data.comment).toMatchObject({ posted: false, reason: expect.stringMatching(/Never/) });
+        expect(proposalRows()).toEqual([]);
     });
 });
 

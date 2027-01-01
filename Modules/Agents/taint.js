@@ -23,7 +23,7 @@ const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries'
 // `passages` on the context itself; and a generic skill that declares an external
 // read (EXTERNAL_READS) is marked from the url it read even if it attached nothing.
 
-const KINDS = Object.freeze({ FETCH: 'fetch', EMAIL: 'email', FORM: 'form', WEBHOOK: 'webhook', FILE: 'file', PASSAGE: 'passage', CLIENT: 'client', INSTRUCTION: 'instruction', CONNECTOR: 'connector' });
+const KINDS = Object.freeze({ FETCH: 'fetch', EMAIL: 'email', FORM: 'form', WEBHOOK: 'webhook', FILE: 'file', PASSAGE: 'passage', CLIENT: 'client', INSTRUCTION: 'instruction', CONNECTOR: 'connector', GUEST: 'guest' });
 const KIND_LIST = Object.freeze(Object.values(KINDS));
 const ORIGIN = Object.freeze({ MEMBER: 'member', AGENT: 'agent', EXTERNAL: 'external' });
 const TASK_ORIGIN_KINDS = Object.freeze([KINDS.EMAIL, KINDS.FORM, KINDS.WEBHOOK]);
@@ -163,9 +163,9 @@ const targetProjectOf = async (companyId, taskId) => {
 
 /* Writes the taint onto the run row and returns the run as it now reads. A
  * source already on the run is not written again. */
-const mark = async (companyId, run, sources) => {
+const mark = async (companyId, run, sources, { always = false } = {}) => {
     const added = (sources || []).filter(Boolean);
-    if (!enabled() || !added.length) return run;
+    if (!(always || enabled()) || !added.length) return run;
     const merged = merge(sourcesOf(run), added);
     if (isTainted(run) && merged.length === sourcesOf(run).length) return run;
     const updated = await require('./runs').patch(companyId, run._id, { tainted: true, taintSources: merged });

@@ -10,16 +10,18 @@ const GUESTS_READ = 200;
 const REASON = 'a guest can read this task, so a comment on it always waits for the person\'s yes';
 
 /* Whether a guest of the workspace can open the task's project (Agents/scope decides, as for anyone). When it cannot be
- * told, the answer is yes: asking once too often is safe, posting where a guest reads without a yes is not. */
+ * told, or the guests are too many to ask for each, the answer is yes: asking once too often is safe, posting where a
+ * guest reads without a yes is not. */
 const guestCanReadTask = async (companyId, taskId) => {
     if (!OBJECT_ID.test(String(taskId || ''))) return false;
     try {
         const guests = await MongoDbCrudOpration(companyId, {
-            type: SCHEMA_TYPE.COMPANY_USERS, data: [{ roleType: ROLE_GUEST, ...ACTIVE_SEAT }, { userId: 1 }, { limit: GUESTS_READ }],
+            type: SCHEMA_TYPE.COMPANY_USERS, data: [{ roleType: ROLE_GUEST, ...ACTIVE_SEAT }, { userId: 1 }, { limit: GUESTS_READ + 1 }],
         }, 'find');
         if (!guests || !guests.length) return false;
         const task = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.TASKS, data: [{ _id: new mongoose.Types.ObjectId(String(taskId)) }, { ProjectID: 1 }] }, 'findOne');
         if (!task || !task.ProjectID) return false;
+        if (guests.length > GUESTS_READ) return true;
         const { visibleProjectIds } = require('./scope');
         const projectId = String(task.ProjectID);
         for (const guest of guests) {

@@ -14,6 +14,7 @@ const { heldForApproval, describedFor } = require('./taintHold');
 const { heldByChoice, heldForGuests } = require('./choiceGate');
 const projectPolicy = require('../Agents/projectPolicy');
 const taskReads = require('../Agents/taskReads');
+const outsideWords = require('../Agents/outsideWords');
 const visibility = require('./visibility');
 const v2 = require('./v2Flag');
 const cursor = require('./cursor');
@@ -52,6 +53,7 @@ const taskFilter = (ctx, vis, narrowTo, extra = {}) => ({
 const taskTarget = (args) => ({ taskId: str(args.taskId, 40) });
 
 const shown = async (ctx, rows) => {
+    await outsideWords.shownTo(ctx, { taskIds: rows.map((row) => row._id) });
     await taskReads.sawRows(ctx.companyId, ctx.actor, rows).catch((e) => logger.error(`[mcp] the reads of a task list were not kept: ${e.message}`));
     return rows;
 };
@@ -241,6 +243,7 @@ const TOOLS = [
                 type: SCHEMA_TYPE.PAGES, data: [{ _id, deletedStatusKey: { $ne: 1 } }],
             }, 'findOne');
             if (!page || !vis.allowsPage(page)) return { error: 'That doc was not found. Ask the person which doc they mean.' };
+            await outsideWords.shownTo(ctx, { pageIds: [page._id] });
             const out = {
                 pageId: String(page._id),
                 title: page.title || '',

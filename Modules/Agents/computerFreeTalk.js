@@ -6,6 +6,7 @@ const telemetry = require('../../Config/telemetry');
 const runs = require('./runs');
 const computerRuns = require('./computerRuns');
 const { FROM } = require('./computerTalk');
+const outsideWords = require('./outsideWords');
 
 // A free helper's own short conversation with the person on their PC: a run of that agent alone, taken by
 // the PC at once, so the PC gets that agent's own pass and nothing more. Its words are the turns of its `talk` and
@@ -15,6 +16,8 @@ const TRIGGER = computerRuns.TALK;
 const TEXT_MAX = 4000;
 const AUDIT_KEY = 'agent.talk_started';
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
+// The PC answers a message within five minutes of the last answer in the same conversation.
+const SAME_TALK_MS = 10 * 60 * 1000;
 const { STATUS } = runs;
 
 const REFUSAL = Object.freeze({
@@ -37,6 +40,14 @@ const busyRuns = async (companyId, agentId) => (await MongoDbCrudOpration(compan
     data: [{ status: STATUS.RUNNING, runsOn: runs.RUNS_ON.COMPUTER, $or: [{ agentId: String(agentId) }, { helperIds: String(agentId) }] }, '_id'],
 }, 'find')) || [];
 
+const messageBefore = async (companyId, agentId, computerId, now) => ((await MongoDbCrudOpration(companyId, {
+    type: SCHEMA_TYPE.AGENT_RUNS,
+    data: [
+        { trigger: TRIGGER, agentId: String(agentId), computerId: String(computerId), finishedAt: { $gte: new Date(now.getTime() - SAME_TALK_MS) } },
+        'connectorReads tainted taintSources', { sort: { finishedAt: -1 }, limit: 1 },
+    ],
+}, 'find')) || [])[0];
+
 const insertTalk = async (companyId, { agent, ownerId, computerId, words, now }) => {
     const pinned = await require('./revisions').pinFor(companyId, agent, null);
     return MongoDbCrudOpration(companyId, {
@@ -49,6 +60,7 @@ const insertTalk = async (companyId, { agent, ownerId, computerId, words, now })
             talk: [{ from: FROM.PERSON, agentId: String(agent._id), agentName: agent.name || '', text: words, at: now }],
             actions: [], proposals: [], refusals: 0, decisions: [], notifyMe: false,
             agentRevision: pinned.agentRevision, skillRevision: pinned.skillRevision,
+            ...outsideWords.carriedFrom(await messageBefore(companyId, agent._id, computerId, now)),
             traceId: telemetry.traceIdNow() || telemetry.newTraceId(),
         },
     }, 'save');

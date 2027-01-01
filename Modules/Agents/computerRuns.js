@@ -271,6 +271,8 @@ const passes = async (companyId, { ownerId, runId, computerId, sessionId, now = 
     if (held) return refusedBy(held);
     const agent = await runs.getAgent(companyId, mine.run.agentId);
     if (!agent) return { error: 'The run\'s agent was deleted.', status: 409 };
+    // The PC names the task in its first message to the agent, before the agent reads anything.
+    if (mine.run.taskId) await require('./outsideWords').noted(companyId, mine.run._id, { taskIds: [mine.run.taskId] });
     const helpers = await helpersOf(companyId, mine.run, mine.computerId, ownerId);
     const rules = await require('./masterRules').read(companyId);
     const minted = await runPasses.mint(companyId, {
