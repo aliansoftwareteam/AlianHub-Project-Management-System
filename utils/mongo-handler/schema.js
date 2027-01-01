@@ -1578,7 +1578,7 @@ const schema = {
         changes: { type: Array, default: [], required: false },
         // pending | applying | approved | edited | declined | undone | failed | superseded
         status: { type: String, default: 'pending', required: true },
-        // The PC whose job filed it (Agents/computerQuestions.js), and whether approving it can be undone (PRD 11.6).
+        // The PC whose job filed it (Agents/computerQuestions.js), and whether approving it can be undone.
         computerId: { type: String, required: false },
         undoable: { type: Boolean, required: false },
         // "Change it": the person's words sent back to the agent when this version was superseded.

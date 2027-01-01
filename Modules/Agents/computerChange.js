@@ -4,7 +4,7 @@ const telemetry = require('../../Config/telemetry');
 const runs = require('./runs');
 const computerRuns = require('./computerRuns');
 
-// "Change it" after the job that asked has ended (PRD 11.2): a short new job for the agent that asked, on the PC that
+// "Change it" after the job that asked has ended: a short new job for the agent that asked, on the PC that
 // ran the first one, with the first request and the person's words. It waits in the queue like any other job.
 
 const TRIGGER = computerRuns.CHANGE;

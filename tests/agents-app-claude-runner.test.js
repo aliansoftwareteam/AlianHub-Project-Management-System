@@ -37,7 +37,7 @@ const start = (overrides = {}) => {
 };
 
 describe('the command line', () => {
-    it('is the PRD command, with the pass named but never written', () => {
+    it('starts Claude Code with these arguments alone, with the pass named but never written', () => {
         const args = buildArgs({ root: ROOT, mcpUrl: 'http://h/mcp', runtime: 'node', hookFile: 'hook.js' });
         expect(args.slice(0, 7)).toEqual(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--forward-subagent-text']);
         expect(args[args.indexOf('--tools') + 1]).toBe('Read,Glob,Grep,Edit,Write,Agent');

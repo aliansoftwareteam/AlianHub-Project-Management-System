@@ -2,9 +2,9 @@ const registry = require('./registry');
 const registryGroups = require('./registryGroups');
 const connectorTools = require('../Connectors/tools');
 
-// What a person lets one of their agents do, kind by kind (PRD F12). A choice only narrows: "self" leaves the agent to
+// What a person lets one of their agents do, kind by kind. A choice only narrows: "self" leaves the agent to
 // today's rules (policy.decide, the registry, the person's own rights), "ask" files the change for a yes, "never" refuses.
-// Until its owner chooses, an agent on a PC has the careful starting choices (PRD 7.3), and an agent on AlianHub's server
+// Until its owner chooses, an agent on a PC has the careful starting choices, and an agent on AlianHub's server
 // has none: today's rules alone decide for it, its autonomy level among them.
 
 const KIND = Object.freeze({
@@ -53,7 +53,7 @@ const kindOf = (action) => {
 
 const hasChoices = (agent) => Boolean(agent && agent.actionChoices && typeof agent.actionChoices === 'object');
 
-/* Reads start by themselves, or a new agent could not open the task it was given; every change starts at "ask" (PRD 7.3). */
+/* Reads start by themselves, or a new agent could not open the task it was given; every change starts at "ask". */
 const startingChoices = () => Object.fromEntries(CHANGEABLE.map((kind) => [kind, READ_KINDS.includes(kind) ? CHOICE.SELF : CHOICE.ASK]));
 
 // runs.RUNS_ON.COMPUTER: requiring ./runs here would load the whole run machinery for every choice.

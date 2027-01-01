@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 
-// The jobs a person's own agent did on their PC, as read-only threads in their conversation with that agent (PRD 10.5).
+// The jobs a person's own agent did on their PC, as read-only threads in their conversation with that agent.
 // A job's talk is its owner's alone: the agent must be the caller's own, so a shared agent's jobs list nothing.
 
 const LIST_MAX = 50;

@@ -3,7 +3,7 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const agentConnectors = require('./agentConnectors');
 
-// The apps a person's agents on their PC may use (PRD F18): every app the workspace offers on its Connectors screen,
+// The apps a person's agents on their PC may use: every app the workspace offers on its Connectors screen,
 // connected or not. Each is reached through this server on its person's own connection; switching one for an agent is
 // the agent's connector ticks, saved through PUT /api/v2/agents/:id.
 

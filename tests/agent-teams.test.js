@@ -1,4 +1,4 @@
-/* AlianHub Agents, server half (PRD F7, F14): teams of a lead and helpers on the owner's PC, the suggestion
+/* AlianHub Agents, server half: teams of a lead and helpers on the owner's PC, the suggestion
  * that saves nothing, a team's job as one run with a pass per agent, and jobs that wait. */
 process.env.STORAGE_TYPE = 'server';
 jest.setTimeout(30000);

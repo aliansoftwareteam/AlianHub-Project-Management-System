@@ -2,7 +2,7 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const runPasses = require('./runPasses');
 
-// The person's conversation with the team of a job on their PC (PRD 10.5): each turn the app posts is kept on the run,
+// The person's conversation with the team of a job on their PC: each turn the app posts is kept on the run,
 // and only the run's owner reads it back. Everyone else, a workspace owner or admin too, gets not found.
 
 const FROM = Object.freeze({ PERSON: 'person', AGENT: 'agent' });

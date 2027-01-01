@@ -6,7 +6,7 @@ const telemetry = require('../../Config/telemetry');
 const runs = require('./runs');
 const computerRuns = require('./computerRuns');
 
-// A free helper's own short conversation with the person on their PC (PRD 10.2): a run of that agent alone, taken by
+// A free helper's own short conversation with the person on their PC: a run of that agent alone, taken by
 // the PC at once, so the PC gets that agent's own pass and nothing more. Its answer stays on the run, never on a task.
 
 const TRIGGER = computerRuns.TALK;

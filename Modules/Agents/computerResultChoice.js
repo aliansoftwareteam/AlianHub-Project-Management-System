@@ -6,7 +6,7 @@ const COMMENT = 'task.comment';
 
 /* What the person's choice for comments, held to the workspace's master rules, makes of a PC run's result: null to post
  * it, else the answer for the PC. "Ask me" files the comment for their yes in the Inbox; "Never" keeps it on the run.
- * Where a guest can read the task, "By itself" asks too (PRD 11.5). */
+ * Where a guest can read the task, "By itself" asks too. */
 const heldResult = async (companyId, { run, agent, body }) => {
     const chosen = actionChoices.choiceFor(agent, COMMENT, (await masterRules.read(companyId)).limits);
     if (chosen.choice === actionChoices.CHOICE.NEVER) return { posted: false, reason: chosen.reason };

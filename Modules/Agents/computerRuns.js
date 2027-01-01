@@ -148,7 +148,7 @@ const jobViewOf = async (companyId, run, extra = {}, read = new Map()) => {
 
 const BUSY = Object.freeze({ TEAM: 'team', AGENT: 'agent' });
 
-/* A team works one job at a time, and an agent is in one team's job at a time (PRD 7.1). Two jobs of agents working
+/* A team works one job at a time, and an agent is in one team's job at a time. Two jobs of agents working
  * alone may still run side by side, as before teams. Answers why the run has to wait, or null. */
 const busyWith = async (companyId, run) => {
     const ids = runPasses.agentsOfRun(run);

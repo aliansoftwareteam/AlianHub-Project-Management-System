@@ -222,7 +222,7 @@ describe('POST /runs/:id/passes', () => {
     });
 });
 
-describe('a workspace that switched personal accounts or AI off (PRD 2.4)', () => {
+describe('a workspace that switched personal accounts or AI off', () => {
     const { dbCollections } = require('../Config/collections');
     const aiSwitch = require('../Modules/AICore/aiSwitch');
     const setWorkspace = (row) => {

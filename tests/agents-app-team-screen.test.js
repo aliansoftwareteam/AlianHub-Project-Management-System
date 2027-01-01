@@ -33,7 +33,7 @@ describe('the team screen: agents, lines and the step bar', () => {
         ]);
     });
 
-    it('turns each kind of step into the mood and line of the PRD table', () => {
+    it('turns each kind of step into its mood and its line', () => {
         const team = TeamView.createTeam(roster);
         const out = TeamView.applyStep(team, step('lead', KIND.HELPER_STARTS, { helper: 'researcher', text: 'Find what the client means. Then more.' }));
         expect(out.flow).toEqual({ helper: 'researcher', way: 'out' });

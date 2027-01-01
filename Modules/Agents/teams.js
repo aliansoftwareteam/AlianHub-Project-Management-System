@@ -7,7 +7,7 @@ const runs = require('./runs');
 const abilities = require('./agentAbilities');
 const readyTeams = require('./readyTeams');
 
-// A team (PRD F7): one lead and one to five helpers, every one an agent that runs on its owner's computer. A job for
+// A team: one lead and one to five helpers, every one an agent that runs on its owner's computer. A job for
 // the team is one run of the lead; each helper works in it with its own pass and its own rights.
 
 const NOTE = 'teams.changed';

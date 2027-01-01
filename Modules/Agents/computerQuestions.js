@@ -3,7 +3,7 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const logger = require('../../Config/loggerConfig');
 
-// What needs the person, as AlianHub Agents on their PC shows it (PRD F11): the open proposals of their computer runs,
+// What needs the person, as AlianHub Agents on their PC shows it: the open proposals of their computer runs,
 // "Change it", and a note to the run owner's sockets whenever one of them changes, so the app and the Inbox agree.
 
 const NOTE = Object.freeze({ CHANGED: 'proposal.changed', CHANGE: 'proposal.change' });

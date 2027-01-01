@@ -6,7 +6,7 @@ const { removeCache } = require('../../utils/commonFunctions');
 const socketEmitter = require('../../event/socketEventEmitter');
 const logger = require('../../Config/loggerConfig');
 
-// Three missed signs of life (the app sends one every 30 s); PRD 2.2 asks for "off" within 2 minutes.
+// Three missed signs of life: the app sends one every 30 s, so a computer shows as off within 2 minutes.
 const ONLINE_MS = 90 * 1000;
 const NAME_MAX = 80;
 const RENAME_MAX = 60;

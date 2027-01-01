@@ -105,7 +105,7 @@ const emit = (companyId, proposal) => {
     return require('./computerQuestions').tellRunOwner(companyId, proposal);
 };
 
-/* Whether approving can be taken back (PRD 11.6): AlianHub's own reversible changes can; anything sent to a connected app cannot. */
+/* Whether approving can be taken back: AlianHub's own reversible changes can; anything sent to a connected app cannot. */
 const undoableOf = (changes) => {
     const list = Array.isArray(changes) ? changes : [];
     if (!list.length || connectorWrites.hasWrite(list)) return false;
@@ -502,7 +502,7 @@ const decline = async (companyId, id, { decider, ip, reason }) => {
     return { proposal: updated };
 };
 
-/* "Change it" (PRD 11.2): the person's words go back to the agent, which files a new version as a new proposal; this one
+/* "Change it": the person's words go back to the agent, which files a new version as a new proposal; this one
  * is closed so it can never be approved. Only a waiting proposal is closed; one already decided answers 409. */
 const supersede = async (companyId, id, { decider, words, ip }) => {
     const p = await get(companyId, id);

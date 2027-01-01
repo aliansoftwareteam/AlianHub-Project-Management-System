@@ -7,7 +7,7 @@ const agentApproval = require('./agentApproval');
 const runs = require('./runs');
 const abilities = require('./agentAbilities');
 
-// The agents a person's PC offers (PRD F6): each set to run on a computer that the person may use, with this PC's own
+// The agents a person's PC offers: each set to run on a computer that the person may use, with this PC's own
 // switch. The person's own agents start on; one shared with them stays off until they say yes.
 
 const NOTE = 'agents.changed';
