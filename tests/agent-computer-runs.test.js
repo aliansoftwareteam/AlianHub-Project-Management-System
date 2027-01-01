@@ -632,6 +632,29 @@ describe('removing a PC', () => {
         await computers.remove(CID, { id: pcA, caller: { uid: ANNA, privileged: false } });
         expect(notes('computer.removed')).toEqual([expect.objectContaining({ data: expect.objectContaining({ userId: ANNA, computerId: pcA }) })]);
     });
+
+    it('stops the job it was working on, and the job\'s pass is refused from then on', async () => {
+        const run = await queueRun();
+        await take(run._id, pcA);
+        const [{ token }] = (await passes(run._id)).body.data.passes;
+        expect((await apiTokens.resolveToken(CID, token)).token).toBeTruthy();
+
+        const out = await computers.remove(CID, { id: pcA, caller: { uid: ANNA, privileged: false } });
+
+        expect(out.stoppedRunIds).toEqual([String(run._id)]);
+        expect(runRows()[0]).toMatchObject({ status: 'stopped', outcome: computers.REMOVED_OUTCOME });
+        expect(runRows()[0].finishedAt).toBeInstanceOf(Date);
+        expect(tokenRows().filter((row) => row.active)).toEqual([]);
+        expect((await apiTokens.resolveToken(CID, token)).token).toBeNull();
+    });
+
+    it('leaves a job on another PC of the same person running', async () => {
+        const run = await queueRun();
+        await take(run._id, pcB);
+        const out = await computers.remove(CID, { id: pcA, caller: { uid: ANNA, privileged: false } });
+        expect(out).toMatchObject({ stoppedRunIds: [], skippedRunIds: [] });
+        expect(runRows()[0]).toMatchObject({ status: 'running', computerId: pcB });
+    });
 });
 
 describe('the socket notes', () => {

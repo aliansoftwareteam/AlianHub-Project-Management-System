@@ -4027,7 +4027,7 @@ export default {
         computers_version: "app {version}",
         computers_remove: "Remove",
         computers_remove_named: "Remove {name}",
-        computers_remove_confirm: "Remove {name}? It is signed out of AlianHub Agents and gets no more jobs. Waiting jobs stay queued for your other computers, except a \"Change it\" job waiting for {name}, which is ended. A job {name} had already started cannot go on from it; stop it from the agent's runs if it still shows as running.",
+        computers_remove_confirm: "Remove {name}? It is signed out of AlianHub Agents and gets no more jobs. A job it is working on stops. Waiting jobs stay queued for your other computers, except a \"Change it\" job waiting for {name}, which ends.",
         computers_removed: "{name} was removed.",
         computers_remove_failed: "The computer could not be removed.",
         computers_load_failed: "Your computers could not be loaded.",

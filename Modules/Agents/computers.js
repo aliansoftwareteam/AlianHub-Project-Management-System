@@ -108,24 +108,30 @@ const endSession = async (ownerId, sessionId) => {
     removeCache(`session:${ownerId}:${sessionId}:`, true);
 };
 
-/* `caller` is { uid, privileged }: the owner removes their own PC, a workspace owner or admin anyone's. Someone
- * else's PC answers as not found, so a member learns nothing about another's computers. */
-/* A queued job pinned to this PC (a "Change it" job) could never be taken by another one, so it ends with the PC. */
-const PINNED_OUTCOME = 'computer_removed';
-const endPinnedJobs = async (companyId, computerId) => {
+const REMOVED_OUTCOME = 'its computer was removed from AlianHub';
+
+/* What a removed PC leaves behind: the job it works on, whose passes end with it, and a queued job no other PC may take
+ * (a "Change it" job). Left open, they would keep their agent or team busy for good. */
+const endJobsOf = async (companyId, computerId) => {
     const runs = require('./runs');
-    const pinned = await MongoDbCrudOpration(companyId, {
-        type: SCHEMA_TYPE.AGENT_RUNS, data: [{ forComputerId: String(computerId), status: runs.STATUS.QUEUED }, '_id'],
+    const { RUNNING, QUEUED, STOPPED, SKIPPED } = runs.STATUS;
+    const id = String(computerId);
+    const left = await MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.AGENT_RUNS,
+        data: [{ runsOn: runs.RUNS_ON.COMPUTER, $or: [{ computerId: id, status: RUNNING }, { forComputerId: id, status: QUEUED }] }, '_id status'],
     }, 'find');
-    const ended = [];
-    for (const row of pinned || []) {
+    const ended = { [STOPPED]: [], [SKIPPED]: [] };
+    for (const row of left || []) {
+        const status = row.status === RUNNING ? STOPPED : SKIPPED;
         // eslint-disable-next-line no-await-in-loop
-        const run = await runs.finish(companyId, row._id, { status: runs.STATUS.SKIPPED, outcome: PINNED_OUTCOME, onlyIf: runs.STATUS.QUEUED });
-        if (run) ended.push(String(row._id));
+        const run = await runs.finish(companyId, row._id, { status, outcome: REMOVED_OUTCOME, onlyIf: row.status });
+        if (run) ended[status].push(String(row._id));
     }
-    return ended;
+    return { stoppedRunIds: ended[STOPPED], skippedRunIds: ended[SKIPPED] };
 };
 
+/* `caller` is { uid, privileged }: the owner removes their own PC, a workspace owner or admin anyone's. Someone
+ * else's PC answers as not found, so a member learns nothing about another's computers. */
 const remove = async (companyId, { id, caller, now = new Date() }) => {
     if (!OBJECT_ID.test(String(id || ''))) return { error: REFUSAL.NOT_FOUND, status: 404 };
     const row = await query(companyId, [{ _id: oid(id) }], 'findOne');
@@ -137,11 +143,11 @@ const remove = async (companyId, { id, caller, now = new Date() }) => {
     tell(companyId, removed);
     const computerRuns = require('./computerRuns');
     computerRuns.tellOwner(companyId, removed.ownerId, computerRuns.NOTE.REMOVED, { computerId: String(removed._id) });
-    const skipped = await endPinnedJobs(companyId, removed._id).catch((e) => {
-        logger.error(`[agent-computers] ${removed._id}: its pinned jobs were not ended: ${e.message}`);
-        return [];
+    const ended = await endJobsOf(companyId, removed._id).catch((e) => {
+        logger.error(`[agent-computers] ${removed._id}: its jobs were not ended: ${e.message}`);
+        return { stoppedRunIds: [], skippedRunIds: [] };
     });
-    return { computer: { _id: String(removed._id), removedAt: removed.removedAt }, skippedRunIds: skipped };
+    return { computer: { _id: String(removed._id), removedAt: removed.removedAt }, ...ended };
 };
 
-module.exports = { PINNED_OUTCOME, ONLINE_MS, COMPUTER, REFUSAL, RENAME_MAX, register, list, alive, rename, remove, viewOf };
+module.exports = { REMOVED_OUTCOME, ONLINE_MS, COMPUTER, REFUSAL, RENAME_MAX, register, list, alive, rename, remove, viewOf };

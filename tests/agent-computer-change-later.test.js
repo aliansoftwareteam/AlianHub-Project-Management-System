@@ -157,7 +157,7 @@ describe('"Change it" after the job has ended', () => {
         const other = (await runs.start(CID, { agent: agentRow(WRITER), taskId: null, projectId: PROJECT, trigger: 'manual', startedBy: ANNA })).run;
         const out = await computers.remove(CID, { id: pcA, caller: { uid: ANNA, privileged: false } });
         expect(out.skippedRunIds).toEqual([runId]);
-        expect(runRow(runId)).toMatchObject({ status: 'skipped', outcome: computers.PINNED_OUTCOME });
+        expect(runRow(runId)).toMatchObject({ status: 'skipped', outcome: computers.REMOVED_OUTCOME });
         expect(runRow(runId).finishedAt).toBeTruthy();
         expect(runRow(String(other._id)).status).toBe('queued');
         expect((await waitingOn(pcB)).body.data.runs.map((r) => r._id)).toEqual([String(other._id)]);
