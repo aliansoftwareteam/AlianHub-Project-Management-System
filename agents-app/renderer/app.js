@@ -1021,10 +1021,7 @@
       return say(message, deduplicated ? 'teams.give.already' : 'teams.give.given', { name: team.name || '' });
     }
     putBack(field, words);
-    const { code } = given;
-    if (['awaiting_approval', 'text', 'only_its_owner'].includes(code)) return say(message, `teams.give.${code}`);
-    if (WaitView.heldWords(code)) return say(message, WaitView.heldWords(code));
-    return say(message, given.outcome === 'taken' || given.outcome === 'refused' ? 'teams.give.refused' : 'teams.give.failed');
+    return say(message, WaitView.giveWords(given.code) || (given.outcome === 'taken' || given.outcome === 'refused' ? 'teams.give.refused' : 'teams.give.failed'));
   };
 
   /* The team at work, painted from reported steps only. */

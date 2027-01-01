@@ -1,6 +1,6 @@
 const strings = require('../../locales/en.json');
 const TeamView = require('../../renderer/teamView');
-const { heldWords } = require('../../renderer/waitView');
+const { giveWords } = require('../../renderer/waitView');
 const { KIND } = require('../claude/parser');
 const { createConversations } = require('./conversations');
 
@@ -44,6 +44,12 @@ const sameNote = (text, note) => Boolean(note) && String(text || '').trim().slic
 const runIdOf = (given) => {
   const run = given && given.data && given.data.run;
   return run ? String(run._id || run.id || '') || null : null;
+};
+
+/* Claude Code may start helpers of its own, which are in no roster and have only a technical name. */
+const nameIn = (team, key, words = strings) => {
+  const member = ((team && team.roster) || []).find((m) => m.key === key);
+  return (member && member.name) || lookup(words, key === 'lead' ? 'talk.lead' : 'team.extraHelper');
 };
 
 const clipTurn = (text) => {
@@ -165,7 +171,7 @@ const createTalk = ({
     if (status.paused) return t('talk.app.allPaused');
     if (!team) return t('talk.app.nobody');
     if (status.phase === 'resting') return t('talk.app.resting');
-    const view = TeamView.createTeam(team.roster || []);
+    const view = TeamView.createTeam(team.roster || [], { helperName: t('team.extraHelper') });
     ((jobs.steps() || {}).steps || []).forEach((step) => TeamView.applyStep(view, step));
     return [...view.agents.values()].map((agent) => t('talk.app.everyoneLine', { name: agent.name, line: lineWords(agent.line) })).join('\n');
   };
@@ -259,10 +265,10 @@ const createTalk = ({
         if (ok) markGiven(key, person, runIdOf(given));
         else delete person.gives;
         conversations.touch();
-        const held = heldWords(given && given.code);
-        app(key, ok ? 'talk.app.given' : held || 'talk.app.giveFailed');
+        const why = giveWords(given && given.code);
+        app(key, ok ? 'talk.app.given' : why || 'talk.app.giveFailed');
         changed(key);
-        return { outcome: ok ? 'given' : 'failed', ...(held ? { key: held } : {}) };
+        return { outcome: ok ? 'given' : 'failed', ...(why ? { key: why } : {}) };
       }
       app(key, 'talk.app.noJob');
       changed(key);
@@ -312,7 +318,7 @@ const createTalk = ({
     const taskId = closeUp ? closeUp.taskIdOf(key) : null;
     const talkKey = jobKey();
     if (!member || member.role === 'lead' || !taskId || !jobs.stopTask(taskId)) {
-      app(talkKey, 'talk.app.stopFailed', { name: (member && member.name) || key });
+      app(talkKey, 'talk.app.stopFailed', { name: nameIn(jobs.status().team, key, words) });
       changed(talkKey);
       return { outcome: 'failed' };
     }
@@ -332,7 +338,7 @@ const createTalk = ({
     if (!event || event.type !== 'step' || event.kind !== KIND.TALKING || !event.text) return;
     const member = event.agent === 'lead' || !event.agent ? leadOf() : memberByKey(event.agent);
     const key = jobKey();
-    const entry = add(key, { from: 'agent', agentKey: event.agent || 'lead', agentName: (member && member.name) || event.agent || '', text: String(event.text) });
+    const entry = add(key, { from: 'agent', agentKey: event.agent || 'lead', agentName: nameIn(jobs.status().team, event.agent || 'lead', words), text: String(event.text) });
     if (awaiting && (event.agent || 'lead') === 'lead') {
       entry.reply = true;
       awaiting = null;
@@ -386,4 +392,4 @@ const createTalk = ({
   return { send, quick, relay, stopAgent, step, snapshot, memoryFor, clear, prune, flush: () => conversations.flush(), freeSettled };
 };
 
-module.exports = { TEXT_MAX, MEMORY_TURNS, MEMORY_TURN_MAX, MEMORY_MAX, commandOf, askTeamId, createTalk };
+module.exports = { TEXT_MAX, MEMORY_TURNS, MEMORY_TURN_MAX, MEMORY_MAX, commandOf, askTeamId, nameIn, createTalk };

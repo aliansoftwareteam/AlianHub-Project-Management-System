@@ -427,7 +427,7 @@
     "lineResting": "Resting",
     "lineReady": "Ready for a job",
     "lineWaitsForTeam": "A new job waits until the one before is done",
-    "lineWaitsForAgent": "A new job waits: one of its agents is busy in another team",
+    "lineWaitsForAgent": "A new job waits: one of its agents is busy with another job",
     "lineJobs": "{count} jobs open",
     "lineOneJob": "One job open",
     "open": "{name}: {line}. Open the team",

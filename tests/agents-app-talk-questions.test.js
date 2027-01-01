@@ -143,6 +143,35 @@ describe('talking to the team', () => {
         expect(giveTeamJob).toHaveBeenCalledWith(TEAM, 'Plan the coupon field');
     });
 
+    it.each(['only_its_owner', 'awaiting_approval', 'text'])('says why AlianHub gives the team no job (%s)', async (code) => {
+        const jobs = fakeJobs();
+        jobs.state = { phase: 'idle', runId: null, paused: false, team: null };
+        const talk = createTalk({ jobs, api: fakeTalkApi(), giveTeamJob: async () => ({ outcome: 'refused', code }) });
+        expect(await talk.send({ to: 'lead', text: 'Plan the coupon field', teamId: TEAM })).toEqual({ outcome: 'failed', key: `teams.give.${code}` });
+        expect(talk.snapshot().entries.pop().text).toBe(strings.teams.give[code]);
+    });
+
+    it('calls a helper Claude Code started itself an extra helper, never by its technical name', async () => {
+        const OWN_HELPER = 'general-purpose';
+        const jobs = fakeJobs({ steps: [step('lead', KIND.HELPER_STARTS, { helper: OWN_HELPER, text: 'Look it up' })] });
+        const talk = createTalk({ jobs, api: fakeTalkApi() });
+        const last = () => talk.snapshot().entries.pop();
+        await talk.quick('everyone');
+        expect(last().text.split('\n')).toEqual(['Lead: Giving Extra helper a part', expect.stringMatching(/^Scout: /), expect.stringMatching(/^Extra helper: /)]);
+        talk.step(step(OWN_HELPER, KIND.TALKING, { text: 'Found it.' }), RUN);
+        expect(last()).toMatchObject({ agentName: 'Extra helper', text: 'Found it.' });
+        talk.stopAgent(OWN_HELPER);
+        expect(last().text).toBe('Extra helper could not be stopped. It may have finished already.');
+    });
+
+    it('still knows the name of a helper whose job has just ended', () => {
+        const jobs = fakeJobs({ running: false });
+        jobs.state.runId = null;
+        const talk = createTalk({ jobs, api: fakeTalkApi() });
+        talk.stopAgent('scout');
+        expect(talk.snapshot().entries.pop().text).toBe('Scout could not be stopped. It may have finished already.');
+    });
+
     it('stops one helper alone with its task id and tells the lead to decide how to go on', () => {
         const jobs = fakeJobs();
         const closeUp = createCloseUp();

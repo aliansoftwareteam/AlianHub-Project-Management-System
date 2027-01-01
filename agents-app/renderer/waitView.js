@@ -22,6 +22,10 @@
   const HELD = ['personal_off', 'ai_off'];
   const heldWords = (code) => (HELD.includes(code) ? KINDS[code].body : null);
 
+  /* Why a team didn't get a job, where AlianHub says why. */
+  const NOT_GIVEN = ['awaiting_approval', 'text', 'only_its_owner'];
+  const giveWords = (code) => (NOT_GIVEN.includes(code) ? `teams.give.${code}` : heldWords(code));
+
   const pad = (n) => String(n).padStart(2, '0');
   const clock = (ms) => {
     const d = new Date(ms);
@@ -57,5 +61,5 @@
     };
   };
 
-  return { KINDS, heldWords, reasonOf, waitFor, clock };
+  return { KINDS, heldWords, giveWords, reasonOf, waitFor, clock };
 });

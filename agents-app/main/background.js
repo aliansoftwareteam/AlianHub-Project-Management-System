@@ -20,7 +20,7 @@ const { startJob } = require('./claude/runner');
 const { createJobStore } = require('./jobs/jobStore');
 const { createJobLoop } = require('./jobs/jobLoop');
 const { createCloseUp } = require('./jobs/closeUp');
-const { createTalk, askTeamId } = require('./jobs/talk');
+const { createTalk, askTeamId, nameIn } = require('./jobs/talk');
 const { createConversations } = require('./jobs/conversations');
 const { createFreeTalk } = require('./jobs/freeTalk');
 const { createTalkEnds } = require('./jobs/talkEnds');
@@ -139,7 +139,7 @@ const trayTeam = () => {
   const team = state.jobs && state.jobs.team;
   if (!team || !team.runId) return null;
   if (trayView.runId !== team.runId) {
-    const built = TeamView.createTeam(team.roster || []);
+    const built = TeamView.createTeam(team.roster || [], { helperName: words('team.extraHelper') });
     const journal = jobLoop.steps() || {};
     (journal.steps || []).forEach((step) => TeamView.applyStep(built, step));
     trayView = { runId: team.runId, team: built, lastStepAt: journal.lastStepAt || Date.now() };
@@ -279,13 +279,7 @@ const jobLoop = createJobLoop({
   },
 });
 
-const rosterName = (key) => {
-  const team = jobLoop.status().team;
-  const member = team && Array.isArray(team.roster) ? team.roster.find((m) => m.key === key) : null;
-  return (member && member.name) || key;
-};
-
-const closeUp = createCloseUp({ nameOf: rosterName });
+const closeUp = createCloseUp({ nameOf: (key) => nameIn(jobLoop.status().team, key) });
 
 const freeTalk = createFreeTalk({
   api,
