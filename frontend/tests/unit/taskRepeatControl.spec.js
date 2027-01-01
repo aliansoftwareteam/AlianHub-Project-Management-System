@@ -14,7 +14,7 @@ vi.mock('@/composable', () => ({
 vi.mock('@/components/organisms/Shell/ShellIcon.vue', () => ({ default: { name: 'ShellIcon', render: () => null } }));
 
 import TaskRepeatControl from '@/components/organisms/TaskDetailOverlay/TaskRepeatControl.vue';
-import { repeatFromRule, ruleFromRepeat } from '@/components/organisms/TaskDetailOverlay/taskRepeat';
+import { describeRepeat, repeatFromRule, ruleFromRepeat } from '@/components/organisms/TaskDetailOverlay/taskRepeat';
 import en from '@/locales/en.js';
 
 const i18n = config.global.plugins[0];
@@ -146,5 +146,13 @@ describe('repeat form and rule', () => {
             { freq: 'monthly', interval: 2, byweekday: [], monthday: 28, until: '2027-03-01', maxRuns: null, missedPolicy: 'roll' }
         ];
         rules.forEach((rule) => expect(ruleFromRepeat(repeatFromRule(rule))).toEqual(rule));
+    });
+
+    it('keep the end day the server stored, in any time zone', () => {
+        const rule = { freq: 'daily', interval: 1, byweekday: [], monthday: null, until: '2026-10-05T00:00:00.000Z', maxRuns: null, missedPolicy: 'skip' };
+        expect(repeatFromRule(rule).until).toBe('2026-10-05');
+        expect(ruleFromRepeat(repeatFromRule(rule)).until).toBe('2026-10-05');
+        const summary = describeRepeat(rule, { t: (key, values) => (values && values.date) || key, locale: 'en-US' });
+        expect(summary).toBe('Oct 5, 2026');
     });
 });
