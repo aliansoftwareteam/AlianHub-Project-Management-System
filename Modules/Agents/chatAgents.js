@@ -266,8 +266,7 @@ const postReply = async (companyId, { agent, run, thread, question, text, cited,
             isAgent: true,
             agentId: String(agent._id),
             agentName: agent.name,
-            runId: String(run._id),
-            viaAccount: run.viaAccount || '',
+            ...(run ? { runId: String(run._id), viaAccount: run.viaAccount || '' } : {}),
             type: 'text',
             message: lazy.aiMention.escapeStored(text),
             isDeleted: false,
@@ -289,6 +288,15 @@ const postReply = async (companyId, { agent, run, thread, question, text, cited,
             .catch((error) => logger.error(`[agent-chat] thread count not sent: ${error.message}`));
     }
     return saved;
+};
+
+/* An agent on its owner's computer takes jobs on tasks alone, so it says so itself and nothing is queued. */
+const sayItWorksOnTasks = async (companyId, agent, questionRow) => {
+    const saved = await postReply(companyId, {
+        agent, run: null, thread: threadOf(questionRow), question: questionRow, cited: [], changes: [],
+        text: `${agent.name} works on tasks on its owner's computer and can't answer in a chat yet.`,
+    });
+    return { agentId: String(agent._id), started: false, code: ON_COMPUTER, answerId: String(saved._id) };
 };
 
 const failRun = (companyId, run, outcome, error) => lazy.runs.finish(companyId, run._id, { status: lazy.runs.STATUS.FAILED, outcome, error, onlyIf: lazy.runs.STATUS.RUNNING }).catch(() => null);
@@ -327,8 +335,8 @@ const answerAs = async (companyId, { agent, run, questionRow, askerId, forAll, c
     return { saved };
 };
 
-const answerAll = async (companyId, { started, questionRow, askerId, forAll, conversation, tokenProjectIds }) => {
-    const answerIds = [];
+const answerAll = async (companyId, { started, questionRow, askerId, forAll, conversation, tokenProjectIds, answered }) => {
+    const answerIds = [...answered];
     for (const { agent, run } of started) {
         try {
             // eslint-disable-next-line no-await-in-loop
@@ -352,7 +360,6 @@ const startRun = async (companyId, { agent, questionRow, askerId, trigger, quest
         agent, taskId: null, projectId: null, skill: lazy.runs.skillSlugOf(agent), trigger, startedBy: askerId, viaAccount: agent.account,
         note: question, triggerDepth: 0, idempotencyKey: `${agent._id}:${KIND}:${questionRow._id}`, kind: KIND,
     });
-    if (lazy.runs.onComputer(run)) return { agentId: String(agent._id), started: false, code: ON_COMPUTER, run: plain(run) };
     return { agentId: String(agent._id), started: !deduplicated, run: plain(run), agent };
 };
 
@@ -395,15 +402,18 @@ const fromChatMessage = async (req, companyId, saved) => {
         const results = [];
         for (const agent of chosen) {
             // eslint-disable-next-line no-await-in-loop
-            results.push(await startRun(companyId, { agent, questionRow: comment, askerId, trigger, question }));
+            results.push(lazy.runs.onComputer(agent) ? await sayItWorksOnTasks(companyId, agent, comment) : await startRun(companyId, { agent, questionRow: comment, askerId, trigger, question }));
         }
         const started = results.filter((r) => r.started);
+        const answered = results.filter((r) => r.answerId).map((r) => r.answerId);
         if (!started.length) {
-            await setQuestion(companyId, comment._id, { state: STATE.FAILED, code: results[0].code || 'not_started', at: new Date() });
+            await setQuestion(companyId, comment._id, answered.length
+                ? { state: STATE.ANSWERED, answerIds: answered, at: new Date() }
+                : { state: STATE.FAILED, code: results[0].code || 'not_started', at: new Date() });
         } else {
             const forAll = !direct;
             const job = new Promise((resolve) => { setImmediate(resolve); })
-                .then(() => answerAll(companyId, { started, questionRow: plain(claimed), askerId, forAll, conversation: place.conversation, tokenProjectIds: lazy.ask.tokenProjectIdsOf(req) }));
+                .then(() => answerAll(companyId, { started, questionRow: plain(claimed), askerId, forAll, conversation: place.conversation, tokenProjectIds: lazy.ask.tokenProjectIdsOf(req), answered }));
             track(job);
         }
         return { agents: results.map(({ agentId, started: ok, code }) => ({ agentId, started: ok, ...(code ? { code } : {}) })) };
