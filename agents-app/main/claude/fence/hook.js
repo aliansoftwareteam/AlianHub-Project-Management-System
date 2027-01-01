@@ -6,17 +6,26 @@ const path = require('path');
 
 const IS_WINDOWS = process.platform === 'win32';
 
-const DENIED_NAMES = [
-    /^\.env(\..*)?$/i,
-    /^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/i,
-    /\.(pem|key|pfx|p12|kdbx|kdb|ppk|keychain|agilekeychain|1pif|opvault|gpg|asc|jks|keystore)$/i,
-    /^\.(npmrc|netrc|pgpass|git-credentials|htpasswd)$/i,
-    /^(credentials|secrets?)(\.json|\.ya?ml)?$/i,
+/*
+ * Key and password files, with `*` for any text. This hook refuses them by name; settings.js gives Claude Code the same
+ * names as rules, because a search opens files this hook is never asked about.
+ */
+const PROTECTED_FILES = [
+    '.env', '.env.*', '*.env', '.envrc',
+    'id_rsa*', 'id_dsa*', 'id_ecdsa*', 'id_ed25519*',
+    '*.pem', '*.key', '*.pfx', '*.p12', '*.ppk', '*.jks', '*.keystore', '*.gpg', '*.asc', '*.kdb', '*.kdbx', '*.1pif', '*.keychain',
+    '.npmrc', '.pypirc', '.netrc', '_netrc', '.pgpass', '.htpasswd', '.git-credentials',
+    'credentials', 'credentials.*', '.credentials.*', 'secret', 'secret.json', 'secret.yml', 'secret.yaml', 'secrets', 'secrets.*',
     // A shortcut names a place outside; Claude reads its bytes, but an agent has no business with one.
-    /\.(lnk|url)$/i,
+    '*.lnk', '*.url',
 ];
 // `.alianhub` holds the copies kept before a change; an agent must not rewrite the way back.
-const DENIED_DIRS = /^(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.alianhub)$/i;
+const PROTECTED_FOLDERS = ['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker', '.alianhub', '*.agilekeychain', '*.opvault'];
+
+const anyOf = (names) => new RegExp(`^(?:${names.map((name) => name.replace(/\./g, '\\.').replace(/\*/g, '.*')).join('|')})$`, 'i');
+const PROTECTED_FILE = anyOf(PROTECTED_FILES);
+const PROTECTED_FOLDER = anyOf(PROTECTED_FOLDERS);
+
 const COPIES_DIR = ['.alianhub', 'copies'];
 const CHANGE_TOOLS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit']);
 
@@ -46,8 +55,8 @@ const rawProblem = (raw) => {
 const nameProblem = (full) => {
     const segments = full.split(/[\\/]+/).filter(Boolean);
     const base = segments[segments.length - 1] || '';
-    if (DENIED_NAMES.some((re) => re.test(base))) return `a protected file (${base})`;
-    if (segments.some((s) => DENIED_DIRS.test(s) || /\.(agilekeychain|opvault)$/i.test(s))) return 'a protected folder';
+    if (PROTECTED_FILE.test(base)) return `a protected file (${base})`;
+    if (segments.some((s) => PROTECTED_FOLDER.test(s))) return 'a protected folder';
     return '';
 };
 
@@ -127,7 +136,11 @@ const decide = ({ tool_name: tool, tool_input: input = {}, cwd, agent_type: agen
         const problem = checkPath(where, { root, cwd, kind: 'dir' }) || patternProblem(input[SEARCH_TOOLS[tool]]);
         return problem ? deny(problem) : { allow: true };
     }
-    if (tool === 'Agent' || tool === 'Task' || (typeof tool === 'string' && tool.startsWith('mcp__'))) return { allow: true };
+    if (tool === 'Agent' || tool === 'Task') {
+        // "worktree" makes a branch and a second copy of the person's repository; "remote" sends the work to another computer.
+        return input.isolation ? deny('a helper in a copy of its own') : { allow: true };
+    }
+    if (typeof tool === 'string' && tool.startsWith('mcp__')) return { allow: true };
     return deny(`the tool ${tool} is not offered`);
 };
 
@@ -190,9 +203,13 @@ if (require.main === module) {
         let call = null;
         try { call = JSON.parse(text); } catch (e) { call = null; }
         const root = realFromEnv('AH_FENCE_ROOT');
-        const verdict = call ? decide(call, { root, files: filesFromEnv() }) : { allow: false, reason: 'Refused: the tool call could not be read.' };
+        let verdict = call ? decide(call, { root, files: filesFromEnv() }) : { allow: false, reason: 'Refused: the tool call could not be read.' };
         if (verdict.allow) {
-            try { keepCopy(call, { root, copiesRoot: realFromEnv('AH_COPIES_ROOT') || root }); } catch (e) { process.stderr.write(`No copy was kept: ${e.message}`); }
+            try {
+                keepCopy(call, { root, copiesRoot: realFromEnv('AH_COPIES_ROOT') || root });
+            } catch (e) {
+                verdict = { allow: false, reason: `Refused: no copy of the file could be kept before the change (${e.code || e.message}).` };
+            }
         }
         process.stdout.write(answer(verdict));
         // Exit 2 also blocks the call if the JSON answer is ever ignored.
@@ -201,4 +218,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { decide, filesAllowed, filesFromEnv, keepCopy, dayOf, checkPath, rawProblem, patternProblem, DENIED_NAMES, COPIES_DIR };
+module.exports = { decide, filesAllowed, filesFromEnv, keepCopy, dayOf, checkPath, rawProblem, patternProblem, PROTECTED_FILES, PROTECTED_FOLDERS, COPIES_DIR };

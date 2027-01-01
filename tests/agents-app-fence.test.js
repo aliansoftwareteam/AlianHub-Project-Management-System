@@ -2,7 +2,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { decide } = require('../agents-app/main/claude/fence/hook');
+const { spawnSync } = require('child_process');
+const { decide, PROTECTED_FILES, PROTECTED_FOLDERS } = require('../agents-app/main/claude/fence/hook');
+const { fenceSettings, HOOK_FILE } = require('../agents-app/main/claude/fence/settings');
 const { createBox, callsOf } = require('./support/agentsFence');
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-fence-'));
@@ -85,6 +87,20 @@ describe('the fence for a team folder, refused files and copies', () => {
         expect(whole('Grep', { pattern: 'x', path: '.alianhub' }).allow).toBe(false);
     });
 
+    it.each(['.ssh/config', '.aws/sso/cache/a.json', '.docker/config.json', '.kube/config'])('refuses %s', (name) => {
+        expect(asTeam('Read', { file_path: name }).allow).toBe(false);
+    });
+
+    it.each(['environment.md', 'keynote.txt', 'The secrets of good sleep.docx', 'credentials-policy.md', 'monkey.txt', 'url.txt'])('lets an ordinary name through: %s', (name) => {
+        expect(asTeam('Read', { file_path: name })).toEqual({ allow: true });
+    });
+
+    it('gives Claude Code the same names as rules for the whole drive, since a search opens files the hook is never asked about', () => {
+        const { deny } = fenceSettings({ root: acme }).permissions;
+        PROTECTED_FILES.forEach((name) => expect(deny).toEqual(expect.arrayContaining([`Read(//**/${name})`, `Edit(//**/${name})`])));
+        PROTECTED_FOLDERS.forEach((name) => expect(deny).toEqual(expect.arrayContaining([`Read(//**/${name}/**)`, `Edit(//**/${name}/**)`])));
+    });
+
     it('keeps a copy of a file before an edit replaces it, under the chosen folder, by day', () => {
         const now = new Date(2026, 11, 21, 10, 15, 2);
         const kept = keepCopy({ tool_name: 'Edit', tool_input: { file_path: 'plan.txt' }, cwd: acme }, { root: acme, copiesRoot: chosen, now });
@@ -99,5 +115,36 @@ describe('the fence for a team folder, refused files and copies', () => {
         expect(keepCopy({ tool_name: 'Write', tool_input: { file_path: 'new.txt' }, cwd: acme }, { root: acme, copiesRoot: chosen })).toBeNull();
         expect(keepCopy({ tool_name: 'Read', tool_input: { file_path: 'plan.txt' }, cwd: acme }, { root: acme, copiesRoot: chosen })).toBeNull();
         expect(keepCopy({ tool_name: 'Edit', tool_input: { file_path: path.join(box.outside, 'secret.txt') } }, { root: acme, copiesRoot: chosen })).toBeNull();
+    });
+});
+
+describe('the hook as Claude Code runs it', () => {
+    let root;
+    beforeEach(() => {
+        root = fs.realpathSync.native(fs.mkdtempSync(path.join(base, 'run-')));
+        fs.writeFileSync(path.join(root, 'plan.txt'), 'old plan');
+    });
+    const runHook = (input, env = {}) => {
+        const out = spawnSync(process.execPath, [HOOK_FILE], { input, encoding: 'utf8', env: { ...process.env, AH_FENCE_ROOT: root, AH_COPIES_ROOT: root, AH_FILES: '', ...env } });
+        return { code: out.status, said: out.stdout ? JSON.parse(out.stdout).hookSpecificOutput.permissionDecision : '', why: out.stderr };
+    };
+    const call = (tool, input) => JSON.stringify({ tool_name: tool, tool_input: input, cwd: root });
+
+    it('says nothing about a call it lets through, and keeps the old file first', () => {
+        expect(runHook(call('Write', { file_path: 'plan.txt', content: 'new plan' }))).toEqual({ code: 0, said: '', why: '' });
+        const [day] = fs.readdirSync(path.join(root, '.alianhub', 'copies'));
+        expect(fs.readFileSync(path.join(root, '.alianhub', 'copies', day, 'plan.txt'), 'utf8')).toBe('old plan');
+    });
+
+    it('refuses a change when no copy of the file can be kept', () => {
+        fs.writeFileSync(path.join(root, '.alianhub'), 'a file where the folder should be');
+        const out = runHook(call('Write', { file_path: 'plan.txt', content: 'new plan' }));
+        expect(out).toEqual({ code: 2, said: 'deny', why: expect.stringContaining('no copy of the file could be kept') });
+        expect(runHook(call('Read', { file_path: 'plan.txt' })).code).toBe(0);
+    });
+
+    it('refuses a call it cannot read, and every call when no folder is set', () => {
+        expect(runHook('not json')).toEqual(expect.objectContaining({ code: 2, said: 'deny' }));
+        expect(runHook(call('Read', { file_path: 'plan.txt' }), { AH_FENCE_ROOT: path.join(root, 'gone') })).toEqual(expect.objectContaining({ code: 2, said: 'deny' }));
     });
 });

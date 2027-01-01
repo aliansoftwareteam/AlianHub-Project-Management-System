@@ -2,7 +2,7 @@
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 const { startJob, buildArgs, jobEnv, killTree, LEAD_PASS_ENV } = require('../agents-app/main/claude/runner');
-const { fenceSettings, toRule, unpacked, hookCommand } = require('../agents-app/main/claude/fence/settings');
+const { fenceSettings, toRule, unpacked } = require('../agents-app/main/claude/fence/settings');
 const { OUTCOME } = require('../agents-app/main/claude/parser');
 
 const PASS = 'ahp_test_pass_value_1234567890';
@@ -52,16 +52,26 @@ describe('the command line', () => {
     it('carries the folder fence: rules for the folder and the hook', () => {
         const settings = JSON.parse((() => { const a = buildArgs({ root: ROOT, mcpUrl: 'u', runtime: 'C:\\e.exe', hookFile: 'C:\\h.js' }); return a[a.indexOf('--settings') + 1]; })());
         expect(settings.permissions.allow).toEqual(expect.arrayContaining(['Read(//d/Agents/job-1/**)', 'Write(//d/Agents/job-1/**)', 'Agent', 'mcp__alianhub']));
-        expect(settings.permissions.deny).toEqual(expect.arrayContaining(['Read(**/.env)', 'Write(**/*.pem)']));
+        expect(settings.permissions.deny).toEqual(expect.arrayContaining(['Read(//**/.env)', 'Edit(//**/*.pem)']));
         expect(settings.permissions.defaultMode).toBe('dontAsk');
-        expect(settings.hooks.PreToolUse[0].hooks[0].command).toBe('"C:\\e.exe" "C:\\h.js"');
         expect(fenceSettings({ root: ROOT }).permissions.allow).not.toContain('mcp__alianhub');
+    });
+
+    it('starts the hook without a shell, and a hook that fails stops the call', () => {
+        const { PreToolUse } = fenceSettings({ root: ROOT, runtime: 'C:\\Program Files\\e.exe', hookFile: 'C:\\App data\\h.js' }).hooks;
+        expect(PreToolUse).toEqual([{ matcher: '.*', hooks: [{ type: 'command', command: 'C:\\Program Files\\e.exe', args: ['C:\\App data\\h.js'], timeout: 10, onFailure: 'block' }] }]);
+    });
+
+    it('keeps Claude Code itself inside the folder too, without the notes it took about this folder before', () => {
+        const settings = fenceSettings({ root: ROOT });
+        expect(settings.permissions).toEqual(expect.objectContaining({ additionalDirectories: [ROOT], blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true }));
+        expect(settings.autoMemoryEnabled).toBe(false);
     });
 
     it('finds the hook outside the app archive', () => {
         expect(toRule('/home/x')).toBe('//home/x');
+        expect(toRule('D:\\')).toBe('//d');
         expect(unpacked('C:\\App\\resources\\app.asar\\main\\claude\\fence\\hook.js')).toBe('C:\\App\\resources\\app.asar.unpacked\\main\\claude\\fence\\hook.js');
-        expect(hookCommand({ runtime: 'a', hookFile: 'b' })).toBe('"a" "b"');
     });
 
     it('puts the pass only in the environment, and drops stale ones', () => {
@@ -82,6 +92,13 @@ describe('a job', () => {
         const first = JSON.parse(child.written.join('').split('\n')[0]);
         expect(first).toEqual(expect.objectContaining({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Do the task.' }] } }));
         expect(child.inputEnded).toBe(false);
+    });
+
+    it('sends every message as plain words, so a path or a command in a task or a talk is never opened or run', () => {
+        const { child, job } = start({ prompt: 'Sum up @C:/Users/sam/notes.txt' });
+        job.say('/help me');
+        const sent = child.written.join('').trim().split('\n').map((line) => JSON.parse(line));
+        expect(sent.map((m) => [m.message.content[0].text, m.client_composed])).toEqual([['Sum up @C:/Users/sam/notes.txt', true], ['/help me', true]]);
     });
 
     it('away from Windows, stopping a job also ends the programs it started', async () => {

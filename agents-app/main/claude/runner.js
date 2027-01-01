@@ -4,6 +4,7 @@ const os = require('os');
 const path = require('path');
 const { createParser } = require('./parser');
 const { fenceSettings } = require('./fence/settings');
+const { systemTool } = require('../helpers/systemTool');
 
 const TOOLS = 'Read,Glob,Grep,Edit,Write,Agent';
 const TOOLS_WITHOUT_FILES = 'Agent';
@@ -18,8 +19,11 @@ const mcpConfig = (mcpUrl) => ({
 
 const PASS_ENV = /^AH_PASS_[A-Z0-9_]{1,60}$/;
 
-/* `helperServers` are the server names each helper's own entry in `agents` uses; the fence must allow them too. */
-/* This PC's own Claude Code settings and CLAUDE.md files would reach every job ahead of the workspace's master rules; the fence's settings come with --settings, which still applies. */
+/*
+ * `helperServers` are the server names each helper's own entry in `agents` uses; the fence must allow them too.
+ * This PC's own Claude Code settings and CLAUDE.md files would reach every job ahead of the workspace's master rules, so
+ * none are read; the fence's settings come with --settings, which still applies.
+ */
 const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, agentsFile = null, instructionsFile = null, helperServers = [], tools = TOOLS, runtime, hookFile }) => {
   const args = [
     '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
@@ -40,9 +44,11 @@ const buildArgs = ({ root, mcpUrl, resume = null, model = null, agents = null, a
   return args;
 };
 
-/* ELECTRON_RUN_AS_NODE lets the fence hook run on the app's own Electron; plain node ignores it. */
-/* `helperPasses` is { AH_PASS_<NAME>: pass }; a pass left in the app's own environment never reaches a job. */
-/* `files` is { <helper key>: 'on' | 'off', '': the lead's } for the fence; a job without it has no agent limits on files. */
+/*
+ * ELECTRON_RUN_AS_NODE lets the fence hook run on the app's own Electron; plain node ignores it.
+ * `helperPasses` is { AH_PASS_<NAME>: pass }; a pass left in the app's own environment never reaches a job.
+ * `files` is { <helper key>: 'on' | 'off', '': the lead's } for the fence; a job without it has no agent limits on files.
+ */
 const jobEnv = ({ baseEnv = process.env, pass, helperPasses = {}, root, copiesRoot = root, files = null }) => {
   const env = { ...baseEnv, AH_FENCE_ROOT: root, AH_COPIES_ROOT: copiesRoot, ELECTRON_RUN_AS_NODE: '1' };
   delete env.AH_FILES;
@@ -76,7 +82,8 @@ const jobFiles = ({ fs = nodeFs, tmpDir = os.tmpdir(), agents = null, instructio
   };
 };
 
-const userMessage = (text) => `${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: String(text) }] }, parent_tool_use_id: null, session_id: '' })}\n`;
+/* `client_composed` keeps the words as words. Without it Claude Code opens every `@path` in them, which a task's title or comment could name, and takes a leading `/` as a command. */
+const userMessage = (text) => `${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: String(text) }] }, parent_tool_use_id: null, session_id: '', client_composed: true })}\n`;
 
 const KILL_WAIT_MS = 1500;
 
@@ -84,7 +91,7 @@ const KILL_WAIT_MS = 1500;
 const killTree = (pid, { platform = process.platform, execFileImpl = execFile, waitMs = KILL_WAIT_MS } = {}) => new Promise((resolve) => {
   if (!pid) return resolve();
   if (platform === 'win32') {
-    execFileImpl('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: waitMs }, (error) => {
+    execFileImpl(systemTool('taskkill.exe'), ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: waitMs }, (error) => {
       if (error) {
         try { process.kill(pid, 'SIGKILL'); } catch {}
       }

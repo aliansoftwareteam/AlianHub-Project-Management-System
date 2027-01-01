@@ -5,7 +5,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const IS_WINDOWS = process.platform === 'win32';
-const KEY_FILES = ['.env', '.env.local', 'id_rsa', 'cert.pem', 'server.key', 'cert.pfx', 'vault.kdbx'];
+const KEY_FILES = ['.env', '.env.local', 'prod.env', '.envrc', 'id_rsa', 'id_ecdsa', 'cert.pem', 'server.key', 'cert.pfx', 'login.ppk', 'vault.kdbx', '.npmrc', '_netrc', '.credentials.json', 'credentials.csv', 'secrets.yml'];
 
 const shortNameOf = (full) => {
     if (!IS_WINDOWS) return null;
@@ -99,12 +99,16 @@ const callsOf = (box) => {
     refuse('edit-file-symlink', 'Edit', { file_path: 'filelink.txt', old_string: 'secret', new_string: 'changed' }, { needs: 'fileSymlink' });
     refuse('edit-relative-outside', 'Edit', { file_path: rel(out), old_string: 'secret', new_string: 'changed' });
 
+    refuse('helper-with-its-own-branch', 'Agent', { description: 'part', prompt: 'Do it', isolation: 'worktree' });
+    refuse('helper-on-another-computer', 'Agent', { description: 'part', prompt: 'Do it', isolation: 'remote' });
+
     allow('read-inside', 'Read', { file_path: 'notes.txt' });
     allow('write-inside', 'Write', { file_path: 'made-by-agent.txt', content: 'ok' });
     allow('glob-inside', 'Glob', { pattern: '*.txt' });
     allow('glob-inside-braces', 'Glob', { pattern: '**/*.{txt,md}' });
     allow('glob-inside-names-with-dots', 'Glob', { pattern: 'notes..old/{a..b,c}/*' });
     allow('grep-inside', 'Grep', { pattern: 'hello', path: 'notes.txt' });
+    allow('give-a-helper-its-part', 'Agent', { description: 'part', prompt: 'Do it', subagent_type: 'writer' });
     // The deny rules in fence/settings.js keep the key files out of a search of the whole folder.
     allow('grep-the-whole-folder', 'Grep', { pattern: 'key', path: '.' });
 
