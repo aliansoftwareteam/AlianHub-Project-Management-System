@@ -88,6 +88,7 @@
     switch (claude.phase) {
       case 'checking': return t('connect.claude.checking');
       case 'notFound': return t('connect.claude.notFound');
+      case 'tooOld': return t('connect.claude.tooOld', { version: claude.version });
       case 'installing': return t('connect.claude.installing');
       case 'signedOut': return `${found} ${t('connect.claude.notSignedIn')}`;
       case 'signingIn': return t('connect.claude.signingIn');
@@ -97,14 +98,16 @@
 
   const renderClaude = (claude = {}) => {
     const { phase } = claude;
+    const toInstall = ['notFound', 'tooOld'].includes(phase);
     byId('claude-status').textContent = claudeStatus(claude);
     let error = null;
     if (phase === 'noPlan') error = { key: 'connect.claude.planWords' };
-    else if (phase === 'notFound' && claude.installFailed) error = { key: 'connect.claude.installFailed' };
+    else if (toInstall && claude.installFailed) error = { key: 'connect.claude.installFailed' };
     showMessage(byId('claude-error'), error);
-    if (phase !== 'notFound') askingInstall = false;
+    if (!toInstall) askingInstall = false;
     byId('install-ask').hidden = !askingInstall;
-    byId('claude-install').hidden = phase !== 'notFound' || askingInstall;
+    byId('claude-install').hidden = !toInstall || askingInstall;
+    byId('claude-install').textContent = t(phase === 'tooOld' ? 'connect.claude.update' : 'connect.claude.install');
     byId('claude-sign-in').hidden = !['signedOut', 'noPlan'].includes(phase);
     byId('claude-recheck').hidden = !['noPlan', 'signingIn'].includes(phase);
     byId('claude-ways').hidden = !['signedOut', 'noPlan'].includes(phase);
@@ -117,6 +120,7 @@
     checking: { body: 'connect.claude.checking' },
     installing: { body: 'connect.claude.installing' },
     notFound: { body: 'settings.claudeMissing', button: 'settings.claudeInstall', ask: 'install' },
+    tooOld: { body: 'settings.claudeTooOld', button: 'settings.claudeUpdate', ask: 'install' },
     signedOut: { body: 'settings.claudeSignedOut', button: 'settings.claudeSignIn', main: true, run: () => window.agents.claudeSignIn('claude') },
     signingIn: { body: 'settings.claudeSigningIn', button: 'settings.claudeCheckAgain', run: () => window.agents.claudeCheck() },
     noPlan: { body: 'settings.claudeNoPlan', button: 'settings.claudeOtherAccount', run: () => window.agents.claudeSignIn('claude') },
@@ -130,8 +134,8 @@
   const claudeRowBody = (claude, row) => {
     if (claude.phase === 'ready' && claude.paidBy === 'key') return t('settings.claudeReadyKey');
     if (claude.phase === 'ready') return claude.plan ? t('settings.claudeReadyPlan', { plan: claude.plan }) : t('settings.claudeReady');
-    if (claude.phase === 'notFound' && claude.installFailed) return t('connect.claude.installFailed');
-    return t(row.body);
+    if (row.ask === 'install' && claude.installFailed) return t('connect.claude.installFailed');
+    return t(row.body, { version: claude.version });
   };
 
   const renderClaudeRow = (claude = {}) => {
@@ -159,7 +163,7 @@
     const jobs = state.jobs || {};
     if (jobs.paused) return t('jobs.paused');
     if (jobs.phase === 'working') return t('jobs.working');
-    if (jobs.phase === 'notReady') return t('jobs.notReady');
+    if (jobs.phase === 'notReady') return t(state.claude && state.claude.phase === 'tooOld' ? 'jobs.notReadyOld' : 'jobs.notReady');
     if (jobs.trouble === 'personal_off') return t('jobs.restingPersonal');
     if (jobs.trouble === 'ai_off') return t('jobs.restingAi');
     if (jobs.phase === 'resting' && jobs.restReason === 'folder_missing') return t('jobs.folderMissing');

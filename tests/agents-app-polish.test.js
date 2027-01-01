@@ -31,8 +31,8 @@ describe('one word for one thing', () => {
     it('names Claude Code where the program on this computer is meant', () => {
         const { connect: { claude }, jobs, talk, tryOut, wait } = strings;
         const program = [
-            claude.checking, claude.notFound, claude.install, claude.installAsk, claude.installing, claude.installFailed, claude.found, claude.foundNoVersion,
-            jobs.notReady, jobs.failedClaude, jobs.failedStart, talk.app.freeNotReady, tryOut.startFailed, tryOut.claude, wait.claudeBody,
+            claude.checking, claude.notFound, claude.tooOld, claude.install, claude.update, claude.installAsk, claude.installing, claude.installFailed, claude.found, claude.foundNoVersion,
+            jobs.notReady, jobs.notReadyOld, jobs.failedClaude, jobs.failedStart, talk.app.freeNotReady, tryOut.startFailed, tryOut.claude, wait.claudeBody,
         ];
         expect(program.filter((text) => !text.includes('Claude Code'))).toEqual([]);
     });

@@ -1,11 +1,11 @@
-const { findClaude } = require('./find');
+const { findClaude, isTooOld } = require('./find');
 const { signInStatus, signOutClaude, openSignIn, planName } = require('./account');
 const { createInstaller } = require('./install');
 
 const READY_CACHE_MS = 30 * 1000;
-const PHASE = Object.freeze({ CHECKING: 'checking', NOT_FOUND: 'notFound', INSTALLING: 'installing', SIGNED_OUT: 'signedOut', SIGNING_IN: 'signingIn', NO_PLAN: 'noPlan', READY: 'ready' });
+const PHASE = Object.freeze({ CHECKING: 'checking', NOT_FOUND: 'notFound', TOO_OLD: 'tooOld', INSTALLING: 'installing', SIGNED_OUT: 'signedOut', SIGNING_IN: 'signingIn', NO_PLAN: 'noPlan', READY: 'ready' });
 
-/* Claude Code on this PC: found or not, signed in or not, and whether its plan can do jobs. */
+/* Claude Code on this PC: found or not, new enough or not, signed in or not, and whether its plan can do jobs. */
 const createClaude = ({
   find = findClaude, status = signInStatus, signIn = openSignIn, signOut = signOutClaude, installer = createInstaller(),
   now = Date.now, onChange = () => {}, log = () => {},
@@ -28,6 +28,7 @@ const createClaude = ({
       return set({ phase: PHASE.NOT_FOUND, version: null, method: null, plan: null, paidBy: null });
     }
     bin = found.path;
+    if (isTooOld(found.version)) return set({ phase: PHASE.TOO_OLD, version: found.version, method: null, plan: null, paidBy: null });
     const account = await status(bin);
     let phase = PHASE.SIGNED_OUT;
     if (account.signedIn) phase = account.planOk ? PHASE.READY : PHASE.NO_PLAN;
@@ -51,7 +52,7 @@ const createClaude = ({
     const result = await installer.install({ agreed: true });
     if (!result.ok) log(`installing Claude failed (${result.reason}${result.code !== undefined ? ` ${result.code}` : ''})`);
     const after = await refresh();
-    return after.phase === PHASE.NOT_FOUND ? set({ installFailed: true }) : after;
+    return [PHASE.NOT_FOUND, PHASE.TOO_OLD].includes(after.phase) ? set({ installFailed: true }) : after;
   };
 
   const openSignIn = async (way) => {

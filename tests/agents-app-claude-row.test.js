@@ -3,7 +3,7 @@ const path = require('path');
 const strings = require('../agents-app/locales/en.json');
 const { planName, signOutClaude } = require('../agents-app/main/claude/account');
 const { createClaude, PHASE } = require('../agents-app/main/claude');
-const { loadRenderer } = require('./support/agentsRenderer');
+const { loadRenderer, openApp, signedIn: signedInTo } = require('./support/agentsRenderer');
 
 const BIN = 'C:\\claude.exe';
 
@@ -94,6 +94,14 @@ const openSettings = async (claude) => {
     return { ui, calls, row, push, press: async (id) => { ui.byId(id).click(); await ui.settle(); } };
 };
 
+describe('jobs that wait for Claude Code', () => {
+    it('say whether it needs a sign-in or an update', async () => {
+        const waitFor = async (claude) => (await openApp({ state: signedInTo({ claude, jobs: { phase: 'notReady' } }) })).byId('jobs-status').textContent;
+        expect(await waitFor({ phase: 'signedOut' })).toBe(strings.jobs.notReady);
+        expect(await waitFor({ phase: 'tooOld', version: '2.1.200' })).toBe(strings.jobs.notReadyOld);
+    });
+});
+
 describe('the Claude row in Settings', () => {
     it('says where you stand and offers the one button for it', async () => {
         const words = strings.settings;
@@ -107,6 +115,8 @@ describe('the Claude row in Settings', () => {
             [{ phase: 'signingIn' }, 'Finish signing in in Claude’s own window.', 'Check again', false],
             [{ phase: 'notFound' }, 'Claude Code isn’t installed on this computer.', 'Install Claude Code', false],
             [{ phase: 'notFound', installFailed: true }, strings.connect.claude.installFailed, 'Install Claude Code', false],
+            [{ phase: 'tooOld', version: '2.1.200' }, 'Claude Code 2.1.200 is too old for your agents. They can’t work until you update it.', 'Update Claude Code', false],
+            [{ phase: 'tooOld', version: '2.1.200', installFailed: true }, strings.connect.claude.installFailed, 'Update Claude Code', false],
             [{ phase: 'installing' }, strings.connect.claude.installing, null, false],
             [{ phase: 'checking' }, strings.connect.claude.checking, null, false],
         ];
@@ -162,6 +172,12 @@ describe('the Claude row in Settings', () => {
         expect(missing.calls.some(([name]) => name === 'claudeInstall')).toBe(false);
         await missing.press('claude-ask-yes');
         expect(missing.calls).toContainEqual(['claudeInstall', true]);
+
+        const old = await openSettings({ phase: 'tooOld', version: '2.1.200' });
+        await old.press('settings-claude-action');
+        expect(old.row().asking).toBe(strings.connect.claude.installAsk);
+        await old.press('claude-ask-yes');
+        expect(old.calls).toContainEqual(['claudeInstall', true]);
     });
 
     it('drops a question that no longer fits when Claude changes', async () => {

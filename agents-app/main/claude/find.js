@@ -6,6 +6,9 @@ const { systemTool } = require('../helpers/systemTool');
 
 const VERSION_TIMEOUT_MS = 15000;
 
+/* The oldest Claude Code the folder fence was tried with. An older one skips a setting it doesn't know without a word, so part of the fence could be missing. */
+const LOWEST_VERSION = '2.1.353';
+
 const run = (execFileImpl, file, args, timeout = VERSION_TIMEOUT_MS) => new Promise((resolve) => {
   execFileImpl(file, args, { windowsHide: true, timeout, encoding: 'utf8' }, (error, stdout) => {
     resolve({ ok: !error, stdout: String(stdout || ''), code: error ? error.code : 0 });
@@ -45,6 +48,16 @@ const parseVersion = (text) => {
   return match ? match[1] : null;
 };
 
+const partsOf = (version) => version.split(/[-+]/)[0].split('.').map(Number);
+
+/* A version that can't be read says nothing about its age, so it isn't held back. */
+const isTooOld = (version, lowest = LOWEST_VERSION) => {
+  if (!version) return false;
+  const [have, need] = [partsOf(version), partsOf(lowest)];
+  const at = have.findIndex((part, i) => part !== need[i]);
+  return at !== -1 && have[at] < need[at];
+};
+
 const claudeVersion = async (bin, { execFileImpl = execFile } = {}) => {
   const out = await run(execFileImpl, bin, ['--version']);
   return out.ok ? parseVersion(out.stdout) : null;
@@ -57,4 +70,4 @@ const findClaude = async (options = {}) => {
   return { found: true, path: bin, version: await claudeVersion(bin, options) };
 };
 
-module.exports = { findClaude, parseVersion, nativeInstallPath, run };
+module.exports = { LOWEST_VERSION, findClaude, isTooOld, parseVersion, nativeInstallPath, run };

@@ -1,7 +1,7 @@
 /* AlianHub Agents: finding Claude Code, its own install and sign-in, and the plan check. */
 const { EventEmitter } = require('events');
 const path = require('path').win32;
-const { findClaude, parseVersion, nativeInstallPath } = require('../agents-app/main/claude/find');
+const { LOWEST_VERSION, findClaude, isTooOld, parseVersion, nativeInstallPath } = require('../agents-app/main/claude/find');
 const { readStatus, signInStatus, openSignIn } = require('../agents-app/main/claude/account');
 const { createInstaller, installCommand } = require('../agents-app/main/claude/install');
 const { createClaude, PHASE } = require('../agents-app/main/claude');
@@ -41,6 +41,13 @@ describe('finding Claude Code', () => {
     it('reads the version', () => {
         expect(parseVersion('2.1.353 (Claude Code)')).toBe('2.1.353');
         expect(parseVersion('nothing')).toBeNull();
+    });
+
+    it('knows one that is older than the folder fence was tried with, and holds none back that names no version', () => {
+        const old = (version) => isTooOld(version, '2.1.353');
+        expect(['2.1.352', '2.1.99', '2.0.999', '1.99.400', '2.1.352-beta.1'].filter((version) => !old(version))).toEqual([]);
+        expect(['2.1.353', '2.1.354', '2.1.1000', '2.2.0', '3.0.0', '2.1.400-beta.1', null].filter(old)).toEqual([]);
+        expect(isTooOld(LOWEST_VERSION)).toBe(false);
     });
 });
 
@@ -134,10 +141,10 @@ describe('the installer', () => {
 });
 
 describe('Claude on this PC', () => {
-    const make = ({ found = true, account = { signedIn: true, planOk: true, method: 'claude.ai', paidBy: 'plan' }, installOk = true } = {}) => {
+    const make = ({ found = true, version = LOWEST_VERSION, account = { signedIn: true, planOk: true, method: 'claude.ai', paidBy: 'plan' }, installOk = true } = {}) => {
         let installed = false;
         const claude = createClaude({
-            find: async () => (found || installed ? { found: true, path: 'C:\\claude.exe', version: '2.1.353' } : { found: false }),
+            find: async () => (found || installed ? { found: true, path: 'C:\\claude.exe', version: installed ? LOWEST_VERSION : version } : { found: false }),
             status: async () => account,
             signIn: jest.fn(async () => ({ ok: true })),
             installer: { busy: () => false, install: jest.fn(async () => { installed = installOk; return { ok: installOk }; }) },
@@ -148,7 +155,7 @@ describe('Claude on this PC', () => {
     it('is ready when found, signed in and on a plan that works', async () => {
         const claude = make();
         expect(await claude.ready()).toEqual({ ok: true, bin: 'C:\\claude.exe' });
-        expect(claude.state()).toEqual(expect.objectContaining({ phase: PHASE.READY, version: '2.1.353' }));
+        expect(claude.state()).toEqual(expect.objectContaining({ phase: PHASE.READY, version: LOWEST_VERSION }));
     });
 
     it('tells the window whether a plan or an API key pays', async () => {
@@ -162,6 +169,18 @@ describe('Claude on this PC', () => {
         expect((await make({ account: { signedIn: false, planOk: true } }).refresh()).phase).toBe(PHASE.SIGNED_OUT);
         expect((await make({ account: { signedIn: true, planOk: false } }).refresh()).phase).toBe(PHASE.NO_PLAN);
         expect((await make({ found: false }).ready()).ok).toBe(false);
+    });
+
+    it('does no job with a Claude Code that is too old until it is updated', async () => {
+        const old = make({ version: '2.1.200' });
+        expect((await old.ready()).ok).toBe(false);
+        expect(old.state()).toEqual(expect.objectContaining({ phase: PHASE.TOO_OLD, version: '2.1.200', paidBy: null }));
+        expect((await old.install()).phase).toBe(PHASE.TOO_OLD);
+        expect(await old.install({ agreed: true })).toEqual(expect.objectContaining({ phase: PHASE.READY, version: LOWEST_VERSION }));
+        expect((await old.ready()).ok).toBe(true);
+
+        const stuck = make({ version: '2.1.200', installOk: false });
+        expect(await stuck.install({ agreed: true })).toEqual(expect.objectContaining({ phase: PHASE.TOO_OLD, installFailed: true }));
     });
 
     it('installs only after the person agrees, and says when it did not work', async () => {
