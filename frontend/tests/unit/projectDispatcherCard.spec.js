@@ -25,11 +25,11 @@ const SETTINGS = {
 const NEED = { decision: { _id: 'd9', state: 'needs_routing' }, task: { _id: 't9', TaskName: 'Odd one', TaskKey: 'LCH-9' } };
 const ok = (data) => Promise.resolve({ data: { status: true, data } });
 
-/* As the server seeds task_priorities (utils/data.js) and the settings store keeps them. */
+/* As the server seeds task_priorities (utils/data.js), with one a workspace added itself in Settings. */
 const COMPANY_PRIORITIES = [
     { name: 'High', value: 'HIGH', image: '', statusImage: '', isDeleted: false },
     { name: 'Low', value: 'LOW', image: '', statusImage: '', isDeleted: false },
-    { name: 'Old', value: 'OLD', image: '', statusImage: '', isDeleted: true },
+    { name: 'Urgent', value: 'URGENT', image: 'taskPriorities/urgent.png', statusImage: 'taskPriorities/urgent.png', isDeleted: true, isExpanded: true },
 ];
 
 const mountCard = async ({ canEdit = true, settings = SETTINGS } = {}) => {
@@ -85,14 +85,14 @@ describe('ProjectDispatcherCard', () => {
         ]);
     });
 
-    it('offers the company priorities that are not deleted, and saves the value a task stores', async () => {
-        expect(priorityChoices(COMPANY_PRIORITIES)).toEqual([{ value: 'HIGH', label: 'High' }, { value: 'LOW', label: 'Low' }]);
+    it('offers every company priority, the added ones too, and saves the value a task stores', async () => {
+        expect(priorityChoices(COMPANY_PRIORITIES)).toEqual([{ value: 'HIGH', label: 'High' }, { value: 'LOW', label: 'Low' }, { value: 'URGENT', label: 'Urgent' }]);
         const wrapper = await mountCard();
         await wrapper.find('[data-test="dispatcher-rule-add"]').trigger('click');
         const added = wrapper.findAll('[data-test="dispatcher-rule"]')[2];
         await added.findAll('select')[0].setValue('priority');
         const values = added.findAll('select')[1];
-        expect(values.findAll('option').map((option) => option.text())).toEqual(['Dispatcher.rule_value', 'High', 'Low']);
+        expect(values.findAll('option').map((option) => option.text())).toEqual(['Dispatcher.rule_value', 'High', 'Low', 'Urgent']);
         await values.setValue('LOW');
         await added.findAll('select')[2].setValue(REVIEWER.key);
         await wrapper.find('[data-test="dispatcher-save"]').trigger('click');
