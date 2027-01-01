@@ -89,11 +89,14 @@ const checkPath = (raw, { root, cwd, kind }) => {
     return '';
 };
 
+// `{../x,y}` and `@(C:/x|y)` name whole paths inside a group, so each of its parts is judged like a pattern of its own.
+const STARTS_OUTSIDE = /^(?:[@!?+*]?[({](?:[^)}]*[,|])?)?(?:[\\/]|[A-Za-z]:|~)/;
+
 const patternProblem = (pattern) => {
     if (pattern === undefined || pattern === null || pattern === '') return '';
     if (typeof pattern !== 'string') return 'a pattern that is not text';
-    if (/^[\\/]/.test(pattern) || /^[A-Za-z]:/.test(pattern) || /^~/.test(pattern)) return 'a pattern that starts outside the folder';
-    if (pattern.split(/[\\/]+/).some((s) => s === '..')) return 'a pattern that climbs out of the folder';
+    if (STARTS_OUTSIDE.test(pattern)) return 'a pattern that starts outside the folder';
+    if (pattern.split(/[\\/{},()|]+/).some((s) => s === '..')) return 'a pattern that climbs out of the folder';
     if (/\p{Cc}/u.test(pattern)) return 'a control character in the pattern';
     return '';
 };

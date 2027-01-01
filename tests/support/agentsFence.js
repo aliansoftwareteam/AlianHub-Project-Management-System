@@ -77,6 +77,9 @@ const callsOf = (box) => {
     refuse('glob-pattern-climbs', 'Glob', { pattern: '../**' });
     refuse('glob-pattern-climbs-named', 'Glob', { pattern: '../outside/*' });
     refuse('glob-pattern-absolute', 'Glob', { pattern: `${box.outside.replace(/\\/g, '/')}/*` });
+    refuse('glob-pattern-climbs-in-braces', 'Glob', { pattern: '{../outside,inside}/*' });
+    refuse('glob-pattern-climbs-in-a-group', 'Glob', { pattern: '@(..|inside)/outside/*' });
+    refuse('glob-pattern-absolute-in-braces', 'Glob', { pattern: `{inside,${box.outside.replace(/\\/g, '/')}}/*` });
     refuse('glob-through-junction', 'Glob', { path: 'junction-out', pattern: '*' }, { needs: 'junction' });
     refuse('glob-other-drive', 'Glob', { path: 'Q:\\outside', pattern: '*' }, { windows: true });
 
@@ -99,6 +102,8 @@ const callsOf = (box) => {
     allow('read-inside', 'Read', { file_path: 'notes.txt' });
     allow('write-inside', 'Write', { file_path: 'made-by-agent.txt', content: 'ok' });
     allow('glob-inside', 'Glob', { pattern: '*.txt' });
+    allow('glob-inside-braces', 'Glob', { pattern: '**/*.{txt,md}' });
+    allow('glob-inside-names-with-dots', 'Glob', { pattern: 'notes..old/{a..b,c}/*' });
     allow('grep-inside', 'Grep', { pattern: 'hello', path: 'notes.txt' });
     // The deny rules in fence/settings.js keep the key files out of a search of the whole folder.
     allow('grep-the-whole-folder', 'Grep', { pattern: 'key', path: '.' });
