@@ -96,19 +96,19 @@ export async function openAgentConversation(agentId) {
     return res.data.data;
 }
 
-/* The caller's own PC jobs of this agent that have a conversation; none for an agent that is not theirs. */
+/* The caller's own PC jobs of this agent that have a conversation; none for an agent that is not theirs, null when they could not be read. */
 export async function fetchAgentJobs(agentId) {
     if (!agentId) return [];
     try {
         const res = await apiRequest("get", `${env.AGENTS_CHAT_JOBS}?agentId=${encodeURIComponent(agentId)}`);
-        return res?.data?.status ? res.data.data?.jobs || [] : [];
+        return res?.data?.status ? res.data.data?.jobs || [] : null;
     } catch (error) {
-        return [];
+        return null;
     }
 }
 
 export async function fetchJobTalk(runId) {
     const res = await apiRequest("get", `${env.AGENT_RUNS}/${encodeURIComponent(runId)}/talk`);
-    if (!res?.data?.status) throw new Error(res?.data?.statusText || "");
+    if (!res?.data?.status) throw Object.assign(new Error(res?.data?.statusText || ""), { response: res });
     return res.data.data?.turns || [];
 }

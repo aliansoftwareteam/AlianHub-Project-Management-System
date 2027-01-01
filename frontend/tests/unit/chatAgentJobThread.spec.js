@@ -40,7 +40,7 @@ describe('a PC job\'s conversation in the agent chat', () => {
     it('lists the jobs with their status and how many turns', async () => {
         await mountIt([job('r1'), job('r2', { status: 'running', turns: 1 })]);
         const items = wrapper.findAll('[data-test="agent-job"]');
-        expect(items.map((i) => i.text())).toEqual(['Write r1Done · 2 turns', 'Write r2Working · 1 turn']);
+        expect(items.map((i) => i.text())).toEqual(['Write r1Done · 2 turns', 'Write r2Running · 1 turn']);
     });
 
     it('shows a job\'s turns read-only, with no box to write in, and links to the job\'s details', async () => {
@@ -76,10 +76,49 @@ describe('a PC job\'s conversation in the agent chat', () => {
         expect(wrapper.find('[data-test="agent-job-error"]').text()).toBe('Run not found.');
     });
 
+    it('says it in our own words when the connection failed, and not on the next job', async () => {
+        apiRequest.mockImplementation((type, url) => (url.includes('/r1/') ? Promise.reject(new Error('Network Error')) : new Promise(() => {})));
+        await mountIt([job('r1'), job('r2')]);
+        await wrapper.findAll('[data-test="agent-job"]')[0].trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-test="agent-job-error"]').text()).toBe(en.Chat.jobs_load_failed);
+        await wrapper.find('[data-test="agent-jobs-back"]').trigger('click');
+        await wrapper.findAll('[data-test="agent-job"]')[1].trigger('click');
+        expect(wrapper.find('[data-test="agent-job-error"]').exists()).toBe(false);
+    });
+
+    it('shows the conversation of the job that is open when another job\'s comes in later', async () => {
+        const answers = {};
+        apiRequest.mockImplementation((type, url) => new Promise((resolve) => { answers[url.split('/').at(-2)] = resolve; }));
+        const talkOf = (text) => ({ data: { status: true, data: { turns: [{ from: 'agent', agentName: 'Writer', text }] } } });
+        await mountIt([job('r1'), job('r2')]);
+        await wrapper.findAll('[data-test="agent-job"]')[0].trigger('click');
+        await wrapper.find('[data-test="agent-jobs-back"]').trigger('click');
+        await wrapper.findAll('[data-test="agent-job"]')[1].trigger('click');
+        answers.r2(talkOf('From the second job'));
+        await flushPromises();
+        answers.r1(talkOf('From the first job'));
+        await flushPromises();
+        expect(wrapper.findAll('[data-test="agent-job-turn"]').map((turn) => turn.text())).toEqual(['WriterFrom the second job']);
+    });
+
+    it('keeps the conversation on screen when reading it again fails', async () => {
+        await mountIt([job('r1')]);
+        await wrapper.find('[data-test="agent-job"]').trigger('click');
+        await flushPromises();
+        apiRequest.mockImplementation(() => Promise.reject(new Error('Network Error')));
+        handlers.agentsChanged({ kind: 'run.talk', runId: 'r1' });
+        await flushPromises();
+        expect(wrapper.find('[data-test="agent-job-error"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-test="agent-job-turn"]')).toHaveLength(2);
+    });
+
     it('asks the server for the caller\'s own jobs of the agent, and none without an agent', async () => {
         apiRequest.mockImplementation(() => Promise.resolve({ data: { status: true, data: { jobs: [job('r1')] } } }));
         expect(await fetchAgentJobs('a1')).toEqual([job('r1')]);
         expect(apiRequest).toHaveBeenCalledWith('get', '/api/v2/agents/chat/jobs?agentId=a1');
         expect(await fetchAgentJobs('')).toEqual([]);
+        apiRequest.mockImplementation(() => Promise.reject(new Error('Network Error')));
+        expect(await fetchAgentJobs('a1')).toBeNull();
     });
 });

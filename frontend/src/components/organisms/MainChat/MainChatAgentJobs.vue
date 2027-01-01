@@ -63,20 +63,26 @@ const turns = ref([]);
 const error = ref('');
 
 const jobTitle = (job) => job.note || t('Chat.jobs_untitled');
-const statusOf = (job) => (te(`Chat.jobs_status_${job.status}`) ? t(`Chat.jobs_status_${job.status}`) : job.status);
+const statusOf = (job) => (te(`Ai.run_status_${job.status}`) ? t(`Ai.run_status_${job.status}`) : job.status);
 
+let lastRead = 0;
 const load = async (job) => {
+    lastRead += 1;
+    const read = lastRead;
     try {
-        turns.value = await fetchJobTalk(job.runId);
+        const talk = await fetchJobTalk(job.runId);
+        if (read !== lastRead) return;
+        turns.value = talk;
         error.value = '';
     } catch (e) {
-        error.value = e?.response?.data?.statusText || e?.message || t('Chat.jobs_load_failed');
+        if (read === lastRead && !turns.value.length) error.value = e?.response?.data?.statusText || t('Chat.jobs_load_failed');
     }
 };
 
 const open = (job) => {
     openJob.value = job;
     turns.value = [];
+    error.value = '';
     load(job);
 };
 

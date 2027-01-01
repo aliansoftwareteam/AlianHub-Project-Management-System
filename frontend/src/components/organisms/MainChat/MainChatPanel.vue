@@ -265,6 +265,7 @@ import CallIcon from '@/components/organisms/CallOverlay/CallIcon.vue';
 import { useCall } from '@/composable/useCall';
 import { useMainChatConversation } from './useMainChatConversation';
 import { fetchAgentJobs, fetchChatAgents, fetchOwnAiInChat } from '@/views/Ai/useRunnableAgents';
+import { AGENTS_CHANGED_EVENT } from '@/views/Ai/agentFeed';
 
 const props = defineProps({
     // conversation target
@@ -318,12 +319,37 @@ function toggleRightPane(which) {
 }
 
 // A PC job's conversation is shown read-only beside the conversation with its agent; nothing here posts into it.
+const OPEN_JOB = Object.freeze(['queued', 'running', 'waiting_approval']);
+const JOBS_RELOAD_MS = 800;
 const agentJobs = ref([]);
-watch(() => props.agentId, async (agentId) => {
-    agentJobs.value = [];
+let jobsTimer = null;
+const loadAgentJobs = async () => {
+    const { agentId } = props;
     const jobs = await fetchAgentJobs(agentId);
-    if (agentId === props.agentId) agentJobs.value = jobs;
+    if (jobs && agentId === props.agentId) agentJobs.value = jobs;
+};
+watch(() => props.agentId, () => {
+    agentJobs.value = [];
+    loadAgentJobs();
 }, { immediate: true });
+// A "run" note names no agent, and a busy workspace sends many, so it counts only while a job listed here is still open.
+const onAgentsChanged = (change) => {
+    const talked = change?.kind === 'run.talk' && String(change.agentId) === props.agentId;
+    const moved = change?.kind === 'run' && agentJobs.value.some((job) => OPEN_JOB.includes(job.status));
+    if (jobsTimer || !(talked || moved)) return;
+    jobsTimer = setTimeout(() => {
+        jobsTimer = null;
+        loadAgentJobs();
+    }, JOBS_RELOAD_MS);
+};
+watch(() => socket?.value, (next, previous) => {
+    previous?.off?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
+    next?.on?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
+}, { immediate: true });
+onBeforeUnmount(() => {
+    clearTimeout(jobsTimer);
+    socket?.value?.off?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
+});
 
 // In a one-to-one the "peer" is the other participant; used by the detail pane.
 const peerId = computed(() => {

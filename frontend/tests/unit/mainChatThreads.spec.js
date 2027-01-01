@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, shallowMount } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
 
@@ -67,7 +67,9 @@ import MainChatThread from '@/components/organisms/MainChat/MainChatThread.vue';
 import MainChatThreadFooter from '@/components/organisms/MainChat/MainChatThreadFooter.vue';
 import MainChatComposer from '@/components/organisms/MainChat/MainChatComposer.vue';
 import MainChatSearch from '@/components/organisms/MainChat/MainChatSearch.vue';
+import MainChatAgentJobs from '@/components/organisms/MainChat/MainChatAgentJobs.vue';
 import { useHelper } from '@/components/organisms/Header/helper';
+import { fetchAgentJobs } from '@/views/Ai/useRunnableAgents';
 
 const CHANNEL = { projectId: 'proj-1', sprintId: 'chan-1', taskId: 'default', folderId: '', isDefaultProject: false };
 const ROOT = { _id: 'm-1', userId: 'user-2', type: 'text', message: 'Ship on Friday?', createdAt: '2026-10-01T09:00:00.000Z', projectId: 'proj-1', sprintId: 'chan-1', taskId: 'default' };
@@ -347,6 +349,62 @@ describe('the chat panel', () => {
         const wrapper = await mountPanel();
 
         expect(wrapper.findComponent(MainChatThread).props('root')).toEqual({ _id: 'm-7' });
+    });
+});
+
+describe('the jobs beside a conversation with an agent', () => {
+    const job = (runId, status) => ({ runId, agentId: 'a1', status, note: `Write ${runId}`, turns: 1 });
+    const agentNotes = (socket) => socket.value.on.mock.calls.filter(([event]) => event === 'agentsChanged').map(([, fn]) => fn);
+    const openWith = async (jobs) => {
+        fetchAgentJobs.mockReset().mockResolvedValue(jobs);
+        const socket = ref({ id: 'sock-1', emit: vi.fn(), on: vi.fn(), off: vi.fn() });
+        const wrapper = shallowMount(MainChatPanel, {
+            props: { taskId: 'dm-1', sprintId: 'dm-sprint', title: 'Writer', watchers: ['user-1'], agentId: 'a1' },
+            global: {
+                mocks: { $t: echo },
+                provide: { selectedProject: ref({ _id: 'proj-1', default: true }), $socket: socket },
+                stubs: { MainChatHeader: { template: '<div><slot name="actions" /></div>' } },
+            },
+        });
+        await flushPromises();
+        const tell = async (...changes) => {
+            changes.forEach((change) => agentNotes(socket).forEach((fn) => fn(change)));
+            await vi.advanceTimersByTimeAsync(1000);
+        };
+        return { wrapper, socket, tell, shown: () => wrapper.findComponent(MainChatAgentJobs).props('jobs') };
+    };
+
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('shows a job\'s new state once it moves, with one read for a burst', async () => {
+        const { wrapper, tell, shown } = await openWith([job('r1', 'running')]);
+        await wrapper.find('[data-test="agent-jobs-toggle"]').trigger('click');
+        fetchAgentJobs.mockResolvedValue([job('r1', 'done')]);
+        await tell({ kind: 'run' }, { kind: 'run' }, { kind: 'run.talk', runId: 'r1', agentId: 'a1' });
+        expect(fetchAgentJobs).toHaveBeenCalledTimes(2);
+        expect(shown()).toEqual([job('r1', 'done')]);
+    });
+
+    it('shows the first job that gets a conversation while the chat is open, and ignores other agents\' jobs', async () => {
+        const { wrapper, tell } = await openWith([]);
+        expect(wrapper.find('[data-test="agent-jobs-toggle"]').exists()).toBe(false);
+        await tell({ kind: 'run' }, { kind: 'run.talk', runId: 'r8', agentId: 'a2' }, { kind: 'policy' });
+        expect(fetchAgentJobs).toHaveBeenCalledTimes(1);
+        fetchAgentJobs.mockResolvedValue([job('r9', 'running')]);
+        await tell({ kind: 'run.talk', runId: 'r9', agentId: 'a1' });
+        expect(wrapper.find('[data-test="agent-jobs-toggle"]').exists()).toBe(true);
+    });
+
+    it('keeps the jobs it has when reading them again fails, and stops listening when it closes', async () => {
+        const { wrapper, socket, tell, shown } = await openWith([job('r1', 'running')]);
+        await wrapper.find('[data-test="agent-jobs-toggle"]').trigger('click');
+        fetchAgentJobs.mockResolvedValue(null);
+        await tell({ kind: 'run' });
+        expect(shown()).toEqual([job('r1', 'running')]);
+        const [listener] = agentNotes(socket);
+        wrapper.unmount();
+        expect(socket.value.off).toHaveBeenCalledWith('agentsChanged', listener);
     });
 });
 
