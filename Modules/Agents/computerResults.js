@@ -63,7 +63,7 @@ const lastDays = async (companyId, { userId, days, readScope, now = new Date() }
 
 const agentNameOf = (agents, id) => (agents.get(String(id)) || {}).name || '';
 
-/* What screen 08 shows of a finished job, for its owner: the result, the comment it became, the times, and each
+/* What the desktop app's screen 08 shows of a finished job, for its owner: the result, the comment it became, the times, and each
  * agent's changes (agent audit rows) and tool calls (MCP activity rows of the job's passes). */
 const finishedJob = async (companyId, run, auditRows) => {
     const { ACTION_DONE } = require('./agentAudit');

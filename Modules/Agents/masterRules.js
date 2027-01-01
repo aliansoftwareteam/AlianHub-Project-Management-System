@@ -3,7 +3,7 @@ const { dbCollections } = require('../../Config/collections');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { KINDS, CHOICE, CHOICES, READ_KINDS } = require('./actionChoices');
 
-// The workspace's master rules (task 139): words every agent reads before anything else, and for each kind of action a
+// The workspace's master rules: words every agent reads before anything else, and for each kind of action a
 // limit AlianHub holds every agent to, whatever the words say. Set by an owner or admin, kept next to the agent policy.
 
 const WORDS_MAX = 4000;

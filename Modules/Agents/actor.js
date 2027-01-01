@@ -107,10 +107,10 @@ const serviceActor = (service, { runId = null, userId = '', traceId = null, work
 const isAgent = (actor) => Boolean(actor && actor.kind === ACTOR_AGENT);
 const isService = (actor) => Boolean(actor && actor.kind === ACTOR_SERVICE);
 
-/* How attribution reads everywhere (27c): person, tool, account type. `label` is the audit log's wording.
- * What people read on a task is `shownAs` (./actingAgent), built from the same tool name. */
 const onComputer = (actor, label) => (actor.computerName ? `${label} on ${actor.computerName}` : label);
 
+/* How attribution reads everywhere (27c): person, tool, account type. `label` is the audit log's wording.
+ * What people read on a task is `shownAs` (./actingAgent), built from the same tool name. */
 const attribution = (actor) => {
     if (isService(actor)) return { actorId: serviceIdOf(actor.service), actorType: ACTOR_SERVICE, service: actor.service, label: SERVICE_LABELS[actor.service] };
     if (!isAgent(actor)) return { actorId: actor.userId, actorType: ACTOR_HUMAN, label: actor.personName || '' };

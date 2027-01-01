@@ -135,10 +135,10 @@ const refuseSkills = async (res, companyId, set, before = null) => {
     return fail(res, 'The agent names skills that cannot run.', 400, { data: { errors } });
 };
 
-/* What only an owner or admin may give an agent: a skill above the caller's risk cap. A skill already on the agent stays.
- * And a share that names nobody real. */
 const ONLY_OWNER_PLACES = "Only the agent's owner can choose where it runs: on the server, or on their own computer and AI plan.";
 
+/* What only an owner or admin may give an agent: a skill above the caller's risk cap. A skill already on the agent stays.
+ * And a share that names nobody real. */
 const refuseAgentFields = async (res, companyId, caller, rights, set, before = {}) => {
     if (set.runsOn !== undefined && before._id && String(before.ownerId || '') !== String(caller.actor.userId) && set.runsOn !== (before.runsOn || runs.RUNS_ON.SERVER)) {
         return fail(res, ONLY_OWNER_PLACES, 403);

@@ -165,14 +165,14 @@ const writeSkill = async (companyId, filter, update) => plainOf(await MongoDbCru
 
 const APPROVAL_WAITS = Object.freeze(['pending', 'declined']);
 
-/* `asks` is set for someone who is not an owner or admin. A live skill keeps running as it was and their change
- * waits as `pendingChange`; one not approved yet is changed in place and stays off, and a declined one waits again. */
 const wordsPatch = (existing, patch) => {
     const out = words.changeOf(existing, patch);
     if (!out.ok) throw invalid(out.errors);
     return out.set;
 };
 
+/* `asks` is set for someone who is not an owner or admin. A live skill keeps running as it was and their change
+ * waits as `pendingChange`; one not approved yet is changed in place and stays off, and a declined one waits again. */
 const updateSkill = async (companyId, key, patch = {}, { asks = null } = {}) => {
     const existing = await findData(companyId, key);
     if (!existing) return null;
