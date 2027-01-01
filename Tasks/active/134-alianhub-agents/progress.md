@@ -62,3 +62,4 @@ None.
   - Pause, stop, sign-out and sleep also hold while a job is starting, and the end of a talk isn't lost.
   - A person who was taken out of the workspace is signed out of the app.
   - The app asks for an update when Claude Code is older than 2.1.353, the version the guard was tried with.
+- Compared every new function, component and constant with what AlianHub already has. Real repeats now use the shared one: the server's id, role, name and job helpers, and the web's empty state, dates and refusal texts. The app's two windows and its main process share one file, `renderer/shared.js`. Code copied from the time tracker stays a copy, so that app is not touched.
