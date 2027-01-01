@@ -50,7 +50,7 @@ describe('the sign-in and plan check', () => {
     it('asks Claude Code itself and keeps nothing personal', async () => {
         const execFileImpl = fakeExecFile({ 'claude.exe auth status --json': { stdout: JSON.stringify(status) } });
         const read = await signInStatus('C:\\claude.exe', { execFileImpl });
-        expect(read).toEqual({ known: true, signedIn: true, method: 'claude.ai', plan: 'max', planOk: true });
+        expect(read).toEqual({ known: true, signedIn: true, method: 'claude.ai', plan: 'max', paidBy: 'plan', planOk: true });
         expect(JSON.stringify(read)).not.toMatch(/sam|Acme|\.claude/);
         expect(execFileImpl.mock.calls[0][1]).toEqual(['auth', 'status', '--json']);
     });
@@ -65,6 +65,19 @@ describe('the sign-in and plan check', () => {
         expect(readStatus(JSON.stringify({ loggedIn: true, authMethod: 'api_key' })).planOk).toBe(true);
         expect(readStatus(JSON.stringify({ ...status, subscriptionType: 'pro' })).planOk).toBe(true);
         expect(readStatus('not json')).toEqual(expect.objectContaining({ known: false, signedIn: false }));
+    });
+
+    it('says whether a plan or an API key pays for the work, and nothing when Claude does not say', () => {
+        const paidBy = (answer) => readStatus(JSON.stringify(answer)).paidBy;
+        expect(paidBy(status)).toBe('plan');
+        expect(paidBy({ ...status, apiKeySource: 'none' })).toBe('plan');
+        expect(paidBy({ loggedIn: true, authMethod: 'claude.ai' })).toBe('plan');
+        expect(paidBy({ loggedIn: true, authMethod: 'api_key' })).toBe('key');
+        expect(paidBy({ loggedIn: true, authMethod: 'api_key_helper' })).toBe('key');
+        expect(paidBy({ ...status, apiKeySource: 'ANTHROPIC_API_KEY' })).toBe('key');
+        expect(paidBy({ loggedIn: true, authMethod: 'third_party' })).toBeNull();
+        expect(paidBy({ ...status, loggedIn: false })).toBeNull();
+        expect(readStatus('not json').paidBy).toBeNull();
     });
 
     it('opens Claude\'s own sign-in in its own window, in every way it offers', async () => {
@@ -121,7 +134,7 @@ describe('the installer', () => {
 });
 
 describe('Claude on this PC', () => {
-    const make = ({ found = true, account = { signedIn: true, planOk: true, method: 'claude.ai' }, installOk = true } = {}) => {
+    const make = ({ found = true, account = { signedIn: true, planOk: true, method: 'claude.ai', paidBy: 'plan' }, installOk = true } = {}) => {
         let installed = false;
         const claude = createClaude({
             find: async () => (found || installed ? { found: true, path: 'C:\\claude.exe', version: '2.1.353' } : { found: false }),
@@ -136,6 +149,12 @@ describe('Claude on this PC', () => {
         const claude = make();
         expect(await claude.ready()).toEqual({ ok: true, bin: 'C:\\claude.exe' });
         expect(claude.state()).toEqual(expect.objectContaining({ phase: PHASE.READY, version: '2.1.353' }));
+    });
+
+    it('tells the window whether a plan or an API key pays', async () => {
+        expect((await make().refresh()).paidBy).toBe('plan');
+        expect((await make({ account: { signedIn: true, planOk: true, method: 'claude.ai', paidBy: 'key' } }).refresh()).paidBy).toBe('key');
+        expect((await make({ found: false }).refresh()).paidBy).toBeNull();
     });
 
     it('says what is missing', async () => {

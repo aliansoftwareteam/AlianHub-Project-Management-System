@@ -258,7 +258,7 @@ describe('the job loop', () => {
         await loop.start();
         await loop.check();
         const ends = server.states.filter((s) => s.state === 'failed');
-        expect(ends.map((s) => s.reason)).toEqual(['Claude stopped with an error and couldn’t finish the job.', 'The job ended without an answer.']);
+        expect(ends.map((s) => s.reason)).toEqual(['Claude Code stopped with an error and couldn’t finish the job.', 'The job ended without an answer.']);
         expect(JSON.stringify(ends)).not.toContain('stack trace');
     });
 

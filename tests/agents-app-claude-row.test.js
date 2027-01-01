@@ -100,6 +100,8 @@ describe('the Claude row in Settings', () => {
         const expected = [
             [{ phase: 'ready', plan: 'Max' }, 'Signed in with your Claude Max plan.', words.claudeSignOut, false],
             [{ phase: 'ready', plan: null }, words.claudeReady, words.claudeSignOut, false],
+            [{ phase: 'ready', plan: null, paidBy: 'key' }, 'Uses your API key.', words.claudeSignOut, false],
+            [{ phase: 'ready', plan: 'Max', paidBy: 'key' }, 'Uses your API key.', words.claudeSignOut, false],
             [{ phase: 'signedOut' }, 'Not signed in. Your agents can’t work until you sign in.', 'Sign in to Claude', true],
             [{ phase: 'noPlan' }, 'This Claude account’s plan doesn’t include Claude Code.', 'Use another account', false],
             [{ phase: 'signingIn' }, 'Finish signing in in Claude’s own window.', 'Check again', false],

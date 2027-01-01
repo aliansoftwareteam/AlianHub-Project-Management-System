@@ -105,7 +105,7 @@ let state = {
   startWithWindowsApplies: app.isPackaged,
   signing: app.isPackaged ? 'checking' : 'development',
   version: app.getVersion(),
-  claude: { phase: 'checking', version: null, method: null, plan: null, installFailed: false, signOutFailed: false },
+  claude: { phase: 'checking', version: null, method: null, plan: null, paidBy: null, installFailed: false, signOutFailed: false },
   jobs: { phase: 'off', restingUntil: null, restReason: null, paused: false, runId: null, agentName: null, lastStop: null, team: null, waiting: [], trouble: null, wokeAt: null, lastEnd: null },
   folder: { path: null, short: '', isDefault: true, ok: false, reason: null, cloud: null },
   agents: { phase: 'idle', list: [] },

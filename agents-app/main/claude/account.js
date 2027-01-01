@@ -16,18 +16,24 @@ const planName = (plan) => {
   return found ? PLAN_NAMES[found[1].toLowerCase()] : null;
 };
 
+/* What pays for the work, or null when Claude Code doesn't say. An API key set on this computer pays even for a person signed in with a plan. */
+const payerOf = ({ authMethod, apiKeySource, subscriptionType }) => {
+  if (/^api_key/.test(String(authMethod)) || (apiKeySource && apiKeySource !== 'none')) return 'key';
+  return subscriptionType || authMethod === 'claude.ai' ? 'plan' : null;
+};
+
 /* Only what the app needs is kept: never the e-mail address, organisation or folders it reports. */
 const readStatus = (text) => {
   let parsed;
   try {
     parsed = JSON.parse(String(text || '').trim());
   } catch {
-    return { known: false, signedIn: false, method: null, plan: null, planOk: true };
+    return { known: false, signedIn: false, method: null, plan: null, paidBy: null, planOk: true };
   }
   const signedIn = parsed.loggedIn === true;
   const method = typeof parsed.authMethod === 'string' ? parsed.authMethod : null;
   const plan = typeof parsed.subscriptionType === 'string' ? parsed.subscriptionType : null;
-  return { known: true, signedIn, method, plan, planOk: !(signedIn && plan && PLANS_WITHOUT_CLAUDE_CODE.test(plan)) };
+  return { known: true, signedIn, method, plan, paidBy: signedIn ? payerOf(parsed) : null, planOk: !(signedIn && plan && PLANS_WITHOUT_CLAUDE_CODE.test(plan)) };
 };
 
 /* Asks Claude Code itself; its own files are never read. */
@@ -56,4 +62,4 @@ const openSignIn = (bin, { way = 'claude', spawnImpl = spawn } = {}) => new Prom
   child.on('exit', (code) => resolve({ ok: code === 0, code }));
 });
 
-module.exports = { SIGN_IN_WAYS, PLANS_WITHOUT_CLAUDE_CODE, planName, readStatus, signInStatus, signOutClaude, openSignIn };
+module.exports = { planName, readStatus, signInStatus, signOutClaude, openSignIn };

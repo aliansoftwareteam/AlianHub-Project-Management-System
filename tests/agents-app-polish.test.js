@@ -14,10 +14,10 @@ const allStrings = (node, at = '') => {
 };
 
 describe('no technical words on any screen', () => {
-    it('has none of token, CLI, MCP, run, API or JSON in the app\'s words', () => {
+    it('has none of token, CLI, MCP, run, API or JSON in the app\'s words, except for the API key a person signed in with', () => {
         const banned = /\b(token|cli|mcp|run|api|json)\b/i;
         const found = allStrings(strings).filter(({ text }) => banned.test(text)).map(({ at, text }) => `${at}: ${text}`);
-        expect(found).toEqual([]);
+        expect(found).toEqual(['settings.claudeReadyKey: Uses your API key.']);
     });
 });
 

@@ -108,6 +108,7 @@
   });
 
   const claudeRowBody = (claude, row) => {
+    if (claude.phase === 'ready' && claude.paidBy === 'key') return t('settings.claudeReadyKey');
     if (claude.phase === 'ready') return claude.plan ? t('settings.claudeReadyPlan', { plan: claude.plan }) : t('settings.claudeReady');
     if (claude.phase === 'notFound' && claude.installFailed) return t('connect.claude.installFailed');
     return t(row.body);

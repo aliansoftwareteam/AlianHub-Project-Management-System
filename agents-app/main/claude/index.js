@@ -12,7 +12,7 @@ const createClaude = ({
 } = {}) => {
   let bin = null;
   let checkedAt = 0;
-  let state = { phase: PHASE.CHECKING, version: null, method: null, plan: null, installFailed: false, signOutFailed: false };
+  let state = { phase: PHASE.CHECKING, version: null, method: null, plan: null, paidBy: null, installFailed: false, signOutFailed: false };
 
   const set = (patch) => {
     state = { ...state, ...patch };
@@ -25,13 +25,13 @@ const createClaude = ({
     checkedAt = now();
     if (!found.found) {
       bin = null;
-      return set({ phase: PHASE.NOT_FOUND, version: null, method: null, plan: null });
+      return set({ phase: PHASE.NOT_FOUND, version: null, method: null, plan: null, paidBy: null });
     }
     bin = found.path;
     const account = await status(bin);
     let phase = PHASE.SIGNED_OUT;
     if (account.signedIn) phase = account.planOk ? PHASE.READY : PHASE.NO_PLAN;
-    return set({ phase, version: found.version, method: account.method, plan: account.signedIn ? planName(account.plan) : null, installFailed: false, signOutFailed: false });
+    return set({ phase, version: found.version, method: account.method, plan: account.signedIn ? planName(account.plan) : null, paidBy: account.paidBy || null, installFailed: false, signOutFailed: false });
   };
 
   const ready = async () => {
@@ -71,16 +71,7 @@ const createClaude = ({
     return out.ok ? after : set({ signOutFailed: true });
   };
 
-  return { refresh, ready, install, openSignIn, signOut: signOutNow, state: () => ({ ...state }), bin: () => bin };
+  return { refresh, ready, install, openSignIn, signOut: signOutNow, state: () => ({ ...state }) };
 };
 
-module.exports = {
-  PHASE,
-  createClaude,
-  ...require('./find'),
-  ...require('./account'),
-  ...require('./install'),
-  ...require('./parser'),
-  ...require('./runner'),
-  ...require('./team'),
-};
+module.exports = { PHASE, createClaude };
