@@ -75,7 +75,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
 import AgentRunDetail from "./AgentRunDetail.vue";
-import { skillLabel } from "./plainLabels";
+import { isOpenRun, skillLabel } from "./plainLabels";
 
 // The three ways an assignment ends badly (30c), read off the real run list:
 // declined before starting, handed back partway, or going wrong and stopped.
@@ -93,13 +93,12 @@ defineEmits(["stop", "reverted"]);
 
 const { t } = useI18n();
 
-const OPEN = ["queued", "running", "waiting_approval"];
 const expanded = ref("");
 const toggle = (id) => { expanded.value = expanded.value === id ? "" : id; };
 
 const failed = computed(() => props.runs.filter((r) => r.status === "failed").slice(0, 3));
 const handedBack = computed(() => props.runs.filter((r) => r.status === "waiting_approval" || (r.status === "done" && r.outcome)).slice(0, 3));
-const open = computed(() => props.runs.filter((r) => OPEN.includes(r.status)));
+const open = computed(() => props.runs.filter(isOpenRun));
 
 const minutes = (run) => {
     const ms = run.elapsedMs || (run.startedAt ? Date.now() - new Date(run.startedAt).getTime() : 0);

@@ -266,6 +266,7 @@ import { useCall } from '@/composable/useCall';
 import { useMainChatConversation } from './useMainChatConversation';
 import { fetchAgentJobs, fetchChatAgents, fetchOwnAiInChat } from '@/views/Ai/useRunnableAgents';
 import { useAgentsChanged } from '@/views/Ai/useAgentsChanged';
+import { isOpenRun } from '@/views/Ai/plainLabels';
 
 const props = defineProps({
     // conversation target
@@ -319,7 +320,6 @@ function toggleRightPane(which) {
 }
 
 // A PC job's conversation is shown read-only beside the conversation with its agent; nothing here posts into it.
-const OPEN_JOB = Object.freeze(['queued', 'running', 'waiting_approval']);
 const JOBS_RELOAD_MS = 800;
 const agentJobs = ref([]);
 let jobsTimer = null;
@@ -335,7 +335,7 @@ watch(() => props.agentId, () => {
 // A "run" note names no agent, and a busy workspace sends many, so it counts only while a job listed here is still open.
 useAgentsChanged((change) => {
     const talked = change?.kind === 'run.talk' && String(change.agentId) === props.agentId;
-    const moved = change?.kind === 'run' && agentJobs.value.some((job) => OPEN_JOB.includes(job.status));
+    const moved = change?.kind === 'run' && agentJobs.value.some(isOpenRun);
     if (jobsTimer || !(talked || moved)) return;
     jobsTimer = setTimeout(() => {
         jobsTimer = null;
