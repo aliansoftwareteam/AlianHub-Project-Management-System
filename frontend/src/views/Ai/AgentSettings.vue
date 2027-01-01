@@ -325,7 +325,7 @@ import { splitPreview } from "./policyPreview";
 import { changedFields, formFromAgent, skillsPayload } from "./agentSavePatch";
 import { useAgentAccess } from "./agentAccess";
 import { isWordsSkill } from "./skillWords";
-import { actionLabel, autonomyAbout, autonomyName, autonomyTip, skillLabel } from "./plainLabels";
+import { actionLabel, autonomyAbout, autonomyName, autonomyTip, runStatusLabel, skillLabel } from "./plainLabels";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 
@@ -446,7 +446,7 @@ const usedBySkills = computed(() => {
 });
 
 const time = clockText;
-const runStatus = (run) => (te(`Ai.run_status_${run.status}`) ? t(`Ai.run_status_${run.status}`) : run.status);
+const runStatus = (run) => runStatusLabel(t, te, run.status);
 const runChip = (run) => (run.status === "failed" ? "ah-chip--danger" : run.status === "running" ? "ah-chip--brand" : run.status === "skipped" ? "ah-chip--warn" : "ah-chip--ok");
 const toggleRun = (id) => { expandedRun.value = expandedRun.value === id ? "" : id; };
 

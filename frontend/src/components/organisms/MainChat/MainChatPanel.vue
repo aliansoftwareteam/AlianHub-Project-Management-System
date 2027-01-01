@@ -265,7 +265,7 @@ import CallIcon from '@/components/organisms/CallOverlay/CallIcon.vue';
 import { useCall } from '@/composable/useCall';
 import { useMainChatConversation } from './useMainChatConversation';
 import { fetchAgentJobs, fetchChatAgents, fetchOwnAiInChat } from '@/views/Ai/useRunnableAgents';
-import { AGENTS_CHANGED_EVENT } from '@/views/Ai/agentFeed';
+import { useAgentsChanged } from '@/views/Ai/useAgentsChanged';
 
 const props = defineProps({
     // conversation target
@@ -333,7 +333,7 @@ watch(() => props.agentId, () => {
     loadAgentJobs();
 }, { immediate: true });
 // A "run" note names no agent, and a busy workspace sends many, so it counts only while a job listed here is still open.
-const onAgentsChanged = (change) => {
+useAgentsChanged((change) => {
     const talked = change?.kind === 'run.talk' && String(change.agentId) === props.agentId;
     const moved = change?.kind === 'run' && agentJobs.value.some((job) => OPEN_JOB.includes(job.status));
     if (jobsTimer || !(talked || moved)) return;
@@ -341,15 +341,8 @@ const onAgentsChanged = (change) => {
         jobsTimer = null;
         loadAgentJobs();
     }, JOBS_RELOAD_MS);
-};
-watch(() => socket?.value, (next, previous) => {
-    previous?.off?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
-    next?.on?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
-}, { immediate: true });
-onBeforeUnmount(() => {
-    clearTimeout(jobsTimer);
-    socket?.value?.off?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
 });
+onBeforeUnmount(() => clearTimeout(jobsTimer));
 
 // In a one-to-one the "peer" is the other participant; used by the detail pane.
 const peerId = computed(() => {

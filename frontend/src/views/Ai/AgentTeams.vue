@@ -2,16 +2,9 @@
     <section class="ai-teams" data-test="teams">
         <p class="ai-lead">{{ $t('AgentTeams.lead') }}</p>
 
-        <div v-if="loadError" class="ah-card ai-agent" role="alert" data-test="teams-failed">
-            <p class="ai-lead">{{ loadError }}</p>
-            <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" data-test="teams-retry" @click="load">{{ $t('AgentTeams.retry') }}</button>
-        </div>
+        <EmptyState v-if="loadError" role="alert" data-test="teams-failed" :title="$t('Ai.load_failed')" :message="loadError" :action-label="$t('AgentTeams.retry')" @action="load" />
         <div v-else-if="!loaded" class="ah-empty">{{ $t('Ai.loading') }}</div>
-
-        <div v-else-if="!teams.length" class="ah-card ai-agent" data-test="teams-empty">
-            <h3 class="ah-h3">{{ $t('AgentTeams.empty_title') }}</h3>
-            <p class="ai-lead ai-teams__empty">{{ $t('AgentTeams.empty_lead') }}</p>
-        </div>
+        <EmptyState v-else-if="!teams.length" data-test="teams-empty" :title="$t('AgentTeams.empty_title')" :message="$t('AgentTeams.empty_lead')" />
 
         <div v-else class="ai-grid">
             <article v-for="team in teams" :key="team._id" class="ah-card ai-agent" data-test="team">
@@ -47,7 +40,7 @@
                     <div class="ah-label">{{ $t('AgentTeams.last_job') }}</div>
                     <template v-if="team.lastJob">
                         <p class="ai-team__what">{{ whatOf(team.lastJob) }}</p>
-                        <p class="ah-small">{{ $t('AgentTeams.last_job_line', { status: statusOf(team.lastJob), when: whenOf(team.lastJob) }) }}</p>
+                        <p class="ah-small">{{ $t('AgentTeams.last_job_line', { status: runStatusLabel(t, te, team.lastJob.status), when: fullText(team.lastJob.at) }) }}</p>
                     </template>
                     <p v-else class="ah-small">{{ $t('AgentTeams.last_job_none') }}</p>
                 </div>
@@ -57,13 +50,16 @@
 </template>
 
 <script setup>
-import { inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { inject, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
+import { refusalText } from "@/utils/assignmentRules";
+import { fullText } from "@/utils/clockText";
+import EmptyState from "@/components/atom/EmptyState/EmptyState.vue";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
-import { skillAbout, skillLabel } from "./plainLabels";
-import { AGENTS_CHANGED_EVENT } from "./agentFeed";
+import { runStatusLabel, skillAbout, skillLabel } from "./plainLabels";
+import { useAgentsChanged } from "./useAgentsChanged";
 
 defineOptions({ name: "AgentTeams" });
 
@@ -72,7 +68,6 @@ const RELOAD_GAP_MS = 800;
 
 const { t, te } = useI18n();
 const companyId = inject("$companyId", "");
-const socket = inject("$socket", null);
 
 const teams = ref([]);
 const loaded = ref(false);
@@ -91,8 +86,6 @@ const whatOf = (job) => {
     if (job.task && job.task.name) return job.task.key ? `${job.task.key} ${job.task.name}` : job.task.name;
     return job.note || t("AgentTeams.last_job_untitled");
 };
-const statusOf = (job) => (te(`Ai.run_status_${job.status}`) ? t(`Ai.run_status_${job.status}`) : job.status);
-const whenOf = (job) => (job.at ? new Date(job.at).toLocaleString() : "");
 
 const load = async () => {
     try {
@@ -101,25 +94,18 @@ const load = async () => {
         teams.value = Array.isArray(res.data.data?.teams) ? res.data.data.teams : [];
         loadError.value = "";
     } catch (failure) {
-        loadError.value = failure?.response?.data?.statusText || t("AgentTeams.load_failed");
+        loadError.value = refusalText(failure, t("AgentTeams.load_failed"));
     } finally {
         loaded.value = true;
     }
 };
 
-const onAgentsChanged = (change) => {
+useAgentsChanged((change) => {
     if (!RELOAD_ON.includes(change?.kind)) return;
     clearTimeout(reloadTimer);
     reloadTimer = setTimeout(load, RELOAD_GAP_MS);
-};
-watch(() => socket?.value, (next, previous) => {
-    previous?.off?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
-    next?.on?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
-}, { immediate: true });
+});
 
 onMounted(load);
-onBeforeUnmount(() => {
-    clearTimeout(reloadTimer);
-    socket?.value?.off?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
-});
+onBeforeUnmount(() => clearTimeout(reloadTimer));
 </script>

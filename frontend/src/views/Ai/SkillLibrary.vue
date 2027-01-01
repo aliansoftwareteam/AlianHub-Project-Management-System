@@ -50,7 +50,7 @@
 
                         <p v-if="skill.unavailable" class="ah-small sk-lib__needs">{{ skill.unavailable.reason }}</p>
                         <p v-if="approvalOf(skill) === 'declined' && skill.approval.reason" class="ah-small sk-lib__needs" data-test="skill-declined-reason">{{ $t('SkillWords.declined_reason', { reason: skill.approval.reason }) }}</p>
-                        <details v-if="isWordsSkill(skill)" class="sk-lib__how" :open="waitsOn(skill) || picked === skill.key" data-test="skill-how">
+                        <details v-if="isWordsSkill(skill)" class="sk-lib__how" :open="waitsForApproval(skill) || picked === skill.key" data-test="skill-how">
                             <summary class="ah-small">{{ $t('SkillWords.how_title') }}</summary>
                             <p class="sk-lib__how-text">{{ skill.instructions }}</p>
                         </details>
@@ -60,7 +60,7 @@
                             <span v-for="action in skill.emits" :key="action" class="ah-chip ah-chip--sm" :title="action">{{ actionLabel(t, action, actions) }}</span>
                         </div>
 
-                        <div v-if="canManage && waitsOn(skill)" class="sk-lib__decide" data-test="skill-decide">
+                        <div v-if="canManage && waitsForApproval(skill)" class="sk-lib__decide" data-test="skill-decide">
                             <input v-model.trim="reasons[skill.key]" type="text" class="ah-input" maxlength="500" :placeholder="$t('AgentAccess.decline_reason_hint')" :aria-label="$t('AgentAccess.decline_reason')" />
                             <button type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy" @click="answer(skill, true)">{{ $t('AgentAccess.approve') }}</button>
                             <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" :disabled="busy || !reasons[skill.key]" @click="answer(skill, false)">{{ $t('AgentAccess.decline') }}</button>
@@ -154,7 +154,7 @@ import AiSidebar from "./AiSidebar.vue";
 import SkillEditor from "./SkillEditor.vue";
 import SkillWordsEditor from "./SkillWordsEditor.vue";
 import SkillKindChooser from "./SkillKindChooser.vue";
-import { isWordsSkill } from "./skillWords";
+import { isWordsSkill, waitsForApproval } from "./skillWords";
 import SkillDryRunPanel from "./SkillDryRunPanel.vue";
 import RunTaskPicker from "./RunTaskPicker.vue";
 import { useAgents, reasonOf } from "./useAgents";
@@ -176,7 +176,6 @@ const route = useRoute();
 const reasons = reactive({});
 
 const approvalOf = (skill) => (skill.approval && skill.approval.state) || "approved";
-const waitsOn = (skill) => approvalOf(skill) === "pending" || Boolean(skill.pendingChange);
 /* An owner or admin changes any data skill; a person whose role writes skills changes the ones they wrote. */
 const mayChange = (skill) => skill.source === "data" && (canManage.value || (canWriteSkills.value && String(skill.createdBy || "") === String(userId.value || "")));
 

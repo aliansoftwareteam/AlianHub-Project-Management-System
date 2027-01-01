@@ -30,7 +30,6 @@
 .ai-agent__trigger { margin-left: auto; font: var(--text-data); color: var(--ink-2); }
 .ai-agent--paused { opacity: .72; }
 .ai-hub__tabs { margin-bottom: 14px; }
-.ai-teams__empty { margin: 6px 0 0; }
 .ai-team__members { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ai-team__member { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font: var(--text-body); color: var(--ink); }
 .ai-team__name { color: var(--ink); font-weight: 600; text-decoration: none; }

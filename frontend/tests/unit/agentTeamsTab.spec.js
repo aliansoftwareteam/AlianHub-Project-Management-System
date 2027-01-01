@@ -7,6 +7,7 @@ vi.mock('@/services', () => ({ apiRequest, apiRequestWithoutCompnay: vi.fn() }))
 vi.mock('@/components/organisms/Shell/ShellIcon.vue', () => ({ default: { name: 'ShellIcon', render: () => null } }));
 
 import AgentTeams from '@/views/Ai/AgentTeams.vue';
+import { fullText } from '@/utils/clockText';
 import en from '@/locales/en.js';
 
 const i18n = config.global.plugins[0];
@@ -66,7 +67,7 @@ describe('the Teams tab on the AI Agents page', () => {
         const last = blog.get('[data-test="team-last-job"]').text();
         expect(last).toContain('WEB-7 Launch post');
         expect(last).toContain(t('Ai.run_status_done'));
-        expect(last).toContain(new Date(BLOG.lastJob.at).toLocaleString());
+        expect(last).toContain(fullText(BLOG.lastJob.at));
     });
 
     it('says when a team has no skills and has never worked', async () => {
@@ -100,7 +101,7 @@ describe('the Teams tab on the AI Agents page', () => {
         const wrapper = await open(() => (fail ? Promise.reject(new Error('Network Error')) : ok({ teams: [QUIET] })));
         expect(wrapper.get('[data-test="teams-failed"]').text()).toContain(t('AgentTeams.load_failed'));
         fail = false;
-        await wrapper.get('[data-test="teams-retry"]').trigger('click');
+        await wrapper.get('[data-test="teams-failed"] button').trigger('click');
         await flushPromises();
         expect(wrapper.find('[data-test="teams-failed"]').exists()).toBe(false);
         expect(wrapper.findAll('[data-test="team"]')).toHaveLength(1);

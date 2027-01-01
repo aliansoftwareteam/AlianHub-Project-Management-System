@@ -48,11 +48,14 @@
 </template>
 
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
-import { AGENTS_CHANGED_EVENT, MASTER_RULES_CHANGE } from "./agentFeed";
+import { refusalText } from "@/utils/assignmentRules";
+import { fullText } from "@/utils/clockText";
+import { MASTER_RULES_CHANGE } from "./agentFeed";
+import { useAgentsChanged } from "./useAgentsChanged";
 
 defineOptions({ name: "WorkspaceMasterRules" });
 
@@ -61,7 +64,6 @@ const READ_KINDS = Object.freeze(["read", "files", "read_apps"]);
 const WORDS_MAX = 4000;
 
 const { t } = useI18n();
-const socket = inject("$socket", null);
 
 const allowed = () => Object.fromEntries(KINDS.map((kind) => [kind, "self"]));
 const words = ref("");
@@ -79,7 +81,7 @@ const choicesFor = (kind) => (READ_KINDS.includes(kind) ? ["self", "never"] : ["
 const dirty = computed(() => words.value.trim() !== kept.value.words || KINDS.some((kind) => limits.value[kind] !== kept.value.limits[kind]));
 const changedText = computed(() => {
     if (!updatedAt.value) return t("MasterRules.never_changed");
-    const when = new Date(updatedAt.value).toLocaleString();
+    const when = fullText(updatedAt.value);
     return updatedBy.value && updatedBy.value.name ? t("MasterRules.changed_by", { name: updatedBy.value.name, when }) : t("MasterRules.changed_at", { when });
 });
 
@@ -96,8 +98,6 @@ const take = (data, asked) => {
     mayChange.value = rules.mayChange === true;
 };
 
-const statusTextOf = (failure, fallback) => failure?.response?.data?.statusText || failure?.response?.data?.message || fallback;
-
 let wasRead = false;
 const load = async () => {
     const asked = onScreen();
@@ -108,7 +108,7 @@ const load = async () => {
         wasRead = true;
         loadError.value = "";
     } catch (failure) {
-        if (!wasRead) loadError.value = statusTextOf(failure, t("MasterRules.load_failed"));
+        if (!wasRead) loadError.value = refusalText(failure, t("MasterRules.load_failed"));
     }
 };
 
@@ -123,18 +123,13 @@ const onSave = async () => {
         take(res.data.data, asked);
         saved.value = true;
     } catch (failure) {
-        error.value = statusTextOf(failure, t("MasterRules.save_failed"));
+        error.value = refusalText(failure, t("MasterRules.save_failed"));
     } finally {
         saving.value = false;
     }
 };
 
-const onAgentsChanged = (change) => { if (change?.kind === MASTER_RULES_CHANGE && !saving.value && !dirty.value) load(); };
-watch(() => socket?.value, (next, previous) => {
-    previous?.off?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
-    next?.on?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
-}, { immediate: true });
-onBeforeUnmount(() => socket?.value?.off?.(AGENTS_CHANGED_EVENT, onAgentsChanged));
+useAgentsChanged((change) => { if (change?.kind === MASTER_RULES_CHANGE && !saving.value && !dirty.value) load(); });
 onMounted(load);
 </script>
 

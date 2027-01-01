@@ -15,7 +15,7 @@
                     <li v-for="job in jobs" :key="job.runId">
                         <button type="button" class="mc-jobs-item" data-test="agent-job" :data-id="job.runId" @click="open(job)">
                             <span class="mc-jobs-item-title">{{ jobTitle(job) }}</span>
-                            <span class="ah-small mc-jobs-meta">{{ $t('Chat.jobs_meta', { status: statusOf(job), turns: job.turns }, job.turns) }}</span>
+                            <span class="ah-small mc-jobs-meta">{{ $t('Chat.jobs_meta', { status: runStatusLabel(t, te, job.status), turns: job.turns }, job.turns) }}</span>
                         </button>
                     </li>
                 </ul>
@@ -39,13 +39,15 @@
 </template>
 
 <script setup>
-import { computed, defineEmits, defineProps, inject, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, defineEmits, defineProps, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import MainChatIcon from './MainChatIcon.vue';
 import { fetchJobTalk } from '@/views/Ai/useRunnableAgents';
-import { AGENTS_CHANGED_EVENT } from '@/views/Ai/agentFeed';
+import { runStatusLabel } from '@/views/Ai/plainLabels';
+import { useAgentsChanged } from '@/views/Ai/useAgentsChanged';
+import { refusalText } from '@/utils/assignmentRules';
 
 const props = defineProps({
     jobs: { type: Array, default: () => [] },
@@ -55,7 +57,6 @@ defineEmits(['close']);
 
 const { t, te } = useI18n();
 const route = useRoute();
-const socket = inject('$socket', null);
 const companyRoute = computed(() => String(route?.params?.cid || ''));
 
 const openJob = ref(null);
@@ -63,7 +64,6 @@ const turns = ref([]);
 const error = ref('');
 
 const jobTitle = (job) => job.note || t('Chat.jobs_untitled');
-const statusOf = (job) => (te(`Ai.run_status_${job.status}`) ? t(`Ai.run_status_${job.status}`) : job.status);
 
 let lastRead = 0;
 const load = async (job) => {
@@ -75,7 +75,7 @@ const load = async (job) => {
         turns.value = talk;
         error.value = '';
     } catch (e) {
-        if (read === lastRead && !turns.value.length) error.value = e?.response?.data?.statusText || t('Chat.jobs_load_failed');
+        if (read === lastRead && !turns.value.length) error.value = refusalText(e, t('Chat.jobs_load_failed'));
     }
 };
 
@@ -90,14 +90,9 @@ watch(() => props.jobs, (jobs) => {
     if (openJob.value && !jobs.some((job) => job.runId === openJob.value.runId)) openJob.value = null;
 });
 
-const onAgentsChanged = (change) => {
+useAgentsChanged((change) => {
     if (change?.kind === 'run.talk' && openJob.value && String(change.runId) === openJob.value.runId) load(openJob.value);
-};
-watch(() => socket?.value, (next, previous) => {
-    previous?.off?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
-    next?.on?.(AGENTS_CHANGED_EVENT, onAgentsChanged);
-}, { immediate: true });
-onBeforeUnmount(() => socket?.value?.off?.(AGENTS_CHANGED_EVENT, onAgentsChanged));
+});
 </script>
 
 <style scoped>

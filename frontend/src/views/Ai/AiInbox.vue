@@ -58,7 +58,7 @@
                         >
                             <div class="ai-item__top">
                                 <span class="ai-item__agent">{{ r.agentName }}</span>
-                                <span v-if="r.status !== 'done'" class="ah-chip ah-chip--mono">{{ runStatusLabel(r.status) }}</span>
+                                <span v-if="r.status !== 'done'" class="ah-chip ah-chip--mono">{{ runStatusLabel(t, te, r.status) }}</span>
                                 <span class="ai-item__time ah-mono">{{ shortTime(r.slotAt || r.startedAt) }}</span>
                             </div>
                             <div class="ai-item__what">{{ $t(`Ai.report_${(r.report && r.report.key) || 'daily_briefing'}`) }}</div>
@@ -270,7 +270,7 @@ import { useAgents, reasonOf } from "./useAgents";
 import { DECLINE_REASONS } from "./episodeText";
 import { taintSourcesLine, taintSourcesOf } from "./taintText";
 import { skillSourceLabel } from "./skillSourceText";
-import { proposalTitle, sortProposals, waitingDaysOf } from "./plainLabels";
+import { proposalTitle, runStatusLabel, sortProposals, waitingDaysOf } from "./plainLabels";
 import { useAgentAccess } from "./agentAccess";
 import { unappliedOf } from "@/views/Inbox/approvalQueue";
 import { changeLabel } from "./agentActionLabels";
@@ -308,7 +308,6 @@ const {
 const route = useRoute();
 const { reports, loaded: reportsLoaded, error: reportsError, load: loadReports } = useAgentReports();
 const selectedReport = ref(null);
-const runStatusLabel = (status) => (te(`Ai.run_status_${status}`) ? t(`Ai.run_status_${status}`) : status);
 
 const view = ref("pending");
 const sortOrder = ref("newest");
