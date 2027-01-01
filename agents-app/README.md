@@ -1,6 +1,6 @@
 # AlianHub Agents (Windows app)
 
-Plain Electron: a CommonJS main process (`main/`), a window in plain HTML, CSS and JavaScript (`renderer/`), and every word on screen in `locales/en.json`. The spec is `docs/agents-app/PRD.md`; step 1 is `Tasks/active/129-agents-app-step-1/task.md`.
+Plain Electron: a CommonJS main process (`main/`), a window in plain HTML, CSS and JavaScript (`renderer/`), and every word on screen in `locales/en.json`. The spec is `docs/agents-app/PRD.md`, the screens are in `docs/agents-app/SCREENS.md`, and what a server needs is in `docs/agents-app/SETUP.md`.
 
 ## Run it against a local AlianHub
 
@@ -28,7 +28,7 @@ Releases are built by `.github/workflows/agents-release.yml` on an `agents-v<ver
 AH_FPS_PROBE=1 AH_FPS_PROBE_QUIT=1 npx electron .
 ```
 
-Opens screen 05 with a made-up team of six (a lead and five helpers) and plays a recorded job into it fast, one step every 20 ms, then writes `fps probe: <n> frames a second …` to the console and to the log. It uses a throwaway data folder, so it never touches a sign-in, starts no Claude and connects to no AlianHub.
+Opens the team at work (screen 05) with a made-up team of six (a lead and five helpers) and plays a recorded job into it fast, one step every 20 ms, then writes `fps probe: <n> frames a second …` to the console and to the log. It uses a throwaway data folder, so it never touches a sign-in, starts no Claude and connects to no AlianHub.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
@@ -43,4 +43,6 @@ The count is frames painted by the window (`requestAnimationFrame`), so it can't
 
 ## Tests
 
-The helpers in `main/helpers/` are tested from the repository root by `tests/agents-app-*.test.js`, without Electron.
+The main process and the windows are tested from the repository root by `tests/agents-app-*.test.js`, without Electron and without Claude.
+
+`node agents-app/scripts/claude-nightly-check.js`, from the repository root, runs one short real job on the Claude Code installed here and checks that the app reads it. It uses your own Claude plan, so no test runs it. `--record` keeps a cleaned recording in `test-fixtures/`.

@@ -1,39 +1,33 @@
 # AlianHub Agents: screens
 
-Pictures of the agreed design, one per screen. The numbers match the screen numbers in `../PRD.md`. A picture shows one moment. The pictures still show what each screen holds, but not the look: since 22 December 2026 the app has the clean look in `clean-design.html` (see "The look" below). The live, clickable design of the earlier night look is at https://claude.ai/artifact/YMDtDyakXiDzhKsyHrkZo1, which only people it is shared with can open.
+How each screen looks and behaves. Comments in the code point to these numbers, such as "Screen 05".
 
-The texts show a made-up example: Sam from the shop Acme asks for coupon codes. Build the screens from real data, not from this example.
-
-| Screen | Picture | Features in the PRD |
+| Screen | What it is | Features in the [PRD](PRD.md) |
 | --- | --- | --- |
-| 1 | `01 Wake up your team.png`, `01b Wake up your team, awake.png` | F17 |
-| 2 | `02 Connect three things.png` | F3, F4, F17 |
-| 3 | `03 Meet your agents.png` | F6 |
-| 4 | `04 All your teams.png` | F5, F7 |
-| 5 | `05 Your team at work.png`, `05b Your team at work, needs your yes.png` | F8, F10, F13 |
-| 6 | `06 Watch one agent up close.png` | F9, F10 |
-| 7 | `07 What needs you.png`, `07b What needs you, change it.png` | F11 |
-| 8 | `08 The finished job.png` | F15 |
-| 9 | `09 What everyone did today.png` | F15 |
-| 10 | `10 Make a team.png` | F7 |
-| 11 | `11 What an agent may do.png` | F12 |
-| 12 | `12 Apps they can use.png` | F18 |
-| 13 | `13 What wakes them up.png` | F17 |
-| 14 | `14 Settings.png` | F2, F4, F17, F19 |
-| 15 | `15 Next to the clock.png` | F10, F13, F16 |
-| 16 | `16 Ask from anywhere.png` | F10, F16 |
-| 17 | `17 When they need you.png` | F11, F16 |
-| 18 | `18 When work has to wait.png` | F3, F14 |
+| 01 | Wake up your team, the first start | F17 |
+| 02 | Connect three things | F3, F4, F17 |
+| 03 | Your agents | F6 |
+| 04 | Your teams | F5, F7 |
+| 05 | Your team at work. 05b: it needs your yes | F8, F10, F13 |
+| 06 | One agent up close | F9, F10 |
+| 07 | Inbox, with "Needs your approval". 07b: Change it | F11 |
+| 08 | The finished job | F15 |
+| 09 | Today | F15 |
+| 10 | New team | F7 |
+| 11 | What an agent may do | F12 |
+| 12 | Connectors | F18 |
+| 13 | Wake-ups | F17 |
+| 14 | Settings | F2, F4, F17, F19 |
+| 15 | The tray window, next to the clock | F10, F13, F16 |
+| 16 | The ask window, from anywhere | F10, F16 |
+| 17 | The pop-up when they need you | F11, F16 |
+| 18 | When work has to wait | F3, F14 |
 
-Since task 138, screen 7 is called "Inbox", with the list "Needs your approval", as in AlianHub. The pictures keep their old names.
+## Not in version 1
 
-## Differences in version 1
-
-The pictures show the whole app. In version 1, "Web browser" on screen 12, ChatGPT on screen 14, and the email, set-time and meeting wake-ups on screen 13 show as "Later" and can't be switched on. See "Scope" in the PRD.
+"Web browser" on screen 12, ChatGPT on screen 14, and the email, set-time and meeting wake-ups on screen 13 show as "Later" and can't be switched on. See "Scope" in the PRD.
 
 ## The look
-
-The reference is `clean-design.html` in this folder: open it in a browser. Its preview loads icons from the web; the app carries its own.
 
 | Part | Value |
 | --- | --- |
@@ -53,7 +47,7 @@ The reference is `clean-design.html` in this folder: open it in a browser. Its p
 
 Every colour is a CSS custom property in one place: `:root` in `agents-app/renderer/styles.css`. There are no soft shadows and no dark surfaces. The faces are the only place with a gradient: a soft shine across each face.
 
-Each agent has a face (task 137): a soft, glossy shape in a bright colour with two dark eyes, drawn by `agents-app/renderer/faces.js`. The shape comes from the agent's name, so an agent looks the same in every window. An agent that leads one of your teams is blue in every window, also when it helps in another team, so it keeps one look everywhere; a helper takes one of eight other colours from its name, and the seven usual helper names (Researcher, Planner, Writer, Checker, Reviewer, Scout, Editor) each get their own shape and colour. An agent that is off turns grey. The first-start screen shows a made-up team of five.
+Each agent has a face: a soft, glossy shape in a bright colour with two dark eyes, drawn by `agents-app/renderer/faces.js`. The shape comes from the agent's name, so an agent looks the same in every window. An agent that leads one of your teams is blue in every window, also when it helps in another team, so it keeps one look everywhere; a helper takes one of eight other colours from its name, and the seven usual helper names (Researcher, Planner, Writer, Checker, Reviewer, Scout, Editor) each get their own shape and colour. An agent that is off turns grey. The first-start screen shows a made-up team of five.
 
 What an agent is doing shows twice: in its eyes, and as a pill with an outline icon and a short word. The PRD's table "From Claude's steps to the screen" says which reported step sets which word. The icons are Tabler outline icons (MIT licence), kept with their licence in `agents-app/renderer/icons.js`.
 
@@ -70,11 +64,11 @@ What an agent is doing shows twice: in its eyes, and as a pill with an outline i
 | Done | Smiling eyes, and one small hop |
 | Off | Flat eyes on a grey face |
 
-Movement: on screen 5, helpers sit under the lead on thin connectors. Green dots run down a connector from the lead to a helper when work goes out, and grey dots come back when it returns. Faces move where an agent is at work: the team at work, the close-up, the tray window, the question on screen 5 and the pop-up. While working, talking or asking, a face also blinks every few seconds, each at its own moment. Everywhere else a face shows its state but keeps still. Only transforms move, so six moving faces keep the screen at its full frame rate. With Windows animations off, or after 3 minutes without a step, nothing moves, and every state still shows in the still picture: each one has its own eyes. Buttons and other things to press are at least 44 px, taller than the 34 px of the preview. Text contrast is at least 4.5:1, and the eyes are at least 3:1 against every face colour.
+Movement: on screen 5, helpers sit under the lead on thin connectors. Green dots run down a connector from the lead to a helper when work goes out, and grey dots come back when it returns. Faces move where an agent is at work: the team at work, the close-up, the tray window, the question on screen 5 and the pop-up. While working, talking or asking, a face also blinks every few seconds, each at its own moment. Everywhere else a face shows its state but keeps still. Only transforms move, so six moving faces keep the screen at its full frame rate. With Windows animations off, or after 3 minutes without a step, nothing moves, and every state still shows in the still picture: each one has its own eyes. Buttons and other things to press are at least 44 px high. Text contrast is at least 4.5:1, and the eyes are at least 3:1 against every face colour.
 
-Times are in 24 hours everywhere, as on the pictures ("until 21:00"), whatever clock the computer uses. Quiet hours are chosen from a list of half hours, because Windows' own time field follows the computer's language and may show 12 hours.
+Times are in 24 hours everywhere ("until 21:00"), whatever clock the computer uses. Quiet hours are chosen from a list of half hours, because Windows' own time field follows the computer's language and may show 12 hours.
 
-## The chat, the Inbox and the Claude row (task 138)
+## The chat, the Inbox and the Claude row
 
 **The talk panel is a chat.** Your messages sit on the right in a filled bubble; when you write to one helper, "To Writer" shows above it. Each agent's messages sit on the left with its face and name, which show once when the same agent sends several messages within 5 minutes. The app's own notes are small and centred. Every message shows its time, and the day too when it isn't today.
 
@@ -101,16 +95,16 @@ Times are in 24 hours everywhere, as on the pictures ("until 21:00"), whatever c
 
 Sign out and Install ask first. Sign out runs Claude Code's own `claude auth logout`, which signs out this Windows user, so the question says that Claude Code in a terminal is signed out too. Install downloads Anthropic's own installer, as on screen 2.
 
-## Agents, teams and master rules (task 139)
+## Agents, teams and master rules
 
 - **Agents.** Your agents shows each agent's skills. An agent's page has Edit, for what it does (up to 1,000 characters) and its skills, saved in AlianHub, when the person may change the agent there; otherwise it says who can. "Open in AlianHub" opens the agent's settings there.
 - **Teams.** A team's page shows what each of its agents can do. New team offers AlianHub's ready-made teams, the 37 with two roles or more, by kind of company. A card fills in the draft, and saving makes each new agent with its role.
 - **Master rules** are in Settings: rules every agent reads first, up to 4,000 characters, and a limit for each kind of action: Allowed, Ask first or Never. Reads offer only Allowed or Never, as a read can't wait for a yes. AlianHub holds every agent to them, in this app and in AlianHub alike, and an agent's own settings can be stricter, never looser. Owners and admins change them, here or on AlianHub's AI › Setup › Accounts; everyone else reads them, with who changed them last.
 - **In AlianHub,** the AI Agents page has a Teams tab: the teams made in this app, each with its lead and helpers, their skills, its state and its last job. Teams are made and changed in the app.
 
-## Connectors (task 140)
+## Connectors
 
-Screen 12 is now "Connectors", AlianHub's name for it. It lists every app AlianHub offers, 45 today plus the workspace's own MCP servers, with the same pictures as AlianHub's Connectors page (copied into `agents-app/renderer/logos/` with their credits). A box finds an app by name.
+Screen 12 lists every app AlianHub offers, and the workspace's own MCP servers, with the same pictures as AlianHub's Connectors page (copied into `agents-app/renderer/logos/` with their credits). A box finds an app by name.
 
 | Group | What it holds |
 | --- | --- |
@@ -125,7 +119,7 @@ An agent reaches an app only through AlianHub, which calls the app, so no app's 
 
 AlianHub's agent page shows the same list on its Connectors tab, with the apps not connected yet apart. An MCP app can be given only to an agent that works on its owner's computer, as only a job on the PC can use one for now.
 
-## Skills (task 141)
+## Skills
 
 The rail has Skills, between Connectors and Settings. It lists AlianHub's skill library, the same skills as on AlianHub's AI › Skills page.
 
@@ -149,7 +143,7 @@ A skill in words runs only on the PC: only an agent that works on its owner's co
 
 In AlianHub, the skill library tags a skill in words "Words · runs on the PC" and shows how to do it. New skill there asks which kind to write, and a skill in words opens a short editor with its three parts. On an agent's Skills tab, a skill in words can't be switched on for an agent that runs on AlianHub's server, and a line says why. In AlianHub's Inbox, a skill's approval opens that skill in the library.
 
-## Bringing in a skill from Claude Code (task 143)
+## Bringing in a skill from Claude Code
 
 The skill form has a box at the top wherever it opens: New skill on the Skills page, New skill in an agent's Edit, and Change. **Choose a Claude Code skill** lists the skills in Claude Code's own folder, `C:\Users\<you>\.claude\skills\`, or the folder `CLAUDE_CONFIG_DIR` names.
 
@@ -166,4 +160,4 @@ The skill form has a box at the top wherever it opens: New skill on the Skills p
 - A part over its limit is never cut. Its reason shows at once, the count says how far over it is, and Save waits until it fits.
 - A file it can't use gets a reason, and the form doesn't change: its header has no closing `---` line, or it is empty, over 256 KB or not text.
 
-Only the app's main process reads a `SKILL.md`, and only one in Claude Code's folder or one picked in Windows' own picker. It runs nothing and copies nothing from a skill's folder. Saving works as in task 141, and AlianHub's server and web are unchanged: a skill brought in is a skill in words like any other.
+Only the app's main process reads a `SKILL.md`, and only one in Claude Code's folder or one picked in Windows' own picker. It runs nothing and copies nothing from a skill's folder. A skill brought in is a skill in words like any other.
