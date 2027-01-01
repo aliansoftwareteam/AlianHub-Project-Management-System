@@ -3,6 +3,7 @@ const { SCHEMA_TYPE } = require("../../Config/schemaType");
 const { dbCollections } = require("../../Config/collections");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
 const { addAndRemoveUserInMongodbNotificationCount } = require("../Auth/controller/authHelpers");
+const { ensureNotificationDefaults } = require("../notification/defaults");
 const logger = require("../../Config/loggerConfig");
 const { SEAT_ACTIVE } = require('../../Config/seatStatus');
 const { domainOfEmail, isVerifiedDomain } = require('./helpers/ssoRules');
@@ -11,6 +12,10 @@ const { acceptanceRefusal } = require('../Entitlements/guards');
 const { refusalError } = require('../Entitlements/answers');
 
 const SSO_NOT_ALLOWED = 'SSO_NOT_ALLOWED';
+
+/* A member without these settings gets no notice from any project, task or chat event. */
+const giveNotificationDefaults = (companyId, uid) => ensureNotificationDefaults(companyId, uid)
+    .catch((e) => logger.error(`SSO notification settings: ${e.message || e}`));
 
 // SEC-02 — Just-In-Time provision (or link) an SSO user into a company. Mirrors
 // the OAuth signup path (createUser.googleSignup): global userAuth + users,
@@ -72,9 +77,10 @@ const jitProvisionUser = async ({ companyId, email, firstName, lastName, externa
                 status: SEAT_ACTIVE, isDelete: false, designation: 0, userEmail: normEmail,
             },
         }, 'save');
-        await addAndRemoveUserInMongodbNotificationCount(companyId, uid, 'add')
+        await addAndRemoveUserInMongodbNotificationCount(companyId, uid, 'Add')
             .catch((e) => logger.error(`SSO JIT notif add: ${e.message || e}`));
     }
+    await giveNotificationDefaults(companyId, uid);
     return String(uid);
 };
 
@@ -92,7 +98,10 @@ const ssoSignInUser = async ({ companyId, cfg, identity }) => {
     const seat = (uid && await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.COMPANY_USERS, data: [{ userId: uid }] }, 'findOne'))
         || await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.COMPANY_USERS, data: [{ userEmail: email }] }, 'findOne');
 
-    if (uid && seat && String(seat.userId) === uid && holdsSeat(seat)) return uid;
+    if (uid && seat && String(seat.userId) === uid && holdsSeat(seat)) {
+        await giveNotificationDefaults(companyId, uid);
+        return uid;
+    }
 
     const mayProvision = !seat && cfg.autoProvisionUsers !== false && isVerifiedDomain(cfg, domainOfEmail(email));
     if (!mayProvision) {
