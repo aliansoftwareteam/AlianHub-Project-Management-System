@@ -137,7 +137,7 @@ test.describe('Inbox: one card for each kind of waiting proposal', () => {
         const row = rowFor(page, made.why);
         await expect(row).toHaveCount(1);
         const decided = page.waitForResponse((res) => res.url().endsWith(`/${id}/approve`));
-        await row.getByRole('button', { name: /^Approve:/ }).click();
+        await row.locator('[data-test="queue-approve"]').click();
         const answer = await (await decided).json();
         expect(JSON.stringify(answer), 'the approval answer').toContain('"ok":true');
         await expect(row).toHaveCount(0);

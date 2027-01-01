@@ -55,6 +55,17 @@ describe('the person\'s computers in agent settings', () => {
         expect(wrapper.find('[data-test="computers-empty"]').text()).toBe(en.Ai.computers_empty);
     });
 
+    it('says when they could not be loaded, never that there is none, and loads them on Try again', async () => {
+        apiRequest.mockImplementationOnce(() => Promise.reject(new Error('Network Error')));
+        await mountIt();
+        expect(wrapper.find('[data-test="computers-failed"]').text()).toContain(en.Ai.computers_load_failed);
+        expect(wrapper.find('[data-test="computers-empty"]').exists()).toBe(false);
+        await wrapper.find('[data-test="computers-retry"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-test="computers-failed"]').exists()).toBe(false);
+        expect(rows()).toHaveLength(2);
+    });
+
     it('asks first, saying what happens to its jobs, then removes it and lists the rest', async () => {
         const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
         await mountIt();
@@ -62,7 +73,7 @@ describe('the person\'s computers in agent settings', () => {
         await flushPromises();
         expect(confirm.mock.calls[0][0]).toContain('stay queued for your other computers');
         expect(confirm.mock.calls[0][0]).toContain('DESK-A');
-        expect(confirm.mock.calls[0][0]).toContain('"Change it" job waiting for DESK-A, which is ended');
+        expect(confirm.mock.calls[0][0]).toContain('"Change it" job waiting for DESK-A, which ends');
         expect(apiRequest).toHaveBeenCalledWith('delete', `${URL}/pc1`);
         expect(rows().map((r) => r.find('[data-test="computer-name"]').text())).toEqual(['LAPTOP-B']);
         expect(toast.success).toHaveBeenCalled();

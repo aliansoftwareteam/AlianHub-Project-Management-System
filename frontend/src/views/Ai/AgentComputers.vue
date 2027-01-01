@@ -1,7 +1,11 @@
 <template>
     <div class="ai-computers" data-test="computers">
         <div class="ah-label">{{ $t('Ai.computers_title') }}</div>
-        <p v-if="loaded && !computers.length" class="ah-small ai-computers__empty" data-test="computers-empty">{{ $t('Ai.computers_empty') }}</p>
+        <div v-if="loadError" role="alert" data-test="computers-failed">
+            <p class="ah-small ai-computers__empty">{{ loadError }}</p>
+            <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" data-test="computers-retry" @click="load">{{ $t('Ai.computers_retry') }}</button>
+        </div>
+        <p v-else-if="loaded && !computers.length" class="ah-small ai-computers__empty" data-test="computers-empty">{{ $t('Ai.computers_empty') }}</p>
         <ul v-else class="ai-computers__list">
             <li v-for="pc in computers" :key="pc._id" class="ai-computers__row" data-test="computer-row" :data-id="pc._id">
                 <div class="ai-computers__text">
@@ -38,6 +42,7 @@ const socket = inject("$socket", null);
 
 const computers = ref([]);
 const loaded = ref(false);
+const loadError = ref("");
 const busy = ref(false);
 
 const refusalOf = (e, fallback) => e?.response?.data?.statusText || e?.response?.data?.message || t(fallback);
@@ -50,9 +55,11 @@ const metaOf = (pc) => {
 const load = async () => {
     try {
         const res = await apiRequest("get", env.AGENT_COMPUTERS);
-        if (res?.data?.status) computers.value = res.data.data?.computers || [];
+        if (!res?.data?.status) throw Object.assign(new Error(res?.data?.statusText || ""), { response: res });
+        computers.value = res.data.data?.computers || [];
+        loadError.value = "";
     } catch (e) {
-        $toast.error(refusalOf(e, "Ai.computers_load_failed"), { position: "top-right" });
+        loadError.value = refusalOf(e, "Ai.computers_load_failed");
     } finally {
         loaded.value = true;
     }
@@ -84,7 +91,7 @@ onMounted(load);
 
 <style scoped>
 .ai-computers { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
-.ai-computers__empty { margin: 4px 0 0; color: var(--ink-2); }
+.ai-computers__empty { margin: 4px 0 8px; color: var(--ink-2); }
 .ai-computers__list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .ai-computers__row { display: flex; align-items: center; gap: 12px; }
 .ai-computers__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }

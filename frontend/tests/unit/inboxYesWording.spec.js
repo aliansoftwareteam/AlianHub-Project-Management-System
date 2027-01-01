@@ -17,10 +17,11 @@ const row = (id, over = {}) => ({
 
 let wrapper;
 afterEach(() => { wrapper?.unmount(); wrapper = null; });
+const approveOf = (id) => wrapper.find(`[data-test="queue-row"][data-id="${id}"] [data-test="queue-approve"]`);
 const approveText = (proposals, id) => {
     const i18n = createI18n({ legacy: false, locale: 'en', messages: { en }, missingWarn: false, fallbackWarn: false });
     wrapper = mount(ApprovalQueue, { props: { proposals }, global: { plugins: [i18n], stubs: { ShellIcon: true } } });
-    return wrapper.find(`[data-test="queue-row"][data-id="${id}"] [data-test="queue-approve"]`).text();
+    return approveOf(id).text();
 };
 
 describe('the Inbox says what a yes does', () => {
@@ -33,7 +34,13 @@ describe('the Inbox says what a yes does', () => {
 
     it('falls back to "Yes, do it" for a kind it does not know, and keeps Approve for a row with no kind', () => {
         expect(approveText([row('p1', { yesKind: 'launch_rocket' }), row('p2')], 'p1')).toBe('Yes, do it');
-        expect(wrapper.find('[data-test="queue-row"][data-id="p2"] [data-test="queue-approve"]').text()).toBe(en.Inbox.approve);
+        expect(approveOf('p2').text()).toBe(en.Inbox.approve);
+    });
+
+    it('is announced with the words on the button first, so that voice control finds it', () => {
+        approveText([row('p1', { yesKind: 'comment' }), row('p2')], 'p1');
+        expect(approveOf('p1').attributes('aria-label')).toMatch(/^Yes, post the comment: .*Do p1/);
+        expect(approveOf('p2').attributes('aria-label')).toMatch(/^Approve: .*Do p2/);
     });
 
     it('has words for every kind the server sends', () => {

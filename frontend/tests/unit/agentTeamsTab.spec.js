@@ -65,7 +65,7 @@ describe('the Teams tab on the AI Agents page', () => {
         expect(blog.findAll('[data-test="team-skills"] .ah-chip').map((chip) => chip.text())).toEqual(['Outline a post', 'Check the copy']);
         const last = blog.get('[data-test="team-last-job"]').text();
         expect(last).toContain('WEB-7 Launch post');
-        expect(last).toContain(t('AgentTeams.status_done'));
+        expect(last).toContain(t('Ai.run_status_done'));
         expect(last).toContain(new Date(BLOG.lastJob.at).toLocaleString());
     });
 
@@ -84,9 +84,9 @@ describe('the Teams tab on the AI Agents page', () => {
         const wrapper = await open(() => ok({ teams: [words, bare] }));
         const [first, second] = wrapper.findAll('[data-test="team-last-job"]').map((part) => part.text());
         expect(first).toContain('Tidy the notes');
-        expect(first).toContain(t('AgentTeams.status_running'));
+        expect(first).toContain(t('Ai.run_status_running'));
         expect(second).toContain(t('AgentTeams.last_job_untitled'));
-        expect(second).toContain(t('AgentTeams.status_failed'));
+        expect(second).toContain(t('Ai.run_status_failed'));
     });
 
     it('says how to make a team when there is none', async () => {
@@ -97,7 +97,7 @@ describe('the Teams tab on the AI Agents page', () => {
 
     it('says when the teams cannot be read, and reads them again on Try again', async () => {
         let fail = true;
-        const wrapper = await open(() => (fail ? Promise.reject(new Error('')) : ok({ teams: [QUIET] })));
+        const wrapper = await open(() => (fail ? Promise.reject(new Error('Network Error')) : ok({ teams: [QUIET] })));
         expect(wrapper.get('[data-test="teams-failed"]').text()).toContain(t('AgentTeams.load_failed'));
         fail = false;
         await wrapper.get('[data-test="teams-retry"]').trigger('click');

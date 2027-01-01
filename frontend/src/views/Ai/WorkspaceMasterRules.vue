@@ -39,7 +39,7 @@
 
                 <div v-if="mayChange" class="acct-policy__actions">
                     <button type="button" class="ah-btn ah-btn--primary ah-btn--sm" data-test="master-rules-save" :disabled="saving || !dirty" @click="onSave">{{ $t('MasterRules.save') }}</button>
-                    <span v-if="saved" class="acct-note" role="status" data-test="master-rules-saved">{{ $t('Accounts.policy_saved') }}</span>
+                    <span v-if="saved && !dirty" class="acct-note" role="status" data-test="master-rules-saved">{{ $t('Accounts.policy_saved') }}</span>
                 </div>
                 <p v-if="error" class="ah-field__error" role="alert" data-test="master-rules-error">{{ error }}</p>
             </div>
@@ -83,12 +83,14 @@ const changedText = computed(() => {
     return updatedBy.value && updatedBy.value.name ? t("MasterRules.changed_by", { name: updatedBy.value.name, when }) : t("MasterRules.changed_at", { when });
 });
 
-const take = (data) => {
+const onScreen = () => ({ words: words.value, limits: { ...limits.value } });
+// `asked` is what the fields held when the request left: one changed since then keeps what the person wrote.
+const take = (data, asked) => {
     const rules = data && typeof data === "object" && !Array.isArray(data) ? data : {};
     const stored = { ...allowed(), ...(rules.limits || {}) };
     kept.value = { words: typeof rules.words === "string" ? rules.words : "", limits: stored };
-    words.value = kept.value.words;
-    limits.value = { ...stored };
+    if (words.value === asked.words) words.value = kept.value.words;
+    KINDS.filter((kind) => limits.value[kind] === asked.limits[kind]).forEach((kind) => { limits.value[kind] = stored[kind]; });
     updatedBy.value = rules.updatedBy || null;
     updatedAt.value = rules.updatedAt || null;
     mayChange.value = rules.mayChange === true;
@@ -96,14 +98,17 @@ const take = (data) => {
 
 const statusTextOf = (failure, fallback) => failure?.response?.data?.statusText || failure?.response?.data?.message || fallback;
 
+let wasRead = false;
 const load = async () => {
+    const asked = onScreen();
     try {
         const res = await apiRequest("get", env.AGENT_MASTER_RULES);
         if (!res?.data?.status) throw new Error(res?.data?.statusText || "");
-        take(res.data.data);
+        take(res.data.data, asked);
+        wasRead = true;
         loadError.value = "";
     } catch (failure) {
-        loadError.value = statusTextOf(failure, t("MasterRules.load_failed"));
+        if (!wasRead) loadError.value = statusTextOf(failure, t("MasterRules.load_failed"));
     }
 };
 
@@ -111,13 +116,14 @@ const onSave = async () => {
     saving.value = true;
     saved.value = false;
     error.value = "";
+    const asked = onScreen();
     try {
-        const res = await apiRequest("put", env.AGENT_MASTER_RULES, { words: words.value, limits: { ...limits.value } });
-        if (!res?.data?.status) throw new Error(res?.data?.statusText || t("MasterRules.save_failed"));
-        take(res.data.data);
+        const res = await apiRequest("put", env.AGENT_MASTER_RULES, asked);
+        if (!res?.data?.status) throw Object.assign(new Error(res?.data?.statusText || ""), { response: res });
+        take(res.data.data, asked);
         saved.value = true;
     } catch (failure) {
-        error.value = statusTextOf(failure, failure.message || t("MasterRules.save_failed"));
+        error.value = statusTextOf(failure, t("MasterRules.save_failed"));
     } finally {
         saving.value = false;
     }

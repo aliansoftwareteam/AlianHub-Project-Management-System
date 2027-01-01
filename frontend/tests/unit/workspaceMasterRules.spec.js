@@ -86,6 +86,30 @@ describe('the master rules card', () => {
         expect(wrapper.get('[data-test="master-rules-words"]').element.value).toBe('New words');
     });
 
+    it('keeps what the person writes while a save is on its way', async () => {
+        let answer;
+        const wrapper = await open({ mayChange: true, onPut: () => new Promise((resolve) => { answer = resolve; }) });
+        const words = wrapper.get('[data-test="master-rules-words"]');
+        await words.setValue('First rule.');
+        await wrapper.get('[data-test="master-rules-save"]').trigger('click');
+        await words.setValue('First rule. Second rule.');
+        await wrapper.get('[data-test="master-limit-draft"]').setValue('ask');
+        answer({ data: { status: true, data: { ...RULES, words: 'First rule.', mayChange: true } } });
+        await flushPromises();
+        expect(words.element.value).toBe('First rule. Second rule.');
+        expect(wrapper.get('[data-test="master-limit-draft"]').element.value).toBe('ask');
+        expect(wrapper.get('[data-test="master-rules-save"]').attributes('disabled')).toBeUndefined();
+        expect(wrapper.find('[data-test="master-rules-saved"]').exists()).toBe(false);
+    });
+
+    it('says it in our own words when a save did not get through', async () => {
+        const wrapper = await open({ mayChange: true, onPut: () => Promise.reject(new Error('Network Error')) });
+        await wrapper.get('[data-test="master-rules-words"]').setValue('New words');
+        await wrapper.get('[data-test="master-rules-save"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.get('[data-test="master-rules-error"]').text()).toBe(t('MasterRules.save_failed'));
+    });
+
     it('says when the rules could not be loaded, and when nobody set any yet', async () => {
         apiRequest.mockImplementation(() => refused('Members only.'));
         const failed = mount(WorkspaceMasterRules, { global: { mocks: { $t: t } } });
@@ -93,6 +117,22 @@ describe('the master rules card', () => {
         expect(failed.get('[data-test="master-rules-load-error"]').text()).toBe('Members only.');
         const fresh = await open({ rules: { words: '', limits: allowed(), updatedBy: null, updatedAt: null } });
         expect(fresh.get('[data-test="master-rules-changed"]').text()).toBe(t('MasterRules.never_changed'));
+    });
+
+    it('shows the rules once they can be read again, and a later read that fails hides nothing', async () => {
+        const { listeners, provide } = liveSocket();
+        apiRequest.mockImplementation(() => Promise.reject(new Error('Network Error')));
+        const wrapper = mount(WorkspaceMasterRules, { global: { mocks: { $t: t }, provide } });
+        await flushPromises();
+        expect(wrapper.get('[data-test="master-rules-load-error"]').text()).toBe(t('MasterRules.load_failed'));
+        serve({});
+        listeners.agentsChanged({ kind: 'master_rules' });
+        await flushPromises();
+        expect(wrapper.find('[data-test="master-rules-load-error"]').exists()).toBe(false);
+        apiRequest.mockImplementation(() => Promise.reject(new Error('Network Error')));
+        listeners.agentsChanged({ kind: 'master_rules' });
+        await flushPromises();
+        expect(wrapper.get('[data-test="master-rules-words"]').element.value).toBe(RULES.words);
     });
 
     it('reads the rules again when they change elsewhere, unless the person is editing', async () => {

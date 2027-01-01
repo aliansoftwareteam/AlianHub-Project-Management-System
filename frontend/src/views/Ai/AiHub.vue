@@ -13,12 +13,24 @@
 
             <AiModelNotice />
             <div class="ai-page__body ah-scroll">
-                <div class="ah-tabs ai-hub__tabs" role="tablist">
-                    <button v-for="tabKey in HUB_TABS" :key="tabKey" type="button" class="ah-tab" role="tab" :aria-selected="tab === tabKey" :class="{ 'is-active': tab === tabKey }" :data-test="`hub-tab-${tabKey}`" @click="tab = tabKey">
-                        {{ $t(`AgentTeams.tab_${tabKey}`) }}
-                    </button>
+                <div class="ah-tabs ai-hub__tabs" role="tablist" :aria-label="$t('AgentTeams.tabs_label')" @keydown="onTabKey">
+                    <button
+                        v-for="tabKey in HUB_TABS"
+                        :id="`hub-tab-${tabKey}`"
+                        :key="tabKey"
+                        type="button"
+                        class="ah-tab"
+                        role="tab"
+                        :class="{ 'is-active': tab === tabKey }"
+                        :aria-selected="tab === tabKey"
+                        :aria-controls="`hub-panel-${tabKey}`"
+                        :tabindex="tab === tabKey ? 0 : -1"
+                        :data-test="`hub-tab-${tabKey}`"
+                        @click="tab = tabKey"
+                    >{{ $t(`AgentTeams.tab_${tabKey}`) }}</button>
                 </div>
 
+                <div :id="`hub-panel-${tab}`" role="tabpanel" :aria-labelledby="`hub-tab-${tab}`">
                 <AgentTeams v-if="tab === 'teams'" />
                 <template v-else>
                 <p class="ai-lead">{{ $t('Ai.hub_lead') }}</p>
@@ -101,6 +113,7 @@
                     <p class="ai-ladder__rule"><strong>{{ $t('Ai.never_label') }}</strong> <span>{{ neverList }}</span></p>
                 </section>
                 </template>
+                </div>
             </div>
         </div>
 
@@ -112,7 +125,7 @@
 
 <script setup>
 import AiModelNotice from '@/components/molecules/AiUnavailable/AiModelNotice.vue';
-import { computed, inject, onMounted, ref } from "vue";
+import { computed, inject, nextTick, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useToast } from "vue-toast-notification";
 import { useRoute } from "vue-router";
@@ -143,6 +156,14 @@ const HUB_TABS = Object.freeze(["agents", "teams"]);
 
 const route = useRoute();
 const tab = ref(HUB_TABS.includes(route?.query?.tab) ? route.query.tab : "agents");
+const onTabKey = (event) => {
+    const at = HUB_TABS.indexOf(tab.value);
+    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: HUB_TABS.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    tab.value = HUB_TABS[(next + HUB_TABS.length) % HUB_TABS.length];
+    nextTick(() => document.getElementById(`hub-tab-${tab.value}`)?.focus());
+};
 
 const browsing = ref(false);
 const creating = ref(false);

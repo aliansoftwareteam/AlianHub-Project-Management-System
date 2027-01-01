@@ -69,9 +69,8 @@ defineOptions({ name: "AgentTeams" });
 
 const RELOAD_ON = Object.freeze(["teams.changed", "run", "run.waiting"]);
 const RELOAD_GAP_MS = 800;
-const STATUSES = Object.freeze(["queued", "running", "waiting_approval", "done", "failed", "stopped", "skipped"]);
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const companyId = inject("$companyId", "");
 const socket = inject("$socket", null);
 
@@ -92,17 +91,17 @@ const whatOf = (job) => {
     if (job.task && job.task.name) return job.task.key ? `${job.task.key} ${job.task.name}` : job.task.name;
     return job.note || t("AgentTeams.last_job_untitled");
 };
-const statusOf = (job) => (STATUSES.includes(job.status) ? t(`AgentTeams.status_${job.status}`) : job.status);
+const statusOf = (job) => (te(`Ai.run_status_${job.status}`) ? t(`Ai.run_status_${job.status}`) : job.status);
 const whenOf = (job) => (job.at ? new Date(job.at).toLocaleString() : "");
 
 const load = async () => {
     try {
         const res = await apiRequest("get", env.AGENT_TEAMS);
-        if (!res?.data?.status) throw new Error(res?.data?.statusText || "");
+        if (!res?.data?.status) throw Object.assign(new Error(res?.data?.statusText || ""), { response: res });
         teams.value = Array.isArray(res.data.data?.teams) ? res.data.data.teams : [];
         loadError.value = "";
     } catch (failure) {
-        loadError.value = failure?.response?.data?.statusText || failure?.message || t("AgentTeams.load_failed");
+        loadError.value = failure?.response?.data?.statusText || t("AgentTeams.load_failed");
     } finally {
         loaded.value = true;
     }

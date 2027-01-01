@@ -53,7 +53,7 @@ test.describe('Inbox: cards for what a connected AI files', () => {
             await expectLine(row, 'Status', 'In Progress, on 3 tasks');
             for (const name of names) await expect(row.getByRole('button', { name, exact: true })).toBeVisible();
 
-            await expect(row.getByRole('button', { name: /^Approve:/ })).toBeEnabled();
+            await expect(row.locator('[data-test="queue-approve"]')).toBeEnabled();
             expect(await cards.statusOf(id)).toBe('pending');
         } finally {
             await owner.api.delete(`/api/v2/agents/${agent._id}`);
@@ -82,7 +82,7 @@ test.describe('Inbox: cards for what a connected AI files', () => {
             await expectLine(row, 'Grouped by', 'Status');
             await expectLine(row, 'Columns', 'Budget');
 
-            await expect(row.getByRole('button', { name: /^Approve:/ })).toBeEnabled();
+            await expect(row.locator('[data-test="queue-approve"]')).toBeEnabled();
             expect(await cards.statusOf(id)).toBe('pending');
         } finally {
             await owner.api.delete(`/api/v2/agents/${agent._id}`);

@@ -38,7 +38,7 @@ test.describe('Inbox: Needs your approval', () => {
         await expect(row).toBeVisible();
         await expect(row).toContainText(agent.name);
 
-        await row.getByRole('button', { name: /^Approve:/ }).click();
+        await row.locator('[data-test="queue-approve"]').click();
         await expect(row).toHaveCount(0);
         await expect.poll(() => proposals.statusOf(id)).toBe('approved');
 
