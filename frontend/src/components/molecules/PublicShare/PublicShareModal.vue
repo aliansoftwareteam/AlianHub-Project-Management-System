@@ -75,6 +75,7 @@
 <script setup>
 import { computed, inject, ref, watch } from "vue";
 import { folderPathLabel } from "@/utils/folderTree";
+import { endOfPickedDay } from "@/utils/storedDay";
 import { useToast } from "vue-toast-notification";
 import { useI18n } from "vue-i18n";
 
@@ -178,7 +179,7 @@ function createShare() {
         entityType: 'sprint',
         entityId: selectedSprintId.value,
         allowIntake: false,
-        expiresAt: newExpiry.value || undefined,
+        expiresAt: endOfPickedDay(newExpiry.value)?.toISOString(),
         password: newPassword.value || undefined,
         userData: { id: user.id, Employee_Name: user.Employee_Name },
     }).then((response) => {

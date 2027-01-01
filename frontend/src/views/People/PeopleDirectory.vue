@@ -191,6 +191,7 @@ import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 import { memberData } from "@/views/Settings/Members/helperMember.js";
 import { ROLE_GUEST, isOwnerOrAdmin } from "@/utils/roles";
+import { storedDay } from "@/utils/storedDay";
 
 defineOptions({ name: "PeopleDirectory" });
 
@@ -462,8 +463,8 @@ async function loadPto() {
         const rows = res.data?.status ? (res.data.data || []) : [];
         const map = {};
         rows.forEach((row) => {
-            const end = new Date(row.endDate);
-            if (Number.isNaN(end.getTime())) return;
+            const end = storedDay(row.endDate);
+            if (!end) return;
             map[String(row.userId)] = end.toLocaleDateString(undefined, { weekday: "short" });
         });
         ptoByUser.value = map;

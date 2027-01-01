@@ -106,6 +106,7 @@
     import { useGetterFunctions, useMoment, useCustomComposable } from '@/composable';
     import { openTask } from '@/components/organisms/TaskDetailOverlay/useTaskOverlay';
     import * as env from '@/config/env';
+    import { storedDay } from '@/utils/storedDay';
     import { useToast } from 'vue-toast-notification';
     import { apiRequest } from '../../../services';
     import { useI18n } from "vue-i18n";
@@ -341,8 +342,8 @@
         const map = {};
         if (!showPto.value) return map;
         ptoEntries.value.forEach((entry) => {
-            const from = new Date(entry.startDate);
-            const to = new Date(entry.endDate);
+            const from = storedDay(entry.startDate);
+            const to = storedDay(entry.endDate);
             for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
                 const key = formatDate(d);
                 (map[key] = map[key] || []).push(entry.userName || t('Views.teammate'));

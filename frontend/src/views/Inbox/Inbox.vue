@@ -305,6 +305,7 @@ import { onTaskClosed, openTask, overlayState } from '@/components/organisms/Tas
 import { noticeTextOf } from '@/views/Ai/rateAlerts';
 import { escapeHtml } from '@/utils/notificationHtml';
 import { clockText, dayText, fullText } from '@/utils/clockText';
+import { storedDay } from '@/utils/storedDay';
 import { renderNotice } from './renderNotice';
 import { connectorApi } from '@/views/Integrations/connectorApi';
 import { SNOOZE_PRESETS, formatWhen, resolveTimeZone, snoozeTarget, toZonedInput } from './snoozePresets';
@@ -423,7 +424,7 @@ const stamp = (iso) => {
     return dayText(d);
 };
 const dateRange = (it) => {
-    const a = dayText(it.startDate); const b = dayText(it.endDate);
+    const a = dayText(storedDay(it.startDate)); const b = dayText(storedDay(it.endDate));
     return a === b || !b ? a : `${a}–${b}`;
 };
 const ptoLabel = (type) => t(`Pto.types.${type}`, type);

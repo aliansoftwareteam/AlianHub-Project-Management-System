@@ -34,7 +34,7 @@ const notifyPtoDecision = async (req, companyId, entry, status) => {
     const nameOf = (u) => (u && (u.Employee_Name || `${u.Employee_FName || ''} ${u.Employee_LName || ''}`.trim() || u.Employee_Email)) || '';
     const requester = (users || []).find((u) => String(u._id) === String(entry.userId));
     const approver = (users || []).find((u) => String(u._id) === String(req.uid));
-    const fmtD = (d) => { try { return new Date(d).toLocaleDateString('en-GB'); } catch (e) { return ''; } };
+    const fmtD = (d) => { try { return new Date(d).toLocaleDateString('en-GB', { timeZone: 'UTC' }); } catch (e) { return ''; } };
     const t = String(entry.type || 'casual');
     const typeLabel = `${t.charAt(0).toUpperCase()}${t.slice(1)} Leave`;
     const range = fmtD(entry.startDate) + (String(entry.startDate) !== String(entry.endDate) ? ` - ${fmtD(entry.endDate)}` : '');
