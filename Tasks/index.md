@@ -125,25 +125,12 @@ Auto-maintained registry of all tasks. Reflects YAML frontmatter from each `task
 | 126 | Connectors — URL per connection, no sign-in and API keys, plus MCP apps | active | medium | 124 | active/126-connectors-variable-url-nosignin-apikey |
 | 127 | Move the runtime from Node 20 to Node 24 LTS | active | high | — | active/127-node-24-runtime |
 | 128 | Move to MongoDB driver 7.8+ and Mongoose 9 (CVE-2026-126837) | active | high | — | active/128-mongodb-driver-7-mongoose-9 |
-| 129 | AlianHub Agents, step 1 — tests and rules (weeks 1–2) | active | high | — | active/129-agents-app-step-1 |
 | 129 | Task Planning — Saturday is missing from the planning calendar | active | medium | — | active/129-task-planning-saturday-hours |
-| 130 | AlianHub Agents, step 2 — first working job (weeks 3–4) | active | high | 129 | active/130-agents-app-step-2 |
 | 130 | Previous-page cursor for Everything and the AI-app list tools | active | low | — | active/130-previous-page-cursor |
-| 131 | AlianHub Agents, step 3 — safe jobs (weeks 5–6) | active | high | 130 | active/131-agents-app-step-3 |
 | 131 | Backlog planning screen — plan sprints by dragging tasks from the backlog | active | high | 081 | active/131-backlog-planning-screen |
-| 132 | AlianHub Agents, step 4 — the live team (weeks 7–8) | active | high | 131 | active/132-agents-app-step-4 |
 | 132 | Sprint capacity — see whether the planned work fits the team's time | active | high | — | active/132-sprint-capacity |
-| 133 | AlianHub Agents, step 5 — talk and approve (weeks 9–10) | active | high | 132 | active/133-agents-app-step-5 |
 | 133 | Board swimlanes — rows by person, epic or priority across the status columns | active | high | 081 | active/133-board-swimlanes |
-| 134 | AlianHub Agents, step 6 — results and polish (weeks 11–12) | active | high | 133 | active/134-agents-app-step-6 |
-| 135 | AlianHub Agents — the five remaining items | active | high | 134 | active/135-agents-app-remaining-five |
-| 136 | AlianHub Agents — the clean look, and the two open items | active | high | 135 | active/136-agents-app-clean-look |
+| 134 | AlianHub Agents — run a person's agents on their own computer | active | high | — | active/134-alianhub-agents |
 | 136 | Epics, Jira parity — create from the timeline, Quick Create and an Epics panel; epic on cards; epic report; epic automation | active | medium | 081 | active/136-epics-jira-parity |
-| 137 | AlianHub Agents — moving faces that show who is working | active | medium | 136 | active/137-agents-app-moving-faces |
 | 137 | Rows in the List and the Table — by person, epic or priority, as on the Board | active | high | 133 | active/137-rows-in-list-and-table |
-| 138 | AlianHub Agents — first review: a real chat, the Inbox name, the Claude row and the lead's colour | active | high | 137 | active/138-agents-app-first-review |
-| 139 | AlianHub Agents — agents and teams the AlianHub way: edit agents, skills, ready-made teams, master rules | active | high | 138 | active/139-agents-app-agents-skills-teams |
-| 140 | AlianHub Agents — every app connected in AlianHub, usable by the agents | active | high | 138 | active/140-agents-app-every-connected-app |
-| 141 | AlianHub Agents — write a skill in the app | active | medium | 139 | active/141-agents-app-write-skills |
-| 143 | AlianHub Agents — bring in a skill from Claude Code | done | medium | 141 | done/143-agents-app-skill-from-claude-code |
 | 144 | Apps menu — one left-menu item that opens every installed app | active | high | — | active/144-apps-menu |
