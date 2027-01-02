@@ -6,8 +6,11 @@ export const MISSED_POLICIES = ["skip", "create", "roll"];
 const MAX_MONTH_DAY = 28;
 const DEFAULT_RUNS = 10;
 
-const pad = (n) => String(n).padStart(2, "0");
-const isoDay = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+/* The server keeps the end day as midnight UTC, so the day is read in UTC and never in the browser's zone. */
+const storedDay = (value) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+};
 
 export function emptyRepeat(today = new Date()) {
     return {
@@ -32,7 +35,7 @@ export function repeatFromRule(rule, today = new Date()) {
         byweekday: Array.isArray(rule.byweekday) && rule.byweekday.length ? rule.byweekday.map(Number) : base.byweekday,
         monthday: Number(rule.monthday) || base.monthday,
         ends,
-        until: rule.until ? isoDay(new Date(rule.until)) : "",
+        until: rule.until ? storedDay(rule.until) : "",
         maxRuns: Number(rule.maxRuns) || DEFAULT_RUNS,
         missedPolicy: MISSED_POLICIES.includes(rule.missedPolicy) ? rule.missedPolicy : (rule.skipIfOpen === false ? "create" : "skip")
     };
@@ -77,7 +80,7 @@ export function describeRepeat(rule, { t, locale } = {}) {
         text = t("TaskPanel.repeat_summary_daily", { n }, n);
     }
     if (rule.maxRuns) return t("TaskPanel.repeat_summary_times", { rule: text, n: rule.maxRuns }, rule.maxRuns);
-    if (rule.until) return t("TaskPanel.repeat_summary_until", { rule: text, date: new Date(rule.until).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) });
+    if (rule.until) return t("TaskPanel.repeat_summary_until", { rule: text, date: new Date(rule.until).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) });
     return text;
 }
 
