@@ -34,10 +34,19 @@ Read and write the same settings from a script with `GET` and `PUT /api/v2/insta
 
 | Field | Key | Notes |
 |---|---|---|
-| Product name | `APP_NAME` | Shown in emails and page titles; the sender name for SES mail. Default `AlianHub`. |
+| Product name | `APP_NAME` | Shown in the sidebar, the login page, page titles, link previews, the installed app, emails, push notices, PDFs and the desktop tracker; the sender name for SES mail. Left at `AlianHub`, a name in `brandSettings.json` is used. |
 | Public web URL | `WEBURL` | The address people open; used in emails, OAuth callbacks and CORS. |
 | Public API URL | `APIURL` | Usually the web URL with a trailing slash. |
 | Scheduler time zone | `CRON_TZ` | IANA zone for reminders and digests, default `UTC`. Restart. |
+
+**Logo and icon** replace AlianHub's own pictures. Each takes a PNG, JPG or WebP of up to 5 MB, and **Back to default** brings the original back.
+
+- The **logo** is the wide picture at the top of emails, and in link previews.
+- The **icon** is the square one in the sidebar, on the sign-in page and browser tab, in the desktop tracker, and for the installed app.
+
+They are for self-hosted instances and are kept in `storage/BRANDING`, on the same volume as uploaded files, so an upgrade leaves them in place. A backup holds them only when it includes files, which needs the **This server** storage driver. An app that is already installed keeps its old name and icon until it is installed again.
+
+Your own name and logo change what people see, not the licence. AlianHub is under the AGPL-3.0: keep its licence and copyright notices, and if you change the code, offer the changed source to the people who use it over a network.
 
 ## Mail
 

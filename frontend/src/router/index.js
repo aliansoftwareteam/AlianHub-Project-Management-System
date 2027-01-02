@@ -25,6 +25,7 @@ import marketplace from './marketplace';
 
 import { useCustomComposable } from '@/composable'
 import { i18n } from '@/locales/main'
+import store from '@/store'
 import dashboard from "../plugins/dashboard/router";
 import { apiRequestWithoutCompnay, apiRequestWithoutSecure } from '@/services'
 import { applyPublicConfig, isManagedHosting, publicConfig } from '@/config/publicConfig'
@@ -139,9 +140,15 @@ const router = createRouter({
 })
 
 // const authInst = getAuth();
-const jsonData = require('../../../brandSettings.json');
 const {setTitle} = useCustomComposable()
-const showTitleOf = (to) => setTitle({title: to.meta.titleKey ? i18n.global.t(to.meta.titleKey) : to.meta.title, prefix: jsonData?.productName ? `${jsonData.productName} | ` : ''});
+const productName = () => store.getters['brandSettingTab/brandSettings']?.productName;
+let titled = null;
+const showTitleOf = (to) => {
+	titled = to;
+	const name = productName();
+	setTitle({title: to.meta.titleKey ? i18n.global.t(to.meta.titleKey) : to.meta.title, prefix: name ? `${name} | ` : ''});
+};
+store.watch(productName, () => titled && showTitleOf(titled));
 router.beforeEach(async(to, _, next) => {
 	// A fresh instance has nowhere to go but the setup page, and a set-up one must never show it.
 	if (!isKnownInstalled()) {

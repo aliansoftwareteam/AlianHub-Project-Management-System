@@ -15,6 +15,11 @@ const message = (error) => error?.response?.data?.statusText || error?.message |
 export function useInstanceApi() {
     const get = (url, options) => apiRequestWithoutCompnay("get", url, null, null, options).then(unwrap);
     const post = (url, body = {}) => apiRequestWithoutCompnay("post", url, body).then(unwrap);
+    const upload = (url, file) => {
+        const form = new FormData();
+        form.append("file", file);
+        return apiRequestWithoutCompnay("post", url, form, "form").then(unwrap);
+    };
     const put = (url, body = {}) => apiRequestWithoutCompnay("put", url, body).then(unwrap);
     const del = (url) => apiRequestWithoutCompnay("delete", url).then(unwrap);
 
@@ -32,7 +37,7 @@ export function useInstanceApi() {
 
     const guide = (anchor) => `${env.ADMIN_GUIDE_URL}#${anchor}`;
 
-    return { get, post, put, del, download, message, guide, env };
+    return { get, post, put, del, upload, download, message, guide, env };
 }
 
 export const formatBytes = (n) => {

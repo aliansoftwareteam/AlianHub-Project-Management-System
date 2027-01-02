@@ -1,5 +1,5 @@
 /* eslint-env serviceworker */
-/* global SHELL, SHELL_CACHE_PREFIX, RUNTIME_CACHE, SHELL_DOCUMENT, MESSAGE, ROUTE, routeFor, isShellCache, isStorable */
+/* global SHELL, SHELL_CACHE_PREFIX, RUNTIME_CACHE, SHELL_DOCUMENT, MESSAGE, ROUTE, SET_BY_INSTANCE, routeFor, isShellCache, isStorable */
 
 /* The body of sw.js. shellWorkerPlugin.js puts the build's file list (SHELL) and rules.js above it.
  * It holds the files of the build and nothing a signed-in person was sent: every request it does not
@@ -55,12 +55,12 @@ const held = async (path) => (await caches.open(SHELL_CACHE)).match(path, SAME_F
 
 /* The network answers a page load whenever it can, so an online load always gets the current build
  * and the server's current headers. The held document is for when the network gives no answer at all. */
-const shellDocument = async (request) => {
+const networkFirst = async (request, path) => {
     try {
         return await fetch(request);
     } catch (error) {
-        const document = await held(SHELL_DOCUMENT);
-        if (document) return document;
+        const copy = await held(path);
+        if (copy) return copy;
         throw error;
     }
 };
@@ -71,7 +71,10 @@ const refillIfEmptied = async () => {
     await precache().catch(() => {});
 };
 
-const buildFile = async (request) => (await held(new URL(request.url).pathname)) || fetch(request);
+const buildFile = async (request) => {
+    const path = new URL(request.url).pathname;
+    return SET_BY_INSTANCE.test(path) ? networkFirst(request, path) : (await held(path)) || fetch(request);
+};
 
 const keptOnFirstUse = async (event) => {
     const path = new URL(event.request.url).pathname;
@@ -102,7 +105,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const route = routeFor(event.request, { origin: self.location.origin, precached: PRECACHED, lazy: LAZY });
-    if (route === ROUTE.SHELL) event.respondWith(shellDocument(event.request));
+    if (route === ROUTE.SHELL) event.respondWith(networkFirst(event.request, SHELL_DOCUMENT));
     else if (route === ROUTE.PRECACHE) event.respondWith(buildFile(event.request));
     else if (route === ROUTE.RUNTIME) event.respondWith(keptOnFirstUse(event));
 });

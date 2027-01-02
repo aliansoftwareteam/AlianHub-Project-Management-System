@@ -10,16 +10,12 @@ const { getNotificationSetttings } = require("../prepare-notification-data/setti
 const { sendFCMNotification } = require("./sendNotification");
 const config = require('../../../Config/config');
 const { getUsersDetails } = require("../prepare-notification-data/user-controllerV2");
-const fs = require('fs');
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
 const { sessionTenantOf, TenantError } = require('../../../Config/tenant');
 const { activeMemberIds } = require('../activeMembers');
-const path = require('path');
-
-var brandSettings = null; 
-const filePath = path.join(__dirname, '../../../brandSettings.json');
+const { productName } = require('../../../Config/brand');
 
 const PUSH_ANSWER = { success: true, message: 'Notification processed' };
 
@@ -43,7 +39,7 @@ async function pushToMembers(companyId, { userIdArray, key, message, type, actio
     const tokens = (Array.isArray(receivers) ? receivers : []).flatMap((receiver) => (Array.isArray(receiver?.webTokens) ? receiver.webTokens : []));
     if (!tokens.length) return;
 
-    const senderName = (await senderNameOf(senderId)) || brandSettings?.productName || 'Alian-Hub';
+    const senderName = (await senderNameOf(senderId)) || productName();
     await sendFCMNotification({
         notification: {
             title: `${senderName} - Chat Notification`,
@@ -65,14 +61,6 @@ exports.sendFcmNotificationsHandler = async (req, res) => {
     } catch (error) {
         if (!(error instanceof TenantError)) throw error;
         return res.status(error.statusCode).json({ success: false, error: error.message });
-    }
-    try {
-      if (fs.existsSync(filePath)) {
-        const fileContent = await fs.promises.readFile(filePath, 'utf-8');
-        brandSettings = fileContent ? JSON.parse(fileContent) : null;
-      }
-    } catch (err) {
-      logger.error(`brandSettings read failed: ${err.message || err}`);
     }
     const { userIdArray, key, message, type, actionUrl } = req.body || {};
 

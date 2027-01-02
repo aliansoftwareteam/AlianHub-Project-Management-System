@@ -1,5 +1,6 @@
 const logger = require("../../../Config/loggerConfig");
 const config = require("../../../Config/config");
+const { productName } = require("../../../Config/brand");
 const sendMail = require("../../service.js");
 const sendEmailNotification = require("../../Template/sendEmailNotification.js")
 // BUG-042 / #96 — replaced `moment.calendar()` with luxon-backed helper.
@@ -44,7 +45,7 @@ exports.sendEmailHandlerSingle = (EmailDetails) => {
       var action_url = await actionForOpenTask(EmailDetails.notification)
       this.manageEmailData(EmailDetails).then(async response => {
         let mail = await sendEmailNotification({ bodyData: { ...response, action_url: action_url }, type: EmailDetails.notification.key, isSingle: false, defaultMessage: EmailDetails.notification.message, action_url: action_url });
-        await sendMail.SendNotificationEmail(`${config.APP_NAME} - ${"Update: Stay Informed About Recent Changes"}`, mail, email, true, (result) => {
+        await sendMail.SendNotificationEmail(`${productName()} - Update: Stay Informed About Recent Changes`, mail, email, true, (result) => {
           if (!result.status) {
             logger.error(`send Email Handler Single Not Send`)
             reject({ message: result.error,status:false })

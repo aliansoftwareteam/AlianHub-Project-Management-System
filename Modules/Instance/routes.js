@@ -6,6 +6,7 @@ const instructionPatterns = require('./instructionPatterns');
 const knowledge = require('./knowledge');
 const auditRedaction = require('./auditRedaction');
 const restart = require('./restart');
+const branding = require('./branding');
 const { requireInstanceAdmin, managedDeny } = require('./guard');
 const agentMetrics = require('../Agents/metricsController');
 
@@ -19,6 +20,9 @@ exports.init = (app) => {
     app.get(`${admin}/settings`, ctrl.getSettings);
     app.put(`${admin}/settings`, ctrl.putSettings);
     app.post(`${admin}/settings/test`, ctrl.testSettings);
+    app.get(`${admin}/branding`, branding.read);
+    app.post(`${admin}/branding/:slot`, managedDeny, branding.replace);
+    app.delete(`${admin}/branding/:slot`, managedDeny, branding.reset);
     app.get(`${admin}/health`, ctrl.health);
     app.get(`${admin}/metrics`, agentMetrics.instanceMetrics);
     app.post(`${admin}/restart`, restart.restart);

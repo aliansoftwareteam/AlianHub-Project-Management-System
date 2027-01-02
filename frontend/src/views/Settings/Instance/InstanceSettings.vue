@@ -63,6 +63,7 @@
                 </details>
             </section>
 
+            <InstanceBranding v-if="group === 'general' && !hosted" />
             <InstanceAgents v-if="group === 'ai'" />
         </template>
     </div>
@@ -79,6 +80,7 @@ import { isManagedHosting, publicConfig } from "@/config/publicConfig";
 import { restartAndWait } from "./restartInstance";
 import { useInstanceApi } from "./useInstanceApi";
 import InstanceAgents from "./InstanceAgents.vue";
+import InstanceBranding from "./InstanceBranding.vue";
 import InstanceSettingField from "./InstanceSettingField.vue";
 import { CHOICES, layout } from "./settingsLayout";
 

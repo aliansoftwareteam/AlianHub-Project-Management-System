@@ -79,7 +79,7 @@ Two rules to remember:
 Each group with something to test has a **Test** button that tries the values you typed before you save them.
 
 ### General
-`APP_NAME`, `WEBURL` (the address people open; used in emails and OAuth callbacks), `APIURL` (same, with a trailing slash), `CRON_TZ`.
+`APP_NAME` (the product name shown across the app and in emails), `WEBURL` (the address people open; used in emails and OAuth callbacks), `APIURL` (same, with a trailing slash), `CRON_TZ`. **Logo and icon** take a PNG, JPG or WebP of your own; they are kept in `storage/BRANDING`, so an upgrade leaves them in place.
 
 ### Mail
 Either SMTP (`NODEMAILER_HOST`, `NODEMAILER_PORT` 587 or 465, `NODEMAILER_EMAIL` as the From address, `NODEMAILER_EMAIL_PASSWORD`, and optionally `NODEMAILER_USER` when the SMTP login is not the From address, such as an Amazon SES Mail Manager endpoint ID) or Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`). When a Resend key is set it is used. Test performs an SMTP login or a Resend API call. Without mail, invitations and password resets cannot be sent; the readiness card on the Health page reminds you.

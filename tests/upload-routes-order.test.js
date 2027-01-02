@@ -30,10 +30,11 @@ filesUnder(path.join(ROOT, 'Modules')).filter((file) => path.basename(file) === 
 
 const formUpload = require('../Modules/Forms/helpers/formUpload');
 const pages = require('../Modules/Pages/controller');
+const branding = require('../Modules/Instance/branding');
 
 /* The functions that read a file part: the upload library's own, and the three that wrap it to word its errors. */
 const READERS = ['multerMiddleware', 'briefUploadMiddleware', 'uploadMiddleware'];
-const readsAFile = (handler) => READERS.includes(handler.name) || handler === formUpload.parse || handler === pages.uploadImage;
+const readsAFile = (handler) => READERS.includes(handler.name) || handler === formUpload.parse || [pages.uploadImage, branding.replace].includes(handler);
 const nameOf = (handler) => handler.refusesAs || handler.name || 'a guard';
 
 /* [what stands in front of the reading, in its order; what is asked while the file is read or once it has been]. */
@@ -47,6 +48,7 @@ const TAKES_A_FILE = {
     'POST /api/v1/ai/project/upload-brief': [['ai.spend', 'briefAsked'], 'the company the fields name, after; the file is removed on a refusal'],
     'POST /api/v1/ai/transcribe': [['ai.spend', 'a guard'], 'the Ask AI row of the caller\'s role, before; the workspace\'s AI switch, after; the audio is held in memory and never stored'],
     'POST /api/v2/pages/:id/images': [['page.image'], 'the right to edit the doc, by the handler before it reads the file'],
+    'POST /api/v2/instance/branding/:slot': [['managedDeny'], 'the instance owner, by the guard over every /instance route, before; held in memory, and kept only once it is a picture'],
     'POST /form/:token': [['a guard'], 'the link, after: a public form has no caller to ask; the files are removed on a refusal'],
 };
 
@@ -72,7 +74,7 @@ describe('a route that reads a file from the request', () => {
 
         expect(loaders).toEqual([
             'Modules/AI/transcribe.js', 'Modules/AIProjectGenerator/briefExtractor.js', 'Modules/AIProjectGenerator/controller.js', 'Modules/Company/routes.js',
-            'Modules/Forms/helpers/formUpload.js', 'Modules/LogTime/routes.js', 'Modules/Pages/helpers/pageImages.js',
+            'Modules/Forms/helpers/formUpload.js', 'Modules/Instance/branding.js', 'Modules/LogTime/routes.js', 'Modules/Pages/helpers/pageImages.js',
             'Modules/storage/server/helpers/bucket.helper.js', 'Modules/storage/wasabi/routes.js', 'utils/contextMulter.js',
         ]);
     });

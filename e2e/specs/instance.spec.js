@@ -1,3 +1,4 @@
+const sharp = require('sharp');
 const { test, expect, asRole } = require('../support/test');
 const { settingsNav } = require('../support/pages');
 
@@ -69,7 +70,7 @@ test.describe('instance console as the owner', () => {
         }
     });
 
-    test('INS-07 saves a changed setting from Instance > Settings', async ({ page, state, loginAs }) => {
+    test('INS-07 saves a changed product name from Instance > Settings, and the app carries it', async ({ page, state, loginAs }) => {
         const owner = await loginAs('owner');
         const name = `[QA instance] ${Date.now()}`;
         try {
@@ -79,8 +80,33 @@ test.describe('instance console as the owner', () => {
             await page.getByRole('button', { name: 'Save', exact: true }).click();
             expect((await saved).status()).toBe(200);
             await expect(page.getByText('Settings saved.')).toBeVisible();
+
+            expect(await (await page.request.get('/')).text()).toContain(`<title>${name} –`);
+            expect((await (await page.request.get('/manifest.webmanifest')).json()).name).toBe(name);
+            await page.reload();
+            await expect.poll(() => page.title()).toMatch(/^\[QA instance\] \d+ \| /);
+            await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name })).toBeVisible();
         } finally {
             await owner.api.put('/api/v2/instance/settings', { APP_NAME: '' });
+        }
+    });
+
+    test('an icon uploaded in Instance > Settings is the one in the sidebar, and can be taken back', async ({ page, state, loginAs }) => {
+        const owner = await loginAs('owner');
+        const icon = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#c81414' } }).png().toBuffer();
+        const railIcon = async () => sharp(await (await page.request.get('/api/v1/getlogo?key=favicon')).body()).metadata();
+        const card = page.locator('[data-test="instance-brand-icon"]');
+        try {
+            await page.goto(`/#/${state.companyId}/settings/instance/settings`);
+            await card.locator('input[type="file"]').setInputFiles({ name: 'icon.png', mimeType: 'image/png', buffer: icon });
+            await expect(page.getByText('Picture saved.')).toBeVisible();
+            expect((await railIcon()).width).toBe(512);
+
+            await card.getByRole('button', { name: 'Back to default' }).click();
+            await expect(card.getByRole('button', { name: 'Choose a picture' })).toBeVisible();
+            expect((await railIcon()).width).toBe(16);
+        } finally {
+            await owner.api.delete('/api/v2/instance/branding/icon');
         }
     });
 

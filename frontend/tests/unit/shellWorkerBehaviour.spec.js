@@ -251,6 +251,20 @@ describe('answering requests', () => {
         expect((await (await worker.page('/')).response).status).toBe(502);
     });
 
+    it.each(['/manifest.webmanifest', '/icons/icon-192.png'])('asks the server for %s, which the owner can change, and holds a copy for when there is no answer', async (file) => {
+        let now = 'shipped';
+        let online = true;
+        const worker = boot({ fetch: async (request) => {
+            if (!online) throw new TypeError('Failed to fetch');
+            return pathOf(request) === file ? response(now) : served(pathOf(request));
+        } });
+        await worker.dispatch('install');
+        now = 'changed';
+        expect((await (await worker.ask(file)).response).body).toBe('changed');
+        online = false;
+        expect((await (await worker.ask(file)).response).body).toBe('shipped');
+    });
+
     it('answers the files of the build from what it holds, without the network', async () => {
         const worker = boot();
         await worker.dispatch('install');

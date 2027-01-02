@@ -2,6 +2,8 @@ const fs = require("fs");
 const path = require("path");
 const logger = require("../../../Config/loggerConfig");
 const { sendStoredFile } = require("../../storage/server/helpers/downloadHeaders");
+const { productName } = require("../../../Config/brand");
+const brandImages = require("../../../Config/brandImages");
 
 
 const LOGO_ROOT = path.join(__dirname, '../../../public/images');
@@ -17,11 +19,23 @@ const logoFolderFor = ({ key, type } = {}) => {
     return 'web-logo';
 };
 
+// The picture the owner uploaded stands in for the files of these folders.
+const UPLOADED = {
+    'admin-logo': brandImages.LOGO,
+    'web-logo': brandImages.LOGO,
+    emailTemplateLogo: brandImages.LOGO,
+    'desktop-logo': brandImages.ICON,
+    favicon: brandImages.ICON,
+};
+
 const logoNotFound = (res) => res.status(404).send({ status: false, statusText: 'Not Found', message: 'Logo not found' });
 
 // Operator-uploaded files are served from the app's own origin, so they carry the stored-file sandbox headers.
-const createLogoHandler = (imagesRoot) => (req, res) => {
-    const folder = path.join(imagesRoot, logoFolderFor(req.query || {}));
+const createLogoHandler = (imagesRoot, uploads = brandImages) => (req, res) => {
+    const name = logoFolderFor(req.query || {});
+    const uploaded = UPLOADED[name] && uploads.find(UPLOADED[name]);
+    if (uploaded) return sendStoredFile(res, uploaded);
+    const folder = path.join(imagesRoot, name);
     fs.readdir(folder, (err, files) => {
         if (err) {
             logger.error(`logo folder not readable: ${err.code || err.message}`);
@@ -74,6 +88,7 @@ exports.getBrandSettingsData = (req, res) => {
         const demo = process.env.DEMO_MODE === 'true';
         const withDemo = (obj) => ({
             ...obj,
+            productName: productName(),
             demoMode: demo,
             ...(demo ? { demoEmail: process.env.DEMO_EMAIL || '', demoPassword: process.env.DEMO_PASSWORD || '' } : {}),
         });

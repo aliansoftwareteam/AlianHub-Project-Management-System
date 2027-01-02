@@ -447,6 +447,7 @@ module.exports.PLAN_USAGE = '/api/v2/plan/usage';
 module.exports.PLAN_WORKSPACES = '/api/v2/plan/workspaces';
 module.exports.INSTANCE_SETTINGS = '/api/v2/instance/settings';
 module.exports.INSTANCE_SETTINGS_TEST = '/api/v2/instance/settings/test';
+module.exports.INSTANCE_BRANDING = '/api/v2/instance/branding';
 module.exports.INSTANCE_HEALTH = '/api/v2/instance/health';
 module.exports.INSTANCE_MAINTENANCE = '/api/v2/instance/maintenance';
 module.exports.INSTANCE_RESTART = '/api/v2/instance/restart';

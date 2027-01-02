@@ -5,7 +5,7 @@
 // rendering and date/unit guesswork. Uses pdfmake with the standard PDF
 // Helvetica font (no embedded font files / headless browser — light Docker image).
 const path = require('path');
-const fs = require('fs');
+const { productName } = require('../../Config/brand');
 const logger = require('../../Config/loggerConfig');
 
 // pdfmake is loaded lazily so a missing install never breaks app startup — only
@@ -26,17 +26,6 @@ function getPrinter() {
 }
 
 const BRAND_COLOR = '#2F3990';
-
-function productName() {
-    try {
-        const p = path.join(__dirname, '../../brandSettings.json');
-        if (fs.existsSync(p)) {
-            const data = JSON.parse(fs.readFileSync(p, 'utf8'));
-            return data.productName || 'AlianHub';
-        }
-    } catch (e) { /* fall through to default */ }
-    return 'AlianHub';
-}
 
 function sanitizeFilename(name) {
     return String(name || 'export').replace(/[^a-z0-9-_]+/gi, '_').slice(0, 60) || 'export';

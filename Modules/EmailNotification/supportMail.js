@@ -3,7 +3,7 @@ const { dbCollections } = require('../../Config/collections');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { SendEmail } = require('../service');
 const logger = require('../../Config/loggerConfig');
-const config = require('../../Config/config');
+const { productName } = require('../../Config/brand');
 
 const MAX_MESSAGE_LENGTH = 5000;
 const MAX_PRODUCT_LENGTH = 200;
@@ -35,7 +35,7 @@ exports.sendSupportMail = async (req, res) => {
         const email = oneLine(sender.Employee_Email, 200);
         const product = typeof body.productName === 'string' ? oneLine(body.productName, MAX_PRODUCT_LENGTH) : '';
 
-        const appName = oneLine(config.APP_NAME, 60) || 'AlianHub';
+        const appName = oneLine(productName(), 60);
         const subject = `${appName} support request from ${name}`;
         const header = [`From: ${name} <${email}>`, ...(product ? [`Product: ${product}`] : [])];
         const text = `${header.join('\n')}\n\n${message}`;
