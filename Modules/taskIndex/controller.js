@@ -453,9 +453,8 @@ exports.updateUnIndexTaskForCompanyWise = (companyId) => {
             let obj = {
                 type: SCHEMA_TYPE.TASKS,
                 data: [{
-                    createdAt: {
-                        $gt:  new Date(oneHourBeforeTime)
-                    }
+                    // By _id, since an imported task's createdAt is the day it was made in the tool it came from.
+                    _id: { $gt: mongoose.Types.ObjectId.createFromTime(Math.floor(oneHourBeforeTime.getTime() / 1000)) }
                 }]
             }
             MongoDbCrudOpration(companyId,obj,"find").then((resp)=>{

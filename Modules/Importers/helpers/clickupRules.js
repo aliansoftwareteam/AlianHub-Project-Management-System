@@ -27,6 +27,9 @@ const COLUMNS = {
     dueText: ['due date text'],
     start: ['start date'],
     startText: ['start date text'],
+    created: ['date created'],
+    createdText: ['date created text'],
+    creator: ['creator', 'created by'],
     estimate: ['time estimated', 'time estimate'],
     estimateText: ['time estimated text', 'time estimate text'],
     attachments: ['attachments'],
@@ -36,10 +39,10 @@ const COLUMNS = {
 
 const KNOWN = new Set([
     ...Object.values(COLUMNS).flat(),
-    'task custom id', 'date created', 'date created text', 'date updated', 'date updated text', 'date closed', 'date closed text',
+    'task custom id', 'date updated', 'date updated text', 'date closed', 'date closed text',
     'date done', 'date done text', 'assigned comments', 'time spent', 'time spent text',
     'rolled up time', 'rolled up time text', 'time logged', 'time logged text', 'time logged rolled up with subtasks',
-    'time logged rolled up with subtasks text', 'list id', 'folder id', 'space id', 'task type', 'watchers', 'creator', 'created by',
+    'time logged rolled up with subtasks text', 'list id', 'folder id', 'space id', 'task type', 'watchers',
     'latest comment', 'points', 'sprint points', 'linked tasks', 'dependencies', 'url', 'task url', 'task link', 'subtask ids',
 ]);
 
@@ -174,7 +177,7 @@ const skipCodes = (rows, index) => {
     });
 };
 
-const DATE_PAIRS = Object.freeze([['due', 'dueText'], ['start', 'startText']]);
+const DATE_PAIRS = Object.freeze([['due', 'dueText'], ['start', 'startText'], ['created', 'createdText']]);
 const DATE_KEYS = DATE_PAIRS.flat();
 const NUMERIC_DATE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/;
 
@@ -240,7 +243,7 @@ const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst }) => {
         const id = sourceId || `row-${place}`;
         const people = parseList(cell(row, index, 'assignees'));
         people.filter((person) => !person.includes('@')).forEach((person) => unnamedAssignees.add(person));
-        const { dates: { due, start }, unread } = datesOf(row, index, dayFirstKeys);
+        const { dates: { due, start, created }, unread } = datesOf(row, index, dayFirstKeys);
         unread.forEach((entry) => unreadDates.push({ row: place, name: cell(row, index, 'name').slice(0, 200), ...entry }));
         const estimate = parseEstimateMinutes(cell(row, index, 'estimate'), cell(row, index, 'estimateText'));
         const tagNames = [];
@@ -267,6 +270,9 @@ const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst }) => {
         if (sourceId) task.importSourceId = sourceId;
         if (start) task.startDate = start.toISOString();
         if (estimate !== null) task.totalEstimatedTime = estimate;
+        if (created && created <= new Date()) task.importCreatedAt = created.toISOString();
+        const creator = parseList(cell(row, index, 'creator')).find((person) => person.includes('@'));
+        if (creator) task.creatorEmail = creator.toLowerCase();
         if (tagNames.length) task.tagNames = tagNames.slice(0, MAX_TAGS);
         const details = {
             fieldCells: fieldCellsOf(row, custom),

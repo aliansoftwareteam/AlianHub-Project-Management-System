@@ -7,7 +7,7 @@ Everything in the tables below is what the importer does to the sample export in
 ## Before you start
 
 1. **Invite your team first**, with the email addresses they use in ClickUp. People are matched by email only. Anyone who is not a member yet is left unassigned; the import invites nobody.
-2. **Have an owner or admin run the import.** Only then does each comment stay under the name of the person who wrote it. When anyone else imports, every colleague's comment is stored under the importing person, with the author's name in front.
+2. **Have an owner or admin run the import.** Only then does each comment stay under the name of the person who wrote it, and each task under the member who created it. When anyone else imports, every task is theirs and every colleague's comment is stored under them, with the author's name in front.
 3. **Keep each file under 2,000 rows.** A larger file is refused. Export list by list, or folder by folder.
 4. **A task is imported into a project once.** Each imported task remembers its ClickUp task id, so importing the same file into the same project again creates nothing twice (see [Importing again](#importing-again)). This holds per project: a file imported as new projects a second time makes new projects again.
 
@@ -22,7 +22,7 @@ ClickUp has two exports, and they do not carry the same columns:
 | View export | Open the Space, Folder or List, open a List view, choose **Export view**, pick CSV or Excel, with all columns and subtasks included | Tasks, subtasks, statuses, assignees, dates, priorities, tags, **custom fields** |
 | Workspace export | Workspace settings, **Imports / Exports** | Tasks and the above, plus **comments, checklists and attachments** |
 
-To get both, import into **An existing project** twice: the workspace export first, then the view export of the same lists with **Update them from the file** chosen in the preview. The second import recognises each task by its ClickUp id and adds the custom fields to it. In the other order the checklists and attachment links are lost, because an update does not bring those.
+To get both, import into **An existing project** twice: the workspace export first, then the view export of the same lists with **Update them from the file** chosen in the preview. The second import recognises each task by its ClickUp id and adds the custom fields to it. In the other order the checklists and attachment links are lost, because an update does not bring those. The creator and the created date come only from the file that first creates the task.
 
 ## 2. Import into AlianHub
 
@@ -47,6 +47,7 @@ Started from inside a project, the import goes into that project and step 4 only
 | Status | A status of the same name. `complete`, `closed`, `done`, `resolved` land on the project's first done status; `to do`, `open`, `backlog`, `new` on its first open status. Any other status is added to the project |
 | Assignees | Members matched by email who can open the project. Several assignees are kept |
 | Due date, start date | Kept to the minute when the file gives them in ClickUp's number form (the `Due Date` and `Start Date` columns) |
+| Created date | Kept, for a task the import creates. One that is still to come is ignored |
 | Time estimate | Kept, in minutes |
 | Priority | High and low are kept; normal is Medium here |
 | Tags | A tag the project already has is reused whatever its capitals; the others are added |
@@ -73,14 +74,14 @@ Started from inside a project, the import goes into that project and step 4 only
 | A date given only as words ("Friday, December 5th 2025") | Read as that day at midnight on the server's clock |
 | A date written as numbers, such as `15/12/2025` | Read day first when the column shows it is: one date has a day past the twelfth and none has a month past it. A column where nothing tells (`05/12/2025` alone) is read month first |
 | Task IDs | Every task gets a new key in its project. ClickUp's IDs and custom IDs are not kept |
-| Creator and created date | The person importing, at the time of the import |
+| Creator | The person importing, unless an owner or admin imports and the `Creator` column holds the email of a member who can open the project and the list. That member then gets the notices a task's creator gets. The summary does not name creators it could not match |
 
 ## What does not come across
 
 | Thing | What happens |
 |---|---|
 | A row with no task name | Skipped, and listed with its row number |
-| A date the importer cannot read ("next sprint", or a day-first date in a column that also holds month-first ones) | The task arrives without that date. The preview and the summary name the row, the column and the value |
+| A date the importer cannot read ("next sprint", or a day-first date in a column that also holds month-first ones) | The task arrives without that date; with `Date Created`, it gets the day of the import, which cannot be changed later. The preview and the summary name the row, the column and the value |
 | A field value that does not fit its field ("lots" in a currency field) | Left empty, and counted as "did not fit their field" |
 | Assignees who are not members, or who cannot open the project | Left off the task, and listed |
 | New statuses and tags, when **Add missing statuses and tags** is off | Unknown statuses fall onto the project's first status; new tags are left out and listed |
@@ -94,7 +95,7 @@ Started from inside a project, the import goes into that project and step 4 only
 1. **Count.** "N task(s) created" should equal ClickUp's task count for those lists, less the skipped rows listed under it.
 2. **Tree.** Open one task that has subtasks, and every task the summary says was moved or imported as a task.
 3. **People.** Read the **Left unassigned** line. Invite those people, then assign their tasks by hand; the import will not do it later.
-4. **Dates.** Read the "dates could not be read" list and set those by hand. Open five tasks that had a due date in ClickUp, and if your dates are written as numbers check that day and month are the right way round.
+4. **Dates.** Read the "dates could not be read" list and set the due and start dates by hand. Open five tasks that had a due date in ClickUp, and if your dates are written as numbers check that day and month are the right way round.
 5. **Fields and statuses.** Compare the "did not fit their field" count with what you expect, open a task that uses each custom field, and look at the board: added statuses sit at the end of the project's status list.
 
 ## How long it takes
@@ -107,6 +108,8 @@ Not measured. There is no timing for 40, 1,000 or 10,000 tasks yet, so this guid
 
 ## What your team notices
 
+Tasks keep the day they were made in ClickUp, so what looks for new tasks, such as AI triage and the standup report's new assignments, passes over old ones. A finished task counts as finished on the day of the import, also in the burndown and flow charts: `Date Done` and `Date Closed` are not read.
+
 Imported comments notify nobody and count as unread for nobody. Imported tasks have no watchers, so no "task created" notice goes out. People looking at the project see the tasks appear, and the project's activity log gets one "created" line per task. Imported tasks are created the normal way, so an automation or webhook that reacts to new tasks in that project may run once per task; that has not been tested.
 
 ## Importing again
@@ -114,7 +117,7 @@ Imported comments notify nobody and count as unread for nobody. Imported tasks h
 Every imported task keeps its ClickUp task id. When you import into **An existing project** and tasks of the file are already in that project, the preview says how many and offers two choices:
 
 - **Leave them as they are** (the default). Only the rows that are new are imported. A new subtask goes under its parent even when the parent was imported earlier.
-- **Update them from the file.** The task's name, status, dates, assignees, priority, tags, description and custom fields take the file's value wherever the file has one. An empty cell leaves the task as it is, so an assignee or a date set here is not wiped by a blank in the file. Comments that are new in the file are added; a comment already brought in (same time and author) is not added twice. Checklists and attachment links are not touched. The update notifies nobody, and no automation or assignment rule runs because of it.
+- **Update them from the file.** The task's name, status, dates, assignees, priority, tags, description and custom fields take the file's value wherever the file has one. An empty cell leaves the task as it is, so an assignee or a date set here is not wiped by a blank in the file. Comments that are new in the file are added; a comment already brought in (same time and author) is not added twice. Checklists, attachment links, the creator and the created date are not touched. The update notifies nobody, and no automation or assignment rule runs because of it.
 
 A status the file changed is saved the way a status you change by hand is: the task leaves its old place on the board, a task moved to a done status records you as the person who closed it, and the task's history gets a "changed status" line in your name. That line counts as work on the task, so undoing the import that created the task will stop and name it (see [Undo](#undo)). A status that is the same as the task's writes nothing. A status the project does not have is not applied: the task keeps the status it has, and the summary names the task and the status. Nothing else of an update writes a history line.
 

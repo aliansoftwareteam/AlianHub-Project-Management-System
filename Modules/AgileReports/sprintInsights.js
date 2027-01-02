@@ -91,7 +91,8 @@ exports.getSprintInsights = async (req, res) => {
         const scopeAdds = addedAfterStart.map((t) => {
             const moved = latest.get(`${String(t._id)}|Task_Moved`);
             const created = latest.get(`${String(t._id)}|Task_Created`);
-            const bornInSprint = startedAt && new Date(t.createdAt) >= startedAt;
+            // By the history line first, since an imported task's createdAt is the day it was made in the tool it came from.
+            const bornInSprint = startedAt && new Date((created || t).createdAt) >= startedAt;
             const source = (moved && (!created || new Date(moved.createdAt) > new Date(created.createdAt))) ? moved : created;
             return {
                 ...identify(t),

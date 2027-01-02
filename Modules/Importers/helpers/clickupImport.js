@@ -6,6 +6,7 @@ const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
 const { removeCache } = require('../../../utils/commonFunctions');
 const { canEditProject, canReadProject } = require('../../../Config/projectAccess');
+const { canSeeSprintById } = require('../../Sprints/helpers/sprintVisibility');
 const { getRoleType, isPrivileged } = require('../../../Config/permissionGuard');
 const { fieldInsertFrom } = require('../../CustomField/helpers/fieldWrite');
 const { isTaskFieldOf } = require('../../CustomField/helpers/fieldValueInput');
@@ -60,6 +61,17 @@ const commentAuthors = async (companyId, uid, { memberIdByEmail }) => {
     return new Map([...memberIdByEmail].filter(([, id]) => id === String(uid)));
 };
 
+/* The members the tasks may be put under as their creators, under the same rule as the author of a comment. A creator is
+ * told of changes to the task, so one who cannot open the project or the list is left out. */
+const creatorsOf = async (companyId, tasks, sprintId, { authorIdByEmail, openIdByEmail }) => {
+    const creators = new Map();
+    for (const email of new Set(tasks.map((task) => task.creatorEmail))) {
+        const id = openIdByEmail.has(email) && authorIdByEmail.get(email);
+        if (id && (isPrivileged(await getRoleType(companyId, id)) || (await canSeeSprintById(companyId, id, sprintId)))) creators.set(email, id);
+    }
+    return creators;
+};
+
 const namedPeopleOf = async (companyId, uid, projectId, emails) => {
     const people = await peopleDirectory(companyId, projectId, emails);
     return { ...people, authorIdByEmail: await commentAuthors(companyId, uid, people) };
@@ -67,6 +79,7 @@ const namedPeopleOf = async (companyId, uid, projectId, emails) => {
 
 const emailsNamedIn = (columns, tasks) => [
     ...tasks.flatMap((task) => task.memberEmails || []),
+    ...tasks.map((task) => task.creatorEmail).filter(Boolean),
     ...tasks.flatMap((task) => (task.comments || []).map((comment) => comment.email)),
     ...namedPeople(columns, tasks),
 ];
@@ -152,9 +165,12 @@ const prepareClickUpDetails = async (companyId, { plan, project, sprint, statusA
     const planned = [...plan.fresh, ...plan.updates];
 
     await saveFieldPlan(companyId, { fieldPlan: plan.fieldPlan, projectId, actorId, jobId });
+    const creators = await creatorsOf(companyId, planned, sprint.id, people);
     planned.forEach((task) => {
         task.AssigneeUserId = plan.assignees.get(task) || [];
+        task.Task_Leader = creators.get(task.creatorEmail) || task.Task_Leader;
         delete task.memberEmails;
+        delete task.creatorEmail;
     });
 
     const afterCreate = async ({ createdRows, droppedFieldValues = 0 }) => {

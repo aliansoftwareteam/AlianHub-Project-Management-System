@@ -141,7 +141,7 @@ describe('the preview of the sample export', () => {
         ]);
         expect(data.unreadDates).toEqual([{ row: 18, name: 'Check page speed', column: 'Start Date', value: 'next sprint' }]);
         expect(data.dayFirstColumns).toEqual(['due']);
-        expect(data.unreadColumns).toEqual(['Task Custom ID', 'Date Created', 'Date Created Text', 'Time Logged', 'Time Logged Text', 'Task Type', 'Dependencies']);
+        expect(data.unreadColumns).toEqual(['Task Custom ID', 'Time Logged', 'Time Logged Text', 'Task Type', 'Dependencies']);
         expect(data.ignoredColumns).toEqual(['Internal Ref']);
         expect(written()).toEqual(before);
     });
@@ -228,6 +228,7 @@ describe('the sample export imported by an owner into one list of an existing pr
 
     it('keeps dates, estimates and priorities, with urgent becoming high', () => {
         const launch = taskNamed('Plan the relaunch');
+        expect(new Date(launch.createdAt).toISOString()).toBe('2025-10-27T08:00:00.000Z');
         expect([launch.DueDate.toISOString(), launch.startDate.toISOString(), launch.totalEstimatedTime]).toEqual(['2025-12-01T09:00:00.000Z', '2025-11-03T09:00:00.000Z', 150]);
         expect(taskNamed('Set up analytics').DueDate.toISOString()).toBe('2025-12-10T00:00:00.000Z');
         expect(localDay(taskNamed('Design the home page').DueDate)).toEqual([2025, 12, 5]);
@@ -331,7 +332,7 @@ describe('the sample export imported by an owner into one list of an existing pr
         expect(out.lists[1].data.unreadDates).toEqual([]);
     });
 
-    it('does not read the task type, the time logged, the dependencies or the created date', () => {
+    it('does not read the task type, the time logged or the dependencies', () => {
         const launch = taskNamed('Plan the relaunch');
         expect(launch.TaskType).toBe('task');
         expect(Object.keys(launch).filter((key) => /logged|depend|custom ?id/i.test(key))).toEqual([]);

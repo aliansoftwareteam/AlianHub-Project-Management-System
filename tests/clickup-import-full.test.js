@@ -238,6 +238,97 @@ describe('a ClickUp file imported into a project', () => {
     });
 });
 
+describe('who made a task in ClickUp, and when', () => {
+    const MADE = Date.UTC(2025, 2, 4, 9, 30);
+    const ADMIN = '6f0000000000000000000ad1';
+    const madeRows = (over = {}) => [
+        { 'Task ID': 'm1', 'Task Name': 'By a colleague', 'Date Created': String(MADE), Creator: 'max@member.test', ...over },
+        { 'Task ID': 'm2', 'Task Name': 'Under it', 'Parent ID': 'm1', 'Date Created Text': '2025-03-05T10:00:00Z', 'Created By': '' },
+    ];
+    const madeAt = (name) => new Date(taskNamed(name).createdAt).toISOString();
+
+    it('keeps the created date of a task and a subtask', async () => {
+        await importRows({ rows: madeRows() });
+        expect(madeAt('By a colleague')).toBe('2025-03-04T09:30:00.000Z');
+        expect(madeAt('Under it')).toBe('2025-03-05T10:00:00.000Z');
+    });
+
+    it('names the member who made it when an owner imports, and the importing person when the file names no one', async () => {
+        await importRows({ rows: madeRows() });
+        expect(taskNamed('By a colleague').Task_Leader).toBe(MEMBER);
+        expect(taskNamed('Under it').Task_Leader).toBe(OWNER);
+    });
+
+    it('does not let a member put a task under a colleague\'s name', async () => {
+        await importRows({ rows: madeRows({ Creator: 'owner@company.test' }), options: { createMissingStatuses: false } }, MEMBER);
+        expect(taskNamed('By a colleague').Task_Leader).toBe(MEMBER);
+        expect(madeAt('By a colleague')).toBe('2025-03-04T09:30:00.000Z');
+    });
+
+    it('leaves out a creator who is no member, is named without an email, or cannot open the project', async () => {
+        for (const [i, Creator] of ['ghost@nowhere.test', 'Max Member'].entries()) {
+            await importRows({ rows: [{ 'Task ID': `g${i}`, 'Task Name': `Stranger ${i}`, Creator }] });
+            expect(taskNamed(`Stranger ${i}`).Task_Leader).toBe(OWNER);
+        }
+        await importRows({ rows: [{ 'Task ID': 'p1', 'Task Name': 'Locked out', Creator: 'lee@private.test' }], projectId: PRIVATE_PROJECT, sprintId: PRIVATE_SPRINT });
+        expect(taskNamed('Locked out').Task_Leader).toBe(OWNER);
+    });
+
+    it('leaves out a creator who is not on the private list the tasks go into', async () => {
+        const list = store(SCHEMA_TYPE.SPRINTS).find((sprint) => sprint._id === SPRINT);
+        Object.assign(list, { private: true, AssigneeUserId: [] });
+        await importRows({ rows: madeRows() });
+        expect(taskNamed('By a colleague').Task_Leader).toBe(OWNER);
+
+        list.AssigneeUserId = [MEMBER];
+        await importRows({ rows: [{ 'Task ID': 'm3', 'Task Name': 'On the list', Creator: 'max@member.test' }] });
+        expect(taskNamed('On the list').Task_Leader).toBe(MEMBER);
+    });
+
+    it('names an admin who made it, though they are not on the private list: admins open every list', async () => {
+        Object.assign(store(SCHEMA_TYPE.SPRINTS).find((sprint) => sprint._id === SPRINT), { private: true, AssigneeUserId: [] });
+        mockDb.seed(SCHEMA_TYPE.USERS, { _id: ADMIN, Employee_Name: 'Ada Admin', Employee_Email: 'ada@company.test' });
+        mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId: ADMIN, roleType: 2, status: 2, isDelete: false });
+        await importRows({ rows: madeRows({ Creator: 'ada@company.test' }) });
+        expect(taskNamed('By a colleague').Task_Leader).toBe(ADMIN);
+    });
+
+    it('ignores a created date still to come and names one it cannot read', async () => {
+        const before = Date.now();
+        const res = await importRows({ rows: [
+            { 'Task ID': 'f1', 'Task Name': 'From the future', 'Date Created': String(before + 9e8) },
+            { 'Task ID': 'f2', 'Task Name': 'Unreadable', 'Date Created Text': 'a while ago' },
+        ] });
+        ['From the future', 'Unreadable'].forEach((name) => {
+            const at = new Date(taskNamed(name).createdAt).getTime();
+            expect(at).toBeGreaterThanOrEqual(before - 1000);
+            expect(at).toBeLessThanOrEqual(Date.now());
+        });
+        expect(res.body.data.unreadDates).toEqual([{ name: 'Unreadable', column: 'Date Created Text', value: 'a while ago' }]);
+    });
+
+    it('does not touch the creator or the created date of a task that is already here', async () => {
+        await importRows({ rows: madeRows() });
+        await importRows({ rows: madeRows({ Creator: 'owner@company.test', 'Date Created': String(MADE - 9e8) }), options: { createMissingStatuses: true, existing: 'update' } });
+        expect(taskNamed('By a colleague').Task_Leader).toBe(MEMBER);
+        expect(madeAt('By a colleague')).toBe('2025-03-04T09:30:00.000Z');
+    });
+
+    it('still updates the copy that came in first where two hold the same id, whatever day each was made', async () => {
+        const copy = (_id, TaskName, createdAt) => mockDb.seed(SCHEMA_TYPE.TASKS, { _id, TaskName, createdAt, ProjectID: PROJECT, sprintId: SPRINT, importSourceId: 'm1' });
+        copy('6f00000000000000000f0002', 'Second copy', new Date(MADE));
+        copy('6f00000000000000000f0001', 'First copy', new Date(MADE + 9e8));
+        await importRows({ rows: madeRows(), options: { createMissingStatuses: true, existing: 'update' } });
+        expect(taskNamed('First copy')).toBeUndefined();
+        expect(taskNamed('Second copy')).toBeDefined();
+    });
+
+    it('lists neither column as left out', async () => {
+        const res = await preview({ rows: madeRows() });
+        expect(res.body.data.unreadColumns).toEqual([]);
+    });
+});
+
 describe('the preview of a ClickUp import', () => {
     it('writes nothing', async () => {
         const before = writes();
