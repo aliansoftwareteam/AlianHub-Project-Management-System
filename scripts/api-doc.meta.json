@@ -142,7 +142,7 @@
             "title": "List a project's tasks",
             "summary": "Lists the tasks of one project, most recently updated first.",
             "description": [
-                "Called with an API token that holds the `read` scope. It reads the query field `projectId` (a 24-character id, required) and `limit` (a number, clamped to 1 to 500, 100 when left out); a missing or malformed `projectId` answers 400, and a project the token's person cannot open answers 404. Answers with `data`: the project's tasks that are not deleted, most recently updated first, each with `TaskKey`, `TaskName`, `status`, `statusType`, `Task_Priority`, `AssigneeUserId`, `DueDate`, `sprintId`, `epicId`, `createdAt` and `updatedAt`."
+                "Called with an API token that holds the `read` scope. It reads the query fields `projectId` (a 24-character id, required), `limit` (a number, clamped to 1 to 500, 100 when left out) and `cursor`; a missing or malformed `projectId` or a malformed `cursor` answers 400, and a project the token's person cannot open answers 404. Answers with `hasMore`, true when the project holds more tasks than this page, and `data`: the project's tasks that are not deleted, most recently updated first, or newest first when `cursor` is sent, each with `TaskKey`, `TaskName`, `status`, `statusType`, `Task_Priority`, `AssigneeUserId`, `DueDate`, `sprintId`, `epicId`, `createdAt` and `updatedAt`."
             ],
             "query": [
                 {
@@ -155,11 +155,18 @@
                     "name": "limit",
                     "type": "number",
                     "description": "How many tasks to return, from 1 to 500. 100 when left out."
+                },
+                {
+                    "name": "cursor",
+                    "type": "string",
+                    "description": "Reads every task a page at a time: send it empty for the first page, then the `nextCursor` of the page before."
                 }
             ],
-            "requestPath": "/api/public-v1/tasks?projectId=<project id>&limit=50",
+            "requestPath": "/api/public-v1/tasks?projectId=<project id>&limit=50&cursor=",
             "response": {
                 "status": true,
+                "hasMore": false,
+                "nextCursor": null,
                 "data": [
                     {
                         "_id": "<task id>",
@@ -185,9 +192,9 @@
             "responseNotes": [
                 "Each task carries these fields and `epicId` when it has one, and no others. Deleted tasks are left out, and so are tasks in lists the person cannot see."
             ],
-            "paging": "Limit only. There is no next page: narrow by project and raise `limit`, or use `POST /api/v2/tasks/everything` to page.",
+            "paging": "Send `cursor` empty, then send each answer's `nextCursor` until it is null. Tasks then come newest first, so one that is edited between two pages is neither missed nor repeated; one that is added during the walk is not in it. Without `cursor` there is one page and no `nextCursor`; `hasMore` says whether there were more tasks.",
             "errors": {
-                "400": "`projectId` is missing or is not an id.",
+                "400": "`projectId` is missing or is not an id, or `cursor` is neither empty nor an id.",
                 "404": "The project does not exist, or the person cannot see it."
             }
         },
