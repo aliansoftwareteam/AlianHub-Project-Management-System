@@ -35,6 +35,7 @@ const ctrl = require('../Modules/Agents/controller');
 const inbox = require('../Modules/Inbox/controller');
 const shipping = require('../Modules/Agents/shipping');
 const team = require('../Modules/Agents/team');
+const expressRequest = require('./fixtures/expressRequest');
 
 const C = '6f0000000000000000000c01';
 const OWNER = '6f0000000000000000000001';
@@ -55,7 +56,7 @@ const PRIVILEGED = [['an owner', OWNER], ['an admin', ADMIN]];
 
 const rows = (type) => mockDb.store[type] || [];
 const res = () => { const r = { code: 200, body: null }; r.status = (c) => { r.code = c; return r; }; r.send = (b) => { r.body = b; return r; }; r.json = r.send; return r; };
-const req = (uid, over = {}) => ({ headers: { companyid: C }, params: {}, query: {}, body: {}, uid, ip: '', ...over });
+const req = (uid, over = {}) => expressRequest({ headers: { companyid: C }, aud: C, params: {}, query: {}, body: {}, uid, ...over });
 const call = async (handler, request) => { const r = res(); await handler(request, r); return r; };
 const change = [{ action: 'task.comment', params: { taskId: T_OPEN, body: 'x' } }];
 
@@ -187,6 +188,63 @@ describe.each(PRIVILEGED)('agent proposals, for %s', (_who, uid) => {
         const out = await shipping.releaseCandidate(C, uid);
         expect(JSON.stringify(out)).not.toContain(String(proposal.list._id));
         expect(JSON.stringify(out)).not.toContain(String(proposal.message._id));
+    });
+});
+
+describe('a job or a talk on a computer that names no task', () => {
+    const WRITER = '6f0000000000000000000a02';
+    const OTHERS = '6f0000000000000000000a03';
+    const MINE = ['my job without a task', 'my talk'];
+    const ON_PROJECTS = ['in the member\'s personal list', 'on the open project'];
+    let own;
+
+    beforeEach(() => {
+        const agent = (_id, ownerId) => mockDb.seed(SCHEMA_TYPE.AGENTS, { _id, name: 'Writer', ownerId, runsOn: 'computer', paused: false, deletedStatusKey: 0, projectIds: [] });
+        agent(WRITER, MEMBER);
+        agent(OTHERS, OTHER);
+        const seedRun = (label, over) => mockDb.seed(SCHEMA_TYPE.AGENT_RUNS, {
+            agentId: WRITER, agentName: 'Writer', label, runsOn: 'computer', status: 'running', startedAt: new Date(), outcome: label, taskId: null, projectId: null, startedBy: MEMBER, ...over,
+        });
+        own = {
+            job: seedRun('my job without a task', { trigger: 'manual', status: 'done', finishedAt: new Date(), result: 'All written.' }),
+            talk: seedRun('my talk', { trigger: 'talk' }),
+            closed: seedRun('my job in a project I can no longer open', { trigger: 'manual', projectId: PL_OWNER, taskId: T_OWNER_LIST }),
+            server: seedRun('a server job without a task', { agentId: AGENT, runsOn: undefined }),
+            others: seedRun('the job of someone else', { agentId: OTHERS, startedBy: OTHER }),
+        };
+    });
+
+    const opened = async (uid, key) => (await call(ctrl.getRun, req(uid, { params: { id: String(own[key]._id) } }))).code;
+
+    it('is listed for the owner of its agent, and the summary counts it', async () => {
+        const r = await call(ctrl.listRuns, req(MEMBER));
+        expect(labels(r.body.data)).toEqual([...ON_PROJECTS, ...MINE].sort());
+        expect(r.body.summary.running).toBe(3);
+        const ofAgent = await call(ctrl.listRuns, req(MEMBER, { query: { agentId: WRITER } }));
+        expect(labels(ofAgent.body.data)).toEqual(MINE);
+        const { counts } = (await call(ctrl.runSummary, req(MEMBER, { query: { agentId: WRITER } }))).body.data;
+        expect(counts).toMatchObject({ running: 1, done: 1 });
+    });
+
+    it('opens for the owner of its agent, with what the job did', async () => {
+        const r = await call(ctrl.getRun, req(MEMBER, { params: { id: String(own.job._id) } }));
+        expect(r.body).toMatchObject({ status: true, data: { run: { undoReason: '' }, job: { result: 'All written.', task: null } } });
+        expect(await opened(MEMBER, 'talk')).toBe(200);
+    });
+
+    it('stays closed to everyone else, as a server job without a project and a job in a closed project do', async () => {
+        const r = await call(ctrl.listRuns, req(OTHER));
+        expect(labels(r.body.data)).toEqual(['on the open project', 'the job of someone else']);
+        expect(await opened(OTHER, 'job')).toBe(404);
+        expect(await opened(OTHER, 'talk')).toBe(404);
+        expect(await opened(MEMBER, 'others')).toBe(404);
+        expect(await opened(MEMBER, 'server')).toBe(404);
+        expect(await opened(MEMBER, 'closed')).toBe(404);
+    });
+
+    it('is not named by a request that asks as someone else', async () => {
+        const r = await call(ctrl.listRuns, req(OTHER, { query: { askedBy: MEMBER, ownRunsOf: MEMBER } }));
+        expect(labels(r.body.data)).toEqual(['on the open project', 'the job of someone else']);
     });
 });
 

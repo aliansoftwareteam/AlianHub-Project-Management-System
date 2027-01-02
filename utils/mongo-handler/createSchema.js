@@ -116,8 +116,12 @@ recentVisitsSchema.index({ userId: 1, entityType: 1, entityId: 1 }, { unique: tr
 const apiTokensSchema = new Schema(schema.apiTokens, {strict: true, timestamps: true});
 apiTokensSchema.index({ tokenHash: 1 });
 apiTokensSchema.index({ userId: 1 });
+apiTokensSchema.index({ runId: 1 }, { partialFilterExpression: { runId: { $exists: true } } });
+// A job's pass is kept as long as the job's own record (runs.RETENTION_SECONDS): a yes to what the job asked still needs it.
+apiTokensSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 180 * 24 * 60 * 60, partialFilterExpression: { kind: 'run_pass' } });
 const apiActivityLogsSchema = new Schema(schema.apiActivityLogs, {strict: true, timestamps: true});
 apiActivityLogsSchema.index({ tokenId: 1, createdAt: -1 });
+apiActivityLogsSchema.index({ runId: 1 }, { partialFilterExpression: { runId: { $exists: true } } });
 const exportJobsSchema = new Schema(schema.exportJobs, {strict: true, timestamps: true});
 exportJobsSchema.index({ userId: 1, createdAt: -1 });
 const importJobsSchema = new Schema(schema.importJobs, {strict: true, timestamps: true});
@@ -314,6 +318,7 @@ agentRunsSchema.index({ 'failure.type': 1, startedAt: -1 }, { partialFilterExpre
 agentRunsSchema.index({ agentId: 1, taskId: 1, status: 1 }, { unique: true, partialFilterExpression: { taskId: { $type: 'string' }, status: { $in: ['queued', 'running', 'waiting_approval'] } } });
 agentRunsSchema.index({ idempotencyKey: 1 }, { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } });
 agentRunsSchema.index({ startedBy: 1, kind: 1, startedAt: -1 }, { partialFilterExpression: { kind: { $type: 'string' } } });
+agentRunsSchema.index({ teamId: 1, startedAt: -1 }, { partialFilterExpression: { teamId: { $exists: true } } });
 
 const agentRevisionsSchema = new Schema(schema.agentRevisions, {strict: true, timestamps: true});
 agentRevisionsSchema.index({ agentId: 1, n: 1 }, { unique: true });
@@ -436,6 +441,13 @@ const agentSessionsSchema = new Schema(schema.agentSessions, {strict: true, time
 agentSessionsSchema.index({ taskId: 1, createdAt: -1 });
 agentSessionsSchema.index({ state: 1, deliveredAt: 1 });
 agentSessionsSchema.index({ grantId: 1, state: 1 });
+const agentComputersSchema = new Schema(schema.agentComputers, {strict: true, timestamps: true});
+agentComputersSchema.index({ ownerId: 1, installId: 1 }, { unique: true });
+agentComputersSchema.index({ ownerId: 1, removedAt: 1 });
+const agentTeamsSchema = new Schema(schema.agentTeams, {strict: true, timestamps: true});
+agentTeamsSchema.index({ ownerId: 1, deletedAt: 1, createdAt: 1 });
+agentTeamsSchema.index({ leadId: 1, deletedAt: 1 });
+agentTeamsSchema.index({ helperIds: 1, deletedAt: 1 });
 const agentSessionEndpointsSchema = new Schema(schema.agentSessionEndpoints, {strict: true, timestamps: false});
 agentSessionEndpointsSchema.index({ clientId: 1 }, { unique: true, name: 'client_id' });
 const askThreadsSchema = new Schema(schema.askThreads, {strict: true, timestamps: true});
@@ -694,6 +706,8 @@ module.exports = {
     connectorServersSchema,
     instructionPatternsSchema,
     agentSessionsSchema,
+    agentComputersSchema,
+    agentTeamsSchema,
     agentSessionEndpointsSchema,
     askThreadsSchema,
     dashboardCardAnswersSchema,

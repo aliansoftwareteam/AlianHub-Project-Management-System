@@ -11,8 +11,10 @@ const { hasScope } = require('../ApiTokens/helpers/apiTokenRules');
 const performanceRead = require('../Agents/performanceRead');
 const scopes = require('./scopes');
 const { heldForApproval, describedFor } = require('./taintHold');
+const { heldByChoice, heldForGuests } = require('./choiceGate');
 const projectPolicy = require('../Agents/projectPolicy');
 const taskReads = require('../Agents/taskReads');
+const outsideWords = require('../Agents/outsideWords');
 const visibility = require('./visibility');
 const v2 = require('./v2Flag');
 const cursor = require('./cursor');
@@ -30,6 +32,7 @@ const manageTools = require('./manageTools');
 const workTools = require('./workTools');
 const workFlag = require('./workFlag');
 const connectorTools = require('./connectorTools');
+const jobApps = require('./jobApps');
 const argsSchema = require('./argsSchema');
 const { taskRow, planRow } = require('./taskRows');
 const { searchFilters } = require('./searchFilters');
@@ -50,6 +53,7 @@ const taskFilter = (ctx, vis, narrowTo, extra = {}) => ({
 const taskTarget = (args) => ({ taskId: str(args.taskId, 40) });
 
 const shown = async (ctx, rows) => {
+    await outsideWords.shownTo(ctx, { taskIds: rows.map((row) => row._id) });
     await taskReads.sawRows(ctx.companyId, ctx.actor, rows).catch((e) => logger.error(`[mcp] the reads of a task list were not kept: ${e.message}`));
     return rows;
 };
@@ -239,6 +243,7 @@ const TOOLS = [
                 type: SCHEMA_TYPE.PAGES, data: [{ _id, deletedStatusKey: { $ne: 1 } }],
             }, 'findOne');
             if (!page || !vis.allowsPage(page)) return { error: 'That doc was not found. Ask the person which doc they mean.' };
+            await outsideWords.shownTo(ctx, { pageIds: [page._id] });
             const out = {
                 pageId: String(page._id),
                 title: page.title || '',
@@ -310,7 +315,10 @@ const formFor = (ctx, tool) => {
     return { ...tool, description, input: { ...tool.input, properties: { ...tool.input.properties, ...more } } };
 };
 
-const toolsFor = (ctx) => offered().filter((tool) => holdsGrantFor(ctx, tool)).map((tool) => describedFor(ctx, formFor(ctx, tool)));
+/* A job's pass reaches connected apps only as the tools of its agent's own apps (./jobApps.js), never as the catalog's. */
+const forThisCaller = (ctx) => (tool) => !(jobApps.isPass(ctx) && Object.hasOwn(connectorTools.SCOPES, tool.name));
+
+const toolsFor = (ctx) => offered().filter(forThisCaller(ctx)).filter((tool) => holdsGrantFor(ctx, tool)).map((tool) => describedFor(ctx, formFor(ctx, tool)));
 
 const toolNames = () => offered().map((t) => t.name);
 
@@ -402,6 +410,7 @@ const reachesCompanyWide = (tool, args) => {
 };
 
 const readied = async (ctx, tool, args) => {
+    const chosen = await heldByChoice(ctx, tool.action);
     const filtered = tool.visibility === 'filtered';
     const vis = filtered ? await visibility.forCaller(ctx) : undefined;
     // A connection kept to some projects is refused a workspace-wide write before preparing it, whose answer would tell it what the person may do.
@@ -417,11 +426,12 @@ const readied = async (ctx, tool, args) => {
     }
     // A refusal by the project is left to perform(), which gives the registry's and the holder's refusals first.
     const rule = await projectPolicy.ask({ companyId: ctx.companyId, actor: ctx.actor, action: tool.action, params, taint: ctx.taint, standing: true });
-    return { params, rule, held: tainted || (rule.decision === projectPolicy.DECISION.PROPOSE ? rule.reason : '') };
+    const forGuests = tainted || chosen ? '' : await heldForGuests(ctx, tool.action, params);
+    return { params, rule, held: tainted || chosen || forGuests || (rule.decision === projectPolicy.DECISION.PROPOSE ? rule.reason : '') };
 };
 
 const resolved = async (ctx, name) => {
-    const plain = offered().find((t) => t.name === String(name));
+    const plain = offered().filter(forThisCaller(ctx)).find((t) => t.name === String(name));
     if (!plain) throw Object.assign(new Error(`Unknown tool "${name}"`), { code: -32601 });
     const tool = formFor(ctx, plain);
     await require('../Workflows/externalSession').checkToolCall(ctx, tool.name);
@@ -431,6 +441,7 @@ const resolved = async (ctx, name) => {
 
 const runRead = async (ctx, tool, args) => {
     refuseBadArguments(tool, args);
+    await heldByChoice(ctx, tool.action);
     const filtered = tool.visibility === 'filtered';
     let vis;
     const seen = async () => { vis = vis || await visibility.forCaller(ctx); return vis; };
@@ -446,6 +457,7 @@ const runRead = async (ctx, tool, args) => {
  * writes go through actions.perform, so they are audited and undoable. */
 const answerOf = async (ctx, name, args) => {
     if (sessionTools.owns(name)) return sessionTools.call(ctx, name, args);
+    if (jobApps.owns(name)) return jobApps.call(ctx, name, args);
     const tool = await resolved(ctx, name);
 
     if (tool.run) {

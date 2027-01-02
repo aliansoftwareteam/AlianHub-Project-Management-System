@@ -13,7 +13,7 @@ const logger = require('../../Config/loggerConfig');
 const access = require('./access');
 const approverRights = require('./approverRights');
 const taint = require('./taint');
-const { externalClientActor } = require('./actor');
+const { externalClientActor, resolveActor } = require('./actor');
 const aiFeedback = require('../AI/feedback');
 const planFiling = require('./planFiling');
 const planLocks = require('./planLocks');
@@ -32,7 +32,7 @@ const agentConnectors = require('./agentConnectors');
 // approve or decline racing the first finds the proposal already taken. A claim
 // nobody released is reaped to 'failed' (reapStuck) rather than re-applied.
 const REAPED_PREFIX = 'applying for more than ';
-const STATUS = Object.freeze({ PENDING: 'pending', APPLYING: 'applying', APPROVED: 'approved', EDITED: 'edited', DECLINED: 'declined', UNDONE: 'undone', FAILED: 'failed' });
+const STATUS = Object.freeze({ PENDING: 'pending', APPLYING: 'applying', APPROVED: 'approved', EDITED: 'edited', DECLINED: 'declined', UNDONE: 'undone', FAILED: 'failed', SUPERSEDED: 'superseded' });
 const STUCK_DEFAULT_MINUTES = 10;
 const REAPER = Object.freeze({ kind: 'human', userId: 'system', personName: 'System' });
 // 30s was a reflex window, not a review window: by the time a person opened the
@@ -98,9 +98,18 @@ const settleRun = async (companyId, p, { decision, applied, reason, outcome }) =
     await runs.finish(companyId, p.runId, { status: runs.STATUS.DONE, outcome, onlyIf: runs.STATUS.WAITING }).catch(() => {});
 };
 
+/* Answers once the owner of a computer run behind it has been told too (./computerQuestions.js); it never throws. */
 const emit = (companyId, proposal) => {
     const shown = connectorWrites.shownTo(proposal && typeof proposal.toObject === 'function' ? proposal.toObject() : proposal);
     socketEmitter.emit('update', { type: 'update', module: 'agent', companyId: String(companyId), data: { kind: 'proposal', proposal: shown }, updatedFields: { kind: 'proposal' }, actor: { kind: 'agent' }, depth: 1 });
+    return require('./computerQuestions').tellRunOwner(companyId, proposal);
+};
+
+/* Whether approving can be taken back: AlianHub's own reversible changes can; anything sent to a connected app cannot. */
+const undoableOf = (changes) => {
+    const list = Array.isArray(changes) ? changes : [];
+    if (!list.length || connectorWrites.hasWrite(list)) return false;
+    return list.every((c) => (c && c.rating ? c.rating.reversible !== false : Boolean(registry.get(c && c.action) && registry.get(c.action).undoable)));
 };
 
 /* Validate the change list: every entry must be a registry action and pass the
@@ -158,16 +167,19 @@ const underTokenOf = (p, step) => (p.source === SOURCE_MCP && Array.isArray(p.to
     ? require('../../Config/tokenNarrowing').runNarrowed({ userId: p.requestedBy, projectIds: p.tokenProjectIds }, step)
     : step());
 
-const mcpActor = async (p) => (p.oauthGrantId
-    ? { ...(await externalClientActor({ userId: p.requestedBy, clientId: p.oauthClientId, clientName: p.agentName, grantId: p.oauthGrantId })), source: SOURCE_MCP }
-    : { kind: 'agent', userId: p.requestedBy, agentId: null, agentName: p.agentName, runId: null, viaAccount: 'personal', tokenId: p.tokenId || null, source: SOURCE_MCP });
+const mcpActor = async (companyId, p) => {
+    if (p.oauthGrantId) return { ...(await externalClientActor({ userId: p.requestedBy, clientId: p.oauthClientId, clientName: p.agentName, grantId: p.oauthGrantId })), source: SOURCE_MCP };
+    const pass = p.runId ? await require('../Mcp/approval').filerToken(companyId, p.tokenId) : null;
+    if (pass) return { ...(await resolveActor({ uid: p.requestedBy, apiToken: pass })), source: SOURCE_MCP };
+    return { kind: 'agent', userId: p.requestedBy, agentId: null, agentName: p.agentName, runId: null, viaAccount: 'personal', tokenId: p.tokenId || null, source: SOURCE_MCP };
+};
 
 /* The person whose connection a connector write uses: who filed it over MCP, or whom the run works for. */
 const connectionOwnerOf = (source, requestedBy, connectionOwner) => String((source === SOURCE_MCP ? requestedBy : connectionOwner) || '');
 
 const CALLER_OF_SOURCE = Object.freeze({ [SOURCE_MCP]: 'mcp', [SOURCE_ASK]: 'chat' });
 
-const create = async (companyId, { agent, runId, taskId, taskIds, projectId, what, why, changes, gate, priority, cost, taint: marker, source, requestedBy, tokenId, tokenProjectIds, allowedActions, oauthClientId, oauthGrantId, finding, connectionOwner, askThreadId }) => {
+const create = async (companyId, { agent, runId, computerId, taskId, taskIds, projectId, what, why, changes, gate, priority, cost, taint: marker, source, requestedBy, tokenId, tokenProjectIds, allowedActions, oauthClientId, oauthGrantId, finding, connectionOwner, askThreadId }) => {
     const check = validateChanges(changes);
     if (!check.valid) throw Object.assign(new Error(check.reason), { status: 400 });
     const marked = await connectorWrites.markApprovalReads(companyId, connectionOwnerOf(source, requestedBy, connectionOwner), changes);
@@ -188,6 +200,8 @@ const create = async (companyId, { agent, runId, taskId, taskIds, projectId, wha
                 what: proposalText.titleOf(what, prepared), why: proposalText.reasonOf(appChoice ? `${agentConnectors.appChoiceReason(appChoice)} ${why || ''}` : why),
                 changes: prepared.map((c) => ({ action: c.action, params: planFiling.storedParams(c.action, c.params || {}), label: proposalText.labelOf(c), reversible: Boolean(registry.get(c.action) && registry.get(c.action).undoable), rating: c.rating || null, ...(c.remember ? { remember: c.remember } : {}), ...(c.approval ? { approval: true } : {}), ...(c.card ? { card: c.card } : {}), ...(c.targets && c.targets.length ? { targets: c.targets } : {}) })),
                 status: STATUS.PENDING, gate: gateOf(changes, gate), priority: priority || 'normal', cost: cost || null, auditIds: [],
+                undoable: undoableOf(prepared),
+                ...(computerId ? { computerId: String(computerId) } : {}),
                 ...(owner ? { connectionOwner: owner } : {}),
                 ...(owner && source === SOURCE_ASK && askThreadId ? { askThreadId: String(askThreadId) } : {}),
                 ...(marker && marker.reason ? { taint: { sources: Array.isArray(marker.sources) ? marker.sources : [], reason: String(marker.reason).slice(0, 2000) } } : {}),
@@ -196,7 +210,7 @@ const create = async (companyId, { agent, runId, taskId, taskIds, projectId, wha
             },
         }, 'save');
     });
-    emit(companyId, saved);
+    await emit(companyId, saved);
     return saved;
 };
 
@@ -260,7 +274,7 @@ const waitingFor = async (companyId, scoped, projectIds, viewer, locks) => {
 const list = async (companyId, { status, bucket, agentId, limit = 100, projectIds, hiddenTaskIds, privateWork, askedBy, viewer, locks = null } = {}) => {
     const scoped = access.proposalScopeClause({ projectIds, hiddenTaskIds, privateWork, askedBy });
     const match = { ...scoped };
-    if (status) match.status = String(status);
+    if (status) match.status = { $in: String(status).split(',') };
     if (agentId) match.agentId = String(agentId);
     const [rows, byStatus, waiting] = await Promise.all([
         MongoDbCrudOpration(companyId, {
@@ -284,7 +298,7 @@ const list = async (companyId, { status, bucket, agentId, limit = 100, projectId
     const mine = [...waiting.values()].filter((standing) => !standing.locked);
     return {
         proposals: filtered,
-        counts: { waiting: mine.length, doneByAi: (byStatus.approved || 0) + (byStatus.edited || 0), declined: byStatus.declined || 0, undone: byStatus.undone || 0, failed: byStatus.failed || 0,
+        counts: { waiting: mine.length, doneByAi: (byStatus.approved || 0) + (byStatus.edited || 0), declined: byStatus.declined || 0, superseded: byStatus.superseded || 0, undone: byStatus.undone || 0, failed: byStatus.failed || 0,
                   primary: mine.filter((standing) => standing.bucket === 'primary').length, later: mine.filter((standing) => standing.bucket === 'later').length },
     };
 };
@@ -335,7 +349,7 @@ const setStatus = async (companyId, id, set, { onlyIf, matching = {} } = {}) => 
     const updated = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.AGENT_PROPOSALS, data: [filter, { $set: set }, { returnDocument: 'after' }],
     }, 'findOneAndUpdate');
-    if (updated) emit(companyId, updated);
+    if (updated) await emit(companyId, updated);
     return updated;
 };
 
@@ -429,7 +443,7 @@ const approve = async (companyId, id, { decider, isPrivileged, changes: edited, 
         ? { tainted: true, taintSources: [{ kind: taint.KINDS.CLIENT, ref: String(p.oauthClientId || '').slice(0, 200), at: new Date() }] }
         : null);
     const agentActor = fromMcp
-        ? await mcpActor(p)
+        ? await mcpActor(companyId, p)
         : { kind: 'agent', userId: decider.userId, agentId: fromSystem ? null : p.agentId, agentName: p.agentName, runId: p.runId, viaAccount: 'workspace', tokenId: null, ...runTrace };
     const auditIds = [];
     const applied = [];
@@ -489,6 +503,26 @@ const decline = async (companyId, id, { decider, ip, reason }) => {
     await settleRun(companyId, p, { decision: STATUS.DECLINED, applied: [], reason: declineReason || null, outcome: 'declined by a person' });
     await quietly(`decline feedback for ${id}`, () => aiFeedback.fromDecline(companyId, decider.userId, { proposalId: id, runId: p.runId, reason: declineReason }));
     return { proposal: updated };
+};
+
+/* "Change it": the person's words go back to the agent, which files a new version as a new proposal; this one
+ * is closed so it can never be approved. Only a waiting proposal is closed; one already decided answers 409. `next` makes
+ * what the change needs, such as its new job: when that fails, the question waits for an answer again. */
+const supersede = async (companyId, id, { decider, words, ip, next = async () => null }) => {
+    const p = await get(companyId, id);
+    if (!p) return { error: 'Proposal not found.', status: 404 };
+    if (p.status !== STATUS.PENDING) return alreadyDecided(companyId, id);
+    const updated = await setStatus(companyId, id, { status: STATUS.SUPERSEDED, decidedBy: decider.userId, decidedAt: new Date(), changeWords: words }, { onlyIf: STATUS.PENDING });
+    if (!updated) return alreadyDecided(companyId, id);
+    let made;
+    try {
+        made = await next();
+    } catch (e) {
+        await setStatus(companyId, id, { status: STATUS.PENDING, decidedBy: null, decidedAt: null, changeWords: null }, { onlyIf: STATUS.SUPERSEDED });
+        throw e;
+    }
+    await audit.recordProposalDecision(companyId, decider, { proposalId: id, decision: STATUS.SUPERSEDED, agentName: p.agentName, runId: p.runId, ip });
+    return { proposal: updated, made };
 };
 
 /* A change a standing approval applied (./standingApprovals) is kept as a proposal its maker already approved,
@@ -590,4 +624,4 @@ const reapStuck = async (companyId, { olderThanMs = stuckThresholdMs(), now = ne
     return { reaped };
 };
 
-module.exports = { STATUS, REASON, SOURCE_MCP, SOURCE_SYSTEM, SOURCE_ASK, SYSTEM_DECIDER, REAPED_PREFIX, UNDO_WINDOW_MS, GATE_OWNER_ADMIN, DECLINE_REASONS, validateChanges, create, tagAskThread, list, get, approve, decline, withdraw, undoApproval, fileApplied, bucketOf, reapStuck, stuckThresholdMs };
+module.exports = { undoableOf, supersede, STATUS, REASON, SOURCE_MCP, SOURCE_SYSTEM, SOURCE_ASK, SYSTEM_DECIDER, REAPED_PREFIX, UNDO_WINDOW_MS, GATE_OWNER_ADMIN, DECLINE_REASONS, validateChanges, create, tagAskThread, list, get, approve, decline, withdraw, undoApproval, fileApplied, bucketOf, reapStuck, stuckThresholdMs };

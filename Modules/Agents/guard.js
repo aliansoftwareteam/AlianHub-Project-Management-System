@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 const registry = require('./registry');
 const routeWrites = require('./routeWrites');
 const projectPolicy = require('./projectPolicy');
+const actionChoices = require('./actionChoices');
+const masterRules = require('./masterRules');
 const audit = require('./agentAudit');
 const { resolveActor, isAgent, attribution } = require('./actor');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
@@ -422,10 +424,25 @@ const ownRefusalOf = (req, path) => {
     }
 };
 
+const WEB_READS = new Set(['GET', 'HEAD']);
+const READ_ACTION = 'task.get';
+
+/* Why the workspace's master rules (./masterRules.js) keep an agent from reading through the web API, or ''. "Ask first"
+ * refuses too: a read cannot wait for a yes. */
+const readRuledOut = async (req, actor, path) => {
+    if (!WEB_READS.has(req.method) || !/^\/api\//.test(path)) return '';
+    const companyId = String(req.headers['companyid'] || '');
+    if (!companyId) return '';
+    const chosen = actionChoices.choiceFor({ name: actor.agentName || '' }, READ_ACTION, (await masterRules.read(companyId)).limits);
+    return chosen.choice === actionChoices.CHOICE.SELF ? '' : chosen.reason;
+};
+
 const agentPerimeter = withActor(async (req, res, next, actor) => {
     const path = String(req.originalUrl || req.path || '').split('?')[0];
     const hit = PERIMETER.find((r) => r.test(req.method, path));
     if (!hit) {
+        const ruledOut = await readRuledOut(req, actor, path);
+        if (ruledOut) return refuse(req, res, actor, { action: READ_ACTION, reason: ruledOut, params: {} });
         if (req.apiToken) req.agentMark = markOf(actor, actor.userId);
         return runForAgentOf(actor.userId, { chat: holdsChat(req.apiToken) }, () => runAs(req.agentMark, next));
     }

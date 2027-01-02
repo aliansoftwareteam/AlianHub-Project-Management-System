@@ -190,6 +190,15 @@ describe('what became of a change the connection filed', () => {
         expect((await state(as(INSIDER), id)).declined).toMatchObject({ reason: null });
     });
 
+    it('superseded: the person asked for another version, with their words', async () => {
+        const id = await file(as(INSIDER));
+        await proposals.supersede(CID, id, { decider: human(OWNER), words: 'Call it Running costs.', ip: '' });
+        const answer = await state(as(INSIDER), id);
+        expect(answer).toMatchObject({ state: 'superseded', change: { words: 'Call it Running costs.' }, next: expect.stringMatching(/nothing has changed/) });
+        expect(answer).not.toHaveProperty('declined');
+        expect(rows(SCHEMA_TYPE.CUSTOM_FIELDS)).toHaveLength(0);
+    });
+
     it('undone: a person approved it and then took it back', async () => {
         const id = await file(as(INSIDER));
         await approve(id);

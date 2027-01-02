@@ -150,6 +150,8 @@ const {
     connectorServersSchema,
     instructionPatternsSchema,
     agentSessionsSchema,
+    agentComputersSchema,
+    agentTeamsSchema,
     agentSessionEndpointsSchema,
     askThreadsSchema,
     dashboardCardAnswersSchema,
@@ -471,6 +473,10 @@ exports.checkType = (type) => {
             return instructionPatternsSchema
         case SCHEMA_TYPE.AGENT_SESSIONS:
             return agentSessionsSchema
+        case SCHEMA_TYPE.AGENT_COMPUTERS:
+            return agentComputersSchema
+        case SCHEMA_TYPE.AGENT_TEAMS:
+            return agentTeamsSchema
         case SCHEMA_TYPE.AGENT_SESSION_ENDPOINTS:
             return agentSessionEndpointsSchema
         case SCHEMA_TYPE.ASK_THREADS:
@@ -821,6 +827,10 @@ exports.tableType = (type) => {
                 return `${dbCollections.INSTRUCTION_PATTERNS}`
         case SCHEMA_TYPE.AGENT_SESSIONS:
                 return `${dbCollections.AGENT_SESSIONS}`
+        case SCHEMA_TYPE.AGENT_COMPUTERS:
+                return `${dbCollections.AGENT_COMPUTERS}`
+        case SCHEMA_TYPE.AGENT_TEAMS:
+                return `${dbCollections.AGENT_TEAMS}`
         case SCHEMA_TYPE.AGENT_SESSION_ENDPOINTS:
                 return `${dbCollections.AGENT_SESSION_ENDPOINTS}`
         case SCHEMA_TYPE.ASK_THREADS:

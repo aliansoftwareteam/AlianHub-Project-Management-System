@@ -51,7 +51,8 @@ module.exports = {
         if (!String(config.agent || '').trim()) throw refuse('This rule does not name an agent — pick one so its pause switch, spend cap and allowed actions apply.');
         const agent = await findAgent(companyId, config.agent);
         if (!agent) throw refuse(`No agent named "${config.agent}" in this workspace.`);
-        const check = await runs.canStart(agent, { trigger: 'rule', companyId, depth: context.depth, projectId: task.ProjectID });
+        const startedBy = await ruleOwner(companyId, context.ruleId);
+        const check = await runs.canStart(agent, { trigger: 'rule', companyId, depth: context.depth, projectId: task.ProjectID, startedBy });
         if (!check.ok) {
             if (check.code === runs.LOOP_DEPTH_EXCEEDED) await recordLoopRefusal(companyId, agent, { taskId: entity.id, context, check });
             throw refuse(`${agent.name} cannot run: ${check.reason}`);
@@ -60,7 +61,6 @@ module.exports = {
             throw refuse(`${agent.name} is not scoped to this project.`);
         }
 
-        const startedBy = await ruleOwner(companyId, context.ruleId);
         // The automation run id is stable across redeliveries of the same job,
         // so a retried job finds the agent run its first delivery started.
         const { run, deduplicated } = await runs.start(companyId, {
@@ -73,6 +73,7 @@ module.exports = {
             logger.debug(`[automation-engine] run_agent: automation run ${context.runId} already started agent run ${run._id} (${run.status})`);
             return { ...base, changed: false, verdict: 'deduplicated', reason: 'A run for this agent and task is already in progress.' };
         }
+        if (runs.onComputer(run)) return { ...base, changed: false, verdict: 'queued', reason: runs.WAITS_FOR_COMPUTER };
         const actor = { kind: 'agent', userId: startedBy, agentId: String(agent._id), agentName: agent.name, runId: String(run._id), viaAccount: run.viaAccount, tokenId: null };
         // A form event's task is the submission it filed: the run is tainted by the event itself.
         const origin = task.origin || (taint.enabled() ? taint.fromEvent({ type: context.eventType, data: task }) : null);

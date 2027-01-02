@@ -37,8 +37,9 @@ const listOf = (value) => (Array.isArray(value) ? value.map((v) => String(v || '
 /* Owner/admin-only (gated) and propose-only actions are for a person to add by hand, never for a draft. */
 const grantableActions = () => registry.manifest().actions.filter((a) => !a.proposeOnly && !a.gate && !registry.isNever(a.key));
 
+/* A draft runs on AlianHub's server, so a words skill, which runs only on a PC, is never offered to it. */
 const runnableSkills = async (companyId) => (await skillRecord.listSkills(companyId))
-    .filter((s) => s.enabled !== false && !s.retiredAt && !s.unavailable);
+    .filter((s) => s.enabled !== false && !s.retiredAt && !s.unavailable && !require('./skills/wordsSkill').isWords(s));
 
 const skillResolver = (skills) => {
     const byKey = new Map();
@@ -165,5 +166,5 @@ const draftAgent = async ({ companyId, userId, description }) => {
 
 module.exports = {
     MIN_DESCRIPTION, MAX_DESCRIPTION, WHY_MAX, SAFEST_AUTONOMY, DEFAULT_SPEND_CAP_USD,
-    grantableActions, sanitiseDraft, draftAgent,
+    grantableActions, runnableSkills, sanitiseDraft, draftAgent,
 };

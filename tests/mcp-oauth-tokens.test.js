@@ -376,7 +376,7 @@ describe('MCP_OAUTH modes', () => {
         const res = await post(request({ token: PAT, query: { companyId: C }, body: call('task.comment'), headers: { 'mcp-protocol-version': '1999-01-01' } }));
         expect(res.statusCode).toBe(200);
         expect(tools.call).toHaveBeenCalledTimes(1);
-        expect(apiTokens.logTokenActivity).toHaveBeenCalledWith(C, '6f0000000000000000000141', { method: 'POST', path: '/mcp', statusCode: 200, durationMs: 0, ip: '10.1.1.1' });
+        expect(apiTokens.logTokenActivity).toHaveBeenCalledWith(C, '6f0000000000000000000141', { method: 'POST', path: '/mcp', statusCode: 200, durationMs: 0, ip: '10.1.1.1', tool: 'task.comment' });
     });
 });
 
@@ -426,7 +426,7 @@ describe('activity log', () => {
         const { raw, client, grant } = await mint();
         await post(request({ token: raw, body: call('tasks.search') }));
         expect(apiTokens.logTokenActivity).toHaveBeenCalledWith(C, null, {
-            method: 'POST', path: '/mcp', statusCode: 200, durationMs: 0, ip: '10.1.1.1', clientId: client.clientId, grantId: grant.grantId, userId: USER,
+            method: 'POST', path: '/mcp', statusCode: 200, durationMs: 0, ip: '10.1.1.1', clientId: client.clientId, grantId: grant.grantId, userId: USER, tool: 'tasks.search',
         });
     });
 });

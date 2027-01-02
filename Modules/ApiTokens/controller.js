@@ -159,7 +159,7 @@ exports.listTokens = async (req, res) => {
         // other users' tokens.
         const tokens = await MongoDbCrudOpration(companyId, {
             type: SCHEMA_TYPE.API_TOKENS,
-            data: [{ userId }, null, { sort: { createdAt: -1 } }],
+            data: [{ userId, kind: { $ne: require('../Agents/runPasses').RUN_PASS_KIND } }, null, { sort: { createdAt: -1 } }],
         }, 'find');
         const strict = isStrict();
         const since = strict ? await strictSince() : null;
@@ -456,8 +456,11 @@ exports.resolveToken = async (companyId, rawToken) => {
                 return { token: null, refusal: `This API token expires later than the maximum lifetime of ${maxDays} days allows and ${when}. Create a new token with a shorter expiry.` };
             }
         }
+        const runPasses = require('../Agents/runPasses');
+        const held = runPasses.isRunPass(doc) ? await runPasses.inUse(companyId, doc) : { token: doc };
+        if (held.refusal) return { token: null, refusal: held.refusal };
         recordLastUsed(companyId, doc, now);
-        return { token: doc, refusal: null };
+        return { token: held.token, refusal: null };
     } catch (error) {
         logger.error(`ERROR in verify api token: ${error.message}`);
         return { token: null, refusal: null };
@@ -532,10 +535,13 @@ exports.whoami = async (req, res) => {
 };
 
 /* Fire-and-forget per-call audit row. */
-exports.logTokenActivity = (companyId, tokenId, { method, path, statusCode, durationMs, ip, clientId, grantId, userId }) => {
+exports.logTokenActivity = (companyId, tokenId, { method, path, statusCode, durationMs, ip, clientId, grantId, userId, tool, agentId, runId, computerId }) => {
     MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.API_ACTIVITY_LOGS,
-        data: { ...(tokenId ? { tokenId } : {}), method, path, statusCode, durationMs, ip, ...(clientId ? { clientId, grantId, userId } : {}) },
+        data: {
+            ...(tokenId ? { tokenId } : {}), method, path, statusCode, durationMs, ip, ...(clientId ? { clientId, grantId, userId } : {}),
+            ...(tool ? { tool } : {}), ...(agentId ? { agentId } : {}), ...(runId ? { runId } : {}), ...(computerId ? { computerId } : {}),
+        },
     }, 'save').catch((error) => {
         logger.error(`ERROR in api token activity log: ${error.message}`);
     });

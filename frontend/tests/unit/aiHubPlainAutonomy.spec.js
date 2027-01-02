@@ -34,12 +34,44 @@ const answer = (url) => {
     return {};
 };
 
-const mountHub = async () => {
+const mountHub = async (options = {}) => {
     apiRequest.mockImplementation((type, url) => Promise.resolve({ data: { status: true, data: answer(url), counts: {} } }));
-    const wrapper = mount(AiHub, { global: { plugins: [store, i18n], mocks: { $t: i18n.global.t }, stubs: { 'router-link': { template: '<a><slot /></a>' } } } });
+    const wrapper = mount(AiHub, { ...options, global: { plugins: [store, i18n], mocks: { $t: i18n.global.t }, stubs: { 'router-link': { template: '<a><slot /></a>' } } } });
     await flushPromises();
     return wrapper;
 };
+
+describe('the AI Agents page tabs', () => {
+    it('opens on the agents, and shows the teams made in the app on the Teams tab', async () => {
+        const wrapper = await mountHub();
+        expect(wrapper.get('[data-test="hub-tab-agents"]').attributes('aria-selected')).toBe('true');
+        expect(wrapper.find('[data-test="teams"]').exists()).toBe(false);
+        expect(apiRequest).not.toHaveBeenCalledWith('get', '/api/v2/agents/teams');
+        await wrapper.get('[data-test="hub-tab-teams"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.get('[data-test="hub-tab-teams"]').attributes('aria-selected')).toBe('true');
+        expect(wrapper.find('[data-test="teams"]').exists()).toBe(true);
+        expect(wrapper.find('.ai-ladder').exists()).toBe(false);
+        expect(apiRequest).toHaveBeenCalledWith('get', '/api/v2/agents/teams');
+    });
+
+    it('moves between the tabs with the arrow keys, and names the tab each panel belongs to', async () => {
+        const wrapper = await mountHub({ attachTo: document.body });
+        const tab = (key) => wrapper.get(`[data-test="hub-tab-${key}"]`);
+        expect(wrapper.get('[role="tablist"]').attributes('aria-label')).toBe(en.AgentTeams.tabs_label);
+        expect([tab('agents').attributes('tabindex'), tab('teams').attributes('tabindex')]).toEqual(['0', '-1']);
+        await tab('agents').trigger('keydown', { key: 'ArrowRight' });
+        await flushPromises();
+        expect(tab('teams').attributes('aria-selected')).toBe('true');
+        expect(document.activeElement).toBe(tab('teams').element);
+        const panel = wrapper.get('[role="tabpanel"]');
+        expect(panel.attributes('aria-labelledby')).toBe(tab('teams').attributes('id'));
+        expect(tab('teams').attributes('aria-controls')).toBe(panel.attributes('id'));
+        await tab('teams').trigger('keydown', { key: 'ArrowRight' });
+        expect(tab('agents').attributes('aria-selected')).toBe('true');
+        wrapper.unmount();
+    });
+});
 
 describe('AI Agents cards in plain words', () => {
     it('says what the agent may do instead of a level code', async () => {

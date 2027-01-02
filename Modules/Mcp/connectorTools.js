@@ -59,4 +59,4 @@ const SCOPES = Object.freeze(Object.fromEntries(TOOLS.map((tool) => [tool.name, 
 
 const offered = () => TOOLS.filter((tool) => registry.has(tool.action));
 
-module.exports = { TOOLS, SCOPES, READ_SCOPE, WRITE_SCOPE, offered };
+module.exports = { TOOLS, SCOPES, READ_SCOPE, WRITE_SCOPE, READ_HINTS, WRITE_HINTS, offered };

@@ -172,14 +172,22 @@ describe('GET /api/v2/agents/manifest', () => {
             paused: false,
             allowedActions: ['task.get', 'task.comment'],
             skills: [
-                { key: 'brief.parse', name: 'Intake', enabled: true, resolved: true, source: 'code', version: null, inputs: ['brief'], requires: { code: 'brief', needs: 'it needs a brief of at least 40 characters', scope: 'task' }, emits: ['subtask.create', 'task.comment'], risk: 'low', effectiveActions: ['task.comment'], unavailable: null },
-                { key: 'task.summary', name: 'Summariser', enabled: true, resolved: true, source: 'data', version: 1, inputs: ['brief'], requires: { code: 'brief', needs: 'it needs a brief of at least 40 characters', scope: 'task' }, emits: ['task.comment'], risk: 'low', effectiveActions: ['task.comment'], unavailable: null },
-                { key: 'gone.skill', name: 'gone.skill', enabled: false, resolved: false, source: null, version: null, inputs: [], requires: null, emits: [], risk: null, effectiveActions: [], unavailable: null },
+                { key: 'brief.parse', name: 'Intake', enabled: true, resolved: true, source: 'code', form: 'full', version: null, inputs: ['brief'], requires: { code: 'brief', needs: 'it needs a brief of at least 40 characters', scope: 'task' }, emits: ['subtask.create', 'task.comment'], risk: 'low', effectiveActions: ['task.comment'], unavailable: null },
+                { key: 'task.summary', name: 'Summariser', enabled: true, resolved: true, source: 'data', form: 'full', version: 1, inputs: ['brief'], requires: { code: 'brief', needs: 'it needs a brief of at least 40 characters', scope: 'task' }, emits: ['task.comment'], risk: 'low', effectiveActions: ['task.comment'], unavailable: null },
+                { key: 'gone.skill', name: 'gone.skill', enabled: false, resolved: false, source: null, form: null, version: null, inputs: [], requires: null, emits: [], risk: null, effectiveActions: [], unavailable: null },
             ],
         });
         expect(r.body.data[1].skills[0]).toMatchObject({ key: 'project.plan', source: 'code', effectiveActions: ['subtask.create', 'task.comment'] });
         expect(JSON.parse(JSON.stringify(r.body.data))).toEqual(r.body.data);
         expect(mockDb.calls.every((c) => c.companyId === C)).toBe(true);
+    });
+
+    it('marks a skill in words, which adds no action of its own', async () => {
+        mockDb.seed(SCHEMA_TYPE.AGENT_SKILLS, { key: 'plan-the-week', name: 'Plan the week', description: 'Use when someone asks what to do this week.', form: 'words', prompt: { instructions: 'List the tasks due this week.' }, enabled: true, version: 1 });
+        mockDb.seed(SCHEMA_TYPE.AGENTS, { _id: AGENT_ID, name: 'Maya', paused: false, allowedActions: ['task.get', 'task.comment'], skills: ['plan-the-week'], deletedStatusKey: 0 });
+
+        const r = await call(skillsCtrl.agentManifest, req({}));
+        expect(r.body.data[0].skills[0]).toMatchObject({ key: 'plan-the-week', name: 'Plan the week', resolved: true, source: 'data', form: 'words', emits: [], risk: 'low', effectiveActions: [] });
     });
 
     it('refuses without a company', async () => {

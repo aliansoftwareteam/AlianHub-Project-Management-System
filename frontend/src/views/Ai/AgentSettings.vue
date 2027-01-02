@@ -63,9 +63,17 @@
                                 </button>
                                 <div v-show="i < usedSkillCount || showLibrary || skill.enabled" class="ai-skill">
                                     <div class="ai-skill__head">
-                                        <input :id="`sk-${skill.key}`" v-model="skill.enabled" type="checkbox" class="ah-check" :disabled="!editable" />
+                                        <input
+                                            :id="`sk-${skill.key}`"
+                                            v-model="skill.enabled"
+                                            type="checkbox"
+                                            class="ah-check"
+                                            :disabled="!editable || (onlyOnPc(skill) && !skill.enabled)"
+                                            :aria-describedby="onlyOnPc(skill) ? `sk-${skill.key}-pc` : null"
+                                        />
                                         <label :for="`sk-${skill.key}`" class="ai-skill__name" :title="skill.key">{{ skillLabel(t, skill) }}</label>
-                                        <span v-if="skill.source === 'data'" class="ah-chip ah-chip--brand ah-chip--sm">{{ $t('Ai.skill_source_yours') }}</span>
+                                        <span v-if="isWordsSkill(skill)" class="ah-chip ah-chip--brand ah-chip--sm" data-test="skill-words">{{ $t('SkillWords.tag') }}</span>
+                                        <span v-else-if="skill.source === 'data'" class="ah-chip ah-chip--brand ah-chip--sm">{{ $t('Ai.skill_source_yours') }}</span>
                                         <span v-if="skill.model" class="ah-chip ah-chip--mono ah-chip--sm">{{ skill.model }}</span>
                                         <span v-if="!skill.enabled" class="ah-chip ah-chip--sm">{{ $t('Ai.off') }}</span>
                                         <span v-else-if="!skill.resolved" class="ah-chip ah-chip--danger ah-chip--sm">{{ $t('Ai.skill_unresolved') }}</span>
@@ -74,7 +82,8 @@
                                         <span v-for="a in effectiveOf(skill)" :key="a" class="ah-chip ah-chip--sm" :title="a">{{ nameOfAction(a) }}</span>
                                         <span v-for="a in outsideOf(skill)" :key="`x-${a}`" class="ah-chip ah-chip--sm ai-skill__outside" :title="a">{{ nameOfAction(a) }}</span>
                                     </div>
-                                    <p v-if="skill.enabled" class="ah-small ai-skill__needs">
+                                    <p v-if="onlyOnPc(skill)" :id="`sk-${skill.key}-pc`" class="ah-small ai-skill__needs" :data-test="`skill-pc-only-${skill.key}`">{{ $t('SkillWords.pc_only') }}</p>
+                                    <p v-if="skill.enabled && !isWordsSkill(skill)" class="ah-small ai-skill__needs">
                                         {{ $t('Ai.skill_needs', { what: $t(`Ai.req_${skill.requires ? skill.requires.code : 'task'}`) }) }}
                                         <span v-if="outsideOf(skill).length">· {{ $t('Ai.skill_outside_agent', { list: outsideOf(skill).map(nameOfAction).join(', ') }) }}</span>
                                     </p>
@@ -96,7 +105,7 @@
                     </div>
 
                     <div v-if="tabs.includes('connectors')" v-show="activeTab === 'connectors'" id="agent-panel-connectors" role="tabpanel" aria-labelledby="agent-tab-connectors" class="ai-panel">
-                        <AgentConnectors v-model="form.connectors" :offered="offeredConnectors" :used="usedBySkills" :disabled="!editable" :hint="editable && !canManage ? $t('AgentAccess.widen_waits') : ''" />
+                        <AgentConnectors v-model="form.connectors" :offered="offeredConnectors" :state="connectorsState" :used="usedBySkills" :disabled="!editable" :runs-on="form.runsOn" :hint="editable && !canManage ? $t('AgentAccess.widen_waits') : ''" @retry="loadConnectors" />
                     </div>
 
                     <div v-show="activeTab === 'projects'" id="agent-panel-projects" role="tabpanel" aria-labelledby="agent-tab-projects" class="ai-panel">
@@ -211,6 +220,23 @@
                             <p v-if="spendRow" class="ai-ladder__rule ah-mono">{{ $t('Ai.spent_this_month', { usd: spendRow.usd.toFixed(2), runs: spendRow.runs }) }}</p>
                         </section>
 
+                        <section v-if="isMine(agent)" class="ah-card ai-agent ai-runs-on" data-test="runs-on">
+                            <div class="ai-runs-on__row">
+                                <div class="ai-runs-on__text">
+                                    <div class="ah-label" id="runs-on-label">{{ $t('Ai.runs_on_computer') }}</div>
+                                    <p class="ah-small ai-runs-on__hint">{{ $t('Ai.runs_on_computer_hint') }}</p>
+                                </div>
+                                <AhSwitch
+                                    :model-value="form.runsOn === 'computer'"
+                                    :label="$t('Ai.runs_on_computer')"
+                                    :disabled="!editable"
+                                    data-test="runs-on-switch"
+                                    @update:model-value="form.runsOn = $event ? 'computer' : 'server'"
+                                />
+                            </div>
+                            <AgentComputers />
+                        </section>
+
                         <AgentSchedules
                             :agent-id="String(route.params.id)"
                             :autonomy="Number(saved.autonomy) || 0"
@@ -291,12 +317,15 @@ import AgentSchedules from "./AgentSchedules.vue";
 import AgentAudience from "./AgentAudience.vue";
 import AgentApprovalPanel from "./AgentApprovalPanel.vue";
 import AgentConnectors from "./AgentConnectors.vue";
+import AgentComputers from "./AgentComputers.vue";
+import AhSwitch from "@/components/molecules/Setting/AhSwitch.vue";
 import { tickCount } from "./agentConnectorTicks";
 import { useAgents, refusalCount } from "./useAgents";
 import { splitPreview } from "./policyPreview";
 import { changedFields, formFromAgent, skillsPayload } from "./agentSavePatch";
 import { useAgentAccess } from "./agentAccess";
-import { actionLabel, autonomyAbout, autonomyName, autonomyTip, skillLabel } from "./plainLabels";
+import { isWordsSkill } from "./skillWords";
+import { actionLabel, autonomyAbout, autonomyName, autonomyTip, runStatusLabel, skillLabel } from "./plainLabels";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 
@@ -325,8 +354,10 @@ const projects = computed(() => (getters["projectData/projects"]?.data || []).fi
 const pinnableModels = ref([]);
 const roles = ref([]);
 const offeredConnectors = ref([]);
+const connectorsState = ref("loading");
 const openRunCount = computed(() => (activeRuns.value[String(route.params.id)] || []).length);
 const editable = computed(() => mayEdit(agent.value));
+const onlyOnPc = (skill) => isWordsSkill(skill) && form.runsOn !== "computer";
 
 const AUTONOMY_LEVELS = computed(() => (registryManifest.value.autonomy || []).map((a) => a.level).slice(0, 4));
 const nameOfAction = (key) => actionLabel(t, key, registryManifest.value.actions);
@@ -336,10 +367,10 @@ const expandedRun = ref("");
 const revisionsKey = ref(0);
 const highlightRevision = computed(() => { const n = Number(route.query.rev); return Number.isInteger(n) && n > 0 ? n : null; });
 
-const TAB_FIELDS = { skills: ["skills"], connectors: ["connectors"], projects: ["projectIds", "role", "visibility", "sharedWith"], autonomy: ["autonomy"], limits: ["rateLimitPerDay", "spendCapUsd", "model"] };
+const TAB_FIELDS = { skills: ["skills"], connectors: ["connectors"], projects: ["projectIds", "role", "visibility", "sharedWith"], autonomy: ["autonomy"], limits: ["rateLimitPerDay", "spendCapUsd", "model", "runsOn"] };
 const SETTINGS_TABS = Object.keys(TAB_FIELDS);
 // Where no app is offered and the agent has nothing ticked there is nothing to choose, so the tab stays away.
-const hasConnectorsTab = computed(() => offeredConnectors.value.length > 0 || tickCount(form.connectors) > 0 || tickCount(saved.value.connectors) > 0);
+const hasConnectorsTab = computed(() => connectorsState.value !== "ready" || offeredConnectors.value.length > 0 || tickCount(form.connectors) > 0 || tickCount(saved.value.connectors) > 0);
 const shownSettingsTabs = computed(() => SETTINGS_TABS.filter((key) => key !== "connectors" || hasConnectorsTab.value));
 const tabs = computed(() => [...shownSettingsTabs.value, "runs", ...(canManage.value ? ["history"] : []), ...(editable.value ? ["delete"] : [])]);
 // A run's detail links here with ?rev=N to show that revision.
@@ -415,7 +446,7 @@ const usedBySkills = computed(() => {
 });
 
 const time = clockText;
-const runStatus = (run) => (te(`Ai.run_status_${run.status}`) ? t(`Ai.run_status_${run.status}`) : run.status);
+const runStatus = (run) => runStatusLabel(t, te, run.status);
 const runChip = (run) => (run.status === "failed" ? "ah-chip--danger" : run.status === "running" ? "ah-chip--brand" : run.status === "skipped" ? "ah-chip--warn" : "ah-chip--ok");
 const toggleRun = (id) => { expandedRun.value = expandedRun.value === id ? "" : id; };
 
@@ -425,9 +456,13 @@ const loadPinnableModels = async () => {
 };
 
 const loadConnectors = async () => {
+    if (connectorsState.value === "failed") connectorsState.value = "loading";
     const res = await apiRequest("get", env.AGENT_CONNECTORS).catch(() => null);
-    const providers = res?.data?.status ? res.data.data?.providers : null;
-    offeredConnectors.value = Array.isArray(providers) ? providers : [];
+    if (res?.data?.status) {
+        const providers = res.data.data?.providers;
+        offeredConnectors.value = Array.isArray(providers) ? providers : [];
+        connectorsState.value = "ready";
+    } else if (connectorsState.value !== "ready") connectorsState.value = "failed";
 };
 
 const loadRoles = async () => {
@@ -443,6 +478,8 @@ const reloadRuns = async () => {
 };
 
 const load = async () => {
+    // Not waited for: an app that lists its tools on its own server can take seconds, and only the Connectors tab needs it.
+    loadConnectors();
     await Promise.all([loadAgents(), loadSpend(), loadRegistry(), loadActiveRuns(), loadSkills().catch(() => [])]);
     const found = agents.value.find((a) => String(a._id) === String(route.params.id));
     if (!found) {
@@ -459,6 +496,7 @@ const load = async () => {
         emits: s.emits || s.actions || [],
         requires: s.requires || null,
         source: s.source || null,
+        form: s.form || null,
         model: s.model || null,
         resolved: s.resolved !== false,
         enabled: s.enabled !== false
@@ -467,12 +505,12 @@ const load = async () => {
     namedKeys.value = named;
     const offered = (skillManifest.value || [])
         .filter((s) => !named.has(s.key) && !s.retiredAt && s.enabled !== false)
-        .map((s) => ({ key: s.key, name: s.name, emits: s.emits || [], requires: s.requires || null, source: s.source, model: s.model || null, resolved: true, enabled: false }));
+        .map((s) => ({ key: s.key, name: s.name, emits: s.emits || [], requires: s.requires || null, source: s.source, form: s.form || null, model: s.model || null, resolved: true, enabled: false }));
     skills.value = [...chosen, ...offered];
     skillsOnAtLoad.value = new Set(chosen.filter((s) => s.enabled).map((s) => s.key));
     saved.value = currentSettings();
 
-    await Promise.all([reloadRuns(), loadPinnableModels(), loadRoles(), loadConnectors()]);
+    await Promise.all([reloadRuns(), loadPinnableModels(), loadRoles()]);
     loadingAgent.value = false;
 };
 
@@ -600,6 +638,9 @@ onMounted(load);
 .ai-audit__at { color: var(--ink-2); }
 .ai-audit__what { flex: 1; min-width: 0; color: var(--ink); }
 .ai-danger { border-color: var(--danger-ink); }
+.ai-runs-on__row { display: flex; align-items: center; gap: 16px; }
+.ai-runs-on__text { flex: 1; min-width: 0; }
+.ai-runs-on__hint { margin: 4px 0 0; color: var(--ink-2); }
 @media (max-width: 767px) {
     .ai-tabbar { padding: 8px 16px; }
     .ai-radios--grid { grid-template-columns: 1fr; }

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="app.name"></title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="small">
+  <main class="small-tray" id="kind-tray" data-i18n-label="small.trayLabel" hidden>
+    <h1 class="small-tray__title" id="tray-title" tabindex="-1"></h1>
+    <ul class="small-crew" id="tray-faces"></ul>
+    <button class="needs-bar" type="button" id="tray-needs">
+      <svg data-icon="bell" aria-hidden="true"></svg>
+      <span id="tray-needs-text"></span>
+      <svg data-icon="chevron-right" aria-hidden="true"></svg>
+    </button>
+    <form class="small-row" id="tray-form" novalidate>
+      <label class="sr-only" for="tray-text" data-i18n="small.askLabel"></label>
+      <input class="field" id="tray-text" type="text" maxlength="4000" autocomplete="off" data-i18n-placeholder="small.askPlaceholder" aria-describedby="tray-reply">
+      <button class="btn send" type="submit" id="tray-send" data-i18n="small.send"></button>
+    </form>
+    <p class="small-tray__line" id="tray-line"></p>
+    <div class="small-reply" id="tray-reply" role="status"></div>
+    <div class="small-tray__foot">
+      <button class="btn" type="button" id="tray-pause"><svg data-icon="player-pause" aria-hidden="true"></svg><span data-i18n="small.pause"></span></button>
+      <button class="btn" type="button" id="tray-carry-on" hidden><svg data-icon="player-play" aria-hidden="true"></svg><span data-i18n="small.carryOn"></span></button>
+      <button class="btn btn--primary" type="button" id="tray-open" data-i18n="small.open"></button>
+    </div>
+  </main>
+
+  <main class="small-ask" id="kind-ask" hidden>
+    <div class="small-ask__head">
+      <span class="avatar avatar--lg avatar--lead"><svg data-icon="message" aria-hidden="true"></svg></span>
+      <h1 class="small-ask__title" id="ask-title" data-i18n="small.askTitle"></h1>
+    </div>
+    <form class="small-ask__form" id="ask-form" novalidate>
+      <label class="sr-only" for="ask-text" data-i18n="small.askLabel"></label>
+      <input class="field small-ask__field" id="ask-text" type="text" maxlength="4000" autocomplete="off" data-i18n-placeholder="small.askPlaceholder" aria-describedby="ask-reply">
+      <button class="btn btn--primary" type="submit" id="ask-send" data-i18n="small.ask"></button>
+    </form>
+    <div class="small-ask__to" id="ask-to-row" hidden>
+      <label class="small-ask__to-label" for="ask-to" data-i18n="small.askTo"></label>
+      <select class="select" id="ask-to"></select>
+    </div>
+    <div class="small-ask__chips">
+      <button class="chip" type="button" id="ask-needs" data-i18n="small.whatNeedsApproval"></button>
+      <button class="chip" type="button" id="ask-everyone" data-i18n="small.everyone"></button>
+      <button class="chip" type="button" id="ask-pause" data-i18n="small.pause"></button>
+    </div>
+    <div class="small-reply" id="ask-reply" role="status"></div>
+    <p class="small-ask__foot" id="ask-foot"></p>
+  </main>
+
+  <main class="small-popup" id="kind-popup" aria-labelledby="popup-title" hidden>
+    <div class="small-popup__head">
+      <span class="small-popup__face" id="popup-face"></span>
+      <div>
+        <h1 class="small-popup__title" id="popup-title" tabindex="-1"></h1>
+        <p class="small-popup__who" id="popup-who"></p>
+      </div>
+    </div>
+    <p class="small-popup__text" id="popup-text" tabindex="0"></p>
+    <p class="question__undo" id="popup-undo"></p>
+    <div class="actions small-popup__actions" id="popup-actions">
+      <button class="btn btn--primary" type="button" id="popup-yes" aria-describedby="popup-undo" data-i18n="small.saveYes"></button>
+      <button class="btn" type="button" id="popup-change" aria-expanded="false" data-i18n="small.changeIt"></button>
+      <button class="btn" type="button" id="popup-no" data-i18n="small.no"></button>
+      <button class="btn btn--ghost" type="button" id="popup-later" data-i18n="small.later"></button>
+    </div>
+    <form class="small-row" id="popup-change-form" novalidate hidden>
+      <label class="sr-only" for="popup-words" data-i18n="small.changeLabel"></label>
+      <input class="field" id="popup-words" type="text" maxlength="2000" autocomplete="off" data-i18n-placeholder="small.changeLabel" aria-describedby="popup-message">
+      <button class="btn" type="submit" id="popup-change-send" data-i18n="small.changeSend"></button>
+    </form>
+    <button class="link small-popup__look" type="button" id="popup-look" data-i18n="small.look"></button>
+    <p class="message" id="popup-message" role="status"></p>
+  </main>
+  <script src="shared.js"></script>
+  <script src="icons.js"></script>
+  <script src="chatText.js"></script>
+  <script src="teamView.js"></script>
+  <script src="faces.js"></script>
+  <script src="small.js"></script>
+</body>
+</html>

@@ -58,7 +58,7 @@
                         >
                             <div class="ai-item__top">
                                 <span class="ai-item__agent">{{ r.agentName }}</span>
-                                <span v-if="r.status !== 'done'" class="ah-chip ah-chip--mono">{{ runStatusLabel(r.status) }}</span>
+                                <span v-if="r.status !== 'done'" class="ah-chip ah-chip--mono">{{ runStatusLabel(t, te, r.status) }}</span>
                                 <span class="ai-item__time ah-mono">{{ shortTime(r.slotAt || r.startedAt) }}</span>
                             </div>
                             <div class="ai-item__what">{{ $t(`Ai.report_${(r.report && r.report.key) || 'daily_briefing'}`) }}</div>
@@ -205,7 +205,7 @@
                     <div v-if="error" class="ah-field__error" style="margin-top:12px">{{ error }}</div>
 
                     <div v-if="selected.status === 'pending' && canDecide && !declining" class="ai-actions">
-                        <button type="button" class="ah-btn ah-btn--primary" :disabled="busy || !editable.length" @click="onApprove">{{ checksAgain ? $t('Connectors.approval.check_again') : $t('Ai.approve') }}</button>
+                        <button type="button" class="ah-btn ah-btn--primary" :disabled="busy || !editable.length" @click="onApprove">{{ checksAgain ? $t('Connectors.approval.check_again') : $t(selected.yesKind ? yesKeyOf(selected) : 'Ai.approve') }}</button>
                         <button v-if="!selected.batch && selected.source !== SOURCE_MCP && !nothingToEdit(selected.changes)" type="button" class="ah-btn ah-btn--secondary" :disabled="busy" data-test="edit-then-approve" @click="toggleEditing">
                             {{ editing ? $t('Ai.done_editing') : $t('Ai.edit_then_approve') }}
                         </button>
@@ -228,6 +228,7 @@
                         </div>
                     </div>
                     <p v-else-if="selected.status !== 'pending'" class="ah-small" style="margin-top:14px">{{ decidedLine }}</p>
+                    <p v-if="selected.changeWords" class="ah-small" data-test="change-words">{{ $t('Ai.change_asked_for', { words: selected.changeWords }) }}</p>
 
                     <p class="ai-cost">{{ costLine }}</p>
                     <AiFeedback :key="selected._id" class="ai-detail__feedback" feature="agent_run" kind="proposal" :item-id="String(selected._id)" />
@@ -260,7 +261,7 @@ import AiSidebar from "./AiSidebar.vue";
 import WorkflowApprovalRow from "./WorkflowApprovalRow.vue";
 import SlackPostPreview from "./SlackPostPreview.vue";
 import ConnectorWriteCard from "@/views/Inbox/ConnectorWriteCard.vue";
-import { changesEdited, deliveryOfChange, hasOutsideWrite, nothingToEdit, withShownRevision } from "@/views/Inbox/approvalQueue";
+import { changesEdited, deliveryOfChange, hasOutsideWrite, nothingToEdit, withShownRevision, yesKeyOf } from "@/views/Inbox/approvalQueue";
 import WorkflowApprovalDetail from "./WorkflowApprovalDetail.vue";
 import AgentReportDetail from "./AgentReportDetail.vue";
 import { useAgentReports } from "./useAgentReports";
@@ -269,7 +270,7 @@ import { useAgents, reasonOf } from "./useAgents";
 import { DECLINE_REASONS } from "./episodeText";
 import { taintSourcesLine, taintSourcesOf } from "./taintText";
 import { skillSourceLabel } from "./skillSourceText";
-import { proposalTitle, sortProposals, waitingDaysOf } from "./plainLabels";
+import { proposalTitle, runStatusLabel, sortProposals, waitingDaysOf } from "./plainLabels";
 import { useAgentAccess } from "./agentAccess";
 import { unappliedOf } from "@/views/Inbox/approvalQueue";
 import { changeLabel } from "./agentActionLabels";
@@ -307,7 +308,6 @@ const {
 const route = useRoute();
 const { reports, loaded: reportsLoaded, error: reportsError, load: loadReports } = useAgentReports();
 const selectedReport = ref(null);
-const runStatusLabel = (status) => (te(`Ai.run_status_${status}`) ? t(`Ai.run_status_${status}`) : status);
 
 const view = ref("pending");
 const sortOrder = ref("newest");
@@ -382,7 +382,7 @@ const tabs = computed(() => [
     { key: "approvals", label: "Workflows.approvals_tab", count: approvalCount.value },
     { key: "reports", label: "Ai.reports_tab", count: 0 },
     { key: "done", label: "Ai.done_by_ai", count: counts.value.doneByAi || 0 },
-    { key: "declined", label: "Ai.declined", count: counts.value.declined || 0 }
+    { key: "declined", label: "Ai.declined", count: (counts.value.declined || 0) + (counts.value.superseded || 0) }
 ]);
 
 const decidedLine = computed(() => {

@@ -6,6 +6,7 @@ const { oid } = require('../Automations/engine/tools');
 const work = require('../Agents/workRequests');
 const projectTags = require('../Agents/tagRequests');
 const searchFilters = require('./searchFilters');
+const outsideWords = require('../Agents/outsideWords');
 const { opensList } = require('../Tasks/helpers/taskExtraLists');
 const { TASK_ACCESS_FIELDS } = require('./visibility');
 const { GRANT, DOCS_GRANT } = require('./manageFlag');
@@ -150,6 +151,7 @@ const TOOLS = [
             if (!links) return { ...NO_TASK };
             // The route keeps what the person can open; the token's own project list narrows it once more.
             const open = links.filter((link) => link.task && Number(link.task.deletedStatusKey) !== 1 && vis.allowsTask(link.task));
+            await outsideWords.shownTo(ctx, { taskIds: open.map((link) => link.taskId) });
             return { taskId: String(task._id), relations: open.map(relationRow) };
         },
     },
@@ -206,6 +208,7 @@ const TOOLS = [
             if (!page || !vis.allowsPage(page)) return { ...NO_PAGE };
             const all = await work.pageCommentsOf(ctx.companyId, ctx.userId, page._id);
             if (!all) return { ...NO_PAGE };
+            await outsideWords.shownTo(ctx, { comments: all });
             const slice = ({ skip, limit }) => all.slice(skip, skip + limit).map(pageCommentRow);
             const paged = v2.enabled()
                 ? await cursor.page(ctx, 'page.comments.list', args, slice)

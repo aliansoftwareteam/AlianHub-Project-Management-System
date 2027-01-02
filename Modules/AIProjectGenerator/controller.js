@@ -284,7 +284,7 @@ async function generatePlanForJob({ jobId, uid, companyId, description, addition
             const issues = reCheck.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('\n');
             throw new Error(`Plan failed final validation: ${issues}`);
         }
-        plan = await attachSplit(normalizePlanColors(reCheck.data), { companyId, assumptions });
+        plan = await attachSplit(normalizePlanColors(reCheck.data), { companyId, uid, assumptions });
         const { kept, dropped } = planViews.trimViews(plan.views);
         plan.views = kept;
         plan.viewsDropped = dropped;

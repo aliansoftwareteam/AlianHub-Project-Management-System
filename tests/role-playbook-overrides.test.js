@@ -94,7 +94,7 @@ describe('tuning a role playbook for a workspace', () => {
     });
 
     it('is registered under the agent routes', () => {
-        const app = { use: jest.fn(), get: jest.fn(), post: jest.fn(), put: jest.fn(), delete: jest.fn() };
+        const app = { use: jest.fn(), get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() };
         routes.init(app);
         expect(app.get).toHaveBeenCalledWith('/api/v2/agents/roles', ctrl.listRoles);
         expect(app.put).toHaveBeenCalledWith('/api/v2/agents/roles/:blueprint/:slug/playbook', ctrl.putRolePlaybook);

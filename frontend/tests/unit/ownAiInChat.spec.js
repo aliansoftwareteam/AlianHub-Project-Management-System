@@ -19,7 +19,7 @@ const { apiRequest, persistMessage, store, echo, agentSources } = vi.hoisted(() 
         dispatch: vi.fn(() => Promise.resolve({})),
     },
     echo: (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key),
-    agentSources: { fetchChatAgents: vi.fn(), fetchOwnAiInChat: vi.fn(), fetchConnectedAgents: vi.fn() },
+    agentSources: { fetchChatAgents: vi.fn(), fetchOwnAiInChat: vi.fn(), fetchConnectedAgents: vi.fn(), fetchAgentJobs: vi.fn(() => Promise.resolve([])) },
 }));
 
 const composable = vi.hoisted(() => ({

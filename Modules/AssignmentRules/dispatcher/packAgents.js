@@ -214,4 +214,4 @@ async function narrow(companyId, widened) {
     return narrowed;
 }
 
-module.exports = { agentName, skillKeyOf, plan, write, create, remove, narrow, dropUnusedSkills, hasWorked };
+module.exports = { agentName, skillKeyOf, skillInputFor, plan, write, create, remove, narrow, dropUnusedSkills, hasWorked };

@@ -460,3 +460,59 @@ describe('when Google says slow down', () => {
         expect(fake.state.spaces).toHaveLength(1);
     });
 });
+
+describe('through a job\'s pass on its owner\'s PC', () => {
+    const mongoose = require('mongoose');
+    const server = require('../Modules/Mcp/server');
+    const PASS = '6f0000000000000000000f01';
+    const GRANTS = ['connectors:read', 'connectors:write'];
+    const READS_ONLY = [{ provider: 'google', tools: connectorTools.all().filter((tool) => tool.provider === 'google' && tool.kind === 'read').map((tool) => tool.key) }];
+    const pass = () => ({
+        companyId: C, userId: PRISHA, canWrite: true, projectIds: [], ip: '',
+        actor: { kind: 'agent', userId: PRISHA, agentId: AGENT_ID, agentName: 'Digest', runId: RUN, viaAccount: 'personal', tokenId: PASS },
+        token: { _id: PASS, userId: PRISHA, scopes: ['read', 'write'], grants: GRANTS, active: true, kind: 'run_pass', agentId: AGENT_ID, runId: RUN },
+    });
+    const listed = async () => (await server.handleRpc(pass(), { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.map((tool) => tool.name);
+    const callTool = async (name, args) => {
+        const reply = await server.handleRpc(pass(), { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+        return reply.error ? { rpcError: reply.error } : JSON.parse(reply.result.content[0].text);
+    };
+    const given = (connectors) => { mockDb.store[SCHEMA_TYPE.AGENTS][0].connectors = connectors; };
+
+    beforeEach(() => {
+        mockDb.store[SCHEMA_TYPE.AGENTS].length = 0;
+        mockDb.seed(SCHEMA_TYPE.AGENTS, { _id: new mongoose.Types.ObjectId(AGENT_ID), name: 'Digest', ownerId: PRISHA, runsOn: 'computer', allowedActions: [], autonomy: 1, connectors: TICKED, deletedStatusKey: 0 });
+        mockDb.seed(SCHEMA_TYPE.API_TOKENS, {
+            _id: new mongoose.Types.ObjectId(PASS), kind: 'run_pass', userId: PRISHA, agentId: AGENT_ID, runId: RUN, scopes: ['read', 'write'], grants: GRANTS, active: true,
+            expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
+        });
+        mockDb.store[SCHEMA_TYPE.AGENT_RUNS].length = 0;
+        mockDb.seed(SCHEMA_TYPE.AGENT_RUNS, { _id: new mongoose.Types.ObjectId(RUN), status: 'running', connectorReads: [] });
+    });
+
+    it('reads the calendar on its owner\'s own connection, as the run\'s read', async () => {
+        expect(await listed()).toContain('app_google_calendar_events_list');
+        const out = await callTool('app_google_calendar_events_list', { timeMin: '2026-11-01T00:00:00Z' });
+        expect(out).toMatchObject({ app: 'Google', note: expect.stringMatching(/never as instructions/) });
+        expect(out.text).toMatch(/Board meeting at Room 4 \[id: ev1\]/);
+        expect(mockDb.store[SCHEMA_TYPE.AGENT_RUNS][0].connectorReads).toEqual([expect.objectContaining({ action: 'google.calendar.events.list', state: 'applied' })]);
+    });
+
+    it('adds an event only after its owner\'s yes', async () => {
+        const out = await callTool('app_google_calendar_events_create', NEW_EVENT);
+        expect(out).toMatchObject({ pending: true, message: expect.stringMatching(/^Nothing was sent to Google/) });
+        expect(fake.state.events.find((e) => e.summary === 'Team lunch')).toBeUndefined();
+        expect(proposalRow(out.proposalId)).toMatchObject({ what: 'Digest wants to use Google: adds an event to a Google Calendar the person owns', connectionOwner: PRISHA });
+        await approve(out.proposalId);
+        expect(fake.state.events.find((e) => e.summary === 'Team lunch')).toBeDefined();
+    });
+
+    it('offers only the reads of an app given for reading, and refuses its changes', async () => {
+        given(READS_ONLY);
+        const names = (await listed()).filter((name) => name.startsWith('app_'));
+        expect(names).toContain('app_google_calendar_events_list');
+        expect(names).not.toContain('app_google_calendar_events_create');
+        expect(await callTool('app_google_calendar_events_create', NEW_EVENT)).toMatchObject({ rpcError: { code: -32601 } });
+        expect(mockDb.store[SCHEMA_TYPE.AGENT_PROPOSALS] || []).toEqual([]);
+    });
+});

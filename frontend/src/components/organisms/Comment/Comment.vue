@@ -45,7 +45,7 @@
                         </span>
                     </div>
                     <div class="d-flex position-re" :class="{'justify-content-end': message.sent}">
-                        <span v-if="!message.isDeleted && message.sent && new Date(message.createdAt)?.getTime() !== new Date(message.updatedAt)?.getTime()" class="comment-font-size-10">({{$t('Comments.edited')}})</span>
+                        <span v-if="!message.isDeleted && message.sent && wasEdited(message)" class="comment-font-size-10">({{$t('Comments.edited')}})</span>
                         <div :id="message._id" class="border-radius-10-px p-10px message_id-sent" :class="{'comment-bg-white': !message.sent, 'comment-bg-light-blue': message.sent}" :style="`${message.type !== 'text' || message.type !== 'link' ? 'width: auto;' : ''}`">
                             <template v-if="message.isDeleted">
                                 <pre class="comment-red comment-font-italic" v-html="message.userId === userId ? $t('Comments.You_deleted_this_message') : $t('Comments.This_message_is_deleted')"/>
@@ -150,7 +150,7 @@
                                 </template>
                             </template>
                         </div>
-                        <span v-if="!message.isDeleted && !message.sent && new Date(message.createdAt).getTime() !== new Date(message.updatedAt).getTime()"  class="comment-font-size-10">({{$t('Comments.edited')}})</span>
+                        <span v-if="!message.isDeleted && !message.sent && wasEdited(message)" class="comment-font-size-10">({{$t('Comments.edited')}})</span>
                         <ReactionBar
                             v-if="!message.isDeleted"
                             :reactions="localReactions"
@@ -208,6 +208,7 @@ import { useConvertDate, useGetterFunctions } from '@/composable';
 import { useVisiblePages } from '@/composable/useVisiblePages';
 import { useProvenanceActors } from '@/components/molecules/Provenance/useProvenanceActors';
 import { commentHtml, commentPlainText } from '@/utils/commentHtml';
+import { wasEdited } from '@/utils/commentEdited';
 import { agentAuthorOf, agentReplyHtml, automationAuthorOf, pageRefIds } from '@/utils/agentComment';
 
 // COMPONENTS
@@ -436,6 +437,12 @@ onMounted(async () => {
 .message__agent-body :deep(ul),
 .message__agent-body :deep(ol) {
     padding-left: 20px;
+}
+.message__agent-body :deep(li[data-checked="false"]) {
+    list-style-type: "\2610\00a0";
+}
+.message__agent-body :deep(li[data-checked="true"]) {
+    list-style-type: "\2611\00a0";
 }
 .message__agent-body :deep(.comment-cite--hidden) {
     font-style: italic;

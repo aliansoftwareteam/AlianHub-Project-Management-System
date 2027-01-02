@@ -29,6 +29,14 @@
 .ai-agent__foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--hairline); }
 .ai-agent__trigger { margin-left: auto; font: var(--text-data); color: var(--ink-2); }
 .ai-agent--paused { opacity: .72; }
+.ai-hub__tabs { margin-bottom: 14px; }
+.ai-team__members { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ai-team__member { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font: var(--text-body); color: var(--ink); }
+.ai-team__name { color: var(--ink); font-weight: 600; text-decoration: none; }
+.ai-team__name:hover { text-decoration: underline; }
+.ai-team__name--gone { color: var(--ink-2); font-weight: 400; }
+.ai-team__last { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--hairline); }
+.ai-team__what { margin: 4px 0 2px; color: var(--ink); overflow-wrap: anywhere; }
 
 .ai-ladder { margin-top: 16px; }
 .ai-ladder__steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

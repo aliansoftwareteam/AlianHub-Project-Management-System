@@ -23,7 +23,7 @@ const KINDS = Object.freeze(Object.values(KIND));
 const PROJECT_KINDS = Object.freeze([KIND.DECISION, KIND.CONSTRAINT]);
 const PROJECT_ROW_KINDS = Object.freeze([...PROJECT_KINDS, KIND.DECLINED]);
 const STATUS = Object.freeze({ ACTIVE: 'active', CANDIDATE: 'candidate', COUNTING: 'counting', RETIRED: 'retired' });
-const ORIGINS = Object.freeze(['brief', 'proposal.approve', 'proposal.decline', 'run', 'revert', 'owner']);
+const ORIGINS = Object.freeze(['brief', 'proposal.approve', 'proposal.decline', 'run', 'revert', 'owner', 'lesson']);
 const PLAN_SHAPING_ACTIONS = Object.freeze(['task.create', 'task.sprint.move', 'page.draft', 'subtask.create']);
 const WORKSPACE_NAMESPACE = Object.freeze(['workspace', 'constraint']);
 
@@ -68,6 +68,7 @@ const SOURCE_LABEL = Object.freeze({
     run: 'from a run',
     revert: 'from a revert',
     owner: 'added by the owner',
+    lesson: 'a lesson a person taught',
 });
 const EPISODE_FIELDS = Object.freeze(['skill', 'taskId', 'taskTitle', 'proposed', 'acted', 'approved', 'declined', 'declinedReason', 'reverted', 'spendUsd', 'at', 'outcome']);
 
@@ -117,7 +118,7 @@ const parseId = (id) => {
 const sourceOf = (source) => {
     const s = source && typeof source === 'object' ? source : {};
     const out = { origin: ORIGINS.includes(s.origin) ? s.origin : 'run' };
-    ['runId', 'proposalId', 'userId'].forEach((k) => { if (s[k]) out[k] = String(s[k]).slice(0, 64); });
+    ['runId', 'proposalId', 'userId', 'agentId', 'teamId'].forEach((k) => { if (s[k]) out[k] = String(s[k]).slice(0, 64); });
     return out;
 };
 
@@ -164,7 +165,8 @@ async function find({ companyId, kind, scopeId, key }) {
     return item ? rowOf(item) : null;
 }
 
-async function remember({ companyId, kind, scopeId, key, text, source, value, status }) {
+/* `restart` makes a retired row start over as new, with this source, instead of carrying the old one's history. */
+async function remember({ companyId, kind, scopeId, key, text, source, value, status, restart = false }) {
     if (!KINDS.includes(kind)) throw invalid(`unknown memory kind "${kind}"`);
     const clean = sanitise(text);
     if (!clean) throw invalid('text is required');
@@ -173,7 +175,7 @@ async function remember({ companyId, kind, scopeId, key, text, source, value, st
     if (!k) throw invalid('key is required');
     const s = await store(companyId);
     const existing = await s.get(ns, k);
-    const prev = existing && existing.value ? existing.value : null;
+    const prev = existing && existing.value && !(restart && existing.value.status === STATUS.RETIRED) ? existing.value : null;
     const counter = counterOf(kind);
     const now = isoNow();
     const row = prev
@@ -569,6 +571,9 @@ function projectSection(rows, budget) {
     return body.length ? [LABEL.PROJECT, ...body] : [];
 }
 
+/* A lesson is told to jobs on a person's computer alone (./lessons), unless the project's own words state it too. */
+const forComputersAlone = (r) => Boolean(r.source) && r.source.origin === 'lesson' && r.occurrences === 1;
+
 /* Preferences and episodes each keep up to a quarter of the budget; project
  * rows take the rest, then earlier projects' constraints what is left. */
 async function contextFor({ companyId, projectId, userId, agentId, maxChars = 2000 } = {}) {
@@ -585,7 +590,7 @@ async function contextFor({ companyId, projectId, userId, agentId, maxChars = 20
             uid ? s.search(namespaceOf(KIND.PREFERENCE, uid), active) : [],
             pid ? episodesFor(companyId, pid, CONTEXT_EPISODES) : [],
         ]);
-        const project = projectItems.map(rowOf).filter((r) => r.text);
+        const project = projectItems.map(rowOf).filter((r) => r.text && !forComputersAlone(r));
         const declined = agentId ? projectItems.filter((item) => isDeclinedFor(item, agentId)).map(rowOf).filter((r) => r.text).sort(byLastSeenDesc).slice(0, DECLINED_SHOWN) : [];
         const ownKeys = new Set(project.map((r) => r.key));
         const workspace = workspaceItems.map(workspaceRowOf)

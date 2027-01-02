@@ -27,7 +27,7 @@ i18n.global.setLocaleMessage('en', en);
 const t = i18n.global.t;
 
 const ok = (data, extra = {}) => Promise.resolve({ data: { status: true, data, ...extra } });
-const sources = [{ kind: 'fetch', ref: 'example.com', at: '2026-09-18T10:00:00Z' }, { kind: 'form', ref: '6f0000000000000000000f01', at: '2026-09-18T10:00:01Z' }];
+const sources = [{ kind: 'fetch', ref: 'example.com', at: '2026-09-18T10:00:00Z' }, { kind: 'form', ref: '6f0000000000000000000f01', at: '2026-09-18T10:00:01Z' }, { kind: 'guest', ref: 'task:6f01', at: '2026-09-18T10:00:02Z' }];
 const store = createStore({ modules: { settings: { namespaced: true, getters: { companyUserDetail: () => ({ roleType: 1 }) } } } });
 
 const mountDetail = async (run) => {
@@ -56,7 +56,7 @@ describe('the run view', () => {
         expect(block.exists()).toBe(true);
         expect(block.find('[data-test="tainted-chip"]').text()).toBe('Read external content');
         expect(block.find('[data-test="tainted-reason"]').text()).toBe(en.Audit.tainted_reason);
-        expect(block.findAll('[data-test="taint-source"]').map((li) => li.findAll('span').map((s) => s.text()).join(' '))).toEqual(['Web page example.com', 'Form submission 6f0000000000000000000f01']);
+        expect(block.findAll('[data-test="taint-source"]').map((li) => li.findAll('span').map((s) => s.text()).join(' '))).toEqual(['Web page example.com', 'Form submission 6f0000000000000000000f01', "Guest's words task:6f01"]);
         expect(wrapper.text()).toContain('the run read external content (fetch example.com)');
     });
 
@@ -76,7 +76,7 @@ describe('the replay', () => {
         await flushPromises();
         const rows = wrapper.findAll('[data-test="replay-call"]');
         expect(rows[0].find('[data-test="replay-tainted"]').text()).toBe('Read external content');
-        expect(rows[0].find('[data-test="replay-tainted"]').attributes('title')).toBe('Web page example.com · Form submission 6f0000000000000000000f01');
+        expect(rows[0].find('[data-test="replay-tainted"]').attributes('title')).toBe("Web page example.com · Form submission 6f0000000000000000000f01 · Guest's words task:6f01");
         expect(rows[1].find('[data-test="replay-tainted"]').exists()).toBe(false);
     });
 });
@@ -90,7 +90,7 @@ describe('the proposal card', () => {
         const banner = wrapper.find('[data-test="taint-reason"]');
         expect(banner.exists()).toBe(true);
         expect(banner.text()).toContain(en.Audit.tainted_reason);
-        expect(banner.find('[data-test="taint-sources"]').text()).toBe('Web page example.com · Form submission 6f0000000000000000000f01');
+        expect(banner.find('[data-test="taint-sources"]').text()).toBe("Web page example.com · Form submission 6f0000000000000000000f01 · Guest's words task:6f01");
     });
 
     it('shows no such note on a proposal from a clean run', async () => {
@@ -110,6 +110,6 @@ describe('the audit log', () => {
         const marks = wrapper.findAll('[data-test="tainted"]');
         expect(marks).toHaveLength(1);
         expect(marks[0].text()).toBe('Read external content');
-        expect(marks[0].attributes('title')).toBe('Web page example.com · Form submission 6f0000000000000000000f01');
+        expect(marks[0].attributes('title')).toBe("Web page example.com · Form submission 6f0000000000000000000f01 · Guest's words task:6f01");
     });
 });

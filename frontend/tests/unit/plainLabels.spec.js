@@ -6,6 +6,7 @@ import {
     autonomyAbout,
     autonomyName,
     humaniseKey,
+    isOpenRun,
     proposalTitle,
     skillAbout,
     skillLabel,
@@ -78,6 +79,14 @@ describe('autonomy wording', () => {
     it('reads an unknown level as the lowest', () => {
         expect(autonomyName(t, undefined)).toBe(autonomyName(t, 0));
         expect(autonomyName(t, 9)).toBe(autonomyName(t, 0));
+    });
+});
+
+describe('isOpenRun', () => {
+    it('counts a job that waits, works or asks a person, and no job that has ended', () => {
+        const open = (status) => isOpenRun({ status });
+        expect(['queued', 'running', 'waiting_approval'].filter(open)).toHaveLength(3);
+        expect(['done', 'skipped', 'failed', 'stopped', undefined].filter(open)).toEqual([]);
     });
 });
 

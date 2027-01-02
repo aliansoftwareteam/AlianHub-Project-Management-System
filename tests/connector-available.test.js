@@ -156,8 +156,11 @@ describe('the lookup', () => {
 });
 
 describe('an agent and a live app\'s tools', () => {
-    it('refuses a tick on a live tool, which no run can read yet', () => {
-        expect(() => agentConnectors.toStore([{ provider: P, tools: [SEARCH] }])).toThrow(/cannot use Notes yet/);
+    it('lets an agent on a PC tick a live tool, which only its job reads, and refuses one for an agent on the server', () => {
+        expect(agentConnectors.toStore([{ provider: P, tools: [SEARCH] }], { runsOn: 'computer' })).toEqual([{ provider: P, tools: [SEARCH] }]);
+        expect(() => agentConnectors.toStore([{ provider: P, tools: [SEARCH] }])).toThrow(/Only an agent on your PC can use Notes/);
+        expect(agentConnectors.toStore([{ provider: P, tools: [SEARCH] }], { held: [{ provider: P, tools: [SEARCH] }] })).toEqual([{ provider: P, tools: [SEARCH] }]);
+        expect(() => agentConnectors.toStore([{ provider: P, tools: ['notesmcp.bad tool'] }], { runsOn: 'computer' })).toThrow(/is not a tool of Notes/);
         expect(agentConnectors.toStore([{ provider: P, tools: [] }])).toEqual([]);
     });
 

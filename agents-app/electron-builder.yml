@@ -1,0 +1,40 @@
+appId: com.alianhub.agents
+productName: AlianHub Agents
+executableName: alianhub-agents
+copyright: Copyright © 2026 Alian Software
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - package.json
+  - main/**/*
+  - renderer/**/*
+  - locales/**/*
+  - resources/logo.png
+  - resources/traylogo.png
+# Claude Code runs the folder fence as its own program, which cannot read inside app.asar.
+asarUnpack:
+  - main/claude/fence/hook.js
+protocols:
+  - name: AlianHub Agents
+    schemes:
+      - alianhub-agents
+# The app reads latest.yml from its own channel's folder (main/helpers/updates.js), so a beta build writes
+# that name too instead of beta.yml; CI points this at the beta folder for a beta tag.
+detectUpdateChannel: false
+publish:
+  provider: generic
+  url: https://downloads.alianhub.com/agents/stable/
+win:
+  icon: resources/logo.png
+  target: nsis
+  artifactName: AlianHub-Agents-Setup-${version}.${ext}
+  # The updater refuses an update not signed by this publisher. Replace with the certificate's
+  # exact subject name once the signing certificate exists; until then updates cannot install.
+  verifyUpdateCodeSignature: true
+  signtoolOptions:
+    publisherName:
+      - Alian Software
+nsis:
+  oneClick: true
+  perMachine: false

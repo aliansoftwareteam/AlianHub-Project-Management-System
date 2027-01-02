@@ -19,6 +19,7 @@ const team = require('./team');
 const scope = require('./scope');
 const shipping = require('./shipping');
 const agentAudit = require('./agentAudit');
+const masterRules = require('./masterRules');
 const auditChain = require('../Audit/chain');
 const { inputsOf } = require('./taskInputs');
 const revert = require('./revert');
@@ -44,6 +45,7 @@ const { personDecides, refuse } = require('./personDecides');
 const runStart = require('./runStart');
 const proposalFiling = require('./proposalFiling');
 const { tokenAllowsProject } = require('../../Config/tokenNarrowing');
+const { tellChanged } = require('./computerAgents');
 
 // Every /api/v2/agents route sits behind the company-header JWT check, so the header is the verified tenant.
 const companyOf = (req) => String(req.headers['companyid'] || '');
@@ -57,6 +59,11 @@ const invalid = (statusText) => Object.assign(new Error(statusText), { status: 4
 const AUTONOMY_MAX = 3;
 const IDEMPOTENCY_KEY_MAX = 200;
 const numberOf = (value) => (typeof value === 'number' ? value : (typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN));
+
+const runsOnOf = (value) => {
+    if (!Object.values(runs.RUNS_ON).includes(value)) throw invalid(`runsOn must be one of ${Object.values(runs.RUNS_ON).join(', ')}`);
+    return value;
+};
 
 const autonomyOf = (value) => {
     const n = numberOf(value);
@@ -78,7 +85,7 @@ const idempotencyKeyOf = (req) => {
     return raw;
 };
 
-const { humanActor, callerOf, canManageAgents, agentRightsOf, canEditAgent, canControlRun, canActAsAgent, visibleProjectIdsFor, agentProjectsFor, readScopeOf, canSeeRun, canSeeProposal, decidesProposals, REFUSAL } = access;
+const { humanActor, callerOf, canManageAgents, agentRightsOf, canEditAgent, canControlRun, canActAsAgent, visibleProjectIdsFor, agentProjectsFor, readScopeOf, ownsComputerRun, canSeeRun, canSeeProposal, decidesProposals, REFUSAL } = access;
 
 /* A run that is someone else's private work is not there for an owner or admin; a member's standing
  * on a run is decided by the checks each route already makes. */
@@ -115,14 +122,31 @@ const refusePin = (res, set) => {
     return null;
 };
 
-const refuseSkills = async (res, companyId, set) => {
-    const errors = set.skills ? await skillRecord.checkAgentSkills(companyId, set.skills) : [];
-    return errors.length ? fail(res, 'The agent names skills that cannot run.', 400, { data: { errors } }) : null;
+/* A words skill switched on keeps an agent on its PC: adding one to an agent on the server is refused, and so is moving
+ * an agent that has one to the server. */
+const refuseSkills = async (res, companyId, set, before = null) => {
+    const runsOn = set.runsOn || (before && before.runsOn) || runs.RUNS_ON.SERVER;
+    let errors = [];
+    if (set.skills) errors = await skillRecord.checkAgentSkills(companyId, set.skills, { runsOn });
+    else if (set.runsOn !== undefined && before) errors = await skillRecord.pcOnlyErrors(companyId, before.skills, { runsOn });
+    if (!errors.length) return null;
+    const pcOnly = errors.find((problem) => problem.code === skillRecord.PC_ONLY);
+    if (pcOnly) return fail(res, `"${pcOnly.name}" runs only on a PC, so an agent on AlianHub's server cannot use it. Switch it off first.`, 400, { code: skillRecord.PC_ONLY, data: { errors } });
+    return fail(res, 'The agent names skills that cannot run.', 400, { data: { errors } });
+};
+
+const ONLY_OWNER_PLACES = "Only the agent's owner can choose where it runs: on the server, or on their own computer and AI plan.";
+
+const refuseMove = (res, agent, actor, { runsOn } = {}) => {
+    const moves = runsOn !== undefined && agent._id && runsOn !== (agent.runsOn || runs.RUNS_ON.SERVER);
+    return moves && String(agent.ownerId || '') !== String(actor.userId) ? fail(res, ONLY_OWNER_PLACES, 403) : null;
 };
 
 /* What only an owner or admin may give an agent: a skill above the caller's risk cap. A skill already on the agent stays.
  * And a share that names nobody real. */
 const refuseAgentFields = async (res, companyId, caller, rights, set, before = {}) => {
+    const moved = refuseMove(res, before, caller.actor, set);
+    if (moved) return moved;
     const had = new Set((before.skills || []).map((skill) => String((skill && skill.key) || skill)));
     const added = (set.skills || []).filter((skill) => !had.has(String(skill.key)));
     if (!caller.privileged && added.length) {
@@ -139,19 +163,28 @@ const refuseAgentFields = async (res, companyId, caller, rights, set, before = {
     return null;
 };
 
-const fieldsOf = (body, held) => ({ ...agentPatchFields(body, held), ...audience.audienceFields(body) });
+const fieldsOf = (body, before) => ({ ...agentPatchFields(body, before), ...audience.audienceFields(body) });
 
 /* The fields a save actually changes; a form sends every field back. */
 const changedFields = (before, set) => Object.fromEntries(Object.entries(set).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key])));
 
 const AUDIENCE_KEYS = Object.freeze(['visibility', 'sharedWith']);
 
-/* Narrowing who may use an agent takes effect at once; every other change to an approved agent waits. */
+/* Taking apps away from an agent only narrows it. */
+const narrowsApps = (before, connectors) => {
+    const held = agentConnectors.tickedKeys(before.connectors);
+    return agentConnectors.tickedKeys(connectors).every((key) => held.includes(key));
+};
+
+/* Narrowing who may use an agent, or the apps it may use, takes effect at once; every other change to an approved agent waits. */
 const splitEdit = (before, set) => {
+    const appsNow = set.connectors !== undefined && narrowsApps(before, set.connectors) ? { connectors: set.connectors } : {};
     const reach = Object.fromEntries(Object.entries(set).filter(([key]) => AUDIENCE_KEYS.includes(key)));
-    const rest = Object.fromEntries(Object.entries(set).filter(([key]) => !AUDIENCE_KEYS.includes(key)));
-    if (!Object.keys(reach).length || audience.widens(before, reach)) return { now: {}, later: set };
-    return { now: reach, later: rest };
+    const rest = Object.fromEntries(Object.entries(set).filter(([key]) => !AUDIENCE_KEYS.includes(key) && !(key in appsNow)));
+    if (!Object.keys(reach).length || audience.widens(before, reach)) {
+        return Object.keys(appsNow).length ? { now: appsNow, later: { ...reach, ...rest } } : { now: {}, later: set };
+    }
+    return { now: { ...reach, ...appsNow }, later: rest };
 };
 
 const roleNameOf = (key) => {
@@ -160,17 +193,19 @@ const roleNameOf = (key) => {
     return role ? role.name : '';
 };
 
-const agentPatchFields = (body, heldConnectors) => {
+const agentPatchFields = (body, before = null) => {
     const set = {};
+    const runsOn = body.runsOn !== undefined ? body.runsOn : (before && before.runsOn) || runs.RUNS_ON.SERVER;
     if (body.name !== undefined) set.name = String(body.name).trim().slice(0, 80);
     if (body.description !== undefined) set.description = String(body.description).slice(0, 1000);
     if (body.skills !== undefined && Array.isArray(body.skills)) set.skills = body.skills.slice(0, 20).map(normaliseSkill).filter(Boolean);
     if (body.allowedActions !== undefined && Array.isArray(body.allowedActions)) set.allowedActions = registry.allowedActionsToStore(body.allowedActions);
-    if (body.connectors !== undefined) set.connectors = agentConnectors.toStore(body.connectors, { held: heldConnectors });
+    if (body.connectors !== undefined) set.connectors = agentConnectors.toStore(body.connectors, { held: before ? before.connectors : [], runsOn });
     if (body.projectIds !== undefined && Array.isArray(body.projectIds)) set.projectIds = body.projectIds.filter((id) => OBJECT_ID.test(String(id))).map(String);
     if (body.autonomy !== undefined) set.autonomy = autonomyOf(body.autonomy);
     if (body.spendCapUsd !== undefined) set.spendCapUsd = Math.max(0, Number(body.spendCapUsd) || 0);
     if (body.account !== undefined && accounts.MODES.includes(body.account)) set.account = body.account;
+    if (body.runsOn !== undefined) set.runsOn = runsOnOf(body.runsOn);
     if (body.model !== undefined) set.model = String(body.model).slice(0, modelPin.MAX_LENGTH);
     // Schedules live in agent_schedules (Modules/Agents/schedules); this legacy field is kept only because revisions snapshot it.
     if (body.schedule !== undefined && typeof body.schedule === 'object') set.schedule = body.schedule;
@@ -259,6 +294,7 @@ exports.createAgent = async (req, res) => {
                 visibility: audience.VISIBILITY.PRIVATE, ...set, ownerId: actor.userId, ...(asks ? { approval: agentApproval.requested(actor) } : {}),
             },
         }, 'save');
+        tellChanged(companyId, null, saved);
         await revisions.recordCreate(companyId, saved, { actor });
         if (asks) {
             await agentApproval.audit(companyId, actor, { entityType: 'agent', entityId: saved._id, name: saved.name, ip: req.ip || '' });
@@ -292,18 +328,19 @@ exports.updateAgent = async (req, res) => {
         if (!rights.build) return fail(res, REFUSAL.BUILD, 403);
         const { actor } = caller;
         const before = await runs.getAgent(companyId, req.params.id);
-        const fields = fieldsOf(req.body || {}, before && before.connectors);
+        const fields = fieldsOf(req.body || {}, before);
         if (!Object.keys(fields).length) return fail(res, 'Nothing to update.');
         if (!before) return fail(res, 'Agent not found.', 404);
         if (!canEditAgent(caller, rights, before)) return fail(res, REFUSAL.OWN_AGENT, 403);
         if (refuseBuiltInEdit(res, before, fields)) return undefined;
         if (refusePin(res, fields)) return undefined;
-        if (await refuseSkills(res, companyId, fields)) return undefined;
+        if (await refuseSkills(res, companyId, fields, before)) return undefined;
         if (await refuseAgentFields(res, companyId, caller, rights, fields, before)) return undefined;
         const ip = req.ip || '';
         const saveLive = async (set, extra = {}) => {
             const updated = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ _id: oid(req.params.id) }, { $set: { ...set, ...extra } }, { returnDocument: 'after' }] }, 'findOneAndUpdate');
             if (!updated) return { updated: null };
+            tellChanged(companyId, before, updated);
             const { revision } = await revisions.recordSave(companyId, before, updated, { actor, ip });
             return { updated, revision };
         };
@@ -356,10 +393,12 @@ exports.setPaused = (paused) => async (req, res) => {
     try {
         const companyId = companyOf(req);
         if (!companyId || !OBJECT_ID.test(req.params.id)) return fail(res, 'companyId and a valid agent id are required.');
-        if (!(await ownAgentOrRefuse(req, res, companyId, 'Agents cannot pause or resume agents.'))) return undefined;
+        const owned = await ownAgentOrRefuse(req, res, companyId, 'Agents cannot pause or resume agents.');
+        if (!owned) return undefined;
         const set = paused ? { paused: true, pausedReason: String((req.body && req.body.reason) || 'manual').slice(0, 120), pausedAt: new Date() } : { paused: false, pausedReason: null, pausedAt: null };
         const updated = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ _id: oid(req.params.id) }, { $set: set }, { returnDocument: 'after' }] }, 'findOneAndUpdate');
         if (!updated) return fail(res, 'Agent not found.', 404);
+        tellChanged(companyId, owned.agent, updated);
         if (paused) {
             const open = await runs.list(companyId, { status: 'open', agentId: req.params.id });
             for (const r of (open || []).filter((x) => [runs.STATUS.RUNNING, runs.STATUS.QUEUED].includes(x.status))) {
@@ -454,9 +493,10 @@ exports.createRevision = async (req, res) => {
         const ctx = await revisionAccess(req, res);
         if (!ctx) return undefined;
         const body = req.body || {};
-        const fields = agentPatchFields(body, ctx.agent.connectors);
+        const fields = agentPatchFields(body, ctx.agent);
         if (refuseBuiltInEdit(res, ctx.agent, fields)) return undefined;
-        if (await refuseSkills(res, ctx.companyId, fields)) return undefined;
+        if (await refuseSkills(res, ctx.companyId, fields, ctx.agent)) return undefined;
+        if (refuseMove(res, ctx.agent, ctx.actor, fields)) return undefined;
         const row = await revisions.createDraft(ctx.companyId, ctx.agent, { fields, state: body.state, note: body.note, actor: ctx.actor });
         return res.send({ status: true, statusText: `Revision ${row.n} saved as ${row.state}.`, data: revisionRow(row) });
     } catch (e) { logger.error(`createRevision: ${e.message}`); return fail(res, e.message, e.status || 500); }
@@ -469,6 +509,13 @@ const answerEdit = async (ctx, revision, { approved, reason, ip }) => {
     await agentApproval.notifyDecided(companyId, agentApproval.KIND.EDIT, agent, { actor, to: revision.createdBy, approved, reason, n: revision.n });
 };
 
+/* A version keeps where the agent ran when it was saved. An edit that waits is its owner's own wish, whoever approves it. */
+const refuseMoveTo = async (res, ctx, n) => {
+    const revision = await revisions.getRevision(ctx.companyId, ctx.agent._id, n);
+    const asked = revision && revision.requestedApproval && revisions.PROMOTABLE.includes(revision.state) && String(revision.createdBy) === String(ctx.agent.ownerId);
+    return !revision || asked ? null : refuseMove(res, ctx.agent, ctx.actor, revision.snapshot || {});
+};
+
 /* POST /api/v2/agents/:id/revisions/:n/promote */
 exports.promoteRevision = async (req, res) => {
     try {
@@ -476,9 +523,11 @@ exports.promoteRevision = async (req, res) => {
         if (!ctx) return undefined;
         const n = revisionN(req.params.n);
         if (!n) return fail(res, 'Revision not found.', 404);
+        if (await refuseMoveTo(res, ctx, n)) return undefined;
         const out = await revisions.promote(ctx.companyId, ctx.agent, n, { actor: ctx.actor, ip: req.ip || '' });
         if (out.error) return fail(res, out.error, out.status || 400, out.errors ? { data: { errors: out.errors } } : undefined);
         if (!out.unchanged && out.revision.requestedApproval) await answerEdit(ctx, out.revision, { approved: true, ip: req.ip || '' });
+        if (out.agent) tellChanged(ctx.companyId, ctx.agent, out.agent);
         return res.send({ status: true, statusText: out.unchanged ? `Revision ${n} is already live.` : `Revision ${n} is live.`, data: { revision: revisionRow(out.revision), from: out.from, agent: out.agent || null } });
     } catch (e) { logger.error(`promoteRevision: ${e.message}`); return fail(res, e.message, 500); }
 };
@@ -514,6 +563,7 @@ exports.decideAgent = (approve) => async (req, res) => {
         await agentApproval.audit(companyId, caller.actor, { decision: approve ? 'approved' : 'declined', entityType: 'agent', entityId: updated._id, name: updated.name, reason, ip: req.ip || '' });
         await agentApproval.notifyDecided(companyId, agentApproval.KIND.AGENT, updated, { actor: caller.actor, to: updated.approval.requestedBy, approved: approve, reason });
         runs.emitAgent(companyId, { agentId: String(updated._id), agent: updated });
+        tellChanged(companyId, updated, updated);
         return res.send({ status: true, statusText: approve ? 'Agent approved. It can start work now.' : 'Agent declined.', data: updated });
     } catch (e) { logger.error(`decideAgent: ${e.message}`); return fail(res, e.message, e.status || 500); }
 };
@@ -525,8 +575,10 @@ exports.rollbackRevision = async (req, res) => {
         if (!ctx) return undefined;
         const n = revisionN(req.params.n);
         if (!n) return fail(res, 'Revision not found.', 404);
+        if (await refuseMoveTo(res, ctx, n)) return undefined;
         const out = await revisions.rollback(ctx.companyId, ctx.agent, n, { actor: ctx.actor, ip: req.ip || '', note: (req.body || {}).note });
         if (out.error) return fail(res, out.error, out.status || 400, out.errors ? { data: { errors: out.errors } } : undefined);
+        if (out.agent) tellChanged(ctx.companyId, ctx.agent, out.agent);
         return res.send({ status: true, statusText: `Rolled back to revision ${n} as revision ${out.revision.n}.`, data: { revision: revisionRow(out.revision), from: out.from, rollbackOf: out.rollbackOf, agent: out.agent || null } });
     } catch (e) { logger.error(`rollbackRevision: ${e.message}`); return fail(res, e.message, 500); }
 };
@@ -546,6 +598,7 @@ exports.deleteAgent = async (req, res) => {
         await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENTS, data: [{ _id: agent._id }, { $set: { deletedStatusKey: 1, deletedAt: new Date(), deletedBy: String(actor.userId), paused: true, pausedReason: 'deleted' } }] }, 'updateOne');
         await agentAudit.recordAgentDeleted(companyId, actor, { agentId: String(agent._id), agentName: agent.name, ip: req.ip || '' });
         runs.emitAgent(companyId, { agentId: String(agent._id), deleted: true });
+        tellChanged(companyId, agent, { ...agent, deletedStatusKey: 1 });
         knowledgeMemory.agentDeleted(companyId, String(agent._id));
         return res.send({ status: true, statusText: 'Agent deleted. Its runs and audit history stay.', data: { agentId: String(agent._id) } });
     } catch (e) { logger.error(`deleteAgent: ${e.message}`); return fail(res, e.message, 500); }
@@ -587,6 +640,13 @@ exports.spend = async (req, res) => {
     } catch (e) { logger.error(`spend: ${e.message}`); return fail(res, e.message, 500); }
 };
 
+/* A PC job's conversation is its owner's alone (GET /runs/:id/talk); every answer that carries a run leaves it out. */
+const withoutTalk = (row) => {
+    const plain = row && typeof row.toObject === 'function' ? row.toObject() : { ...row };
+    delete plain.talk;
+    return plain;
+};
+
 /* GET /api/v2/agents/runs?status=open|running|…&projectId=&agentId=&taskId=&errorType=&limit= */
 exports.listRuns = async (req, res) => {
     try {
@@ -596,7 +656,7 @@ exports.listRuns = async (req, res) => {
         if (q.errorType && !PROVIDER_ERROR_TYPES.includes(String(q.errorType))) return fail(res, `errorType must be one of: ${PROVIDER_ERROR_TYPES.join(', ')}.`, 400);
         const readScope = await readScopeOf(companyId, await callerOf(req, companyId));
         const [rows, summary] = await Promise.all([runs.list(companyId, { ...q, ...readScope }), runs.summary(companyId, { projectId: q.projectId, ...readScope })]);
-        return res.send({ status: true, statusText: 'Runs fetched.', data: rows || [], summary });
+        return res.send({ status: true, statusText: 'Runs fetched.', data: (rows || []).map(withoutTalk), summary });
     } catch (e) { logger.error(`listRuns: ${e.message}`); return fail(res, e.message, 500); }
 };
 
@@ -629,7 +689,7 @@ exports.getRun = async (req, res) => {
         }
         const auditRows = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AUDIT_LOGS, data: [{ 'meta.runId': String(run._id) }, {}, { sort: { createdAt: 1 }, limit: 200 }] }, 'find')
             .then((rows) => auditChain.foldRows(companyId, rows)).catch(() => []);
-        const plain = typeof run.toObject === 'function' ? run.toObject() : { ...run };
+        const plain = withoutTalk(run);
         const pinned = await revisions.forRun(companyId, plain);
         plain.agentRevision = Number(pinned.n);
         plain.skillRevision = plain.skillRevision || null;
@@ -651,7 +711,8 @@ exports.getRun = async (req, res) => {
         const revision = { n: Number(pinned.n), state: pinned.state, synthetic: Boolean(pinned.synthetic), missing: Boolean(pinned.missing), createdAt: pinned.createdAt || null, createdBy: pinned.createdBy || null, serves: pinned.serves || [], skillRefs: pinned.skillRefs || [] };
         const [firstReplay] = await replaysOf(companyId, run._id, { _id: 1 }, 1).catch(() => []);
         if (firstReplay) plain.replayId = String(firstReplay._id);
-        return res.send({ status: true, statusText: 'Run fetched.', data: { run: plain, audit, revision, trace: buildTrace(plain, audit) } });
+        const job = (await ownsComputerRun(companyId, caller, run)) ? await require('./computerResults').finishedJob(companyId, run, audit) : undefined;
+        return res.send({ status: true, statusText: 'Run fetched.', data: { run: plain, audit, revision, trace: buildTrace(plain, audit), ...(job ? { job } : {}) } });
     } catch (e) { logger.error(`getRun: ${e.message}`); return fail(res, e.message, 500); }
 };
 
@@ -685,7 +746,7 @@ exports.startRun = async (req, res) => {
         const spendCapUsd = runSpendCapOf((req.body || {}).spendCapUsd);
         const idempotencyKey = idempotencyKeyOf(req);
         const agent = await runs.getAgent(companyId, agentId);
-        const check = await runs.canStart(agent, { trigger: trigger || 'manual', viaAccount: isAgent(actor) ? actor.viaAccount : undefined, companyId });
+        const check = await runs.canStart(agent, { trigger: trigger || 'manual', viaAccount: isAgent(actor) ? actor.viaAccount : undefined, companyId, startedBy: actor.userId });
         if (!check.ok) return fail(res, check.reason, 409);
         if (!human && !isAgent(actor)) return fail(res, 'Unauthorized.', 401);
         let task = null;
@@ -708,15 +769,16 @@ exports.startRun = async (req, res) => {
         const held = human ? '' : await runStart.heldBy(companyId, actor, task);
         if (held) return refuse(req, res, actor, { action: runStart.START, reason: held, params: { taskId: String(task._id) }, entityId: String(task._id) });
         const { run, deduplicated } = await runs.start(companyId, { agent, taskId, projectId: task && task.ProjectID, skill: runs.skillSlugOf(agent, skill), trigger: TRIGGERS.includes(trigger) ? trigger : 'manual', startedBy: actor.userId, viaAccount: isAgent(actor) ? actor.viaAccount : agent.account, note, spendCapUsd, notifyMe: Boolean(notifyMe), idempotencyKey });
-        const plain = typeof run.toObject === 'function' ? run.toObject() : { ...run };
+        const plain = withoutTalk(run);
         if (deduplicated) return res.send({ status: true, statusText: 'Run already started.', data: { ...plain, deduplicated: true } });
         triggers.dispatch(companyId, run, agent, task, { userId: actor.userId, note });
-        return res.send({ status: true, statusText: 'Run started.', data: { ...plain, deduplicated: false } });
+        const statusText = runs.onComputer(run) ? 'Run queued. It starts on its owner\'s computer.' : 'Run started.';
+        return res.send({ status: true, statusText, data: { ...plain, deduplicated: false } });
     } catch (e) { logger.error(`startRun: ${e.message}`); return fail(res, e.message, e.status || 500); }
 };
 
-/* POST /api/v2/agents/runs/:id/stop — owner/admin or the run's starter. Permission is
- * checked before the run's state, so a finished run tells a stranger nothing. */
+/* POST /api/v2/agents/runs/:id/stop — owner/admin, the run's starter, or the owner of the computer's agent. Permission
+ * is checked before the run's state, so a finished run tells a stranger nothing. */
 exports.stopRun = async (req, res) => {
     try {
         const companyId = companyOf(req);
@@ -725,10 +787,10 @@ exports.stopRun = async (req, res) => {
         if (!caller.human) return fail(res, 'Agents cannot stop runs.', 403);
         const run = await runs.get(companyId, req.params.id);
         if (!run || await hiddenFromManager(companyId, caller, run)) return fail(res, 'Run not found.', 404);
-        if (!canControlRun(caller, run)) return fail(res, REFUSAL.CONTROL_RUN, 403);
+        if (!canControlRun(caller, run) && !(await ownsComputerRun(companyId, caller, run))) return fail(res, REFUSAL.CONTROL_RUN, 403);
         const out = await runs.stop(companyId, req.params.id, req.uid);
         if (out.error) return fail(res, out.error, out.status || 409);
-        return res.send({ status: true, statusText: 'Run stopped.', data: out.run });
+        return res.send({ status: true, statusText: 'Run stopped.', data: withoutTalk(out.run) });
     } catch (e) { logger.error(`stopRun: ${e.message}`); return fail(res, e.message, 500); }
 };
 
@@ -829,6 +891,7 @@ const asCards = async (companyId, caller, listed, locks) => {
     const viewerId = caller.human ? String(caller.actor.userId || '') : '';
     return listed.map((p) => ({
         ...shownTo(p, viewerId),
+        yesKind: require('./yesKind').ofProposal(p),
         changes: (Array.isArray(p.changes) ? p.changes : []).map((change, at) => {
             const preview = (previews.get(String(p._id)) || [])[at];
             return { ...change, ...markOf(change), ...(preview ? { preview } : {}) };
@@ -987,6 +1050,41 @@ const saveWorkspacePolicy = async (req, res) => {
 
 exports.setPolicy = [agentsRefused(POLICY_EDIT_ACTION), saveWorkspacePolicy];
 exports.POLICY_EDIT_ACTION = POLICY_EDIT_ACTION;
+
+const MASTER_RULES_EDIT_ACTION = 'workspace.master_rules.edit';
+const MASTER_RULES_CHANGE = 'master_rules';
+
+/* GET /api/v2/agents/master-rules — what every agent of the workspace is held to, for its members, whether the caller
+ * may change it, and `text`: the words as an agent reads them first. */
+exports.getMasterRules = async (req, res) => {
+    try {
+        const companyId = companyOf(req);
+        if (!companyId || !req.uid) return fail(res, 'Unauthorized.', 401);
+        const caller = await callerOf(req, companyId);
+        if (!caller.human || !(caller.member || caller.privileged)) return fail(res, 'Members only.', 403);
+        const rules = await masterRules.read(companyId);
+        return res.send({ status: true, statusText: 'Master rules fetched.', data: { ...rules, text: masterRules.textOf(rules), mayChange: !req.apiToken && canManageAgents(caller) } });
+    } catch (e) { logger.error(`getMasterRules: ${e.message}`); return fail(res, e.message, 500); }
+};
+
+/* An API token never changes them, whoever holds it: they are what hold every token's agent. */
+const saveMasterRules = async (req, res) => {
+    try {
+        const companyId = companyOf(req);
+        if (!companyId || !req.uid) return fail(res, 'Unauthorized.', 401);
+        if (req.apiToken) return fail(res, 'An API token cannot change the workspace\'s master rules.', 403);
+        const caller = await callerOf(req, companyId);
+        if (!canManageAgents(caller)) return fail(res, 'Owner/admin only.', 403);
+        const out = await masterRules.save(companyId, req.body, caller.actor.userId);
+        if (out.error) return fail(res, out.error, 400, { code: out.code || null });
+        await agentAudit.recordMasterRulesChange(companyId, caller.actor, { from: out.from, to: out.rules, ip: req.ip || '' });
+        socketEmitter.emit('update', { type: 'update', module: 'agent', companyId, data: { kind: MASTER_RULES_CHANGE }, updatedFields: { kind: MASTER_RULES_CHANGE }, actor: { kind: 'human' }, depth: 1 });
+        return res.send({ status: true, statusText: 'Master rules saved.', data: { ...out.rules, mayChange: true } });
+    } catch (e) { logger.error(`setMasterRules: ${e.message}`); return fail(res, e.message, 500); }
+};
+
+exports.setMasterRules = [agentsRefused(MASTER_RULES_EDIT_ACTION), saveMasterRules];
+exports.MASTER_RULES_EDIT_ACTION = MASTER_RULES_EDIT_ACTION;
 
 /* GET /api/v2/agents/team — the Team board (13h): people and agents, what each
  * is on right now, load for the week, PTO, and a composed standup. */

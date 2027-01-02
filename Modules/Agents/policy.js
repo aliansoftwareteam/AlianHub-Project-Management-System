@@ -1,11 +1,14 @@
 const registry = require('./registry');
 const taint = require('./taint');
+const actionChoices = require('./actionChoices');
 
 // The rule-based review an L2 run puts every change through. No model is
 // consulted: the same agent, action, params and rating always give the same
 // decision, and the reason is written so a person reading the run can check it.
 // The never-list and allowedActions are absolute at every autonomy level. A
-// tainted run (taint.js) proposes its risky and out-of-project writes.
+// tainted run (taint.js) proposes its risky and out-of-project writes. The person's choice for the kind of action
+// (actionChoices.js), held to the workspace's master `limits` (masterRules.js), narrows all of it: "never" refuses,
+// "ask" proposes a write and refuses a read.
 
 const DECISION = Object.freeze({ ACT: 'act', PROPOSE: 'propose', REFUSE: 'refuse' });
 const SCOPES = Object.freeze(['task', 'project', 'workspace']);
@@ -26,7 +29,14 @@ const escalations = (rating) => [
     rating.money ? 'touches money' : '',
 ].filter(Boolean);
 
-const decide = ({ agent = {}, action, params = {}, rating = null, run = null, task = null, targetProjectId = null }) => {
+/* `guestReadable`: a guest can read the task the change is on, where a comment can wait for a yes (./guestReach.js asksFirst). */
+const decide = (args) => {
+    const decided = decideByRules(args);
+    if (decided.decision !== DECISION.ACT || !args.guestReadable || !require('./guestReach').asksFirst(args.agent, args.action)) return decided;
+    return { ...decided, decision: DECISION.PROPOSE, reason: require('./guestReach').REASON };
+};
+
+function decideByRules({ agent = {}, action, params = {}, rating = null, run = null, task = null, targetProjectId = null, limits = null }) {
     const key = String(action || '');
     const out = (decision, reason) => ({ decision, reason, rating: isComplete(rating) ? { ...rating } : null });
     const refuse = (reason) => out(DECISION.REFUSE, reason);
@@ -43,12 +53,15 @@ const decide = ({ agent = {}, action, params = {}, rating = null, run = null, ta
 
     const check = registry.evaluate(key, { ...params, __proposal: true }, { allowedActions: allowed });
     if (!check.allowed) return refuse(check.reason);
+    const chosen = actionChoices.choiceFor(agent, key, limits);
+    if (chosen.choice === actionChoices.CHOICE.NEVER) return refuse(chosen.reason);
     if (!isComplete(rating)) return refuse(`${key} is not ready for agents to use yet.`);
 
-    if (!rating.write) return out(DECISION.ACT, `${key} only reads`);
+    if (!rating.write) return chosen.choice === actionChoices.CHOICE.ASK ? refuse(chosen.reason) : out(DECISION.ACT, `${key} only reads`);
     // An empty projectIds grants reads — an L0 "answers only" agent has no other way
     // to work — but no writes: a write needs a project a person chose on purpose.
     if (!projects.length) return refuse(`${key} changes something, and this connection is not tied to a project. Ask the person which project to work in.`);
+    if (chosen.choice === actionChoices.CHOICE.ASK) return out(DECISION.PROPOSE, chosen.reason);
     const autonomy = Number(agent.autonomy) || 0;
     if (autonomy < REVIEW_LEVEL) return out(DECISION.PROPOSE, `autonomy L${autonomy} proposes every write`);
 
@@ -61,7 +74,7 @@ const decide = ({ agent = {}, action, params = {}, rating = null, run = null, ta
     const target = targetProjectId === null || targetProjectId === undefined ? projectId : String(targetProjectId);
     if (routed && run.projectId && target !== String(run.projectId)) return out(DECISION.PROPOSE, `${key} changes something outside the project this run is for; ${taint.reasonFor(run)}`);
     return out(DECISION.ACT, `${key} is a reversible task-scoped write with no money in it`);
-};
+}
 
 /* The built-in Workspace Guide is asked by a mention, so its one reply comment on that task posts at any autonomy;
  * every other write it makes still goes through decide(). */

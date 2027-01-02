@@ -8,6 +8,7 @@ jest.mock('../Modules/Agents/runs', () => ({
     start: jest.fn(async (companyId, { agent, skill }) => ({ run: { _id: 'run1', agentId: String(agent._id), skill, viaAccount: 'workspace', status: 'running' }, deduplicated: false })),
     skillSlugOf: jest.fn((agent, explicit) => explicit || 'qa-review'),
     executeSkill: jest.fn(async () => ({ status: 'done', outcome: '2 change(s) applied', refusals: 0 })),
+    onComputer: () => false,
 }));
 jest.mock('../Modules/Agents/proposals', () => ({ create: jest.fn() }));
 jest.mock('../Modules/Agents/actions', () => ({ perform: jest.fn() }));
@@ -46,7 +47,7 @@ describe('#1 rule-triggered agent runs go through the run engine', () => {
     it('refuses with canStart\'s reason — paused, pause-all, spend cap and the daily limit all apply', async () => {
         runs.canStart.mockResolvedValueOnce({ ok: false, reason: 'Agent is paused (pause_all).' });
         await expect(runAgent.run(args({ skill: 'qa-review', agent: 'code reviewer' }))).rejects.toMatchObject({ deterministic: true, message: 'Code Reviewer cannot run: Agent is paused (pause_all).' });
-        expect(runs.canStart).toHaveBeenCalledWith(expect.objectContaining({ name: 'Code Reviewer' }), { trigger: 'rule', companyId: C, depth: 0, projectId: 'p1' });
+        expect(runs.canStart).toHaveBeenCalledWith(expect.objectContaining({ name: 'Code Reviewer' }), { trigger: 'rule', companyId: C, depth: 0, projectId: 'p1', startedBy: 'u1' });
         expect(runs.start).not.toHaveBeenCalled();
     });
 

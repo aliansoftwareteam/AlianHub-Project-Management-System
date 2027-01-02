@@ -54,6 +54,19 @@ describe('an agent reply in a task thread is stored as the agent', () => {
         expect(onlyComment()).toMatchObject({ actorType: 'agent', agentId: AGENT_ID, isAgent: true, agentName: 'Alian' });
     });
 
+    // The thread calls a comment edited when it was saved again after it was made.
+    it.each([
+        ['with no person behind it', unattended, AGENT_ID],
+        ['for a person', onBehalf, PERSON_ID],
+    ])('a comment %s is saved once, with everything on it', async (_label, actor, userId) => {
+        mockDb.calls.length = 0;
+        await actions.perform({ companyId: CID, actor, action: 'task.comment', params: { taskId: TASK_ID, body: 'Done' } });
+
+        expect(onlyComment()).toMatchObject({ userId, actorType: 'agent', agentId: AGENT_ID, viaAccount: 'workspace', runId: RUN_ID });
+        const writes = mockDb.calls.filter((c) => c.type === SCHEMA_TYPE.COMMENTS && !/^(find|findOne|aggregate|countDocuments)$/.test(c.method));
+        expect(writes.map((c) => c.method)).toEqual(['save']);
+    });
+
     it('a rule comment with no agent is not marked as an agent', async () => {
         await tools.addComment(CID, TASK_ID, 'Reminder', { ruleId: '6f0000000000000000000b01', ruleName: 'Nudge', runId: 'r1', depth: 0 });
 

@@ -121,6 +121,25 @@ describe('TrackerLogin', () => {
         expect(window.location.href).toBe(`myapp://authorize?client_id=user-1&code=${CODE}`);
     });
 
+    it('sends the code back to AlianHub Agents and names it on the page', async () => {
+        const state = 'k3V9xQ2mT7pL1sW8nB4yR6';
+        Object.defineProperty(window, 'location', { configurable: true, value: { href: '', origin: 'http://localhost:4000' } });
+        apiRequestWithoutCompnay.mockResolvedValue({ data: { status: true, data: { code: CODE } } });
+        const wrapper = await open({ code_challenge: CHALLENGE, scheme: 'alianhub-agents', state });
+        expect(wrapper.find('h2').text()).toBe('Auth.agents_title');
+        await wrapper.find('button').trigger('click');
+        await flushPromises();
+
+        expect(window.location.href).toBe(
+            `alianhub-agents://authorize?client_id=user-1&code=${CODE}&state=${state}&workspace=${encodeURIComponent('http://localhost:4000')}`
+        );
+    });
+
+    it('keeps the tracker name for the tracker', async () => {
+        const wrapper = await open({ scheme: 'alianhub-tracker' });
+        expect(wrapper.find('h2').text()).toBe('Auth.tracker_title');
+    });
+
     it('asks for a fresh code each time Continue is clicked', async () => {
         apiRequestWithoutCompnay.mockResolvedValue({ data: { status: true, data: { code: CODE } } });
         const wrapper = await open();
@@ -193,6 +212,14 @@ describe('TrackerLogin when the tracker does not open', () => {
         expect(vi.getTimerCount()).toBe(1);
         wrapper.unmount();
         expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('points AlianHub Agents back to the app instead of the tracker download', async () => {
+        route.query = { scheme: 'alianhub-agents' };
+        const wrapper = await openAndContinue();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(hint(wrapper).text()).toBe('Auth.agents_nothing_happened');
+        expect(hint(wrapper).findComponent(RouterLinkStub).exists()).toBe(false);
     });
 
     it('says nothing about a download when no code came back', async () => {

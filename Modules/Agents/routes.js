@@ -12,8 +12,12 @@ const standingApprovalsCtrl = require('./standingApprovalsController');
 const changeNoticeCtrl = require('./changeNoticeController');
 const roleSkillCtrl = require('./roleSkillController');
 const rolePlaybookCtrl = require('./rolePlaybookController');
+const computersCtrl = require('./computersController');
+const choicesCtrl = require('./choicesController');
+const teamsCtrl = require('./teamsController');
+const computerWorkCtrl = require('./computerWorkController');
 const { agentPerimeter } = require('./guard');
-const { setByPerson } = require('./personDecides');
+const { setByPerson, decidedByPerson } = require('./personDecides');
 
 exports.init = (app) => {
     // The perimeter runs for every request an agent token makes, before any module
@@ -74,6 +78,38 @@ exports.init = (app) => {
     app.get('/api/v2/agents/reports', schedulesCtrl.listReports);
     app.get('/api/v2/agents/reports/:id', schedulesCtrl.getReport);
 
+    // AlianHub Agents on a person's PC signs in as that person; a token of any kind is refused.
+    app.get('/api/v2/agents/computers', decidedByPerson('agent.computer.manage'), computersCtrl.listComputers);
+    app.post('/api/v2/agents/computers', decidedByPerson('agent.computer.manage'), computersCtrl.registerComputer);
+    app.post('/api/v2/agents/computers/:id/alive', decidedByPerson('agent.computer.manage'), computersCtrl.computerAlive);
+    app.delete('/api/v2/agents/computers/:id', decidedByPerson('agent.computer.manage'), computersCtrl.removeComputer);
+    app.patch('/api/v2/agents/computers/:id', decidedByPerson('agent.computer.manage'), computersCtrl.renameComputer);
+    app.put('/api/v2/agents/computers/:id/agents/:agentId', decidedByPerson('agent.computer.manage'), computersCtrl.switchAgent);
+    app.get('/api/v2/agents/on-computer', decidedByPerson('agent.computer.manage'), computersCtrl.agentsOnComputer);
+    app.get('/api/v2/agents/runs/waiting', decidedByPerson('agent.computer.run'), computersCtrl.waitingRuns);
+    app.post('/api/v2/agents/runs/:id/take', decidedByPerson('agent.computer.run'), computersCtrl.takeRun);
+    app.post('/api/v2/agents/runs/:id/passes', decidedByPerson('agent.computer.run'), computersCtrl.runPasses);
+    app.post('/api/v2/agents/runs/:id/state', decidedByPerson('agent.computer.run'), computersCtrl.runState);
+    app.post('/api/v2/agents/:agentId/talks', decidedByPerson('agent.computer.run'), computersCtrl.startTalk);
+    app.post('/api/v2/agents/runs/:id/talk', decidedByPerson('agent.computer.run'), computerWorkCtrl.postTalk);
+    app.get('/api/v2/agents/runs/:id/talk', decidedByPerson('agent.computer.run'), computerWorkCtrl.getTalk);
+    app.get('/api/v2/agents/chat/jobs', decidedByPerson('agent.computer.run'), chatCtrl.agentJobs);
+    app.get('/api/v2/agents/questions', decidedByPerson('agent.computer.run'), computerWorkCtrl.listQuestions);
+    app.post('/api/v2/agents/proposals/:id/change', decidedByPerson('agent.computer.run'), computerWorkCtrl.changeProposal);
+    app.get('/api/v2/agents/apps', decidedByPerson('agent.computer.manage'), computerWorkCtrl.listApps);
+    app.put('/api/v2/agents/:agentId/apps/:appKey', setByPerson('agent.update'), computerWorkCtrl.switchApp);
+    app.get('/api/v2/agents/lessons', decidedByPerson('agent.lesson.manage'), computerWorkCtrl.listLessons);
+    app.post('/api/v2/agents/lessons', decidedByPerson('agent.lesson.manage'), computerWorkCtrl.createLesson);
+    app.delete('/api/v2/agents/lessons/:id', decidedByPerson('agent.lesson.manage'), computerWorkCtrl.deleteLesson);
+    app.get('/api/v2/agents/days', decidedByPerson('agent.computer.run'), computerWorkCtrl.listDays);
+    app.get('/api/v2/agents/teams', decidedByPerson('agent.team.manage'), teamsCtrl.listTeams);
+    app.post('/api/v2/agents/teams/draft', decidedByPerson('agent.team.manage'), teamsCtrl.draftTeam);
+    app.get('/api/v2/agents/teams/ready-made', decidedByPerson('agent.team.manage'), teamsCtrl.readyMadeTeams);
+    app.post('/api/v2/agents/teams', decidedByPerson('agent.team.manage'), teamsCtrl.createTeam);
+    app.put('/api/v2/agents/teams/:id', decidedByPerson('agent.team.manage'), teamsCtrl.updateTeam);
+    app.delete('/api/v2/agents/teams/:id', decidedByPerson('agent.team.manage'), teamsCtrl.removeTeam);
+    app.post('/api/v2/agents/teams/:id/jobs', decidedByPerson('agent.team.job'), teamsCtrl.teamJob);
+
     app.get('/api/v2/agents/runs/summary', ctrl.runSummary);
     app.get('/api/v2/agents/runs', ctrl.listRuns);
     app.post('/api/v2/agents/runs', ctrl.startRun);
@@ -93,6 +129,8 @@ exports.init = (app) => {
     app.delete('/api/v2/agents/account', setByPerson('agent.account.unlink'), ctrl.unlinkAccount);
     app.get('/api/v2/agents/policy', ctrl.getPolicy);
     app.put('/api/v2/agents/policy', ctrl.setPolicy);
+    app.get('/api/v2/agents/master-rules', ctrl.getMasterRules);
+    app.put('/api/v2/agents/master-rules', ctrl.setMasterRules);
     app.get('/api/v2/agents/project-policy/:projectId', projectPolicyCtrl.getProjectPolicy);
     app.put('/api/v2/agents/project-policy/:projectId', projectPolicyCtrl.putProjectPolicy);
     app.get('/api/v2/agents/project-limits/:projectId', projectLimitsCtrl.getProjectLimits);
@@ -114,6 +152,8 @@ exports.init = (app) => {
     app.post('/api/v2/agents/:id/resume', setByPerson('agent.resume'), ctrl.setPaused(false));
     app.post('/api/v2/agents/:id/approve', setByPerson('agent.approve'), ctrl.decideAgent(true));
     app.post('/api/v2/agents/:id/decline', setByPerson('agent.decline'), ctrl.decideAgent(false));
+    app.get('/api/v2/agents/:id/choices', choicesCtrl.getChoices);
+    app.put('/api/v2/agents/:id/choices', setByPerson('agent.choices.edit'), choicesCtrl.putChoices);
     app.get('/api/v2/agents/:id/schedules', schedulesCtrl.listSchedules);
     app.post('/api/v2/agents/:id/schedules', setByPerson('agent.schedule.create'), schedulesCtrl.createSchedule);
     app.put('/api/v2/agents/:id/schedules/:scheduleId', setByPerson('agent.schedule.update'), schedulesCtrl.updateSchedule);

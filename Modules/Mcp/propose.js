@@ -1,6 +1,7 @@
 const registry = require('../Agents/registry');
 const actions = require('../Agents/actions');
 const permissions = require('../Agents/permissions');
+const { isRunPass } = require('../Agents/runPasses');
 const { toolLabel } = require('../Agents/changeLabels');
 const { joined } = require('../Agents/proposalText');
 const manageFlag = require('./manageFlag');
@@ -19,7 +20,20 @@ const DECLINED_ABOUT = 'Changes a person declined in this project, each with the
 const agentFor = (ctx) => {
     const name = (ctx.actor && ctx.actor.agentName) || 'MCP';
     const filer = ctx.oauth ? `oauth:${ctx.oauth.clientId}` : `${SOURCE}:${String((ctx.token && ctx.token._id) || '')}`;
-    return { _id: (ctx.actor && ctx.actor.agentId) || filer, name: ctx.oauth ? name : `${name} (MCP)` };
+    return { _id: (ctx.actor && ctx.actor.agentId) || filer, name: ctx.oauth || isRunPass(ctx.token) ? name : `${name} (MCP)` };
+};
+
+/* The job a run pass works in, so its proposals are the run's questions on its PC (Agents/computerQuestions.js). */
+const jobOf = (ctx) => (isRunPass(ctx.token)
+    ? { runId: String(ctx.token.runId), ...(ctx.token.computerId ? { computerId: String(ctx.token.computerId) } : {}) }
+    : {});
+
+/* What a person reads in the Inbox for a job's change: "Writer wants to comment on a task: Write the intro". */
+const plainTitle = async (ctx, tool, params) => {
+    const known = registry.get(tool.action);
+    const label = known && known.label ? known.label : `use ${tool.name}`;
+    const task = await require('../Agents/computerRuns').taskOf(ctx.companyId, params.taskId);
+    return `${agentFor(ctx).name} wants to ${label.charAt(0).toLowerCase()}${label.slice(1)}${task && task.name ? `: ${task.name}` : ''}`;
 };
 
 /* Who filed it, so approval can ask again whether they still may: a personal token by its id, an outside
@@ -86,6 +100,7 @@ const file = async (ctx, proposal) => {
     const saved = await proposals.create(ctx.companyId, {
         agent: agentFor(ctx),
         ...proposal,
+        ...jobOf(ctx),
         source: SOURCE,
         requestedBy: String(ctx.userId),
         ...filedBy(ctx),
@@ -105,10 +120,18 @@ const propose = async (ctx, tool, params, reason, held = '') => {
     const filed = await file(ctx, {
         taskId: params.taskId || null,
         projectId: params.projectId || null,
-        what: joined([tool.name, tool.description]),
+        what: isRunPass(ctx.token) ? await plainTitle(ctx, tool, params) : joined([tool.name, tool.description]),
         why: held ? `${reason} (${held})` : reason,
         changes,
     });
+    return { ...filed, message: tool.pendingMessage || PENDING_MESSAGE };
+};
+
+/* A change to an outside app that a job asked for. Its params are the app's own, so they name no AlianHub task or
+ * project: it is filed on neither, and no project's declined changes apply to it. */
+const proposeOutside = async (ctx, tool, params, { what, why }) => {
+    await fileable(ctx, tool, params);
+    const filed = await file(ctx, { taskId: null, projectId: null, what, why, changes: [changeOf(tool, params)] });
     return { ...filed, message: tool.pendingMessage || PENDING_MESSAGE };
 };
 
@@ -142,4 +165,4 @@ const proposeBatch = async (ctx, entries, reason) => {
     return { ...filed, message: BATCH_PENDING_MESSAGE };
 };
 
-module.exports = { SOURCE, propose, proposeBatch, afterManyTasks, fileable, holderMayInEach, outsideMayFile, declinedNotes };
+module.exports = { SOURCE, propose, proposeOutside, proposeBatch, afterManyTasks, fileable, holderMayInEach, outsideMayFile, declinedNotes };

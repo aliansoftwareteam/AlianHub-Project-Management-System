@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const logger = require("../../Config/loggerConfig");
 const { resolveToken, logTokenActivity } = require('./controller');
 const { hasScope } = require('./helpers/apiTokenRules');
+const { isRunPass, MCP_ONLY } = require('../Agents/runPasses');
 const { visibilityStage } = require('../Tasks/helpers/taskQueryGuard');
 const { visibleProjectIds } = require('../Agents/scope');
 const { runNarrowed } = require('../../Config/tokenNarrowing');
@@ -28,6 +29,7 @@ const tokenAuth = async (req, res, next) => {
         if (!tokenDoc) {
             return res.status(401).send({ status: false, statusText: refusal || 'Invalid or expired API token.' });
         }
+        if (isRunPass(tokenDoc)) return res.status(403).send({ status: false, statusText: MCP_ONLY });
         if (!(await verifyCompanyMembership(String(tokenDoc.userId || ''), companyId))) {
             return res.status(403).send({ status: false, statusText: 'You are no longer a member of this company.' });
         }

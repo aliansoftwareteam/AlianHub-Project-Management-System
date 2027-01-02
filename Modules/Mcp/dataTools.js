@@ -3,6 +3,7 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const registry = require('../Agents/registry');
 const actions = require('../Agents/actions');
+const outsideWords = require('../Agents/outsideWords');
 const { oid } = require('../Automations/engine/tools');
 const { resolveSheetScope, SHEET_PERMISSION } = require('../TimeSheet/helpers/timeScope');
 const { NOT_VISIBLE, TASK_ACCESS_FIELDS } = require('./visibility');
@@ -32,12 +33,14 @@ const find = (ctx, type, filter, fields, options) => MongoDbCrudOpration(ctx.com
 const findOne = (ctx, type, filter, fields) => MongoDbCrudOpration(ctx.companyId, { type, data: [filter, fields || null] }, 'findOne');
 
 /* One page of rows: signed cursors and names with MCP_TOOLS_V2 on, a plain capped list otherwise. */
-const listOf = async (ctx, tool, args, key, { type, filter, sort, fields }, row, named) => {
+const listOf = async (ctx, tool, args, key, { type, filter, sort, fields, before = async () => {} }, row, named) => {
     if (!v2.enabled()) {
-        const rows = await find(ctx, type, filter, fields, { sort, limit: clampLimit(args.limit) });
-        return { [key]: (rows || []).map(row) };
+        const rows = (await find(ctx, type, filter, fields, { sort, limit: clampLimit(args.limit) })) || [];
+        await before(rows);
+        return { [key]: rows.map(row) };
     }
     const paged = await cursor.page(ctx, tool, args, ({ skip, limit }) => find(ctx, type, filter, fields, { sort, skip, limit }));
+    await before(paged.rows);
     return { [key]: await named(paged.rows), ...cursor.links(paged) };
 };
 
@@ -252,7 +255,8 @@ const TOOLS = [
                 : null;
             if (!vis.allowsTask(task)) return { ...NO_TASK };
             const filter = { taskId: taskIdMatch(task._id), isDeleted: { $ne: true } };
-            return listOf(ctx, 'comments.list', args, 'comments', { type: SCHEMA_TYPE.COMMENTS, filter, sort: { createdAt: -1, _id: -1 } }, commentRow, async (rows) => {
+            const before = (comments) => outsideWords.shownTo(ctx, { comments });
+            return listOf(ctx, 'comments.list', args, 'comments', { type: SCHEMA_TYPE.COMMENTS, filter, sort: { createdAt: -1, _id: -1 }, before }, commentRow, async (rows) => {
                 const projectId = idOf(task.ProjectID);
                 const named = await names.resolver(ctx, { projectIds: [projectId], userIds: rows.map((c) => c.userId).filter(isId) });
                 return rows.map((c) => ({ ref: `comment:${c._id}`, ...commentRow(c), author: isId(c.userId) ? named.person(String(c.userId), projectId) : { id: idOf(c.userId), name: null } }));
@@ -291,6 +295,7 @@ const TOOLS = [
         run: async (ctx, args, vis) => {
             const page = isId(args.pageId) ? await findOne(ctx, SCHEMA_TYPE.PAGES, { _id: oid(String(args.pageId)), deletedStatusKey: { $ne: 1 } }) : null;
             if (!page || !vis.allowsPage(page)) return { ...NO_PAGE };
+            await outsideWords.shownTo(ctx, { pageIds: [page._id] });
             const out = { ...pageRow(page), text: str(pageText(page), PAGE_TEXT_MAX) };
             return v2.enabled() ? { ...(await names.forPage(ctx, page)), ...out } : out;
         },
@@ -326,6 +331,7 @@ const TOOLS = [
             if (!page) return { ...NO_PAGE };
             const version = await pageVersions.versionOf(ctx.companyId, page._id, str(args.versionId, 40));
             if (!versionRules.versionVisibleTo(version, page, ctx.userId)) return { ...NO_VERSION };
+            await outsideWords.shownTo(ctx, { pageIds: [page._id] });
             const body = versionRules.versionBody(version);
             const projectId = idOf(page.ProjectID);
             const named = await names.resolver(ctx, { projectIds: projectId ? [projectId] : [], userIds: isId(body.savedBy) ? [body.savedBy] : [] });

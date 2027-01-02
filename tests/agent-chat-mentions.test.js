@@ -101,6 +101,7 @@ const aiSwitch = require('../Modules/AICore/aiSwitch');
 const { save } = require('../Modules/Comments/controller');
 const chatAgents = require('../Modules/Agents/chatAgents');
 const chatCtrl = require('../Modules/Agents/chatController');
+const expressRequest = require('./fixtures/expressRequest');
 
 // chatAgents loads these on first use; loading them here keeps that cost out of the first test's timeout.
 ['../Modules/Agents/runs', '../Modules/Agents/actions', '../Modules/Agents/proposals', '../Modules/AI/ask', '../Modules/AI/aiMention', '../Modules/AICore/modelCall', '../Modules/Agents/skillRecord']
@@ -119,7 +120,7 @@ const respond = () => {
 };
 const call = async (handler, uid, { body = {}, query = {} } = {}) => {
     const r = respond();
-    await handler({ headers: { companyid: COMPANY }, uid, body, query, params: {} }, r);
+    await handler(expressRequest({ headers: { companyid: COMPANY }, uid, body, query, params: {} }), r);
     return r;
 };
 
@@ -226,6 +227,47 @@ describe('@agent in a chat channel', () => {
         expect(prompt).toContain('Launch pricing page');
         expect(mockChat.mock.calls[0][0].systemPrompt).toContain('Helper');
         expect(mockChat.mock.calls[0][0].spend).toEqual(expect.objectContaining({ feature: 'agent_run', companyId: COMPANY, runId: String(run._id), agentId: HELPER }));
+    });
+
+    const WORKS_ON_TASKS = 'Helper works on tasks on its owner\'s computer and can\'t answer in a chat yet.';
+    const wordsOf = (answer) => answer.message.replace(/&#039;/g, '\'');
+    const onComputer = (id, over = {}) => Object.assign(db().store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === id), { runsOn: 'computer', ...over });
+    const askOf = (r) => rows(SCHEMA_TYPE.COMMENTS).find((c) => String(c._id) === String(r.body.data._id)).agentAsk;
+
+    it.each([['its owner', ALICE], ['someone else', BOB]])('has an agent that runs on a computer say to %s that it cannot answer here, and queues nothing', async (_who, ownerId) => {
+        onComputer(HELPER, { ownerId, visibility: 'everyone' });
+        const r = await post(ALICE, `${mention(HELPER)} when do we launch?`, channel);
+
+        expect(r.body.agents).toEqual([{ agentId: HELPER, started: false, code: 'on_computer' }]);
+        expect(chatRuns()).toEqual([]);
+        expect(mockChat).not.toHaveBeenCalled();
+        const answers = agentReplies();
+        expect(answers.map(wordsOf)).toEqual([WORKS_ON_TASKS]);
+        expect(answers[0]).toMatchObject({ agentId: HELPER, agentName: 'Helper', taskId: 'default', reply_id: String(r.body.data._id) });
+        expect(answers[0]).not.toHaveProperty('runId');
+        expect(askOf(r)).toMatchObject({ state: 'answered', agentIds: [HELPER], answerIds: [String(answers[0]._id)] });
+    });
+
+    it('says so inside the thread the agent was named in', async () => {
+        onComputer(HELPER, { ownerId: ALICE });
+        const root = seedMessage({ ...channel, userId: BOB, text: 'Thread on the launch' });
+        await call(save, ALICE, { body: { data: {
+            parentId: String(root._id), message: `${mention(HELPER)} when?`, type: 'text', project: false, taskId: 'default', objId: { projectId: CHANNEL_PROJECT, sprintId: CHANNEL },
+        } } });
+        await chatAgents.settled();
+        expect(agentReplies().map((answer) => [String(answer.parentId), wordsOf(answer)])).toEqual([[String(root._id), WORKS_ON_TASKS]]);
+    });
+
+    it('leaves the other agents the message names to answer as before', async () => {
+        onComputer(HELPER, { ownerId: ALICE });
+        db().store[SCHEMA_TYPE.AGENTS].find((a) => String(a._id) === PAUSED).paused = false;
+        const r = await post(ALICE, `${mention(HELPER)} ${mention(PAUSED, 'Sleeper')} when do we launch?`, channel);
+
+        expect(r.body.agents).toEqual([{ agentId: HELPER, started: false, code: 'on_computer' }, { agentId: PAUSED, started: true }]);
+        expect(chatRuns().map((run) => [run.agentId, run.status])).toEqual([[PAUSED, 'done']]);
+        const answers = agentReplies();
+        expect(answers.map((answer) => answer.agentId)).toEqual([HELPER, PAUSED]);
+        expect(askOf(r)).toMatchObject({ state: 'answered', answerIds: answers.map((answer) => String(answer._id)) });
     });
 
     it('never uses what one channel member cannot open, even when the asker can', async () => {

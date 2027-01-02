@@ -161,9 +161,9 @@
                         class="ah-btn ah-btn--primary ah-btn--sm"
                         :disabled="busy || reviewing || !changesOf(p).length"
                         data-test="queue-approve"
-                        :aria-label="t('Inbox.queue_approve_named', { what: titleOf(p) })"
+                        :aria-label="t('Inbox.queue_yes_named', { yes: yesOf(p), what: titleOf(p) })"
                         @click="approve(p)"
-                    >{{ checksAgain(p) ? t('Connectors.approval.check_again') : t('Inbox.approve') }}</button>
+                    >{{ yesOf(p) }}</button>
                     <button
                         v-if="p.editable && !nothingToEdit(p.changes)"
                         type="button"
@@ -236,7 +236,7 @@ import { proposalTitle } from '@/views/Ai/plainLabels';
 import { agentActionLabel, changeLabel } from '@/views/Ai/agentActionLabels';
 import { findingFix, findingReasons } from '@/views/Projects/ProjectDetail/findingText';
 import { plainReason } from '@/views/Ai/auditWords';
-import { changesEdited, decideEach, decideOne, hasOutsideWrite, nothingToEdit, withShownRevision } from './approvalQueue';
+import { changesEdited, decideEach, decideOne, hasOutsideWrite, nothingToEdit, withShownRevision, yesKeyOf } from './approvalQueue';
 import { fullText } from '@/utils/clockText';
 
 defineOptions({ name: 'ApprovalQueue' });
@@ -319,6 +319,7 @@ const keptOf = (p) => (choiceOf(p) ? keptSummary(t, p.changes, leftOutAt(p)) : '
 const isEdited = (p) => isEditing(p) && changesEdited(kept.value, p.changes);
 // An edited write to a connected app comes back to its owner on a new card; this click sends nothing.
 const checksAgain = (p) => isEdited(p) && hasOutsideWrite(kept.value);
+const yesOf = (p) => t(checksAgain(p) ? 'Connectors.approval.check_again' : yesKeyOf(p));
 const toggleEdit = (p) => {
     // Closing the form must not leave the old card beside an Approve that would send the old text.
     if (checksAgain(p)) { approve(p); return; }

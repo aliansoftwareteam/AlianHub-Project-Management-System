@@ -295,6 +295,7 @@ import { useCustomComposable, useGetterFunctions } from '@/composable';
 import { sendProposalDecision } from '@/composable/agentProposals';
 import { dropProjects, showProjects } from '@/composable/approvedProjects';
 import { decideOne } from './approvalQueue';
+import { approvalRoute } from './approvalRoute';
 import UserProfile from '@/components/atom/UserProfile/UserProfile.vue';
 import ShellIcon from '@/components/organisms/Shell/ShellIcon.vue';
 import EmptyState from '@/components/atom/EmptyState/EmptyState.vue';
@@ -888,9 +889,8 @@ const opensOverTheInbox = (it) => !!(it.taskId && it.projectId && it.sprintId &&
 const open = (it) => {
     if (it.unread && it.kind !== 'approval') setRead(it, true).then((ok) => { if (ok && tab.value !== 'done') removeRow(it); });
     if (APPROVAL_NOTICES.includes(it.changeType)) {
-        const data = it.changeData || {};
-        if (data.kind === 'skill' && router.hasRoute('AiSkills')) router.push({ name: 'AiSkills', params: { cid: companyId?.value } }).catch(() => {});
-        else if (data.agentId && router.hasRoute('AiAgent')) router.push({ name: 'AiAgent', params: { cid: companyId?.value, id: String(data.agentId) }, query: data.n ? { rev: String(data.n) } : {} }).catch(() => {});
+        const to = approvalRoute(it.changeData || {}, companyId?.value);
+        if (to && router.hasRoute(to.name)) router.push(to).catch(() => {});
         return;
     }
     if (it.changeType === 'agent_report' && it.changeData?.runId && router.hasRoute('AiInbox')) {

@@ -88,12 +88,14 @@ describe('the audit log\'s Event column', () => {
             row('a', { action: 'agent.proposal_decided', entityType: 'agent_proposal', entityId: PROPOSAL, meta: { decision: 'approved', agentName: 'Claude' } }),
             row('b', { action: 'agent.proposal_decided', entityType: 'agent_proposal', entityId: PROPOSAL, meta: { decision: 'declined: wrong_tone', agentName: 'Claude' } }),
             row('c', { action: 'agent.action_undone', meta: { action: 'task.comment' } }),
+            row('e', { action: 'agent.proposal_decided', entityType: 'agent_proposal', entityId: PROPOSAL, meta: { decision: 'superseded', agentName: 'Claude' } }),
             row('d', { action: 'agent.standing_approval_made', entityType: 'project', entityId: TASK, meta: { action: 'task.comment' } }),
         ]);
         expect(events().map((event) => event.text())).toEqual([
             en.Audit.proposal_approved,
             en.Audit.proposal_declined,
             t('Audit.event_undid', { action: en.AgentActions.task_comment }),
+            en.Audit.proposal_superseded,
             t('Audit.event_with_action', { event: en.AuditEvents.agent_standing_approval_made, action: en.AgentActions.task_comment }),
         ]);
         expect(cells('.al__reason')[1]).toBe(en.Ai.decline_reason_wrong_tone);

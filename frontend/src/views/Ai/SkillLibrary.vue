@@ -19,13 +19,21 @@
                 <EmptyState v-else-if="!skills.length" :title="$t('Ai.no_skills_title')" :message="$t('Ai.no_skills_body')" />
 
                 <div v-else class="ai-grid">
-                    <div v-for="skill in skills" :key="skill.key" class="ah-card ai-agent sk-lib__card" :class="{ 'sk-lib__card--off': skill.retiredAt || skill.enabled === false }">
+                    <div
+                        v-for="skill in skills"
+                        :id="`skill-card-${skill.key}`"
+                        :key="skill.key"
+                        class="ah-card ai-agent sk-lib__card"
+                        :class="{ 'sk-lib__card--off': skill.retiredAt || skill.enabled === false, 'sk-lib__card--picked': picked === skill.key }"
+                        tabindex="-1"
+                    >
                         <div class="ai-agent__top">
                             <div class="ai-agent__id">
                                 <div class="ai-agent__name">
                                     <strong>{{ skillLabel(t, skill) }}</strong>
                                     <span class="ah-chip ah-chip--mono ah-chip--sm">{{ skill.key }}</span>
-                                    <span class="ah-chip ah-chip--sm" :class="skill.source === 'data' ? 'ah-chip--brand' : ''">
+                                    <span v-if="isWordsSkill(skill)" class="ah-chip ah-chip--sm ah-chip--brand" data-test="skill-words">{{ $t('SkillWords.tag') }}</span>
+                                    <span v-else class="ah-chip ah-chip--sm" :class="skill.source === 'data' ? 'ah-chip--brand' : ''">
                                         {{ skill.source === 'data' ? $t('Ai.skill_source_yours') : $t('Ai.skill_source_builtin') }}
                                     </span>
                                     <span class="ah-chip ah-chip--sm" :class="riskChip(skill.risk)">{{ $t('Ai.risk') }}: {{ skill.risk }}</span>
@@ -41,21 +49,26 @@
                         </div>
 
                         <p v-if="skill.unavailable" class="ah-small sk-lib__needs">{{ skill.unavailable.reason }}</p>
-                        <p class="ah-small sk-lib__needs">{{ $t('Ai.skill_needs', { what: $t(`Ai.req_${skill.requires ? skill.requires.code : 'task'}`) }) }}</p>
+                        <p v-if="approvalOf(skill) === 'declined' && skill.approval.reason" class="ah-small sk-lib__needs" data-test="skill-declined-reason">{{ $t('SkillWords.declined_reason', { reason: skill.approval.reason }) }}</p>
+                        <details v-if="isWordsSkill(skill)" class="sk-lib__how" :open="waitsForApproval(skill) || picked === skill.key" data-test="skill-how">
+                            <summary class="ah-small">{{ $t('SkillWords.how_title') }}</summary>
+                            <p class="sk-lib__how-text">{{ skill.instructions }}</p>
+                        </details>
+                        <p v-else class="ah-small sk-lib__needs">{{ $t('Ai.skill_needs', { what: $t(`Ai.req_${skill.requires ? skill.requires.code : 'task'}`) }) }}</p>
 
-                        <div class="ai-agent__skills">
+                        <div v-if="skill.emits && skill.emits.length" class="ai-agent__skills">
                             <span v-for="action in skill.emits" :key="action" class="ah-chip ah-chip--sm" :title="action">{{ actionLabel(t, action, actions) }}</span>
                         </div>
 
-                        <div v-if="canManage && waitsOn(skill)" class="sk-lib__decide" data-test="skill-decide">
+                        <div v-if="canManage && waitsForApproval(skill)" class="sk-lib__decide" data-test="skill-decide">
                             <input v-model.trim="reasons[skill.key]" type="text" class="ah-input" maxlength="500" :placeholder="$t('AgentAccess.decline_reason_hint')" :aria-label="$t('AgentAccess.decline_reason')" />
                             <button type="button" class="ah-btn ah-btn--primary ah-btn--sm" :disabled="busy" @click="answer(skill, true)">{{ $t('AgentAccess.approve') }}</button>
                             <button type="button" class="ah-btn ah-btn--secondary ah-btn--sm" :disabled="busy || !reasons[skill.key]" @click="answer(skill, false)">{{ $t('AgentAccess.decline') }}</button>
                         </div>
 
                         <div class="ai-agent__foot">
-                            <button v-if="canWriteSkills" type="button" class="ah-btn ah-btn--secondary ah-btn--sm" @click="startDryRun(skill)">{{ $t('Ai.skill_dry_run') }}</button>
-                            <button v-if="mayChange(skill)" type="button" class="ah-btn ah-btn--secondary ah-btn--sm" @click="startEdit(skill)">{{ $t('Ai.skill_edit') }}</button>
+                            <button v-if="canWriteSkills && !isWordsSkill(skill)" type="button" class="ah-btn ah-btn--secondary ah-btn--sm" @click="startDryRun(skill)">{{ $t('Ai.skill_dry_run') }}</button>
+                            <button v-if="mayChange(skill)" type="button" class="ah-btn ah-btn--secondary ah-btn--sm" :data-test="`skill-edit-${skill.key}`" @click="isWordsSkill(skill) ? (wordsEditing = { skill }) : startEdit(skill)">{{ $t('Ai.skill_edit') }}</button>
                             <button v-if="mayChange(skill) && !skill.retiredAt" type="button" class="ah-btn ah-btn--ghost ah-btn--sm" @click="retiring = skill" >{{ $t('Ai.skill_retire') }}</button>
                             <span v-if="skill.version" class="ai-agent__trigger">v{{ skill.version }}</span>
                         </div>
@@ -114,6 +127,8 @@
             </div>
         </div>
 
+        <SkillKindChooser v-if="choosingKind" @close="choosingKind = false" @choose="chooseKind" />
+        <SkillWordsEditor v-if="wordsEditing" :skill="wordsEditing.skill" @close="wordsEditing = null" @saved="onWordsSaved" />
         <SkillEditor v-if="editing" :skill="editingDoc" :catalogues="catalogues" @close="editing = false" @saved="onSaved" />
         <RunTaskPicker
             v-if="dryRunFor"
@@ -130,12 +145,16 @@
 </template>
 
 <script setup>
-import { computed, inject, onMounted, reactive, ref } from "vue";
+import { computed, inject, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 import { useToast } from "vue-toast-notification";
 import EmptyState from "@/components/atom/EmptyState/EmptyState.vue";
 import AiSidebar from "./AiSidebar.vue";
 import SkillEditor from "./SkillEditor.vue";
+import SkillWordsEditor from "./SkillWordsEditor.vue";
+import SkillKindChooser from "./SkillKindChooser.vue";
+import { isWordsSkill, waitsForApproval } from "./skillWords";
 import SkillDryRunPanel from "./SkillDryRunPanel.vue";
 import RunTaskPicker from "./RunTaskPicker.vue";
 import { useAgents, reasonOf } from "./useAgents";
@@ -153,10 +172,10 @@ const companyId = inject("$companyId");
 const { registryManifest, skillManifest, loadRegistry, loadSkills, loadCatalogues, loadSkill, retireSkill, dryRunSkill, answerSkill } = useAgents();
 const { canManage, canWriteSkills, userId } = useAgentAccess();
 const $toast = useToast();
+const route = useRoute();
 const reasons = reactive({});
 
 const approvalOf = (skill) => (skill.approval && skill.approval.state) || "approved";
-const waitsOn = (skill) => approvalOf(skill) === "pending" || Boolean(skill.pendingChange);
 /* An owner or admin changes any data skill; a person whose role writes skills changes the ones they wrote. */
 const mayChange = (skill) => skill.source === "data" && (canManage.value || (canWriteSkills.value && String(skill.createdBy || "") === String(userId.value || "")));
 
@@ -183,6 +202,9 @@ const catalogues = ref({});
 const editing = ref(false);
 const editingDoc = ref(null);
 const retiring = ref(null);
+const choosingKind = ref(false);
+const wordsEditing = ref(null);
+const picked = ref("");
 const dryRunFor = ref(null);
 const dryRunError = ref("");
 const dryRunResult = ref(null);
@@ -211,7 +233,30 @@ const load = async () => {
     }
 };
 
-const startCreate = () => { editingDoc.value = null; editing.value = true; };
+const startCreate = () => { choosingKind.value = true; };
+
+const chooseKind = (kind) => {
+    choosingKind.value = false;
+    if (kind === "words") wordsEditing.value = { skill: null };
+    else { editingDoc.value = null; editing.value = true; }
+};
+
+const onWordsSaved = async ({ waits }) => {
+    wordsEditing.value = null;
+    $toast.success(t(waits ? "SkillWords.saved_waits" : "SkillWords.saved"), { position: "top-right" });
+    await loadSkills({ includeRetired: showRetired.value });
+};
+
+/* A link from the agents app or the Inbox names one skill: bring its card into view. */
+const showPicked = async () => {
+    const key = route && route.query && typeof route.query.skill === "string" ? route.query.skill : "";
+    if (!key || !skills.value.some((skill) => skill.key === key)) return;
+    picked.value = key;
+    await nextTick();
+    const card = document.getElementById(`skill-card-${key}`);
+    card?.scrollIntoView?.({ block: "center" });
+    card?.focus?.({ preventScroll: true });
+};
 
 /* The list carries the manifest entry; the editor needs the stored document. */
 const startEdit = async (skill) => {
@@ -259,13 +304,21 @@ const runDry = async (task) => {
     }
 };
 
-onMounted(load);
+onMounted(async () => {
+    await load();
+    await showPicked();
+});
+watch(() => route && route.query && route.query.skill, showPicked);
 </script>
 
 <style>
 @import "./style.css";
 .sk-lib__toggle { display: flex; align-items: center; gap: 7px; }
 .sk-lib__card--off { opacity: .68; }
+.sk-lib__card--picked, .sk-lib__card:focus-visible { outline: none; border-color: var(--brand); box-shadow: var(--focus); }
+.sk-lib__how { margin-top: 8px; }
+.sk-lib__how summary { cursor: pointer; color: var(--ink-2); }
+.sk-lib__how-text { margin: 6px 0 0; max-height: 240px; overflow: auto; white-space: pre-wrap; font: var(--text-small); color: var(--ink); }
 .sk-lib__needs { margin: 8px 0 0; }
 .sk-lib__note { margin: 6px 0 10px; }
 .sk-lib__scroll { overflow-x: auto; }

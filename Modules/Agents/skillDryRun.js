@@ -56,6 +56,7 @@ const notFound = (what) => Object.assign(new Error(what === 'skill' ? 'Skill not
 const dryRun = async (companyId, key, { taskId, agentId, uid } = {}) => {
     const skill = await skillRecord.getSkill(companyId, key);
     if (!skill) throw notFound('skill');
+    if (require('./skills/wordsSkill').isWords(skill)) throw Object.assign(new Error('A words skill runs on a PC, so there is nothing to try here.'), { errors: [{ field: 'form', code: 'skill_pc_only', message: 'runs only on a PC' }] });
     const task = await loadTask(companyId, taskId, uid);
     if (!task) throw notFound('task');
     const agent = agentId ? await loadAgent(companyId, agentId) : null;

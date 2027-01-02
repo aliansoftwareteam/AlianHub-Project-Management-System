@@ -3,7 +3,7 @@
 // conditional findOneAndUpdate answering the old document unless asked for the new one (null after an upsert insert, as
 // the driver does), updateOne and findOneAndUpdate with upsert and $setOnInsert and a unique _id, findOneAndDelete, deleteOne, deleteMany,
 // insertMany with a unique _id, bulkWrite of insertOne/updateOne/updateMany (with upsert), sort/skip/limit on find, sort on findOneAndUpdate, $type 'date'/'string'/'objectId' on the stored value, $match/$unwind (a top-level array)/$project (inclusion or exclusion)/$addFields ($toString, $ifNull, $size, $strLenBytes, $convert to a number, $cond with $in)/$group (a field, a compound or a $dateToString '%Y-%m-%d' day _id)/$replaceRoot/$count/$facet/$lookup aggregate with a word-count textScore, declared unique indexes that
-// reject a duplicate save or upsert with E11000, declared text indexes that bound $text to their fields) so a test can assert on what was written.
+// reject a duplicate save, upsert or findOneAndUpdate with E11000, $currentDate, declared text indexes that bound $text to their fields) so a test can assert on what was written.
 
 let seq = 1;
 const nextId = () => String(seq++).padStart(24, '0');
@@ -120,6 +120,7 @@ const write = (doc, key, fn, arrayFilters) => {
 
 const apply = (doc, update = {}, arrayFilters) => {
     Object.entries(update.$set || {}).forEach(([k, v]) => write(doc, k, (t, l) => { t[l] = v; }, arrayFilters));
+    Object.keys(update.$currentDate || {}).forEach((k) => write(doc, k, (t, l) => { t[l] = new Date(); }));
     Object.entries(update.$inc || {}).forEach(([k, v]) => write(doc, k, (t, l) => { t[l] = Number(t[l] || 0) + v; }, arrayFilters));
     Object.entries(update.$push || {}).forEach(([k, v]) => write(doc, k, (t, l) => {
         const pushed = [...(t[l] || []), ...(v && Array.isArray(v.$each) ? v.$each : [v])];
@@ -231,6 +232,7 @@ const computed = (doc, value, search, textFields) => {
         return value.$in[1].includes(computed(doc, value.$in[0], search, textFields));
     }
     if (value && typeof value === 'object' && value.$size !== undefined) { const list = computed(doc, value.$size, search, textFields); return Array.isArray(list) ? list.length : 0; }
+    if (value && typeof value === 'object' && Array.isArray(value.$arrayElemAt)) { const list = computed(doc, value.$arrayElemAt[0], search, textFields); return Array.isArray(list) ? list[value.$arrayElemAt[1]] : undefined; }
     if (value && typeof value === 'object' && value.$strLenBytes !== undefined) return Buffer.byteLength(String(computed(doc, value.$strLenBytes, search, textFields)));
     return fieldOf(doc, value);
 };
@@ -263,7 +265,7 @@ const create = ({ mongooseCasting = false } = {}) => {
     const clone = (d) => (d ? { ...d } : d);
     const covered = (index, doc) => (index.partial ? matches(doc, index.partial) : true);
     const collides = (type, doc) => (uniques[type] || []).find((index) => covered(index, doc)
-        && rows(type).some((other) => covered(index, other) && index.fields.every((f) => String(read(other, f)) === String(read(doc, f)))));
+        && rows(type).some((other) => other !== doc && covered(index, other) && index.fields.every((f) => String(read(other, f)) === String(read(doc, f)))));
 
     const insertUpserted = (type, filter, update) => {
         const inserted = upserted(filter, update);
@@ -310,6 +312,12 @@ const create = ({ mongooseCasting = false } = {}) => {
             if (doc) {
                 const before = clone(doc);
                 apply(doc, data[1], options.arrayFilters);
+                const hit = collides(type, doc);
+                if (hit) {
+                    Object.keys(doc).forEach((key) => { delete doc[key]; });
+                    Object.assign(doc, before);
+                    throw duplicateKey(hit.fields);
+                }
                 return wantsNew ? clone(doc) : before;
             }
             if (!options.upsert) return null;

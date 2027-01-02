@@ -48,6 +48,11 @@ export const actionLabel = (t, action, actions = []) => {
     return humaniseKey(key);
 };
 
+/* A status added later has no words here yet, so it is shown as the server names it. */
+export const runStatusLabel = (t, te, status) => (te(`Ai.run_status_${status}`) ? t(`Ai.run_status_${status}`) : status);
+
+export const isOpenRun = (run) => ["queued", "running", "waiting_approval"].includes(run.status);
+
 const levelOf = (value) => {
     const level = Number(value);
     return AUTONOMY_LEVELS.includes(level) ? level : 0;

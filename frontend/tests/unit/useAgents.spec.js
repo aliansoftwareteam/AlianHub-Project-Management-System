@@ -71,7 +71,7 @@ describe('useAgents', () => {
         apiRequest.mockImplementation((type, url) => okResponse(
             url.includes('status=all')
                 ? [{ _id: '1', status: 'approved' }, { _id: '2', status: 'edited' }, { _id: '3', status: 'declined' }, { _id: '4', status: 'pending' }]
-                : [{ _id: '4', status: 'pending' }],
+                : [{ _id: '4', status: 'pending' }, { _id: '5', status: 'superseded' }],
             { counts: { waiting: 1, doneByAi: 2, declined: 1, undone: 0 } }
         ));
         await loadProposals('pending');
@@ -84,7 +84,8 @@ describe('useAgents', () => {
         expect(proposals.value.map((p) => p._id)).toEqual(['1', '2']);
 
         await loadProposals('declined');
-        expect(apiRequest).toHaveBeenLastCalledWith('get', '/api/v2/agents/proposals?status=declined');
+        expect(apiRequest).toHaveBeenLastCalledWith('get', '/api/v2/agents/proposals?status=declined,superseded');
+        expect(proposals.value.map((p) => p._id)).toEqual(['5']);
     });
 
     it('deletes an agent through the DELETE route and reports the refusal', async () => {

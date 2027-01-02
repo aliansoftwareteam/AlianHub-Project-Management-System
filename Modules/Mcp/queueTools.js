@@ -1,6 +1,7 @@
 const actions = require('../Agents/actions');
 const projectPolicy = require('../Agents/projectPolicy');
 const workQueue = require('../Agents/manager/workQueue');
+const outsideWords = require('../Agents/outsideWords');
 const { RULE } = require('../Agents/manager/rules');
 const { HANDED_OVER, ASKED_IN_CHAT } = require('../Agents/manager/findings');
 const { WHERE } = require('../Agents/manager/chatQuestions');
@@ -145,6 +146,7 @@ const TOOLS = [
                 companyId: ctx.companyId, uid: ctx.userId, connection: workQueue.holderOf(ctx.actor, args.role ? str(args.role, 100) : ''), projectId: args.projectId, role: args.role ? str(args.role, 100) : '',
                 allowsProject: vis.allowsProject, allowsTask: vis.allowsTask, reach: reachOf(ctx, vis), limit: args.limit,
             });
+            await outsideWords.shownTo(ctx, { taskIds: items.filter((item) => item.task).map((item) => item.row.taskId) });
             return { items: items.map(itemRow(ctx)), claimMinutes: workQueue.CLAIM_MINUTES };
         },
     },

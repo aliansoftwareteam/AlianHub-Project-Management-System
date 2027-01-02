@@ -282,10 +282,14 @@ const runOf = async (companyId, row) => {
     return MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.AGENT_RUNS, data: [{ _id: oid(runId) }] }, 'findOne').catch(() => null);
 };
 
+/* A job on a computer ends without waiting for its questions, so a change approved afterwards is later than the job. */
+const madeAfterItsJob = (row, run) => Boolean(row.meta && row.meta.computerId && row.createdAt && run && run.finishedAt)
+    && new Date(row.createdAt) > new Date(run.finishedAt);
+
 /* A run's actions share one deadline, counted from when the run finished;
  * a row outside any run counts from the row itself. */
 const undoUntilOf = (row, run, undoHours) => {
-    const anchor = (run && run.finishedAt) || row.createdAt || Date.now();
+    const anchor = (!madeAfterItsJob(row, run) && run && run.finishedAt) || row.createdAt || Date.now();
     return new Date(new Date(anchor).getTime() + undoHours * HOUR_MS);
 };
 

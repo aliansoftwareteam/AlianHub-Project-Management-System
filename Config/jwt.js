@@ -120,6 +120,7 @@ const verifyApiTokenRequest = async (req, res, next, companyId, rawToken) => {
     try {
         // Lazy require keeps Config/jwt.js independent of module load order.
         const { resolveToken, logTokenActivity } = require('../Modules/ApiTokens/controller');
+        const { isRunPass, MCP_ONLY } = require('../Modules/Agents/runPasses');
         const { holdNarrowedToken } = require('./narrowedTokenRoutes');
 
         const path = String(req.originalUrl || req.path || '').split('?')[0];
@@ -140,6 +141,7 @@ const verifyApiTokenRequest = async (req, res, next, companyId, rawToken) => {
                 isJwtError: true,
             });
         }
+        if (isRunPass(tokenDoc)) return res.status(403).json({ status: false, error: MCP_ONLY, statusText: 'Forbidden' });
 
         // Same live membership re-check the JWT path performs (BUG-013 / #67).
         const isMember = await verifyCompanyMembership(String(tokenDoc.userId), companyId);

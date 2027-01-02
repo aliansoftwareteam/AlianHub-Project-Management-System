@@ -32,9 +32,10 @@ const standing = async (companyId, task) => {
 };
 
 /* The least loaded in-product agent that plays the role and may work in the project, counted by the role items it
- * already has; null when none does. An agent with no projects named may work in any. */
+ * already has; null when none does. An agent with no projects named may work in any. One that runs on a person's
+ * computer is never named: only that person gives it work. */
 const leastLoaded = async (companyId, role, projectId) => {
-    const agents = (await find(companyId, SCHEMA_TYPE.AGENTS, [{ role, paused: { $ne: true }, deletedStatusKey: { $ne: 1 }, ...APPROVED_CLAUSE }, { name: 1, projectIds: 1 }]))
+    const agents = (await find(companyId, SCHEMA_TYPE.AGENTS, [{ role, runsOn: { $ne: 'computer' }, paused: { $ne: true }, deletedStatusKey: { $ne: 1 }, ...APPROVED_CLAUSE }, { name: 1, projectIds: 1 }]))
         .filter((agent) => !(agent.projectIds || []).length || agent.projectIds.map(String).includes(String(projectId)));
     if (!agents.length) return null;
     const { HANDED_OVER, STATUS } = require('../../Agents/manager/findings');

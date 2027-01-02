@@ -2551,7 +2551,7 @@
             "title": "List agent proposals",
             "summary": "Lists the changes agents have proposed and are waiting on a person for, newest first.",
             "description": [
-                "Any signed-in member of the workspace may call it. Reads `status` (`pending` when left out, or `all`, or one status), `bucket`, `agentId` and `limit` from the query. A member sees the proposals of projects they can open, plus ones asked for by their own agents, and owners and admins see every project's. Answers with `data` (the proposals, newest first) and `counts`."
+                "Any signed-in member of the workspace may call it. Reads `status` (`pending` when left out, or `all`, or one status, or several with a comma between them), `bucket`, `agentId` and `limit` from the query. A member sees the proposals of projects they can open, plus ones asked for by their own agents, and owners and admins see every project's. Answers with `data` (the proposals, newest first) and `counts`."
             ],
             "query": [
                 {
@@ -2599,6 +2599,7 @@
                     "waiting": 1,
                     "doneByAi": 0,
                     "declined": 0,
+                    "superseded": 0,
                     "undone": 0,
                     "failed": 0,
                     "primary": 1,

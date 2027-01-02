@@ -70,6 +70,26 @@ describe('agentReplyHtml', () => {
         expect(host.querySelector('img')).toBeNull();
     });
 
+    it('marks the lines of a checklist as boxes, without the brackets', () => {
+        const items = [...render('Before launch:\n\n- [ ] Test the **form**\n- [x] Agree a time\n- [X] Take a backup\n- Plain line').querySelectorAll('li')];
+        expect(items.map((li) => li.getAttribute('data-checked'))).toEqual(['false', 'true', 'true', null]);
+        expect(items.map((li) => li.textContent.trim())).toEqual(['Test the form', 'Agree a time', 'Take a backup', 'Plain line']);
+    });
+
+    it('marks a checklist with empty lines between its steps, and one inside another', () => {
+        const items = [...render('- [ ] First\n\n- [ ] Second\n  - [x] Inner').querySelectorAll('li')];
+        expect(items.map((li) => li.getAttribute('data-checked'))).toEqual(['false', 'false', 'true']);
+    });
+
+    it('leaves brackets alone anywhere else', () => {
+        const host = render('[ ] not a list\n\n- see [ ] here\n- [y] or this\n- [ ]without a space');
+        expect(host.querySelectorAll('[data-checked]')).toHaveLength(0);
+        expect(host.textContent).toContain('[ ] not a list');
+        expect(host.textContent).toContain('see [ ] here');
+        expect(host.textContent).toContain('[y] or this');
+        expect(host.textContent).toContain('[ ]without a space');
+    });
+
     it('lists the distinct page ids a reply cites', () => {
         expect(pageRefIds(`a [page:${VISIBLE}] b [page:${HIDDEN}] c [page:${VISIBLE}]`)).toEqual([VISIBLE, HIDDEN]);
     });
@@ -119,6 +139,30 @@ describe('Comment thread row for an automation comment', () => {
         await flushPromises();
         expect(wrapper.text()).not.toContain('Ghost User');
         expect(wrapper.find('.message_replay').text()).toContain('Comments.an_automation');
+    });
+});
+
+describe('the edited mark on a comment', () => {
+    const MADE = '2026-12-31T10:25:58.610Z';
+    const marked = async (message) => {
+        const wrapper = shallowMount(Comment, {
+            props: { message: { _id: 'm1', type: 'text', message: 'Hello', userId: PERSON, createdAt: MADE, reactions: [], ...message }, showUser: true, showOptions: false },
+        });
+        await flushPromises();
+        return wrapper.text().includes('Comments.edited');
+    };
+
+    it.each([[true], [false]])('shows on a comment changed after it was posted (own comment: %s)', async (sent) => {
+        expect(await marked({ sent, updatedAt: '2026-12-31T10:26:40.000Z' })).toBe(true);
+    });
+
+    it.each([[true], [false]])('does not show on a comment nobody changed (own comment: %s)', async (sent) => {
+        expect(await marked({ sent, updatedAt: MADE })).toBe(false);
+        expect(await marked({ sent, updatedAt: undefined })).toBe(false);
+    });
+
+    it('does not show on an agent comment that was saved twice while it was posted', async () => {
+        expect(await marked({ sent: false, actorType: 'agent', isAgent: true, agentName: 'Maya', updatedAt: '2026-12-31T10:25:58.617Z' })).toBe(false);
     });
 });
 

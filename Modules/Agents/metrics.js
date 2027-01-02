@@ -24,7 +24,7 @@ const QUANTILES = [0.5, 0.95];
 
 const RUN_FAILED = 'failed';
 const TERMINAL = ['done', 'skipped', 'failed', 'stopped'];
-const PROPOSAL_OUTCOMES = ['approved', 'declined', 'undone', 'failed', 'reaped', 'pending'];
+const PROPOSAL_OUTCOMES = ['approved', 'declined', 'undone', 'failed', 'reaped', 'superseded', 'pending'];
 const AUTOMATION_FAILED = 'failed';
 const UNKNOWN = 'unknown';
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
@@ -59,7 +59,7 @@ const durationOf = (row) => {
 const outcomeOf = (proposal) => {
     const { status } = proposal;
     if (status === 'approved' || status === 'edited') return 'approved';
-    if (status === 'declined' || status === 'undone') return status;
+    if (status === 'declined' || status === 'undone' || status === 'superseded') return status;
     if (status === 'failed') return String(proposal.failedReason || '').startsWith(REAPED_PREFIX) ? 'reaped' : 'failed';
     return 'pending';
 };

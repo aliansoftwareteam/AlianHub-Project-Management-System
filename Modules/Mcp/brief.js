@@ -2,6 +2,7 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { oid } = require('../Automations/engine/tools');
 const visibility = require('./visibility');
+const outsideWords = require('../Agents/outsideWords');
 const logger = require('../../Config/loggerConfig');
 const { attentionOf } = require('./taskRows');
 
@@ -104,6 +105,8 @@ const buildBrief = async (ctx, taskId, vis) => {
             data: [{ linkedTasks: String(task._id), deletedStatusKey: { $ne: 1 }, ...seen.pageClause() }, { title: 1, updatedAt: 1 }, { limit: 10 }],
         }, 'find').catch(() => []),
     ]);
+
+    await outsideWords.shownTo(ctx, { taskIds: [task, ...(relatedRows || [])].map((r) => r._id), comments });
 
     const relatedById = new Map((relatedRows || []).map((r) => [String(r._id), r]));
     const acceptance = acceptanceFrom(description);

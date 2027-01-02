@@ -107,6 +107,7 @@ const NEXT = Object.freeze({
     applied: 'A person approved it and it was applied. Read what it made before you go on.',
     appliedInPart: 'A person approved it, but not every change in it went through. Read what is there now before you go on, and tell the person.',
     declined: 'A person declined it, so nothing has changed. Do not file it again and do not try another way; tell the person.',
+    superseded: 'A person asked for another version, so this one is closed and nothing has changed. Do not file it again as it was; `change.words` is what they asked for.',
     undone: 'A person approved it and then undid it, so it is no longer in place. Do not file it again unless the person asks.',
     failed: 'It was approved but did not go through, and it was not tried again. Read what is there now, and tell the person.',
 });
@@ -116,7 +117,7 @@ const stateOf = (status) => {
     const { STATUS } = require('../Agents/proposals');
     return {
         [STATUS.PENDING]: 'waiting', [STATUS.APPLYING]: 'approved', [STATUS.APPROVED]: 'applied', [STATUS.EDITED]: 'applied',
-        [STATUS.DECLINED]: 'declined', [STATUS.UNDONE]: 'undone', [STATUS.FAILED]: 'failed',
+        [STATUS.DECLINED]: 'declined', [STATUS.SUPERSEDED]: 'superseded', [STATUS.UNDONE]: 'undone', [STATUS.FAILED]: 'failed',
     }[status] || 'failed';
 };
 
@@ -133,6 +134,7 @@ const proposalRow = (proposal) => {
         ...(proposal.decidedAt ? { decidedAt: proposal.decidedAt } : {}),
         ...(state === 'applied' ? { changesApplied } : {}),
         ...(state === 'declined' ? { declined: { reason: proposal.declineReason || null, about: DECLINED_ABOUT } } : {}),
+        ...(state === 'superseded' ? { change: { words: proposal.changeWords || null } } : {}),
         next: state === 'applied' && changesApplied < changes ? NEXT.appliedInPart : NEXT[state],
     };
 };
@@ -230,7 +232,8 @@ const TOOLS = [
     {
         name: PROPOSAL,
         action: PROPOSAL,
-        description: 'Shows what became of a change you sent for a person to approve: waiting, approved, applied, declined (with the reason the person typed), undone or failed. '
+        description: 'Shows what became of a change you sent for a person to approve: waiting, approved, applied, declined (with the reason the person typed), '
+            + 'superseded (the person asked for another version, with their words), undone or failed. '
             + 'Give the proposalId the sending call answered. It answers only for a change sent by this same connection. Changes nothing.',
         input: input({ proposalId: ID }, ['proposalId']),
         strict: true,

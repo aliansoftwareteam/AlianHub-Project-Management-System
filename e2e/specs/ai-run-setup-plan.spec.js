@@ -109,7 +109,7 @@ test.describe('a setup plan from a connected AI, approved in part', () => {
             await tick(names.later).uncheck();
             await expect(tickOf(names.kickoff)).not.toBeChecked();
 
-            await row.getByRole('button', { name: /^Approve:/ }).click();
+            await row.locator('[data-test="queue-approve"]').click();
             await expect(row).toHaveCount(0);
 
             await expect.poll(async () => (await findTasksByName(api, projectId, names.logins)).length, { timeout: 30000 }).toBe(1);

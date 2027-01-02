@@ -25,6 +25,8 @@ const isAgentToken = (tokenDoc) => Boolean(tokenDoc && (
     (tokenDoc.agentAccount && tokenDoc.agentAccount.mode)
 ));
 
+const headerRunOf = (req) => (req.headers && req.headers['x-agent-run'] && OBJECT_ID.test(String(req.headers['x-agent-run'])) ? String(req.headers['x-agent-run']) : null);
+
 const viaFromMode = (mode) => (VIA.includes(mode) ? mode : null);
 
 const userAgentAccount = async (userId) => {
@@ -71,7 +73,8 @@ const resolveActor = async (req) => {
             provider: (token.agentAccount && token.agentAccount.provider) || (account && account.provider) || null,
             personName: (account && account.name) || '',
             projectIds: Array.isArray(token.projectIds) ? token.projectIds.map(String) : [],
-            runId: req.headers && req.headers['x-agent-run'] && OBJECT_ID.test(String(req.headers['x-agent-run'])) ? String(req.headers['x-agent-run']) : null,
+            runId: token.runId ? String(token.runId) : headerRunOf(req),
+            ...(token.computerId ? { computerId: String(token.computerId), computerName: token.computerName || '' } : {}),
         };
     }
     return { ...base, kind: ACTOR_HUMAN, viaAccount: 'workspace' };
@@ -104,6 +107,8 @@ const serviceActor = (service, { runId = null, userId = '', traceId = null, work
 const isAgent = (actor) => Boolean(actor && actor.kind === ACTOR_AGENT);
 const isService = (actor) => Boolean(actor && actor.kind === ACTOR_SERVICE);
 
+const onComputer = (actor, label) => (actor.computerName ? `${label} on ${actor.computerName}` : label);
+
 /* How attribution reads everywhere (27c): person, tool, account type. `label` is the audit log's wording.
  * What people read on a task is `shownAs` (./actingAgent), built from the same tool name. */
 const attribution = (actor) => {
@@ -116,7 +121,7 @@ const attribution = (actor) => {
     }
     if (actor.viaAccount === VIA_PERSONAL) {
         return { actorId: actor.userId, actorType: ACTOR_AGENT, agentId: actor.agentId, viaAccount: VIA_PERSONAL,
-                 label: `${actor.personName || 'Member'} via ${toolNameOf(actor)}` };
+                 label: onComputer(actor, `${actor.personName || 'Member'} via ${toolNameOf(actor)}`) };
     }
     return { actorId: actor.agentId || actor.userId, actorType: ACTOR_AGENT, agentId: actor.agentId, viaAccount: actor.viaAccount,
              label: toolNameOf(actor) };

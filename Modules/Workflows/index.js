@@ -82,6 +82,7 @@ const startForAgentRun = (companyId, run, { note } = {}) => store.createRun(comp
  * execute in process swaps one line. Null when the workflow could not be created,
  * which is the caller's signal to fall back to the path it had. */
 const enqueueForAgentRun = async (companyId, run, options) => {
+    if (require('../Agents/runs').onComputer(run)) return null;
     const workflowRun = await startForAgentRun(companyId, run, options);
     if (!workflowRun) return null;
     await queue.dispatch(companyId, workflowRun._id);

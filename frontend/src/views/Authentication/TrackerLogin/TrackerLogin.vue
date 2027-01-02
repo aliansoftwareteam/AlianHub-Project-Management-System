@@ -2,17 +2,18 @@
     <AuthShell :proof="false">
         <div class="av2-auth-card">
             <div class="auth__glyph auth__glyph--brand"><ShellIcon name="time" :size="15" /></div>
-            <h2 class="auth__h">{{ $t('Auth.tracker_title') }}</h2>
-            <p class="auth__p">{{ $t('Auth.tracker_body') }}</p>
-            <p v-if="failed" class="auth__p" role="alert" data-test="tracker-code-error">{{ $t('Auth.tracker_code_failed') }}</p>
+            <h2 class="auth__h">{{ $t(forAgents ? 'Auth.agents_title' : 'Auth.tracker_title') }}</h2>
+            <p class="auth__p">{{ $t(forAgents ? 'Auth.agents_body' : 'Auth.tracker_body') }}</p>
+            <p v-if="failed" class="auth__p" role="alert" data-test="tracker-code-error">{{ $t(forAgents ? 'Auth.agents_code_failed' : 'Auth.tracker_code_failed') }}</p>
             <button type="button" class="ah-btn ah-btn--primary ah-btn--block ah-btn--lg" :disabled="opening" @click="redirect">{{ $t('Auth.tracker_continue') }}</button>
-            <p v-if="notOpened" class="auth__hint" role="status" data-test="tracker-not-opened">{{ $t('Auth.tracker_nothing_happened') }} <router-link :to="{ name: 'Time Tracking', params: { cid: companyId } }" class="auth__field-link">{{ $t('Auth.tracker_download') }}</router-link></p>
+            <p v-if="notOpened && forAgents" class="auth__hint" role="status" data-test="tracker-not-opened">{{ $t('Auth.agents_nothing_happened') }}</p>
+            <p v-else-if="notOpened" class="auth__hint" role="status" data-test="tracker-not-opened">{{ $t('Auth.tracker_nothing_happened') }} <router-link :to="{ name: 'Time Tracking', params: { cid: companyId } }" class="auth__field-link">{{ $t('Auth.tracker_download') }}</router-link></p>
         </div>
     </AuthShell>
 </template>
 
 <script setup>
-import { inject, onBeforeUnmount, ref } from "vue";
+import { computed, inject, onBeforeUnmount, ref } from "vue";
 import { useRoute } from "vue-router";
 import AuthShell from "@/components/templates/AuthShell/AuthShell.vue";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
@@ -24,11 +25,14 @@ defineOptions({ name: "TrackerLoginPage" });
 
 const HANDOFF_WAIT_MS = 2500;
 // A tracker names the link it listens on; one from before AlianHub Tracker 6 names none and listens on myapp.
-const RETURN_SCHEMES = ["alianhub-tracker", "myapp"];
+// AlianHub Agents signs in the same way on its own link.
+const AGENTS_SCHEME = "alianhub-agents";
+const RETURN_SCHEMES = ["alianhub-tracker", "myapp", AGENTS_SCHEME];
 
 const userId = inject("$userId");
 const companyId = inject("$companyId");
 const route = useRoute();
+const forAgents = computed(() => route?.query?.scheme === AGENTS_SCHEME);
 const opening = ref(false);
 const failed = ref(false);
 const notOpened = ref(false);

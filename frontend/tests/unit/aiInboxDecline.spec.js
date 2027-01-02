@@ -39,6 +39,21 @@ const declineCall = () => apiRequest.mock.calls.find(([type, url]) => type === '
 describe('AiInbox decline', () => {
     beforeEach(() => { apiRequest.mockReset(); });
 
+    it('keeps a proposal that was sent back for a change under Declined, with what was asked for', async () => {
+        const sentBack = { ...proposal, status: 'superseded', changeWords: 'Only move two of them.' };
+        apiRequest.mockImplementation((type, url) => Promise.resolve({ data: { status: true, data: url.includes('superseded') ? [sentBack] : [], counts: { declined: 1, superseded: 2 } } }));
+        const wrapper = mount(AiInbox, { global: { plugins: [store], mocks: { $t: (key, params) => (params ? `${key} ${Object.values(params).join(' ')}` : key) } } });
+        await flushPromises();
+        const tab = wrapper.findAll('.ah-tab').find((one) => one.text().startsWith('Ai.declined'));
+        expect(tab.text()).toBe('Ai.declined3');
+        await tab.trigger('click');
+        await flushPromises();
+        expect(wrapper.find('.ai-item .ah-chip').text()).toBe('Ai.status_superseded');
+        await wrapper.find('.ai-item').trigger('click');
+        expect(wrapper.find('[data-test="change-words"]').text()).toBe('Ai.change_asked_for Only move two of them.');
+        expect(wrapper.find('[data-test="decline"]').exists()).toBe(false);
+    });
+
     it('asks for a reason before declining and sends nothing until one is picked', async () => {
         const wrapper = await openDecline();
         const step = wrapper.find('[data-test="decline-reason"]');

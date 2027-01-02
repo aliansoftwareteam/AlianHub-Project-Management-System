@@ -463,6 +463,11 @@ const schema = {
         renewedAt: { type: Date, required: false },
         // Set when the owner was told the token is about to end, so they are told once; a renewal clears it.
         expiryNoticeAt: { type: Date, required: false },
+        // A run pass (Modules/Agents/runPasses.js): refused once this run is no longer open. The PC it was made for names its actions.
+        runId: { type: String, required: false },
+        computerId: { type: String, required: false },
+        computerName: { type: String, required: false },
+        allowedActions: { type: Array, default: undefined, required: false },
     },
     // Per-call audit of token-authenticated API requests
     apiActivityLogs: {
@@ -476,6 +481,10 @@ const schema = {
         statusCode: { type: Number, required: false },
         durationMs: { type: Number, required: false },
         ip: { type: String, required: false },
+        tool: { type: String, required: false },
+        agentId: { type: String, required: false },
+        runId: { type: String, required: false },
+        computerId: { type: String, required: false },
     },
     // Async export jobs — managed by Modules/ExportJobs
     exportJobs: {
@@ -1236,6 +1245,8 @@ const schema = {
         pausedAt: { type: Date, required: false },
         // 'workspace' | 'personal' | 'local'
         account: { type: String, default: 'workspace', required: false },
+        // 'server' | 'computer' - "Runs on my computer": AlianHub Agents on the owner's PC executes its runs (Modules/Agents/runs.js)
+        runsOn: { type: String, default: 'server', required: false },
         model: { type: String, required: false },
         schedule: { type: Object, required: false },
         // How the agent is meant to be started ('mention' for a project Guide). Informational; runs.canStart enforces the rest.
@@ -1249,6 +1260,8 @@ const schema = {
         visibility: { type: String, required: false },
         // { userIds: [], teamIds: [] } when visibility is shared
         sharedWith: { type: Object, required: false },
+        // { [kind]: 'self' | 'ask' | 'never' } (Modules/Agents/actionChoices.js); none = today's rules alone
+        actionChoices: { type: Object, required: false },
         deletedStatusKey: { type: Number, default: 0, required: false },
     },
     agentRuns: {
@@ -1326,6 +1339,31 @@ const schema = {
         slotAt: { type: Date, required: false },
         // { key, title, summary, sections, counts, text, delivered: { inbox, email, comment, page }, shared: { comment, page: { projectId, counts } }, notes }
         report: { type: Object, required: false },
+        // 'computer' on a run the owner's PC executes; the server leaves it queued. The rest is set when a PC takes it.
+        runsOn: { type: String, required: false },
+        computerId: { type: String, required: false },
+        // A team's job: the run is the lead's; helperIds is the team's helpers when the job was made, each given its own pass.
+        teamId: { type: String, required: false },
+        helperIds: { type: [String], default: undefined, required: false },
+        takenAt: { type: Date, required: false },
+        lastSeenAt: { type: Date, required: false },
+        waitReason: { type: String, required: false },
+        resumeAt: { type: Date, required: false },
+        // The lead's final text the PC reported, and the comment it was posted as (posted once).
+        result: { type: String, required: false },
+        commentId: { type: String, required: false },
+        // Since when a call is posting the result; left behind by a server that stopped in between, and then the PC's next report posts it
+        postingAt: { type: Date, required: false },
+        // When the owner was told the PC has been silent for a day, so they are told once.
+        offlineToldAt: { type: Date, required: false },
+        // [{ from: person | agent, agentId, agentName, text, at }] — the person's talk with the job's team, read by the run's owner alone (Agents/computerTalk.js)
+        talk: { type: Array, default: undefined, required: false },
+        // A "Change it" job (Agents/computerChange.js): only this PC may take it; the question it changes, the job that asked, the person's words and what was asked.
+        forComputerId: { type: String, required: false },
+        changeOf: { type: String, required: false },
+        fromRunId: { type: String, required: false },
+        changeWords: { type: String, required: false },
+        changeWas: { type: String, required: false },
     },
     // Modules/Agents/schedules — when an L3 agent runs a report, and as whom
     agentSchedules: {
@@ -1497,6 +1535,8 @@ const schema = {
         name: { type: String, required: true },
         description: { type: String, required: false },
         version: { type: Number, required: true },
+        // 'words' for a skill of words alone, which only an agent on a PC runs (Agents/skills/wordsSkill.js); absent for a full skill.
+        form: { type: String, required: false },
         enabled: { type: Boolean, default: true, required: false },
         inputs: { type: Array, default: [], required: false },
         // [{ reader, as, params }]
@@ -1538,8 +1578,13 @@ const schema = {
         why: { type: String, required: false },
         // [{ action, params, label, reversible }] — every action a registry key
         changes: { type: Array, default: [], required: false },
-        // pending | applying | approved | edited | declined | undone | failed
+        // pending | applying | approved | edited | declined | undone | failed | superseded
         status: { type: String, default: 'pending', required: true },
+        // The PC whose job filed it (Agents/computerQuestions.js), and whether approving it can be undone.
+        computerId: { type: String, required: false },
+        undoable: { type: Boolean, required: false },
+        // "Change it": the person's words sent back to the agent when this version was superseded.
+        changeWords: { type: String, required: false },
         gate: { type: String, required: false },
         priority: { type: String, required: false },
         decidedBy: { type: String, required: false },
@@ -2356,6 +2401,33 @@ const schema = {
         note: { type: String, required: false },
         addedBy: { type: String, required: false },
         addedAt: { type: Date, required: false },
+    },
+    // A PC that runs its owner's agents with AlianHub Agents (Modules/Agents/computers.js). installId is made by the app,
+    // so a restart finds the same record; sessionId is the sign-in it registered under, ended when the PC is removed.
+    agentComputers: {
+        ownerId: { type: String, required: true },
+        name: { type: String, required: true },
+        installId: { type: String, required: true },
+        appVersion: { type: String, required: false },
+        sessionId: { type: String, required: false },
+        lastSeenAt: { type: Date, required: false },
+        removedAt: { type: Date, required: false },
+        removedBy: { type: String, required: false },
+        // { [agentId]: true | false }, this PC's own switch; unset is on for the owner's agents, off for shared ones
+        agentSwitches: { type: Object, required: false },
+    },
+    // A lead and one to five helpers that work one job together on their owner's PC (Modules/Agents/teams.js).
+    agentTeams: {
+        ownerId: { type: String, required: true },
+        name: { type: String, required: true },
+        leadId: { type: String, required: true },
+        helperIds: { type: [String], default: undefined, required: true },
+        folderName: { type: String, required: false },
+        // What the team is for, up to 500 characters; optional
+        description: { type: String, required: false },
+        // 'owner' in v1: only the person who made it sees and uses it
+        visibility: { type: String, default: 'owner', required: false },
+        deletedAt: { type: Date, required: false },
     },
     // An outside agent delegated a task (Modules/AgentSessions, EXTERNAL_AGENT_SESSIONS). state is offered, active,
     // completed, failed, revoked or unresponsive; the handle is stored only as a hash and dies with the offer.
