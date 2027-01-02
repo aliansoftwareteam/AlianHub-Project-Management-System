@@ -1,9 +1,10 @@
 const roundImage = require("./roundImage")
 const { APIURL } = require('../../../Config/config');
+const { productName } = require('../../../Config/brand');
 const { currentLayout } = require('../../../common-storage/s3Layout');
 
 const publicAsset = (name) => currentLayout().publicUrl(`public_assets/${name}`);
-const { textHtml, commentHtml, messageHtml, cssColor, imageSrc } = require('../emailText');
+const { escapeHtml, textHtml, commentHtml, messageHtml, cssColor, imageSrc } = require('../emailText');
 const imageUrl = APIURL + "api/v1/getlogo?key=logo&type=emailTemplateLogo" || 'https://firebasestorage.googleapis.com/v0/b/alianerphubdev.appspot.com/o/beta_logo.png?alt=media&token=7f601008-28eb-4fd9-a62a-3ef577fa4bd0';
 exports.titleAndValueWithText = (key = "", value = "") => {
     return (
@@ -181,7 +182,7 @@ exports.notificationCommonTemplate = (message) => {
       <head>
         <meta charset="utf-8">
         <meta http-equiv="x-ua-compatible" content="ie=edge">
-        <title>Alian - hub</title>
+        <title>${escapeHtml(productName())}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style type="text/css">
             @media screen {
@@ -268,7 +269,7 @@ exports.notificationCommonTemplate = (message) => {
                                                 <a href="#" target="_blank" style="text-size-adjust:100%;-ms-text-size-adjust:100%;-moz-text-size-adjust:100%;-webkit-text-size-adjust:100%;text-decoration:none;text-decoration: none; margin: 0; color: #69CC15;">
                                                 <span style="text-size-adjust:100%;-ms-text-size-adjust:100%;-moz-text-size-adjust:100%;-webkit-text-size-adjust:100%;margin: 0; text-decoration: none;font-size: 16px;line-height: 22.4px; color: #6E7796;">
                                                     <!-- ===== LOGO ===== -->
-                                                    © ${new Date().getFullYear()} Alianhub
+                                                    © ${new Date().getFullYear()} ${escapeHtml(productName())}
                                                     <!-- ===== LOGO ===== -->
                                                 </span>
                                                 </a>

@@ -14,7 +14,7 @@ vi.mock('vuex', () => ({
         commit: vi.fn()
     })
 }));
-vi.mock('@/store', () => ({ default: { getters: {}, dispatch: vi.fn(() => Promise.resolve()), commit: vi.fn() } }));
+vi.mock('@/store', () => ({ default: { getters: {}, dispatch: vi.fn(() => Promise.resolve()), commit: vi.fn(), watch: vi.fn() } }));
 vi.mock('@/composable/index', () => ({
     languageTranslateHelper: () => ({ selectedLanguageCode: { value: 'en' }, changeLanguage: vi.fn(() => Promise.resolve({})) }),
     useCustomComposable: () => ({ setTitle: vi.fn() })

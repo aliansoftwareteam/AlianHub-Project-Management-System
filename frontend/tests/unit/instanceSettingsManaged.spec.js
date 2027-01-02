@@ -15,6 +15,7 @@ vi.mock('@/views/Settings/Instance/useInstanceApi', () => ({
 }));
 vi.mock('@/views/Settings/Instance/restartInstance', () => ({ restartAndWait }));
 vi.mock('@/views/Settings/Instance/InstanceAgents.vue', () => ({ default: { name: 'InstanceAgents', render: () => null } }));
+vi.mock('@/views/Settings/Instance/InstanceBranding.vue', () => ({ default: { name: 'InstanceBranding', render: () => null } }));
 
 import InstanceSettings from '@/views/Settings/Instance/InstanceSettings.vue';
 import { publicConfig } from '@/config/publicConfig';
@@ -82,6 +83,12 @@ describe('instance settings on a hosted instance', () => {
         expect(tab(wrapper, 'calling')).toBeDefined();
         expect(wrapper.text()).not.toContain('WEBURL');
         expect(wrapper.find('label[for="f-APP_NAME"]').attributes('title')).toBeUndefined();
+    });
+
+    it('offers no logo and icon, which only a self-hosted instance has a folder for', async () => {
+        expect((await open()).findComponent({ name: 'InstanceBranding' }).exists()).toBe(false);
+        publicConfig.hosting = { mode: 'self', portalUrl: '' };
+        expect((await open()).findComponent({ name: 'InstanceBranding' }).exists()).toBe(true);
     });
 
     it('offers the scheduler time zone as a list, not free text', async () => {

@@ -1,4 +1,5 @@
 const config = require('../../../Config/config');
+const { productName } = require('../../../Config/brand');
 const { Notification_key: { DOC_MENTION, DOC_SHARED }, TemplateType } = require('../../../Config/notificationKey');
 const { formatNotificationDate } = require('../../../utils/dateHelpers');
 const { subjectText, urlSegment } = require('../../Template/emailText');
@@ -41,7 +42,7 @@ const docMentionEmail = ({ notification = {} }) => {
         action_url: docLink(notification.companyId, pageId),
         action_label: OPEN_DOC,
     });
-    return { subject: subjectText(`${config.APP_NAME} - ${headline}`), html };
+    return { subject: subjectText(`${productName()} - ${headline}`), html };
 };
 
 module.exports = { isDocMention, docMentionEmail, docLink };

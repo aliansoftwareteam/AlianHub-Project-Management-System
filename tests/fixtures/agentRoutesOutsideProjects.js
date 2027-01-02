@@ -50,7 +50,7 @@ const OUTSIDE_EVERY_PROJECT = {
         'POST /api/v2/setup/complete', 'POST /api/v2/auth/platform-login', 'POST /api/v2/auth/activation/verify', 'POST /api/v2/auth/activate', 'POST /api/v1/email-in/:token', 'POST /api/v1/slack/command/:companyId', 'POST /form/:token', 'POST /share/:token', 'POST /share/:token/intake',
     ],
     'is answered by the instance owner\'s guard or key, which takes no token': [
-        'POST /api/v2/instance/audit/:companyId/redact-person', 'POST /api/v2/instance/backups', 'POST /api/v2/instance/backups/:name/restore',
+        'POST /api/v2/instance/audit/:companyId/redact-person', 'POST /api/v2/instance/backups', 'POST /api/v2/instance/backups/:name/restore', 'POST /api/v2/instance/branding/:slot',
         'POST /api/v2/instance/instruction-patterns', 'POST /api/v2/instance/knowledge/:companyId/erase/document', 'POST /api/v2/instance/knowledge/:companyId/erase/person',
         'POST /api/v2/instance/knowledge/:companyId/exclusions/:exclusionId/remove', 'POST /api/v2/instance/knowledge/:companyId/reembed',
         'POST /api/v2/instance/knowledge/:companyId/reindex', 'POST /api/v2/instance/knowledge/:companyId/reindex/cancel', 'POST /api/v2/instance/knowledge/:companyId/retry-files',

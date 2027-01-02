@@ -5,6 +5,7 @@ const comments = require('./comments')
 const updates = require("./updates")
 const { Notification_key, TemplateType } = require("../../../Config/notificationKey");
 const { APIURL } = require('../../../Config/config');
+const { productName } = require('../../../Config/brand');
 const { currentLayout } = require('../../../common-storage/s3Layout');
 
 const publicAsset = (name) => currentLayout().publicUrl(`public_assets/${name}`);
@@ -15,7 +16,7 @@ exports.renderHTML = ({ templateHeader = { title: "", description: [] }, templat
   <head>
     <meta charset="utf-8">
     <meta http-equiv="x-ua-compatible" content="ie=edge">
-    <title>Alian - hub</title>
+    <title>${escapeHtml(productName())}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style type="text/css">
         @media screen {
@@ -142,7 +143,7 @@ exports.renderHTML = ({ templateHeader = { title: "", description: [] }, templat
                                   <a href="#" target="_blank" style="text-size-adjust:100%;-ms-text-size-adjust:100%;-moz-text-size-adjust:100%;-webkit-text-size-adjust:100%;text-decoration:none;text-decoration: none; margin: 0; color: #69CC15;pointer-events: none;">
                                     <span style="text-size-adjust:100%;-ms-text-size-adjust:100%;-moz-text-size-adjust:100%;-webkit-text-size-adjust:100%;margin: 0; text-decoration: none;font-size: 16px;line-height: 22.4px; color: #6E7796;">
                                       <!-- ===== LOGO ===== -->
-                                      © ${new Date().getFullYear()} Alianhub
+                                      © ${new Date().getFullYear()} ${escapeHtml(productName())}
                                       <!-- ===== LOGO ===== -->
                                     </span>
                                   </a>

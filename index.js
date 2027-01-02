@@ -271,4 +271,5 @@ async function applySavedSettings() {
     require('./Modules/Agents/engine/timeouts').applyServerTimeouts(server);
     require('./Modules/Instance/restart').attach(server);
     initSocket(server);
+    require('./Config/brandImages').syncWithBucket().catch((error) => console.error(`instance pictures: not read from the bucket, ${error.message}`));
 })();

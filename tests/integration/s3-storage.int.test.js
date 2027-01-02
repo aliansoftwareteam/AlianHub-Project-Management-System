@@ -2,6 +2,9 @@
  * scenarios run against an in-memory bucket in tests/storage-usage-counter.test.js. Skipped where no
  * S3_TEST_ENDPOINT is set, so a laptop without MinIO still runs the rest of the suite. */
 const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const sdk = require('@aws-sdk/client-s3');
 const { scenarios, settle, COMPANY } = require('../fixtures/s3Scenarios');
 const { createUsageStore } = require('../fixtures/fakeS3');
@@ -10,6 +13,7 @@ const { layoutOf } = require('../../common-storage/s3Layout');
 const { buildS3Client, resetS3Client } = require('../../common-storage/s3Client');
 const { storeOf } = require('../../common-storage/s3Store');
 const { usageOf } = require('../../common-storage/storageUsage');
+const brandImages = require('../../Config/brandImages');
 
 const ENDPOINT = process.env.S3_TEST_ENDPOINT;
 const ACCESS_KEY = process.env.S3_TEST_ACCESS_KEY || 'minioadmin';
@@ -63,6 +67,22 @@ withMinio('object storage on a real S3 server', () => {
         const tampered = new URL(url);
         tampered.pathname = tampered.pathname.replace(`${COMPANY}/`, '6731b7c2a1b2c3d4e5f60719/');
         expect((await fetch(tampered)).status).toBe(403);
+    });
+
+    it('gives a server with an empty folder the instance logo back', async () => {
+        const ctx = world();
+        const folders = [0, 1].map(() => fs.mkdtempSync(path.join(os.tmpdir(), 'ah-brand-it-')));
+        const [old, moved] = folders.map((folder) => brandImages.inFolder(folder, () => brandImages.inBucket(ctx.store)));
+        try {
+            await old.save([['logo.png', Buffer.from('logo bytes')], ['og-image.png', Buffer.from('preview bytes')]]);
+            await moved.syncWithBucket();
+            expect(['logo.png', 'og-image.png'].map((name) => fs.readFileSync(moved.find(name), 'utf8'))).toEqual(['logo bytes', 'preview bytes']);
+
+            await old.remove('logo');
+            expect(await ctx.store.measure('public')).toEqual({ bytes: 0, objects: 0 });
+        } finally {
+            folders.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true }));
+        }
     });
 
     describe('a key rotated mid-run', () => {

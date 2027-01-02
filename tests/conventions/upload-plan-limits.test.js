@@ -20,6 +20,9 @@ const PARSE_ONLY = new Set([
     'Modules/Company/routes.js',
 ]);
 
+/* The instance's own logo and icon belong to no workspace, so no plan counts them. */
+const NO_WORKSPACE = new Set(['Modules/Instance/branding.js']);
+
 const CHECKED = /\buploadRefusal\b|\bassertUploadAllowed\b|\bputLocalFile\b|\brequirePlanRoom\b/;
 const MULTER = /require\(['"](?:multer|[./]*utils\/contextMulter)['"]\)/;
 
@@ -40,7 +43,7 @@ describe('uploads and the plan limits', () => {
     const sources = [...walk('Modules'), ...walk('common-storage')];
 
     it('every module that takes a multipart upload stores it only through a plan check', () => {
-        const unchecked = sources.filter((rel) => MULTER.test(read(rel)) && !PARSE_ONLY.has(rel) && !CHECKED.test(read(rel)));
+        const unchecked = sources.filter((rel) => MULTER.test(read(rel)) && !PARSE_ONLY.has(rel) && !NO_WORKSPACE.has(rel) && !CHECKED.test(read(rel)));
         expect(unchecked).toEqual([]);
     });
 
