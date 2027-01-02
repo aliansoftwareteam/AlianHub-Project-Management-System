@@ -258,3 +258,33 @@ describe('the scheduler honours "ends after N"', () => {
         expect(definitions()[0]).toMatchObject({ enabled: false });
     });
 });
+
+describe('the scheduler honours "ends on a date"', () => {
+    const seedDaily = (nextRunAt) => mockDb.seed(SCHEMA_TYPE.RECURRING_TASKS, {
+        _id: new mongoose.Types.ObjectId(),
+        name: 'Report', freq: 'daily', interval: 1, enabled: true, deletedStatusKey: 0, runCount: 0,
+        until: new Date('2026-10-03T00:00:00.000Z'),
+        nextRunAt, missedPolicy: 'create', templateSnapshot: { TaskName: 'Report' }, ProjectID: oid(),
+    });
+
+    it('creates the run on the end day, then stops', async () => {
+        seedDaily(new Date('2026-10-02T09:00:00'));
+        mockCreate.mockImplementation(async () => ({ status: true, id: oid() }));
+
+        await helper.processDueForCompany(C, new Date('2026-10-02T09:15:00'));
+        expect(definitions()[0]).toMatchObject({ runCount: 1, enabled: true, nextRunAt: new Date('2026-10-03T09:00:00') });
+
+        await helper.processDueForCompany(C, new Date('2026-10-03T09:15:00'));
+        expect(mockCreate).toHaveBeenCalledTimes(2);
+        expect(definitions()[0]).toMatchObject({ runCount: 2, enabled: false });
+    });
+
+    it('creates nothing once the end day is over', async () => {
+        seedDaily(new Date('2026-10-03T09:00:00'));
+
+        await helper.processDueForCompany(C, new Date('2026-10-04T00:15:00'));
+
+        expect(mockCreate).not.toHaveBeenCalled();
+        expect(definitions()[0]).toMatchObject({ enabled: false });
+    });
+});

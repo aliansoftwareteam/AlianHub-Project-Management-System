@@ -178,7 +178,7 @@ A task can come back on a schedule. Each time, a copy of the task is created.
 2. Choose **Repeats**: **Daily**, **Weekly** or **Monthly**.
 3. Set **Every** how many days, weeks or months.
 4. For weekly, pick the days under **Repeat on**. For monthly, pick the **Day of the month**.
-5. Choose when it **Ends**: **Never**, **On** a date, or **After** a number of occurrences.
+5. Choose when it **Ends**: **Never**, **On** a date (that day included), or **After** a number of occurrences.
 6. Choose what happens **When the last one is still open**.
 7. Select **Save repeat**. The next dates show under the settings.
 
