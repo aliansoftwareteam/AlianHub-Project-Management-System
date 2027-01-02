@@ -205,7 +205,7 @@ function htmlToBlocks(html) {
             blocks.push({ type: 'quote', data: { text: quote[1] } });
             return;
         }
-        const text = chunk.startsWith('<') ? chunk.replace(/^<p[^>]*>/i, '').replace(/<\/p>$/i, '') : escapeHtml(chunk);
+        const text = /<\/?[a-z]/i.test(chunk) ? chunk.replace(/^<p[^>]*>/i, '').replace(/<\/p>$/i, '') : escapeHtml(chunk);
         if (stripTags(text)) {
             blocks.push({ type: 'paragraph', data: { text } });
         }
@@ -362,6 +362,8 @@ module.exports = {
     EDITOR_VERSION,
     AI_ACTIONS,
     CALLOUT_TONES,
+    listItemContent,
+    listItemChildren,
     TASK_LIST_STATUS_TYPES,
     TASK_TOKEN_PATTERN,
     taskToken,

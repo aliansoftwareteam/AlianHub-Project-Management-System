@@ -303,7 +303,7 @@ const taskRow = (task, when) => ({
 const projectRow = (p) => ({ id: `project:${p._id}`, kind: 'project', icon: 'projects', title: p.ProjectName, sub: t('Header.Projects'), age: relativeAge(p.updatedAt, t), to: projectPath(cid.value, p) });
 const pageRow = (p, place = '') => ({
     id: `page:${p._id}`, kind: 'page', icon: 'docs', title: p.title || t('Docs.untitled'),
-    sub: place || projectName(p.ProjectID) || t('Palette.docs_company'), age: relativeAge(p.updatedAt, t),
+    sub: [place || projectName(p.ProjectID) || t('Palette.docs_company'), p.excerpt].filter(Boolean).join(' · '), age: relativeAge(p.updatedAt, t),
     to: docRoute(cid.value, p._id),
 });
 const commentRow = (c) => ({
@@ -449,7 +449,7 @@ const search = debounce(() => {
     const value = query.value.trim();
     if (value.length < 2 || !canSearchRecords.value) { records.value = EMPTY_RECORDS(); searching.value = false; return; }
     searching.value = true;
-    return apiRequest('post', env.GLOBAL_SEARCH, { query: value }).then((res) => {
+    return apiRequest('post', env.GLOBAL_SEARCH, { query: value, docText: true }).then((res) => {
         if (res?.data?.status && query.value.trim() === value) {
             const d = res.data.data || {};
             records.value = { tasks: d.tasks || [], projects: d.projects || [], pages: d.pages || [], comments: d.comments || [] };

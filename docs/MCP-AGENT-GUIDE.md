@@ -97,7 +97,7 @@ Taking it back works at each level and takes effect on the app's next call: an o
 | `subtask.create` | `tasks:write` | At once. A subtask under a task | Three levels deep at most |
 | `timelog.start` | `time:write` | At once. Starts your timer on a task | Your own time only |
 | `timelog.stop` | `time:write` | At once. Stops the running timer and writes the entry | Your own time only |
-| `docs.read` | `docs:read` | Reads. A doc linked from a task, by page id | Text up to 40000 characters |
+| `docs.read` | `docs:read` | Reads. A doc linked from a task as Markdown, by page id | Text up to 40000 characters; `cut` says there is more |
 
 ### Performance numbers, `AGENT_PERFORMANCE_READ` (1 tool)
 
@@ -115,10 +115,10 @@ Taking it back works at each level and takes effect on the app's next call: an o
 | `statuses.list` | `projects:read` | Reads. A project's statuses in board order | Needs `projectId` |
 | `views.list` | `projects:read` | Reads. A project's saved views: the shared ones and your own private ones, with kind, grouping, sorting, filters and a link | Needs `projectId` |
 | `comments.list` | `tasks:read` | Reads. A task's comments, newest first | Needs `taskId` |
-| `pages.search` | `docs:read` | Reads. Docs you can open, by title | `query`, `projectId`, `limit` |
-| `page.get` | `docs:read` | Reads. One doc with its full text | Text up to 40000 characters |
+| `pages.search` | `docs:read` | Reads. Docs you can open, by words in the title or the text | `query`, `projectId`, `limit` |
+| `page.get` | `docs:read` | Reads. One doc with its full text as Markdown | Text up to 40000 characters; `cut` says there is more |
 | `page.versions.list` | `docs:read` | Reads. A doc's saved versions, newest first, with who saved each and when. A version kept while the doc was private is listed for its author alone | Needs `pageId`; `limit` |
-| `page.version.get` | `docs:read` | Reads. One saved version of a doc with its full text. Putting a version back is the person's to do in AlianHub | Needs `pageId`, `versionId`; text up to 40000 characters |
+| `page.version.get` | `docs:read` | Reads. One saved version of a doc with its full text as Markdown. Putting a version back is the person's to do in AlianHub | Needs `pageId`, `versionId`; text up to 40000 characters, `cut` says there is more |
 | `timesheet.read` | `time:read` | Reads. Time entries, yours by default; another person's only where the timesheet screens show them to you | `userId`, `from`, `to`, `projectId`, `limit` |
 | `comment.create` | `tasks:write` | At once. A comment on a task, stored as plain text; with `replyTo`, a reply in the thread of that comment on the same task | Needs `taskId`, `text` |
 | `timelog.create` | `time:write` | At once. A finished time entry of your own. A day in an approved timesheet period is refused | Needs `taskId`, `minutes` |

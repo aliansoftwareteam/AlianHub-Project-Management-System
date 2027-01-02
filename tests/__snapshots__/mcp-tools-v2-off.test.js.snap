@@ -358,7 +358,7 @@ exports[`MCP_TOOLS_V2 off keeps today's tools and result shapes lists the same t
     "name": "timelog.stop",
   },
   {
-    "description": "Shows a doc linked from a task, given its id. Changes nothing.",
+    "description": "Shows a doc linked from a task as Markdown, given its id. When cut is true the doc goes on after the text shown. Changes nothing.",
     "inputSchema": {
       "properties": {
         "pageId": {

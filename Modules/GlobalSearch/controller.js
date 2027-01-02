@@ -5,7 +5,7 @@ const logger = require("../../Config/loggerConfig");
 const { escapeRegex } = require("../../utils/escapeRegex");
 const { getRoleType, isPrivileged } = require("../../Config/permissionGuard");
 const { visibleProjectIds } = require("../Agents/scope");
-const { pageReachFilter } = require("../Pages/helpers/pageRules");
+const { pageReachFilter, pageTitleMatch, pageTextMatch, excerptOf } = require("../Pages/helpers/pageRules");
 const { validateSearchInput, truncate, RESULT_LIMIT_PER_TYPE } = require('./helpers/searchRules');
 const { hiddenSprintIds } = require('../Sprints/helpers/sprintVisibility');
 const { keepTaskListProjectIds } = require('../Tasks/helpers/taskListProjects');
@@ -35,6 +35,27 @@ const onVisibleTasks = async (companyId, uid, comments, projectIds, sprintClause
         .map((comment) => ({ comment, task: comment.taskId ? visible.get(String(comment.taskId)) : null }));
 };
 
+/* Docs named by the query first, then with `inText` those that only mention it, with the words around the mention. */
+const findPages = async (companyId, uid, projectIds, query, inText) => {
+    const find = (match, fields) => MongoDbCrudOpration(companyId, {
+        type: SCHEMA_TYPE.PAGES,
+        data: [
+            { deletedStatusKey: { $ne: 1 }, ...match, ...pageReachFilter({ uid, projectIds }) },
+            `title ProjectID updatedBy updatedAt${fields}`,
+            { limit: RESULT_LIMIT_PER_TYPE, sort: { updatedAt: -1 } },
+        ],
+    }, 'find').catch((error) => {
+        logger.error(`ERROR searching docs: ${error.message}`);
+        return [];
+    });
+    const [named, mentioned] = await Promise.all([find(pageTitleMatch(query), ''), inText ? find(pageTextMatch(query), ' content.html') : []]);
+    const seen = new Set((named || []).map((page) => String(page._id)));
+    return [
+        ...(named || []).map((page) => ({ page, excerpt: '' })),
+        ...(mentioned || []).filter((page) => !seen.has(String(page._id))).map((page) => ({ page, excerpt: excerptOf(page.content && page.content.html, query) })),
+    ].slice(0, RESULT_LIMIT_PER_TYPE);
+};
+
 /* `otherLists` counts the lists the task was added to that this caller can open: the ones the
  * viewer read names. The entries themselves stay out of the row. */
 const toTaskRow = (task, lists) => {
@@ -56,12 +77,12 @@ const toTaskRow = (task, lists) => {
     };
 };
 
-/* POST /api/v2/search  body: { query } */
+/* POST /api/v2/search  body: { query, docText }. `docText` also reads the text of docs, which the task pickers that ask here do without. */
 exports.globalSearch = async (req, res) => {
     try {
         const companyId = req.headers['companyid'] || '';
         const uid = String(req.uid || '');
-        const { query } = req.body || {};
+        const { query, docText } = req.body || {};
         const check = validateSearchInput({ companyId, query });
         if (!check.valid) {
             return res.send({ status: false, statusText: check.reason });
@@ -105,18 +126,7 @@ exports.globalSearch = async (req, res) => {
                     { limit: RESULT_LIMIT_PER_TYPE, sort: { createdAt: -1 } },
                 ],
             }, 'find'),
-            MongoDbCrudOpration(companyId, {
-                type: SCHEMA_TYPE.PAGES,
-                data: [
-                    {
-                        deletedStatusKey: { $ne: 1 },
-                        title: rx,
-                        ...pageReachFilter({ uid, projectIds }),
-                    },
-                    'title ProjectID updatedBy updatedAt',
-                    { limit: RESULT_LIMIT_PER_TYPE, sort: { updatedAt: -1 } },
-                ],
-            }, 'find').catch(() => []),
+            findPages(companyId, uid, projectIds, query, docText === true),
         ]);
         const visibleComments = await onVisibleTasks(companyId, uid, comments || [], taskProjectIds, sprintClause);
         const taskLists = await listsForViewerOf(companyId, uid, tasks || []);
@@ -170,12 +180,13 @@ exports.globalSearch = async (req, res) => {
                     taskKey: task ? task.TaskKey : undefined,
                     taskName: task ? task.TaskName : undefined,
                 })),
-                pages: (pages || []).map((page) => ({
+                pages: pages.map(({ page, excerpt }) => ({
                     _id: page._id,
                     title: page.title,
                     ProjectID: page.ProjectID,
                     updatedBy: page.updatedBy,
                     updatedAt: page.updatedAt,
+                    excerpt,
                 })),
             },
         });

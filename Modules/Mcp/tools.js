@@ -6,7 +6,7 @@ const actions = require('../Agents/actions');
 const { oid } = require('../Automations/engine/tools');
 const { escapeRegex } = require('../../utils/escapeRegex');
 const { buildBrief } = require('./brief');
-const { PAGE_TEXT_MAX, pageText } = require('./pageText');
+const { shownText } = require('./pageText');
 const { hasScope } = require('../ApiTokens/helpers/apiTokenRules');
 const performanceRead = require('../Agents/performanceRead');
 const scopes = require('./scopes');
@@ -229,7 +229,7 @@ const TOOLS = [
     {
         name: 'docs.read',
         action: 'docs.read',
-        description: 'Shows a doc linked from a task, given its id. Changes nothing.',
+        description: 'Shows a doc linked from a task as Markdown, given its id. When cut is true the doc goes on after the text shown. Changes nothing.',
         input: { type: 'object', properties: { pageId: { type: 'string' } }, required: ['pageId'] },
         visibility: 'filtered',
         run: async (ctx, args, vis) => {
@@ -243,7 +243,7 @@ const TOOLS = [
                 pageId: String(page._id),
                 title: page.title || '',
                 updatedAt: page.updatedAt || null,
-                text: str(pageText(page), PAGE_TEXT_MAX),
+                ...shownText(page),
             };
             return v2.enabled() ? { ...(await names.forPage(ctx, page)), ...out } : out;
         },

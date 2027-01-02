@@ -8,6 +8,7 @@ jest.mock('../utils/commonFunctions', () => ({ removeCache: jest.fn() }));
 jest.mock('../event/socketEventEmitter', () => ({ emit: jest.fn() }));
 
 const { myCache } = require('../Config/config');
+const { SCHEMA_TYPE } = require('../Config/schemaType');
 const { visibleProjectIds } = require('../Modules/Agents/scope');
 const { globalSearch } = require('../Modules/GlobalSearch/controller');
 const { resolveVisits } = require('../Modules/RecentVisits/helpers/resolveVisits');
@@ -25,6 +26,12 @@ const EVERYONE_REACHES = {
     editor: ['shared', 'company', 'namedEdit'],
 };
 
+const searched = async (uid, query) => {
+    const res = { status: () => res, send: (body) => { res.body = body; return res; } };
+    await globalSearch({ headers: { companyid: C }, uid, body: { query, docText: true } }, res);
+    return res.body.data.pages;
+};
+
 beforeEach(() => {
     myCache.flushAll();
     mockDb = fakeMongo.create();
@@ -33,12 +40,14 @@ beforeEach(() => {
 
 describe('the page readers agree on who reaches a page: search, recents and favourites', () => {
     it('search finds the docs a person can open', async () => {
-        const found = await world.askEveryone(async (uid) => {
-            const res = { status: () => res, send: (body) => { res.body = body; return res; } };
-            await globalSearch({ headers: { companyid: C }, uid, body: { query: 'atlas' } }, res);
-            return res.body.data.pages;
-        });
+        expect(await world.askEveryone((uid) => searched(uid, 'atlas'))).toEqual(EVERYONE_REACHES);
+    });
+
+    it('search finds by its text only a doc a person can open, one shared with them by name included', async () => {
+        mockDb.store[SCHEMA_TYPE.PAGES].forEach((page) => { page.content = { html: '<p>The <b>zebra</b> crossing</p>' }; });
+        const found = await world.askEveryone((uid) => searched(uid, 'zebra crossing'));
         expect(found).toEqual(EVERYONE_REACHES);
+        expect(await searched(world.PEOPLE.viewer, 'zebra crossing')).toContainEqual(expect.objectContaining({ _id: PAGES.namedView, excerpt: 'The zebra crossing' }));
     });
 
     it('recent visits keep the docs a person can still open', async () => {

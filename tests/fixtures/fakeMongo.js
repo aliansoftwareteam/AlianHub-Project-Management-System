@@ -52,6 +52,18 @@ const exprHolds = (doc, expr) => {
     throw new Error(`fakeMongo: unsupported $expr operator ${op}`);
 };
 
+/* As MongoDB reads a pattern: `\s` holds no Unicode space, one over 16 KB is refused, and `words|markup(*SKIP)(*F)` is the
+ * words, but not inside the markup. JavaScript has no such verb, so the markup is matched as well, marked by an empty last
+ * group, and passed over. */
+const REGEX_MAX_BYTES = 16384;
+const ASCII_SPACE = ' \\t\\n\\v\\f\\r';
+const regexMatches = (written, flags, value) => {
+    if (Buffer.byteLength(written) > REGEX_MAX_BYTES) throw new Error('fakeMongo: Regular expression is too large');
+    const source = written.replace(/(\[[^\]]*)?\\s/g, (_, inClass) => (inClass ? `${inClass}${ASCII_SPACE}` : `[${ASCII_SPACE}]`));
+    if (!source.endsWith('(*SKIP)(*F)')) return new RegExp(source, flags).test(value);
+    return [...value.matchAll(new RegExp(source.replace('(*SKIP)(*F)', '()'), `${flags}g`))].some((match) => match[match.length - 1] === undefined);
+};
+
 const matches = (doc, filter = {}, textFields) => Object.entries(filter).every(([key, cond]) => {
     if (key === '$expr') return exprHolds(doc, cond);
     if (key === '$or') return cond.some((f) => matches(doc, f, textFields));
@@ -77,7 +89,7 @@ const matches = (doc, filter = {}, textFields) => Object.entries(filter).every((
             if (op === '$size') return Array.isArray(value) && value.length === arg;
             if (op === '$elemMatch') return Array.isArray(raw) && raw.some((item) => (isOperatorObject(arg) && !['$and', '$or', '$nor'].some((k) => k in arg) ? matches({ it: item }, { it: arg }) : matches(item, arg, textFields)));
             if (op === '$type') return TYPE_CHECKS[arg] ? TYPE_CHECKS[arg](raw) : typeof value === arg;
-            if (op === '$regex') return new RegExp(arg, cond.$options || '').test(String(value));
+            if (op === '$regex') return regexMatches(arg, cond.$options || '', String(value));
             if (op === '$options') return true;
             throw new Error(`fakeMongo: unsupported operator ${op}`);
         });

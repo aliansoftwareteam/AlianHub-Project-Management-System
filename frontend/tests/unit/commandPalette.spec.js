@@ -762,7 +762,8 @@ describe('docs in the search results', () => {
         { _id: 'd1', title: 'Budget project doc', ProjectID: 'p1', updatedAt: twoDaysAgo },
         { _id: 'd2', title: 'Budget workspace doc', ProjectID: null, updatedAt: twoDaysAgo },
         { _id: 'd3', title: 'Budget wiki page', ProjectID: 'p1', isWiki: true, updatedAt: twoDaysAgo },
-        { _id: 'd4', title: 'Budget private doc', ProjectID: 'p2', updatedAt: twoDaysAgo },
+        { _id: 'd4', title: 'Budget private doc', ProjectID: 'p2', updatedAt: twoDaysAgo, excerpt: '' },
+        { _id: 'd5', title: 'Minutes', ProjectID: 'p1', updatedAt: twoDaysAgo, excerpt: '…agreed the budget for May' },
     ];
     const projects = [{ _id: 'p1', ProjectName: 'Budget ops' }, { _id: 'p2', ProjectName: 'Board only', isPrivateSpace: true, AssigneeUserId: ['user-1'] }];
     const docRow = (wrapper, title) => options(wrapper).find((o) => o.attributes('data-kind') === 'page' && o.text().includes(title));
@@ -786,6 +787,13 @@ describe('docs in the search results', () => {
         await docRow(wrapper, title).trigger('click');
         expect(router.push).toHaveBeenLastCalledWith({ name: 'PageEditor', params: { cid: 'company-1', pageId } });
         expect(wrapper.emitted('close')).toBeTruthy();
+    });
+
+    it('shows the words around the match for a doc found by its text', async () => {
+        const wrapper = await searched();
+        expect(apiRequest).toHaveBeenCalledWith('post', '/api/v2/search', { query: 'budget', docText: true });
+        expect(docRow(wrapper, 'Minutes').find('.pal__sub').text()).toBe('Budget ops · …agreed the budget for May');
+        expect(docRow(wrapper, 'Budget private doc').find('.pal__sub').text()).toBe('Board only');
     });
 
     it('copies and opens in a new tab the doc itself, not the Docs hub', async () => {
