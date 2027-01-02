@@ -1,16 +1,9 @@
-const fs = require('fs');
-const path = require('path');
 const { APIURL } = require('../../Config/config');
+const { productName } = require('../../Config/brand');
 const { escapeHtml, textHtml, subjectText } = require('./emailText');
-const filePath = path.join(__dirname, '../../brandSettings.json');
 
 module.exports = function (link, minutes = 15) {
-    let brandSettings = null;
-    if (fs.existsSync(filePath)) {
-        const fileContent = fs.readFileSync(filePath, 'utf-8');
-        brandSettings = fileContent ? JSON.parse(fileContent) : null;
-    }
-    const brandName = (brandSettings && brandSettings.productName) || process.env.APP_NAME || 'Alian Hub';
+    const brandName = productName();
     const logo = `${APIURL}api/v1/getlogo?key=logo&type=emailTemplateLogo`;
     return {
         subject: subjectText(`${brandName}: your login link`),

@@ -34,7 +34,7 @@ Read and write the same settings from a script with `GET` and `PUT /api/v2/insta
 
 | Field | Key | Notes |
 |---|---|---|
-| Product name | `APP_NAME` | Shown in emails and page titles; the sender name for SES mail. Default `AlianHub`. |
+| Product name | `APP_NAME` | Shown in the sidebar, the login page, page titles, link previews, the installed app, emails, push notices, PDFs and the desktop tracker; the sender name for SES mail. Left at `AlianHub`, a name in `brandSettings.json` is used. |
 | Public web URL | `WEBURL` | The address people open; used in emails, OAuth callbacks and CORS. |
 | Public API URL | `APIURL` | Usually the web URL with a trailing slash. |
 | Scheduler time zone | `CRON_TZ` | IANA zone for reminders and digests, default `UTC`. Restart. |

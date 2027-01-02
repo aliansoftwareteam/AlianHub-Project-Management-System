@@ -69,7 +69,7 @@ test.describe('instance console as the owner', () => {
         }
     });
 
-    test('INS-07 saves a changed setting from Instance > Settings', async ({ page, state, loginAs }) => {
+    test('INS-07 saves a changed product name from Instance > Settings, and the app carries it', async ({ page, state, loginAs }) => {
         const owner = await loginAs('owner');
         const name = `[QA instance] ${Date.now()}`;
         try {
@@ -79,6 +79,12 @@ test.describe('instance console as the owner', () => {
             await page.getByRole('button', { name: 'Save', exact: true }).click();
             expect((await saved).status()).toBe(200);
             await expect(page.getByText('Settings saved.')).toBeVisible();
+
+            expect(await (await page.request.get('/')).text()).toContain(`<title>${name} –`);
+            expect((await (await page.request.get('/manifest.webmanifest')).json()).name).toBe(name);
+            await page.reload();
+            await expect.poll(() => page.title()).toMatch(/^\[QA instance\] \d+ \| /);
+            await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name })).toBeVisible();
         } finally {
             await owner.api.put('/api/v2/instance/settings', { APP_NAME: '' });
         }

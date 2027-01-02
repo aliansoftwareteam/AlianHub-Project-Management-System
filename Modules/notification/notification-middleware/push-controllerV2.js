@@ -7,16 +7,9 @@ const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueri
 const mongoose = require("mongoose")
 const { sendFCMNotification } = require("./sendNotification")
 const { CHAT_THREAD_REPLY, chatThreadPath } = require("../../Comments/helpers/chatThreads")
-const fs = require('fs');
-const path = require('path');
-var brandSettings = null; 
-const filePath = path.join(__dirname, '../../../brandSettings.json');
+const { productName } = require('../../../Config/brand');
 
 exports.sendNotificationHandler = (notitificationData) => {
-    if (fs.existsSync(filePath)) {
-        const fileContent = fs.readFileSync(filePath, 'utf-8');
-        brandSettings = fileContent ? JSON.parse(fileContent) : null;
-    }
     return new Promise(async (resolve, reject) => {
         try {
             if (notitificationData.length > 0) {                
@@ -99,7 +92,7 @@ exports.sendNotificationBody = (body) => {
                 
                 payload = {
                     notification: {
-                        title: `${body.User_Employee_Name} - ${'Chat Notification'}` || `${brandSettings && brandSettings.productName ? brandSettings.productName :'Alian-Hub'} - ${'Chat Notification'}`,
+                        title: `${body.User_Employee_Name || productName()} - Chat Notification`,
                         body: changeText(text),
                         click_action: `${config.WEBURL}/#/${actionUrl}`,
                         // icon: Image,  // Commented out the image part because adding a user image in the FCM notification was not working
@@ -117,7 +110,7 @@ exports.sendNotificationBody = (body) => {
                 var notificationTitle = body.type === 'project' ? 'Project Notification' : body.type === 'docs' ? 'Docs Notification' : 'Task Notification'
                 payload = {
                     notification: {
-                        title: `${brandSettings && brandSettings.productName ? brandSettings.productName :'Alian Hub'} - ${notificationTitle}`,
+                        title: `${productName()} - ${notificationTitle}`,
                         body: changeText(text),
                         click_action: `${config.WEBURL}/#/${actionUrl}`,
                         nId: body.notificationId,

@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const logger = require("../../../Config/loggerConfig");
 const { sendStoredFile } = require("../../storage/server/helpers/downloadHeaders");
+const { productName } = require("../../../Config/brand");
 
 
 const LOGO_ROOT = path.join(__dirname, '../../../public/images');
@@ -74,6 +75,7 @@ exports.getBrandSettingsData = (req, res) => {
         const demo = process.env.DEMO_MODE === 'true';
         const withDemo = (obj) => ({
             ...obj,
+            productName: productName(),
             demoMode: demo,
             ...(demo ? { demoEmail: process.env.DEMO_EMAIL || '', demoPassword: process.env.DEMO_PASSWORD || '' } : {}),
         });

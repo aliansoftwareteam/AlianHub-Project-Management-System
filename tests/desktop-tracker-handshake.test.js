@@ -12,10 +12,11 @@ jest.mock('../Config/config', () => ({
 }));
 jest.mock('../Modules/ScreenshotRetention/helper', () => ({ getCompanyPolicy: jest.fn() }));
 jest.mock('axios', () => ({ get: jest.fn() }));
+jest.mock('../Config/brand', () => ({ productName: jest.fn() }));
 
-const fs = require('fs');
 const axios = require('axios');
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
+const { productName } = require('../Config/brand');
 const retention = require('../Modules/ScreenshotRetention/helper');
 const ctrl = require('../Modules/DesktopTracker/controller');
 const { trackerAccess } = require('../Modules/DesktopTracker/access');
@@ -46,7 +47,6 @@ const companies = (rows) => {
 };
 
 const savedEnv = { ...process.env };
-let readFile;
 beforeEach(() => {
     jest.clearAllMocks();
     mockCache.clear();
@@ -57,10 +57,8 @@ beforeEach(() => {
     delete process.env.TRACKER_UPDATE_URL;
     delete process.env.PLATFORM_URL;
     delete process.env.WEBURL;
-    process.env.APP_NAME = 'AlianHub';
-    readFile = jest.spyOn(fs.promises, 'readFile').mockResolvedValue(JSON.stringify({ productName: 'Acme' }));
+    productName.mockReturnValue('Acme');
 });
-afterEach(() => readFile.mockRestore());
 afterAll(() => { process.env = savedEnv; });
 
 describe('GET /api/v2/tracker/handshake', () => {
@@ -121,13 +119,6 @@ describe('GET /api/v2/tracker/handshake', () => {
         companies([{ _id: COMPANY }]);
         const res = await run(ctrl.handshake);
         expect(res.body.data.tracker.minVersion).toBe('6.2.0');
-    });
-
-    it('falls back to the product name when the brand settings are missing', async () => {
-        readFile.mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
-        companies([{ _id: COMPANY }]);
-        const res = await run(ctrl.handshake);
-        expect(res.body.data.name).toBe('AlianHub');
     });
 
     it('reveals nothing beyond what the sign-in page shows', async () => {

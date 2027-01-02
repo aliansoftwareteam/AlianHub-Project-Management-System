@@ -3,6 +3,7 @@ const addressparser = require("nodemailer/lib/addressparser");
 const axios = require("axios");
 const { SESClient, SendRawEmailCommand } = require("@aws-sdk/client-ses");
 const config = require("../Config/config.js");
+const { chosenName } = require("../Config/brand");
 
 const RESEND_URL = "https://api.resend.com/emails";
 const SES_KEYS = ["AWS_SES_KEY", "AWS_SES_SECRET", "AWS_SES_REGION"];
@@ -41,7 +42,10 @@ function mailConfigured(env = liveEnv()) {
 
 function fromHeader(provider, env = liveEnv()) {
     const address = senderAddress(provider, env);
-    if (provider === "ses") return isSet(env.APP_NAME) ? { name: env.APP_NAME, address } : address;
+    if (provider === "ses") {
+        const name = chosenName(env) || env.APP_NAME;
+        return isSet(name) ? { name, address } : address;
+    }
     if (provider === "resend") return address;
     return `<${address}>`;
 }
