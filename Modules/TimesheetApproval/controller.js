@@ -8,7 +8,7 @@ const { getRoleType, isPrivileged } = require('../../Config/permissionGuard');
 const { nonMembersOf, NOT_A_MEMBER } = require('../../Config/companyMembers');
 const { dbCollections } = require('../../Config/collections');
 const {
-    canReview, parsePeriod, validateSubmitInput, resolveTransition, validateReason, isObjectIdString,
+    canReview, parsePeriod, validateSubmitInput, resolveTransition, validateReason, isObjectIdString, periodDays,
 } = require('./helpers/approvalRules');
 
 // TIME-01 — Timesheet approval workflow.
@@ -325,6 +325,7 @@ exports.listQueue = async (req, res) => {
         const data = await Promise.all(docs.map(async (doc) => {
             const start = new Date(doc.periodStart); start.setHours(0, 0, 0, 0);
             const end = new Date(doc.periodEnd); end.setHours(23, 59, 59, 999);
+            const { firstDay, lastDay } = periodDays(doc);
             const [entries, ptoRows] = await Promise.all([
                 MongoDbCrudOpration(companyId, {
                     type: SCHEMA_TYPE.TIMESHEET,
@@ -332,16 +333,18 @@ exports.listQueue = async (req, res) => {
                 }, 'find').catch(() => []),
                 MongoDbCrudOpration(companyId, {
                     type: SCHEMA_TYPE.PTO_ENTRIES,
-                    data: [{ userId: String(doc.userId), status: 'approved', deletedStatusKey: { $ne: 1 }, startDate: { $lte: end }, endDate: { $gte: start } }],
+                    data: [{ userId: String(doc.userId), status: 'approved', deletedStatusKey: { $ne: 1 }, startDate: { $lte: new Date(lastDay) }, endDate: { $gte: new Date(firstDay) } }],
                 }, 'find').catch(() => []),
             ]);
             const split = billableSplit(entries || []);
-            const cap = pto.computeAvailableCapacity({ rangeStart: start, rangeEnd: end, ptoEntries: ptoRows || [], workingHoursPerDay: hoursPerDay, weekendDays });
+            const cap = pto.computeAvailableCapacity({ rangeStart: firstDay, rangeEnd: lastDay, ptoEntries: ptoRows || [], workingHoursPerDay: hoursPerDay, weekendDays });
             const capacityMinutes = Math.round(cap.availableHours * 60);
             const u = userById[String(doc.userId)];
             const o = typeof doc.toObject === 'function' ? doc.toObject() : doc;
             return {
                 ...o,
+                firstDay,
+                lastDay,
                 // The stored totals are the week as first submitted; a reopened week keeps taking time, so the card totals what its split is made of.
                 totalMinutes: split.totalMinutes,
                 entryCount: (entries || []).length,

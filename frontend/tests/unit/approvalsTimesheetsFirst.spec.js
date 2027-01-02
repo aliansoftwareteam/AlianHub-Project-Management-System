@@ -12,14 +12,15 @@ vi.mock('@/store/index', () => ({ default: { getters: {} } }));
 vi.mock('@/composable', () => ({ useGetterFunctions: () => ({ getUser: () => ({}) }) }));
 vi.mock('@/views/Timesheet/TimesheetTabs.vue', () => ({ default: { name: 'TimesheetTabs', render: () => null } }));
 vi.mock('vue-i18n', async (importOriginal) => ({ ...(await importOriginal()), useI18n: () => ({ t: echo }) }));
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn(() => Promise.resolve()) }) }));
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push, replace: vi.fn(() => Promise.resolve()) }) }));
 
 import Approvals from '@/views/Approvals/Approvals.vue';
 
 const OWNER = 1;
 
 const sheet = (id, name, submittedAt, over = {}) => ({
-    _id: id, userId: `u-${id}`, userName: name, submittedAt, periodStart: '2026-09-14',
+    _id: id, userId: `u-${id}`, userName: name, submittedAt, firstDay: '2026-09-14', lastDay: '2026-09-20',
     totalMinutes: 2400, billableMinutes: 2000, nonBillableMinutes: 400, overMinutes: 0, ...over
 });
 const proposal = (id, createdAt) => ({
@@ -72,6 +73,18 @@ describe('Approvals — the order of the All tab', () => {
     });
 });
 
+describe('Approvals — a timesheet card from a server in another time zone', () => {
+    it('names and opens the days that were submitted, not those the stored midnight falls on here', async () => {
+        const wrapper = await open({
+            sheets: [sheet('t1', 'Dana Reed', '2026-09-21T10:00:00.000Z', { periodStart: '2026-09-13T15:00:00.000Z', periodEnd: '2026-09-19T15:00:00.000Z' })]
+        });
+
+        expect(wrapper.find('.ap__sub').text()).toContain('"date":"Sep 14"');
+        await wrapper.findAll('.ap__card button').find((button) => button.text() === 'Time.detail').trigger('click');
+        expect(push.mock.calls[0][0].query).toMatchObject({ from: '2026-09-14', to: '2026-09-20' });
+    });
+});
+
 describe('Approvals — a timesheet card after a reopening', () => {
     it('gives one week total, the sum of the billable and internal time beside it', async () => {
         const wrapper = await open({
@@ -86,7 +99,7 @@ describe('Approvals — a timesheet card after a reopening', () => {
 
     it('falls back to the stored total when the row carries no split', async () => {
         const wrapper = await open({
-            sheets: [{ _id: 't1', userId: 'u1', userName: 'Dana Reed', submittedAt: '2026-09-21T10:00:00.000Z', periodStart: '2026-09-14', totalMinutes: 91 }]
+            sheets: [{ _id: 't1', userId: 'u1', userName: 'Dana Reed', submittedAt: '2026-09-21T10:00:00.000Z', firstDay: '2026-09-14', lastDay: '2026-09-20', totalMinutes: 91 }]
         });
 
         expect(wrapper.find('.ap__sub').text()).toBe('Time.week_of {"date":"Sep 14","h":"1h 31m"}');
