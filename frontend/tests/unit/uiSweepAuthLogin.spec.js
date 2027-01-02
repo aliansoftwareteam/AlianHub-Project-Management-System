@@ -45,6 +45,14 @@ describe('Login', () => {
         sessionStorage.clear();
     });
 
+    it('goes from the email to the password, and past the forgotten password link only after it', () => {
+        const wrapper = mountLogin();
+        const stops = wrapper.findAll('.auth__fields :is(input, button, a)').map((el) => el.attributes('id') || el.classes()[0]);
+        expect(stops).toEqual(['email', 'password', 'auth__pw-eye', 'auth__field-link']);
+        expect(wrapper.find('label[for="password"]').text()).toBe('Auth.password');
+        wrapper.unmount();
+    });
+
     it('takes a password as long as the longest one a person can choose', () => {
         const wrapper = mountLogin();
         expect(Number(wrapper.find('#password').attributes('maxlength') ?? Infinity)).toBeGreaterThanOrEqual(256);
