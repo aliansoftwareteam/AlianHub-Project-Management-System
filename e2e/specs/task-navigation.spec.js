@@ -80,6 +80,7 @@ test.describe('task detail navigation', () => {
         await expect(page).toHaveURL(new RegExp(`[?&]task=${task._id}`));
         await page.keyboard.press('Escape');
         await expect(dialog).toBeHidden();
+        await expect(page).not.toHaveURL(/[?&]task=/);
 
         const views = { List: 'ProjectListView', Board: 'ProjectKanban', Table: 'TableView' };
         for (const [view, viewKey] of Object.entries(views)) {

@@ -115,7 +115,7 @@ async function processDueForCompany(companyId, now) {
     let created = 0;
     for (const def of (defs || [])) {
         try {
-            if ((def.until && new Date(def.until) < ref) || rules.hasEnded(def)) {
+            if ((def.until && rules.lastMoment(def.until) < ref) || rules.hasEnded(def)) {
                 await updateDef(companyId, def._id, { enabled: false });
                 continue;
             }

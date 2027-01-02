@@ -67,17 +67,20 @@ const statusChangeOf = (row, task, { statusByName, knowsStatus }) => {
 };
 
 /* A cell the file fills replaces what the task holds; an empty cell leaves the task as it is, so work done here on a
- * field the file says nothing about is not lost. The status is not among them: see moveStatus. */
+ * field the file says nothing about is not lost. The status is not among them: see moveStatus. A tag that the tags cell
+ * does not name, which a cancelled task gets, joins the tags the task has: see addedTagsOf. */
 const fieldsFrom = (row, customField) => ({
     TaskName: row.TaskName,
     ...(row.emptyCells.includes('priority') ? {} : { Task_Priority: row.Task_Priority }),
     ...(row.DueDate ? { DueDate: new Date(row.DueDate) } : {}),
     ...(row.startDate ? { startDate: new Date(row.startDate) } : {}),
     ...(Array.isArray(row.AssigneeUserId) && row.AssigneeUserId.length ? { AssigneeUserId: row.AssigneeUserId } : {}),
-    ...(Array.isArray(row.tagsArray) && row.tagsArray.length ? { tagsArray: row.tagsArray } : {}),
+    ...(Array.isArray(row.tagsArray) && row.tagsArray.length && !row.emptyCells.includes('tags') ? { tagsArray: row.tagsArray } : {}),
     ...(row.rawDescription ? { rawDescription: row.rawDescription, descriptionBlock: descriptionBlockFrom(row.rawDescription) } : {}),
     ...Object.fromEntries(Object.entries(customField).map(([fieldId, detail]) => [`customField.${fieldId}`, detail])),
 });
+
+const addedTagsOf = (row) => (row.emptyCells.includes('tags') ? row.tagsArray || [] : []);
 
 /* The status goes the way a person's change of it does, so the task leaves its place on the board, who closed it is
  * recorded and the history says so. Quiet: no one is notified and no automation answers. Answers whether it was saved. */
@@ -113,13 +116,15 @@ const updateStoredTasks = async (companyId, { rows, project, actor, statusArray,
             const kept = await storableFieldValues({ companyId, task: { _id: row.storedTask.id, ProjectID: projectId, customField: row.customField || {} } });
             droppedFieldValues += kept.dropped.length;
             const set = fieldsFrom(row, kept.customField);
+            const tags = addedTagsOf(row);
             const task = await MongoDbCrudOpration(companyId, {
                 type: SCHEMA_TYPE.TASKS,
-                data: [{ _id: oid(row.storedTask.id) }, { $set: set }, { returnDocument: 'after' }],
+                data: [{ _id: oid(row.storedTask.id) }, { $set: set, ...(tags.length ? { $addToSet: { tagsArray: { $each: tags } } } : {}) }, { returnDocument: 'after' }],
             }, 'findOneAndUpdate');
             if (!task) continue;
             updated += 1;
-            socketEmitter.emit('update', { type: 'update', data: task, updatedFields: set, module: 'task', companyId, actor: importActorOf(actor) });
+            const updatedFields = tags.length ? { ...set, tagsArray: plain(task).tagsArray } : set;
+            socketEmitter.emit('update', { type: 'update', data: task, updatedFields, module: 'task', companyId, actor: importActorOf(actor) });
 
             const change = statusChangeOf(row, plain(task), { statusByName, knowsStatus });
             if (change.skipped) skippedCells.push(change.skipped);

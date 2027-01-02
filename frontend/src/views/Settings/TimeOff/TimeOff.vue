@@ -70,7 +70,7 @@
                         <tr v-for="e in entries" :key="e._id">
                             <td class="pto-nowrap">{{ fmt(e.createdAt) }}</td>
                             <td v-if="isAdmin" class="pto-nowrap">{{ e.userName || '—' }}</td>
-                            <td class="pto-nowrap">{{ fmt(e.startDate) }} → {{ fmt(e.endDate) }}</td>
+                            <td class="pto-nowrap">{{ fmt(storedDay(e.startDate)) }} → {{ fmt(storedDay(e.endDate)) }}</td>
                             <td>{{ $t('Pto.types.' + (e.type || 'casual')) }}</td>
                             <td>{{ $t('Time.per_day', { h: e.hoursPerDay }) }}</td>
                             <td class="pto-nowrap">{{ e.totalDays != null ? e.totalDays : leaveDays(e.startDate, e.endDate, e.hoursPerDay) }}</td>
@@ -109,6 +109,7 @@ import * as env from '@/config/env';
 import { useMoment } from '@/composable';
 import { isOwnerOrAdmin } from "@/utils/roles";
 import { weekendDaysFor } from '@workingDays';
+import { storedDay } from '@/utils/storedDay';
 
 // SEC-08 — time-off / PTO. Members request + see their own; owner/admin see the
 // team and approve/reject. Approved PTO reduces available capacity server-side

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createStore } from 'vuex';
-import { defineComponent, ref } from 'vue';
+import { defineComponent, ref, watch } from 'vue';
 
 const { push, projects, routeParams, routeQuery, toast, setSprints, setFolders } = await vi.hoisted(async () => ({
     push: vi.fn(),
@@ -19,7 +19,11 @@ vi.mock('vue-router', () => ({
 }));
 vi.mock('vue-toast-notification', () => ({ useToast: () => toast }));
 vi.mock('@/views/Projects/helper', () => ({ useProjectsHelper: () => ({ projects }) }));
+vi.mock('@/services', () => ({ apiRequest: vi.fn(), apiRequestWithoutCompnay: vi.fn() }));
+vi.mock('@/composable/index.js', () => ({ useCustomComposable: () => ({ checkPermission: () => 0 }) }));
 
+import { apiRequest } from '@/services';
+import projectDataModule from '@/store/ProjectData/index';
 import { useProjectTree } from '@/views/Projects/composables/useProjectTree';
 
 const alpha = { _id: 'p1', ProjectName: 'Alpha', isGlobalPermission: true, ProjectRequiredComponent: [{ keyName: 'KanbanView', setAsDefault: true }, { keyName: 'ProjectListView' }] };
@@ -197,5 +201,68 @@ describe('useProjectTree', () => {
         expect(project.sprintsfolders.f12.parentFolderId).toBeNull();
         expect(project.sprintsfolders.f10.sprintsObj).toEqual({});
         expect(project.sprintsfolders.f11.sprintsObj.s11).toMatchObject({ id: 's11', folderName: 'Sub' });
+    });
+
+    describe('when the project list is read again', () => {
+        const sprint = { _id: 's9', name: 'List', projectId: 'p7', deletedStatusKey: 0 };
+        const row = () => ({ _id: 'p7', ProjectName: 'Eta', isGlobalPermission: true, statusType: 'active', sprintsObj: {}, ProjectRequiredComponent: [{ keyName: 'ProjectListView' }] });
+        let store;
+        const cleared = () => { store.state.projectData.allProjects = []; };
+        const answered = () => store.commit('projectData/mutateProjects', [{ op: 'added', snap: null, data: row() }]);
+        const lists = () => Object.keys(store.getters['projectData/projects'].data[0].sprintsObj);
+
+        const open = async () => {
+            const waiting = [];
+            let asked = true;
+            apiRequest.mockImplementation((method, url) => new Promise((resolve) => {
+                const answer = () => resolve({ data: url.includes('collection=sprints') ? [{ ...sprint }] : [] });
+                if (asked) waiting.push(answer); else answer();
+            }));
+            store = createStore({
+                modules: {
+                    projectData: { ...projectDataModule, state: () => ({ allProjects: [], sprints: {}, folders: {}, currentProjectDetails: {} }) },
+                    settings: { namespaced: true, getters: { companyUserDetail: () => ({ roleType: 1 }) } }
+                }
+            });
+            answered();
+            const follow = watch(() => store.getters['projectData/projects'], (known) => { projects.value = structuredClone(JSON.parse(JSON.stringify(known.data || []))); }, { deep: true, immediate: true });
+            routeParams.id = 'p7';
+            const Host = defineComponent({ setup() { return useProjectTree(ref({})); }, render: () => null });
+            mounted.push(mount(Host, { global: { plugins: [store] } }), { unmount: follow });
+            await flushPromises();
+            return () => { asked = false; waiting.splice(0).forEach((answer) => answer()); };
+        };
+
+        it('keeps the lists that were loaded before it was asked for', async () => {
+            const listsAnswer = await open();
+            listsAnswer();
+            await flushPromises();
+            expect(lists()).toEqual(['s9']);
+            cleared();
+            await flushPromises();
+            answered();
+            await flushPromises();
+            expect(lists()).toEqual(['s9']);
+        });
+
+        it('keeps the lists when two reads were on their way at once', async () => {
+            const listsAnswer = await open();
+            listsAnswer();
+            await flushPromises();
+            answered();
+            await flushPromises();
+            expect(lists()).toEqual(['s9']);
+        });
+
+        it('gets the lists that were loaded while it was on its way', async () => {
+            const listsAnswer = await open();
+            cleared();
+            await flushPromises();
+            listsAnswer();
+            await flushPromises();
+            answered();
+            await flushPromises();
+            expect(lists()).toEqual(['s9']);
+        });
     });
 });

@@ -5,6 +5,7 @@
  * Unit tests for Modules/TimesheetApproval/helpers/approvalRules.js. Pure — no DB.
  */
 
+const inZone = require('./fixtures/inZone');
 const {
     APPROVAL_STATUSES,
     REVIEW_ACTIONS,
@@ -20,6 +21,20 @@ const {
 
 const USER = '64b7f0c2a1b2c3d4e5f60700';
 
+const weekIn = (zone) => inZone(zone, async () => {
+    const { parsePeriod, periodDays, coversDate } = require('./Modules/TimesheetApproval/helpers/approvalRules');
+    const week = { periodStart: '2026-09-28', periodEnd: '2026-10-04' };
+    const parts = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()];
+    const stored = parsePeriod(week);
+    return {
+        start: parts(stored.periodStart),
+        end: parts(stored.periodEnd),
+        days: periodDays(stored),
+        sundayBefore: coversDate({ ...week, date: '2026-09-27' }),
+        lastSunday: coversDate({ ...week, date: '2026-10-04' }),
+    };
+});
+
 describe('⏱️ TIMESHEET APPROVAL - Rules', () => {
 
     describe('parsePeriod', () => {
@@ -31,6 +46,21 @@ describe('⏱️ TIMESHEET APPROVAL - Rules', () => {
             expect(r.periodStart.getSeconds()).toBe(0);
             expect(r.periodStart.getMilliseconds()).toBe(0);
             expect(r.periodEnd.getHours()).toBe(0);
+        });
+        test.each(['America/New_York', 'America/Los_Angeles', 'UTC', 'Asia/Kolkata'])('a week keeps its own days on a server in %s', (zone) => {
+            expect(weekIn(zone)).toEqual({
+                start: [2026, 9, 28, 0, 0], end: [2026, 10, 4, 0, 0], days: { firstDay: '2026-09-28', lastDay: '2026-10-04' }, sundayBefore: false, lastSunday: true,
+            });
+        });
+        test('a timestamp or a Date still falls on its local day', () => {
+            const noon = new Date(2026, 5, 15, 12, 30);
+            const r = parsePeriod({ periodStart: noon, periodEnd: noon.toISOString() });
+            expect(r.periodStart.getTime()).toBe(new Date(2026, 5, 15).getTime());
+            expect(r.periodEnd.getTime()).toBe(new Date(2026, 5, 15).getTime());
+        });
+        test('a day the calendar does not have is refused', () => {
+            expect(parsePeriod({ periodStart: '2026-02-31', periodEnd: '2026-03-06' }).valid).toBe(false);
+            expect(coversDate({ periodStart: '2026-02-01', periodEnd: '2026-03-31', date: '2026-02-31' })).toBe(false);
         });
         test('same-day period is valid', () => {
             expect(parsePeriod({ periodStart: '2026-06-15', periodEnd: '2026-06-15' }).valid).toBe(true);

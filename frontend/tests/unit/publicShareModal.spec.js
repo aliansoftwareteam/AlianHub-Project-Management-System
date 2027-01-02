@@ -66,6 +66,19 @@ describe('the public link dialog', () => {
         expect(closes()).toHaveLength(1);
     });
 
+    it('keeps a new link open to the end of the day that was picked', async () => {
+        vi.stubEnv('TZ', 'America/New_York');
+        await openFromButton();
+        const day = dialog().querySelector('input[type="date"]');
+        day.value = '2026-12-01';
+        day.dispatchEvent(new Event('input'));
+        await flushPromises();
+        [...dialog().querySelectorAll('button')].find((button) => button.textContent.includes('Projects.create_public_link')).click();
+        await flushPromises();
+        vi.unstubAllEnvs();
+        expect(api.apiRequest).toHaveBeenCalledWith('post', '/api/v2/public-shares', expect.objectContaining({ expiresAt: '2026-12-02T04:59:59.999Z' }));
+    });
+
     it('takes focus when it opens and gives it back to the opener when it closes', async () => {
         await openFromButton();
         expect(dialog().contains(document.activeElement)).toBe(true);

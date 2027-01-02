@@ -56,7 +56,10 @@ export const mutateProjects = (state, payload) => {
 
                 const index = state.allProjects?.data?.findIndex((x) => x._id === data._id);
                 if(index !== -1) {
-                    state.allProjects.data[index]= {...state.allProjects.data[index], ...data};
+                    const held = state.allProjects.data[index];
+                    // Once the lists are loaded, the row's own are a legacy copy: two reads of the projects can be on their way at once.
+                    const lists = state.sprints?.[data._id] ? { sprintsObj: held.sprintsObj, sprintsfolders: held.sprintsfolders } : {};
+                    state.allProjects.data[index]= {...held, ...data, ...lists};
                 } else {
                     state.allProjects.data.push(data);
                 }

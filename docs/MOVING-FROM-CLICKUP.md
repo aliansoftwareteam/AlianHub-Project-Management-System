@@ -60,10 +60,11 @@ Started from inside a project, the import goes into that project and step 4 only
 | From ClickUp | What you get |
 |---|---|
 | Spaces and folders | Not created. The preview shows them beside each list name, and that is all |
+| A cancelled task (`cancelled`, `canceled`, `won't do`) | On the project's own status of one of those names if it has one, otherwise on its first done status. Either way it gets the tag `cancelled`, so it can be told from finished work. When a later file has the task open again its status follows; the tag goes only if that file's Tags cell names others |
 | Lists | One project per list, or all lists poured into one list of an existing project |
 | A subtask on the fourth level or deeper | Moved up to the third level, under the subtask on the second. The summary names each one |
 | A subtask whose parent is in another list, or not in the file | Becomes a task. The summary names each one |
-| Priority `urgent` | High. A task with no priority becomes Medium |
+| Priority `urgent` | Urgent when the workspace has a priority of that name (**Settings**, **General**, **Task Priority**; a new priority needs a picture there), otherwise High. Add it before the import, or add it later and import again with **Update them from the file**. A task with no priority becomes Medium |
 | Attachments | A link on the task, in its Links list, to the file where ClickUp holds it. No file is copied, so the link stops working when ClickUp stops serving it |
 | A comment by someone who is not a member | Stored under the person importing, as "Their Name: the comment" |
 | A comment with no time in the file | Dated at the moment of the import |
@@ -83,7 +84,7 @@ Started from inside a project, the import goes into that project and step 4 only
 | A date the importer cannot read ("next sprint", or a day-first date in a column that also holds month-first ones) | The task arrives without that date. The preview and the summary name the row, the column and the value |
 | A field value that does not fit its field ("lots" in a currency field) | Left empty, and counted as "did not fit their field" |
 | Assignees who are not members, or who cannot open the project | Left off the task, and listed |
-| New statuses and tags, when **Add missing statuses and tags** is off | Unknown statuses fall onto the project's first status; new tags are left out and listed |
+| New statuses and tags, when **Add missing statuses and tags** is off | Unknown statuses fall onto the project's first status; new tags are left out and listed. That includes `cancelled`, so add it to the project first or cancelled tasks look like finished ones |
 | Time tracked, dependencies and linked tasks, task type, watchers, points, custom ID | Not imported. Every task arrives as a plain task. The preview lists these columns under "Columns that are not imported" |
 | Any other column | Ignored. The preview lists it under "Columns that are not recognised" |
 | A second row with a Task ID that a row above already has | Left out, and listed with its row number. Subtasks that name that id go under the first row |

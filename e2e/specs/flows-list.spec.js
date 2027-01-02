@@ -1,3 +1,4 @@
+const { setTimeout: sleep } = require('node:timers/promises');
 const { test, expect, asRole } = require('../support/test');
 const { createProject, createTask, findTasksByName, readTask, uniqueSuffix } = require('../support/fixtures');
 const { chooseFromRowMenu, listRow, skipFirstRun } = require('../support/pages');
@@ -30,6 +31,28 @@ test.describe('everyday flows in the List', () => {
 
         await expect(listRow(page, name)).toBeVisible();
         await expect.poll(async () => (await findTasksByName(owner.api, project._id, name)).length).toBe(1);
+    });
+
+    test('a list opened by its address shows its tasks, however late the projects are read', async ({ page, state, loginAs }) => {
+        const owner = await loginAs('owner');
+        const suffix = uniqueSuffix();
+        const project = await createProject(owner.api, { name: `Late ${suffix}`, assigneeIds: [owner.uid], createdBy: owner.uid });
+        const name = `Late task ${suffix}`;
+        const task = await createTask(owner.api, { project, name, user: state.users.owner, companyOwnerId: owner.uid });
+        // The app reads the projects, and so does the page that opens before the app has them. That one answers last, after the lists.
+        let reads = 0;
+        await page.route((url) => url.pathname === '/api/v1/project', async (route) => {
+            reads += 1;
+            await sleep(reads * 500);
+            await route.continue();
+        });
+
+        const lastRead = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/project' && reads === 2);
+        await page.goto(`/#/${state.companyId}/project/${project._id}/s/${task.sprintId}`);
+        await lastRead;
+        // The rows were there before this answer: what counts is that they still are once the page has used it.
+        await sleep(1000);
+        await expect(listRow(page, name)).toBeVisible();
     });
 
     test('a task is renamed from its row', async ({ page, state, loginAs }) => {

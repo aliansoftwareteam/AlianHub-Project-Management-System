@@ -46,6 +46,8 @@ test('an installed app opens its own page, and PDF Tools still opens on the shar
     await expect(page.locator('[data-test="tool-app"]')).toBeVisible();
 
     await page.goto(`/#/${companyId}/app/alianhub-pdf-tools`);
+    // Image Tools has the same search box, and stays on screen until this page is here.
+    await expect(page.getByRole('heading', { name: 'PDF Tools', level: 1 }).last()).toBeVisible();
     await page.getByPlaceholder(/Search \d+ tools/).fill('merge');
     await expect(page.locator('[data-test="tool-card-merge"]')).toBeVisible();
     await expect(page.locator('[data-test="tool-card-split"]')).toHaveCount(0);

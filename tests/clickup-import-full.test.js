@@ -275,6 +275,50 @@ describe('the preview of a ClickUp import', () => {
     });
 });
 
+describe('a task marked urgent in ClickUp', () => {
+    const urgentRows = [
+        { 'Task ID': 'u1', 'Task Name': 'On fire', Priority: 'Urgent' },
+        { 'Task ID': 'u2', 'Task Name': 'Soon', Priority: 'high' },
+    ];
+    // As the settings form saves it: isDeleted says that a priority may be removed.
+    const URGENT = { name: 'Urgent', value: 'URGENT', isDeleted: true, isExpanded: true };
+    const priorities = (...entries) => mockDb.seed(SCHEMA_TYPE.SETTINGS, {
+        name: 'task_priorities',
+        settings: [{ name: 'High', value: 'HIGH', isDeleted: false }, { name: 'Low', value: 'LOW', isDeleted: false }, ...entries],
+    });
+    const imported = () => ['On fire', 'Soon'].map((name) => taskNamed(name).Task_Priority);
+
+    it('is high where the workspace has no such priority', async () => {
+        priorities();
+        await importRows({ rows: urgentRows });
+        expect(imported()).toEqual(['HIGH', 'HIGH']);
+    });
+
+    it('is high where the workspace has no priority settings at all', async () => {
+        await importRows({ rows: urgentRows });
+        expect(imported()).toEqual(['HIGH', 'HIGH']);
+    });
+
+    it('keeps the priority the workspace added for it', async () => {
+        priorities(URGENT);
+        await importRows({ rows: urgentRows });
+        expect(imported()).toEqual(['URGENT', 'HIGH']);
+    });
+
+    it('finds that priority by its name when it is stored under another value', async () => {
+        priorities({ ...URGENT, value: 'P0' });
+        await importRows({ rows: urgentRows });
+        expect(imported()).toEqual(['P0', 'HIGH']);
+    });
+
+    it('moves up on a later import, once the workspace has the priority', async () => {
+        await importRows({ rows: urgentRows });
+        priorities(URGENT);
+        await importRows({ rows: urgentRows, options: { createMissingStatuses: true, existing: 'update' } });
+        expect(imported()).toEqual(['URGENT', 'HIGH']);
+    });
+});
+
 describe('what a ClickUp import may write follows the person importing', () => {
     it('imports the tasks and skips the field columns for a member who may not edit fields', async () => {
         guard.setRule(null, 'task_custom_field', false);
@@ -328,5 +372,44 @@ describe('what a ClickUp import may write follows the person importing', () => {
         expect(store(SCHEMA_TYPE.TASKS).filter((task) => task.TaskName)).toHaveLength(0);
         expect(store(SCHEMA_TYPE.CUSTOM_FIELDS)).toHaveLength(0);
         expect(store(SCHEMA_TYPE.COMMENTS)).toHaveLength(0);
+    });
+});
+
+describe('a task cancelled in ClickUp', () => {
+    const UPDATE = { createMissingStatuses: true, existing: 'update' };
+    const row = (Status, Tags = '') => [{ 'Task ID': 'x1', 'Task Name': 'Dropped', Status, Tags }];
+    const project = () => store(SCHEMA_TYPE.PROJECTS).find((one) => one._id === PROJECT);
+    const tagsOn = () => (taskNamed('Dropped').tagsArray || []).map((uid) => project().tagsArray.find((tag) => tag.uid === uid).tagName);
+
+    beforeEach(() => { project().taskStatusData.push({ name: 'Done', key: 2, type: 'close' }); });
+
+    it('is closed and tagged by an update, beside the tags people put on it here', async () => {
+        await importRows({ rows: row('to do') });
+        taskNamed('Dropped').tagsArray = ['tag-launch'];
+        socketEmitter.emit.mockClear();
+        await importRows({ rows: row('cancelled'), options: UPDATE });
+        expect(taskNamed('Dropped').status).toMatchObject({ text: 'Done', type: 'close' });
+        expect(tagsOn()).toEqual(['Launch', 'cancelled']);
+        const told = socketEmitter.emit.mock.calls.map(([, event]) => event).find((event) => event.module === 'task' && event.updatedFields?.tagsArray);
+        expect(told.updatedFields.tagsArray).toEqual(taskNamed('Dropped').tagsArray);
+
+        await importRows({ rows: row('cancelled'), options: UPDATE });
+        expect(tagsOn()).toEqual(['Launch', 'cancelled']);
+    });
+
+    it('takes the tags of a file that names some, and keeps its own while the file names none', async () => {
+        await importRows({ rows: row('cancelled') });
+        await importRows({ rows: row('to do'), options: UPDATE });
+        expect(taskNamed('Dropped').status.text).toBe('To Do');
+        expect(tagsOn()).toEqual(['cancelled']);
+        await importRows({ rows: row('to do', '[Launch]'), options: UPDATE });
+        expect(tagsOn()).toEqual(['Launch']);
+    });
+
+    it('is closed without the tag, which the summary names, when the import may add none', async () => {
+        const res = await importRows({ rows: row('cancelled'), options: { createMissingStatuses: false } });
+        expect(taskNamed('Dropped').status.text).toBe('Done');
+        expect(tagsOn()).toEqual([]);
+        expect(res.body.data.summary.tags).toEqual({ added: [], skipped: ['cancelled'] });
     });
 });

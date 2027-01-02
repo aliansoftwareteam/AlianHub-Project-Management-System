@@ -83,27 +83,44 @@ const listProjects = async (req, res) => {
     }
 };
 
-/* GET /api/public-v1/tasks?projectId=&limit= */
+const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
+
+/* GET /api/public-v1/tasks?projectId=&limit=&cursor=
+ * An edit moves a task to the top of the default order, so a walk by cursor goes by _id instead: no task is missed
+ * or repeated when it changes between two pages. An empty cursor starts the walk. */
 const listTasks = async (req, res) => {
     try {
         const projectId = String(req.query?.projectId || '');
-        if (!/^[0-9a-fA-F]{24}$/.test(projectId)) {
+        if (!OBJECT_ID.test(projectId)) {
             return res.status(400).send({ status: false, statusText: 'A valid projectId query param is required.' });
+        }
+        const cursor = req.query?.cursor;
+        const walks = cursor !== undefined;
+        if (walks && cursor !== '' && !(typeof cursor === 'string' && OBJECT_ID.test(cursor))) {
+            return res.status(400).send({ status: false, statusText: 'cursor must be empty or the nextCursor of the page before.' });
         }
         const limit = Math.min(500, Math.max(1, Number(req.query?.limit) || 100));
         const visibility = await taskVisibility(req);
         if (visibility.ProjectID && !(visibility.ProjectID.$in || []).map(String).includes(projectId)) {
             return res.status(404).send({ status: false, statusText: 'Project not found.' });
         }
-        const tasks = await MongoDbCrudOpration(req.apiCompanyId, {
+        const rows = await MongoDbCrudOpration(req.apiCompanyId, {
             type: SCHEMA_TYPE.TASKS,
             data: [
-                { ...visibility, ProjectID: new mongoose.Types.ObjectId(projectId), deletedStatusKey: { $ne: 1 } },
+                {
+                    ...visibility,
+                    ProjectID: new mongoose.Types.ObjectId(projectId),
+                    deletedStatusKey: { $ne: 1 },
+                    ...(cursor ? { _id: { $lt: new mongoose.Types.ObjectId(cursor) } } : {}),
+                },
                 'TaskKey TaskName status statusType Task_Priority AssigneeUserId DueDate sprintId epicId createdAt updatedAt',
-                { limit, sort: { updatedAt: -1 } },
+                { limit: limit + 1, sort: walks ? { _id: -1 } : { updatedAt: -1 } },
             ],
-        }, 'find');
-        return res.send({ status: true, data: tasks || [] });
+        }, 'find') || [];
+        const tasks = rows.slice(0, limit);
+        const hasMore = rows.length > limit;
+        const nextCursor = hasMore ? String(tasks[tasks.length - 1]._id) : null;
+        return res.send({ status: true, data: tasks, hasMore, ...(walks ? { nextCursor } : {}) });
     } catch (error) {
         return res.status(500).send({ status: false, statusText: error.message });
     }

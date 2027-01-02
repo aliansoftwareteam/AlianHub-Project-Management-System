@@ -204,6 +204,7 @@ import { apiRequest } from '@/services';
 import * as env from '@/config/env';
 import { useGetterFunctions } from '@/composable';
 import { formatHm } from '@/composable/useTimer';
+import { storedDay } from '@/utils/storedDay';
 import { canApprove } from './approvalAccess';
 import ReportToolbar from '@/views/Timesheet/report/ReportToolbar.vue';
 import ReportFilterBar from '@/views/Timesheet/report/ReportFilterBar.vue';
@@ -308,7 +309,7 @@ const cards = computed(() => {
         kind: 'timesheet', key: `ts-${row._id}`, row, at: row.submittedAt, own: String(row.userId) === String(uid.value),
         name: row.userName || nameOf(row.userId), avatar: row.userAvatar, color: colorFor(row.userId),
         title: t('Time.ts_card_title', { name: row.userName || nameOf(row.userId) }),
-        sub: t('Time.week_of', { date: moment(row.periodStart).format('MMM D'), h: formatHm(weekMinutes(row)) }),
+        sub: t('Time.week_of', { date: moment(row.firstDay).format('MMM D'), h: formatHm(weekMinutes(row)) }),
     }));
     const lv = leave.value.map((row) => {
         const days = Number(row.totalDays) || 0;
@@ -333,7 +334,7 @@ const overlaps = (start, end) => {
     return from <= range.value.end && to >= range.value.start;
 };
 const inRange = (c) => {
-    if (c.kind === 'timesheet') return overlaps(c.row.periodStart, c.row.periodEnd);
+    if (c.kind === 'timesheet') return overlaps(c.row.firstDay, c.row.lastDay);
     if (c.kind === 'leave') return overlaps(c.row.startDate, c.row.endDate);
     return overlaps(c.row.createdAt);
 };
@@ -343,6 +344,8 @@ const visibleCards = computed(() => cards.value.filter((c) => (filter.value === 
 const count = computed(() => cards.value.length);
 
 const bodyOf = (res) => (res && res.data) || {};
+const leaveRows = (res) => ((bodyOf(res).status && bodyOf(res).data) || [])
+    .map((row) => ({ ...row, startDate: storedDay(row.startDate), endDate: storedDay(row.endDate) }));
 
 /** @returns {AgentProposal} */
 const toAgentProposal = (p) => {
@@ -380,8 +383,8 @@ const load = async () => {
             apiRequest('get', `${env.PTO}?status=approved&from=${from}&to=${to}&pageSize=50`),
         ]);
         timesheets.value = bodyOf(q).status ? bodyOf(q).data || [] : [];
-        leave.value = bodyOf(p).status ? bodyOf(p).data || [] : [];
-        approvedLeave.value = bodyOf(a).status ? bodyOf(a).data || [] : [];
+        leave.value = leaveRows(p);
+        approvedLeave.value = leaveRows(a);
     } catch (e) {
         error.value = t('Time.load_failed');
     } finally {
@@ -542,8 +545,7 @@ const closeWhy = async () => {
     if (button && button.isConnected) button.focus();
 };
 const openDetail = (row) => {
-    const from = moment(row.periodStart).format('YYYY-MM-DD');
-    router.push({ name: 'User Timesheet', params: { cid: cid.value }, query: { range: 'custom', from, to: moment(from).add(6, 'days').format('YYYY-MM-DD'), people: [String(row.userId)] } });
+    router.push({ name: 'User Timesheet', params: { cid: cid.value }, query: { range: 'custom', from: row.firstDay, to: row.lastDay, people: [String(row.userId)] } });
 };
 
 const KIND_LABEL = { timesheet: 'Time.filter_time', leave: 'Time.filter_leave', agent: 'Time.filter_ai' };

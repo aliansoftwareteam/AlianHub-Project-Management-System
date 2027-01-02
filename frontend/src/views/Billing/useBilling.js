@@ -1,5 +1,6 @@
 import { reactive, ref } from "vue";
 import { apiRequest } from "@/services";
+import { storedDay } from "@/utils/storedDay";
 import * as env from "@/config/env";
 
 // Shared state and formatting for the Billing screens (handoff 19a–19d).
@@ -29,6 +30,8 @@ export const dayLabel = (value) => {
     if (Number.isNaN(date.getTime())) return "";
     return `${MONTHS[date.getMonth()]} ${date.getDate()}`;
 };
+
+export const storedDayLabel = (value) => dayLabel(storedDay(value)?.getTime());
 
 export const isoDay = (value) => {
     if (!value) return "";

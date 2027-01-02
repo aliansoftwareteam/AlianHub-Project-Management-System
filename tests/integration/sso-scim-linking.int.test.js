@@ -176,6 +176,17 @@ describe('SCIM provisioning', () => {
         expect((await seatOf(email)).status).toBe(1);
     });
 
+    it('gives a new member on a verified domain the default notification settings and an unread counter', async () => {
+        const res = await scim('POST', '/Users', { userName: `new.${suffix}@${VERIFIED}`, name: { givenName: 'New', familyName: 'Member' }, active: true });
+
+        expect(res.status).toBe(201);
+        const mine = { userId: res.body.id };
+        const settings = await companyDb().collection('notifications_settings').find(mine).toArray();
+        expect(settings).toHaveLength(1);
+        expect(settings[0].tasks.items.every((item) => item.browser && !item.email)).toBe(true);
+        expect(await companyDb().collection('userId').countDocuments(mine)).toBe(1);
+    });
+
     describe('a deactivated seat that SCIM left for an outside account before #911', () => {
         const leftByScim = async (name) => {
             const email = `${name}.${suffix}@${UNVERIFIED}`;

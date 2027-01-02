@@ -9,6 +9,7 @@ const FREQS = ['daily', 'weekly', 'monthly'];
 const MISSED_POLICIES = ['skip', 'create', 'roll'];
 const DEFAULT_HOUR = 9;
 const MAX_MONTH_DAY = 28;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function atHour(year, month, day, hour) {
     return new Date(year, month, day, hour, 0, 0, 0);
@@ -97,11 +98,19 @@ function scheduleFrom(body) {
     };
 }
 
+/* A picked end day is kept as midnight UTC and means that whole day where the rule runs; any other
+ * value is the moment it names. */
+function lastMoment(until) {
+    const end = new Date(until);
+    if (end.getTime() % DAY_MS !== 0) return end;
+    return new Date(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate(), 23, 59, 59, 999);
+}
+
 /* A rule is spent once it has made its last occurrence, or its next run falls past its end date. */
 function hasEnded(def, next) {
     const maxRuns = Number(def && def.maxRuns) || 0;
     if (maxRuns && (Number(def.runCount) || 0) >= maxRuns) return true;
-    return Boolean(def && def.until && next && new Date(next) > new Date(def.until));
+    return Boolean(def && def.until && next && new Date(next) > lastMoment(def.until));
 }
 
 module.exports = {
@@ -111,5 +120,6 @@ module.exports = {
     missedPolicyOf,
     resolveOccurrence,
     scheduleFrom,
+    lastMoment,
     hasEnded,
 };

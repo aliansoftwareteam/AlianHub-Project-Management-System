@@ -109,9 +109,10 @@ export const rowIsComplete = (row) => Boolean(row.role && String(row.value).trim
     && (!NUMBER_KINDS.includes(row.kind) || Number.isFinite(Number(row.value))));
 
 /* settings/companyPriority holds the company's task_priorities settings: [{ name, value, image, statusImage, isDeleted }],
- * and a task stores the `value` in Task_Priority. */
+ * and a task stores the `value` in Task_Priority. There `isDeleted` marks a priority the workspace added and may remove,
+ * not a removed one: removing it takes it off the list. */
 export const priorityChoices = (list) => (Array.isArray(list) ? list : [])
-    .filter((priority) => priority && priority.isDeleted !== true && priority.value && priority.name)
+    .filter((priority) => priority && priority.value && priority.name)
     .map((priority) => ({ value: priority.value, label: priority.name }));
 
 export const COMPANY_SIZES = Object.freeze(["small", "medium", "large"]);

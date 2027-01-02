@@ -68,6 +68,22 @@ describe('nextOccurrences', () => {
         const dates = R.nextOccurrences({ freq: 'daily', interval: 1, runHour: 9, until: at(2026, 9, 6, 23) }, at(2026, 9, 3, 9), 5);
         expect(dates.map(iso)).toEqual(['2026-09-04 09:00', '2026-09-05 09:00', '2026-09-06 09:00']);
     });
+    test('a picked end day, kept as midnight UTC, still gets its run', () => {
+        const until = new Date('2026-09-06T00:00:00.000Z');
+        const dates = R.nextOccurrences({ freq: 'daily', interval: 1, runHour: 23, until }, at(2026, 9, 3, 23), 5);
+        expect(dates.map(iso)).toEqual(['2026-09-04 23:00', '2026-09-05 23:00', '2026-09-06 23:00']);
+    });
+    test('the scheduler ends a rule where the preview does', () => {
+        const picked = new Date('2026-09-06T00:00:00.000Z');
+        const moment = at(2026, 9, 6, 12);
+        moment.setMinutes(30);
+        expect(backend.hasEnded({ until: picked }, at(2026, 9, 6, 0))).toBe(false);
+        expect(backend.hasEnded({ until: picked }, at(2026, 9, 6, 23))).toBe(false);
+        expect(backend.hasEnded({ until: picked }, at(2026, 9, 7, 0))).toBe(true);
+        expect(backend.hasEnded({ until: moment }, at(2026, 9, 6, 12))).toBe(false);
+        expect(backend.hasEnded({ until: moment }, at(2026, 9, 6, 13))).toBe(true);
+        [picked, moment].forEach((until) => expect(R.lastMoment(until)).toEqual(backend.lastMoment(until)));
+    });
     test('asking for none returns none', () => {
         expect(R.nextOccurrences({ freq: 'daily' }, at(2026, 9, 3), 0)).toEqual([]);
     });

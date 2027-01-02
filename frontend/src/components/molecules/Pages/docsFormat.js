@@ -16,7 +16,7 @@ export function relativeTime(value, t, now = Date.now()) {
 
 export function shortDate(value) {
     const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '—';
+    if (!value || Number.isNaN(date.getTime())) return '—';
     const sameYear = date.getFullYear() === new Date().getFullYear();
     return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
 }

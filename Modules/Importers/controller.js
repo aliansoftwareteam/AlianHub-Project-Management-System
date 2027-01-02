@@ -534,6 +534,14 @@ const clickUpStatusContext = async (companyId, project, statusArray, rows, addsS
     return { statusArray: statuses, statusFor, knowsStatus: (raw) => names.includes(mapping[lowerName(raw)]) };
 };
 
+/* The value of the company's own urgent priority, if it added one. `isDeleted` on a priority says that it may be removed; a
+ * removed one is gone from the list. */
+const urgentPriorityOf = async (companyId) => {
+    const doc = await MongoDbCrudOpration(companyId, { type: dbCollections.SETTINGS, data: [{ name: settingsCollectionDocs.TASK_PRIORITIES }] }, 'findOne');
+    const urgent = ((doc && doc.settings) || []).find((priority) => priority && [priority.value, priority.name].map(lowerName).includes('urgent'));
+    return (urgent && urgent.value) || undefined;
+};
+
 const withoutRow = ({ row, ...entry }) => entry;
 
 /* `existingMode` says what happens to a row whose ClickUp id a task of the project already holds: it is left alone, or
@@ -541,7 +549,7 @@ const withoutRow = ({ row, ...entry }) => entry;
  * that was not applied. */
 const runClickUpImport = async (req, { companyId, userId, project, sprint, statusArray, rows, addsDetails, existingMode = SKIP, dayFirst }) => {
     const context = await clickUpStatusContext(companyId, project, statusArray, rows, addsDetails);
-    const { tasks, fields, skipped, skippedRows, unreadDates, unnamedAssignees } = transformClickUpRows({ rows, statusFor: context.statusFor, leaderId: userId, dayFirst });
+    const { tasks, fields, skipped, skippedRows, unreadDates, unnamedAssignees } = transformClickUpRows({ rows, statusFor: context.statusFor, leaderId: userId, dayFirst, urgent: await urgentPriorityOf(companyId) });
     if (!tasks.length) return { status: false, statusText: 'No importable tasks found (every row needs a task name).' };
     const actor = await sessionActor(req);
     const plan = await planClickUpImport(companyId, { actor, project, tasks, columns: fields, unnamedAssignees, addsTags: addsDetails, existingMode });

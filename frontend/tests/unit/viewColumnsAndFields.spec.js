@@ -159,7 +159,7 @@ describe('custom field values', () => {
             'f-long': { _id: 'f-long', fieldValue: 'Two sites' },
             'f-num': { _id: 'f-num', fieldValue: '12' },
             'f-money': { _id: 'f-money', fieldValue: '4500' },
-            'f-date': { _id: 'f-date', fieldValue: '2026-10-05T00:00:00.000Z' },
+            'f-date': { _id: 'f-date', fieldValue: new Date(2026, 9, 5).toISOString() },
             'f-drop': { _id: 'f-drop', fieldValue: [2] },
             'f-check': { _id: 'f-check', fieldValue: true },
             'f-mail': { _id: 'f-mail', fieldValue: 'ops@acme.test' },

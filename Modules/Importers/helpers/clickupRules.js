@@ -97,9 +97,11 @@ const parseEstimateMinutes = (millis, text) => {
 };
 
 // Stored priority values are the company defaults HIGH / MEDIUM / LOW; ClickUp's "urgent" has no default of its own.
-const mapClickUpPriority = (raw) => ({ urgent: 'HIGH', high: 'HIGH', normal: 'MEDIUM', medium: 'MEDIUM', low: 'LOW' }[lower(raw)] || 'MEDIUM');
+const mapClickUpPriority = (raw, urgent = 'HIGH') => ({ urgent, high: 'HIGH', normal: 'MEDIUM', medium: 'MEDIUM', low: 'LOW' }[lower(raw)] || 'MEDIUM');
 
-const DONE_NAMES = ['complete', 'completed', 'closed', 'done', 'resolved'];
+const CANCELLED_NAMES = ['cancelled', 'canceled', "won't do", 'won\u2019t do'];
+const CANCELLED_TAG = 'cancelled';
+const DONE_NAMES = ['complete', 'completed', 'closed', 'done', 'resolved', ...CANCELLED_NAMES];
 const OPEN_NAMES = ['to do', 'todo', 'open', 'backlog', 'new'];
 
 const statusType = (name) => {
@@ -109,7 +111,7 @@ const statusType = (name) => {
     return 'active';
 };
 
-const titleCase = (name) => trimmed(name).replace(/\b\w/g, (letter) => letter.toUpperCase());
+const titleCase = (name) => trimmed(name).replace(/(?<![\w'\u2019])\w/g, (letter) => letter.toUpperCase());
 
 const clickUpStatuses = (rows) => {
     const index = columnIndex(headersOf(rows));
@@ -121,7 +123,7 @@ const clickUpStatuses = (rows) => {
     return Array.from(seen.values());
 };
 
-/* Each ClickUp status resolves to a project status: the same name, else the project's
+/* Each ClickUp status resolves to a project status: the same name, or another name for cancelled, else the project's
  * first status of the same kind for the usual done/open names, else a status to create. */
 const resolveStatuses = ({ wanted = [], existing = [] }) => {
     const mapping = {};
@@ -131,7 +133,8 @@ const resolveStatuses = ({ wanted = [], existing = [] }) => {
     wanted.forEach((status) => {
         const key = lower(status.name);
         const aliased = status.type === 'close' || OPEN_NAMES.includes(key) ? firstOfType(status.type) : '';
-        const name = byName.get(key) || aliased;
+        const alike = CANCELLED_NAMES.includes(key) ? CANCELLED_NAMES : [];
+        const name = [key, ...alike].map((known) => byName.get(known)).find(Boolean) || aliased;
         if (name) mapping[key] = name;
         else {
             missing.push(status);
@@ -140,6 +143,18 @@ const resolveStatuses = ({ wanted = [], existing = [] }) => {
         }
     });
     return { mapping, missing };
+};
+
+/* A cancelled task usually lands on the project's done status, since a project's status form keeps one closed status only.
+ * The tag tells it from finished work, and comes first so the limit on tags never drops it. */
+const tagNamesOf = (row, index) => {
+    const named = parseList(cell(row, index, 'tags'));
+    const cancelled = CANCELLED_NAMES.includes(lower(cell(row, index, 'status')));
+    const names = [];
+    named.forEach((tag) => { if (!names.some((have) => lower(have) === lower(tag))) names.push(tag.slice(0, 50)); });
+    if (!cancelled) return names;
+    const own = names.find((name) => lower(name) === CANCELLED_TAG) || CANCELLED_TAG;
+    return [own, ...names.filter((name) => name !== own)];
 };
 
 const listKey = (row, index) => [cell(row, index, 'space'), cell(row, index, 'folder'), cell(row, index, 'list')].join('\u0000');
@@ -220,7 +235,7 @@ const fieldCellsOf = (row, custom) => Object.fromEntries(custom
  * `fields` lists the file's field columns for the importer to plan. A row with a task id carries it as
  * `importSourceId`. `dayFirst` names the date columns to read day first; left out, the rows decide.
  * `unreadDates` lists each date cell that could not be read, by the row's place in `rows`. */
-const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst }) => {
+const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst, urgent }) => {
     const headers = headersOf(rows);
     const index = columnIndex(headers);
     const custom = customColumns(headers);
@@ -243,17 +258,14 @@ const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst }) => {
         const { dates: { due, start }, unread } = datesOf(row, index, dayFirstKeys);
         unread.forEach((entry) => unreadDates.push({ row: place, name: cell(row, index, 'name').slice(0, 200), ...entry }));
         const estimate = parseEstimateMinutes(cell(row, index, 'estimate'), cell(row, index, 'estimateText'));
-        const tagNames = [];
-        parseList(cell(row, index, 'tags')).forEach((tag) => {
-            if (!tagNames.some((have) => lower(have) === lower(tag))) tagNames.push(tag.slice(0, 50));
-        });
+        const tagNames = tagNamesOf(row, index);
 
         const task = {
             _id: id,
             TaskName: cell(row, index, 'name').slice(0, 500),
             status: statusFor(cell(row, index, 'status')),
             statusCell: cell(row, index, 'status'),
-            Task_Priority: mapClickUpPriority(cell(row, index, 'priority')),
+            Task_Priority: mapClickUpPriority(cell(row, index, 'priority'), urgent),
             TaskType: 'task',
             TaskTypeKey: 1,
             Task_Leader: leaderId,
@@ -262,7 +274,7 @@ const transformClickUpRows = ({ rows, statusFor, leaderId, dayFirst }) => {
             DueDate: due ? due.toISOString() : null,
             rawDescription: cell(row, index, 'description').slice(0, 10000),
             ParentTaskId: cell(row, index, 'parent'),
-            emptyCells: ['status', 'priority'].filter((key) => !cell(row, index, key)),
+            emptyCells: ['status', 'priority', 'tags'].filter((key) => !cell(row, index, key)),
         };
         if (sourceId) task.importSourceId = sourceId;
         if (start) task.startDate = start.toISOString();
@@ -320,7 +332,7 @@ const previewClickUpRows = (rows) => {
         list.rowIndexes.push(i);
         if (listOfId.get(cell(row, index, 'parent')) === key) list.subtasks += 1;
         else list.tasks += 1;
-        parseList(cell(row, index, 'tags')).forEach((tag) => { if (!tags.has(lower(tag))) tags.set(lower(tag), tag); });
+        tagNamesOf(row, index).forEach((tag) => { if (!tags.has(lower(tag))) tags.set(lower(tag), tag); });
         parseList(cell(row, index, 'assignees')).forEach((person) => (person.includes('@') ? emails.add(person.toLowerCase()) : names.add(person)));
     });
 

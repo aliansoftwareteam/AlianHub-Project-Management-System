@@ -40,11 +40,8 @@
                     />
                     <div v-if="errors.email" id="email-error" class="ah-field__error"><ShellIcon name="x" :size="12" />{{ errors.email }}</div>
                 </div>
-                <div class="ah-field">
-                    <label class="ah-field__label" for="password">
-                        <span>{{ $t('Auth.password') }}</span>
-                        <router-link class="auth__field-link" to="/forgot-password" @click="rememberEmail">{{ $t('Auth.Forgot_Password') }}</router-link>
-                    </label>
+                <div class="ah-field auth__field-with-link">
+                    <label class="ah-field__label" for="password">{{ $t('Auth.password') }}</label>
                     <div class="auth__pw">
                         <input
                             id="password"
@@ -61,6 +58,7 @@
                             <ShellIcon :name="showPassword ? 'eyeOff' : 'eye'" :size="15" />
                         </button>
                     </div>
+                    <router-link class="auth__field-link" to="/forgot-password" @click="rememberEmail">{{ $t('Auth.Forgot_Password') }}</router-link>
                     <div v-if="errors.password" id="password-error" class="ah-field__error"><ShellIcon name="x" :size="12" />{{ errors.password }}</div>
                 </div>
             </div>

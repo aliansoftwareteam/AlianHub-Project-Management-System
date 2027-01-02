@@ -147,8 +147,50 @@ describe('statuses, priorities and estimates', () => {
         expect(missing).toEqual([{ name: 'In Review', type: 'active' }]);
     });
 
+    it('closes a cancelled task on the done status the project has, tagged so it is told from finished work', () => {
+        const names = ['Cancelled', 'canceled', "Won't do", 'won\u2019t do'];
+        const cancelled = names.map((status, i) => ({ 'Task ID': `c${i}`, 'Task Name': `Dropped ${i}`, Status: status, Tags: i ? '' : '[Billing, cancelled]' }));
+        const existing = [{ name: 'To Do', key: 1, type: 'default_active' }, { name: 'Done', key: 6, type: 'close' }];
+        const { mapping, missing } = resolveStatuses({ wanted: clickUpStatuses(cancelled), existing });
+        expect(missing).toEqual([]);
+        expect(names.map((name) => mapping[name.toLowerCase()])).toEqual(['Done', 'Done', 'Done', 'Done']);
+
+        const { tasks } = transformClickUpRows({ rows: cancelled, statusFor: asIs, leaderId: 'leader-1' });
+        expect(tasks.map((t) => t.tagNames)).toEqual([['cancelled', 'Billing'], ['cancelled'], ['cancelled'], ['cancelled']]);
+        expect(previewClickUpRows(cancelled).tags).toEqual(['cancelled', 'Billing']);
+    });
+
+    it('keeps the cancelled tag on a task that already has as many tags as fit', () => {
+        const tags = Array.from({ length: 25 }, (_unused, i) => `tag ${i}`).join(', ');
+        const rows = [`[${tags}]`, `[${tags}, Cancelled]`].map((Tags) => ({ 'Task Name': 'Full', Status: 'cancelled', Tags }));
+        const { tasks } = transformClickUpRows({ rows, statusFor: asIs, leaderId: 'leader-1' });
+        expect(tasks.map((t) => t.tagNames.length)).toEqual([20, 20]);
+        expect(tasks.map((t) => t.tagNames[0])).toEqual(['cancelled', 'Cancelled']);
+    });
+
+    it('makes a closed status for cancelled tasks in a project that has none', () => {
+        const { missing } = resolveStatuses({ wanted: clickUpStatuses([{ 'Task Name': 'a', Status: 'cancelled' }]), existing: [{ name: 'To Do', key: 1, type: 'default_active' }] });
+        expect(missing).toEqual([{ name: 'Cancelled', type: 'close' }]);
+    });
+
+    it('puts a cancelled task on the status the project has for it, however either is spelled', () => {
+        const wanted = clickUpStatuses(['cancelled', "won't do"].map((Status) => ({ 'Task Name': 'a', Status })));
+        const existing = [{ name: 'Done', key: 1, type: 'close' }, { name: 'Canceled', key: 2, type: 'active' }];
+        expect(resolveStatuses({ wanted, existing })).toEqual({ mapping: { cancelled: 'Canceled', "won't do": 'Canceled' }, missing: [] });
+    });
+
+    it('capitalises a status after a space, not after an apostrophe', () => {
+        const names = ["won't do", 'won\u2019t do', 'in review', 'on-hold'];
+        expect(clickUpStatuses(names.map((Status) => ({ 'Task Name': 'a', Status }))).map((status) => status.name)).toEqual(["Won't Do", 'Won\u2019t Do', 'In Review', 'On-Hold']);
+    });
+
     it('maps priorities onto the company defaults', () => {
-        expect(['urgent', 'high', 'normal', 'low', '', 'odd'].map(mapClickUpPriority)).toEqual(['HIGH', 'HIGH', 'MEDIUM', 'LOW', 'MEDIUM', 'MEDIUM']);
+        expect(['urgent', 'high', 'normal', 'low', '', 'odd'].map((raw) => mapClickUpPriority(raw))).toEqual(['HIGH', 'HIGH', 'MEDIUM', 'LOW', 'MEDIUM', 'MEDIUM']);
+    });
+
+    it('keeps urgent when the workspace has a priority for it', () => {
+        const { tasks } = transformClickUpRows({ rows: ['urgent', ' URGENT ', 'high', ''].map((Priority) => ({ 'Task Name': 'a', Priority })), statusFor: asIs, leaderId: 'leader-1', urgent: 'URGENT' });
+        expect(tasks.map((t) => t.Task_Priority)).toEqual(['URGENT', 'URGENT', 'HIGH', 'MEDIUM']);
     });
 
     it('reads estimates in milliseconds or as text', () => {

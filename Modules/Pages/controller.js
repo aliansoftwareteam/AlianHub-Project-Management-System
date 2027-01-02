@@ -369,6 +369,8 @@ exports.updatePage = async (req, res) => {
         if (contentHtml !== undefined) {
             nextContent.html = cleanHtml(normalizeMentionHtml(String(contentHtml)), 'doc');
         }
+        // Search, share pages and agents read the html, so blocks sent alone may not leave the old html beside them.
+        if (nextContent.blocks && !nextContent.html) nextContent.html = cleanHtml(blocksToHtml(nextContent.blocks), 'doc');
         if ((nextContent.html || nextContent.blocks) && contentTooLarge({
             html: nextContent.html,
             blocks: nextContent.blocks,

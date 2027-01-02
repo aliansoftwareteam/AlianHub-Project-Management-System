@@ -124,3 +124,87 @@ describe('the rest of the namespace answers for the token owner too', () => {
         expect(res.body).toMatchObject({ status: false });
     });
 });
+
+describe('GET /api/public-v1/tasks reads a project to its end', () => {
+    const LIST = 'GET /api/public-v1/tasks';
+    const seedTasks = (count) => {
+        for (let i = 0; i < count; i += 1) {
+            mockDb.seed(SCHEMA_TYPE.TASKS, { _id: oid(), TaskKey: `BIG-${i}`, TaskName: `Task ${i}`, ProjectID: String(mine._id), deletedStatusKey: 0, updatedAt: new Date(2026, 0, 1, 0, count - i) });
+        }
+    };
+    const walk = async (query, onPage = () => {}) => {
+        const names = [];
+        let cursor = '';
+        for (let pages = 0; cursor !== null && pages < 20; pages += 1) {
+            const { body } = await call(LIST, MEMBER, { query: { projectId: String(mine._id), ...query, cursor } });
+            names.push(...body.data.map((task) => task.TaskName));
+            cursor = body.nextCursor;
+            onPage(pages, body);
+        }
+        return names;
+    };
+
+    it('says there are more when it hands over only some of them, in the order it always had', async () => {
+        seedTasks(7);
+        const some = await call(LIST, MEMBER, { query: { projectId: String(mine._id), limit: '3' } });
+        expect(some.body.data.map((task) => task.TaskName)).toEqual(['Task 0', 'Task 1', 'Task 2']);
+        expect(some.body.hasMore).toBe(true);
+        expect(some.body).not.toHaveProperty('nextCursor');
+        const all = await call(LIST, MEMBER, { query: { projectId: String(mine._id), limit: '8' } });
+        expect(all.body.data).toHaveLength(8);
+        expect(all.body.hasMore).toBe(false);
+    });
+
+    it('hands over 500 tasks at most, whatever limit is asked for', async () => {
+        seedTasks(501);
+        const res = await call(LIST, MEMBER, { query: { projectId: String(mine._id), limit: '5000' } });
+        expect(res.body.data).toHaveLength(500);
+        expect(res.body.hasMore).toBe(true);
+    });
+
+    it('walks every task once by cursor, and ends with a null one', async () => {
+        seedTasks(7);
+        const more = [];
+        const names = await walk({ limit: '3' }, (_page, body) => more.push(body.hasMore));
+        expect(more).toEqual([true, true, false]);
+        expect([...names].sort()).toEqual(['My task', ...Array.from({ length: 7 }, (_unused, i) => `Task ${i}`)].sort());
+    });
+
+    it('ends without an empty page when the tasks fill the last one', async () => {
+        seedTasks(5);
+        const sizes = [];
+        await walk({ limit: '3' }, (_page, body) => sizes.push(body.data.length));
+        expect(sizes).toEqual([3, 3]);
+    });
+
+    it('neither misses nor repeats a task that is edited during the walk', async () => {
+        seedTasks(7);
+        const names = await walk({ limit: '3' }, () => {
+            mockDb.store[SCHEMA_TYPE.TASKS].forEach((task) => { task.updatedAt = new Date(); });
+        });
+        expect(names).toHaveLength(8);
+        expect(new Set(names).size).toBe(8);
+    });
+
+    it('refuses a malformed cursor', async () => {
+        for (const cursor of ['nope', { $gt: '' }, ['a', 'b']]) {
+            const res = await call(LIST, MEMBER, { query: { projectId: String(mine._id), cursor } });
+            expect(res.statusCode).toBe(400);
+        }
+    });
+
+    it('leaves out of the walk what the token owner cannot see', async () => {
+        const secret = mockDb.seed(SCHEMA_TYPE.SPRINTS, { _id: oid(), projectId: String(mine._id), private: true, AssigneeUserId: [] });
+        seedTasks(3);
+        mockDb.seed(SCHEMA_TYPE.TASKS, { _id: oid(), TaskKey: 'SEC-1', TaskName: 'Secret', ProjectID: String(mine._id), sprintId: String(secret._id), deletedStatusKey: 0 });
+        mockDb.seed(SCHEMA_TYPE.TASKS, { _id: oid(), TaskKey: 'DEL-1', TaskName: 'Deleted', ProjectID: String(mine._id), deletedStatusKey: 1 });
+        const names = await walk({ limit: '2' });
+        expect(names.sort()).toEqual(['My task', 'Task 0', 'Task 1', 'Task 2']);
+    });
+
+    it('answers nothing about a project the token owner cannot open', async () => {
+        const res = await call(LIST, MEMBER, { query: { projectId: String(hidden._id), cursor: '' } });
+        expect(res.statusCode).toBe(404);
+        expect(res.body).not.toHaveProperty('hasMore');
+    });
+});

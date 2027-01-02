@@ -89,7 +89,7 @@
                     </label>
                     <label v-if="isWiki && !propsLocked" class="pd__prop">
                         <span class="pd__k">{{ $t('Docs.review_date') }}</span>
-                        <input type="date" class="pd__date" :value="toDateInput(page.reviewDate)" @change="setReviewDate($event.target.value)" />
+                        <input type="date" class="pd__date" :value="toDateInput(storedDay(page.reviewDate))" @change="setReviewDate($event.target.value)" />
                     </label>
                     <span v-if="linkedTasks.length" class="pd__prop pd__prop--wrap">
                         <span class="pd__k">{{ $t('Docs.linked_to') }}</span>
@@ -273,6 +273,7 @@ import { useCustomComposable, useGetterFunctions } from '@/composable';
 import pageContent from '@pageContent';
 import { richHtml } from '@/utils/richHtml';
 import { statusChipCss } from '@/utils/statusChipColors';
+import { storedDay } from '@/utils/storedDay';
 import { relativeTime, shortDate, toDateInput, reviewChipClass, reviewLabelKey, headingsOf } from './docsFormat';
 import { decorateMentions } from './docMentions';
 import { hydrateDocImages } from './docImages';
@@ -424,9 +425,9 @@ const reviewLine = computed(() => {
     if (!page.value) return '';
     const owner = nameOf(page.value.ownerId);
     if (page.value.reviewedAt) {
-        return t('Docs.reviewed_by_next', { who: nameOf(page.value.reviewedBy), when: shortDate(page.value.reviewDate) });
+        return t('Docs.reviewed_by_next', { who: nameOf(page.value.reviewedBy), when: shortDate(storedDay(page.value.reviewDate)) });
     }
-    return t('Docs.review_due_line', { when: shortDate(page.value.reviewDate), who: owner });
+    return t('Docs.review_due_line', { when: shortDate(storedDay(page.value.reviewDate)), who: owner });
 });
 
 watch(contentBlocks, (blocks) => emit('outline', headingsOf(blocks)), { deep: true });

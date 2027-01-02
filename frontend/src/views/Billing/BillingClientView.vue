@@ -65,7 +65,7 @@
                         <span class="ah-h3">{{ $t('Billing.recent_updates') }}</span>
                         <div v-if="!view.updates.length" class="ah-empty">{{ $t('Billing.no_updates') }}</div>
                         <div v-for="(update, index) in view.updates" :key="index" class="billing__update">
-                            <span class="ah-mono billing__update-date">{{ (dayLabel(update.date) || '').toUpperCase() }}</span>
+                            <span class="ah-mono billing__update-date">{{ (storedDayLabel(update.date) || '').toUpperCase() }}</span>
                             <span class="billing__update-text">{{ update.text }}</span>
                         </div>
                     </section>
@@ -80,7 +80,7 @@
                             <div class="billing__client-invoice-body">
                                 <div class="billing__waiting-title">{{ inv.number }}</div>
                                 <div class="ah-small" :class="{ 'billing__due-warn': inv.payable }">
-                                    {{ inv.status === 'paid' ? $t('Billing.paid_on', { date: dayLabel(inv.issuedDate) }) : $t('Billing.due_net', { date: dayLabel(inv.dueDate) }) }}
+                                    {{ inv.status === 'paid' ? $t('Billing.paid_on', { date: storedDayLabel(inv.issuedDate) }) : $t('Billing.due_net', { date: storedDayLabel(inv.dueDate) }) }}
                                 </div>
                             </div>
                             <span class="billing__figure">{{ symbol }}{{ formatAmount(inv.amount) }}</span>
@@ -122,7 +122,7 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useToast } from "vue-toast-notification";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
-import { dayLabel } from "./useBilling";
+import { storedDayLabel } from "./useBilling";
 
 defineOptions({ name: "BillingClientView" });
 
@@ -140,16 +140,16 @@ const formatAmount = (amount) => Math.abs(Number(amount) || 0)
     .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 const stepMeta = (m) => {
-    if (m.state === "done") return t("Billing.done_on", { date: (dayLabel(m.completedDate) || "").toUpperCase() });
-    if (m.state === "in_progress") return t("Billing.percent_due", { percent: m.percent, date: (dayLabel(m.dueDate) || "").toUpperCase() });
-    return t("Billing.due_on", { date: (dayLabel(m.dueDate) || "").toUpperCase() });
+    if (m.state === "done") return t("Billing.done_on", { date: (storedDayLabel(m.completedDate) || "").toUpperCase() });
+    if (m.state === "in_progress") return t("Billing.percent_due", { percent: m.percent, date: (storedDayLabel(m.dueDate) || "").toUpperCase() });
+    return t("Billing.due_on", { date: (storedDayLabel(m.dueDate) || "").toUpperCase() });
 };
 
 const waitingMeta = (item) => {
     const parts = [];
     if (item.milestone) parts.push(item.milestone);
-    if (item.waitingSince) parts.push(t("Billing.waiting_since", { date: dayLabel(item.waitingSince) }));
-    if (item.dueDate) parts.push(t("Billing.needed_by", { date: dayLabel(item.dueDate) }));
+    if (item.waitingSince) parts.push(t("Billing.waiting_since", { date: storedDayLabel(item.waitingSince) }));
+    if (item.dueDate) parts.push(t("Billing.needed_by", { date: storedDayLabel(item.dueDate) }));
     return parts.join(" · ");
 };
 
