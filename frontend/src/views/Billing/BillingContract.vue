@@ -53,7 +53,7 @@
                                 <span :style="{ width: `${percentFromBp(m.percentBp)}%` }"></span>
                             </div>
                         </div>
-                        <span class="ah-mono billing__cell-due">{{ dayLabel(m.dueDate) || '—' }}</span>
+                        <span class="ah-mono billing__cell-due">{{ storedDayLabel(m.dueDate) || '—' }}</span>
                         <span class="billing__cell-amount">{{ money(m.amountMinor, symbol) }}</span>
                         <span class="billing__cell-signoff">{{ signOffName(m) }}</span>
                         <div class="billing__cell-state">
@@ -188,7 +188,7 @@
 import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import BillingHourly from "./BillingHourly.vue";
-import { dayLabel, hoursFromMinutes, money, percentFromBp } from "./useBilling";
+import { hoursFromMinutes, money, percentFromBp, storedDayLabel } from "./useBilling";
 
 defineOptions({ name: "BillingContract" });
 
@@ -220,8 +220,8 @@ const spanLabel = computed(() => {
     if (!stamps.length) return t("Billing.contract_span_undated", { count: milestones.value.length });
     return t("Billing.contract_span", {
         count: milestones.value.length,
-        from: dayLabel(data.value.project.startDate) || dayLabel(Math.min(...stamps)),
-        to: dayLabel(Math.max(...stamps)),
+        from: storedDayLabel(data.value.project.startDate) || storedDayLabel(Math.min(...stamps)),
+        to: storedDayLabel(Math.max(...stamps)),
     });
 });
 

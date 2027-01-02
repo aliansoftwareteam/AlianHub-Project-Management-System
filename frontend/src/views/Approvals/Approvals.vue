@@ -204,6 +204,7 @@ import { apiRequest } from '@/services';
 import * as env from '@/config/env';
 import { useGetterFunctions } from '@/composable';
 import { formatHm } from '@/composable/useTimer';
+import { storedDay } from '@/utils/storedDay';
 import { canApprove } from './approvalAccess';
 import ReportToolbar from '@/views/Timesheet/report/ReportToolbar.vue';
 import ReportFilterBar from '@/views/Timesheet/report/ReportFilterBar.vue';
@@ -343,6 +344,8 @@ const visibleCards = computed(() => cards.value.filter((c) => (filter.value === 
 const count = computed(() => cards.value.length);
 
 const bodyOf = (res) => (res && res.data) || {};
+const leaveRows = (res) => ((bodyOf(res).status && bodyOf(res).data) || [])
+    .map((row) => ({ ...row, startDate: storedDay(row.startDate), endDate: storedDay(row.endDate) }));
 
 /** @returns {AgentProposal} */
 const toAgentProposal = (p) => {
@@ -380,8 +383,8 @@ const load = async () => {
             apiRequest('get', `${env.PTO}?status=approved&from=${from}&to=${to}&pageSize=50`),
         ]);
         timesheets.value = bodyOf(q).status ? bodyOf(q).data || [] : [];
-        leave.value = bodyOf(p).status ? bodyOf(p).data || [] : [];
-        approvedLeave.value = bodyOf(a).status ? bodyOf(a).data || [] : [];
+        leave.value = leaveRows(p);
+        approvedLeave.value = leaveRows(a);
     } catch (e) {
         error.value = t('Time.load_failed');
     } finally {
