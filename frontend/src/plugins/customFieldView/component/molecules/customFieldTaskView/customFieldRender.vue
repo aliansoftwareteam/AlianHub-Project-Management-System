@@ -22,7 +22,7 @@
                         <ModuleFieldListing :detail="item" :task="props.task" :editable="props.editPermission === true" @change="handleFieldValue(item, $event)" @edit="handleEdit(item)" />
                         <AiFieldMark v-if="isAiField(item)" class="custom-field__ai" :def="item" :task="props.task" :canFill="props.editPermission === true" show-text />
                     </div>
-                    <div v-else class="position-re" :class="itemClasses">
+                    <div v-else class="position-re" :class="itemClasses" @input.capture="noteTyping(item)" @focusout="typing = null">
                         <component
                             :is="getView(item?.fieldType)"
                             :detail="item"
@@ -181,6 +181,15 @@
         return cleanObj;
     };
 
+    // What is typed is saved when the field is left, so until then a rebuild must not replace it.
+    const TYPED_TYPES = new Set(['text', 'textarea', 'number', 'money', 'email', 'phone']);
+    const typing = ref(null);
+    // Runs in the capture phase: after the field's own handler, item already holds the new text.
+    const noteTyping = (item) => {
+        if (TYPED_TYPES.has(item.fieldType) && typing.value?.id !== item._id) typing.value = { id: item._id, before: String(item.fieldValue ?? '') };
+    };
+    const fieldInUse = (id) => (id === typing.value?.id ? processedCustomFieldList.value.find(item => item._id === id) : null);
+
     // Methods
     const manageCustomField = async(data) => {
         if (!data?.length) {
@@ -188,31 +197,17 @@
             isInitialLoading.value = false;
             return;
         }
-        const hasTaskCustomFields = props.task?.customField && 
-            Object.keys(props.task.customField).length;
-        
-        if (hasTaskCustomFields) {
-            processedCustomFieldList.value = data.map(val => {
-                const taskCustomField = props.task.customField[val._id];
-                
-                if (taskCustomField) {
-                    return {
-                        ...val,
-                        fieldValue: taskCustomField.fieldValue,
-                        fieldCode: taskCustomField?.fieldCode || '',
-                        fieldPattern: taskCustomField?.fieldPattern || '',
-                        fieldFlag: taskCustomField?.fieldFlag || ''
-                    };
-                }
-                
-                // Remove custom field properties if not in task
-                return removeCustomFieldProperties(val);
-            });
-        } else {
-            processedCustomFieldList.value = data.map(val =>
-                removeCustomFieldProperties(val)
-            );
-        }
+        processedCustomFieldList.value = data.map(val => {
+            const entry = fieldInUse(val._id) || props.task?.customField?.[val._id];
+            if (!entry) return removeCustomFieldProperties(val);
+            return {
+                ...val,
+                fieldValue: entry.fieldValue,
+                fieldCode: entry.fieldCode || '',
+                fieldPattern: entry.fieldPattern || '',
+                fieldFlag: entry.fieldFlag || ''
+            };
+        });
         // Compute read-only formula/rollup values from the live task store (additive only).
         const computedTypes = ['formula', 'rollup'];
         if (processedCustomFieldList.value.some(item => computedTypes.includes(item?.fieldType))) {
@@ -279,6 +274,12 @@
     };
 
     const handleEmit = (value,detail,id) => {
+        // Typed and undone: saving would put the old value over one that came in meanwhile.
+        if (detail?._id === typing.value?.id && String(value ?? '') === typing.value?.before) {
+            typing.value = null;
+            manageCustomField(customFieldList.value);
+            return;
+        }
         if(value && detail?.fieldType === 'phone'){
             const index = processedCustomFieldList.value.findIndex(x => x._id === detail._id);
             if (index > -1) {
