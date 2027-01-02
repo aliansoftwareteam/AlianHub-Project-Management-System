@@ -23,7 +23,6 @@ How to read this file:
 - #1212: List row menu: convert, merge, restore.
 
 **Left**
-- #1254: a parent with more than 35 subtasks shows the first 35.
 - #1254: the List no longer ticks loaded subtasks when a task is selected; Table and Board still do.
 - #1246: the List sorts on the client, so a partly loaded group sorts only its loaded rows.
 - #1246: the List's own optimistic edits do not move header counts when grouped by assignee or custom field.

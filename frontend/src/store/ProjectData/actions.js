@@ -4,6 +4,7 @@ import { tableSortStages } from '@/views/Projects/composables/customFieldQuery';
 import { groupCondition, groupCountsQuery, laneCountsQuery, readGroupCounts, readGroupTotals, readLaneCounts, sprintTaskMatch } from './taskQueries';
 import { ancestorsOf } from '@taskTreeRules';
 import { homeListOf } from './listMembership';
+import { childrenKey } from './taskTree';
 
 /* A second caller for a page that is already on its way gets the first one's answer. */
 const pagesInFlight = new Map();
@@ -153,12 +154,15 @@ export const getTasksFromMongoDB =({  state,commit,rootState,dispatch  }, payloa
     })
 }
 
+const PAGE = 35;
+const MORE_SUBTASKS = 100;
+
 export const getPaginatedTasks = ({state, commit}, payload) => {
     return new Promise((resolve, reject) => {
         try {
             const {pid, sprintId, item, fetchNew, parentId = "", indexName = "", showAllTasks} = payload;
             // Stored requests are sent again when the tab comes back. A Board cell is covered by the request of its column.
-            if(!item.cell) commit("setGetPaginatedTasksPayload",{data:payload,op: 'add'});
+            if(!item.cell && !payload.moreSubtasks) commit("setGetPaginatedTasksPayload",{data:payload,op: 'add'});
             const indName = indexName || item.indexName
 
             const projectFound = Object.keys(state.tasks).includes(pid);
@@ -175,7 +179,7 @@ export const getPaginatedTasks = ({state, commit}, payload) => {
             let cursor = null;
             let foundKey = `${item.searchKey}_${item.searchValue}`;
 
-            const indexKey = `${parentId && parentId.length ? `${parentId}_` : ''}${item.searchKey}_${item.searchValue}`;
+            const indexKey = parentId && parentId.length ? childrenKey(parentId, item) : foundKey;
 
             if(sprintFound) {
                 cursor = state.tasks[pid][sprintId].index[indexKey] || null;
@@ -211,7 +215,7 @@ export const getPaginatedTasks = ({state, commit}, payload) => {
                     $facet: {
                         result:[
                             { $skip: cursor || 0},
-                            { $limit: 35}
+                            { $limit: payload.moreSubtasks ? MORE_SUBTASKS : PAGE}
                         ],
                         count:[
                             {$count: "count" }
@@ -247,6 +251,9 @@ export const getPaginatedTasks = ({state, commit}, payload) => {
                         resCount = { [foundKey]: response.count?.[0]?.count || 0 };
                     }
     
+                    // What the server still holds of a task's subtasks once this page is read. A page that brought nothing ends it.
+                    const left = inParent && responseData.length ? Math.max(0, (response.count?.[0]?.count || 0) - (cursor || 0) - responseData.length) : 0;
+
                     // SET CURSOR
                     if(responseData && responseData.length) {
                         // BUG-017 / #71 fix: body is fully synchronous (Date
@@ -267,9 +274,10 @@ export const getPaginatedTasks = ({state, commit}, payload) => {
                             commit('mutateTypesenseTasks', {found: resCount, nextPage: {[indexKey]: (cursor || 0) + responseData?.length || 0}, pid: pid, sprintId: sprintId, data: {...doc}})
                         })
                         const last = responseData[responseData.length - 1];
-                        commit('mutatePageFrontier', {pid, sprintId, key: indexKey, row: {index: last[indName] ?? null, createdAt: last.createdAt ?? null, _id: last._id}});
+                        commit('mutatePageFrontier', {pid, sprintId, key: indexKey, row: {index: last[indName] ?? null, createdAt: last.createdAt ?? null, _id: last._id, ...(inParent ? {left} : {})}});
                     } else {
                         commit('mutateTypesenseTasks', {found: resCount, nextPage: {[indexKey]: (cursor || 0) + responseData?.length || 0}, pid: pid, sprintId: sprintId, data: null})
+                        if(inParent) commit('mutatePageFrontier', {pid, sprintId, key: indexKey, row: {...state.tasks[pid]?.[sprintId]?.frontier?.[indexKey], left}});
                     }
 
                     return {responseData};

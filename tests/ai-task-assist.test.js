@@ -20,7 +20,7 @@ const { canReadTask } = require('../Modules/Tasks/helpers/taskReadAccess');
 const { FEATURES } = require('../Modules/AICore/features');
 const { classOfFeature } = require('../Modules/AICore/taskClass');
 const { TASK_ACTIONS } = require('../Config/taskWritePermissions');
-const { taskContext } = require('../Modules/AI/taskContext');
+const { taskContext, taskSources } = require('../Modules/AI/taskContext');
 const { suggestNextSteps } = require('../Modules/AI/taskAssist');
 const research = require('../Modules/AI/taskResearch');
 const { improveSelection, splitSelection, MODES } = require('../Modules/AI/selectionAssist');
@@ -91,6 +91,27 @@ describe('the task-scoped context', () => {
         const text = JSON.stringify(ctx);
         ['Secret payroll subtask', 'Deleted subtask', 'Private salary notes', 'Hidden project plan', 'Trashed doc', 'Unrelated task', 'removed comment']
             .forEach((hidden) => expect(text).not.toContain(hidden));
+    });
+
+    it('tells the model how many subtasks there are when it is given only the first of them', async () => {
+        for (let n = 0; n < 40; n += 1) task({ TaskName: `Step ${n}`, TaskKey: `ST-${n}`, ParentTaskId: String(parent._id) });
+        const ctx = await taskContext({ companyId: C, uid: ME, taskId: String(parent._id) });
+        expect(ctx.subtasks).toHaveLength(30);
+        expect(ctx.subtaskTotal).toBe(41);
+        const listed = taskSources(ctx).filter((source) => source.detail.startsWith('subtask'));
+        expect(listed[0].detail).toMatch(/^subtask 1 of 41 /);
+        expect(listed[29].detail).toMatch(/^subtask 30 of 41 /);
+
+        mockChat.mockResolvedValue(reply({ steps: ['One', 'Two', 'Three'] }));
+        await suggestNextSteps({ companyId: C, uid: ME, taskId: String(parent._id) });
+        expect(promptOf(mockChat.mock.calls[0])).toContain('Subtasks (30 of 41): ');
+    });
+
+    it('counts nothing when every subtask fits', async () => {
+        const ctx = await taskContext({ companyId: C, uid: ME, taskId: String(parent._id) });
+        expect(ctx.subtaskTotal).toBe(1);
+        expect(taskSources(ctx).find((source) => source.title === 'Draft tier copy').detail).toMatch(/^subtask ·/);
+        expect(mockDb.calls.some((call) => call.method === 'countDocuments')).toBe(false);
     });
 
     it('is null for a task the caller cannot read, and for a malformed or missing id', async () => {

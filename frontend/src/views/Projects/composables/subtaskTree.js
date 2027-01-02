@@ -4,6 +4,7 @@ import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 import { useCustomComposable } from "@/composable";
 import { loadedChildren, locate, parentIdOf } from "@/store/ProjectData/taskTree";
+import { nextSubtasks, subtasksLeft } from "@/views/Projects/composables/subtaskPaging";
 import { indexProgress, progressQuery, subtaskProgress, subtaskTotal } from "@/views/Projects/ListView/subtaskProgress";
 
 const idOf = (task) => String(task?._id ?? "");
@@ -53,7 +54,7 @@ export function useSubtaskTree({ project, sprintId, rows, showArchived, searched
     }
 
     /* Asked every time a row opens: the store answers at once for a parent whose children it has read. */
-    function read(task, item) {
+    function read(task, item, page = { firstPageOnly: true }) {
         const current = project.value || {};
         const permit = checkPermission("task.show_tasks", current.isGlobalPermission);
         if ((permit === null && current.isGlobalPermission === false) || !item) return Promise.resolve();
@@ -63,7 +64,7 @@ export function useSubtaskTree({ project, sprintId, rows, showArchived, searched
             sprintId: sprintId.value,
             item,
             fetchNew: true,
-            firstPageOnly: true,
+            ...page,
             parentId: idOf(task),
             indexName: item.indexName,
             userId: userId.value,
@@ -77,6 +78,11 @@ export function useSubtaskTree({ project, sprintId, rows, showArchived, searched
         if (!isExpanded(id)) expandedIds.value = [...expandedIds.value, id];
         return searched?.value && own(task).length ? Promise.resolve() : read(task, item);
     }
+
+    const leftOf = (task, item) => subtasksLeft({
+        bucket: bucket.value, task, item, total: totalFor(task), archived: showArchived?.value, searched: searched?.value
+    });
+    const loadMore = (task, item) => read(task, item, nextSubtasks({ bucket: bucket.value, task, item }));
 
     function toggle(task, item) {
         const id = idOf(task);
@@ -93,5 +99,5 @@ export function useSubtaskTree({ project, sprintId, rows, showArchived, searched
     /* Those rows were opened without a read, so they close when the search ends. */
     watch(() => Boolean(searched?.value), (on) => { if (!on) expandedIds.value = []; });
 
-    return { isExpanded, toggle, expand, childrenOf, hasChildren, progressFor, totalFor };
+    return { isExpanded, toggle, expand, childrenOf, hasChildren, progressFor, totalFor, leftOf, loadMore };
 }

@@ -9,7 +9,6 @@ Sources: `Tasks/active/046-better-than-clickup/followups.md` and `dogfood-findin
 
 | Area | What happens | Tracked in |
 |------|--------------|------------|
-| Subtasks | A task with more than 35 subtasks shows only the first 35, in the List and in the task panel. | followups.md, List (#1254) and Task panel (#1240) |
 | List | Dropping a task that has several labels onto another group of a dropdown field replaces all its labels. | followups.md, List (#1191) |
 | Tasks | Merging a task into one of its own subtasks leaves that subtask under the deleted task. | followups.md, Tasks and subtasks (#1245) |
 | Views | "Save for me" on a shared view can overwrite a private view of the same kind that was made from a template. | followups.md, Views (#1251) |

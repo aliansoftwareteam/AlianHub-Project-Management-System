@@ -198,7 +198,7 @@ const TOOLS = [
     {
         name: 'subtasks.list',
         action: 'subtasks.list',
-        description: 'Shows the direct subtasks of a task the person can open, oldest first, each with its own subtask count and the chain of tasks above it. Changes nothing.',
+        description: 'Shows the direct subtasks of a task the person can open, oldest first, each with its own subtask count and the chain of tasks above it. total says how many there are in all, so ask for more when fewer came back. Changes nothing.',
         input: input({ taskId: ID, limit: { type: 'integer', minimum: 1, maximum: cursor.PAGE_MAX } }, ['taskId']),
         visibility: 'filtered',
         grant: GRANT,
@@ -210,9 +210,12 @@ const TOOLS = [
             }, 'findOne');
             if (!vis.allowsTask(parent)) return { ...NO_TASK };
             const filter = { CompanyId: String(ctx.companyId), deletedStatusKey: { $ne: 1 }, ParentTaskId: { $in: idForms(String(parent._id)) }, ...vis.taskClause() };
-            const out = await listOf(ctx, 'subtasks.list', args, 'subtasks', { type: SCHEMA_TYPE.TASKS, filter, sort: { createdAt: 1, _id: 1 } }, planRow,
-                (rows) => names.forTasks(ctx, rows, planRow));
-            return { parentTaskId: String(parent._id), ...out };
+            const [out, total] = await Promise.all([
+                listOf(ctx, 'subtasks.list', args, 'subtasks', { type: SCHEMA_TYPE.TASKS, filter, sort: { createdAt: 1, _id: 1 } }, planRow,
+                    (rows) => names.forTasks(ctx, rows, planRow)),
+                MongoDbCrudOpration(ctx.companyId, { type: SCHEMA_TYPE.TASKS, data: [filter] }, 'countDocuments'),
+            ]);
+            return { parentTaskId: String(parent._id), total: Number(total) || 0, ...out };
         },
     },
     {

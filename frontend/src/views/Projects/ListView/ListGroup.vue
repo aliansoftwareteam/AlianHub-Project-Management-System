@@ -122,6 +122,7 @@ import draggable from "vuedraggable";
 import ListRow from "./ListRow.vue";
 import ListSubtaskRows from "./ListSubtaskRows.vue";
 import { loadedChildren } from "@/store/ProjectData/taskTree";
+import { nextSubtasks, subtasksLeft } from "@/views/Projects/composables/subtaskPaging";
 import CreateTask from "@/components/atom/CreateTask/CreateTask.vue";
 import { useCustomComposable } from "@/composable";
 import { taskListHelper, useUpdateTasks } from "@/views/Projects/helper.js";
@@ -129,7 +130,7 @@ import { useTaskSelection } from "@/composable/useTaskSelection.js";
 import { useListDragDrop } from "./useListDragDrop.js";
 import { useProjectAgentActivity } from "./useProjectAgentActivity.js";
 import { useSubtaskExpansion } from "./subtaskExpansion.js";
-import { hasSubtasks, indexProgress, pendingExpandIds, progressQuery, progressSignature, treeRows as withLoadedLevels } from "./subtaskProgress";
+import { hasSubtasks, indexProgress, pendingExpandIds, progressQuery, progressSignature, subtaskTotal, treeRows as withLoadedLevels } from "./subtaskProgress";
 import { groupLabel, groupRows, listSourceTasks, pagedPast, searchExpandIds } from "./listFilter";
 import { apiRequest } from "@/services";
 import { subtaskCreateAssignees } from "@/utils/assigneeOptions";
@@ -338,17 +339,25 @@ watch(() => progressSignature(treeRows.value), loadSubtaskCounts, { immediate: t
 
 /* Asked every time a row opens: the store answers at once for a parent whose children it has
  * read. A row can hold a few children that arrived as events without having read them all. */
-function loadSubtasks(task) {
-    getSprintTasks({
+function loadSubtasks(task, page = { firstPageOnly: true }) {
+    return getSprintTasks({
         projectId: props.project._id,
         sprintId: sprintId.value,
         item: props.item,
         fetchNew: true,
-        firstPageOnly: true,
+        ...page,
         projectData: props.project,
         parentId: task._id
     });
 }
+
+const bucket = computed(() => getters["projectData/tasks"]?.[props.project._id]?.[sprintId.value]);
+
+const subtasksLeftOf = (task) => subtasksLeft({
+    bucket: bucket.value, task, item: props.item, total: subtaskTotal(task, progressFor(task._id)), archived: showArchived.value, searched: searchedTask.value
+});
+const loadMoreSubtasks = (task) => loadSubtasks(task, nextSubtasks({ bucket: bucket.value, task, item: props.item }))
+    .catch((error) => console.error("ERROR in list load more subtasks: ", error));
 
 function toggleSubtasks(task) {
     const id = String(task._id);
@@ -391,7 +400,7 @@ watch(taskCollapsed, (collapsed) => {
    the full set read into the sprint's own copy of the task. */
 function subtasksOf(task) {
     if (task.subtaskArray?.length || !searchedTask.value) return task.subtaskArray || [];
-    return loadedChildren(getters["projectData/tasks"]?.[props.project._id]?.[sprintId.value], task._id);
+    return loadedChildren(bucket.value, task._id);
 }
 
 function visibleSubtasks(task) {
@@ -417,6 +426,8 @@ function onSelect(task, event) {
 provide("listGroupTree", {
     isExpanded,
     childrenOf: visibleSubtasks,
+    leftOf: subtasksLeftOf,
+    loadMore: loadMoreSubtasks,
     progressFor,
     isSelected: (taskId) => selection.isSelected(taskId),
     canSelect,

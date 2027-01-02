@@ -1,5 +1,5 @@
 <template>
-    <ul v-if="rows.length" class="card-subtasks" :class="{ 'card-subtasks--root': depth === 1 }" @click.stop>
+    <ul v-if="rows.length || left" class="card-subtasks" :class="{ 'card-subtasks--root': depth === 1 }" @click.stop>
         <li v-for="sub in rows" :key="sub._id" class="card-subtask" :data-depth="depth">
             <div class="card-subtask__row" :style="{ '--card-depth': depth - 1 }">
                 <button
@@ -35,6 +35,9 @@
                 @toggle="tree.cancelSubtask()"
             />
         </li>
+        <li v-if="left" class="card-subtask card-subtask--more" :style="{ '--card-depth': depth - 1 }">
+            <LoadMoreSubtasks :left="left" :load="() => tree.loadMore(parent, column)" />
+        </li>
     </ul>
 </template>
 
@@ -43,6 +46,7 @@ import { computed, inject, ref } from "vue";
 import { MAX_DEPTH } from "@taskTreeRules";
 import BoardViewTaskCreate from "@/views/Projects/Kanban/BoardViewTaskCreate.vue";
 import { isClosedTask } from "@/views/Projects/ListView/subtaskProgress";
+import LoadMoreSubtasks from "@/components/atom/LoadMoreSubtasks/LoadMoreSubtasks.vue";
 import TaskFlagMark from "@/views/Projects/components/TaskFlagMark.vue";
 
 defineOptions({ name: "BoardCardSubtasks" });
@@ -60,6 +64,7 @@ const showArchived = inject("showArchived", ref(false));
 const toggleTaskDetail = inject("toggleTaskDetail", null);
 
 const rows = computed(() => tree.childrenOf(props.parent));
+const left = computed(() => tree.leftOf(props.parent, props.column));
 const canNest = computed(() => props.depth < MAX_DEPTH);
 const canAdd = computed(() => Boolean(boardMenu?.rights.value?.subtask));
 

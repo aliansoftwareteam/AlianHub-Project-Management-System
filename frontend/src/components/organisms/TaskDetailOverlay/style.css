@@ -276,6 +276,7 @@
 .ah-subtasks__skeleton { height: 26px; border-radius: var(--r-sm, 6px); }
 .ah-subtasks__empty { padding: 12px; font-size: var(--fs-md, 12.5px); }
 .ah-subtasks__create { margin-top: 4px; }
+.ah-subtasks__more { align-self: flex-start; }
 .ah-subtasks__hint { margin: 0; color: var(--ink-2); font-size: var(--fs-sm, 11.5px); }
 
 /* ---------- activity ---------- */

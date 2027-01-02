@@ -36,6 +36,7 @@
                 </span>
                 <span class="ah-subtasks__hours ah-mono">{{ hours(sub.totalEstimatedTime) }}</span>
             </div>
+            <LoadMoreSubtasks v-if="notLoaded" class="ah-subtasks__more" :left="notLoaded" :load="loadMore" />
             <div v-if="!subtasks.length && !creating" class="ah-empty ah-subtasks__empty">
                 {{ canCreate ? $t('TaskPanel.no_subtasks_hint') : $t('Projects.no_sub_tasks_found') }}
             </div>
@@ -68,6 +69,7 @@ import { useToast } from "vue-toast-notification";
 import { useI18n } from "vue-i18n";
 import Skelaton from "@/components/atom/Skelaton/Skelaton.vue";
 import CreateTask from "@/components/atom/CreateTask/CreateTask.vue";
+import LoadMoreSubtasks from "@/components/atom/LoadMoreSubtasks/LoadMoreSubtasks.vue";
 import AvatarImage from "@/components/atom/AvatarImage/AvatarImage.vue";
 import taskClass from "@/utils/TaskOperations";
 import { useCustomComposable, useGetterFunctions } from "@/composable";
@@ -83,6 +85,9 @@ const props = defineProps({
     task: { type: Object, required: true },
     project: { type: Object, required: true },
     subtasks: { type: Array, default: () => [] },
+    /* { total, completed } on the server, when `subtasks` may be only the first of them. */
+    counts: { type: Object, default: null },
+    loadMore: { type: Function, default: () => {} },
     isMainSpinner: { type: Boolean, default: false }
 });
 const emit = defineEmits(["open", "rollup", "created"]);
@@ -126,8 +131,17 @@ function cancelCreate() {
 }
 defineExpose({ startCreate });
 
+const live = computed(() => props.subtasks.filter((s) => s && (s.deletedStatusKey === 0 || s.deletedStatusKey === undefined)));
+const notLoaded = computed(() => Math.max(0, (props.counts?.total || 0) - live.value.length));
+
 const rollup = computed(() => {
-    const list = props.subtasks.filter((s) => s && (s.deletedStatusKey === 0 || s.deletedStatusKey === undefined));
+    const list = live.value;
+    if (notLoaded.value) {
+        const total = props.counts.total;
+        const tickedHere = list.filter(isDone).length - list.filter((s) => (s.status?.type || s.statusType) === "close").length;
+        const done = props.counts.completed + tickedHere;
+        return { total, done, minutes: 0, doneMinutes: 0, percent: Math.round((done / total) * 100) };
+    }
     const total = list.length;
     const done = list.filter(isDone).length;
     const minutes = list.reduce((acc, s) => acc + (Number(s.totalEstimatedTime) || 0), 0);

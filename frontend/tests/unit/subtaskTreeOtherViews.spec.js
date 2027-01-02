@@ -83,6 +83,79 @@ describe('the Board reads a card\'s subtasks from the List\'s tree', () => {
         expect(childReads('t1')).toHaveLength(1);
     });
 
+    describe('a card with more than a page of subtasks', () => {
+        const DONE_GROUP = { ...TODO_GROUP, key: '0_1_Done', name: 'Done', searchValue: 2 };
+        const many = (n) => Array.from({ length: n }, (_unused, i) => under(stored('t2'), `m${String(i).padStart(3, '0')}`, `Many ${i}`));
+        const shown = () => tree.childrenOf(card('t2'));
+        const more = async (item = TODO_GROUP) => {
+            await tree.loadMore(card('t2'), item);
+            await flushPromises();
+        };
+
+        it('reads the first page only, says how many are left, and reads on when asked', async () => {
+            server.tasks.push(...many(150));
+            await open(card('t2'));
+            expect(shown()).toHaveLength(35);
+            expect(tree.leftOf(card('t2'), TODO_GROUP)).toBe(115);
+            expect(childReads('t2')).toHaveLength(1);
+
+            await more();
+            expect(shown()).toHaveLength(135);
+            expect(tree.leftOf(card('t2'), TODO_GROUP)).toBe(15);
+            await more();
+            expect(ids(shown())).toEqual(ids(many(150)));
+            expect(tree.leftOf(card('t2'), TODO_GROUP)).toBe(0);
+            expect(childReads('t2')).toHaveLength(3);
+        });
+
+        it('has nothing left when the subtasks fit on one page, or before they were read', async () => {
+            server.tasks.push(...many(35));
+            expect(tree.leftOf(card('t2'), TODO_GROUP)).toBe(0);
+            await open(card('t2'));
+            expect(shown()).toHaveLength(35);
+            expect(tree.leftOf(card('t2'), TODO_GROUP)).toBe(0);
+        });
+
+        it('skips none when a subtask it had read is deleted before the next page', async () => {
+            server.tasks.push(...many(60));
+            await open(card('t2'));
+            const gone = stored('m003');
+            server.tasks.splice(server.tasks.indexOf(gone), 1);
+            fromSocket(Store, 'removed', gone);
+            await more();
+            expect(ids(shown())).toEqual(ids(many(60)).filter((id) => id !== 'm003'));
+        });
+
+        it('still offers the rest after the card moved to another column', async () => {
+            server.tasks.push(...many(60));
+            Object.assign(stored('t2'), { subTasks: 60 });
+            fromSocket(Store, 'modified', stored('t2'), { subTasks: 60 });
+            await open(card('t2'));
+            expect(tree.leftOf(card('t2'), DONE_GROUP)).toBe(25);
+            await more(DONE_GROUP);
+            expect(shown()).toHaveLength(60);
+            expect(tree.leftOf(card('t2'), DONE_GROUP)).toBe(0);
+        });
+
+        it('stops offering more when the server counts subtasks it does not hand over', async () => {
+            server.tasks.push(...many(40));
+            server.overcount = 500;
+            await open(card('t2'));
+            await more();
+            expect(shown()).toHaveLength(40);
+            await more();
+            expect(tree.leftOf(card('t2'), TODO_GROUP)).toBe(0);
+        });
+
+        it('does not keep the request for more among those sent again when the tab comes back', async () => {
+            server.tasks.push(...many(60));
+            await open(card('t2'));
+            const kept = Store.state.projectData.getPaginatedTaskPayload.length;
+            await more();
+            expect(Store.state.projectData.getPaginatedTaskPayload).toHaveLength(kept);
+        });
+    });
+
     it('counts direct children on every level', async () => {
         await flushPromises();
         expect(tree.progressFor(card('t1'))).toEqual({ done: 0, total: 2 });
@@ -179,6 +252,14 @@ describe('a searched view shows the subtasks that matched, on every level', () =
         expect(ids(tree.childrenOf(searched[0]))).toEqual(['s1']);
         expect(ids(tree.childrenOf(searched[0].subtaskArray[0]))).toEqual(['g1']);
         expect(childReads('t1')).toHaveLength(0);
+    });
+
+    it('offers no more under a row that shows its matches', async () => {
+        await readGroup(Store);
+        const matched = { ...stored('t1'), subTasks: 90, subtaskArray: [stored('s1')] };
+        useTree({ rows: ref([matched]), searched: true });
+        await flushPromises();
+        expect(tree.leftOf(matched, TODO_GROUP)).toBe(0);
     });
 
     it('closes them again when the search ends, since they were opened without a read', async () => {

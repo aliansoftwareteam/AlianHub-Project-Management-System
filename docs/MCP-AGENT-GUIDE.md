@@ -139,7 +139,7 @@ These need the `tasks:manage` permission, except `page.create` and `page.update`
 | Tool | Permission | What it does | Limits |
 |---|---|---|---|
 | `fields.list` | `tasks:manage` | Reads. A project's custom fields with type and options | Needs `projectId` |
-| `subtasks.list` | `tasks:manage` | Reads. The direct subtasks of a task | Needs `taskId` |
+| `subtasks.list` | `tasks:manage` | Reads. The direct subtasks of a task, and `total`: how many there are in all | Needs `taskId`; `limit` |
 | `members.list` | `tasks:manage` | Reads. Active members by name, with role; with `projectId`, whether each can open the project | `query`, `limit` |
 | `task.history` | `tasks:manage` | Reads. The task's activity log, newest first | `limit` |
 | `task.links.list` | `tasks:manage` | Reads. Pull requests, branches, documents attached to a task | Needs `taskId` |
@@ -298,10 +298,10 @@ With `MCP_TOOLS_WORK` on, it also takes `tag` (a tag id or name), `priority` (`U
 { "name": "task.get", "arguments": { "taskId": "<task id>" } }
 ```
 
-`subtasks.list`: the direct subtasks of a task. Call it again on a subtask to go one level down.
+`subtasks.list`: the direct subtasks of a task, 25 unless you give a `limit`. `total` says how many there are in all: when it is more than came back, ask again with a higher `limit` (100 at most) or, with `MCP_TOOLS_V2` on, with the `nextCursor`. Call it on a subtask to go one level down.
 
 ```json
-{ "name": "subtasks.list", "arguments": { "taskId": "<task id>" } }
+{ "name": "subtasks.list", "arguments": { "taskId": "<task id>", "limit": 100 } }
 ```
 
 `task.history`: the activity log the task panel shows, newest first.

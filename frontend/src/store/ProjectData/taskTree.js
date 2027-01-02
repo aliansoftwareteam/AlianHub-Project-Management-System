@@ -57,8 +57,11 @@ export function loadedChildren(bucket, taskId) {
     return found ? childrenOf(found.row) : bucket.waiting?.[String(taskId)] || [];
 }
 
+/* Where the store keeps how far a task's subtasks were read. */
+export const childrenKey = (taskId, item) => `${taskId}_${item?.searchKey}_${item?.searchValue}`;
+
 /* Whether the loader read a task's subtasks under a group. Rows that only arrived as events do not say so. */
-export const childrenWereRead = (bucket, taskId, item) => bucket?.index?.[`${taskId}_${item?.searchKey}_${item?.searchValue}`] !== undefined;
+export const childrenWereRead = (bucket, taskId, item) => bucket?.index?.[childrenKey(taskId, item)] !== undefined;
 
 function adopt(bucket, row) {
     const held = bucket.waiting?.[idOf(row)];

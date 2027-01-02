@@ -42,6 +42,14 @@ export function threeLevels() {
     ];
 }
 
+/* The loner with more subtasks than a row opens with. */
+export function withManySubtasks(count) {
+    const tasks = threeLevels();
+    const loner = tasks.find((task) => task._id === 't2');
+    loner.subTasks = count;
+    return [...tasks, ...Array.from({ length: count }, (_unused, i) => under(loner, `m${String(i).padStart(3, '0')}`, `Many ${i}`))];
+}
+
 export function seedStore(Store) {
     Store.state.settings.companies = [{ _id: 'c1', planFeature: { listView: true, boardView: true, tagProjectApp: true } }];
     Store.state.settings.selectedCompanyId = 'c1';

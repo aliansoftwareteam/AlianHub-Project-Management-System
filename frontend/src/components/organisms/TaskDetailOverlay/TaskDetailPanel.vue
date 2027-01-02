@@ -201,6 +201,8 @@
                         :task="task"
                         :project="projectData"
                         :subtasks="subTasks"
+                        :counts="fetchedSubtaskCount"
+                        :loadMore="loadMoreSubtasks"
                         :isMainSpinner="isSpinner"
                         @open="(sub) => openSubtask(sub)"
                         @created="loadTask"
@@ -478,7 +480,8 @@ const projectData = ref({});
 // taskTypeCounts rides along because the helper reads the previous type off it.
 const { updateTaskByGroup } = useUpdateTasks(computed(() => ({ ...projectSlice(), taskTypeCounts: projectData.value.taskTypeCounts })));
 const subTasks = ref([]);
-const subTaskLimit = 35;
+const SUBTASK_STEP = 100;
+const subTaskLimit = ref(35);
 const fetchedSubtaskCount = ref(null);
 const isSpinner = ref(true);
 const relations = ref([]);
@@ -871,9 +874,7 @@ function refreshLogged() {
 function fetchSubtaskCount() {
     const parentId = task.value?._id;
     if (!parentId) { fetchedSubtaskCount.value = null; return; }
-    const totalCount = Number(task.value?.subTasks) || 0;
-    const mayBeIncomplete = totalCount > subTaskLimit || (totalCount === 0 && subTasks.value.length >= subTaskLimit);
-    if (!mayBeIncomplete) { fetchedSubtaskCount.value = null; return; }
+    if (subTasks.value.length < subTaskLimit.value) { fetchedSubtaskCount.value = null; return; }
     apiRequest("post", `${env.TASK}/find`, {
         findQuery: [
             { $match: { ParentTaskId: String(parentId), deletedStatusKey: { $in: [0, undefined] } } },
@@ -927,9 +928,14 @@ function indexSprintsAndFolders(id, sprintsResult, foldersResult) {
     return { sprints, folders };
 }
 
+function loadMoreSubtasks() {
+    subTaskLimit.value += SUBTASK_STEP;
+    return loadTask();
+}
+
 function loadTask() {
-    const queryParams = new URLSearchParams({ taskId: props.taskId, projectId: props.projectId, subTaskLimit }).toString();
-    apiRequest("get", `${env.TASK_DATA}?${queryParams}`).then((res) => {
+    const queryParams = new URLSearchParams({ taskId: props.taskId, projectId: props.projectId, subTaskLimit: subTaskLimit.value }).toString();
+    return apiRequest("get", `${env.TASK_DATA}?${queryParams}`).then((res) => {
         if (res.status !== 200 || !res.data.length) return;
         const response = res.data[0];
         const { sprints, folders } = indexSprintsAndFolders(response._id, response.sprintsObj, response.sprintsfolders);

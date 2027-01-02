@@ -20,7 +20,7 @@ import TableViewTable from '@/views/Projects/TableView/TableViewTable.vue';
 import { handleGridKey } from '@/views/Projects/TableView/gridKeyboard';
 import * as env from '@/config/env';
 import { childReads, resetServer, server } from '../fakeTaskServer';
-import { PROJECT, SPRINT, TODO_GROUP, fromSocket, readTable, seedStore, threeLevels, under } from '../threeLevelTasks';
+import { PROJECT, SPRINT, TODO_GROUP, fromSocket, readTable, seedStore, threeLevels, under, withManySubtasks } from '../threeLevelTasks';
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en }, missingWarn: false, fallbackWarn: false });
 config.global.plugins = [i18n];
@@ -149,6 +149,26 @@ describe('each level opens from its own row', () => {
         await open('Parent');
         await rowOf('Child two').find('.tv2__name').trigger('click');
         expect(wrapper.findComponent(TableViewTable).emitted('open')[0][0]._id).toBe('s2');
+    });
+});
+
+describe('a task with more subtasks than a row opens with', () => {
+    it('shows the first page and the number left, and reads the rest from the button', async () => {
+        resetServer(withManySubtasks(112));
+        await readTable(Store);
+        await openTable();
+        await open('Loner');
+        const nested = () => names().filter((name) => name.startsWith('Many')).length;
+        const more = () => wrapper.find('.tv2__more button');
+        expect(nested()).toBe(35);
+        expect(rowOf('Loner').find('.tv2__sub-count').text()).toBe('0/112');
+        expect(more().text()).toBe('Load more (77 left)');
+
+        await more().trigger('click');
+        await settle();
+        expect(nested()).toBe(112);
+        expect(more().exists()).toBe(false);
+        expect(childReads('t2')).toHaveLength(2);
     });
 });
 

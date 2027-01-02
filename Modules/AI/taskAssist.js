@@ -16,12 +16,12 @@ const SYSTEM = [
     'Return a single JSON object: {"steps": ["<step>", ...]}.',
 ].join(' ');
 
-const describe = ({ task, subtasks, docs, comments }) => [
+const describe = ({ task, subtasks, subtaskTotal = 0, docs, comments }) => [
     `Task: ${clip(task.TaskName, 300)}`,
     `Status: ${statusName(task) || 'unknown'}${task.Task_Priority ? ` · priority ${task.Task_Priority}` : ''}`,
     task.rawDescription ? `Description: ${clip(task.rawDescription, 2000)}` : null,
     (task.checklistArray || []).length ? `Checklist: ${(task.checklistArray || []).map((i) => i && i.name).filter(Boolean).slice(0, 30).join('; ')}` : null,
-    subtasks.length ? `Subtasks: ${subtasks.map((s) => `${clip(s.TaskName, 120)} (${statusName(s)})`).join('; ')}` : null,
+    subtasks.length ? `Subtasks${subtaskTotal > subtasks.length ? ` (${subtasks.length} of ${subtaskTotal})` : ''}: ${subtasks.map((s) => `${clip(s.TaskName, 120)} (${statusName(s)})`).join('; ')}` : null,
     docs.length ? `Linked docs: ${docs.map((d) => `${clip(d.title, 120)}: ${clip(d.rawText, 400)}`).join(' | ')}` : null,
     comments.length ? `Recent comments:\n${comments.slice(-12).map((c) => `- ${c.who}: ${clip(c.message, 300)}`).join('\n')}` : null,
 ].filter(Boolean).join('\n');
