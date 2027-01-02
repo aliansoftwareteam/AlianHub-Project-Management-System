@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 describe('F3 — docs.read returns the stored page body', () => {
-    it('strips content.html for a page saved by the editor', async () => {
+    it('reads a page that has only html as Markdown', async () => {
         const page = mockDb.seed(SCHEMA_TYPE.PAGES, {
             title: 'Release checklist',
             content: { html: '<h1>Release</h1><p>Tag&nbsp;the build.</p><ul><li>Run smoke tests</li></ul>' },
@@ -28,13 +28,37 @@ describe('F3 — docs.read returns the stored page body', () => {
             updatedAt: new Date('2026-09-01T00:00:00Z'),
         });
         const out = await read(page._id);
-        expect(out).toEqual({ pageId: page._id, title: 'Release checklist', updatedAt: new Date('2026-09-01T00:00:00Z'), text: 'Release Tag the build. Run smoke tests' });
+        expect(out).toEqual({ pageId: page._id, title: 'Release checklist', updatedAt: new Date('2026-09-01T00:00:00Z'), text: '# Release\n\nTag the build.\n\n- Run smoke tests' });
         expect(actions.authorizeRead).toHaveBeenCalledWith(expect.objectContaining({ companyId: C, action: 'docs.read', actor: ctx.actor }));
     });
 
     it('uses rawText when the page has no html', async () => {
         const page = mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Imported', rawText: 'Plain imported body', content: {} });
         expect((await read(page._id)).text).toBe('Plain imported body');
+    });
+
+    it('reads html written over several lines without leaving its tags in the text', async () => {
+        const page = mockDb.seed(SCHEMA_TYPE.PAGES, {
+            title: 'Runbook',
+            content: { html: '<h2>Deploy</h2>\n<p>Run <b>one</b>\r\nthen <b>two</b></p>\n<pre><code>npm ci\nnpm test</code></pre>', blocks: { blocks: [] } },
+        });
+        expect((await read(page._id)).text).toBe('## Deploy\n\nRun **one** then **two**\n\n```\nnpm ci npm test\n```');
+        const noBlocks = mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Old', content: { html: '<p>one\n<i>two</i></p>' } });
+        expect((await read(noBlocks._id)).text).toBe('one *two*');
+    });
+
+    it('reads the blocks the editor saved, not the html drawn from them', async () => {
+        const page = mockDb.seed(SCHEMA_TYPE.PAGES, {
+            title: 'Costs',
+            content: {
+                html: '<h2>Costs</h2><table><tr><td>Item</td><td>Price</td></tr></table>',
+                blocks: { blocks: [
+                    { type: 'header', data: { text: 'Costs', level: 2 } },
+                    { type: 'table', data: { withHeadings: true, content: [['Item', 'Price'], ['<b>Pump</b>', '12']] } },
+                ] },
+            },
+        });
+        expect((await read(page._id)).text).toBe('## Costs\n\n| Item | Price |\n| --- | --- |\n| **Pump** | 12 |');
     });
 
     it('renders blocks when neither html nor rawText is stored', async () => {
@@ -45,12 +69,22 @@ describe('F3 — docs.read returns the stored page body', () => {
         expect((await read(page._id)).text).toContain('From blocks');
     });
 
-    it('prefers the html over the 5000-char rawText excerpt and caps at 40000', async () => {
+    it('prefers the html over the 5000-char rawText excerpt, and says so when it stops at 40000', async () => {
         const long = 'x'.repeat(50000);
         const page = mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Long', content: { html: `<p>${long}</p>` }, rawText: long.slice(0, 5000) });
         const out = await read(page._id);
         expect(out.text).toHaveLength(40000);
         expect(out.text).toBe(long.slice(0, 40000));
+        expect(out.cut).toBe(true);
+        const whole = mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Just fits', content: { html: `<p>${long.slice(0, 40000)}</p>` } });
+        expect(await read(whole._id)).not.toHaveProperty('cut');
+        const emoji = mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Ends in an emoji', content: { html: `<p>${'x'.repeat(39999)}😀 more</p>` } });
+        expect((await read(emoji._id)).text).toBe('x'.repeat(39999));
+    });
+
+    it('reads html with text outside any tag without showing the tags in it', async () => {
+        const page = mockDb.seed(SCHEMA_TYPE.PAGES, { title: 'Pasted', content: { html: '<h1>T</h1>plain <b>bold</b> &amp; 5 &lt; 6<p>end</p>' } });
+        expect((await read(page._id)).text).toBe('# T\n\nplain **bold** & 5 < 6\nend');
     });
 
     it('reports a missing or deleted page and an invalid id', async () => {

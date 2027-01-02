@@ -11,7 +11,7 @@ const v2 = require('./v2Flag');
 const cursor = require('./cursor');
 const names = require('./names');
 const dates = require('./dates');
-const { PAGE_TEXT_MAX, pageText } = require('./pageText');
+const { shownText } = require('./pageText');
 const { MENTIONS, REPLY_TO, replyParams } = require('./commentReply');
 const pageVersions = require('../Pages/helpers/pageVersions');
 const versionRules = require('../Pages/helpers/pageVersionRules');
@@ -284,14 +284,14 @@ const TOOLS = [
     {
         name: 'page.get',
         action: 'page.get',
-        description: 'Shows one doc the person can open, given its id: its title, project and full text. Changes nothing.',
+        description: 'Shows one doc the person can open, given its id: its title, project and full text as Markdown. When cut is true the doc goes on after the text shown. Changes nothing.',
         input: { type: 'object', properties: { pageId: { type: 'string' } }, required: ['pageId'] },
         visibility: 'filtered',
         readParams: () => ({}),
         run: async (ctx, args, vis) => {
             const page = isId(args.pageId) ? await findOne(ctx, SCHEMA_TYPE.PAGES, { _id: oid(String(args.pageId)), deletedStatusKey: { $ne: 1 } }) : null;
             if (!page || !vis.allowsPage(page)) return { ...NO_PAGE };
-            const out = { ...pageRow(page), text: str(pageText(page), PAGE_TEXT_MAX) };
+            const out = { ...pageRow(page), ...shownText(page) };
             return v2.enabled() ? { ...(await names.forPage(ctx, page)), ...out } : out;
         },
     },
@@ -317,7 +317,7 @@ const TOOLS = [
     {
         name: 'page.version.get',
         action: 'page.version.get',
-        description: 'Shows one saved version of a doc the person can open: who saved it, when, and its full text as it was then. Changes nothing.',
+        description: 'Shows one saved version of a doc the person can open: who saved it, when, and its full text as it was then, as Markdown. When cut is true it goes on after the text shown. Changes nothing.',
         input: { type: 'object', properties: { pageId: { type: 'string' }, versionId: { type: 'string' } }, required: ['pageId', 'versionId'] },
         visibility: 'filtered',
         readParams: () => ({}),
@@ -329,7 +329,7 @@ const TOOLS = [
             const body = versionRules.versionBody(version);
             const projectId = idOf(page.ProjectID);
             const named = await names.resolver(ctx, { projectIds: projectId ? [projectId] : [], userIds: isId(body.savedBy) ? [body.savedBy] : [] });
-            return { pageId: String(page._id), ...versionRow(body, named, projectId), text: str(body.rawText, PAGE_TEXT_MAX) };
+            return { pageId: String(page._id), ...versionRow(body, named, projectId), ...shownText({ content: { blocks: body.blocks } }) };
         },
     },
     {
