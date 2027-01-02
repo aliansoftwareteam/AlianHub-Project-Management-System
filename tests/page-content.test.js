@@ -1,6 +1,5 @@
+const { markdownToBlocks, markdownToEditorData } = require('../Modules/Pages/helpers/markdownBlocks');
 const {
-    markdownToBlocks,
-    markdownToEditorData,
     blocksToHtml,
     blocksToRawText,
     blocksToSlides,

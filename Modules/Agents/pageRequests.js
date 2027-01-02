@@ -33,7 +33,7 @@ const dataOf = async (handler, request) => {
 
 const blocksOf = (text) => {
     if (typeof text !== 'string' || text.length > TEXT_MAX) throw refuse(`The text can be at most ${TEXT_MAX} characters. Shorten it and try again.`);
-    return require('../Pages/helpers/pageContent').markdownToBlocks(text);
+    return require('../Pages/helpers/markdownBlocks').markdownToBlocks(text);
 };
 
 /* The editor sends a body both ways; with the blocks alone the save would keep the html it already had. */

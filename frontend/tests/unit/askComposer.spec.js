@@ -157,10 +157,21 @@ describe('composer helpers', () => {
         expect(matchMember('', members)).toBe('');
     });
 
-    it('turns an answer into editor blocks without Markdown marks or citations', () => {
-        const blocks = answerBlocks('# Plan\n\nWe **ship** it [OPS-1].\n\n- one\n- two');
-        expect(blocks.map((b) => b.type)).toEqual(['header', 'paragraph', 'list']);
-        expect(blocks[1].data.text).toBe('We ship it OPS-1.');
+    it('turns an answer into editor blocks that keep its formatting, with citations as plain text', () => {
+        const blocks = answerBlocks('# Plan\n\nWe **ship** [it](https://example.test) [OPS-1].\n\n- one\n- two\n\n| A |\n| - |\n| 1 |\n\n- [x] done');
+        expect(blocks.map((b) => b.type)).toEqual(['header', 'paragraph', 'list', 'table', 'checklist']);
+        expect(blocks[1].data.text).toBe('We <b>ship</b> <a href="https://example.test">it</a> OPS-1.');
+        expect(blocks[4].data.items).toEqual([{ text: 'done', checked: true }]);
+    });
+
+    it('takes brackets off citations only, not out of code, callouts or links', () => {
+        const blocks = answerBlocks('See [OPS-1] and `rows[i]` in [the spec][1].\n\n```sql\nselect [id] from [dbo].[t]\n```\n\n> [!WARNING]\n> Mind [OPS-2]\n\n[1]: https://example.test/spec');
+        expect(blocks.map(({ data }) => data.text || data.code)).toEqual([
+            'See OPS-1 and <code class="inline-code">rows[i]</code> in <a href="https://example.test/spec">the spec</a>.',
+            'select [id] from [dbo].[t]',
+            'Mind OPS-2',
+        ]);
+        expect(blocks[2]).toMatchObject({ type: 'callout', data: { tone: 'warn' } });
     });
 });
 

@@ -42,6 +42,7 @@ COPY package.json /app/package.json
 # API share one copy. tests/conventions/docker-frontend-aliases.test.js fails when
 # an alias is added without its COPY line here.
 COPY Modules/Pages/helpers/pageContent.js /app/Modules/Pages/helpers/pageContent.js
+COPY Modules/Pages/helpers/markdownConverter.js /app/Modules/Pages/helpers/markdownConverter.js
 COPY Modules/Agents/workKinds.js /app/Modules/Agents/workKinds.js
 COPY Modules/Agents/engine/egressRules.js /app/Modules/Agents/engine/egressRules.js
 COPY Modules/Agents/dailyRunLimit.js /app/Modules/Agents/dailyRunLimit.js

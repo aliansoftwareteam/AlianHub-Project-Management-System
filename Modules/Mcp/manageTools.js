@@ -331,7 +331,7 @@ const TOOLS = [
             ...(args.parentPageId !== undefined ? { pageId: str(args.parentPageId, 40) } : {}),
             ...(args.taskId !== undefined ? { taskId: str(args.taskId, 40) } : {}),
         }),
-        description: 'Creates a doc in a project, or one for the whole workspace when no project is named. The text is plain text or simple Markdown (headings, lists, paragraphs). It stays a draft marked as an agent\'s until a person approves it.',
+        description: 'Creates a doc in a project, or one for the whole workspace when no project is named. The text is plain text or Markdown: headings, lists, checklists, tables, quotes, code, links, bold and italic. It stays a draft marked as an agent\'s until a person approves it.',
         input: input({
             title: { type: 'string', minLength: 1, maxLength: pageRequests.TITLE_MAX },
             text: { type: 'string', maxLength: pageRequests.TEXT_MAX },
@@ -355,7 +355,7 @@ const TOOLS = [
         grant: DOCS_GRANT,
         strict: true,
         target: (args) => ({ pageId: str(args.pageId, 40) }),
-        description: 'Changes a doc\'s title, its text, or both, at once. The text replaces the body and is plain text or simple Markdown. The old version is kept in the doc\'s version history.',
+        description: 'Changes a doc\'s title, its text, or both, at once. The text replaces the body and is plain text or Markdown, as in page.create. The old version is kept in the doc\'s version history.',
         input: input({ pageId: ID, title: { type: 'string', minLength: 1, maxLength: pageRequests.TITLE_MAX }, text: { type: 'string', maxLength: pageRequests.TEXT_MAX }, ...REASON }, ['pageId']),
         check: (args) => (args.title === undefined && args.text === undefined ? 'name a title or a text to change' : ''),
         params: (args) => ({ pageId: str(args.pageId, 40), ...(args.title !== undefined ? { title: args.title } : {}), ...(args.text !== undefined ? { text: args.text } : {}) }),
