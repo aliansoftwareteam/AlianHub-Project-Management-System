@@ -16,6 +16,52 @@ from [Conventional Commits](https://www.conventionalcommits.org/) on `main`.
 
 ---
 
+## [15.6.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.5.0...v15.6.0) (2027-01-02)
+
+
+### 🚀 Features
+
+* **api:** page through a project's tasks with an API token ([29e34e8](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/29e34e8ebaaae1b09988870a6a7aae314dd2bb1f))
+* **api:** page through a project's tasks with an API token ([9bc016f](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/9bc016fc7217c39fb5f409eecb62b3a77bfdfe9f))
+* **import:** keep ClickUp's urgent priority where the workspace has one ([0ccb190](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/0ccb19079f6074364da314f70d614d76953af375))
+* **import:** keep ClickUp's urgent priority where the workspace has one ([d298a4e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d298a4e2849529a6b700a427138a23cd53389aef))
+
+
+### 🐛 Bug Fixes
+
+* **agents:** offer the priorities a workspace added in dispatcher rules ([8204797](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/82047971c50fef0934c67bf9fc3a8939b3d8ecb2))
+* **agents:** offer the priorities a workspace added in dispatcher rules ([a782a6f](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/a782a6f9fcf4cf99501870a31969280a312ff657))
+* **approvals:** show a submitted week's own days to a reviewer in another time zone ([2d0e48b](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/2d0e48b1b4137f08773ce68ea1bcf4f736aa52ec))
+* **auth:** go from the email to the password with Tab ([3839c4a](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/3839c4a40d10292ce422cf5cc7c7d97a1bc80800))
+* **auth:** go from the email to the password with Tab ([5356a84](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/5356a84f055e4085451966e518c01fc7e2e99aaa))
+* **auth:** keep the forgot password link off its label in Arabic and long languages ([b79bf14](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/b79bf14f2bbd16b88dcc1f1371922dc43e3f82fe))
+* **dates:** show a picked day as that day west of UTC ([3ae88ea](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/3ae88eaf661a355cbf4d24a48f90cad84c5f785f))
+* **dates:** show a picked day as that day west of UTC ([04df6d6](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/04df6d667890253356769b379ee9d70c1b75da2e))
+* **docs:** write a doc saved as blocks alone into its html too ([6e2491f](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/6e2491fde5b213c69964d6168d83c914b436635c))
+* **docs:** write a doc saved as blocks alone into its html too ([d61e270](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/d61e2706e98a4c833d99a296d9c13ea24b087a45))
+* **import:** close cancelled ClickUp tasks instead of leaving them open ([cd8516f](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/cd8516f47a97ccc79f270a2985a32a038d594b4d))
+* **import:** close cancelled ClickUp tasks instead of leaving them open ([2e126ca](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/2e126ca7dc20689bf9139c1f10f322961e628e51))
+* **import:** keep a task's own tags when an update closes it as cancelled ([8728951](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/87289512dd321bccea6c138c760abe3de621d1c3))
+* **import:** put a cancelled task on the project's own status for it, however spelled ([c3b7a91](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/c3b7a911ded86dfc9c69b0a395bb3cc766ad2200))
+* **projects:** keep a project's lists when the project list is read again ([614e374](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/614e37433c0a4200d4618cc71b7467d3f5387b24))
+* **projects:** keep a project's lists when the project list is read again ([1fbf55a](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/1fbf55a76d0d2c6b8fc5194d4b3cc74fd50848d6))
+* **sso:** give a member made by SSO or SCIM the default notification settings ([19f9a92](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/19f9a92c0bfa746355c924726427fbde832b22f5))
+* **sso:** give a member made by SSO or SCIM the default notification settings ([9ce5c6e](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/9ce5c6e8b7a49a6a5f639a3c06e0c236fbe5a480))
+* **tasks:** keep a repeat's end day in every time zone ([22c7936](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/22c7936730dbffb861e5b141d53c9991fc971b6b))
+* **tasks:** keep a repeat's end day in every time zone ([f4a3a14](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/f4a3a145015e116af5635e3468ef9c36f831ce23))
+* **tasks:** make the run that falls on a repeat's end day ([de40894](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/de40894025f3eccaeca9a94fc70a5847736b86a7))
+* **tasks:** make the run that falls on a repeat's end day ([77f3746](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/77f3746d3bca2b32b051076c5687cf3cf58fdf3b))
+* **timesheet:** keep a submitted week on its own days west of UTC ([3324fe0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/3324fe0fcd51103d9ef76c9cc062a9fa9648a259))
+* **timesheet:** keep a submitted week on its own days west of UTC ([9733a50](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/9733a50b3de375c796fbc4557e8e774d1a0f24e9))
+* **timesheet:** measure a submitted week against its own working days and leave ([6b5985a](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/6b5985af5fa1d459bde58043d1fadb33b4741e9f))
+* **timesheet:** move the weeks stored a day early onto their own days ([a1a1a2d](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/a1a1a2d8c3caab1d0f1398e22fda4daa2d500adb))
+
+
+### 📘 Documentation
+
+* beta log and API docs before 15.6.0 ([7a97eee](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/7a97eeed3775d9ab596c75876b09327a631fc12a))
+* beta log and API docs before 15.6.0 ([9696aae](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/commit/9696aaea1922f81f72d25e00706cb26de6a3e784))
+
 ## [15.5.0](https://github.com/aliansoftwareteam/AlianHub-Project-Management-System/compare/v15.4.0...v15.5.0) (2026-12-31)
 
 
