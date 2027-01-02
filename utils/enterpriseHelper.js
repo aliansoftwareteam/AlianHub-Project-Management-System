@@ -1,6 +1,6 @@
 const { default: axios } = require("axios");
 const config = require('../Config/config');
-const {myCache} = require('../Config/config');
+const cache = require('../Config/cache');
 const projectTemplates = require('./projectTemplates.json');
 const aiPrompts = require('./aiPrompts.json');
 const apiCategories = require('./aiCategories.json');
@@ -9,7 +9,7 @@ const aiModals = require('./aiModals.json');
 exports.getCachedPromptData = async (body) => {
     return new Promise(async (resolve, reject) => {
         try {
-            let cachedPromptData = myCache.get(body.query[0].title);
+            let cachedPromptData = await cache.get(body.query[0].title);
             if (!cachedPromptData) {
                 const result = aiPrompts.find((e) => e.title === body.query[0].title);
                 if (!result) {
@@ -18,7 +18,7 @@ exports.getCachedPromptData = async (body) => {
                         statusText: "No Prompt Found",
                     });
                 }
-                myCache.set(body.query[0].title, result, 3600);
+                await cache.set(body.query[0].title, result, 3600);
                 resolve({ status: true, statusText: result });
             } else {
                 resolve({ status: true, statusText: cachedPromptData });
@@ -32,13 +32,13 @@ exports.getCachedPromptData = async (body) => {
 exports.getCachedAllPromptData = async () => {
     return new Promise(async (resolve, reject) => {
         try {
-            let cachedAllPromptData = myCache.get("getAllPrompt");
+            let cachedAllPromptData = await cache.get("getAllPrompt");
             if (!cachedAllPromptData) {
                 let result = aiPrompts.map(
                     ({ predefinedPrompt, ...rest }) => rest
                 );
                 resolve({ status: true, statusText: result });
-                myCache.set("getAllPrompt", result, 3600);
+                await cache.set("getAllPrompt", result, 3600);
             } else {
                 resolve({ status: true, statusText: cachedAllPromptData });
             }
@@ -51,9 +51,9 @@ exports.getCachedAllPromptData = async () => {
 exports.getCachedCategoryData = async () => {
     return new Promise(async (resolve, reject) => {
         try {
-            let cachedCategoryData = myCache.get("getCategory");
+            let cachedCategoryData = await cache.get("getCategory");
             if (!cachedCategoryData) {
-                myCache.set("getCategory", apiCategories, 3600);
+                await cache.set("getCategory", apiCategories, 3600);
                 resolve({ status: true, statusText: apiCategories });
             } else {
                 resolve({ status: true, statusText: cachedCategoryData });
@@ -67,9 +67,9 @@ exports.getCachedCategoryData = async () => {
 exports.getCachedAiModelData = async () => {
     return new Promise(async (resolve, reject) => {
         try {
-            let cachedModelData = myCache.get("getModel");
+            let cachedModelData = await cache.get("getModel");
             if (!cachedModelData) {
-                myCache.set("getModel", aiModals, 3600);
+                await cache.set("getModel", aiModals, 3600);
                 resolve({ status: true, statusText: aiModals });
             } else {
                 resolve({ status: true, statusText: cachedModelData });
@@ -83,9 +83,9 @@ exports.getCachedAiModelData = async () => {
 exports.getCachedGlobalTemplateData = async() => {
     return new Promise(async(resolve,reject) => {
         try {
-            let cacheglobalTemplateData = myCache.get('getTemplateData');
+            let cacheglobalTemplateData = await cache.get('getTemplateData');
             if (!cacheglobalTemplateData) {
-                myCache.set('getTemplateData', projectTemplates, 3600);
+                await cache.set('getTemplateData', projectTemplates, 3600);
                 resolve({ status: true, statusText: projectTemplates })
             } else {
                 resolve({status: true, statusText: cacheglobalTemplateData})

@@ -1,13 +1,13 @@
 const ctrl = require('./controller');
 const renderer = require('./publicRenderer');
-const rateLimit = require('express-rate-limit');
+const { rateLimiter } = require('../../Config/cache/rateLimiter');
 const { decidedByPerson } = require('../Agents/personDecides');
 const { agentsRefused } = require('../Agents/guard');
 
 // Public share pages are unauthenticated — rate-limit by IP so a leaked link
 // can't be hammered to scrape data or spam the intake form.
-const publicReadLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
-const publicWriteLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
+const publicReadLimiter = rateLimiter('shares-read', { windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+const publicWriteLimiter = rateLimiter('shares-write', { windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
 const linksByPeople = agentsRefused('share.public');
 
 exports.init = (app) => {

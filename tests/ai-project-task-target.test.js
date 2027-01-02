@@ -83,7 +83,7 @@ describe('AUT-07 canEditProject', () => {
 describe('AUT-07 AI task generation refuses projects the caller cannot open', () => {
     it('answers 404 to tasks/execute on a hidden project and writes nothing', async () => {
         const out = res();
-        await ctrl.tasksExecute(req(PRIVATE, { mode: 'sprints', planId: stash({ projectId: PRIVATE, mode: 'sprints' }) }), out);
+        await ctrl.tasksExecute(req(PRIVATE, { mode: 'sprints', planId: await stash({ projectId: PRIVATE, mode: 'sprints' }) }), out);
         expect(out.code).toBe(404);
         expect(out.body).toEqual({ status: false, statusText: 'Project not found' });
         expect(mockCrud).not.toHaveBeenCalled();
@@ -92,7 +92,7 @@ describe('AUT-07 AI task generation refuses projects the caller cannot open', ()
     it('answers 403 to tasks/execute when the caller may not create sprints there', async () => {
         guard.evaluatePermission.mockResolvedValue(false);
         const out = res();
-        await ctrl.tasksExecute(req(OPEN, { mode: 'sprints', planId: stash({ mode: 'sprints' }) }), out);
+        await ctrl.tasksExecute(req(OPEN, { mode: 'sprints', planId: await stash({ mode: 'sprints' }) }), out);
         expect(out.code).toBe(403);
         expect(guard.evaluatePermission).toHaveBeenCalledWith(C, GUEST, 'project.project_sprint_create', { projectId: OPEN });
     });
@@ -106,13 +106,13 @@ describe('AUT-07 AI task generation refuses projects the caller cannot open', ()
 });
 
 describe('tasks/execute makes the plan tasks/plan stored', () => {
-    it('stores the generated plan with its mode, project and person at tasks/plan', () => {
-        const planId = stash();
-        expect(planStash.storedTasksPlan({ uid: GUEST, companyId: C, projectId: OPEN, planId })).toMatchObject({ mode: 'full', plan: FULL });
+    it('stores the generated plan with its mode, project and person at tasks/plan', async () => {
+        const planId = await stash();
+        expect(await planStash.storedTasksPlan({ uid: GUEST, companyId: C, projectId: OPEN, planId })).toMatchObject({ mode: 'full', plan: FULL });
     });
 
     it('makes the stored plan whatever plan the body carries, keeping only the ticked tasks', async () => {
-        const planId = stash();
+        const planId = await stash();
         const out = await execute({ planId, keep: [0, 2], plan: { sprints: [{ sprintName: 'Injected', tasks: [task('Injected')] }] } });
         expect(out.body).toMatchObject({ status: true, jobId: expect.any(String) });
         expect(names(made().tasksPlan)).toEqual([['Week 1', ['One']], ['Week 2', ['Three']]]);
@@ -121,14 +121,14 @@ describe('tasks/execute makes the plan tasks/plan stored', () => {
 
     it('refuses when nothing is kept, or keep is not a list', async () => {
         for (const keep of [[], undefined, null, { 0: true }, '0,1', [99, -1, 1.5]]) {
-            const out = await execute({ planId: stash(), keep });
+            const out = await execute({ planId: await stash(), keep });
             expect(out.code).toBe(400);
         }
         expect(orchestrator.executeTasksIntoProject).not.toHaveBeenCalled();
     });
 
     it('makes a kept task once however often it is named', async () => {
-        await execute({ planId: stash(), keep: [2, 2, 0, 0, 7] });
+        await execute({ planId: await stash(), keep: [2, 2, 0, 0, 7] });
         expect(names(made().tasksPlan)).toEqual([['Week 1', ['One']], ['Week 2', ['Three']]]);
     });
 
@@ -143,14 +143,14 @@ describe('tasks/execute makes the plan tasks/plan stored', () => {
             epics: [{ ref: 'e1', name: 'Kept' }, { ref: 'e2', name: 'Dropped' }],
             customFields: [{ ref: 'f1', title: 'Kept', type: 'text' }, { ref: 'f2', title: 'Dropped', type: 'text' }],
         };
-        await execute({ planId: stash({ plan }), keep: [0, 2] });
+        await execute({ planId: await stash({ plan }), keep: [0, 2] });
         expect(made().tasksPlan.links).toEqual([{ from: 't1', to: 't3', type: 'blocks' }]);
         expect(made().tasksPlan.epics.map((e) => e.ref)).toEqual(['e1']);
         expect(made().tasksPlan.customFields.map((f) => f.ref)).toEqual(['f1']);
     });
 
     it('starts exactly one run when two calls for the same plan race', async () => {
-        const planId = stash();
+        const planId = await stash();
         const calls = [res(), res()];
         await Promise.all(calls.map((out) => ctrl.tasksExecute(req(OPEN, { mode: 'full', planId, keep: [0] }), out)));
         await sleep(250);
@@ -162,13 +162,13 @@ describe('tasks/execute makes the plan tasks/plan stored', () => {
         let finishA;
         orchestrator.executeTasksIntoProject.mockImplementationOnce(() => new Promise((resolve) => { finishA = resolve; }));
         orchestrator.executeTasksIntoProject.mockImplementationOnce(() => new Promise(() => {}));
-        const planId = stash();
+        const planId = await stash();
         expect((await execute({ planId, keep: [0] })).body.status).toBe(true);
         myCache.del(planStash.cacheKey('tasksplanclaim', GUEST, planId));
         expect((await execute({ planId, keep: [0] })).body.status).toBe(true);
         finishA({ ok: true });
         await sleep(10);
-        expect(planStash.storedTasksPlan({ uid: GUEST, companyId: C, projectId: OPEN, planId })).toBeTruthy();
+        expect(await planStash.storedTasksPlan({ uid: GUEST, companyId: C, projectId: OPEN, planId })).toBeTruthy();
         expect((await execute({ planId, keep: [0] })).code).toBe(409);
     });
 
@@ -179,14 +179,14 @@ describe('tasks/execute makes the plan tasks/plan stored', () => {
         ['a planId from another company', () => planStash.rememberTasksPlan({ uid: GUEST, companyId: '6f0000000000000000000c02', projectId: OPEN, mode: 'full', plan: FULL })],
         ['a planId for another project', () => stash({ projectId: OTHER_PROJECT })],
     ])('answers 410 for %s and makes nothing', async (_, planIdOf) => {
-        const out = await execute({ planId: planIdOf(), keep: [0], plan: FULL });
+        const out = await execute({ planId: await planIdOf(), keep: [0], plan: FULL });
         expect(out.code).toBe(410);
         expect(out.body).toEqual({ status: false, statusText: 'This plan has expired. Generate it again.', code: 'PLAN_EXPIRED' });
         expect(orchestrator.executeTasksIntoProject).not.toHaveBeenCalled();
     });
 
     it('uses a plan once: a second call after it was made answers 410', async () => {
-        const planId = stash();
+        const planId = await stash();
         expect((await execute({ planId, keep: [0] })).body.status).toBe(true);
         expect((await execute({ planId, keep: [0] })).code).toBe(410);
         expect(orchestrator.executeTasksIntoProject).toHaveBeenCalledTimes(1);
@@ -195,7 +195,7 @@ describe('tasks/execute makes the plan tasks/plan stored', () => {
     it('answers 409 while the plan is being made, and frees it when the run fails', async () => {
         let finish;
         orchestrator.executeTasksIntoProject.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-        const planId = stash();
+        const planId = await stash();
         expect((await execute({ planId, keep: [0] })).body.status).toBe(true);
         const second = await execute({ planId, keep: [0] });
         expect(second.code).toBe(409);
@@ -207,7 +207,7 @@ describe('tasks/execute makes the plan tasks/plan stored', () => {
     });
 
     it('refuses a mode other than the one the plan was generated for', async () => {
-        const out = await execute({ planId: stash(), mode: 'sprints', keep: [0] });
+        const out = await execute({ planId: await stash(), mode: 'sprints', keep: [0] });
         expect(out.code).toBe(400);
         expect(orchestrator.executeTasksIntoProject).not.toHaveBeenCalled();
     });

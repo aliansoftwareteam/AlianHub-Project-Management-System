@@ -178,7 +178,7 @@ describe('removeCacheHandler scope', () => {
     });
 
     it('matches nothing without a valid company or user id', async () => {
-        expect(removeCallerCache({ cacheKey: 'rules:', isPrefix: true, companyId: '', uid: '' })).toEqual([]);
-        expect(removeCallerCache({ cacheKey: 'rules:', isPrefix: true, companyId: '.*', uid: 'undefined' })).toEqual([]);
+        expect(await removeCallerCache({ cacheKey: 'rules:', isPrefix: true, companyId: '', uid: '' })).toEqual([]);
+        expect(await removeCallerCache({ cacheKey: 'rules:', isPrefix: true, companyId: '.*', uid: 'undefined' })).toEqual([]);
     });
 });

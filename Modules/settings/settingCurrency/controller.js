@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { removeCache } = require("../../../utils/commonFunctions");
 const { dbCollections } = require("../../../Config/collections");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
@@ -47,7 +47,7 @@ exports.updateCurrency = async (req, res) => {
         };
 
         const response = await MongoDbCrudOpration(companyId, query, "updateOne");
-        removeCache(`currency:${companyId}`);
+        await removeCache(`currency:${companyId}`);
         socketEmitter.emit('update', { type: 'update', module: 'currency', data: { _id: id }, updatedFields: updateObject });
         return res.status(200).json({ status: true, statusText: "Currency updated.", data: response });
     } catch (error) {
@@ -70,12 +70,12 @@ exports.getCurrency = async (req, res) => {
             });
         }
         const cacheKey = `currency:${companyId}`;
-        const value = myCache.get(cacheKey);
+        const value = await cache.get(cacheKey);
 
         if (value) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(JSON.parse(value));
         }
@@ -85,7 +85,7 @@ exports.getCurrency = async (req, res) => {
         };
 
         const response = await MongoDbCrudOpration(companyId, query, "find");
-        myCache.set( cacheKey, JSON.stringify(response && response.length ? response : []), 604800 );
+        await cache.set( cacheKey, JSON.stringify(response && response.length ? response : []), cache.LONG_TTL_SECONDS );
         return res.status(200).json(response);
     } catch (error) {
         console.error("Error getting currency:", error);

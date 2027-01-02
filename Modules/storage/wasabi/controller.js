@@ -6,7 +6,7 @@ const thumbnailArray = require("../../../thumbnail.json");
 const { SCHEMA_TYPE } = require('../../../Config/schemaType.js');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries.js');
 const { default: mongoose } = require('mongoose');
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { updateCompanyFun, getCompanyDataFun } = require('../../Company/controller/updateCompany.js');
 const { isProfileUpload, refuseUnverifiedBucket } = require('../bucketAccess');
 const { logUploadFailures } = require('../uploadFailures');
@@ -434,7 +434,7 @@ exports.getPresignedUrl  = async (req,res) => {
         if (req.body.isCache === true) {
             const target = currentLayout().locate(bucketId, req.body.path);
             const cacheKey = `image:${target.Bucket}:${target.Key}`;
-            const value = myCache.get(cacheKey);
+            const value = await cache.get(cacheKey);
 
             if (value) {
                 res.set('Cache-Control', 'private, max-age=43200');
@@ -444,7 +444,7 @@ exports.getPresignedUrl  = async (req,res) => {
                 });
             } else {
                 const url = await storage.signedGetUrl(bucketId, req.body.path, 86400);
-                myCache.set( cacheKey, url, 1200 );
+                await cache.set( cacheKey, url, 1200 );
                 res.set('Cache-Control', 'private, max-age=43200')
                 res.send({
                     status: true, 
@@ -484,7 +484,7 @@ exports.getUserProfilePresignedUrl  = async (req,res) => {
         return;
     }
     const cacheKey = `imageExists:${req.params.path}`;
-    const value = myCache.get(cacheKey);
+    const value = await cache.get(cacheKey);
     if (value) {
         res.set('Cache-Control', 'private, max-age=86400');
         res.send({
@@ -495,7 +495,7 @@ exports.getUserProfilePresignedUrl  = async (req,res) => {
     } else {
         try {
             const url = await storage.signedGetUrl(PUBLIC_OWNER, req.params.path, 86400);
-            myCache.set( cacheKey, url, 1200 );
+            await cache.set( cacheKey, url, 1200 );
             res.set('Cache-Control', 'private, max-age=86400')
             res.send({
                 status: true, 
@@ -516,7 +516,7 @@ exports.getUserProfilePresignedUrlCallBackFunction = async (params) => {
     }
 
     const cacheKey = `imageExists:${params.path}`;
-    const value = myCache.get(cacheKey);
+    const value = await cache.get(cacheKey);
 
     if (value) {
         return { status: true, statusText: value };
@@ -526,7 +526,7 @@ exports.getUserProfilePresignedUrlCallBackFunction = async (params) => {
         const url = await storage.signedGetUrl(PUBLIC_OWNER, params.path, 86400);
 
         // store in cache for 20 minutes (1200s)
-        myCache.set(cacheKey, url, 1200);
+        await cache.set(cacheKey, url, 1200);
 
         return { status: true, statusText: url };
     } catch (error) {

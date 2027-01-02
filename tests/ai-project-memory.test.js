@@ -279,7 +279,7 @@ describe('the guide', () => {
     it('gets the block as its own section between the assumptions and the plan outline, reading the project rows when a projectId is given', async () => {
         mockChat.mockImplementation(async () => reply(GUIDE));
         const r = res();
-        const planId = planStash.rememberPlan({
+        const planId = await planStash.rememberPlan({
             uid: U,
             companyId: C,
             approvedBrief: '## What and for whom\nA shop for bikes, for commuters.',
@@ -305,7 +305,7 @@ describe('the guide', () => {
     it('answers 404 for a project the caller cannot see, before any model call', async () => {
         mockChat.mockImplementation(async () => reply(GUIDE));
         const r = res();
-        const planId = planStash.rememberPlan({ uid: U, companyId: C, plan: null, approvedBrief: '## What and for whom\nA shop for bikes, for commuters.' });
+        const planId = await planStash.rememberPlan({ uid: U, companyId: C, plan: null, approvedBrief: '## What and for whom\nA shop for bikes, for commuters.' });
         await guideCtrl.guide(req({ planId, projectId: HIDDEN }), r);
         expect(r.code).toBe(404);
         expect(r.body.statusText).toBe('Project not found');
@@ -324,7 +324,7 @@ describe('/execute with an approved brief', () => {
         orchestrator.executePlan.mockImplementation(async ({ companyId, uid, approvedBrief, assumptions }) => executeAgents.start({
             companyId, uid, projectId: NEW_PROJECT, projectName: 'Bike shop', pairs: [], agents: [], withGuide: false, approvedBrief, assumptions,
         }));
-        const planId = planStash.rememberPlan({
+        const planId = await planStash.rememberPlan({
             uid: U,
             companyId: C,
             plan: validPlan(),

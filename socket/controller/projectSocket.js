@@ -1,6 +1,6 @@
 const { findRoomsByPrefix } = require('../helper');
 const { COMPANY_ROOM, inOrder, mayReceiveCompany, mayReceiveProject, forgetProjectVerdicts } = require('../roomAccess');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 
 const EVENT = 'projectChanged';
 const KINDS = { insert: 'added', update: 'changed' };
@@ -42,6 +42,6 @@ const relay = (change) => {
     });
 };
 
-['insert', 'update'].forEach((type) => socketEmitter.on(`project:${type}`, relay));
+['insert', 'update'].forEach((type) => onAnyServer(`project:${type}`, relay));
 
 module.exports = { EVENT, relay };

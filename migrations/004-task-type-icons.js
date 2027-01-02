@@ -7,9 +7,9 @@ module.exports = {
         const { removeCache } = require('../utils/commonFunctions');
         await ctx.forEachCompany(async (companyId) => {
             const summary = await applyTaskTypeIcons(ctx, companyId);
-            removeCache(`tasktype:${companyId}`, true);
-            removeCache(`taskTypeTemplate:${companyId}`);
-            removeCache(`UserProjectData:${companyId}:`, true);
+            await removeCache(`tasktype:${companyId}`, true);
+            await removeCache(`taskTypeTemplate:${companyId}`);
+            await removeCache(`UserProjectData:${companyId}:`, true);
             return summary;
         });
     },

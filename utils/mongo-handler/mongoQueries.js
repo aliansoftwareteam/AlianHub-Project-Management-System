@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const { handleConnection } = require("../../middlewares/mongoConnector/mongoConnection")
 const { connections, checkConnectionExists, closeConnection } = require("../../middlewares/mongoConnector/helper")
 const { markRetiring, clearRetiring } = require("../../middlewares/mongoConnector/retiring")
+const { buildInLine } = require('./schemaBuild');
 const { databaseUrl } = require("./databaseUrl")
 const {
     timeSheetSchema,
@@ -889,7 +890,7 @@ const compiledModel = (database, table, schema) => {
     const bySchema = compiledModels.get(database);
     if (!bySchema.has(schema)) bySchema.set(schema, new Map());
     const byTable = bySchema.get(schema);
-    if (!byTable.has(table)) byTable.set(table, database.model(table, schema, table));
+    if (!byTable.has(table)) byTable.set(table, buildInLine(database, database.model(table, schema, table)));
     return byTable.get(table);
 };
 

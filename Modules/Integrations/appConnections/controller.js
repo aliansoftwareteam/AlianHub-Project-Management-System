@@ -113,7 +113,7 @@ exports.setProjects = async (req, res) => {
         const updated = await MongoDbCrudOpration(companyId, {
             type: T, data: [{ _id: conn._id }, { $set: { projectIds: ids, updatedBy: String(req.uid || '') } }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
-        removeCache(`integration_connections:${companyId}`);
+        await removeCache(`integration_connections:${companyId}`);
         connectionsChanged(companyId, id, { projectIds: ids });
         recordAuditFromReq(req, { action: 'app_connection.projects', entityType: 'integration', entityId: id, entityName: conn.name || conn.type, meta: { projects: ids.length } });
         return res.send({ status: true, statusText: 'Updated.', data: { id, projectIds: (updated.projectIds || []).map(String) } });

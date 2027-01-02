@@ -1,4 +1,4 @@
-const { myCache } = require("../../../../Config/config");
+const cache = require("../../../../Config/cache");
 const { dbCollections, settingsCollectionDocs } = require("../../../../Config/collections");
 const { SCHEMA_TYPE } = require("../../../../Config/schemaType");
 const { removeCache } = require("../../../../utils/commonFunctions");
@@ -81,7 +81,7 @@ exports.updateTaskTypeSettingTemplate = async (req, res) => {
         };
 
         const updateResponse = await MongoDbCrudOpration(companyId, updateQuery, "findOneAndUpdate");
-        removeCache(`tasktype:${companyId}`,true);
+        await removeCache(`tasktype:${companyId}`,true);
         return res.status(200).json(updateResponse);
 
     } catch (error) {
@@ -105,18 +105,18 @@ exports.getTaskTypes = async (req,res) => {
         const companyId = req.headers['companyid'];
 
         const taskTypeCache = `tasktype:${companyId}`;
-        let taskTypes = myCache.get(taskTypeCache);
+        let taskTypes = await cache.get(taskTypeCache);
         let isFromCache = true;
         if(!taskTypes){
             isFromCache = false;
             taskTypes =  await MongoDbCrudOpration(companyId, mongoObj, 'find');
-            myCache.set(taskTypeCache, taskTypes, 604800);
+            await cache.set(taskTypeCache, taskTypes, cache.LONG_TTL_SECONDS);
         }
 
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(taskTypeCache)
+                'cacheExpireTime': await cache.expiresAt(taskTypeCache)
             });
         }
 

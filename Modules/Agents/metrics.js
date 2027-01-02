@@ -1,6 +1,7 @@
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const logger = require('../../Config/loggerConfig');
+const cache = require('../../Config/cache');
 const agentAudit = require('./agentAudit');
 const { REAPED_PREFIX } = require('./proposals');
 
@@ -281,13 +282,11 @@ const companyMetrics = async (companyId, windowName = DEFAULT_WINDOW, { now = ne
     return summarise(await fetchWindow(String(companyId), w), w);
 };
 
-const cache = () => require('../../Config/config').myCache;
-
 const cached = async (key, compute) => {
-    const hit = cache().get(key);
+    const hit = await cache.get(key);
     if (hit !== undefined) return hit;
     const value = await compute();
-    cache().set(key, value, CACHE_SECONDS);
+    await cache.set(key, value, CACHE_SECONDS);
     return value;
 };
 

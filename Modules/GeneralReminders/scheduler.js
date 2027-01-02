@@ -10,6 +10,7 @@
 const schedule = require('node-schedule');
 const helper = require('./helper');
 const logger = require('../../Config/loggerConfig');
+const { oncePerInstall } = require('../../Config/cache/oncePerInstall');
 
 const LOG_PREFIX = '[general-reminders]';
 const CRON_TZ = process.env.CRON_TZ || 'UTC';
@@ -27,10 +28,10 @@ function start() {
         logger.info(`${LOG_PREFIX} scheduler disabled via GENERAL_REMINDERS_CRON`);
         return null;
     }
-    job = schedule.scheduleJob({ rule: '* * * * *', tz: CRON_TZ }, async () => {
+    job = schedule.scheduleJob({ rule: '* * * * *', tz: CRON_TZ }, async (fireDate) => {
         try {
             if (!require('../Entitlements/lifecycleGuard').writable()) return;
-            await helper.runGeneralRemindersForAllCompanies();
+            await oncePerInstall('generalReminders', fireDate, () => helper.runGeneralRemindersForAllCompanies());
         } catch (err) {
             logger.error(`${LOG_PREFIX} scheduled run failed: ${err && err.message ? err.message : err}`);
         }

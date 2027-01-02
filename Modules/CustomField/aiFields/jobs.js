@@ -28,10 +28,10 @@ const update = (companyId, jobId, set) => MongoDbCrudOpration(companyId, {
 async function runJob(companyId, job, { definition, config }) {
     const counts = { processed: 0, filled: 0, skipped: 0, failed: 0 };
     const approved = new Map();
-    (job.proposalIds || []).forEach((proposalId) => {
-        const entry = fill.recall({ companyId, uid: job.userId, fieldId: definition._id, proposalId });
+    for (const proposalId of job.proposalIds || []) {
+        const entry = await fill.recall({ companyId, uid: job.userId, fieldId: definition._id, proposalId });
         if (entry) approved.set(entry.taskId, { proposalId, entry });
-    });
+    }
     let stopReason = '';
     try {
         await update(companyId, job._id, { status: STATUS.RUNNING, startedAt: new Date() });
@@ -40,7 +40,7 @@ async function runJob(companyId, job, { definition, config }) {
             try {
                 if (previewed) {
                     const outcome = await fill.applyProposal({ companyId, uid: job.userId, definition, config, entry: previewed.entry, trigger: fill.TRIGGER.BULK });
-                    fill.forget(previewed.proposalId);
+                    await fill.forget(previewed.proposalId);
                     counts[outcome.reason ? 'skipped' : 'filled'] += 1;
                 } else {
                     const outcome = await fill.fillTask({ companyId, uid: job.userId, definition, config, taskId, trigger: fill.TRIGGER.BULK });

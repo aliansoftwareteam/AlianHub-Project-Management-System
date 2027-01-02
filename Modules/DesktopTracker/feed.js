@@ -1,6 +1,6 @@
 const axios = require('axios');
 const logger = require('../../Config/loggerConfig');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 
 const DEFAULT_FEED_URL = 'https://downloads.alianhub.com/tracker';
 const CHANNELS = ['stable', 'beta'];
@@ -104,11 +104,11 @@ const latestRelease = async ({ channel = 'stable', env = process.env } = {}) => 
     const base = feedBase(env);
     if (!base || !CHANNELS.includes(channel)) return null;
     const key = `tracker:feed:${base}:${channel}`;
-    const cached = myCache.get(key);
+    const cached = await cache.get(key);
     if (cached !== undefined) return cached.release;
     const entries = await Promise.all(FEEDS.map(async ({ os, file }) => [os, await fetchManifest(`${base}/${channel}/${file}`)]));
     const release = releaseFromManifests(Object.fromEntries(entries), base, channel);
-    myCache.set(key, { release }, release ? FEED_TTL_SECONDS : MISS_TTL_SECONDS);
+    await cache.set(key, { release }, release ? FEED_TTL_SECONDS : MISS_TTL_SECONDS);
     return release;
 };
 

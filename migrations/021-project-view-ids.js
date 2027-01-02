@@ -39,7 +39,7 @@ module.exports = {
         const { removeCache } = require('../utils/commonFunctions');
         await ctx.forEachCompany(async (companyId) => {
             const counts = await repairCompany(ctx, companyId);
-            if (counts.repaired) removeCache(`UserProjectData:${companyId}:`, true);
+            if (counts.repaired) await removeCache(`UserProjectData:${companyId}:`, true);
             ctx.logger.info(`[migrations] 021 ${companyId}: ${JSON.stringify(counts)}`);
             return counts;
         });

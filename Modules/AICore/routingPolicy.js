@@ -30,7 +30,7 @@ const readCompany = (companyId) => MongoDbCrudOpration(dbCollections.GLOBAL, {
 
 const writeCompany = async (companyId, value) => {
     await MongoDbCrudOpration(dbCollections.GLOBAL, { type: dbCollections.COMPANIES, data: [{ _id: oid(companyId) }, { $set: { [COMPANY_FIELD]: value } }] }, 'updateOne');
-    removeCache(`companyData_${companyId}`);
+    await removeCache(`companyData_${companyId}`);
 };
 
 const entryOf = (stored, key) => {

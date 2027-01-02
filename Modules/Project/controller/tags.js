@@ -95,7 +95,7 @@ exports.handleTags = async (req, res) => {
             if (project) return res.status(409).json({ status: false, statusText: 'This tag has already been added.', message: 'This tag has already been added.' });
         }
 
-        removeCache('UserProjectData:', true);
+        await removeCache('UserProjectData:', true);
 
         if (previous) {
             // Without it the project the list and board views hold never learns a new tag, so a task carrying it shows no chip.

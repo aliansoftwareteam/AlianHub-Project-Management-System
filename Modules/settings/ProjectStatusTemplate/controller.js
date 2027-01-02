@@ -1,7 +1,7 @@
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
 const mongoose = require("mongoose")
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { removeCache } = require('../../../utils/commonFunctions');
 
 /**
@@ -21,7 +21,7 @@ exports.create = async (req, res) => {
         const response = await MongoDbCrudOpration(req.headers['companyid'], query, "save");
 
         const cacheKey = `project_status_template:${req.headers['companyid']}`;
-        removeCache(cacheKey);
+        await removeCache(cacheKey);
 
         if(response) {
             return res.status(200).json({ status: true, data: response });
@@ -66,7 +66,7 @@ exports.delete = async (req, res) => {
         const response = await MongoDbCrudOpration(req.headers['companyid'], params, "deleteOne")
 
         const cacheKey = `project_status_template:${req.headers['companyid']}`;
-        removeCache(cacheKey);
+        await removeCache(cacheKey);
 
         if (response) {
             return res.status(200).json({ status: true });
@@ -116,7 +116,7 @@ exports.update = async (req, res) => {
         const response = await MongoDbCrudOpration(req.headers['companyid'], params, 'findOneAndUpdate');
 
         const cacheKey = `project_status_template:${req.headers['companyid']}`;
-        removeCache(cacheKey);
+        await removeCache(cacheKey);
 
         if(response) {
             return res.status(200).json({ status: true });
@@ -147,17 +147,17 @@ exports.get = async (req, res) => {
         }
 
         const cacheKey = `project_status_template:${req.headers['companyid']}`;
-        const hasCache = myCache.get(cacheKey);
+        const hasCache = await cache.get(cacheKey);
         if (hasCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json({ status: true, data: JSON.parse(hasCache) || []});
         }
 
         const response = await MongoDbCrudOpration(req.headers['companyid'], params, 'find');
-        myCache.set(cacheKey, JSON.stringify(response), 604800);
+        await cache.set(cacheKey, JSON.stringify(response), cache.LONG_TTL_SECONDS);
 
         if (response) {
             return res.status(200).json({ status: true, data: response || [] });

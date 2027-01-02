@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const mongoC = require('../../../utils/mongo-handler/mongoQueries');
 const { dbCollections } = require('../../../Config/collections');
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const rules = require('./refreshTokenRules');
 
 const sessionsCrud = (data, method) => mongoC.MongoDbCrudOpration(dbCollections.GLOBAL, { type: dbCollections.SESSIONS, data }, method);
@@ -14,15 +14,11 @@ const issuedFields = ({ token, jti }) => ({
     tokenTail: rules.tokenTailOf(token),
 });
 
-const dropCachedPrefix = (prefix) => {
-    myCache.keys().filter((key) => key.startsWith(prefix)).forEach((key) => myCache.del(key));
-};
-
-const dropSessionCache = (userId) => dropCachedPrefix(`session:${userId}:`);
+const dropSessionCache = (userId) => cache.delByPrefix(`session:${userId}:`);
 
 const revokeSessions = async (filter, userIds) => {
     await sessionsCrud([filter], 'deleteMany');
-    [...new Set(userIds.map(String))].forEach(dropSessionCache);
+    await Promise.all([...new Set(userIds.map(String))].map(dropSessionCache));
 };
 
 const rotatedMomentsAgo = (session) => Boolean(session.rotatedAt)
@@ -83,7 +79,7 @@ const rotateRefreshSession = async ({ session, legacy, token, payload, hash }) =
     if (legacy) update.$unset = { refreshToken: '' };
     const updated = await sessionsCrud([filter, update, { returnDocument: 'after' }], 'findOneAndUpdate');
     if (!updated) return refusal('rotated');
-    dropCachedPrefix(`session:${session.userId}:${session._id}:`);
+    await cache.delByPrefix(`session:${session.userId}:${session._id}:`);
     return { ok: true, userId: String(session.userId), refreshToken: issued.token, expiresAt: issued.exp };
 };
 

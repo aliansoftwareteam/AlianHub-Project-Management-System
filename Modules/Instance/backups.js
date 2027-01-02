@@ -11,8 +11,8 @@ const { MongoDbCrudOpration, dropCompanyDatabase } = require('../../utils/mongo-
 const { handleConnection } = require('../../middlewares/mongoConnector/mongoConnection');
 const connectionRegistry = require('../../middlewares/mongoConnector/helper');
 const { clearAllRetiring } = require('../../middlewares/mongoConnector/retiring');
-const { state } = require('../../Config/instanceState');
-const { myCache } = require('../../Config/config');
+const { setMaintenanceMode } = require('../../Config/instanceState');
+const cache = require('../../Config/cache');
 const logger = require('../../Config/loggerConfig');
 const { STORAGE_ROOT } = require('./probes');
 const { DOC_ID: INSTANCE_SETTINGS_ID } = require('../../Config/instanceSettings');
@@ -278,7 +278,7 @@ async function restoreBackup({ name, confirm }) {
     if (problem) throw new Error(problem);
 
     const safety = await createBackup({ includeFiles: false, prefix: 'pre-restore' });
-    state.maintenance = true;
+    setMaintenanceMode(true);
     const counters = { databases: 0, collections: 0, documents: 0, files: 0, droppedCollections: 0 };
     try {
         const firstSeen = await readFirstSeen(await nativeDb('global'));
@@ -305,7 +305,7 @@ async function restoreBackup({ name, confirm }) {
         await keepEarliestFirstSeen(await nativeDb('global'), firstSeen);
         apiTokenStrictSince.forget();
         maxLifetimeSince.forget();
-        myCache.flushAll();
+        await cache.clearInstance();
         resetMongoConnections();
         const migrations = require('../../migrations');
         const run = await migrations.runMigrations(migrations.liveDeps());
@@ -313,7 +313,7 @@ async function restoreBackup({ name, confirm }) {
         require('../Setup/controller').resetInstalledFlag();
         return { restored: counters, safetyBackup: safety.name, migrations: run, ...(await scanOrphansAfterRestore()) };
     } finally {
-        state.maintenance = false;
+        setMaintenanceMode(false);
     }
 }
 

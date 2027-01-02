@@ -82,6 +82,21 @@ describe('the project "+ Add view" menu', () => {
         expect(search().value).toBe('');
     });
 
+    it('stays open while a page still loading writes its view into the address', async () => {
+        route.current = reactive({ path: '/c1/project/p1', fullPath: '/c1/project/p1', query: {} });
+        await mountMenu();
+        await openWithQuery();
+
+        Object.assign(route.current, { fullPath: '/c1/project/p1?tab=ProjectListView', query: { tab: 'ProjectListView' } });
+        await settle();
+        expect(panel()).not.toBeNull();
+        expect(search().value).toBe('form');
+
+        Object.assign(route.current, { path: '/c1/project/p2', fullPath: '/c1/project/p2?tab=ProjectListView' });
+        await settle();
+        expect(panel()).toBeNull();
+    });
+
     it('closes when another view becomes active without a route change', async () => {
         await mountMenu();
         await openWithQuery();

@@ -67,7 +67,7 @@ async function main() {
     const { SCHEMA_TYPE } = require('../Config/schemaType');
     const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
     const listCompanies = () => MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, { type: SCHEMA_TYPE.COMPANIES, data: [{}, { _id: 1 }] }, 'find');
-    const result = await reencryptCompanies({ store: require('../Config/secrets'), listCompanies });
+    const result = await require('./lib/savedCopies').changingData(() => reencryptCompanies({ store: require('../Config/secrets'), listCompanies }));
     const expected = Object.entries(result.companies).filter(([, outcome]) => !outcome.error).map(([companyId]) => companyId);
     if (!(await auditRowsWritten({ run: result.run, expected }))) console.error('The audit rows for this run were not all written before the wait ran out.');
     return result.exitCode;

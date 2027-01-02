@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const logger = require('../../Config/loggerConfig');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const buildInfo = require('../../Config/buildInfo');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { tenantOf } = require('../../Config/tenant');
@@ -19,7 +19,7 @@ const BYTES_PER_MB = 1024 * 1024;
 
 exports.handshake = async (req, res) => {
     try {
-        let payload = myCache.get(HANDSHAKE_KEY);
+        let payload = await cache.get(HANDSHAKE_KEY);
         if (!payload) {
             const [name, enabled] = await Promise.all([readProductName(), trackerOnInstance()]);
             payload = buildHandshake({
@@ -29,7 +29,7 @@ exports.handshake = async (req, res) => {
                 minVersion: minTrackerVersion(),
                 managed: isManaged(),
             });
-            myCache.set(HANDSHAKE_KEY, payload, HANDSHAKE_TTL_SECONDS);
+            await cache.set(HANDSHAKE_KEY, payload, HANDSHAKE_TTL_SECONDS);
         }
         return res.send({ status: true, statusText: 'Tracker handshake.', data: { ...payload, url: canonicalUrl(req) } });
     } catch (error) {

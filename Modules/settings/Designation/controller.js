@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { settingsCollectionDocs } = require("../../../Config/collections");
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
@@ -18,17 +18,17 @@ exports.getDesignations = async (req,res) => {
         const companyId = req.headers['companyid'];
 
         const designationCache = `designation:${companyId}`;
-        let role = myCache.get(designationCache);
+        let role = await cache.get(designationCache);
         let isFromCache = true;
         if(!role){
             isFromCache = false;
             role =  await MongoDbCrudOpration(companyId, designationObj, 'find');
-            myCache.set(designationCache, role, 604800);
+            await cache.set(designationCache, role, cache.LONG_TTL_SECONDS);
         }
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(designationCache)
+                'cacheExpireTime': await cache.expiresAt(designationCache)
             });
         }
 
@@ -64,7 +64,7 @@ exports.updateDesignation = async(req,res) => {
         if (!updateRoles) {
             return res.status(400).json({ message: "Designation not updated" });
         }
-        removeCache(`designation:${companyId}`,true);
+        await removeCache(`designation:${companyId}`,true);
         return res.status(200).json(updateRoles);
     } catch (error) {
         res.status(500).json({ message: "An error occurred while updating the Designation.", error: error.message });

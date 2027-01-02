@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { removeCache } = require("../../../utils/commonFunctions");
 const { dbCollections,settingsCollectionDocs } = require("../../../Config/collections");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
@@ -14,12 +14,12 @@ exports.getMilestoneBillingPeriod = async (req, res) => {
             });
         }
         const cacheKey = `milestoneBillingPeriod:${companyId}`;
-        const value = myCache.get(cacheKey);
+        const value = await cache.get(cacheKey);
 
         if (value) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(JSON.parse(value));
         }
@@ -33,7 +33,7 @@ exports.getMilestoneBillingPeriod = async (req, res) => {
         
         // Execute query
         const response = await MongoDbCrudOpration(companyId, query, "find");
-        myCache.set( cacheKey, JSON.stringify(response && response.length ? response : []), 604800 );
+        await cache.set( cacheKey, JSON.stringify(response && response.length ? response : []), cache.LONG_TTL_SECONDS );
         return res.status(200).json(response);
     } catch (error) {
         console.error("Error getting billing period:", error);
@@ -85,7 +85,7 @@ exports.updateMilestoneStatus = async (req, res) => {
         };
 
         const response = await MongoDbCrudOpration(companyId, query, "updateOne");
-        removeCache(`milestoneStatus:${companyId}`);
+        await removeCache(`milestoneStatus:${companyId}`);
         return res.status(200).json(response);
     } catch (error) {
         console.error("Error updating milestone status:", error);
@@ -106,12 +106,12 @@ exports.getMilestoneProjectStatus = async (req, res) => {
             });
         }
         const cacheKey = `milestoneStatus:${companyId}`;
-        const value = myCache.get(cacheKey);
+        const value = await cache.get(cacheKey);
 
         if (value) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(JSON.parse(value));
         }
@@ -124,7 +124,7 @@ exports.getMilestoneProjectStatus = async (req, res) => {
         };
         
         const response = await MongoDbCrudOpration(companyId, query, "find");
-        myCache.set( cacheKey, JSON.stringify(response && response.length ? response : []), 604800 );
+        await cache.set( cacheKey, JSON.stringify(response && response.length ? response : []), cache.LONG_TTL_SECONDS );
         return res.status(200).json(response);
     } catch (error) {
         console.error("Error getting milestone status:", error);
@@ -145,12 +145,12 @@ exports.getMilestoneRange = async (req, res) => {
             });
         }
         const cacheKey = `milestoneRange:${companyId}`;
-        const value = myCache.get(cacheKey);
+        const value = await cache.get(cacheKey);
 
         if (value) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(JSON.parse(value));
         }
@@ -163,7 +163,7 @@ exports.getMilestoneRange = async (req, res) => {
         };
         
         const response = await MongoDbCrudOpration(companyId, query, "find");
-        myCache.set( cacheKey, JSON.stringify(response && response.length ? response : []), 604800 );
+        await cache.set( cacheKey, JSON.stringify(response && response.length ? response : []), cache.LONG_TTL_SECONDS );
         return res.status(200).json(response);
     } catch (error) {
         console.error("Error getting milestone range:", error);

@@ -172,7 +172,7 @@ const change = async ({ companyId, row, key, body, actor }) => {
             action: 'connector.tool_permission_changed', entityType: 'connector', entityId: row.provider, entityName: (registry.get(row.provider) || {}).name || row.provider,
             meta: { userId: String(row.userId), connectionId: String(row._id), tool: String(key), ...fields },
         });
-        connection.announce(companyId, row.userId, row.provider, 'tools_changed');
+        await connection.announce(companyId, row.userId, row.provider, 'tools_changed');
     }
     return view;
 };
@@ -191,7 +191,7 @@ const changeManyLive = async ({ companyId, row, keys, permission, actor }) => {
         action: 'connector.tool_permission_changed', entityType: 'connector', entityId: row.provider, entityName: (registry.get(row.provider) || {}).name || row.provider,
         meta: { userId: String(row.userId), connectionId: String(row._id), tools: keys.map((key) => connectionTools.splitKey(key).tool), permission: level },
     });
-    connection.announce(companyId, row.userId, row.provider, 'tools_changed');
+    await connection.announce(companyId, row.userId, row.provider, 'tools_changed');
     return views;
 };
 

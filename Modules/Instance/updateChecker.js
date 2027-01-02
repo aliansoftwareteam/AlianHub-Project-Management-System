@@ -2,7 +2,7 @@ const os = require('os');
 const axios = require('axios');
 const semver = require('semver');
 const logger = require('../../Config/loggerConfig');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const buildInfo = require('../../Config/buildInfo');
 const { getInstanceId } = require('../../Config/instanceId');
 const { repository } = require('../../package.json');
@@ -77,7 +77,7 @@ async function fetchFromGitHub() {
 }
 
 async function checkForUpdate() {
-    const cached = myCache.get(CACHE_KEY);
+    const cached = await cache.get(CACHE_KEY);
     if (cached) return cached;
 
     const build = buildInfo.summary();
@@ -104,7 +104,7 @@ async function checkForUpdate() {
 
     if (!latest || !latest.version) {
         const result = { updateAvailable: false, currentVersion, latestVersion: null, source, error: 'Could not reach a release source.' };
-        myCache.set(CACHE_KEY, result, 600);
+        await cache.set(CACHE_KEY, result, 600);
         return result;
     }
 
@@ -124,12 +124,12 @@ async function checkForUpdate() {
         source,
     };
 
-    myCache.set(CACHE_KEY, result, DEFAULT_TTL_S);
+    await cache.set(CACHE_KEY, result, DEFAULT_TTL_S);
     return result;
 }
 
 function clearCache() {
-    myCache.del(CACHE_KEY);
+    return cache.del(CACHE_KEY);
 }
 
 function startPeriodicCheck(intervalMs = DEFAULT_INTERVAL_MS) {

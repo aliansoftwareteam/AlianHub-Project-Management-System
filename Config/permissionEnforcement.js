@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { myCache } = require('./config');
+const cache = require('./cache');
 const { dbCollections } = require('./collections');
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const logger = require('./loggerConfig');
@@ -38,7 +38,7 @@ const cacheKey = (companyId) => `${CACHE_PREFIX}${companyId}`;
 
 /* A row that cannot be read inherits for a few seconds, so an outage costs one read and one log line per window. */
 const companyMode = async (companyId) => {
-    const cached = myCache.get(cacheKey(companyId));
+    const cached = await cache.get(cacheKey(companyId), { nearSeconds: cache.NEAR_SECONDS });
     if (cached !== undefined) return cached === INHERIT ? null : cached;
     try {
         const company = await MongoDbCrudOpration(dbCollections.GLOBAL, {
@@ -47,11 +47,10 @@ const companyMode = async (companyId) => {
         }, 'findOne');
         const own = normaliseCompanyMode(company && company[COMPANY_FIELD]);
         const ttl = cacheTtlSeconds();
-        // node-cache keeps a value set with a TTL of 0 forever.
-        if (ttl > 0) myCache.set(cacheKey(companyId), own || INHERIT, ttl);
+        if (ttl > 0) await cache.set(cacheKey(companyId), own || INHERIT, ttl);
         return own;
     } catch (error) {
-        myCache.set(cacheKey(companyId), INHERIT, FAILED_READ_TTL_SECONDS);
+        await cache.set(cacheKey(companyId), INHERIT, FAILED_READ_TTL_SECONDS);
         logger.error(`permission enforcement: company ${companyId} unreadable, inheriting for ${FAILED_READ_TTL_SECONDS}s: ${error.message || error}`);
         return null;
     }
@@ -77,8 +76,8 @@ const resolveMode = async (companyId) => {
     return effectiveMode(own);
 };
 
-const invalidateEnforcementMode = (companyId) => {
-    if (companyId) myCache.del(cacheKey(String(companyId)));
+const invalidateEnforcementMode = async (companyId) => {
+    if (companyId) await cache.del(cacheKey(String(companyId)));
 };
 
 module.exports = {

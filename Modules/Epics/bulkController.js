@@ -57,7 +57,7 @@ exports.assignMany = async (req, res) => {
         const moved = await putInEpic(companyId, moving.map((task) => task._id), targetEpicId);
         if (!moved.length) return res.send({ status: true, statusText: 'Nothing to change.', data: { changed: 0 } });
         moved.forEach((task) => socketEmitter.emit('update', { type: 'update', data: { ...forSocket(task), epicId: targetEpicId }, updatedFields: { epicId: targetEpicId }, module: 'task', companyId }));
-        removeCache('UserProjectData:', true);
+        await removeCache('UserProjectData:', true);
 
         const touched = [...new Set([...moved.map((task) => String(task.epicId || '')), targetEpicId || ''])].filter(Boolean);
         await Promise.all(touched.map((id) => recountStored(companyId, id).catch((error) => logger.error(`ERROR in epic recount: ${error.message}`))));

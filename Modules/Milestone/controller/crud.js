@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { removeCache } = require("../../../utils/commonFunctions");
 const {HandleBothNotification} = require("../../Tasks/helpers/handleNotification");
 const logger = require("../../../Config/loggerConfig");
@@ -101,8 +101,8 @@ exports.addMilestone = async (req, res) => {
             "milestoneAmount": milestoneObject.amount
         }
         await updateProjectInternal(companyId, req.body.projectId, updateObject, "$inc", []).then(async() => {
-            await MongoDbCrudOpration(companyId,obj, "save").then((response) => {
-                removeCache(`milestone:${req.body.projectId}:${companyId}`);
+            await MongoDbCrudOpration(companyId,obj, "save").then(async (response) => {
+                await removeCache(`milestone:${req.body.projectId}:${companyId}`);
                 res.send({
                     status: true,
                     statusText: "Milestone Added",
@@ -213,8 +213,8 @@ exports.updateMilestone = async (req, res) => {
                     {...typsObj}
                 ]
             }
-            await MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                removeCache(`milestone:${req.body.projectId}:${companyId}`);
+            await MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                await removeCache(`milestone:${req.body.projectId}:${companyId}`);
                 res.send({
                     status: true,
                     statusText: "Milestone Update",
@@ -283,8 +283,8 @@ exports.deleteMilestone = async (req, res) => {
                     }
                 ]
             }
-            await MongoDbCrudOpration(companyId, obj, "deleteOne").then((response)=>{
-                removeCache(`milestone:${req.body.projectId}:${companyId}`);
+            await MongoDbCrudOpration(companyId, obj, "deleteOne").then(async (response)=>{
+                await removeCache(`milestone:${req.body.projectId}:${companyId}`);
                 res.send({
                     status: true,
                     statusText: "Milestone Delete",

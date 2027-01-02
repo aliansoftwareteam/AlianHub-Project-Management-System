@@ -1,6 +1,6 @@
 const { SCHEMA_TYPE } = require("../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { removeCache } = require("../../utils/commonFunctions");
 const { idForms } = require("../../utils/mongo-handler/objectIdKeys");
 const { isObjectIdText } = require("../Company/helpers/callerQueryRules");
@@ -15,17 +15,17 @@ exports.getProjectRules = async(req,res) => {
         };
 
         const projectRuleCache = `projectRules:${projectId}`;
-        let projectRules = myCache.get(projectRuleCache);
+        let projectRules = await cache.get(projectRuleCache);
         let isFromCache = true;
         if(!projectRules || (projectRules && projectRules.length === 0)){
             isFromCache = false;
             projectRules =  await MongoDbCrudOpration(req.headers['companyid'], projectRulesObj, 'find');
-            myCache.set(projectRuleCache, projectRules, 604800);
+            await cache.set(projectRuleCache, projectRules, cache.LONG_TTL_SECONDS);
         }
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(projectRuleCache)
+                'cacheExpireTime': await cache.expiresAt(projectRuleCache)
             });
         }
         res.status(200).json(projectRules);
@@ -76,7 +76,7 @@ exports.updateProjectRules = async(req,res) => {
         if (!projectRule) {
             return res.status(400).json({ message: "Project rule not updated" });
         }
-        removeCache(`projectRules:${projectId}`,true);
+        await removeCache(`projectRules:${projectId}`,true);
         return res.status(200).json(projectRule);
     } catch (error) {
         res.status(500).json({ message: "An error occurred while updating the project rules.", error: error.message });
@@ -94,7 +94,7 @@ exports.deleteProjectRules = async(req,res) => {
         const response = await MongoDbCrudOpration(req.headers['companyid'], deleteObj, "deleteMany");
 
         if (response) {
-            removeCache(`projectRules:${projectId}`,true);
+            await removeCache(`projectRules:${projectId}`,true);
             return res.status(200).json({status: true});
         } else {
             return res.status(404).json({status: false});

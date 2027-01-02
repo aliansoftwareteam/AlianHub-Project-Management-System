@@ -18,8 +18,8 @@ exports.updateOwnOnboarding = async (req, res) => {
             data: [{ _id: new mongoose.Types.ObjectId(String(req.uid)) }, checked.update, { returnDocument: "after" }]
         }, "findOneAndUpdate");
         if (!updated) return refuse(res, 404, "User not found");
-        removeCache(`UserData:${req.uid}`);
-        removeCache("UserAllData:", true);
+        await removeCache(`UserData:${req.uid}`);
+        await removeCache("UserAllData:", true);
         const saved = JSON.parse(JSON.stringify(updated.homeChecklist || {}));
         return res.status(200).json({ status: true, statusText: "Onboarding saved", data: saved });
     } catch (error) {

@@ -1,5 +1,5 @@
 const { toCompanyRoom } = require('../roomAccess');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 
 const EVENT = 'goalsChanged';
 
@@ -7,6 +7,6 @@ const EVENT = 'goalsChanged';
    they cannot read. Each client reads its goals again through the API, which decides what it may see. */
 const relay = (change) => toCompanyRoom(change && change.companyId, (entry) => entry.namespace.to(entry.roomName).emit(EVENT, { type: change.type }));
 
-['insert', 'update'].forEach((type) => socketEmitter.on(`goals:${type}`, relay));
+['insert', 'update'].forEach((type) => onAnyServer(`goals:${type}`, relay));
 
 module.exports = { EVENT, relay };

@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { removeCache } = require("../../../utils/commonFunctions");
 const {HandleBothNotification} = require("../../Tasks/helpers/handleNotification");
 const logger = require("../../../Config/loggerConfig");
@@ -41,8 +41,8 @@ exports.addMilestoneHistoryNotification = async (companyId, projectId,userDetail
                             {arrayFilters: [{ "elementIndex.value": milestoneStatusObj.value }]}
                         ]
                     }
-                    MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                        removeCache(`milestoneStatus:${companyId}`);
+                    MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                        await removeCache(`milestoneStatus:${companyId}`);
                     }).catch((err)=>{
                         logger.error(`handle addMilestoneHistoryNotification setting update : ${err}`);
                     });
@@ -55,8 +55,8 @@ exports.addMilestoneHistoryNotification = async (companyId, projectId,userDetail
                             {arrayFilters: [{ "elementIndex.value": milestoneStatusObj.value }]}
                         ]
                     }
-                    MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                        removeCache(`milestoneStatus:${companyId}`);
+                    MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                        await removeCache(`milestoneStatus:${companyId}`);
                     }).catch((err)=>{
                         logger.error(`handle addMilestoneHistoryNotification setting update : ${err}`);
                     });
@@ -129,8 +129,8 @@ exports.updateMilestoneNotification = async (prevMilestoneName,milestoneStatusOb
                             {arrayFilters: [{ "elementIndex.value": milestoneStatusObj.value }]}
                         ]
                     }
-                    MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                        removeCache(`milestoneStatus:${companyId}`);
+                    MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                        await removeCache(`milestoneStatus:${companyId}`);
                     }).catch((err)=>{
                         logger.error(`handle updateMilestoneNotification setting update : ${err}`);
                     });
@@ -143,8 +143,8 @@ exports.updateMilestoneNotification = async (prevMilestoneName,milestoneStatusOb
                             {arrayFilters: [{ "elementIndex.value": milestoneStatusObj.value }]}
                         ]
                     }
-                    MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                        removeCache(`milestoneStatus:${companyId}`);
+                    MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                        await removeCache(`milestoneStatus:${companyId}`);
                     }).catch((err)=>{
                         logger.error(`handle updateMilestoneNotification setting update : ${err}`);
                     });
@@ -181,8 +181,8 @@ exports.deleteMilestoneNotification = async (companyId, projectId,userDetail,mil
                                 {arrayFilters: [{ "elementIndex.value": element2.milestoneStatusColor }]}
                             ]
                         }
-                        MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                            removeCache(`milestoneStatus:${companyId}`);
+                        MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                            await removeCache(`milestoneStatus:${companyId}`);
                         }).catch((err)=>{
                             logger.error(`handle deleteMilestoneNotification setting update : ${err}`);
                         });
@@ -195,8 +195,8 @@ exports.deleteMilestoneNotification = async (companyId, projectId,userDetail,mil
                                 {arrayFilters: [{ "elementIndex.value": element2.milestoneStatusColor }]}
                             ]
                         }
-                        MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                            removeCache(`milestoneStatus:${companyId}`);
+                        MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                            await removeCache(`milestoneStatus:${companyId}`);
                         }).catch((err)=>{
                             logger.error(`handle deleteMilestoneNotification setting update : ${err}`);
                         });
@@ -234,8 +234,8 @@ exports.clearMilestoneStatusNotification = async (companyId, projectId,userDetai
                                 {arrayFilters: [{ "elementIndex.value": element2.milestoneStatusColor }]}
                             ]
                         }
-                        MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                            removeCache(`milestoneStatus:${companyId}`);
+                        MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                            await removeCache(`milestoneStatus:${companyId}`);
                         }).catch((err)=>{
                             logger.error(`handle clearMilestoneStatusNotification setting update : ${err}`);
                         });
@@ -248,8 +248,8 @@ exports.clearMilestoneStatusNotification = async (companyId, projectId,userDetai
                                 {arrayFilters: [{ "elementIndex.value": element2.milestoneStatusColor }]}
                             ]
                         }
-                        MongoDbCrudOpration(companyId,obj, "updateOne").then(() => {
-                            removeCache(`milestoneStatus:${companyId}`);
+                        MongoDbCrudOpration(companyId,obj, "updateOne").then(async () => {
+                            await removeCache(`milestoneStatus:${companyId}`);
                         }).catch((err)=>{
                             logger.error(`handle clearMilestoneStatusNotification setting update : ${err}`);
                         });

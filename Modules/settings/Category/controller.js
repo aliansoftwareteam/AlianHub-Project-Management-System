@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
 const { settingsCollectionDocs } = require('../../../Config/collections');
@@ -17,17 +17,17 @@ exports.getCategory = async (req, res) => {
         const companyId = req.headers['companyid'];
 
         const categoryCache = `category:${companyId}`;
-        let category = myCache.get(categoryCache);
+        let category = await cache.get(categoryCache);
         let isFromCache = true;
         if(!category){
             isFromCache = false;
             category =  await MongoDbCrudOpration(companyId, categoryObj, 'find');
-            myCache.set(categoryCache, category, 604800);
+            await cache.set(categoryCache, category, cache.LONG_TTL_SECONDS);
         }
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(categoryCache)
+                'cacheExpireTime': await cache.expiresAt(categoryCache)
             });
         }
         res.status(200).json(category);

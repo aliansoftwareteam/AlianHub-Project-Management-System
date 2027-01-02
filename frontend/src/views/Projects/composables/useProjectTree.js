@@ -85,6 +85,16 @@ export function useProjectTree(projectData) {
         }
     }
 
+    /* Reading the project list again puts plain rows in the store, whose lists were folded in before or while
+       it was away. Only lists that will fold count, or a project without any would be folded forever. */
+    function foldLostLists(id) {
+        const project = byId(projects.value, id);
+        if (!project || Object.keys(project.sprintsObj || {}).length || Object.keys(project.sprintsfolders || {}).length) return;
+        const folders = cached('folders', id) || [];
+        const folds = (sprint) => sprint.projectId === id && (!sprint.folderId || Boolean(byId(folders, sprint.folderId)));
+        if ((cached('sprints', id) || []).some(folds)) loadSprintFolderData(id, true);
+    }
+
     function selectProject(data, updateRoute = false) {
         const project = byId(projects.value, data?._id) || data;
         if (!project?._id) return;
@@ -113,7 +123,10 @@ export function useProjectTree(projectData) {
     function resolveRouteProject() {
         if (!projects.value?.length) return;
         const wanted = route.params?.id;
-        if (wanted && String(projectData.value?._id) === String(wanted)) return;
+        if (wanted && String(projectData.value?._id) === String(wanted)) {
+            foldLostLists(projectData.value._id);
+            return;
+        }
         const routed = wanted ? (byId(projects.value, wanted) || storeProject(wanted)) : null;
         if (wanted && !routed) {
             if (handledMissingId === String(wanted) && projectData.value?._id) return;

@@ -1,6 +1,6 @@
 const { SCHEMA_TYPE } = require("../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
-const { myCache } = require("../../Config/config");
+const cache = require("../../Config/cache");
 const logger = require("../../Config/loggerConfig");
 const { extractIdentity } = require("./helpers/ssoRules");
 const { ssoSignInUser, SSO_NOT_ALLOWED } = require("./provisioning");
@@ -11,6 +11,7 @@ const { sameOriginPath } = require("../Auth/helpers/sameOriginPath");
 // `openid-client` is lazy-required so app load never breaks before `npm install`.
 const apiBase = () => String(process.env.APIURL || '').replace(/\/$/, '');
 const REDIRECT_URI = () => `${apiBase()}/api/v2/sso/oidc/callback`;
+const signIns = cache.durable('auth');
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}$/;
 
 const loadConfig = async (companyId) => ((await isKnownCompany(companyId)) ? MongoDbCrudOpration(companyId, {
@@ -51,7 +52,7 @@ exports.oidcInitiate = async (req, res) => {
         const codeVerifier = generators.codeVerifier();
         const codeChallenge = generators.codeChallenge(codeVerifier);
         // CSRF (state) + nonce + PKCE verifier, consumed once on callback (5 min TTL).
-        myCache.set(`sso:oidc:${state}`, { companyId: String(companyId), nonce, codeVerifier, redirect: sameOriginPath(req.query.redirect_url) }, 300);
+        await signIns.set(`sso:oidc:${state}`, { companyId: String(companyId), nonce, codeVerifier, redirect: sameOriginPath(req.query.redirect_url) }, 300);
         const loginHint = String(req.query.login_hint || '').trim();
         const url = client.authorizationUrl({
             scope: (cfg.oidc && cfg.oidc.scopes) || 'openid email profile',
@@ -64,7 +65,7 @@ exports.oidcInitiate = async (req, res) => {
         return res.redirect(url);
     } catch (error) {
         logger.error(`oidcInitiate: ${error.message || error}`);
-        return ssoFailed(res, 'initiate');
+        return ssoFailed(res, cache.isUnavailable(error) ? 'retry' : 'initiate');
     }
 };
 
@@ -72,9 +73,8 @@ exports.oidcInitiate = async (req, res) => {
 exports.oidcCallback = async (req, res) => {
     try {
         const params = req.query || {};
-        const cached = params.state ? myCache.get(`sso:oidc:${params.state}`) : null;
+        const cached = params.state ? await signIns.take(`sso:oidc:${params.state}`) : null; // taken once → replay protection
         if (!cached) return ssoFailed(res, 'state');
-        myCache.del(`sso:oidc:${params.state}`); // single-use → replay protection
         const { companyId, nonce, codeVerifier, redirect } = cached;
         const cfg = await loadConfig(companyId);
         if (!cfg || cfg.provider !== 'oidc') return ssoFailed(res, 'config');
@@ -88,6 +88,6 @@ exports.oidcCallback = async (req, res) => {
         if (error && error.code === SSO_NOT_ALLOWED) return ssoFailed(res, 'not_allowed');
         if (error && error.code === 'seat_limit') return ssoFailed(res, 'seat_limit');
         logger.error(`oidcCallback: ${error.message || error}`);
-        return ssoFailed(res, 'callback');
+        return ssoFailed(res, cache.isUnavailable(error) ? 'retry' : 'callback');
     }
 };

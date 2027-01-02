@@ -1,13 +1,13 @@
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const { rateLimiter } = require('../../Config/cache/rateLimiter');
 const ctrl = require('./controller');
 const { agentsRefused } = require('../Agents/guard');
 const hub = require('./appConnections/controller');
 const github = require('./appConnections/githubConnect');
 const { CALLBACK_PATH } = require('./appConnections/github/oauth');
 
-const githubCallbackLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
-const slackLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+const githubCallbackLimiter = rateLimiter('integrations-github', { windowMs: 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+const slackLimiter = rateLimiter('integrations-slack', { windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
 
 exports.init = (app) => {
     // JWT + companyId (setMiddleware protects /api/v1/integrations).

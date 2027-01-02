@@ -17,7 +17,7 @@ const serviceFun = require("../../serviceFunction");
 const socketEmitter = require('../../../event/socketEventEmitter');
 // SOCKET-PERFORMANCE-PLAN #9 (Phase 2): cache the plan-permission check
 // behind getTotalSprintCount in node-cache.
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const SPRINT_PLAN_CHECK_TTL_SECONDS = 30;
 const { updateCommentCollection, addCommentCollection } = require('../../Comments/controller');
 // BUG-033 / #87 — self-healing reconciliation for sprint task counts.
@@ -1191,7 +1191,7 @@ exports.getTaskCount = async(companyId, sprintId) => {
 //     can shorten TTL later if a customer complaint surfaces it.
 exports.getTotalSprintCount = async (companyId, sprintId) => {
     const cacheKey = `sprintPlanCheck:${companyId}:${sprintId}`;
-    const cached = myCache.get(cacheKey);
+    const cached = await cache.get(cacheKey);
     if (cached !== undefined) return cached;
 
     return new Promise(async (resolve, reject) => {
@@ -1203,7 +1203,7 @@ exports.getTotalSprintCount = async (companyId, sprintId) => {
 
                     const hasPermission = await exports.checkPlanPermission(cachedCompanyResult.data, sprintCountResult.count);
 
-                    myCache.set(cacheKey, hasPermission, SPRINT_PLAN_CHECK_TTL_SECONDS);
+                    await cache.set(cacheKey, hasPermission, SPRINT_PLAN_CHECK_TTL_SECONDS);
                     resolve(hasPermission);
                 } else {
                     // Don't cache transient failures — we want the next call

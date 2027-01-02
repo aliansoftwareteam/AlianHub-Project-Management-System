@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const mongoC = require("../../utils/mongo-handler/mongoQueries")
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const serviceCtr = require("../serviceFunction.js")
 const { removeCache } = require('../../utils/commonFunctions');
 const { dbCollections } = require("../../Config/collections.js");
@@ -35,9 +35,9 @@ exports.insertSessionFun = async (reqData, userAgent, ip, cb) => {
                 info: userAgentObj
             }
         }
-        mongoC.MongoDbCrudOpration(dbCollections.GLOBAL, obj, "save").then((res)=>{
+        mongoC.MongoDbCrudOpration(dbCollections.GLOBAL, obj, "save").then(async (res)=>{
             const cacheKey = sessionCacheKey(String(reqData.userId), String(res._id), credentials.fields.refreshTokenJti);
-            myCache.set(cacheKey, JSON.stringify({_id: res._id, userId: reqData.userId}), 600);
+            await cache.set(cacheKey, JSON.stringify({_id: res._id, userId: reqData.userId}), 600);
             cb({
                 status: true,
                 data: {userId: reqData.userId, refreshToken: credentials.refreshToken, _id: res._id},
@@ -208,12 +208,12 @@ exports.deleteSessionFun = (id, cb) => {
     }
 };
 
-const respondDeleted = (res, userId) => (resData) => {
+const respondDeleted = (res, userId) => async (resData) => {
     if (!(resData && resData.status)) {
         res.status(400).json({status: false, message: resData.message});
         return;
     }
-    removeCache(`session:${userId}:`, true);
+    await removeCache(`session:${userId}:`, true);
     res.status(200).json(resData);
 };
 
@@ -281,8 +281,8 @@ exports.removeSession = (req, cb) => {
                 userId: String(req.uid)
             }]
         }
-        mongoC.MongoDbCrudOpration(dbCollections.GLOBAL, obj, "deleteMany").then((resData)=>{
-            removeCache(`session:${req.uid}:${req.sessionId}:`, true);
+        mongoC.MongoDbCrudOpration(dbCollections.GLOBAL, obj, "deleteMany").then(async (resData)=>{
+            await removeCache(`session:${req.uid}:${req.sessionId}:`, true);
             cb({
                 status: true,
                 data: resData,

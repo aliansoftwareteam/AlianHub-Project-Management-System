@@ -2,7 +2,7 @@ const { SCHEMA_TYPE } = require("../../Config/schemaType");
 const { settingsCollectionDocs } = require("../../Config/collections");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
 const mongoose = require("mongoose")
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { getProvider } = require('../AICore/llmProvider');
 const { FEATURES } = require('../AICore/features');
 const { removeCache } = require('../../utils/commonFunctions');
@@ -29,9 +29,9 @@ exports.createTemplate = async (req, res) => {
         const companyId = req.headers['companyid'];
         const response = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.PROJECT_TEMPLATES, data }, "save");
 
-        removeCache(`project_template_${companyId}`);
+        await removeCache(`project_template_${companyId}`);
         if (Array.isArray(data.customFiedlsValue) && data.customFiedlsValue.length > 0) {
-            removeCache(`customField:${companyId}`);
+            await removeCache(`customField:${companyId}`);
         }
 
         return res.status(200).json({ status: true, statusText: 'Template saved.', data: response });
@@ -63,7 +63,7 @@ exports.deleteTemplate = async (req, res) => {
         const response = await MongoDbCrudOpration(req.headers['companyid'], params, "deleteOne")
 
         const cacheKey = `project_template_${req.headers['companyid']}`;
-        removeCache(cacheKey);
+        await removeCache(cacheKey);
 
         if (response) {
             return res.status(200).json({ status: true });
@@ -94,17 +94,17 @@ exports.getTemplates = async (req, res) => {
         }
 
         const cacheKey = `project_template_${req.headers['companyid']}`;
-        const hasCache = myCache.get(cacheKey);
+        const hasCache = await cache.get(cacheKey);
         if (hasCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json({ status: true, data: JSON.parse(hasCache) });
         }
 
         const response = await MongoDbCrudOpration(req.headers['companyid'], params, 'find');
-        myCache.set(cacheKey, JSON.stringify(response), 604800);
+        await cache.set(cacheKey, JSON.stringify(response), cache.LONG_TTL_SECONDS);
 
         if (response) {
             return res.status(200).json({ status: true, data: response });

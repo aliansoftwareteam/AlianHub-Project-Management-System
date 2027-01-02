@@ -208,7 +208,7 @@ function build() {
 
 const staleFiles = (files) => Object.entries(files)
     .filter(([file, content]) => !fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content)
-    .map(([file]) => `out of date: ${path.relative(ROOT, file)} (run ${REGENERATE})`);
+    .map(([file]) => `out of date: ${path.relative(ROOT, file).split(path.sep).join('/')} (run ${REGENERATE})`);
 
 /* A pull request must describe the variables it reads, which it can do alone. Whether the generated files are current,
  * and whether a description is still read, depends on what else has merged, so those only fail when asked to. */

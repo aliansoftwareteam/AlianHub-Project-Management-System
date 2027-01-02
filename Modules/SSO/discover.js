@@ -1,7 +1,7 @@
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { dbCollections } = require('../../Config/collections');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { removeCache } = require('../../utils/commonFunctions');
 const logger = require('../../Config/loggerConfig');
 const { domainOfEmail, isVerifiedDomain, verifiedDomainsOf } = require('./helpers/ssoRules');
@@ -36,13 +36,13 @@ let scan = null;
 
 /* Whether discovery can answer for any address at all. The configs live one per tenant database and the login page
  * asks on every load, so the answer is cached, and a scan cleared mid-flight by a save never writes its stale result. */
-const ssoOnInstance = () => {
-    const cached = myCache.get(SSO_ON_INSTANCE_KEY);
-    if (typeof cached === 'boolean') return Promise.resolve(cached);
+const ssoOnInstance = async () => {
+    const cached = await cache.get(SSO_ON_INSTANCE_KEY);
+    if (typeof cached === 'boolean') return cached;
     if (!scan) {
         const current = anyDiscoverableConnection()
-            .then((found) => {
-                if (scan === current) myCache.set(SSO_ON_INSTANCE_KEY, found, SSO_ON_INSTANCE_TTL_SECONDS);
+            .then(async (found) => {
+                if (scan === current) await cache.set(SSO_ON_INSTANCE_KEY, found, SSO_ON_INSTANCE_TTL_SECONDS);
                 return found;
             })
             .finally(() => { if (scan === current) scan = null; });
@@ -53,7 +53,7 @@ const ssoOnInstance = () => {
 
 const forgetSsoOnInstance = () => {
     scan = null;
-    removeCache(SSO_ON_INSTANCE_KEY);
+    return removeCache(SSO_ON_INSTANCE_KEY);
 };
 
 const hostOf = (url) => { try { return new URL(url).host; } catch { return ''; } };

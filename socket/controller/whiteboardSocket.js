@@ -1,5 +1,5 @@
 const { findRoomsByPrefix } = require('../helper');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 const { mayReceiveList, inOrder } = require('../roomAccess');
 
 const EVENT = 'whiteboardChanged';
@@ -21,6 +21,6 @@ const relay = (change) => {
     return rooms.length ? inOrder(() => send(change, rooms)) : undefined;
 };
 
-socketEmitter.on('whiteboards:update', relay);
+onAnyServer('whiteboards:update', relay);
 
 module.exports = { EVENT, relay };

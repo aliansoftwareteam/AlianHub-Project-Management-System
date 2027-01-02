@@ -125,8 +125,8 @@ exports.deleteCustomField = async (req, res) => {
         await fields(companyId, [{ _id: field._id }], 'findOneAndDelete');
         const removed = await takeValuesAway(companyId, id);
         await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.CUSTOM_FIELD_LINKS, data: [{ fieldId: id }] }, 'deleteMany');
-        announceFields(companyId, 'update');
-        removeCache(`aiFieldAutoRefill:${companyId}`);
+        await announceFields(companyId, 'update');
+        await removeCache(`aiFieldAutoRefill:${companyId}`);
         recordAuditFromReq(req, {
             action: 'custom_field.deleted',
             entityType: 'custom_field',

@@ -47,7 +47,7 @@ const setAgentActivity = async (companyId, uid, notify) => {
     const { ensureNotificationDefaults } = require('../notification/defaults');
     await ensureNotificationDefaults(companyId, uid);
     await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.NOTIFICATIONS_SETTINGS, data: [{ userId: String(uid) }, { $set: { agentActivity: notify } }] }, 'updateOne');
-    removeCache(`notification:${uid}:${companyId}`);
+    await removeCache(`notification:${uid}:${companyId}`);
 };
 
 const preferencesPayload = async (companyId, uid) => {

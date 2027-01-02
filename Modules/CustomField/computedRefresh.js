@@ -3,7 +3,7 @@ const socketEmitter = require('../../event/socketEventEmitter');
 const { originOf } = require('../../event/domainEventBus');
 const { isNotAnEdit } = require('../../utils/entityEvents');
 const logger = require('../../Config/loggerConfig');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { COMPUTED_TYPES } = require('./helpers/computeFields');
@@ -33,14 +33,14 @@ const readsInput = (updatedFields) => Object.entries(updatedFields || {})
     .some(([name, value]) => INPUTS.includes(name) || (name.startsWith(FIELD_VALUE) && !isComputedEntry(value)));
 
 async function usesComputed(companyId) {
-    const hit = myCache.get(USES_KEY(companyId));
+    const hit = await cache.get(USES_KEY(companyId));
     if (hit !== undefined) return hit;
     const found = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.CUSTOM_FIELDS,
         data: [{ fieldType: { $in: [...COMPUTED_TYPES] } }, { _id: 1 }],
     }, 'findOne').catch(() => true);
     const uses = Boolean(found);
-    myCache.set(USES_KEY(companyId), uses, USES_CACHE_SECONDS);
+    await cache.set(USES_KEY(companyId), uses, USES_CACHE_SECONDS);
     return uses;
 }
 

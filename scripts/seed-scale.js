@@ -2,6 +2,7 @@
 require('./demo/lib/env');
 const { assertLocalTarget } = require('./demo/lib/guard');
 const { parseArgs, run } = require('./demo/lib/cli');
+const { changingData } = require('./lib/savedCopies');
 
 const table = (rows) => rows.map(([what, n]) => `  ${String(what).padEnd(22)} ${n}`).join('\n');
 
@@ -11,7 +12,7 @@ run(async () => {
     const args = parseArgs(argv);
 
     if (args.drop) {
-        const { companyId, removed } = await require('./scale/lib/drop').dropScale();
+        const { companyId, removed } = await changingData(() => require('./scale/lib/drop').dropScale());
         process.stdout.write(companyId
             ? `\nDropped the scale seed company ${companyId}:\n${table(Object.entries(removed))}\n\n`
             : '\nThere is no scale seed company; nothing was removed.\n\n');
@@ -26,7 +27,7 @@ run(async () => {
     }
 
     if (args['small-projects'] !== undefined) {
-        const report = await require('./scale/lib/smallProjects').seedSmallProjects({ count: args['small-projects'], log: (line) => process.stdout.write(`${line}\n`) });
+        const report = await changingData(() => require('./scale/lib/smallProjects').seedSmallProjects({ count: args['small-projects'], log: (line) => process.stdout.write(`${line}\n`) }));
         process.stdout.write([
             '',
             `Scale seed company ${report.companyId}`,
@@ -40,7 +41,7 @@ run(async () => {
     }
 
     if (args.tasks === undefined) throw new Error('Pass --tasks <count> (10000 or 50000 for the benchmark sizes), --small-projects <count>, --token or --drop.');
-    const report = await require('./scale/lib/seed').seedScale({ tasks: args.tasks, log: (line) => process.stdout.write(`${line}\n`) });
+    const report = await changingData(() => require('./scale/lib/seed').seedScale({ tasks: args.tasks, log: (line) => process.stdout.write(`${line}\n`) }));
     process.stdout.write([
         '',
         `Scale seed company ${report.companyId}, project ${report.projectId}`,

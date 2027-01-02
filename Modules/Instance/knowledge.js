@@ -151,7 +151,7 @@ const control = ({ needsIndexer }, handler) => async (req, res) => {
             return fail(res, 409, CODE.WORKSPACE_INDEXER_OFF, 'The indexer is off for this workspace, so there is nothing to run.');
         }
         const answered = await handler(req, res, workspace);
-        figures.forget(workspace.id);
+        await figures.forget(workspace.id);
         return answered;
     } catch (error) {
         logger.error(`knowledge console ${req.method} ${req.path}: ${error.message || error}`);

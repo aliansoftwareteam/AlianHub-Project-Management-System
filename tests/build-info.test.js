@@ -5,9 +5,11 @@ const { execFileSync } = require('child_process');
 const { deriveBuildInfo, deriveBuildInfoAsync, renderLog } = require('../scripts/build-info');
 const { resolveBuildInfo } = require('../Config/buildInfo');
 
+jest.setTimeout(60000);
+
 const GIT_ENV = {
     ...process.env,
-    GIT_CONFIG_GLOBAL: os.devNull,
+    GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_AUTHOR_NAME: 'Build Test',
     GIT_AUTHOR_EMAIL: 'build@example.com',

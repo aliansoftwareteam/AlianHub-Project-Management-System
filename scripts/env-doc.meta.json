@@ -1537,6 +1537,21 @@
     "description": "Firebase project id.",
     "managed": "bootstrap"
   },
+  "REDIS_KEY_PREFIX": {
+    "group": "general",
+    "description": "First part of every Redis key this install writes, followed by its instance id. Change it only to tell AlianHub apart from another program in the same Redis; changing it starts with an empty cache.",
+    "required": false,
+    "default": "ah",
+    "managed": "bootstrap"
+  },
+  "REDIS_URL": {
+    "group": "general",
+    "description": "Address of an optional Redis server, for example redis://:password@host:6379, or rediss:// for one reached over a network you do not control. Empty keeps the cache in this process's memory, which is right for one server. With it set the cache, sign-in links in progress, AI plans and rate limits survive a restart, and several servers can work on the same database. Redis being down never stops AlianHub: it reads from the database and keeps trying to connect. The address holds the password, so it is never logged or shown.",
+    "secret": true,
+    "required": false,
+    "default": "",
+    "managed": "bootstrap"
+  },
   "REFRESH_TOKEN_REUSE_GRACE_SECONDS": {
     "group": "auth",
     "description": "Seconds after a refresh token is rotated during which presenting the old one again is refused without revoking the session, so parallel requests or tabs do not log the user out. Past this window a reused token revokes the session.",

@@ -11,5 +11,6 @@ const FLAGS_OFF = {
 };
 
 module.exports = async () => {
-    globalThis.__E2E_HARNESS__ = await startHarness({ name: 'integration', env: FLAGS_OFF });
+    const redis = process.env.E2E_REDIS_URL ? { REDIS_URL: process.env.E2E_REDIS_URL } : {};
+    globalThis.__E2E_HARNESS__ = await startHarness({ name: 'integration', env: { ...FLAGS_OFF, ...redis } });
 };

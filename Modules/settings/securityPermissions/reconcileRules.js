@@ -45,7 +45,7 @@ async function repairCompanyRules(companyId) {
 
     logger.info(`repairCompanyRules: ${companyId} is missing ${missing.join(', ')} — repairing`);
     await importCompanyRules(companyId);
-    removeCache(`rules:${companyId}`);
+    await removeCache(`rules:${companyId}`);
     const repaired = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.RULES, data: [] }, 'find');
     const stillMissing = findMissingSentinels(repaired);
     if (stillMissing.length) throw new Error(`still missing ${stillMissing.join(', ')} after repair`);

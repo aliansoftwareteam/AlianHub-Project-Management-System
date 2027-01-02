@@ -146,7 +146,7 @@ const switchOffSampleFields = async (companyId, projectId) => {
         type: SCHEMA_TYPE.CUSTOM_FIELDS,
         data: [{ _id: { $in: ids } }, { $set: { isDelete: false, updatedAt: new Date() } }]
     }, 'updateMany');
-    removeCache(`customField:${companyId}`);
+    await removeCache(`customField:${companyId}`);
     return ids.length;
 };
 
@@ -185,7 +185,7 @@ exports.removeSampleData = async (req, res) => {
         removed.goals = await trashWhere(companyId, SCHEMA_TYPE.GOALS, { sample: true, sampleProjectId: { $in: seeded.map((project) => String(project._id)) } });
         if (removed.goals) announce('update', companyId);
         // updateProjectInternal cleared this before the lists and folders were written.
-        if (removed.projects) removeCache('UserProjectData:', true);
+        if (removed.projects) await removeCache('UserProjectData:', true);
         return res.send({ status: true, statusText: 'Sample data removed.', data: removed });
     } catch (error) {
         logger.error(`ERROR in remove sample data: ${error.message}`);

@@ -22,6 +22,7 @@ exports.init = (app) => {
     app.get(`${admin}/health`, ctrl.health);
     app.get(`${admin}/metrics`, agentMetrics.instanceMetrics);
     app.post(`${admin}/restart`, restart.restart);
+    app.post(`${admin}/cache/clear`, managedDeny, ctrl.clearCache);
     app.post(`${admin}/maintenance`, managedDeny, ctrl.setMaintenance);
     app.get(`${admin}/upgrade`, managedDeny, ctrl.upgrade);
     app.post(`${admin}/migrations/run`, managedDeny, ctrl.runMigrations);

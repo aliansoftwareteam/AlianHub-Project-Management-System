@@ -133,6 +133,7 @@ const admin = [
       { text: 'Requirements', link: '/admin/requirements' },
       { text: 'Install with Docker', link: '/admin/install-docker' },
       { text: 'Install on a server (Node + MongoDB)', link: '/admin/install-manual' },
+      { text: 'Run several servers', link: '/admin/several-servers' },
       { text: 'First run', link: '/admin/first-run' },
       { text: 'HTTPS and reverse proxy', link: '/admin/https' },
     ],

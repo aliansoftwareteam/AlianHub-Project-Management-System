@@ -10,6 +10,8 @@ const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const logger = require('../../Config/loggerConfig');
 const { nonMembersOf } = require('../../Config/companyMembers');
+const cache = require('../../Config/cache');
+const relay = require('../../Config/cache/relay');
 
 /**
  * Call signalling for main chat (AHE-3839).
@@ -33,13 +35,19 @@ const { nonMembersOf } = require('../../Config/companyMembers');
  * the same rule the HTTP side already follows (see Modules/MainChats — AHE-3834).
  *
  * ── State ──────────────────────────────────────────────────────────────────────────
- * Calls live in memory for their lifetime, which is right for a signalling handshake
- * measured in seconds. NOTE: that makes this single-node. Behind more than one Node
- * process, two participants may land on different instances and never find each other —
- * see the ops note at the bottom of the calling plan.
+ * A call lives in the shared cache for its lifetime, so the two people may be connected to different
+ * servers of the install. Each server also keeps the calls its own devices are in: signals are relayed from
+ * that copy, and it says which calls to keep alive and which one a dropped socket was in.
  */
 
 const RING_TIMEOUT_MS = 45000;   // unanswered after this = missed
+const RINGING_TTL_SECONDS = 60;
+// An answered call is kept by the servers its devices are on; when they are all gone it expires.
+const ACTIVE_TTL_SECONDS = 120;
+const KEEP_ALIVE_MS = 30000;
+const EMIT_TOPIC = 'call:emit';
+const RING_TOPIC = 'call:ring';
+const CHANGED_TOPIC = 'call:changed';
 const MEDIA = new Set(['audio', 'video']);
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const REASON_MAX = 40;
@@ -47,14 +55,18 @@ const REASON_MAX = 40;
 /* A decline reason is shown on the caller's screen, so it travels as a few words and nothing else. */
 const reasonText = (reason) => (typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, REASON_MAX) : 'declined');
 
-// callId -> { callId, companyId, chatId, media, from, to, state, startedAt, answeredAt,
-//             timer, callerSocketId, calleeSocketId }
+const store = cache.durable('call');
+const callKey = (callId) => `call:${callId}`;
+const settledKey = (callId) => `settled:${callId}`;
+
+// callId -> { callId, companyId, chatId, media, from, to, state, startedAt, answeredAt, callerSocketId, calleeSocketId }
 const calls = new Map();
-// A person can only be in one call at a time; this keeps ring collisions honest.
-const activeByUser = new Map();  // `${companyId}:${userId}` -> callId
+const ringTimers = new Map();
+let keepAliveTimer = null;
 
 const callRoomPrefix = (companyId, userId) => `call_${companyId}_${userId}`;
-const userKey = (companyId, userId) => `${companyId}:${userId}`;
+// A person can only be in one call at a time; claiming this keeps ring collisions honest.
+const userKey = (companyId, userId) => `user:${companyId}:${userId}`;
 
 /**
  * The company this socket is really allowed to act in.
@@ -73,22 +85,82 @@ const resolveCompanyId = (socket) => {
     return allowed.some((c) => c.trim() === claimed) ? claimed : '';
 };
 
-const emitToUser = (companyId, userId, event, payload) => {
-    const rooms = findRoomsByPrefix(callRoomPrefix(companyId, userId));
+const emitHere = ({ companyId, userId, event, payload, exceptSocketId }) => {
+    const rooms = findRoomsByPrefix(callRoomPrefix(companyId, userId)).filter((entry) => !exceptSocketId || entry.socketId !== exceptSocketId);
     rooms.forEach((entry) => {
         entry.namespace.to(entry.roomName).emit(event, payload);
     });
     return rooms.length;
 };
 
+const emitToUser = (companyId, userId, event, payload, { exceptSocketId } = {}) => {
+    const message = { companyId, userId, event, payload, exceptSocketId };
+    emitHere(message);
+    relay.publish(EMIT_TOPIC, message);
+};
+
 const emitToSocketOwner = (socket, event, payload) => socket.emit(event, payload);
 
-const clearCall = (call) => {
-    if (!call) return;
-    if (call.timer) clearTimeout(call.timer);
-    calls.delete(call.callId);
-    activeByUser.delete(userKey(call.companyId, call.from));
-    activeByUser.delete(userKey(call.companyId, call.to));
+const stopRinging = (callId) => {
+    clearTimeout(ringTimers.get(callId));
+    ringTimers.delete(callId);
+};
+
+const keepAlive = async () => {
+    for (const call of [...calls.values()].filter(({ state }) => state === 'active')) {
+        // eslint-disable-next-line no-await-in-loop
+        await Promise.all([
+            store.extend(callKey(call.callId), JSON.stringify(call), ACTIVE_TTL_SECONDS),
+            store.extend(userKey(call.companyId, call.from), call.callId, ACTIVE_TTL_SECONDS),
+            store.extend(userKey(call.companyId, call.to), call.callId, ACTIVE_TTL_SECONDS),
+        ]).catch((error) => logger.warn(`call ${call.callId} could not be kept alive: ${error.message}`));
+    }
+};
+
+const remember = (call) => {
+    calls.set(call.callId, call);
+    if (keepAliveTimer) return;
+    keepAliveTimer = setInterval(keepAlive, KEEP_ALIVE_MS);
+    keepAliveTimer.unref();
+};
+
+const forget = (callId) => {
+    stopRinging(callId);
+    calls.delete(callId);
+    if (calls.size) return;
+    clearInterval(keepAliveTimer);
+    keepAliveTimer = null;
+};
+
+/* With Redis out of reach the copy here still lets a call that is under way carry on and be hung up. */
+const orLocal = async (read, local) => {
+    try {
+        return await read();
+    } catch (error) {
+        if (!cache.isUnavailable(error)) throw error;
+        return local();
+    }
+};
+
+// Kept as text, which is what a renewal compares.
+const write = (call, ttlSeconds) => store.set(callKey(call.callId), JSON.stringify(call), ttlSeconds);
+const parsed = (text) => (text ? JSON.parse(text) : null);
+
+const readCall = (callId) => orLocal(async () => parsed(await store.get(callKey(callId))), () => calls.get(callId));
+
+/* A ringing call is settled once, by the first answer, refusal, cancel or timeout on any server. */
+const settle = (callId, how) => orLocal(() => store.claim(settledKey(callId), how, RINGING_TTL_SECONDS), () => false);
+
+const freeUsers = (call) => Promise.all([call.from, call.to].map((userId) => store.release(userKey(call.companyId, userId), call.callId)
+    .catch((error) => logger.warn(`call ${call.callId}: ${userId} is free again only when the mark expires: ${error.message}`))));
+
+/* Hands the call to the one that ends it and to nobody after that, so its line of history is written once. */
+const takeCall = async (callId) => {
+    const call = await orLocal(async () => parsed(await store.take(callKey(callId))), () => calls.get(callId));
+    forget(callId);
+    relay.publish(CHANGED_TOPIC, { callId, call: null });
+    if (call) await freeUsers(call);
+    return call;
 };
 
 /**
@@ -164,17 +236,54 @@ const durationText = (sec) => {
     return m ? `${m}m ${s}s` : `${s}s`;
 };
 
-const endCall = (call, reason, endedByUid) => {
-    if (!call || call.state === 'ended') return;
+const endCall = async (callId, reason, endedByUid) => {
+    const call = await takeCall(callId);
+    if (!call) return;
     const durationSec = call.answeredAt ? Math.round((Date.now() - call.answeredAt) / 1000) : 0;
-    call.state = 'ended';
-    const payload = { callId: call.callId, reason, durationSec, endedBy: endedByUid || null };
+    const payload = { callId, reason, durationSec, endedBy: endedByUid || null };
     emitToUser(call.companyId, call.from, 'call:ended', payload);
     emitToUser(call.companyId, call.to, 'call:ended', payload);
     const label = call.media === 'video' ? 'Video call' : 'Call';
-    postCallMessage(call, `${label} · ${durationText(durationSec)}`);
-    clearCall(call);
+    await postCallMessage(call, `${label} · ${durationText(durationSec)}`);
 };
+
+const ringOut = async ({ callId, companyId, chatId, from, to }) => {
+    ringTimers.delete(callId);
+    if (!(await settle(callId, 'timeout'))) return;
+    const call = await takeCall(callId);
+    if (!call) return;
+    emitToUser(companyId, to, 'call:cancelled', { callId, reason: 'timeout' });
+    emitToUser(companyId, from, 'call:missed', { callId, chatId });
+    await postCallMessage(call, 'Missed call');
+};
+
+/* Every server that rings a device waits for the answer, so a call still rings out when the caller's server stops. */
+const ringHere = (call) => {
+    const { callId, companyId, chatId, media, from, to } = call;
+    const devices = emitHere({ companyId, userId: to, event: 'call:incoming', payload: { callId, chatId, media, from } });
+    if (devices && !ringTimers.has(callId)) {
+        ringTimers.set(callId, setTimeout(() => {
+            ringOut(call).catch((error) => logger.error(`call ${callId} could not ring out: ${error.message}`));
+        }, RING_TIMEOUT_MS));
+    }
+    return devices;
+};
+
+const ringEverywhere = async (call) => {
+    const here = ringHere(call);
+    const elsewhere = await relay.ask(RING_TOPIC, call);
+    return elsewhere.reduce((sum, devices) => sum + (Number(devices) || 0), here);
+};
+
+relay.on(EMIT_TOPIC, emitHere);
+relay.answer(RING_TOPIC, ringHere);
+relay.on(CHANGED_TOPIC, ({ callId, call }) => {
+    if (!call) forget(callId);
+    else {
+        stopRinging(callId);
+        if (calls.has(callId)) calls.set(callId, call);
+    }
+});
 
 /** The party on the other side of a call from `uid`, or '' if uid is not in it. */
 const otherParty = (call, uid) => {
@@ -202,23 +311,25 @@ exports.callSocketHandler = ({ socket, namespace }) => {
             const kind = MEDIA.has(media) ? media : 'audio';
             if (typeof chatId !== 'string' || !OBJECT_ID.test(chatId)) return emitToSocketOwner(socket, 'call:error', { code: 'BAD_REQUEST', message: 'chatId is required.' });
 
-            if (activeByUser.has(userKey(companyId, uid))) {
+            const callId = crypto.randomUUID();
+            if (!(await store.claim(userKey(companyId, uid), callId, RINGING_TTL_SECONDS))) {
                 return emitToSocketOwner(socket, 'call:error', { code: 'BUSY_SELF', message: 'You are already on a call.' });
             }
+            const refuse = async (code, message) => {
+                await store.release(userKey(companyId, uid), callId);
+                return emitToSocketOwner(socket, 'call:error', { code, message });
+            };
 
             const resolved = await resolvePeer(companyId, uid, chatId);
-            if (!resolved) {
-                // Same answer whether the chat does not exist or the caller is not in it —
-                // telling them apart would confirm which conversations exist.
-                return emitToSocketOwner(socket, 'call:error', { code: 'NOT_ALLOWED', message: 'Conversation not available.' });
-            }
+            // Same answer whether the chat does not exist or the caller is not in it —
+            // telling them apart would confirm which conversations exist.
+            if (!resolved) return await refuse('NOT_ALLOWED', 'Conversation not available.');
             const { peer, projectId, sprintId } = resolved;
 
-            if (activeByUser.has(userKey(companyId, peer))) {
-                return emitToSocketOwner(socket, 'call:error', { code: 'BUSY_PEER', message: 'They are already on a call.' });
+            if (!(await store.claim(userKey(companyId, peer), callId, RINGING_TTL_SECONDS))) {
+                return await refuse('BUSY_PEER', 'They are already on a call.');
             }
 
-            const callId = crypto.randomUUID();
             const call = {
                 callId,
                 companyId,
@@ -233,20 +344,15 @@ exports.callSocketHandler = ({ socket, namespace }) => {
                 answeredAt: null,
                 callerSocketId: socket.id,
                 calleeSocketId: null,
-                timer: null,
             };
-            calls.set(callId, call);
-            activeByUser.set(userKey(companyId, uid), callId);
-            activeByUser.set(userKey(companyId, peer), callId);
+            await write(call, RINGING_TTL_SECONDS);
+            remember(call);
 
-            const reached = emitToUser(companyId, peer, 'call:incoming', {
-                callId, chatId: call.chatId, media: kind, from: uid,
-            });
-
+            const reached = await ringEverywhere(call);
             if (!reached) {
                 // Nobody home. Fail immediately rather than ringing out for 45 seconds.
                 emitToSocketOwner(socket, 'call:unavailable', { callId, reason: 'offline' });
-                clearCall(call);
+                await takeCall(callId);
                 return;
             }
 
@@ -254,65 +360,68 @@ exports.callSocketHandler = ({ socket, namespace }) => {
             // from their own side: the client only knows the conversation, and the peer is
             // resolved here.
             emitToSocketOwner(socket, 'call:ringing', { callId, devices: reached, to: peer });
-            call.timer = setTimeout(() => {
-                const live = calls.get(callId);
-                if (!live || live.state !== 'ringing') return;
-                emitToUser(companyId, peer, 'call:cancelled', { callId, reason: 'timeout' });
-                emitToUser(companyId, uid, 'call:missed', { callId, chatId: call.chatId });
-                postCallMessage(live, 'Missed call');
-                clearCall(live);
-            }, RING_TIMEOUT_MS);
         } catch (error) {
             logger.error(`call:invite failed: ${error && error.message ? error.message : error}`);
             emitToSocketOwner(socket, 'call:error', { code: 'SERVER_ERROR', message: 'Could not start the call.' });
         }
     });
 
-    /** Answer. First device to get here wins; the rest are told to stop ringing. */
-    socket.on('call:accept', ({ callId } = {}) => {
-        const call = calls.get(callId);
-        if (!call || String(call.to) !== uid) return;
-        if (call.state !== 'ringing') return;   // already answered, cancelled or timed out
+    const guarded = (event, handler) => socket.on(event, async (payload = {}) => {
+        try {
+            const { callId } = payload || {};
+            if (typeof callId === 'string' && callId) await handler(payload);
+        } catch (error) {
+            logger.error(`${event} failed: ${error && error.message ? error.message : error}`);
+        }
+    });
 
-        call.state = 'active';
-        call.answeredAt = Date.now();
-        call.calleeSocketId = socket.id;
-        if (call.timer) { clearTimeout(call.timer); call.timer = null; }
+    /** Answer. First device to get here wins; the rest are told to stop ringing. */
+    guarded('call:accept', async ({ callId }) => {
+        const ringing = await readCall(callId);
+        if (!ringing || String(ringing.to) !== uid || ringing.state !== 'ringing') return;
+        if (!(await settle(callId, 'accept'))) return;   // already answered, cancelled or timed out
+
+        // Taken before it is written back: a call hung up meanwhile stays ended.
+        if (!(await store.take(callKey(callId)))) return;
+        const call = { ...ringing, state: 'active', answeredAt: Date.now(), calleeSocketId: socket.id };
+        await write(call, ACTIVE_TTL_SECONDS);
+        stopRinging(callId);
+        remember(call);
+        relay.publish(CHANGED_TOPIC, { callId, call });
+        await keepAlive();
 
         // Silence this person's other devices before anything else.
-        findRoomsByPrefix(callRoomPrefix(companyId, uid)).forEach((entry) => {
-            if (entry.socketId === socket.id) return;
-            entry.namespace.to(entry.roomName).emit('call:takenElsewhere', { callId });
-        });
-
+        emitToUser(companyId, uid, 'call:takenElsewhere', { callId }, { exceptSocketId: socket.id });
         emitToUser(companyId, call.from, 'call:accepted', { callId, by: uid });
         emitToSocketOwner(socket, 'call:accepted', { callId, by: uid });
     });
 
-    socket.on('call:reject', ({ callId, reason } = {}) => {
-        const call = calls.get(callId);
-        if (!call || String(call.to) !== uid || call.state !== 'ringing') return;
-        findRoomsByPrefix(callRoomPrefix(companyId, uid)).forEach((entry) => {
-            if (entry.socketId === socket.id) return;
-            entry.namespace.to(entry.roomName).emit('call:takenElsewhere', { callId });
-        });
+    guarded('call:reject', async ({ callId, reason }) => {
+        const call = await readCall(callId);
+        if (!call || String(call.to) !== uid || call.state !== 'ringing' || !(await settle(callId, 'reject'))) return;
+        emitToUser(companyId, uid, 'call:takenElsewhere', { callId }, { exceptSocketId: socket.id });
         emitToUser(companyId, call.from, 'call:rejected', { callId, reason: reasonText(reason) });
-        clearCall(call);
+        await takeCall(callId);
     });
 
+    const giveUp = async (call, reason) => {
+        if (!(await settle(call.callId, 'cancel'))) return;
+        emitToUser(companyId, call.to, 'call:cancelled', { callId: call.callId, reason });
+        await takeCall(call.callId);
+    };
+
     /** Caller gives up before it was answered. */
-    socket.on('call:cancel', ({ callId } = {}) => {
-        const call = calls.get(callId);
+    guarded('call:cancel', async ({ callId }) => {
+        const call = await readCall(callId);
         if (!call || String(call.from) !== uid || call.state !== 'ringing') return;
-        emitToUser(companyId, call.to, 'call:cancelled', { callId, reason: 'cancelled' });
-        clearCall(call);
+        await giveUp(call, 'cancelled');
     });
 
     /** Either party hangs up a connected call. */
-    socket.on('call:end', ({ callId } = {}) => {
-        const call = calls.get(callId);
+    guarded('call:end', async ({ callId }) => {
+        const call = await readCall(callId);
         if (!call || !otherParty(call, uid)) return;
-        endCall(call, 'hangup', uid);
+        await endCall(callId, 'hangup', uid);
     });
 
     /**
@@ -322,8 +431,8 @@ exports.callSocketHandler = ({ socket, namespace }) => {
      * than from the message — otherwise this becomes an open relay for pushing arbitrary
      * payloads at any user in the company.
      */
-    socket.on('call:signal', ({ callId, kind, payload } = {}) => {
-        const call = calls.get(callId);
+    guarded('call:signal', async ({ callId, kind, payload }) => {
+        const call = calls.get(callId) || await readCall(callId);
         if (!call) return;
         const peer = otherParty(call, uid);
         if (!peer) return;
@@ -338,30 +447,27 @@ exports.callSocketHandler = ({ socket, namespace }) => {
      * A dropped socket ends the call it was in — but only if this was the device actually
      * on the call. Closing a second tab must not hang up a call running in the first.
      */
-    socket.on('disconnect', () => {
+    socket.on('disconnect', async () => {
         removeRoom(roomName);
         leaveRoom(socket, roomName);
 
-        const callId = activeByUser.get(userKey(companyId, uid));
-        if (!callId) return;
-        const call = calls.get(callId);
-        if (!call) return;
-
-        if (call.state === 'ringing') {
-            if (String(call.from) === uid && call.callerSocketId === socket.id) {
-                emitToUser(companyId, call.to, 'call:cancelled', { callId, reason: 'caller_disconnected' });
-                clearCall(call);
+        const here = [...calls.values()].filter((call) => [call.callerSocketId, call.calleeSocketId].includes(socket.id));
+        for (const { callId } of here) {
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                const call = await readCall(callId);
+                // Only the caller holds a call that still rings: a callee's tab closing is not an answer.
+                // eslint-disable-next-line no-await-in-loop
+                if (call) await (call.state === 'ringing' ? giveUp(call, 'caller_disconnected') : endCall(callId, 'disconnected', uid));
+                else forget(callId);
+            } catch (error) {
+                logger.error(`call ${callId} could not be ended for a dropped socket: ${error.message}`);
             }
-            // A ringing callee's tab closing is not an answer — their other devices keep
-            // ringing, and the timeout still governs.
-            return;
         }
-
-        const onThisDevice = (String(call.from) === uid && call.callerSocketId === socket.id)
-            || (String(call.to) === uid && call.calleeSocketId === socket.id);
-        if (onThisDevice) endCall(call, 'disconnected', uid);
     });
 };
 
+const reset = () => { [...new Set([...calls.keys(), ...ringTimers.keys()])].forEach(forget); };
+
 // Exposed for tests and diagnostics — never mutate these from outside.
-exports.__internals = { calls, activeByUser, resolveCompanyId, callRoomPrefix };
+exports.__internals = { calls, keepAlive, reset, resolveCompanyId, callRoomPrefix };

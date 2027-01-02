@@ -1,6 +1,6 @@
 const { findRoomsByPrefixes } = require('../helper');
 const { forTheViewer } = require('../roomAccess');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 const { verifyCompanyMembership } = require('../../Config/jwt');
 const logger = require('../../Config/loggerConfig');
 
@@ -54,7 +54,7 @@ let registered = false;
 
 const registerWhenOn = (env = process.env) => {
     if (!require('../../Modules/AgentSessions/config').isOn(env)) return false;
-    if (!registered) socketEmitter.on('agentSession:update', onChange);
+    if (!registered) onAnyServer('agentSession:update', onChange);
     registered = true;
     return true;
 };

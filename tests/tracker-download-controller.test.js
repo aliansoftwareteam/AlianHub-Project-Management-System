@@ -248,13 +248,13 @@ describe('getTracker', () => {
     });
 
     describe('front page cache', () => {
-        it('caches the answer for a week when asked from the front page', async () => {
+        it('caches the answer for a day when asked from the front page', async () => {
             const response = found([{ title: 'Mac' }], 1);
             MongoDbCrudOpration.mockResolvedValue(response);
             myCache.get.mockReturnValue(undefined);
             await run(ctrl.getTracker, { query: { source: 'front' } });
             expect(myCache.get).toHaveBeenCalledWith(CACHE_KEY);
-            expect(myCache.set).toHaveBeenCalledWith(CACHE_KEY, response, 604800);
+            expect(myCache.set).toHaveBeenCalledWith(CACHE_KEY, response, 24 * 60 * 60);
         });
 
         it('serves the cached list without asking the database', async () => {

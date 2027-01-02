@@ -1,11 +1,11 @@
 const { SCHEMA_TYPE } = require("../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 
 exports.getTours = async (req, res) => {
     try {
         const toursCacheKey = 'tours'; 
-        let tours = myCache.get(toursCacheKey);
+        let tours = await cache.get(toursCacheKey);
         let isFromCache = true;
         if (!tours) {
             isFromCache = false;
@@ -20,13 +20,13 @@ exports.getTours = async (req, res) => {
                 return res.status(404).json({ message: 'No tours found' });
             }
 
-            myCache.set(toursCacheKey, tours, 604800);
+            await cache.set(toursCacheKey, tours, cache.LONG_TTL_SECONDS);
         }
 
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(toursCacheKey)
+                'cacheExpireTime': await cache.expiresAt(toursCacheKey)
             });
         }
 

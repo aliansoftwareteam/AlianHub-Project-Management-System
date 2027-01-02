@@ -52,7 +52,7 @@ exports.deleteOwnSession = async (req, res) => {
             data: [{ _id: new mongoose.Types.ObjectId(id), userId: String(req.uid) }]
         }, "deleteMany");
         if (!result?.deletedCount) return res.status(404).json({ status: false, message: "Session not found" });
-        removeCache(`session:${req.uid}`, true);
+        await removeCache(`session:${req.uid}`, true);
         return res.status(200).json({ status: true, statusText: "Signed out of that device", data: { _id: id } });
     } catch (error) {
         logger.error(`deleteOwnSession: ${error.message || error}`);

@@ -74,8 +74,8 @@ const audit = (companyId, task, action, run, step, role, more = {}) => recordAud
     meta: { runId: String(run._id), stepId: String(step.stepId), role, ...more },
 });
 
-const refreshed = (companyId) => {
-    removeCache('UserProjectData:', true);
+const refreshed = async (companyId) => {
+    await removeCache('UserProjectData:', true);
     dispatcher().workQueue.announce(companyId);
 };
 
@@ -89,7 +89,7 @@ const withdraw = async (companyId, row, role, findings, now) => {
     }, 'updateOne');
     if (!(changed && changed.modifiedCount > 0)) return false;
     await dispatcher().places.giveBack(companyId, row._id);
-    refreshed(companyId);
+    await refreshed(companyId);
     return true;
 };
 
@@ -134,7 +134,7 @@ const handOver = async ({ companyId, run, step, task, role }) => {
     const { queue } = dispatcher();
     const agent = await queue.leastLoaded(companyId, role, task.ProjectID);
     await queue.put(companyId, task, { role, agentId: agent ? agent.id : null, by: run.startedBy || '', byPerson: true });
-    refreshed(companyId);
+    await refreshed(companyId);
     audit(companyId, task, AUDIT.QUEUED, run, step, role, { agentId: agent ? agent.id : null });
 };
 

@@ -14,7 +14,7 @@ module.exports = {
         const { removeCache } = require('../utils/commonFunctions');
         await ctx.forEachCompany(async (companyId) => {
             const added = await addMissingViews(companyId, ctx.company);
-            if (added.length) removeCache(`ProjectTabs:${companyId}`);
+            if (added.length) await removeCache(`ProjectTabs:${companyId}`);
             ctx.logger.info(`[migrations] 056 ${companyId}: added ${added.length} views`);
             return { added: added.length };
         });

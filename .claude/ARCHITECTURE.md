@@ -34,7 +34,7 @@
 4. **Validation:** Input validation at API boundary
 5. **Database:** MongoDB query via `MongoDbCrudOpration(companyId, mongoObj, operation)`
 6. **Real-time:** Socket.io emits event for other connected clients
-7. **Cache:** In-memory cache invalidated after mutations
+7. **Cache:** `Config/cache`, in memory or on Redis (`REDIS_URL`), invalidated after mutations
 8. **Response:** Returns `{ status, statusText, data }` JSON format
 
 ## Design Patterns in Use
@@ -70,13 +70,16 @@ A handler answers `{ status: false, statusText }` with HTTP 200 (`Config/respond
 An AI agent, a person's own app over MCP or one AlianHub runs, acts as a person through one road: tool call, registry entry, one project rule (`Modules/Agents/projectPolicy.js` `ask()`), then act, propose or refuse. A proposal is approved by a signed-in person, every change leaves an audit row, and it can be undone. See [AGENTS-AND-MCP.md](AGENTS-AND-MCP.md).
 
 ### Cache Invalidation Pattern
-In-memory cache (node-cache) is invalidated after mutations:
+`Config/cache` keeps copies in memory, or on Redis when `REDIS_URL` is set. Every call is awaited and every entry has an expiry:
 ```javascript
 const cacheKey = `project:${projectId}`;
-MongoDbCrudOpration(...).then(() => {
-  removeCache(cacheKey);  // Clear stale data
+MongoDbCrudOpration(...).then(async () => {
+  await removeCache(cacheKey);  // Clear stale data
 });
 ```
+
+### Several servers
+One server needs nothing. Several share MongoDB and Redis: `Config/cache/relay.js` carries live updates, call state and progress between them, and a scheduled job runs on one. A listener that tells browsers uses `onAnyServer` (`event/anyServer.js`); one that acts on a change stays on `socketEmitter.on`, so it runs once. A new scheduled job goes through `cron.js` `job()` or `oncePerInstall`.
 
 ### Real-Time Events via Socket.io
 After data mutations, Socket.io broadcasts events to connected clients:

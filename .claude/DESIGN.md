@@ -373,7 +373,7 @@ Pinia is the modern choice (essentially Vuex 5).
 ## Performance Considerations
 
 ### Caching Strategy
-- **In-Memory (node-cache):** Frequent reads (project settings, user roles)
+- **`Config/cache` (memory, or Redis with `REDIS_URL`):** Frequent reads (project settings, user roles)
 - **Database Indexes:** On companyId, userId, projectId
 - **Lazy Loading:** Fetch only needed data
 

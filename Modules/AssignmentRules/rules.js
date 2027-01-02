@@ -1,6 +1,6 @@
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { removeCache } = require('../../utils/commonFunctions');
 const socketEmitter = require('../../event/socketEventEmitter');
 const { nonMembersOf } = require('../../Config/companyMembers');
@@ -46,10 +46,10 @@ const readRow = async (companyId, projectId) => plain(await MongoDbCrudOpration(
 
 async function loadRules(companyId, projectId) {
     const key = cacheKey(companyId, projectId);
-    const hit = myCache.get(key);
+    const hit = await cache.get(key);
     if (hit !== undefined) return hit;
     const rules = view(await readRow(companyId, projectId));
-    myCache.set(key, rules, CACHE_TTL_SECONDS);
+    await cache.set(key, rules, CACHE_TTL_SECONDS);
     return rules;
 }
 
@@ -127,7 +127,7 @@ async function saveRules(companyId, projectId, body, actorId) {
             data: { projectId: String(projectId), ...set, revision: 1 },
         }, 'save');
     }
-    removeCache(cacheKey(companyId, projectId));
+    await removeCache(cacheKey(companyId, projectId));
     const saved = view(await readRow(companyId, projectId));
     socketEmitter.emit('update', {
         type: existing ? 'update' : 'insert',

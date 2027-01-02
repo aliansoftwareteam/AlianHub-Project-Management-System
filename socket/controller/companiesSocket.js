@@ -4,7 +4,7 @@ const {
     upsertRoom,
     removeRoom,
 } = require('../helper');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 const { onJoin, prefixOfOwnRoom, isCompanyMember, readsWholeCompany, toCompanyRoom, COMPANY_ROOM } = require('../roomAccess');
 const { COMPANY_MEMBER_FIELDS, memberCompanyView } = require('../../Modules/Company/helpers/companyAccessRules');
 
@@ -52,5 +52,5 @@ const handleCompaniesChange = (changeData, includeUpdatedFields = false) => {
     });
 };
 
-socketEmitter.on('companies:update', changeData => handleCompaniesChange(changeData, true));
-socketEmitter.on('companies:insert', changeData => handleCompaniesChange(changeData, false));
+onAnyServer('companies:update', changeData => handleCompaniesChange(changeData, true));
+onAnyServer('companies:insert', changeData => handleCompaniesChange(changeData, false));

@@ -1,6 +1,6 @@
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { readStanding, opensProjectRow, PROJECT_ACCESS_FIELDS } = require('../../../Config/projectAccess');
 const { agentOf } = require('../../../Config/agentRequest');
 const { narrowingFor } = require('../../../Config/tokenNarrowing');
@@ -46,7 +46,7 @@ const closedTasksOf = async (companyId, uid) => {
  * person's own asking. */
 const scopeOf = async (companyId, uid) => {
     const key = `readerRows:${companyId}:${uid}:${(narrowingFor(uid) || []).join(',')}`;
-    const kept = myCache.get(key);
+    const kept = await cache.get(key);
     if (kept) return kept;
     const standing = await readStanding(companyId, uid);
     const projects = await find(companyId, SCHEMA_TYPE.PROJECTS, {}, PROJECT_ACCESS_FIELDS);
@@ -57,7 +57,7 @@ const scopeOf = async (companyId, uid) => {
         closedTasksOf(companyId, uid),
     ]);
     const scope = { closedProjects: idsOf(projects).filter((id) => !isOpen.has(id)), closedLists, closedTasks };
-    myCache.set(key, scope, SCOPE_TTL_SECONDS);
+    await cache.set(key, scope, SCOPE_TTL_SECONDS);
     return scope;
 };
 

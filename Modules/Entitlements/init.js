@@ -1,3 +1,4 @@
+const cache = require('../../Config/cache');
 const hostingMode = require('../../Config/hostingMode');
 const routes = require('./routes');
 
@@ -11,7 +12,7 @@ function followLifecycle() {
     listening = true;
     const socketEmitter = require('../../event/socketEventEmitter');
     const { LIFECYCLE_EVENT } = require('../../socket/controller/instanceSocket');
-    socketEmitter.on(`instance:${LIFECYCLE_EVENT}`, () => require('../../Config/config').myCache.del(PUBLIC_CONFIG_KEY));
+    socketEmitter.on(`instance:${LIFECYCLE_EVENT}`, () => cache.del(PUBLIC_CONFIG_KEY));
 }
 
 exports.init = (app) => {

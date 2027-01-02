@@ -1218,6 +1218,7 @@ exports.importCompanyRules = async(companyName,type,projectId) => {
                 .then(async(result) => {
                     promises = [];
                     let dbRules = result.filter((x) => x.status === 'fulfilled').map((x) => x.value);
+                    if (!dbRules.length) throw result[0].reason;
                     const allData = dbRules[0] || [];
                     if(type !== 'project'){
                         subProjectRules.forEach((rule, index) => {
@@ -1394,6 +1395,7 @@ exports.importCompanyRules = async(companyName,type,projectId) => {
                 })
                 .catch((error) => {
                     console.error("ERROR in add parent rules: ", error);
+                    reject(error);
                 })
             })
         } catch (error) {

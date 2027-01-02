@@ -1,4 +1,4 @@
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const logger = require('../../../Config/loggerConfig');
 const { safeFetch } = require('../../Agents/engine/safeFetch');
 const { webhookAllowlist } = require('../../Webhooks/helpers/privateHostAllowlist');
@@ -90,7 +90,7 @@ async function widgetData({ companyId, plugin, key, signingSecret }) {
     if (!widget) throw failure('Widget not found', 404, 'not_found');
     if (widget.type === 'iframe') throw failure('An iframe widget loads its own data', 400, 'not_a_data_widget');
 
-    const cached = myCache.get(cacheKey(companyId, plugin.pluginId, key));
+    const cached = await cache.get(cacheKey(companyId, plugin.pluginId, key));
     if (cached) return cached;
 
     const secret = await signingSecret(companyId, plugin.pluginId);
@@ -127,7 +127,7 @@ async function widgetData({ companyId, plugin, key, signingSecret }) {
         ? { type: 'counter', ...checkCounter(parsed) }
         : { type: 'chart', ...checkChart(parsed, widget.chartType) };
     const answer = { ...data, fetchedAt: new Date().toISOString() };
-    myCache.set(cacheKey(companyId, plugin.pluginId, key), answer, DATA_TTL_SECONDS);
+    await cache.set(cacheKey(companyId, plugin.pluginId, key), answer, DATA_TTL_SECONDS);
     return answer;
 }
 

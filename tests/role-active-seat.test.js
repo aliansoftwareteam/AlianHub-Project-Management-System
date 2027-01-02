@@ -7,7 +7,7 @@ jest.mock('../Config/config', () => ({
     myCache: {
         get: (key) => mockCache.get(key),
         set: (key, value) => mockCache.set(key, value),
-        del: (key) => mockCache.delete(key),
+        del: (keys) => [].concat(keys).forEach((key) => mockCache.delete(key)),
         keys: () => [...mockCache.keys()],
         getTtl: () => 0,
     },
@@ -80,7 +80,7 @@ describe('getRoleType resolves a role only from a live seat', () => {
     it('caches each seat scope apart, and forgets all of them together', async () => {
         expect(await getRoleType(CID, REMOVED)).toBeNull();
         expect(await getRoleType(CID, REMOVED, { seat: 'any' })).toBe(2);
-        invalidateRoleCache(CID, REMOVED);
+        await invalidateRoleCache(CID, REMOVED);
         expect([...mockCache.keys()].filter((key) => key.includes(REMOVED))).toEqual([]);
     });
 });

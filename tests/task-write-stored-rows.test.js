@@ -40,7 +40,7 @@ const world = require('./fixtures/accessWorld');
 
 mongoHelper.getTotalSprintCount = async () => true;
 
-const { CID, OWNER, INSIDER, OUTSIDER, GUEST, P_OPEN, P_PRIVATE, L_OPEN, L_SECRET, L_PRIVATE, T_OPEN, T_SECRET, STATUSES, settle } = world;
+const { CID, OWNER, ADMIN, INSIDER, OUTSIDER, GUEST, P_OPEN, P_PRIVATE, L_OPEN, L_SECRET, L_PRIVATE, T_OPEN, T_SECRET, STATUSES, settle } = world;
 const { seed, rows, task, setRule } = world.create(mockDb);
 
 const P_OTHER = '6f0000000000000000000a11';
@@ -202,6 +202,25 @@ describe.each(MODES)('with permission enforcement %s', (mode) => {
                 expect(rows(SCHEMA_TYPE.CUSTOM_FIELDS).map((field) => field.fieldTitle).sort()).toEqual(['Budget', 'Region']);
                 expect(tasksIn(P_OPEN, L_OPEN)).toHaveLength(before + 2);
             });
+        });
+    });
+
+    describe('the preview of a direct message', () => {
+        const preview = (uid, taskId) => patch(uid, { action: 'updateLastMessageTime', companyId: CID, taskId, msgObj: { type: 'text', message: 'Hello' } });
+
+        it('is kept for the people in it, and is not found by anyone else, an owner included', async () => {
+            await conversation(ADMIN, SPACE_DIRECT, L_DIRECT);
+            const [chat] = conversations();
+
+            expect((await preview(ADMIN, String(chat._id))).body.status).toBe(true);
+            expect(conversations()[0].message).toBe('Hello');
+            expect((await preview(OWNER, String(chat._id))).code).toBe(404);
+        });
+
+        it('is the only change that reaches a direct message as a task', async () => {
+            await conversation(ADMIN, SPACE_DIRECT, L_DIRECT);
+            const answer = await patch(ADMIN, { action: 'updateTaskName', projectData: { _id: SPACE_DIRECT, CompanyId: CID }, firebaseObj: { TaskName: 'Renamed' }, taskData: { _id: String(conversations()[0]._id) } });
+            expect(answer.code).toBe(404);
         });
     });
 

@@ -3,7 +3,7 @@ const socketEmitter = require('../../../event/socketEventEmitter');
 const { originOf } = require('../../../event/domainEventBus');
 const writerLimits = require('../../../event/writerLimits');
 const logger = require('../../../Config/loggerConfig');
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
 const { loadTask } = require('./source');
@@ -35,14 +35,14 @@ const USES_CACHE_SECONDS = 60;
 /* Most workspaces have no auto-refilled field; one cached read spares them a task read per edit. */
 async function usesAutoRefill(companyId) {
     const key = `aiFieldAutoRefill:${companyId}`;
-    const hit = myCache.get(key);
+    const hit = await cache.get(key);
     if (hit !== undefined) return hit;
     const count = await MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.CUSTOM_FIELDS,
         data: [{ 'fieldAi.enabled': true, 'fieldAi.autoRefill': true }],
     }, 'countDocuments').catch(() => 1);
     const uses = Number(count) > 0;
-    myCache.set(key, uses, USES_CACHE_SECONDS);
+    await cache.set(key, uses, USES_CACHE_SECONDS);
     return uses;
 }
 

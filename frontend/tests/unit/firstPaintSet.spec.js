@@ -62,7 +62,7 @@ function firstPaintGraph() {
             }
         });
     }
-    return { files: [...files].map((file) => path.relative(SRC, file)), packages: [...packages] };
+    return { files: [...files].map((file) => path.relative(SRC, file).split(path.sep).join('/')), packages: [...packages] };
 }
 
 describe('what the first paint downloads', () => {

@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const { dbCollections } = require('../../Config/collections');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const logger = require('../../Config/loggerConfig');
 
@@ -51,7 +51,7 @@ const cacheKey = (companyId) => `${CACHE_PREFIX}${companyId}`;
 /* Both fields in one read. A row that cannot be read is held as unreadable for a few seconds, so an
  * outage costs one read and one log line per window. */
 const readModes = async (companyId) => {
-    const cached = myCache.get(cacheKey(companyId));
+    const cached = await cache.get(cacheKey(companyId), { nearSeconds: cache.NEAR_SECONDS });
     if (cached !== undefined) return cached === UNREADABLE ? null : cached;
     try {
         const company = await MongoDbCrudOpration(dbCollections.GLOBAL, {
@@ -60,17 +60,16 @@ const readModes = async (companyId) => {
         }, 'findOne');
         const modes = Object.fromEntries(FIELDS.map((field) => [field, normaliseCompanyMode(company && company[field])]));
         const ttl = cacheTtlSeconds();
-        // node-cache keeps a value set with a TTL of 0 forever.
-        if (ttl > 0) myCache.set(cacheKey(companyId), modes, ttl);
+        if (ttl > 0) await cache.set(cacheKey(companyId), modes, ttl);
         return modes;
     } catch (error) {
-        myCache.set(cacheKey(companyId), UNREADABLE, FAILED_READ_TTL_SECONDS);
+        await cache.set(cacheKey(companyId), UNREADABLE, FAILED_READ_TTL_SECONDS);
         logger.error(`knowledge flag: company ${companyId} unreadable, off for ${FAILED_READ_TTL_SECONDS}s: ${error.message}`);
         return null;
     }
 };
 
-const forget = (companyId) => { myCache.del(cacheKey(String(companyId))); };
+const forget = (companyId) => cache.del(cacheKey(String(companyId)));
 
 const createFlag = ({ companyField, readEnv }) => {
     const mode = () => {

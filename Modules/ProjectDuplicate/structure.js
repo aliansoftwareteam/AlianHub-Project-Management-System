@@ -29,8 +29,8 @@ const seatedOnly = async (companyId, ids) => {
     return named.filter((id) => !outside.has(id));
 };
 
-const automationsChanged = (companyId) => {
-    removeCache(`automation_rules:${companyId}`);
+const automationsChanged = async (companyId) => {
+    await removeCache(`automation_rules:${companyId}`);
     matcher.invalidate(companyId);
 };
 
@@ -72,7 +72,7 @@ const copyAutomations = async ({ companyId, caller, sourceRules, projectId, ids,
     }
     const copies = sourceRules.map((rule) => rules.ruleCopy(rule, { projectId, caller, ids }));
     await insert(companyId, SCHEMA_TYPE.AUTOMATION_RULES, copies);
-    automationsChanged(companyId);
+    await automationsChanged(companyId);
     notes.push({ code: 'automations_disabled', count: copies.length });
     return copies.map((rule) => rule._id);
 };
@@ -87,7 +87,7 @@ const linkCustomFields = async (companyId, fieldIds, projectId) => {
         type: SCHEMA_TYPE.CUSTOM_FIELDS,
         data: [{ _id: { $in: fieldIds.map(asId) } }, { $addToSet: { projectId } }],
     }, 'updateMany');
-    announceFields(companyId);
+    await announceFields(companyId);
     return fieldIds;
 };
 

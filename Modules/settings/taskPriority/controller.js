@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { removeCache } = require("../../../utils/commonFunctions");
 const { dbCollections,settingsCollectionDocs } = require("../../../Config/collections");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
@@ -14,12 +14,12 @@ exports.getTaskPriority = async (req, res) => {
             });
         }
         const cacheKey = `taskPriority:${companyId}`;
-        const value = myCache.get(cacheKey);
+        const value = await cache.get(cacheKey);
 
         if (value) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(JSON.parse(value));
         }
@@ -32,7 +32,7 @@ exports.getTaskPriority = async (req, res) => {
         };
 
         const response = await MongoDbCrudOpration(companyId, query, "find");
-        myCache.set( cacheKey, JSON.stringify(response && response.length ? response : []), 604800 );
+        await cache.set( cacheKey, JSON.stringify(response && response.length ? response : []), cache.LONG_TTL_SECONDS );
         return res.status(200).json(response);
     } catch (error) {
         console.error("Error getting task priority:", error);
@@ -80,7 +80,7 @@ exports.updateTaskPriority = async (req, res) => {
         };
 
         const response = await MongoDbCrudOpration(companyId, query, "updateOne");
-        removeCache(`taskPriority:${companyId}`);
+        await removeCache(`taskPriority:${companyId}`);
         return res.status(200).json(response);
     } catch (error) {
         console.error("Error updating task priority:", error);

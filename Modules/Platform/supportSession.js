@@ -51,9 +51,9 @@ async function supportAccount() {
     return String(created.statusText._id);
 }
 
-const forgetMembership = (userId, companyId) => {
-    removeCache(`company_users:${companyId}`);
-    require('../../Config/jwt').invalidateMembershipCache(userId, companyId);
+const forgetMembership = async (userId, companyId) => {
+    await removeCache(`company_users:${companyId}`);
+    await require('../../Config/jwt').invalidateMembershipCache(userId, companyId);
 };
 
 async function seatIn(companyId, userId) {
@@ -61,7 +61,7 @@ async function seatIn(companyId, userId) {
         type: SCHEMA_TYPE.COMPANY_USERS,
         data: [{ userId }, { $set: { companyId, userId, userEmail: SUPPORT_EMAIL, roleType: ROLE_ADMIN, status: SEAT_ACTIVE, isDelete: false, isSupportUser: true, designation: 0 } }, { upsert: true }],
     }, 'updateOne');
-    forgetMembership(userId, companyId);
+    await forgetMembership(userId, companyId);
 }
 
 function scheduleEnd(session) {
@@ -109,12 +109,12 @@ async function endSupportSession({ reason = 'ended' } = {}, now = new Date()) {
     for (const companyId of companyIds) {
         await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.COMPANY_USERS, data: [{ userId, isSupportUser: true }] }, 'deleteMany')
             .catch((error) => logger.error(`[platform] support seat in ${companyId} not removed: ${error.message}`));
-        forgetMembership(userId, companyId);
+        await forgetMembership(userId, companyId);
     }
     await globalDb(SCHEMA_TYPE.USERS, [{ _id: oid(userId) }, { $set: { AssignCompany: [], isOnline: false }, $unset: { supportSession: 1 } }], 'updateOne');
     await globalDb(SCHEMA_TYPE.USER_AUTH, [{ _id: oid(userId) }, { $unset: { [`oneTimeTokens.${PURPOSE.LOGIN}`]: 1 } }], 'updateOne');
     await globalDb(SCHEMA_TYPE.SESSIONS, [{ userId }], 'deleteMany');
-    removeCache(`session:${userId}:`, true);
+    await removeCache(`session:${userId}:`, true);
     await writeState(STATE_IDS.SUPPORT, { endedAt: now, reason });
     auditIn(session.companyIds || companyIds, { action: 'platform.support_session_ended', entityType: 'user', entityId: userId, entityName: SUPPORT_NAME, meta: { staffName: session.staffName || '', reason } });
     active = null;

@@ -110,7 +110,7 @@ exports.trimTimer = async (req, res) => {
         }, 'findOneAndUpdate');
         if (entry.ProjectId) updateProjectForTimelog(companyId, entry.ProjectId, true, Math.floor(Date.now() / 1000));
         if (entry.TicketID) Promise.resolve(updateRemainingTime(companyId, entry.TicketID)).catch((e) => logger.error(`trimTimer remaining: ${e.message}`));
-        removeCache(`timesheet:${companyId}`, true);
+        await removeCache(`timesheet:${companyId}`, true);
         socketEmitter.emit('update', { type: 'update', data: updated, updatedFields: bounds, module: 'timesheet' });
         return res.send({ status: true, statusText: 'Timer trimmed.', data: updated });
     } catch (error) {

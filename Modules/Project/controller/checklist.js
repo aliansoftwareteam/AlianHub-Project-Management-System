@@ -105,7 +105,7 @@ exports.handleChecklist = async (req, res) => {
         if (peopleRefusal) return badRequest(res, peopleRefusal);
         const previous = await MongoDbCrudOpration(companyId, params, 'findOneAndUpdate');
 
-        removeCache('UserProjectData:', true);
+        await removeCache('UserProjectData:', true);
 
         if (previous) {
             recordChecklistChange({ companyId, projectId: id, actorId: req.uid, previous, body: req.body })

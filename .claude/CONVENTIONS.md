@@ -200,7 +200,7 @@ export default {
 
 ### Backend (Node.js)
 - **Persistent:** MongoDB for long-term storage
-- **Cache:** node-cache for frequent lookups
+- **Cache:** `Config/cache` for frequent lookups; await every call
 - **Session:** JWT in client localStorage
 - **Real-time:** Socket.io for live updates
 
@@ -250,8 +250,8 @@ After mutations, invalidate affected cache keys:
 const cacheKey = `project:${projectId}`;
 
 MongoDbCrudOpration(companyId, mongoObj, 'update')
-  .then(project => {
-    removeCache(cacheKey);  // Clear from in-memory cache
+  .then(async project => {
+    await removeCache(cacheKey);
     
     // Emit real-time event
     require('../event/socketEventEmitter').emitEvent('PROJECT_UPDATED', {

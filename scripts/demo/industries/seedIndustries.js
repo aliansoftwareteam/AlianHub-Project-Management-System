@@ -4,6 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { ROOT } = require('../lib/env');
 const { parseArgs, run } = require('../lib/cli');
+const { changingData } = require('../../lib/savedCopies');
 const { assertTarget, emailFor } = require('./lib/guard');
 const { SCENARIOS } = require('./scenarios');
 
@@ -48,19 +49,7 @@ async function resolveOwner(adapter, args) {
     return { userId, email, name: `${firstName} ${lastName}`, created: true };
 }
 
-run(async () => {
-    const argv = process.argv.slice(2);
-    assertTarget(process.env, argv);
-    const args = parseArgs(argv);
-    const scenarios = chosen(args.only);
-
-    if (args.list) {
-        out('');
-        SCENARIOS.forEach((scenario) => out(`  ${scenario.key.padEnd(12)} ${scenario.company.name.padEnd(22)} ${scenario.industry}`));
-        out('');
-        return;
-    }
-
+async function rebuild(args, scenarios) {
     const adapter = require('./lib/adapter');
     const { buildShowcase, findShowcaseCompanies } = require('./lib/build');
     const { dropShowcase } = require('./lib/drop');
@@ -96,4 +85,20 @@ run(async () => {
     built.forEach(({ scenario, companyId }) => out(`  ${scenario.company.name.padEnd(22)} ${companyId}`));
     out('Restart a running server so it reads the new members.');
     out('');
+}
+
+run(async () => {
+    const argv = process.argv.slice(2);
+    assertTarget(process.env, argv);
+    const args = parseArgs(argv);
+    const scenarios = chosen(args.only);
+
+    if (args.list) {
+        out('');
+        SCENARIOS.forEach((scenario) => out(`  ${scenario.key.padEnd(12)} ${scenario.company.name.padEnd(22)} ${scenario.industry}`));
+        out('');
+        return;
+    }
+
+    await changingData(() => rebuild(args, scenarios));
 });

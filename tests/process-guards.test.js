@@ -65,7 +65,7 @@ describe('one fatal path', () => {
                 if (entry.name === 'node_modules') continue;
                 const full = path.join(dir, entry.name);
                 if (entry.isDirectory()) walk(full);
-                else if (entry.name.endsWith('.js') && registersHandler(full)) offenders.push(path.relative(ROOT, full));
+                else if (entry.name.endsWith('.js') && registersHandler(full)) offenders.push(path.relative(ROOT, full).split(path.sep).join('/'));
             }
         };
         ['Config', 'Modules', 'utils', 'middlewares', 'event', 'common-storage'].forEach((d) => fs.existsSync(path.join(ROOT, d)) && walk(path.join(ROOT, d)));

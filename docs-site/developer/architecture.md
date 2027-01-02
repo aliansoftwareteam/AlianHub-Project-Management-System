@@ -48,7 +48,23 @@ Each company has its own MongoDB database named by its 24-character id; `global`
 
 ## Caching
 
-An in-process `node-cache` instance (`myCache` in `Config/config.js`) holds hot reads such as a person's project list (`UserProjectData:` keys) and company data (`companyData_<id>`). `removeCache(key, isKeyWithPrefix)` in `utils/commonFunctions.js` deletes one key, or every key containing a prefix. The cache is per process: a write must clear what it changed.
+`Config/cache` is the one door to the cache. It keeps hot reads such as a person's project list (`UserProjectData:` keys) and company data (`companyData_<id>`) in the process's memory, or in Redis when `REDIS_URL` is set.
+
+- Every call is asynchronous and awaited; `tests/conventions/shared-cache.test.js` checks that. Every entry has an expiry.
+- `removeCache(key, isKeyWithPrefix)` in `utils/commonFunctions.js` deletes one key, or every key containing a prefix. A write must clear what it changed.
+- `cache.get(key, { nearSeconds: cache.NEAR_SECONDS })` may answer from the process's own copy for 5 seconds. Only the checks made on every request use it.
+- `cache.durable(kind)` keeps what is not a copy of the database: sign-ins in progress, AI plans, rate limit counts, job locks and calls. With Redis out of reach its calls reject with `CACHE_UNAVAILABLE`, where the cache's own calls answer as an empty cache would.
+- Redis keys read `<prefix>:<instance id>:<kind>:…`, and saved copies carry the version that wrote them, so a new version never reads an old shape.
+
+### Between servers
+
+`Config/cache/relay.js` sends messages between the servers of one install over Redis. Without Redis it does nothing.
+
+| Helper | Use |
+|---|---|
+| `onAnyServer(event, handler)` in `event/anyServer.js` | A listener that tells browsers about a change. It also hears the other servers. A listener that acts on a change (automation, webhook, notice) stays on `socketEmitter.on`, so it runs once. |
+| `acrossServers(topic, apply)` in `Config/cache/acrossServers.js` | A change to something each server keeps in its own memory |
+| `oncePerInstall(name, fireDate, run)` in `Config/cache/oncePerInstall.js` | A scheduled job that one server runs; `cron.js` uses it for every job |
 
 ## Real-time
 

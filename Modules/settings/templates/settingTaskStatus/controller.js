@@ -1,4 +1,4 @@
-const { myCache } = require("../../../../Config/config");
+const cache = require("../../../../Config/cache");
 const { dbCollections, settingsCollectionDocs } = require("../../../../Config/collections");
 const { SCHEMA_TYPE } = require("../../../../Config/schemaType");
 const { removeCache } = require("../../../../utils/commonFunctions");
@@ -71,7 +71,7 @@ exports.updateTaskStatusSettingTemplate = async (req, res) => {
         };
 
         const updateResponse = await MongoDbCrudOpration(companyId, updateQuery, "findOneAndUpdate");
-        removeCache(`taskstatus:${companyId}`,true);
+        await removeCache(`taskstatus:${companyId}`,true);
         return res.status(200).json(updateResponse);
 
     } catch (error) {
@@ -95,18 +95,18 @@ exports.getTaskStatus = async (req,res) => {
         const companyId = req.headers['companyid'];
 
         const taskStatusCache = `taskstatus:${companyId}`;
-        let taskStatus = myCache.get(taskStatusCache);
+        let taskStatus = await cache.get(taskStatusCache);
         let isFromCache = true;
         if(!taskStatus){
             isFromCache = false;
             taskStatus =  await MongoDbCrudOpration(companyId, mongoObj, 'find');
-            myCache.set(taskStatusCache, taskStatus, 604800);
+            await cache.set(taskStatusCache, taskStatus, cache.LONG_TTL_SECONDS);
         }
 
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(taskStatusCache)
+                'cacheExpireTime': await cache.expiresAt(taskStatusCache)
             });
         }
 

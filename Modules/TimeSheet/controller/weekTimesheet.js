@@ -135,7 +135,7 @@ exports.setEntriesBillable = async (req, res) => {
             type: SCHEMA_TYPE.TIMESHEET,
             data: [filter, { $set: { billable: billable !== false } }],
         }, 'updateMany');
-        removeCache(`timesheet:${companyId}`, true);
+        await removeCache(`timesheet:${companyId}`, true);
         socketEmitter.emit('update', { type: 'update', data: { entryIds: ids.map(String), billable: billable !== false }, module: 'timesheet' });
         return res.json({ status: true, statusText: 'Billable updated.', data: { updated: result && result.modifiedCount, billable: billable !== false } });
     } catch (e) {

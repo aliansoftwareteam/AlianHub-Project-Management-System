@@ -1,7 +1,7 @@
 const { SCHEMA_TYPE } = require("../../../Config/schemaType");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
 const mongoose = require("mongoose")
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 // const { removeCache } = require('../../../utils/commonFunctions');
 
 /**
@@ -19,17 +19,17 @@ exports.getExtensions = async (req, res) => {
         }
 
         const cacheKey = `file_extensions_caches`;
-        const hasCache = myCache.get(cacheKey);
+        const hasCache = await cache.get(cacheKey);
         if (hasCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json({ status: true, data: JSON.parse(hasCache) });
         }
 
         const response = await MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, params, 'findOne');
-        myCache.set(cacheKey, JSON.stringify(response), 604800);
+        await cache.set(cacheKey, JSON.stringify(response), cache.LONG_TTL_SECONDS);
 
         return res.status(200).json({ status: true, data: response || [] });
 

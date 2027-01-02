@@ -109,7 +109,7 @@ const runDueForCompany = async (companyId, now = new Date()) => {
             data: [{ _id: s._id }, { $set: { lastRunAt: now, nextRunAt: R.computeNextRun(s.cadence, now) } }],
         }, 'updateOne').catch(() => {});
     }
-    removeCache(`report_schedules:${companyId}`);
+    await removeCache(`report_schedules:${companyId}`);
     return { due: due.length, delivered };
 };
 
@@ -159,7 +159,7 @@ exports.createSchedule = async (req, res) => {
         const now = new Date();
         const data = { ...check.value, lastRunAt: null, nextRunAt: R.computeNextRun(check.value.cadence, now), createdBy: caller.uid, recipientsBy: caller.uid, deletedStatusKey: 0 };
         const saved = await MongoDbCrudOpration(caller.companyId, { type: SCHEMA_TYPE.REPORT_SCHEDULES, data }, 'save');
-        removeCache(`report_schedules:${caller.companyId}`);
+        await removeCache(`report_schedules:${caller.companyId}`);
         return res.status(201).json({ status: true, statusText: 'Schedule created.', data: saved });
     } catch (e) { return serverError(res, 'createSchedule', e); }
 };
@@ -214,7 +214,7 @@ exports.updateSchedule = async (req, res) => {
         const updated = await MongoDbCrudOpration(caller.companyId, {
             type: SCHEMA_TYPE.REPORT_SCHEDULES, data: [{ _id: existing._id }, { $set: set }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
-        removeCache(`report_schedules:${caller.companyId}`);
+        await removeCache(`report_schedules:${caller.companyId}`);
         return res.json({ status: true, statusText: 'Schedule updated.', data: updated });
     } catch (e) { return serverError(res, 'updateSchedule', e); }
 };
@@ -228,7 +228,7 @@ exports.deleteSchedule = async (req, res) => {
         await MongoDbCrudOpration(caller.companyId, {
             type: SCHEMA_TYPE.REPORT_SCHEDULES, data: [{ _id: existing._id }, { $set: { deletedStatusKey: 1, updatedBy: caller.uid } }],
         }, 'updateOne');
-        removeCache(`report_schedules:${caller.companyId}`);
+        await removeCache(`report_schedules:${caller.companyId}`);
         return res.json({ status: true, statusText: 'Schedule removed.' });
     } catch (e) { return serverError(res, 'deleteSchedule', e); }
 };

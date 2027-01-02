@@ -11,6 +11,7 @@ require('dotenv').config();
 
 const { MongoDbCrudOpration } = require('../utils/mongo-handler/mongoQueries');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { changingData } = require('./lib/savedCopies');
 
 const fail = (message) => {
     console.error(`\nERROR: ${message}\n`);
@@ -27,10 +28,10 @@ const main = async () => {
     }
 
     const active = state === 'on';
-    const result = await MongoDbCrudOpration(companyId, {
+    const result = await changingData(() => MongoDbCrudOpration(companyId, {
         type: SCHEMA_TYPE.API_TOKENS,
         data: [{ prefix }, { $set: { active } }],
-    }, 'updateOne');
+    }, 'updateOne'));
 
     if (!result || !result.matchedCount) {
         fail(`No token found with prefix "${prefix}" in company ${companyId}.`);

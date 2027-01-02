@@ -1,7 +1,7 @@
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
 const { validateManifest, isCompatible, hookSpecOf } = require('./manifest');
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { getAppVersion } = require('./version');
 const socketEmitter = require('../../../event/socketEventEmitter');
 const path = require('path');
@@ -16,7 +16,7 @@ const pluginData = require('./pluginData');
 const BUNDLED_DIR = path.join(__dirname, '..', 'bundled');
 const CACHE_PREFIX = 'plugins';
 const cacheKey = (companyId) => `${CACHE_PREFIX}:${companyId}`;
-const clearPluginCache = (companyId) => myCache.del(cacheKey(companyId));
+const clearPluginCache = (companyId) => cache.del(cacheKey(companyId));
 const plain = (row) => (row && typeof row.toObject === 'function' ? row.toObject() : row);
 const failure = (message, statusCode, extra = {}) => Object.assign(new Error(message), { statusCode, ...extra });
 
@@ -51,7 +51,7 @@ function emitPluginEvent(companyId, data) {
 }
 
 async function listPlugins(companyId) {
-    const cached = myCache.get(cacheKey(companyId));
+    const cached = await cache.get(cacheKey(companyId));
     if (cached) return cached;
 
     const plugins = await MongoDbCrudOpration(companyId, {
@@ -59,7 +59,7 @@ async function listPlugins(companyId) {
         data: [{ status: { $ne: 'uninstalled' } }, { webhookSecret: 0 }],
     }, 'find');
 
-    myCache.set(cacheKey(companyId), plugins || [], 300);
+    await cache.set(cacheKey(companyId), plugins || [], 300);
     return plugins || [];
 }
 
@@ -103,7 +103,7 @@ async function installPlugin(companyId, manifest, userId) {
             type: SCHEMA_TYPE.PLUGINS,
             data: [{ pluginId: manifest.id }, { $set: { status: 'active', installedAt: new Date(), installedBy: userId, version: manifest.version } }],
         }, 'updateOne');
-        clearPluginCache(companyId);
+        await clearPluginCache(companyId);
         await adjustInstallCount(manifest.id, 1);
         const reinstalled = { ...existing.toObject ? existing.toObject() : existing, status: 'active' };
         emitPluginEvent(companyId, { action: 'installed', plugin: reinstalled });
@@ -126,7 +126,7 @@ async function installPlugin(companyId, manifest, userId) {
         data: doc,
     }, 'save');
 
-    clearPluginCache(companyId);
+    await clearPluginCache(companyId);
     await adjustInstallCount(manifest.id, 1);
     emitPluginEvent(companyId, { action: 'installed', plugin: doc });
     return doc;
@@ -142,7 +142,7 @@ async function activatePlugin(companyId, pluginId) {
         data: [{ pluginId }, { $set: { status: 'active' } }],
     }, 'updateOne');
 
-    clearPluginCache(companyId);
+    await clearPluginCache(companyId);
     const result = { ...plugin.toObject ? plugin.toObject() : plugin, status: 'active' };
     emitPluginEvent(companyId, { action: 'activated', plugin: result });
     return result;
@@ -157,7 +157,7 @@ async function deactivatePlugin(companyId, pluginId) {
         data: [{ pluginId }, { $set: { status: 'inactive' } }],
     }, 'updateOne');
 
-    clearPluginCache(companyId);
+    await clearPluginCache(companyId);
     const result = { ...plugin.toObject ? plugin.toObject() : plugin, status: 'inactive' };
     emitPluginEvent(companyId, { action: 'deactivated', plugin: result });
     return result;
@@ -190,7 +190,7 @@ async function uninstallPlugin(companyId, pluginId) {
     }, 'deleteMany').catch((err) => logger.warn(`Plugin webhook history cleanup for ${pluginId}: ${err.message}`));
     await pluginData.removeAll(companyId, pluginId).catch((err) => logger.warn(`Plugin data cleanup for ${pluginId}: ${err.message}`));
 
-    clearPluginCache(companyId);
+    await clearPluginCache(companyId);
     if (plugin.status !== 'uninstalled') await adjustInstallCount(pluginId, -1);
     emitPluginEvent(companyId, { action: 'uninstalled', pluginId });
     return { removed: true };
@@ -208,7 +208,7 @@ async function updatePluginConfig(companyId, pluginId, config) {
         data: [{ pluginId }, { $set: { config } }],
     }, 'updateOne');
 
-    clearPluginCache(companyId);
+    await clearPluginCache(companyId);
     const result = { ...plugin.toObject ? plugin.toObject() : plugin, config };
     emitPluginEvent(companyId, { action: 'config_updated', plugin: result });
     return result;
@@ -246,7 +246,7 @@ async function updatePlugin(companyId, pluginId, { acceptedPermissions = [] } = 
         data: [{ pluginId }, { $set: changes }],
     }, 'updateOne');
 
-    clearPluginCache(companyId);
+    await clearPluginCache(companyId);
     const result = { ...plugin, ...changes };
     emitPluginEvent(companyId, { action: 'updated', plugin: result });
     return { plugin: result, changelog: update.changelog };

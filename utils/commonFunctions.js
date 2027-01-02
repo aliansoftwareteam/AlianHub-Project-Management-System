@@ -1,4 +1,4 @@
-const {myCache} = require('../Config/config');
+const cache = require('../Config/cache');
 /* ------------- GENERATE UNIQUE ID  ------------- */
 exports.makeUniqueId = (length) =>  {
     var result           = '';
@@ -12,12 +12,4 @@ exports.makeUniqueId = (length) =>  {
 }
 
 
-exports.removeCache = (cacheKey,isKeyWithPrefix) => {
-    if (isKeyWithPrefix) {
-        let mykeys = myCache.keys();
-        let projectDt = mykeys.filter((x)=> x.includes(cacheKey));
-        myCache.del([...projectDt]);
-    } else {
-        myCache.del(cacheKey);
-    }
-}
+exports.removeCache = (cacheKey, isKeyWithPrefix) => (isKeyWithPrefix ? cache.delMatching(cacheKey) : cache.del(cacheKey));

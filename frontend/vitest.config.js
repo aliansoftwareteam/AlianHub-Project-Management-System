@@ -52,7 +52,7 @@ export default defineConfig({
         globals: true,
         include: ['tests/**/*.spec.js'],
         exclude: [...configDefaults.exclude, ...clockSkip],
-        setupFiles: ['tests/shift-clock.setup.js', 'tests/setup.js'],
+        setupFiles: ['tests/line-endings.setup.js', 'tests/shift-clock.setup.js', 'tests/setup.js'],
         clearMocks: true
     }
 });

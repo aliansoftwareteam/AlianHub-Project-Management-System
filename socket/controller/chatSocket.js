@@ -5,7 +5,7 @@ const {
     removeRoom,
     findRoomsByPrefixes,
 } = require('../helper');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 const { onJoin, roomFor, prefixOfOwnRoom, isSelf, canOpenChats, mayReceiveTask, inOrder } = require('../roomAccess');
 
 function setEventName(type) {
@@ -57,5 +57,5 @@ exports.chatSocketHandler = ({ socket, namespace }) => {
     });
 };
 
-socketEmitter.on('task:update', changeData => handleTaskChange(changeData, true));
-socketEmitter.on('task:insert', changeData => handleTaskChange(changeData, false));
+onAnyServer('task:update', changeData => handleTaskChange(changeData, true));
+onAnyServer('task:insert', changeData => handleTaskChange(changeData, false));

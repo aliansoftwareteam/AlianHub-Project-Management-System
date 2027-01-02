@@ -1,4 +1,4 @@
-const { myCache } = require("../../Config/config.js");
+const cache = require("../../Config/cache");
 const { dbCollections } = require("../../Config/collections.js");
 const logger = require("../../Config/loggerConfig");
 const { SCHEMA_TYPE } = require("../../Config/schemaType.js");
@@ -7,7 +7,7 @@ const { removeCache } = require("../../utils/commonFunctions.js");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries.js");
 const mongoose = require("mongoose")
 const {
-    isObjectId, toSelfView, toMemberView, sharedCompanies, sanitizeUserQuery, scopeQueryToCompany,
+    isObjectId, withoutCredentials, toSelfView, toMemberView, sharedCompanies, sanitizeUserQuery, scopeQueryToCompany,
     sanitizeSelfUpdate, companyRemovalOf, sanitizeUpdateOptions, unownedProfileImages, hasProfileImage,
 } = require("./helpers/userAccessRules.js");
 const { mayWriteProfileImage } = require("../storage/bucketAccess.js");
@@ -66,9 +66,9 @@ exports.updateUserStatus = async (req, res) => {
             data: [{ _id: new mongoose.Types.ObjectId(String(userId)) }, update, sanitizeUpdateOptions(newObj)]
         };
         const response = await MongoDbCrudOpration('global', obj, "findOneAndUpdate");
-        removeCache(`UserData:${userId}`);
-        removeCache('UserAllData:', true);
-        afterUpdate();
+        await removeCache(`UserData:${userId}`);
+        await removeCache('UserAllData:', true);
+        await afterUpdate();
         return res.send({
             status: true,
             statusText: "User Status Updated",
@@ -152,7 +152,7 @@ exports.getUserById = async(req, res) => {
         let key = '_id';
 
         if (query === 'customerId') {
-            const cachedCustomerId = myCache.get(customerCacheKey);
+            const cachedCustomerId = await cache.get(customerCacheKey);
             if (cachedCustomerId) {
                 id = cachedCustomerId;
             } else {
@@ -163,7 +163,7 @@ exports.getUserById = async(req, res) => {
             return res.status(404).json({ status: false, message: "user not found" });
         }
 
-        const cached = myCache.get(`UserData:${id}`);
+        const cached = await cache.get(`UserData:${id}`);
         let user = cached ? JSON.parse(cached) : null;
 
         if (!user) {
@@ -178,13 +178,13 @@ exports.getUserById = async(req, res) => {
                 return res.status(404).json({ status: false, message: "user not found" });
             }
             const userId = user._id;
-            const userData = JSON.stringify(user);
+            const userData = JSON.stringify(withoutCredentials(user));
             if (query === 'customerId') {
-                myCache.set(customerCacheKey, userId);
-                myCache.set(`UserData:${userId}`, userData, 604800);
+                await cache.set(customerCacheKey, String(userId), cache.LONG_TTL_SECONDS);
+                await cache.set(`UserData:${userId}`, userData, cache.LONG_TTL_SECONDS);
             } else {
-                (user?.customerIds || []).forEach((customerId) => myCache.set(`customerId:${customerId}`, userId));
-                myCache.set(`UserData:${id}`, userData, 604800);
+                await Promise.all((user?.customerIds || []).map((customerId) => cache.set(`customerId:${customerId}`, String(userId), cache.LONG_TTL_SECONDS)));
+                await cache.set(`UserData:${id}`, userData, cache.LONG_TTL_SECONDS);
             }
         }
 
@@ -228,7 +228,7 @@ exports.getUserByQueyFun = async(query = {},companyId = '',fetchFromCache = fals
         try {
             const cacheKey = `UserAllData:${companyId}`;
 
-            const value = myCache.get(cacheKey);
+            const value = await cache.get(cacheKey);
 
             if (value && fetchFromCache) {
                 return resolve(JSON.parse(value)); 
@@ -253,11 +253,9 @@ exports.getUserByQueyFun = async(query = {},companyId = '',fetchFromCache = fals
                 return resolve({ message: "user not found" });
             }
             if(fetchFromCache){
-                myCache.set(cacheKey,JSON.stringify(users), 604800);
+                await cache.set(cacheKey,JSON.stringify(users.map(withoutCredentials)), cache.LONG_TTL_SECONDS);
             }
-            users.forEach((user) => {
-                myCache.set(`UserData:${user._id.toString()}`,JSON.stringify(user),604800);
-            })
+            await Promise.all(users.map((user) => cache.set(`UserData:${user._id.toString()}`, JSON.stringify(withoutCredentials(user)), cache.LONG_TTL_SECONDS)));
 
             return resolve(users);
         } catch (error) {
@@ -279,18 +277,18 @@ exports.updateUserFun = (type,companyObj,method,companyId = "",userId = "",updat
                 if(!updateMany){
                     userId = JSON.parse(JSON.stringify(userData._id));
                 }else{
-                    removeCache(`UserData:`,true);
+                    await removeCache(`UserData:`,true);
                 }
             }
 
             if(userId){
-                removeCache(`UserData:${userId}`);
+                await removeCache(`UserData:${userId}`);
             }
 
             if(companyId){
-                removeCache(`UserAllData:${companyId}`,true);
+                await removeCache(`UserAllData:${companyId}`,true);
             }else{
-                removeCache(`UserAllData:`,true);
+                await removeCache(`UserAllData:`,true);
             }
 
             return resolve({message: "user updated",data: userData || {}});

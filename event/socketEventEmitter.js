@@ -19,6 +19,8 @@ class NamespacedEmitter extends EventEmitter {
         if (payload && typeof payload === 'object' && typeof payload.module === 'string') {
             super.emit(`${payload.module}:${eventName}`, payload, ...rest);
         }
+        // Set by ./anyServer, which hands the event to the other servers of this install.
+        if (this.carry) this.carry(eventName, payload);
         return legacy;
     }
 }

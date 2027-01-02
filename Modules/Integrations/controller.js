@@ -131,7 +131,7 @@ exports.connect = async (req, res) => {
             }, 'findOneAndUpdate');
             await H.retireSecrets({ companyId, handles: kept.stale, actor });
             revokeGrant(earlierGrant);
-            removeCache(`integration_connections:${companyId}`);
+            await removeCache(`integration_connections:${companyId}`);
             connectionsChanged(companyId, existing._id, { status: 'connected', enabled: true });
             return res.send({ status: true, statusText: mapped ? PER_PROJECT : 'Updated.', data: R.redact(upd) });
         }
@@ -141,7 +141,7 @@ exports.connect = async (req, res) => {
             status: 'connected', enabled: true, createdBy: String(req.uid || ''), connectedBy: String(req.uid || ''), connectedAt: new Date(), deletedStatusKey: 0,
         };
         const saved = await MongoDbCrudOpration(companyId, { type: SCHEMA_TYPE.INTEGRATION_CONNECTIONS, data }, 'save');
-        removeCache(`integration_connections:${companyId}`);
+        await removeCache(`integration_connections:${companyId}`);
         connectionsChanged(companyId, data._id, { status: 'connected', enabled: true });
         return res.send({ status: true, statusText: 'Connected.', data: R.redact(saved) });
     } catch (e) { return failed(res, e, 'connect'); }
@@ -161,7 +161,7 @@ exports.updateConnection = async (req, res) => {
             data: [{ _id, deletedStatusKey: { $ne: 1 } }, { $set: { ...set, updatedBy: String(req.uid || '') } }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
         if (!updated) return refuse(res, 404, 'Not found.');
-        removeCache(`integration_connections:${companyId}`);
+        await removeCache(`integration_connections:${companyId}`);
         connectionsChanged(companyId, _id, set);
         return res.send({ status: true, statusText: 'Updated.', data: R.redact(updated) });
     } catch (e) { logger.error(`updateConnection: ${e.message}`); return res.send({ status: false, statusText: e.message }); }
@@ -180,7 +180,7 @@ exports.disconnect = async (req, res) => {
         if (!removed) return refuse(res, 404, 'Not found.');
         await revokeGrantOf(companyId, removed);
         await H.revokeSecrets({ companyId, row: removed, actor: actorOf(req) });
-        removeCache(`integration_connections:${companyId}`);
+        await removeCache(`integration_connections:${companyId}`);
         connectionsChanged(companyId, _id, { status: 'disconnected', enabled: false });
         return res.send({ status: true, statusText: 'Disconnected.' });
     } catch (e) { logger.error(`disconnect: ${e.message}`); return res.send({ status: false, statusText: e.message }); }

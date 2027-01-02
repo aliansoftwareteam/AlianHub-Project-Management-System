@@ -1,6 +1,6 @@
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
 const { SCHEMA_TYPE } = require("../../Config/schemaType");
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { removeCache } = require("../../utils/commonFunctions");
 const { replaceObjectKey } = require("../Auth/helper");
 const logger = require('../../Config/loggerConfig.js');
@@ -24,7 +24,7 @@ exports.getChats = async (req, res) => {
         };
 
         const cacheKey = mainChatCacheKey(req.headers['companyid']);
-        let chats = myCache.get(cacheKey);
+        let chats = await cache.get(cacheKey);
         let isFromCache = true;
         if (!chats) {
             isFromCache = false;
@@ -34,12 +34,12 @@ exports.getChats = async (req, res) => {
                 return res.status(404).json({ message: "Chats not found" });
             }
 
-            myCache.set(cacheKey, chats, 3600);
+            await cache.set(cacheKey, chats, 3600);
         }
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
         }
 
@@ -59,12 +59,12 @@ exports.updateMainChat = (companyId, chatObj) => {
                 type: SCHEMA_TYPE.MAIN_CHATS,
                 data: chatObj
             };
-            MongoDbCrudOpration(companyId, objSchema, 'findOneAndUpdate').then((result) => {
+            MongoDbCrudOpration(companyId, objSchema, 'findOneAndUpdate').then(async (result) => {
                 // BUG-020 / #74 fix: use the same key the setter uses
                 // (`mainChat:${companyId}`). The old key was built from the
                 // updated document's `_id`, which never matched the setter's
                 // companyId-keyed entry — cache invalidation was a no-op.
-                removeCache(mainChatCacheKey(companyId), true);
+                await removeCache(mainChatCacheKey(companyId), true);
                 resolve(result);
             })
             .catch((error) => {

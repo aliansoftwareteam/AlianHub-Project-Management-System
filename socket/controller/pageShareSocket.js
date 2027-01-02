@@ -1,5 +1,5 @@
 const { toCompanyRoom, readablePage } = require('../roomAccess');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 
 const EVENT = 'docSharesChanged';
 const ADDED_EVENT = 'docsChanged';
@@ -22,7 +22,7 @@ const relayAdded = (change) => {
     });
 };
 
-socketEmitter.on('pageShares:update', relay);
-socketEmitter.on('pages:insert', relayAdded);
+onAnyServer('pageShares:update', relay);
+onAnyServer('pages:insert', relayAdded);
 
 module.exports = { EVENT, ADDED_EVENT, relay, relayAdded };

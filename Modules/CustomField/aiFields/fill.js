@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const { DateTime, IANAZone } = require('luxon');
 const logger = require('../../../Config/loggerConfig');
 const socketEmitter = require('../../../event/socketEventEmitter');
-const { myCache } = require('../../../Config/config');
+const cache = require('../../../Config/cache');
 const { dbCollections } = require('../../../Config/collections');
 const { SCHEMA_TYPE } = require('../../../Config/schemaType');
 const { MongoDbCrudOpration } = require('../../../utils/mongo-handler/mongoQueries');
@@ -111,21 +111,21 @@ async function propose({ companyId, uid, definition, config, task, parts: given 
 
 const proposalKey = (id) => `aiFieldProposal:${id}`;
 
-const remember = (entry) => {
+const remember = async (entry) => {
     const id = crypto.randomBytes(12).toString('hex');
-    myCache.set(proposalKey(id), entry, PROPOSAL_TTL_SECONDS);
+    await cache.set(proposalKey(id), entry, PROPOSAL_TTL_SECONDS);
     return id;
 };
 
 /* A preview is only ever applied by the person it was made for, in its own company and field. */
-function recall({ companyId, uid, fieldId, proposalId }) {
+async function recall({ companyId, uid, fieldId, proposalId }) {
     if (typeof proposalId !== 'string' || !/^[a-f0-9]{24}$/.test(proposalId)) return null;
-    const entry = myCache.get(proposalKey(proposalId));
+    const entry = await cache.get(proposalKey(proposalId));
     if (!entry || entry.companyId !== String(companyId) || entry.uid !== String(uid) || entry.fieldId !== String(fieldId)) return null;
     return entry;
 }
 
-const forget = (proposalId) => myCache.del(proposalKey(proposalId));
+const forget = (proposalId) => cache.del(proposalKey(proposalId));
 
 /* The task custom-field update path the web app uses: the same payload preparation, actor and stored task,
  * then the same handler, which emits the change and records the history, here marked as filled by AI. */
@@ -176,7 +176,7 @@ async function proposeFills({ companyId, uid, fieldId, taskIds }) {
             continue;
         }
         const answer = await propose({ companyId, uid, definition, config, task });
-        const proposalId = answer.empty ? null : remember({
+        const proposalId = answer.empty ? null : await remember({
             companyId: String(companyId), uid: String(uid), fieldId: definition._id, taskId: String(taskId), fieldValue: answer.fieldValue, hash: answer.hash,
         });
         proposals.push({
@@ -197,7 +197,7 @@ async function applyProposal({ companyId, uid, definition, config, entry, trigge
 
 async function applyProposals({ companyId, uid, fieldId, proposalIds }) {
     const ids = Array.isArray(proposalIds) ? proposalIds.slice(0, PREVIEW_MAX) : [];
-    const entries = ids.map((proposalId) => ({ proposalId, entry: recall({ companyId, uid, fieldId, proposalId }) }));
+    const entries = await Promise.all(ids.map(async (proposalId) => ({ proposalId, entry: await recall({ companyId, uid, fieldId, proposalId }) })));
     const applied = [];
     const refused = entries.filter(({ entry }) => !entry).map(({ proposalId }) => ({ proposalId: String(proposalId), reason: 'expired' }));
     const usable = entries.filter(({ entry }) => entry);
@@ -205,7 +205,7 @@ async function applyProposals({ companyId, uid, fieldId, proposalIds }) {
     const { definition, config } = await loadDefinition(companyId, fieldId);
     for (const { proposalId, entry } of usable) {
         const outcome = await applyProposal({ companyId, uid, definition, config, entry, trigger: TRIGGER.MANUAL });
-        forget(proposalId);
+        await forget(proposalId);
         if (outcome.reason) refused.push({ taskId: entry.taskId, reason: outcome.reason });
         else applied.push(entry.taskId);
     }

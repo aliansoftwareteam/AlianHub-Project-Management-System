@@ -5,7 +5,7 @@ const {
     removeRoom,
     findRoomsByPrefixes,
 } = require('../helper');
-const socketEmitter = require('../../event/socketEventEmitter');
+const { onAnyServer } = require('../../event/anyServer');
 const { onJoin, roomFor, prefixOfOwnRoom, isSelf, canOpenTask, canOpenSprintBoard, mayReceiveTask, inOrder } = require('../roomAccess');
 const { extraListsOf } = require('../../Modules/Tasks/helpers/taskExtraListsRules');
 
@@ -110,5 +110,5 @@ exports.taskSocketHandler = ({ socket, namespace }) => {
     socket.on('leaveTaskDetail', (roomName) => leaveOwnRoom(socket, roomName));
 };
 
-socketEmitter.on('task:update', changeData => handleTaskChange(changeData, true));
-socketEmitter.on('task:insert', changeData => handleTaskChange(changeData, false));
+onAnyServer('task:update', changeData => handleTaskChange(changeData, true));
+onAnyServer('task:insert', changeData => handleTaskChange(changeData, false));

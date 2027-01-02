@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const logger = require("../../Config/loggerConfig");
-const { myCache } = require("../../Config/config");
+const cache = require("../../Config/cache");
 const { SCHEMA_TYPE } = require("../../Config/schemaType");
 const {
   MongoDbCrudOpration,
@@ -15,11 +15,11 @@ const refuse = (res, code, statusText, message) => res.status(code).json({ statu
 // The catalogue is one global collection shared by every workspace, so it is only ever
 // read whole by a query built here; narrowing happens on the rows already read.
 exports.getAllSubscriptionPlansPromise = async () => {
-  const cached = myCache.get(PLAN_CACHE_KEY);
+  const cached = await cache.get(PLAN_CACHE_KEY);
   if (cached) return cached;
   try {
     const plans = await MongoDbCrudOpration(SCHEMA_TYPE.GOLBAL, { type: SCHEMA_TYPE.SUBSCRIPTIONPLAN, data: [{}] }, "find");
-    myCache.set(PLAN_CACHE_KEY, plans, PLAN_CACHE_SECONDS);
+    await cache.set(PLAN_CACHE_KEY, plans, PLAN_CACHE_SECONDS);
     return plans;
   } catch (error) {
     logger.error(`Error fetching Subscription Plan: ${error.message || "Unknown error"}`);
@@ -74,7 +74,7 @@ exports.updateSubscriptionPlan = async (req, res) => {
       data: [{ _id: new mongoose.Types.ObjectId(checked.id) }, { $set: checked.fields }, { returnDocument: "after" }],
     }, "findOneAndUpdate");
     if (!updated) return refuse(res, 404, "Not Found", "Plan not found.");
-    myCache.del(PLAN_CACHE_KEY);
+    await cache.del(PLAN_CACHE_KEY);
     return res.status(200).json(updated);
   } catch (error) {
     logger.error(`Error updating the Subscription Plan: ${error.message || "Unknown error"}`);

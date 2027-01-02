@@ -69,7 +69,7 @@ module.exports = {
         const { removeCache } = require('../utils/commonFunctions');
         await ctx.forEachCompany(async (companyId) => {
             const counts = await backfillCompany(ctx, companyId);
-            if (counts.added) removeCache(`rules:${companyId}`);
+            if (counts.added) await removeCache(`rules:${companyId}`);
             ctx.logger.info(`[migrations] 011 ${companyId}: ${JSON.stringify(counts)}`);
             return counts;
         });
@@ -78,7 +78,7 @@ module.exports = {
         const { removeCache } = require('../utils/commonFunctions');
         await ctx.forEachCompany(async (companyId) => {
             const counts = await revertCompany(ctx, companyId);
-            if (counts.removed) removeCache(`rules:${companyId}`);
+            if (counts.removed) await removeCache(`rules:${companyId}`);
             ctx.logger.info(`[migrations] 011 down ${companyId}: ${JSON.stringify(counts)}`);
             return counts;
         });

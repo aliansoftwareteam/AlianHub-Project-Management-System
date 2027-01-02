@@ -4,7 +4,7 @@ const { verifyCompanyMembership } = require('../../Config/jwt');
 const { MongoDbCrudOpration } = require('../../utils/mongo-handler/mongoQueries');
 const { dbCollections } = require('../../Config/collections');
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const { isPrivileged } = require('../../Config/roleTypes');
 const { safeFileFilter, safeRelativePath } = require('../../utils/uploadConfig');
 const { ACTIVE_SEAT } = require('../../Config/seatStatus');
@@ -54,10 +54,10 @@ function mayWriteProfileImage(uid, filePath) {
 const findUser = (query, projection = { _id: 1 }) => MongoDbCrudOpration(dbCollections.GLOBAL, { type: dbCollections.USERS, data: [query, projection] }, 'findOne');
 
 async function cached(key, resolve) {
-    const hit = myCache.get(key);
+    const hit = await cache.get(key);
     if (hit !== undefined) return hit;
     const value = await resolve();
-    myCache.set(key, value, LOOKUP_CACHE_TTL);
+    await cache.set(key, value, LOOKUP_CACHE_TTL);
     return value;
 }
 

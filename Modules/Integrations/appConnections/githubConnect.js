@@ -175,7 +175,7 @@ exports.complete = async (req, res) => {
             }, 'save');
         }
         if (earlier && earlier.token !== token) revokeGrant(earlier);
-        removeCache(`integration_connections:${companyId}`);
+        await removeCache(`integration_connections:${companyId}`);
         connectionsChanged(companyId, id, { status: 'connected', enabled: true });
         recordAuditFromReq(req, { action: 'app_connection.connected', entityType: 'integration', entityId: String(id), entityName: 'GitHub', meta: { via: 'oauth' } });
         return res.send({ status: true, statusText: 'Connected.', data: { id: String(id), repo, account: account.login, ...(blockedHost ? { egressBlocked: { host: blockedHost } } : {}) } });
@@ -241,8 +241,8 @@ const removePair = async (companyId, conn, repo, projectId, uid) => {
     return true;
 };
 
-const mappingChanged = (req, companyId, conn, action, meta) => {
-    removeCache(`integration_connections:${companyId}`);
+const mappingChanged = async (req, companyId, conn, action, meta) => {
+    await removeCache(`integration_connections:${companyId}`);
     connectionsChanged(companyId, conn._id, { repos: true });
     recordAuditFromReq(req, { action, entityType: 'integration', entityId: String(conn._id), entityName: conn.name || 'GitHub', meta });
 };
@@ -270,7 +270,7 @@ exports.addRepo = async (req, res) => {
         if (!token) return refuse(res, 400, NO_TOKEN);
         if (!await api.canReadRepo({ repo, token, companyId })) return refuse(res, 400, 'This GitHub connection cannot read that repository.');
         const changed = await addPair(companyId, conn, repo, projectId, String(req.uid || ''));
-        if (changed) mappingChanged(req, companyId, conn, 'app_connection.repo_added', { repo, projectId });
+        if (changed) await mappingChanged(req, companyId, conn, 'app_connection.repo_added', { repo, projectId });
         return res.send({ status: true, statusText: changed ? 'Added.' : 'Already linked.', data: { id: String(conn._id), repo, projectId } });
     } catch (e) { return failed(res, e, 'addRepo'); }
 };
@@ -286,7 +286,7 @@ exports.removeRepo = async (req, res) => {
         const conn = await githubOf(req, res, companyId);
         if (!conn) return undefined;
         if (!await removePair(companyId, conn, repo, projectId, String(req.uid || ''))) return refuse(res, 404, 'That repository is not linked to this project.');
-        mappingChanged(req, companyId, conn, 'app_connection.repo_removed', { repo, projectId });
+        await mappingChanged(req, companyId, conn, 'app_connection.repo_removed', { repo, projectId });
         return res.send({ status: true, statusText: 'Removed.', data: { id: String(conn._id), repo, projectId } });
     } catch (e) { return failed(res, e, 'removeRepo'); }
 };

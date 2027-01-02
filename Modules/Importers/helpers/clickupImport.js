@@ -98,7 +98,7 @@ const saveFieldPlan = async (companyId, { fieldPlan, projectId, actorId, jobId }
                     type: SCHEMA_TYPE.CUSTOM_FIELDS,
                     data: [{ _id: oid(column.definition._id) }, { $set: { fieldOptions: column.definition.fieldOptions, updatedAt: new Date() } }],
                 }, 'updateOne');
-                removeCache(`customField:${companyId}`);
+                await removeCache(`customField:${companyId}`);
             }
         } catch (error) {
             failed(`field "${column.name}" not saved`)(error);

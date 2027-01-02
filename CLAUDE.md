@@ -174,8 +174,8 @@ MongoDbCrudOpration(...).then(result => {
 ### 4. Clear Cache After Mutations
 ```javascript
 // ✅ Correct: Remove stale cached data
-removeCache(`project:${projectId}`);
-removeCache(`projectList:${companyId}`);
+await removeCache(`project:${projectId}`);
+await removeCache(`projectList:${companyId}`);
 
 // ❌ WRONG: Users see stale data
 // (Cache still has old data, no removeCache call)
@@ -192,7 +192,7 @@ removeCache(`projectList:${companyId}`);
 - **JWT + bcrypt** — Stateless authentication
 - **Winston** — Structured logging
 - **Wasabi S3** — File storage (or local filesystem)
-- **node-cache** — In-memory caching
+- **Config/cache** — In-memory caching (node-cache), or shared on Redis when `REDIS_URL` is set
 
 ### Frontend
 - **Vue.js** — Reactive UI

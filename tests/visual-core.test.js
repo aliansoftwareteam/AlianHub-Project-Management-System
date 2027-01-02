@@ -1,4 +1,5 @@
 const fs = require('fs');
+const path = require('path');
 const { SCREENS } = require('../scripts/atlas-manifest');
 const { DESKTOP, PHONE, coreScreens, coreShots, inCore } = require('../scripts/atlas/core');
 const { parseArgs, parseFileName } = require('../scripts/atlas/naming');
@@ -103,10 +104,10 @@ describe('tolerance and where the baseline lives', () => {
     });
 
     test('CI compares with the folder in the repository; a run on a developer machine never touches it', () => {
-        expect(BASELINE_DIR.endsWith('e2e/visual-baseline')).toBe(true);
+        expect(BASELINE_DIR.endsWith(path.join('e2e', 'visual-baseline'))).toBe(true);
         expect(baselineDir({ CI: 'true' })).toBe(BASELINE_DIR);
         expect(baselineDir({ VISUAL_LOCAL: '1' })).toBe(LOCAL_BASELINE_DIR);
-        expect(LOCAL_BASELINE_DIR).toContain('e2e/.state/');
+        expect(LOCAL_BASELINE_DIR).toContain(path.join('e2e', '.state'));
     });
 
     test('the check runs in CI, or where it is asked for by name', () => {

@@ -33,7 +33,7 @@ async function clearAllowedRefusals(companyId, hosts) {
         connectionsChanged(companyId, row._id, { lastError: '' });
         cleared += 1;
     }
-    if (cleared) removeCache(`integration_connections:${companyId}`);
+    if (cleared) await removeCache(`integration_connections:${companyId}`);
     return cleared;
 }
 

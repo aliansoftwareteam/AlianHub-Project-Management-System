@@ -44,11 +44,11 @@ const DIRECT_SPACE = {
 };
 
 describe('the first message of a new direct conversation', () => {
-    it('is sent into the conversation the send created', async () => {
+    const openNewChat = (load = () => Promise.resolve()) => {
         const sentTo = [];
         Object.assign(conversation, {
             messages: ref([]), loading: ref(false), loadingOlder: ref(false), hasMore: ref(false), typingUsers: ref({}),
-            load: vi.fn(() => Promise.resolve()), loadOlder: vi.fn(), catchUp: vi.fn(), setTyping: vi.fn(), attach: vi.fn(), detach: vi.fn(),
+            load: vi.fn(load), loadOlder: vi.fn(), catchUp: vi.fn(), setTyping: vi.fn(), attach: vi.fn(), detach: vi.fn(),
             sendText: vi.fn(() => { sentTo.push(conversation.target().taskId); return Promise.resolve(); }),
             sendFiles: vi.fn(), sendMedia: vi.fn(), retry: vi.fn(), removeMessage: vi.fn(), markRead: vi.fn(() => false),
             toggleReaction: vi.fn(), togglePin: vi.fn(), markUnreadFrom: vi.fn(), editText: vi.fn(),
@@ -57,6 +57,11 @@ describe('the first message of a new direct conversation', () => {
             props: { taskId: 'user-2', newChat: true, sprintId: 'sprint-1', title: 'Bob', isChannel: false, watchers: [] },
             global: { provide: { selectedProject: ref(DIRECT_SPACE), $userId: ref('user-1'), $companyId: ref('company-1'), $socket: ref(null) } },
         });
+        return { wrapper, sentTo };
+    };
+
+    it('is sent into the conversation the send created', async () => {
+        const { wrapper, sentTo } = openNewChat();
 
         wrapper.findComponent(MainChatComposer).vm.$emit('send', 'Hello Bob');
         await flushPromises();
@@ -64,5 +69,19 @@ describe('the first message of a new direct conversation', () => {
         expect(created).toHaveBeenCalledTimes(1);
         expect(sentTo).toEqual(['task-new']);
         expect(wrapper.emitted('created')).toEqual([['task-new']]);
+    });
+
+    it('waits until the new conversation has loaded, which would otherwise wipe it from the screen', async () => {
+        created.mockClear();
+        let loaded;
+        const { wrapper, sentTo } = openNewChat(() => new Promise((resolve) => { loaded = resolve; }));
+
+        wrapper.findComponent(MainChatComposer).vm.$emit('send', 'Hello Bob');
+        await flushPromises();
+        expect(sentTo).toEqual([]);
+
+        loaded();
+        await flushPromises();
+        expect(sentTo).toEqual(['task-new']);
     });
 });

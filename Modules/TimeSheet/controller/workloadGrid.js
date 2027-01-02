@@ -274,8 +274,8 @@ exports.saveWorkloadCapacity = async (req, res) => {
             type: SCHEMA_TYPE.COMPANY_USERS,
             data: [member, { $set: { workloadCapacity } }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
-        removeCache(`company_users:${companyId}`);
-        removeCache(`UserAllData:${companyId}`);
+        await removeCache(`company_users:${companyId}`);
+        await removeCache(`UserAllData:${companyId}`);
         socketEmitter.emit('update', {
             type: 'update',
             data: { data: { _id: String((updated && updated._id) || row._id || ''), userId: uid } },
@@ -343,7 +343,7 @@ exports.moveWorkloadChip = async (req, res) => {
             data: [{ _id: taskId }, { $set: set }, { returnDocument: 'after' }],
         }, 'findOneAndUpdate');
 
-        removeCache(String(b.taskId), true);
+        await removeCache(String(b.taskId), true);
         socketEmitter.emit('update', { type: 'update', data: updated, updatedFields: set, module: 'task', companyId });
         socketEmitter.emit('update', { type: 'update', data: { taskId: String(b.taskId), fromUserId, toUserId, fromDate: b.fromDate, toDate: b.toDate }, module: 'estimatedTime' });
         return res.json({ status: true, statusText: 'Work moved.', data: { taskId: String(b.taskId), updatedFields: set } });

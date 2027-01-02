@@ -1,4 +1,4 @@
-const { myCache } = require("../../Config/config");
+const cache = require("../../Config/cache");
 const { removeCache } = require("../../utils/commonFunctions");
 const { dbCollections } = require("../../Config/collections");
 const { MongoDbCrudOpration } = require("../../utils/mongo-handler/mongoQueries");
@@ -69,9 +69,9 @@ exports.insertCustomFieldPromise = (updateObject, type, companyId) => {
             };
 
             MongoDbCrudOpration(companyId, query, type)
-                .then((response) => {
-                    announceFields(companyId, 'insert');
-                    removeCache(`aiFieldAutoRefill:${companyId}`);
+                .then(async (response) => {
+                    await announceFields(companyId, 'insert');
+                    await removeCache(`aiFieldAutoRefill:${companyId}`);
                     resolve(response);
                 })
                 .catch((error) => {
@@ -134,12 +134,12 @@ exports.updateCustomField = async (req, res) => {
         };
         const response = await MongoDbCrudOpration(companyId, query, type);
         if (previous) await applyLinks(companyId, previous, links);
-        announceFields(companyId, 'update');
+        await announceFields(companyId, 'update');
         if (previous && (computedChanged(previous, updateObject) || links.add.length || links.clears)) {
             const current = await MongoDbCrudOpration(companyId, { type: dbCollections.CUSTOM_FIELDS, data: [filter] }, 'findOne');
             await this.fillComputed(companyId, current).catch(logFill);
         }
-        removeCache(`aiFieldAutoRefill:${companyId}`);
+        await removeCache(`aiFieldAutoRefill:${companyId}`);
         if (previous) {
             recordFieldRenamed({ companyId, previous, next: updateObject, actorId: req.uid })
                 .catch((error) => logger.error(`custom field renamed history: ${error && error.message}`));
@@ -170,12 +170,12 @@ exports.getCustomField = async (req, res) => {
             return res.status(400).json({ message: "Invalid value for 'global'. Expected 'true' or 'false'." });
         }
         const cacheKey = isGlobal === 'true' ? `customField:global` : `customField:${companyId}`;
-        const value = myCache.get(cacheKey);
+        const value = await cache.get(cacheKey);
 
         if (value) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(cacheKey)
+                'cacheExpireTime': await cache.expiresAt(cacheKey)
             });
             return res.status(200).json(JSON.parse(value));
         }
@@ -187,7 +187,7 @@ exports.getCustomField = async (req, res) => {
 
         const target = isGlobal === 'true' ? 'global' : companyId;
         const response = await MongoDbCrudOpration(target, query, 'find');
-        myCache.set( cacheKey, JSON.stringify(response && response.length ? response : []), 604800 );
+        await cache.set( cacheKey, JSON.stringify(response && response.length ? response : []), cache.LONG_TTL_SECONDS );
         return res.status(200).json(response && response.length ? response : []);
     } catch (error) {
         console.error(`Error retrieving custom fields:`, error);

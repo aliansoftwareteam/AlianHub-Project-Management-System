@@ -81,7 +81,7 @@ pm2 save
 pm2 startup        # prints the command that starts pm2 at boot
 ```
 
-Run a single instance (no cluster mode): scheduled jobs and Socket.io assume one process per server. If you add replicas behind a load balancer, set `CRON_ENABLED=false` on all but one.
+Run a single instance (no cluster mode) unless you set up Redis: without it, scheduled jobs and live updates assume one process. For more than one, see [Run several servers](./several-servers).
 
 ### systemd
 

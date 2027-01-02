@@ -27,9 +27,9 @@ const answer = async (res, caller, user, statusText) => {
     return res.status(200).json({ status: true, statusText, data });
 };
 
-const saved = (uid) => {
-    removeCache(`UserData:${uid}`);
-    removeCache("UserAllData:", true);
+const saved = async (uid) => {
+    await removeCache(`UserData:${uid}`);
+    await removeCache("UserAllData:", true);
 };
 
 exports.listOwnFavourites = async (req, res) => {
@@ -64,7 +64,7 @@ exports.setOwnFavourite = async (req, res) => {
         } else {
             await users([{ _id: asUserId(caller.uid) }, { $pull: { favourites: entry } }], "updateOne");
         }
-        saved(caller.uid);
+        await saved(caller.uid);
         return await answer(res, caller, await readOwn(caller.uid), "Favourites saved");
     } catch (error) {
         logger.error(`setOwnFavourite: ${error.message || error}`);
@@ -84,7 +84,7 @@ exports.reorderOwnFavourites = async (req, res) => {
         const next = reorderFavourites(JSON.parse(JSON.stringify(user.favourites || [])), caller.companyId, checked.keys)
             .map((entry) => ({ ...entry, addedAt: entry.addedAt ? new Date(entry.addedAt) : new Date() }));
         const updated = await users([{ _id: asUserId(caller.uid) }, { $set: { favourites: next } }, { returnDocument: "after" }], "findOneAndUpdate");
-        saved(caller.uid);
+        await saved(caller.uid);
         return await answer(res, caller, updated, "Favourites saved");
     } catch (error) {
         logger.error(`reorderOwnFavourites: ${error.message || error}`);

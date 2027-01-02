@@ -18,7 +18,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { myCache } = require('../../Config/config');
+const cache = require('../../Config/cache');
 const logger = require('../../Config/loggerConfig');
 
 const { FEATURES } = require('../AICore/features');
@@ -155,7 +155,7 @@ async function summarise({ companyId, callerUserId, report } = {}) {
 
         const snapshot = buildSnapshot(report);
         const cacheKey = `workloadSummary_${configHash(companyId, callerUserId, snapshot)}`;
-        const cached = myCache.get(cacheKey);
+        const cached = await cache.get(cacheKey);
         if (cached) return cached;
 
         if (!providerFactory
@@ -166,7 +166,7 @@ async function summarise({ companyId, callerUserId, report } = {}) {
 
         const text = await callProvider(snapshot, { feature: FEATURES.WORKLOAD_SUMMARY, companyId, userId: callerUserId });
         if (!text) return null;
-        myCache.set(cacheKey, text, CACHE_TTL_SECONDS);
+        await cache.set(cacheKey, text, CACHE_TTL_SECONDS);
         return text;
     } catch (error) {
         logger.error(`aiWorkloadSummary failed: ${error && error.message ? error.message : error}`);

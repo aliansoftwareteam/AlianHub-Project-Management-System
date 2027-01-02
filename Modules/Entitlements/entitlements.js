@@ -84,11 +84,11 @@ function mongoWriter() {
     }, 'updateMany');
 }
 
-function forgetCaches() {
-    const { myCache } = require('../../Config/config');
+async function forgetCaches() {
+    const cache = require('../../Config/cache');
     const { removeCache } = require('../../utils/commonFunctions');
-    removeCache('companyData_', true);
-    myCache.del(PUBLIC_CONFIG_KEY);
+    await removeCache('companyData_', true);
+    await cache.del(PUBLIC_CONFIG_KEY);
     require('./seats').forgetSeats();
     require('./uploads').forgetStorage();
 }
@@ -106,7 +106,7 @@ async function applyEntitlements(payload, { writePlanFeatures = mongoWriter(), b
     require('../../Config/instanceSettings').setOwnershipOverrides(features.ownSmtp === true ? { mail: 'customer' } : {});
     const patch = planFeaturePatch(doc);
     await writePlanFeatures(patch);
-    forgetCaches();
+    await forgetCaches();
     broadcast(PLAN_EVENT, { version: Number(doc.version) || 0, plan: doc.plan || '', at: new Date() });
     logger.info(`[entitlements] applied version ${Number(doc.version) || 0} (${doc.plan || 'default'})`);
     return { applied: true, version: Number(doc.version) || 0, planFeature: patch };

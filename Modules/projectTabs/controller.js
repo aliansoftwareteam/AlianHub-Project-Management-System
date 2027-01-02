@@ -1,4 +1,4 @@
-const { myCache } = require("../../Config/config");
+const cache = require("../../Config/cache");
 const logger = require("../../Config/loggerConfig");
 const { missingViews, findViews, ensureViewCatalogue } = require("./catalogue");
 
@@ -18,17 +18,17 @@ exports.getProjectTabs = async (req,res) => {
     try {
         const companyId = req.headers['companyid'];
         const tabCache = `ProjectTabs:${companyId}`;
-        let projectTabs = myCache.get(tabCache);
+        let projectTabs = await cache.get(tabCache);
         const isFromCache = Boolean(projectTabs) && !missingViews(projectTabs).length;
         if (!isFromCache) {
             projectTabs = await findViews(companyId);
             if (missingViews(projectTabs).length) projectTabs = await completeCatalogue(companyId, projectTabs);
-            myCache.set(tabCache, projectTabs, 604800);
+            await cache.set(tabCache, projectTabs, cache.LONG_TTL_SECONDS);
         }
         if (isFromCache) {
             res.set({
                 'FromCache': 'true',
-                'cacheExpireTime': myCache.getTtl(tabCache)
+                'cacheExpireTime': await cache.expiresAt(tabCache)
             });
         }
         res.status(200).json(projectTabs);

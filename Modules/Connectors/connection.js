@@ -183,8 +183,8 @@ const CACHE_KEY = (companyId, userId) => `connectors:${companyId}:${userId}`;
 /* A change to a person's connections is pushed to their own sessions and clears their cached list, like a sibling
  * route. The relay to the client and the My-connections screen land with 072; the event name, module and cache
  * key are fixed here for it to read. No token or account id is ever in the payload. */
-const announce = (companyId, userId, provider, change) => {
-    removeCache(CACHE_KEY(String(companyId), String(userId)));
+const announce = async (companyId, userId, provider, change) => {
+    await removeCache(CACHE_KEY(String(companyId), String(userId)));
     socketEmitter.emit('update', {
         type: 'update', module: 'connector', companyId: String(companyId),
         data: { userId: String(userId), provider: String(provider), change },
@@ -609,11 +609,11 @@ const completeWith = async ({ companyId, userId, provider, row, pending, given, 
     else await retireAll(companyId, earlier, who);
     audit(companyId, who, 'connector.connect', provider, { userId: String(userId), products: [...(saved.products || [])], scopes }, definition);
     await policy().noteConnected({ companyId, userId, provider });
-    announce(companyId, userId, provider, 'connected');
+    await announce(companyId, userId, provider, 'connected');
     // A re-consent that changed the products of an already-connected account is also a product change (FR-10).
     if (holdsToken(row) && (was.length !== products.length || products.some((product) => !was.includes(product)))) {
         audit(companyId, who, 'connector.products_changed', provider, { userId: String(userId), connectionId: String(row._id), products: [...products] }, definition);
-        announce(companyId, userId, provider, 'products_changed');
+        await announce(companyId, userId, provider, 'products_changed');
     }
     return view(provider, saved);
 };
@@ -650,12 +650,12 @@ const endRow = async ({ companyId, row, actor, by }) => {
         if (closed) {
             if (!closed.revokeRetry) {
                 if (!isOpen(closed)) return false;
-                announce(companyId, closed.userId, closed.provider, 'disconnected');
+                await announce(companyId, closed.userId, closed.provider, 'disconnected');
                 return true;
             }
             // eslint-disable-next-line no-await-in-loop
             await revokeParked(companyId, closed, actor);
-            announce(companyId, closed.userId, closed.provider, 'disconnected');
+            await announce(companyId, closed.userId, closed.provider, 'disconnected');
             return true;
         }
         // eslint-disable-next-line no-await-in-loop
@@ -737,7 +737,7 @@ const keepConnection = async ({ companyId, userId, provider, definition, fields,
     }
     audit(companyId, who, 'connector.connect', provider, { userId: String(userId), signIn: fields.signIn, products: fields.products, scopes: fields.scopes }, definition);
     await policy().noteConnected({ companyId, userId, provider });
-    announce(companyId, userId, provider, 'connected');
+    await announce(companyId, userId, provider, 'connected');
     return view(provider, saved);
 };
 
@@ -816,7 +816,7 @@ const setToolPermissions = async ({ companyId, row, choices, actor }) => {
     choices.forEach((choice) => audit(companyId, actor, 'connector.tool_permission_changed', row.provider, {
         userId: String(row.userId), connectionId: String(row._id), tool: String(choice.key), permission: String(choice.permission),
     }));
-    announce(companyId, row.userId, row.provider, 'tools_changed');
+    await announce(companyId, row.userId, row.provider, 'tools_changed');
     return saved;
 };
 
@@ -825,7 +825,7 @@ const setToolPermission = ({ key, permission, isDefault, ...rest }) => setToolPe
 const markBroken = async (companyId, row, reason) => {
     if (!(await update(companyId, row, { $set: { status: STATUS.BROKEN, lastError: String(reason || '').slice(0, 60), brokenAt: new Date() } }))) return;
     audit(companyId, null, 'connector.broken', row.provider, { userId: String(row.userId), reason: String(reason || '').slice(0, 60) });
-    announce(companyId, row.userId, row.provider, 'broken');
+    await announce(companyId, row.userId, row.provider, 'broken');
 };
 
 /* Without a refresh (resolveConnection): the row that may be used now, or the reason there is none. The seat is

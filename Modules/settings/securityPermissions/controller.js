@@ -1,4 +1,4 @@
-const { myCache } = require("../../../Config/config");
+const cache = require("../../../Config/cache");
 const { removeCache } = require("../../../utils/commonFunctions");
 const { dbCollections } = require("../../../Config/collections");
 const { MongoDbCrudOpration } = require("../../../utils/mongo-handler/mongoQueries");
@@ -50,9 +50,9 @@ exports.updateSecurityPermissions = async (req, res) => {
             ]
         };
         const response = await MongoDbCrudOpration(companyId, query, type);
-        removeCache(`rules:${companyId}`);
+        await removeCache(`rules:${companyId}`);
         // The project list is built from these rules.
-        removeCache(`UserProjectData:${companyId}:`, true);
+        await removeCache(`UserProjectData:${companyId}:`, true);
         // Required here: the tracker seats read the permission guard, which reads this module.
         require("../../DesktopTracker/trackerSeats").releaseSeatsLater(companyId);
         return res.status(200).json(response);
@@ -93,31 +93,14 @@ exports.getSecurityPermissions = async (req, res) => {
     }
 }
 
-exports.fetchRules = (companyId) => {
-    return new Promise((resolve, reject) => {
-        try {
-            const cacheKey = `rules:${companyId}`;
-            const cachedValue = myCache.get(cacheKey);
-            if (cachedValue) {
-                return resolve(JSON.parse(cachedValue));
-            }
+exports.fetchRules = async (companyId) => {
+    const cacheKey = `rules:${companyId}`;
+    const cachedValue = await cache.get(cacheKey, { nearSeconds: cache.NEAR_SECONDS });
+    if (cachedValue) return JSON.parse(cachedValue);
 
-            const ruleObj = { type: dbCollections.RULES, data: [] };
-            MongoDbCrudOpration(companyId, ruleObj, 'find')
-                .then(rules => {
-                    const rulesToCache = rules && rules.length ? rules : [];
-                    // An empty read is never cached. This is a hot path — getProjectList calls it on
-                    // every load — and caching nothing for a week would fail every permission check
-                    // closed for that company. Empty means the collection is mid-write or seeding
-                    // never finished, both of which resolve on their own.
-                    if (rulesToCache.length) {
-                        myCache.set(cacheKey, JSON.stringify(rulesToCache), 604800); // Cache for 1 week
-                    }
-                    resolve(rulesToCache);
-                })
-                .catch(error => reject(error));
-        } catch (error) {
-            reject(error);
-        }
-    });
+    const rules = (await MongoDbCrudOpration(companyId, { type: dbCollections.RULES, data: [] }, 'find')) || [];
+    // An empty read is never cached: it would fail every permission check closed for that company. Empty means
+    // the collection is mid-write or seeding never finished, both of which resolve on their own.
+    if (rules.length) await cache.set(cacheKey, JSON.stringify(rules), cache.LONG_TTL_SECONDS);
+    return rules;
 };
