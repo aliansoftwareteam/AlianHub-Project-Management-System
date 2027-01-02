@@ -185,7 +185,12 @@ describe('statuses, priorities and estimates', () => {
     });
 
     it('maps priorities onto the company defaults', () => {
-        expect(['urgent', 'high', 'normal', 'low', '', 'odd'].map(mapClickUpPriority)).toEqual(['HIGH', 'HIGH', 'MEDIUM', 'LOW', 'MEDIUM', 'MEDIUM']);
+        expect(['urgent', 'high', 'normal', 'low', '', 'odd'].map((raw) => mapClickUpPriority(raw))).toEqual(['HIGH', 'HIGH', 'MEDIUM', 'LOW', 'MEDIUM', 'MEDIUM']);
+    });
+
+    it('keeps urgent when the workspace has a priority for it', () => {
+        const { tasks } = transformClickUpRows({ rows: ['urgent', ' URGENT ', 'high', ''].map((Priority) => ({ 'Task Name': 'a', Priority })), statusFor: asIs, leaderId: 'leader-1', urgent: 'URGENT' });
+        expect(tasks.map((t) => t.Task_Priority)).toEqual(['URGENT', 'URGENT', 'HIGH', 'MEDIUM']);
     });
 
     it('reads estimates in milliseconds or as text', () => {
