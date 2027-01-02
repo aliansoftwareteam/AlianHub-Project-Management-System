@@ -133,6 +133,26 @@ describe('a doc that is edited', () => {
         expect(storedPage().rawText).toBe('Ask @Max today spec');
     });
 
+    it('writes a body sent as blocks alone into the html and the search text', async () => {
+        expect(await call(pages.updatePage, AUTHOR, { body: { contentBlocks: [para('a', 'Two <b>now</b>')] } })).toMatchObject({ status: true });
+        expect(storedPage()).toMatchObject({ content: { html: '<p>Two <b>now</b></p>' }, rawText: 'Two now' });
+    });
+
+    it('empties the html and the search text when the blocks are emptied', async () => {
+        await call(pages.updatePage, AUTHOR, { body: { contentBlocks: [] } });
+        expect(storedPage()).toMatchObject({ content: { html: '', blocks: { blocks: [] } }, rawText: '' });
+    });
+
+    it('leaves the blocks alone when html is sent alone', async () => {
+        await call(pages.updatePage, AUTHOR, { body: { contentHtml: '<p>Two</p>' } });
+        expect(storedPage()).toMatchObject({ content: { html: '<p>Two</p>', blocks: { blocks: [para('a', 'One')] } }, rawText: 'Two' });
+    });
+
+    it('keeps the body when only the title is sent', async () => {
+        await call(pages.updatePage, AUTHOR, { body: { title: 'Renamed' } });
+        expect(storedPage()).toMatchObject({ title: 'Renamed', content: { html: '<p>One</p>' }, rawText: 'One' });
+    });
+
     it('stores a body the editor made as it was sent', async () => {
         await call(pages.updatePage, AUTHOR, { body: draft(EDITOR_MADE) });
         expect(JSON.stringify(storedPage().content.blocks.blocks)).toBe(JSON.stringify(EDITOR_MADE));
