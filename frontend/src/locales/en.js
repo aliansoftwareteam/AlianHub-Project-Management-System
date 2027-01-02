@@ -10046,6 +10046,7 @@ export default {
         project_milestone: "Manage project milestones and their amounts.",
         view_list: "Add, rename and remove project views such as Board, Table and Calendar.",
         project_custom_field: "Manage the extra fields on a project.",
+        project_docs: "Read opens the docs a person can see. Read & Write also lets them create, change, delete and publish docs. A doc shared with someone by name follows the share.",
 
         task_list: "See the tasks in a project. Turning this off hides all of them.",
         task_create: "Create a task.",
@@ -13020,6 +13021,7 @@ export default {
         time_tracking: "Time Tracking",
         desktop_tracker: "Desktop Time Tracker",
         project_custom_field: "Custom Field",
+        project_docs: "Docs",
         public_projects: "Public Project List",
         private_projects: "Private Project List",
         tracker_timesheet: "Tracker Timesheet",

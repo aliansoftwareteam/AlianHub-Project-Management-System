@@ -693,6 +693,12 @@ exports.importCompanyRules = async(companyName,type,projectId) => {
             key: "project_custom_field",
             dependency: "project_details",
             desc: ""
+        },
+        {
+            name: "Docs",
+            key: "project_docs",
+            dependency: "",
+            desc: ""
         }
     ];
 

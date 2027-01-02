@@ -2,13 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
 
-const { apiRequest, skills } = vi.hoisted(() => ({ apiRequest: vi.fn(), skills: { list: [] } }));
+const { apiRequest, skills, docs } = vi.hoisted(() => ({ apiRequest: vi.fn(), skills: { list: [] }, docs: { workspace: true, writable: null, stored: [], loadRules: vi.fn() } }));
 
 vi.mock('@/services', () => ({ apiRequest }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {}, params: {} }), useRouter: () => null }));
 vi.mock('@/components/organisms/Shell/ShellIcon.vue', () => ({ default: { name: 'ShellIcon', render: () => null } }));
 vi.mock('@/components/molecules/AiUnavailable/AiModelNotice.vue', () => ({ default: { name: 'AiModelNotice', render: () => null } }));
 vi.mock('@/components/organisms/MainChat/MainChatRecorder.vue', () => ({ default: { name: 'MainChatRecorder', render: () => null } }));
+vi.mock('vuex', async (importOriginal) => ({ ...(await importOriginal()), useStore: () => ({ getters: { 'projectData/projects': { data: docs.stored } } }) }));
+vi.mock('@/components/molecules/Pages/useDocRights', () => ({
+    useDocRights: () => ({ writesDocs: ref(docs.workspace), writesDocsIn: (project) => (project?.isGlobalPermission === false ? docs.writable === project._id : docs.workspace), anyWithOwnRules: (ids) => docs.stored.some((project) => project.isGlobalPermission === false && ids.includes(project._id)), loadRules: docs.loadRules })
+}));
 vi.mock('@/views/Ai/AiSidebar.vue', () => ({ default: { name: 'AiSidebar', render: () => null } }));
 vi.mock('@/views/Ai/agentAccess', () => ({ useAgentAccess: () => ({ canManage: ref(false), canBuild: ref(false), seesSkills: ref(true) }) }));
 vi.mock('@/views/Ai/useAgents', () => ({
@@ -461,5 +465,40 @@ describe('build from an answer', () => {
         await flushPromises();
         expect(apiRequest).toHaveBeenCalledWith('delete', `${env.PAGES}/d1`);
         expect(wrapper.find('[data-test="ask-doc-link"]').exists()).toBe(false);
+    });
+
+    describe('for a person who may not write docs everywhere', () => {
+        const OWN_RULES = { _id: 'p2', isGlobalPermission: false };
+        const options = () => wrapper.findAll('[data-test="doc-project"] option').map((option) => [option.element.value, option.element.disabled]);
+        beforeEach(() => { docs.loadRules.mockImplementation(async (projects) => { docs.writable = projects.some((project) => project._id === 'p2') ? 'p2' : null; }); });
+        afterEach(() => { Object.assign(docs, { workspace: true, writable: null, stored: [] }); docs.loadRules.mockReset(); });
+
+        it('offers no doc when no project of the answer could take one', () => {
+            docs.workspace = false;
+            docs.stored = [{ _id: 'p1', isGlobalPermission: true }, { _id: 'p2', isGlobalPermission: true }, { _id: 'elsewhere', isGlobalPermission: false }];
+            wrapper = mountAnswer();
+            expect(wrapper.find('[data-test="ask-build-doc"]').exists()).toBe(false);
+        });
+
+        it('offers the project whose own rules let them write, and picks it', async () => {
+            docs.workspace = false;
+            docs.stored = [{ _id: 'p1', isGlobalPermission: true }, OWN_RULES];
+            wrapper = mountAnswer();
+            await wrapper.find('[data-test="ask-build-doc"]').trigger('click');
+            await flushPromises();
+            expect(docs.loadRules).toHaveBeenCalledWith([expect.objectContaining({ _id: 'p1' }), OWN_RULES]);
+            expect(options()).toEqual([['p1', true], ['p2', false]]);
+            expect(wrapper.find('[data-test="doc-project"]').element.value).toBe('p2');
+        });
+
+        it('leaves out the project whose own rules keep them reading', async () => {
+            docs.loadRules.mockResolvedValue();
+            docs.stored = [OWN_RULES];
+            wrapper = mountAnswer();
+            await wrapper.find('[data-test="ask-build-doc"]').trigger('click');
+            await flushPromises();
+            expect(options()).toEqual([['p1', false], ['p2', true]]);
+            expect(wrapper.find('[data-test="doc-project"]').element.value).toBe('p1');
+        });
     });
 });

@@ -47,6 +47,7 @@
             <LinkedDocs
                 v-if="show.linkedDocs"
                 :task="task"
+                :projectData="projectData"
                 :refreshKey="docsRefreshKey"
                 class="mt-1"
                 @open="$emit('openDoc', $event)"

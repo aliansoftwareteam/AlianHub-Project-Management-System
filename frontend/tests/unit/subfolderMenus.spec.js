@@ -59,6 +59,7 @@ const refusal = (statusText) => Object.assign(new Error('Request failed with sta
 beforeEach(() => {
     commits.length = 0;
     apiRequest.mockReset();
+    apiRequest.mockResolvedValue({ data: [] });
     Object.values(toast).forEach((spy) => spy.mockClear());
     route.params = { cid: 'company-1', id: 'p1' };
     Object.assign(getters, {

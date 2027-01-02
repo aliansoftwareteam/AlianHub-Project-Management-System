@@ -78,6 +78,7 @@ const answers = (data) => apiRequest.mockResolvedValue({ data: { status: true, d
 beforeEach(() => {
     commits.length = 0;
     apiRequest.mockReset();
+    apiRequest.mockResolvedValue({ data: [] });
     push.mockReset();
     Object.values(toast).forEach((spy) => spy.mockClear());
     route.params = { cid: 'company-1', id: 'p1' };

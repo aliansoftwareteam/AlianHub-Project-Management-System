@@ -7,7 +7,7 @@ import { createStore } from 'vuex';
 const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 vi.mock('@/services', () => ({ apiRequest }));
 vi.mock('@/store/index', () => ({ default: { getters: {} } }));
-vi.mock('@/composable', () => ({ useGetterFunctions: () => ({ getUser: () => ({}) }) }));
+vi.mock('@/composable', () => ({ useGetterFunctions: () => ({ getUser: () => ({}) }), useCustomComposable: () => ({ checkPermission: () => false }) }));
 vi.mock('@/views/Timesheet/TimesheetTabs.vue', () => ({ default: { name: 'TimesheetTabs', render: () => null } }));
 vi.mock('@/components/molecules/Pages/PageDocument.vue', () => ({ default: { name: 'PageDocument', render: () => null } }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn(() => Promise.resolve()) }) }));

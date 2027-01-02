@@ -27,6 +27,7 @@ const MEMBER_DEFAULT_PERMISSIONS = Object.freeze({
     public_projects: false,
     private_projects: 1,
     project_details: false,
+    project_docs: true,
 
     // Tasks: the day-to-day job, so this group is open.
     task_list: true,

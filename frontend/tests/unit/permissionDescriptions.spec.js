@@ -79,3 +79,25 @@ describe('PermissionDesc matches the seeded permission catalogue', () => {
         expect(SEEDED_KEYS.filter((key) => !(key in en.PermissionDesc))).toEqual([]);
     });
 });
+
+describe('the Docs row', () => {
+    const cellFor = (wrapper, role) => wrapper.findAll('select').find((select) => select.attributes('aria-label') === `Docs · ${role}`);
+    const bodyWith = (roles) => seededBody().map((rule) => (rule.key === 'project_docs' ? { ...rule, roles } : rule));
+
+    it('offers Read and Read & Write and no None, since it does not say who sees a doc', () => {
+        const wrapper = mountMatrix({ advancedPermissionBody: bodyWith([{ key: 3, permission: true }, { key: 0, permission: false }]) });
+        expect(cellFor(wrapper, 'Member').findAll('option').map((option) => option.attributes('value'))).toEqual(['false', 'true']);
+        expect(cellFor(wrapper, 'Member').element.value).toBe('true');
+        expect(cellFor(wrapper, 'Guest').element.value).toBe('false');
+    });
+
+    it('shows a role that holds nothing on it as Read, which is what the server makes of it', async () => {
+        const changeRule = vi.fn();
+        const wrapper = mountMatrix({ advancedPermissionBody: bodyWith([{ key: 3, permission: null }]), changeRule });
+        expect(cellFor(wrapper, 'Member').element.value).toBe('false');
+        expect(cellFor(wrapper, 'Guest').element.value).toBe('false');
+
+        await cellFor(wrapper, 'Member').setValue('true');
+        expect(changeRule).toHaveBeenCalledWith(true, expect.objectContaining({ key: 'project_docs' }), expect.objectContaining({ key: 3 }));
+    });
+});

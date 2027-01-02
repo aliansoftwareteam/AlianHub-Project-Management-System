@@ -29,7 +29,7 @@
                         <label class="ah-field">
                             <span class="ah-label">{{ $t('Ask.build_project') }}</span>
                             <select v-model="projectId" class="ah-input" data-test="doc-project">
-                                <option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option>
+                                <option v-for="project in projects" :key="project.id" :value="project.id" :disabled="!takesDocs(project)">{{ project.name }}</option>
                             </select>
                         </label>
                     </div>
@@ -53,6 +53,8 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useStore } from "vuex";
+import { useDocRights } from "@/components/molecules/Pages/useDocRights";
 import { apiRequest } from "@/services";
 import * as env from "@/config/env";
 import ShellIcon from "@/components/organisms/Shell/ShellIcon.vue";
@@ -74,7 +76,12 @@ const { t } = useI18n();
 const dialog = ref(null);
 const titleInput = ref(null);
 const title = ref(docTitleOf(props.answer, props.question));
-const projectId = ref(props.projectId && props.projects.some((p) => p.id === props.projectId) ? props.projectId : (props.projects[0] || {}).id || "");
+const { getters } = useStore();
+const { writesDocsIn, loadRules } = useDocRights();
+const storedProjects = computed(() => new Map((getters["projectData/projects"]?.data || []).map((project) => [String(project._id), project])));
+const takesDocs = (project) => writesDocsIn(storedProjects.value.get(String(project.id)));
+const firstTakingDocs = (preferred) => [...props.projects.filter((project) => project.id === preferred), ...props.projects].find(takesDocs)?.id || "";
+const projectId = ref(firstTakingDocs(props.projectId));
 const busy = ref(false);
 const error = ref("");
 
@@ -95,13 +102,13 @@ const create = async () => {
         });
         const page = res?.data?.status ? res.data.data : null;
         if (!page || !page._id) {
-            error.value = t("Ask.build_doc_failed");
+            error.value = res?.data?.statusText || t("Ask.build_doc_failed");
             return;
         }
         emit("created", { id: String(page._id), title: page.title || title.value.trim(), projectId: projectId.value });
         emit("close");
-    } catch {
-        error.value = t("Ask.build_doc_failed");
+    } catch (refusal) {
+        error.value = refusal?.response?.data?.statusText || t("Ask.build_doc_failed");
     } finally {
         busy.value = false;
     }
@@ -109,7 +116,12 @@ const create = async () => {
 
 const keepFocus = (event) => wrapTab(event, dialog.value);
 
-onMounted(() => { if (titleInput.value) titleInput.value.focus(); });
+onMounted(async () => {
+    if (titleInput.value) titleInput.value.focus();
+    const offered = projectId.value;
+    await loadRules(props.projects.map((project) => storedProjects.value.get(String(project.id))).filter(Boolean));
+    if (projectId.value === offered) projectId.value = firstTakingDocs(props.projectId);
+});
 </script>
 
 <style>

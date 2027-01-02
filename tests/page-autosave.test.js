@@ -19,6 +19,7 @@ jest.mock('../Modules/notification/prepare-notification-data/controllerV2', () =
 
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { seedDocsRule } = require('./fixtures/docsRules');
 const { schema } = require('../utils/mongo-handler/schema');
 const notices = require('../Modules/notification/prepare-notification-data/controllerV2');
 const socketEmitter = require('../event/socketEventEmitter');
@@ -92,7 +93,8 @@ beforeEach(() => {
     forgetHealedDocNotices();
     pageSettle.forgetAll();
     jest.clearAllMocks();
-    [AUTHOR, ANN, BOB].forEach((userId) => mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId, status: 2, isDelete: false }));
+    [AUTHOR, ANN, BOB].forEach((userId) => mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId, roleType: 3, status: 2, isDelete: false }));
+    seedDocsRule(mockDb);
     seedPage();
 });
 afterEach(() => jest.useRealTimers());

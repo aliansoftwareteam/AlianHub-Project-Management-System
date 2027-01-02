@@ -91,8 +91,6 @@ defineOptions({ name: 'PagesPanel' });
 
 const { t } = useI18n();
 const $toast = useToast();
-const { writesDocs } = useDocRights();
-
 const props = defineProps({
     projectData: { type: Object, default: () => ({}) },
     modelValue: { type: Boolean, default: false },
@@ -100,6 +98,7 @@ const props = defineProps({
     embedded: { type: Boolean, default: false },
     workspace: { type: Boolean, default: false },
 });
+const { writesDocs } = useDocRights(() => props.projectData);
 
 const emit = defineEmits(['update:modelValue']);
 
@@ -218,7 +217,7 @@ function createPage(parentPageId) {
         } else {
             $toast.error(response.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' });
         }
-    }).catch((error) => console.error('ERROR in create page: ', error));
+    }).catch((error) => $toast.error(error?.response?.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' }));
 }
 
 function onDeleted() {

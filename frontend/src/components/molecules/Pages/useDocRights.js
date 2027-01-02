@@ -1,15 +1,30 @@
-import { computed } from 'vue';
+import { computed, toValue, watch } from 'vue';
 import { useStore } from 'vuex';
-import { ROLE_GUEST } from '@/utils/roles';
+import { useOtherProjectRules } from '@/composable/otherProjectRules';
+import { isOwnerOrAdmin } from '@/utils/roles';
 
-/* Mirrors DOC_READ_ONLY_ROLES in Modules/Pages/helpers/pageAccess.js: these roles read docs, and start,
-   delete, restore or sign off none. The server decides; this only keeps what it would refuse off the screen. */
-const READ_ONLY_ROLES = [ROLE_GUEST];
+const DOCS_PERMISSION = 'project.project_docs';
 
-export const roleWritesDocs = (roleType) => !READ_ONLY_ROLES.includes(roleType);
+/* Mirrors readsDocsOnly in Modules/Pages/helpers/pageAccess.js for the project given, or for docs outside every
+   project when none is. The server decides; this only keeps what it would refuse off the screen. A screen that
+   shows several projects asks `writesDocsIn` about each, once `loadRules` has read those with rules of their own. */
+export function useDocRights(project) {
+    const { getters } = useStore();
+    const { check, load, loadAll } = useOtherProjectRules();
+    const place = computed(() => toValue(project) || {});
 
-export function useDocRights() {
-    const store = useStore();
-    const writesDocs = computed(() => roleWritesDocs(store?.getters?.['settings/companyUserDetail']?.roleType));
-    return { writesDocs };
+    watch(() => (place.value.isGlobalPermission === false ? String(place.value._id) : ''), (withOwnRules) => {
+        if (withOwnRules) load(place.value);
+    }, { immediate: true });
+
+    const writesDocsIn = (where) => isOwnerOrAdmin(getters['settings/companyUserDetail']?.roleType)
+        || check(DOCS_PERMISSION, where || {}) === true;
+    const writesDocs = computed(() => writesDocsIn(place.value));
+
+    const anyWithOwnRules = (projectIds) => {
+        const asked = new Set(projectIds.map(String));
+        return (getters['projectData/projects']?.data || []).some((where) => where.isGlobalPermission === false && asked.has(String(where._id)));
+    };
+
+    return { writesDocs, writesDocsIn, anyWithOwnRules, loadRules: loadAll };
 }

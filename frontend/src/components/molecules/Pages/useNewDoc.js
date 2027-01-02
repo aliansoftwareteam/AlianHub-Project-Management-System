@@ -1,4 +1,4 @@
-import { computed, inject } from 'vue';
+import { computed, inject, toValue } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
@@ -8,14 +8,14 @@ import * as env from '@/config/env';
 import { isOwnerOrAdmin } from '@/utils/roles';
 import { identitiesOf } from '@/components/molecules/ProjectTree/projectTreeModel';
 import { docRoute } from './docRoute';
-import { roleWritesDocs } from './useDocRights';
+import { useDocRights } from './useDocRights';
 
 /* Mirrors the rule POST /api/v2/pages applies (canCreatePageIn in Modules/Pages/helpers/pageAccess.js):
- * a guest starts no doc; for everyone else a project that is not private belongs to everyone who sees
- * it, a private one to its people and teams, and owners and admins reach everything. A doc with no
- * project is the company's. No role key is consulted, on the server or here. */
-export function canCreateDocIn(project, { userId, roleType, teams } = {}) {
-    if (!roleWritesDocs(roleType)) return false;
+ * the role writes docs there; and a project that is not private belongs to everyone who sees it, a
+ * private one to its people and teams, and owners and admins reach everything. A doc with no project
+ * is the company's. */
+export function canCreateDocIn(project, { writesDocs, userId, roleType, teams } = {}) {
+    if (!writesDocs) return false;
     if (!project || !project._id) return true;
     if (isOwnerOrAdmin(roleType) || project.isPrivateSpace !== true) return true;
     const mine = identitiesOf(userId, teams);
@@ -29,7 +29,8 @@ export function routeProjectId(route) {
     return String(route.params?.id || '');
 }
 
-export function useNewDoc() {
+/* `project` is where the doc would start, as a value, a ref or a getter; without one it is the company's. */
+export function useNewDoc(project) {
     const { t } = useI18n();
     const route = useRoute();
     const router = useRouter();
@@ -38,13 +39,13 @@ export function useNewDoc() {
     const userId = inject('$userId', null);
     const companyId = inject('$companyId', null);
 
-    const me = computed(() => ({
+    const { writesDocs } = useDocRights(project);
+    const canCreate = computed(() => canCreateDocIn(toValue(project), {
+        writesDocs: writesDocs.value,
         userId: userId?.value,
         roleType: getters['settings/companyUserDetail']?.roleType,
         teams: getters['settings/teams'],
     }));
-
-    const canCreateIn = (project) => canCreateDocIn(project, me.value);
 
     const refuse = (message) => $toast.error(message || t('Toast.something_went_wrong'), { position: 'top-right' });
 
@@ -68,5 +69,5 @@ export function useNewDoc() {
         }
     }
 
-    return { canCreateIn, createIn };
+    return { canCreate, createIn };
 }

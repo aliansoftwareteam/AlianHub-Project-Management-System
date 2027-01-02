@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, shallowMount } from '@vue/test-utils';
 
-const { api, push, role } = vi.hoisted(() => ({ api: { apiRequest: vi.fn() }, push: vi.fn(), role: { type: 3 } }));
+const { api, push, role, docs, toast } = vi.hoisted(() => ({ api: { apiRequest: vi.fn() }, push: vi.fn(), role: { type: 3 }, docs: { company: true, project: true }, toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/services', () => api);
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { cid: 'c1' }, query: {} }), useRouter: () => ({ push }) }));
+vi.mock('vue-toast-notification', () => ({ useToast: () => toast }));
 vi.mock('vuex', () => ({
     useStore: () => ({
         getters: {
-            'projectData/allProjects': { data: [{ _id: 'p1', ProjectName: 'Launch' }] },
+            'projectData/allProjects': { data: [{ _id: 'p1', ProjectName: 'Launch' }, { _id: 'p2', ProjectName: 'Policies', isGlobalPermission: false }] },
+            'settings/projectRawRules': [{ projectId: 'p2' }],
             get 'settings/companyUserDetail'() { return { roleType: role.type }; },
         },
         commit: vi.fn(),
@@ -16,7 +18,7 @@ vi.mock('vuex', () => ({
 }));
 vi.mock('@/composable', () => ({
     useGetterFunctions: () => ({ getUser: () => ({}) }),
-    useCustomComposable: () => ({ checkPermission: () => true }),
+    useCustomComposable: () => ({ checkPermission: (path, byCompany) => (path !== 'project.project_docs' || (byCompany ? docs.company : docs.project)) }),
 }));
 vi.mock('@/composable/aiAvailability', () => ({ canUseAi: () => true }));
 
@@ -35,6 +37,8 @@ beforeEach(() => {
     vi.useFakeTimers();
     api.apiRequest.mockReset();
     role.type = 3;
+    docs.company = true;
+    docs.project = true;
 });
 afterEach(() => {
     wrapper?.unmount();
@@ -145,7 +149,7 @@ describe('the history of a doc the person may only read', () => {
     });
 });
 
-describe('what the Docs screens offer a guest', () => {
+describe('what the Docs screens offer a role that only reads docs', () => {
     const PAGES = [{ _id: 'd1', title: 'Roadmap', isWiki: true, reviewState: 'due', createdByAgent: true, agentStatus: 'draft', updatedAt: '2026-01-02T00:00:00Z' }];
     async function openHub() {
         api.apiRequest.mockResolvedValue({ data: { status: true, data: PAGES } });
@@ -156,7 +160,7 @@ describe('what the Docs screens offer a guest', () => {
     const views = () => wrapper.findAll('select.hub__view-select option').map((option) => option.attributes('value'));
 
     it('lists the docs and offers nothing that starts, signs off, reviews or restores one', async () => {
-        role.type = 0;
+        docs.company = false;
         await openHub();
 
         expect(offered()).toContain('Roadmap');
@@ -185,8 +189,30 @@ describe('what the Docs screens offer a guest', () => {
         expect(offered()).toContain('Docs.restore');
     });
 
+    it('follows the project in view when that project has rules of its own', async () => {
+        docs.project = false;
+        await openHub();
+        expect(wrapper.find('.hub__new').exists()).toBe(true);
+
+        await wrapper.find('select.hub__view-select').setValue('project:p2');
+        expect(offered()).not.toMatch(/Docs\.new_doc|Docs\.new_wiki_page/);
+        expect(views()).toContain('templates');
+
+        await wrapper.find('select.hub__view-select').setValue('project:p1');
+        expect(offered()).toContain('Docs.new_doc');
+    });
+
+    it('says why when the server refuses', async () => {
+        await openHub();
+        api.apiRequest.mockRejectedValue({ response: { data: { statusText: 'You do not have permission to add a doc here.' } } });
+        await wrapper.find('.hub__new').trigger('click');
+        await flushPromises();
+        expect(toast.error).toHaveBeenCalledWith('You do not have permission to add a doc here.', { position: 'top-right' });
+        expect(push).not.toHaveBeenCalled();
+    });
+
     it('offers no new page in a project\'s docs panel', async () => {
-        role.type = 0;
+        docs.company = false;
         api.apiRequest.mockResolvedValue({ data: { status: true, data: [{ _id: 'd1', title: 'Roadmap' }] } });
         wrapper = shallowMount(PagesPanel, { props: { projectData: { _id: 'p1' }, embedded: true } });
         await flushPromises();
@@ -194,7 +220,7 @@ describe('what the Docs screens offer a guest', () => {
         expect(wrapper.findAll('button').some((button) => button.attributes('title') === 'Projects.add_page' || button.text().includes('Projects.add_page'))).toBe(false);
 
         wrapper.unmount();
-        role.type = 3;
+        docs.company = true;
         wrapper = shallowMount(PagesPanel, { props: { projectData: { _id: 'p1' }, embedded: true } });
         await flushPromises();
         expect(wrapper.find('.pg__row-add').exists()).toBe(true);

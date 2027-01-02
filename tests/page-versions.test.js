@@ -44,6 +44,7 @@ const mockMembers = [];
 
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { seedDocsRule } = require('./fixtures/docsRules');
 const { schema } = require('../utils/mongo-handler/schema');
 const socketEmitter = require('../event/socketEventEmitter');
 const { notifyMentioned } = require('../Modules/Pages/helpers/pageMentionNotices');
@@ -135,6 +136,8 @@ beforeEach(() => {
     mockEditors[mockIds.project] = [AUTHOR, EDITOR, ADMIN];
     mockMembers.length = 0;
     mockMembers.push(AUTHOR, EDITOR, READER, OUTSIDER, ADMIN);
+    mockMembers.forEach((userId) => mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId, roleType: 3, status: 2, isDelete: false }));
+    seedDocsRule(mockDb);
     at(0);
     seedPage();
 });

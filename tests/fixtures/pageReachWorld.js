@@ -2,6 +2,7 @@
 
 const { SCHEMA_TYPE } = require('../../Config/schemaType');
 const { ROLE_GUEST, ROLE_OWNER, ROLE_ADMIN, ROLE_MEMBER } = require('../../Config/roleTypes');
+const { seedDocsRule } = require('./docsRules');
 
 const C = 'c000000000000000000000c1';
 
@@ -73,6 +74,7 @@ const named = (rows) => {
 
 const seed = (db) => {
     Object.keys(PEOPLE).forEach((who) => db.seed(SCHEMA_TYPE.COMPANY_USERS, { userId: PEOPLE[who], roleType: ROLES[who], status: 2, isDelete: false }));
+    seedDocsRule(db);
     db.seed(SCHEMA_TYPE.PROJECTS, { _id: PROJECTS.open, ProjectName: 'Open', isPrivateSpace: false, AssigneeUserId: [], deletedStatusKey: 0 });
     db.seed(SCHEMA_TYPE.PROJECTS, { _id: PROJECTS.closed, ProjectName: 'Closed', isPrivateSpace: true, AssigneeUserId: [PEOPLE.inside], deletedStatusKey: 0 });
     db.seed(SCHEMA_TYPE.PROJECTS, { _id: PROJECTS.trashed, ProjectName: 'Trashed', isPrivateSpace: false, AssigneeUserId: [], deletedStatusKey: 1 });

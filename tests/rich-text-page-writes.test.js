@@ -22,6 +22,7 @@ jest.mock('../Config/contentAccess', () => ({
 
 const mongoose = require('mongoose');
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { seedDocsRule } = require('./fixtures/docsRules');
 const { notifyMentioned } = require('../Modules/Pages/helpers/pageMentionNotices');
 const pages = require('../Modules/Pages/controller');
 const history = require('../Modules/Pages/versions');
@@ -98,6 +99,8 @@ beforeEach(() => {
     Object.keys(mockDb.store).forEach((key) => { mockDb.store[key].length = 0; });
     mockDb.calls.length = 0;
     jest.clearAllMocks();
+    [AUTHOR, EDITOR].forEach((userId) => mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId, roleType: 3, status: 2, isDelete: false }));
+    seedDocsRule(mockDb);
     at(0);
     seedPage();
 });

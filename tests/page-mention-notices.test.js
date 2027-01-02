@@ -18,6 +18,7 @@ jest.mock('../Modules/notification/prepare-notification-data/controllerV2', () =
 }));
 
 const { SCHEMA_TYPE } = require('../Config/schemaType');
+const { seedDocsRule } = require('./fixtures/docsRules');
 const { projectAccess, isCompanyMember } = require('../Config/contentAccess');
 const notices = require('../Modules/notification/prepare-notification-data/controllerV2');
 const socketEmitter = require('../event/socketEventEmitter');
@@ -70,7 +71,8 @@ beforeEach(() => {
     forgetHealedDocNotices();
     notices.handleSingleNotification.mockClear();
     socketEmitter.emit.mockClear();
-    [AUTHOR, ANN, BOB].forEach((userId) => mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId, status: 2, isDelete: false }));
+    [AUTHOR, ANN, BOB].forEach((userId) => mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId, roleType: 3, status: 2, isDelete: false }));
+    seedDocsRule(mockDb);
     mockDb.seed(SCHEMA_TYPE.COMPANY_USERS, { userId: GONE, status: 2, isDelete: true });
     mockDb.seed(SCHEMA_TYPE.NOTIFICATIONS_SETTINGS, { userId: ANN, tasks: { key: 'tasks', items: [] } });
     isCompanyMember.mockImplementation(async (companyId, uid) => [AUTHOR, ANN, BOB].includes(uid));

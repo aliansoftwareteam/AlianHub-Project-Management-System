@@ -48,7 +48,7 @@
                     <ShellIcon name="agent" :size="13" class="hub__item-icon" />{{ $t('Docs.agent_drafted') }}
                     <span v-if="agentDrafts.length" class="hub__item-badge">{{ agentDrafts.length }}</span>
                 </button>
-                <button v-if="writesDocs" type="button" class="hub__item" :class="{ 'is-active': view === 'templates' }" @click="view = 'templates'">
+                <button v-if="writesWorkspaceDocs" type="button" class="hub__item" :class="{ 'is-active': view === 'templates' }" @click="view = 'templates'">
                     <ShellIcon name="layout" :size="13" class="hub__item-icon" />{{ $t('Docs.templates') }}
                 </button>
                 <button type="button" class="hub__item" :class="{ 'is-active': view === 'trash' }" @click="view = 'trash'">
@@ -75,7 +75,7 @@
                     <option value="project:">{{ $t('Docs.workspace') }}</option>
                     <option v-for="project in projects" :key="'vs-' + project._id" :value="'project:' + project._id">{{ project.ProjectName }}</option>
                     <option value="agents">{{ $t('Docs.agent_drafted') }}</option>
-                    <option v-if="writesDocs" value="templates">{{ $t('Docs.templates') }}</option>
+                    <option v-if="writesWorkspaceDocs" value="templates">{{ $t('Docs.templates') }}</option>
                     <option value="trash">{{ $t('Docs.trash') }}</option>
                 </select>
                 <span class="ah-toolbar__spacer"></span>
@@ -194,7 +194,7 @@
                             <span class="hub__row-title">{{ page.title || $t('Docs.untitled') }}</span>
                             <span class="hub__row-project">{{ projectNameOf(page.ProjectID) }}</span>
                             <span class="hub__row-time">{{ shortDate(page.updatedAt) }}</span>
-                            <button v-if="writesDocs" type="button" class="ah-btn ah-btn--sm ah-btn--secondary" @click="restore(page)">
+                            <button v-if="writesDocOf(page)" type="button" class="ah-btn ah-btn--sm ah-btn--secondary" data-test="doc-restore" @click="restore(page)">
                                 <ShellIcon name="restore" :size="13" />{{ $t('Docs.restore') }}
                             </button>
                         </div>
@@ -240,7 +240,6 @@ const router = useRouter();
 const store = useStore();
 const $toast = useToast();
 const { getUser } = useGetterFunctions();
-const { writesDocs } = useDocRights();
 
 const SWATCHES = ['var(--brand)', 'var(--ok)', 'var(--warn)', 'var(--agent)', 'var(--danger)'];
 
@@ -288,6 +287,12 @@ const staleCount = computed(() => pages.value.filter((p) => p.isWiki && p.review
 const wikiRows = computed(() => (onlyDue.value ? needsReview.value : wikiPages.value));
 const agentDrafts = computed(() => recent.value.filter((p) => p.createdByAgent && p.agentStatus !== 'approved'));
 const viewProjectId = computed(() => (view.value.startsWith('project:') ? view.value.slice('project:'.length) : ''));
+const projectOf = (id) => projects.value.find((p) => String(p._id) === String(id || ''));
+const { writesDocs: writesWorkspaceDocs, writesDocsIn, loadRules } = useDocRights();
+const { writesDocs } = useDocRights(() => projectOf(viewProjectId.value));
+const writesDocOf = (page) => writesDocsIn(projectOf(page.ProjectID));
+const listedProjects = computed(() => [...new Set([...pages.value, ...trash.value].map((p) => String(p.ProjectID || '')))].filter((id) => projectOf(id)));
+watch(() => listedProjects.value.join(), () => loadRules(listedProjects.value.map(projectOf)), { immediate: true });
 
 const byProject = computed(() => {
     const groups = new Map();
@@ -361,6 +366,8 @@ function open(page) {
     router.push({ name: 'PageEditor', params: { cid: route.params.cid, pageId: String(page._id) } });
 }
 
+const refused = (error) => $toast.error(error?.response?.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' });
+
 function createDoc({ projectId = viewProjectId.value, isWiki = false, template = null }) {
     const body = {
         title: template ? t(template.label) : t('Docs.untitled'),
@@ -373,7 +380,7 @@ function createDoc({ projectId = viewProjectId.value, isWiki = false, template =
             if (response.data?.status) open(response.data.data);
             else $toast.error(response.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' });
         })
-        .catch((error) => console.error('ERROR in create doc: ', error));
+        .catch(refused);
 }
 
 function approve(page) {
@@ -386,7 +393,7 @@ function approve(page) {
                 $toast.error(response.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' });
             }
         })
-        .catch((error) => console.error('ERROR in approve doc: ', error));
+        .catch(refused);
 }
 
 function markReviewed(page) {
@@ -399,7 +406,7 @@ function markReviewed(page) {
                 $toast.error(response.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' });
             }
         })
-        .catch((error) => console.error('ERROR in mark reviewed: ', error));
+        .catch(refused);
 }
 
 function restore(page) {
@@ -412,7 +419,7 @@ function restore(page) {
                 $toast.error(response.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' });
             }
         })
-        .catch((error) => console.error('ERROR in restore doc: ', error));
+        .catch(refused);
 }
 
 const avatarNode = (userId, agent) => {
@@ -494,7 +501,7 @@ const AgentList = defineComponent({
                 relativeTime(page.updatedAt, t),
             ]),
             h('button', { type: 'button', class: 'ah-btn ah-btn--sm ah-btn--secondary', onClick: () => emit('open', page) }, t('Docs.review')),
-            writesDocs.value ? h('button', { type: 'button', class: 'ah-btn ah-btn--sm ah-btn--primary', onClick: () => emit('approve', page) }, t('Docs.approve')) : null,
+            writesDocOf(page) ? h('button', { type: 'button', class: 'ah-btn ah-btn--sm ah-btn--primary', onClick: () => emit('approve', page) }, t('Docs.approve')) : null,
         ])));
     },
 });
@@ -527,7 +534,7 @@ const WikiTable = defineComponent({
                         : [h('span', { class: 'ah-avatar ah-avatar--sm hub__avatar-none' }, '?'), t('Docs.no_owner')]),
                     h('span', { class: ['hub__when', { 'hub__when--danger': page.reviewState === 'stale' }] }, page.reviewedAt ? shortDate(page.reviewedAt) : '—'),
                     h('span', { class: ['hub__wiki-state', `hub__wiki-state--${page.reviewState}`] }, [dot(page.reviewState), t(reviewLabelKey(page.reviewState))]),
-                    writesDocs.value ? h('button', { type: 'button', class: 'ah-btn ah-btn--sm ah-btn--ghost', onClick: () => emit('review', page) }, t('Docs.mark_reviewed')) : h('span'),
+                    writesDocOf(page) ? h('button', { type: 'button', class: 'ah-btn ah-btn--sm ah-btn--ghost', onClick: () => emit('review', page) }, t('Docs.mark_reviewed')) : h('span'),
                 ]);
             }),
         ]);
