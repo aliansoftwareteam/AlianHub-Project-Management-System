@@ -403,10 +403,15 @@ const saveLabel = computed(() => {
     return savedHere.value ? t('Docs.saved') : t('Docs.updated', { when: relativeTime(page.value.updatedAt, t) });
 });
 
+const isOpen = (id) => Boolean(page.value) && String(page.value._id) === id;
+
 /* The doc tree and the page header follow a save through `saved`; an autosave that leaves the title alone tells
    them nothing new, and would have the tree fetched again on every pause. */
 function onSaved(sent, data, { settled }) {
-    if (!page.value || String(page.value._id) !== sent.pageId) return;
+    if (!isOpen(sent.pageId)) {
+        if (settled) emit('saved', data);
+        return;
+    }
     const renamed = bareTitle(sent.title) !== savedSnapshot.value.title;
     savedSnapshot.value = { title: bareTitle(sent.title), html: sent.html };
     page.value = { ...page.value, ...data, content: page.value.content };
@@ -466,6 +471,7 @@ function loadPage(id) {
     }
     return apiRequest('get', `${env.PAGES}/${id}`)
         .then((response) => {
+            if (id !== props.pageId) return;
             if (!response.data?.status) {
                 page.value = null;
                 loadFailed.value = true;
@@ -501,12 +507,13 @@ function loadPage(id) {
         })
         .catch((error) => {
             console.error('ERROR in open page: ', error);
-            loadFailed.value = true;
+            if (id === props.pageId) loadFailed.value = true;
         });
 }
 
 watch(() => props.pageId, (id) => {
     autosave.flush({ settled: true });
+    page.value = null;
     reloads = 0;
     loadPage(id);
 }, { immediate: true });
@@ -615,9 +622,14 @@ function requestClose() {
 /* Properties save on their own, immediately — they are not edits to the body. */
 function persistMeta(patch) {
     if (!page.value) return;
-    apiRequest('put', `${env.PAGES}/${page.value._id}`, patch)
+    const id = String(page.value._id);
+    apiRequest('put', `${env.PAGES}/${id}`, patch)
         .then((response) => {
             if (response.data?.status) {
+                if (!isOpen(id)) {
+                    emit('saved', response.data.data);
+                    return;
+                }
                 if (response.data.data) {
                     const saved = { ...response.data.data };
                     delete saved.content;
@@ -651,13 +663,18 @@ function setReviewDate(value) { if (value) persistMeta({ reviewDate: value }); }
 
 function markReviewed() {
     if (!page.value) return;
-    apiRequest('put', `${env.PAGES}/${page.value._id}/review`, {})
+    const id = String(page.value._id);
+    apiRequest('put', `${env.PAGES}/${id}/review`, {})
         .then((response) => {
             if (response.data?.status) {
+                $toast.success(t('Docs.marked_reviewed'), { position: 'top-right' });
+                if (!isOpen(id)) {
+                    emit('saved', response.data.data);
+                    return;
+                }
                 const saved = { ...response.data.data };
                 delete saved.content;
                 page.value = { ...page.value, ...saved };
-                $toast.success(t('Docs.marked_reviewed'), { position: 'top-right' });
                 emit('saved', page.value);
             } else {
                 $toast.error(response.data?.statusText || t('Toast.something_went_wrong'), { position: 'top-right' });
